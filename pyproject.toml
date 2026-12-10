@@ -27,7 +27,7 @@ include = ["battodo/", "LICENSE", "pyproject.toml"]
 packages = ["battodo"]
 
 [tool.pixi.workspace]
-requires-pixi = ">=0.71"
+requires-pixi = ">=0.85"
 channels = ["conda-forge"]
 # pixi-build is preview: it turns this workspace into a buildable
 # package, which `pixi global install` requires.
@@ -38,6 +38,9 @@ platforms = ["linux-64", "osx-arm64"]
 # Cooldown: re-solves skip packages <3 days old (yank/malware window).
 # Runs unaffected — the lock pins. Currency: periodic `pixi update`.
 exclude-newer = "3d"
+# batconf is our own upstream, so a cooldown on its releases does not
+# add supply-chain safety.
+pypi-exclude-newer = { exemptions = { batconf = "*" } }
 
 [tool.pixi.package]
 name = "battodo"
@@ -67,10 +70,6 @@ python = ">=3.11"
 
 [tool.pixi.pypi-dependencies]
 battodo = { path = ".", editable = true }
-
-# batconf is our own upstream — cooldown adds no supply-chain value.
-[tool.pixi.pypi-exclude-newer]
-batconf = "0d"
 
 # Command-less public aggregators: staging + fail-fast live in these
 # ordered depends-on lists. Env pins are mandatory — an unpinned
