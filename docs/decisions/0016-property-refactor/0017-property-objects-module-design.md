@@ -150,3 +150,10 @@ shared `Table`, which takes the column alignment and the count of
 held-back rows as inputs. This amendment supersedes the words "their
 value objects still build the table cells" in the first Consequence
 (#86, #87).
+
+## Amendment — 2026-12-16
+
+The words "one write object per write operation" supersede the words
+"one command object per write operation" in the first Consequence.
+"Command" also names a CLI subcommand in this project, and the Decision
+already says "write object".
