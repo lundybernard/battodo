@@ -14,7 +14,7 @@ and the two outcomes compare up to a renaming of the new ids.
 import re
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from datetime import datetime
+from datetime import date, datetime
 from functools import cache
 from itertools import count
 from json import dumps, loads
@@ -337,10 +337,11 @@ class CompleteItemTests(TestCase):
         log = data.draw(logs())
         given = data.draw(supplied_attributes())
         scratch = data.draw(st.booleans())
+        day = data.draw(completion_days())
         before = Source(lists, log, [])
         found = sought(lists, selector)
         model = scratched if scratch else completed
-        expected = foreseen(model, before, found, given)
+        expected = foreseen(model, before, found, given, day)
 
         with written(before) as directory:
             conf = configuration(directory)
@@ -349,6 +350,7 @@ class CompleteItemTests(TestCase):
                 conf,
                 directory,
                 selector=selector,
+                date=day,
                 scratch=scratch,
                 attrs=given.text,
                 note=given.note,
@@ -1244,6 +1246,25 @@ def recorded_lines(snapshot: dict[str, Any], depth: int) -> list[str]:
     return lines
 
 
+def completion_days() -> st.SearchStrategy[str | None]:
+    """The day a close is for, left off in half the draws.
+
+    One given day in four does not read.
+    """
+    odd = st.one_of(st.just(''), grammar.titles)
+    some_odd = either(near_days(), odd)
+    given = either(near_days(), some_odd)
+    return either(st.none(), given)
+
+
+def near_days() -> st.SearchStrategy[str]:
+    """A date near TODAY, in ISO form."""
+    return st.dates(
+        min_value=TODAY - NEARBY,
+        max_value=TODAY + NEARBY,
+    ).map(str)
+
+
 def logs() -> st.SearchStrategy[str | None]:
     """A completed log as a write finds it.
 
@@ -1257,6 +1278,7 @@ def completed(
     before: Source,
     found: Answer,
     given: 'Attributes',
+    day: str | None,
 ) -> 'Outcome':
     """The task checked off, logged and journaled, per SCHEMA.md.
 
@@ -1270,6 +1292,7 @@ def completed(
     own.
     """
     attrs = attributes(given)
+    on = closing_day(day)
     file, text, ancestry = reached(found)
     refuse_repeating_subtask(ancestry[-1])
     ancestries = cascade(ancestry)
@@ -1277,7 +1300,7 @@ def completed(
     root_done = len(ancestries[-1]) == 1
     last = ancestries[-1][-1]
     recurrence = last if last.repeat else None
-    rescheduled = next_due(last.repeat or '', TODAY) if recurrence else None
+    rescheduled = next_due(last.repeat or '', on) if recurrence else None
     ids = stream_ids(ancestries)
     closed = {each[-1].raw_index: each[-1] for each in ancestries}
     stamped: list[int] = []
@@ -1286,7 +1309,7 @@ def completed(
         index = recurrence.raw_index
         doc.set_field(index, 'DUE', rescheduled.isoformat())
         if recurrence is root:
-            doc.set_field(index, 'ADDED', TODAY.isoformat())
+            doc.set_field(index, 'ADDED', on.isoformat())
         doc.set_field(index, 'ID', ids[index])
         stamped.append(index)
         doc.drop(recurrence.block - {index, *recurrence.note_indices})
@@ -1299,7 +1322,7 @@ def completed(
         for each in ancestries:
             doc.mark_done(each[-1].raw_index)
     entries = [
-        log_entry(each, file, 'DONE', attrs if each is ancestry else None)
+        log_entry(on, each, file, 'DONE', attrs if each is ancestry else None)
         for each in ancestries
     ]
     events = [
@@ -1313,7 +1336,7 @@ def completed(
         if node is recurrence and rescheduled is not None:
             delta['DUE'] = [node.due, rescheduled.isoformat()]
             if node is root:
-                delta['ADDED'] = [node.added, TODAY.isoformat()]
+                delta['ADDED'] = [node.added, on.isoformat()]
         payload: dict[str, Any] = {
             'delta': delta,
             'snapshot': snapshot(node, file),
@@ -1321,7 +1344,7 @@ def completed(
         }
         if attrs and each is ancestry:
             payload['attrs'] = attrs
-        payload['completed_on'] = TODAY.isoformat()
+        payload['completed_on'] = on.isoformat()
         stream = ids[node.raw_index]
         events.append(
             Appended('TaskCompleted', f'task/{stream}', payload, file)
@@ -1336,6 +1359,7 @@ def scratched(
     before: Source,
     found: Answer,
     given: 'Attributes',
+    day: str | None,
 ) -> 'Outcome':
     """The task's whole block dropped, logged and journaled.
 
@@ -1344,12 +1368,13 @@ def scratched(
     attributes and the day of the scratch.
     """
     attrs = attributes(given)
+    on = closing_day(day)
     file, text, ancestry = reached(found)
     node = ancestry[-1]
     task_id = node.task_id or next(new_ids())
     doc = TodoDocument(text)
     doc.drop(node.block)
-    entry = log_entry(ancestry, file, 'SCRATCHED', attrs)
+    entry = log_entry(on, ancestry, file, 'SCRATCHED', attrs)
     payload: dict[str, Any] = {
         'delta': {'removed': [False, True]},
         'snapshot': snapshot(node, file),
@@ -1357,7 +1382,7 @@ def scratched(
     }
     if attrs:
         payload['attrs'] = attrs
-    payload['completed_on'] = TODAY.isoformat()
+    payload['completed_on'] = on.isoformat()
     event = Appended('TaskScratched', f'task/{task_id}', payload, file)
     lists = {**before.lists, file: doc.text}
     log = appended(before.log, [entry])
@@ -1458,13 +1483,7 @@ def option_values(field: str) -> st.SearchStrategy[str]:
     readable = {
         'P': st.integers(min_value=0, max_value=130).map(str),
         'LOE': st.integers(min_value=1).map(str),
-        'DUE': either(
-            st.dates(
-                min_value=TODAY - NEARBY,
-                max_value=TODAY + NEARBY,
-            ).map(str),
-            st.just('None'),
-        ),
+        'DUE': either(near_days(), st.just('None')),
         'REPEAT': either(grammar.repeats, st.just('None')),
         'TAGS': either(grammar.field_values, st.just('None')),
     }
@@ -1529,6 +1548,22 @@ def attributes(given: Attributes) -> dict[str, str]:
             raise ValueError(f'attribute {key!r} is given twice')
         found[key] = value
     return found
+
+
+def closing_day(day: str | None) -> date:
+    """The day a close is for: the day given, or TODAY.
+
+    Raises
+    ------
+    ValueError
+        `day` is not an ISO date.
+    """
+    if day is None:
+        return TODAY
+    read = parse_date(day)
+    if read is None:
+        raise ValueError(f'completion date must be an ISO date, not {day!r}')
+    return read
 
 
 def refuse_repeating_subtask(task: TaskNode) -> None:
@@ -1929,6 +1964,7 @@ def stream_ids(ancestries: list[list[TaskNode]]) -> dict[int, str]:
 
 
 def log_entry(
+    on: date,
     ancestry: list[TaskNode],
     file: str,
     status: str,
@@ -1947,7 +1983,7 @@ def log_entry(
     block = f' [attrs:{dumps(attrs)}]' if attrs else ''
     category = Path(file).stem
     path = path_of(ancestry)
-    return f'{TODAY} | {category} | {status} | {path}{fields}{block}'
+    return f'{on} | {category} | {status} | {path}{fields}{block}'
 
 
 def appended(log: str | None, entries: list[str]) -> str | None:
