@@ -9,6 +9,8 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date, datetime
+from json import loads
+from pathlib import Path
 from typing import Any
 
 from batconf import Configuration
@@ -34,7 +36,13 @@ class Session:
     @property
     def lists(self) -> list[str]:
         """The names of the lists, parked and empty ones included."""
-        raise NotImplementedError
+        with refusals():
+            return [path.stem for path in discover_lists(self._source)]
+
+    @property
+    def _source(self) -> Path:
+        """The source directory, `~` expanded."""
+        return Path(self._conf.view.source_dir).expanduser()
 
     def ranking(self, *, show_all: bool) -> 'Ranking':
         """The ranked view.
@@ -49,19 +57,25 @@ class Session:
         Refusal
             battodo cannot read the view.
         """
-        raise NotImplementedError
+        with refusals():
+            form = get_view(self._conf, self._now, show_all=show_all)
+        return Ranking.from_record(loads(form))
 
     @property
     def _now(self) -> datetime:
         """The clock, in the configured zone."""
-        raise NotImplementedError
+        return datetime.now(time_zone(self._conf))
 
 
 @contextmanager
 def refusals() -> Iterator[None]:
     """Raise each error of battodo as a `Refusal` with the same text."""
-    raise NotImplementedError
-    yield
+    try:
+        yield
+    # Some error classes of battodo derive from Exception alone, and a
+    # screen shows each refusal as text.
+    except Exception as exp:
+        raise Refusal(str(exp)) from exp
 
 
 @dataclass(frozen=True)
@@ -78,7 +92,16 @@ class Ranking:
     @classmethod
     def from_record(cls, record: dict[str, Any]) -> 'Ranking':
         """Read the JSON form of a view."""
-        raise NotImplementedError
+        lists = record['categories']
+        return cls(
+            day=date.fromisoformat(record['date']),
+            hidden=sum(ranked['hidden'] for ranked in lists),
+            tasks=tuple(
+                RankedTask.from_record(task)
+                for ranked in lists
+                for task in ranked['tasks']
+            ),
+        )
 
 
 @dataclass(frozen=True)
@@ -95,16 +118,34 @@ class RankedTask:
     @classmethod
     def from_record(cls, record: dict[str, Any]) -> 'RankedTask':
         """Read one task of the JSON form of a view."""
-        raise NotImplementedError
+        return cls(
+            list_name=record['list'],
+            task_id=record['id'],
+            title=record['title'],
+            rank=record['rank'],
+            due=record['due'],
+            subtasks=record['subtasks'],
+        )
 
     @property
     def selector(self) -> str:
         """What names the task to battodo: its id, or else its title."""
-        raise NotImplementedError
+        return self.task_id or self.title
 
     def due_label(self, day: date) -> str:
         """How the due date reads on `day`: a label, or the date.
 
         A due value that is not a date shows as written.
         """
-        raise NotImplementedError
+        due_day = self._due_day
+        if due_day is None or due_day > day:
+            return self.due or ''
+        return 'TODAY' if due_day == day else 'OVERDUE'
+
+    @property
+    def _due_day(self) -> date | None:
+        """The due date, or None without one that reads as a date."""
+        try:
+            return date.fromisoformat(self.due or '')
+        except ValueError:
+            return None
