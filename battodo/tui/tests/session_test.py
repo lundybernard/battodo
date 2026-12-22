@@ -10,6 +10,8 @@ from ..session import (
     Ranking,
     Refusal,
     Session,
+    Subtask,
+    TodoItem,
     refusals,
 )
 
@@ -44,17 +46,72 @@ VIEW_RECORD = {
 }
 RANKING = Ranking(day=TODAY, hidden=4, tasks=(RANKED_TASK, RANKED_TASK))
 
+CHILD_RECORD: dict[str, object] = {
+    'id': None,
+    'title': 'A child',
+    'done': True,
+    'loe': 2,
+    'due': '2026-08-06',
+    'subtasks': [],
+}
+CHILD = Subtask(title='A child', done=True, due='2026-08-06', subtasks=())
+SUBTASK_RECORD = {
+    'id': None,
+    'title': 'A subtask',
+    'done': False,
+    'loe': None,
+    'due': None,
+    'subtasks': [CHILD_RECORD],
+}
+SUBTASK = Subtask(title='A subtask', done=False, due=None, subtasks=(CHILD,))
+ITEM_RECORD = {
+    'list': 'the-list',
+    'id': 'ab12cd',
+    'title': 'A title',
+    'done': False,
+    'rank': 6.0,
+    'priority': 2.0,
+    'loe': 3,
+    'due': '2026-08-07',
+    'added': '2026-08-01',
+    'repeat': '7d',
+    'tags': ['a-tag', 'b-tag'],
+    'description': 'line one\nline two',
+    'subtasks': [SUBTASK_RECORD],
+}
+ITEM = TodoItem(
+    list_name='the-list',
+    task_id='ab12cd',
+    title='A title',
+    rank=6.0,
+    priority=2.0,
+    loe=3,
+    due='2026-08-07',
+    added='2026-08-01',
+    repeat='7d',
+    tags=('a-tag', 'b-tag'),
+    description='line one\nline two',
+    subtasks=(SUBTASK,),
+)
+
 
 class SessionTests(TestCase):
     """Unit tests for battodo.tui.session.Session."""
 
     datetime: MagicMock
     discover_lists: MagicMock
+    get_item: MagicMock
     get_view: MagicMock
     time_zone: MagicMock
 
     def setUp(t) -> None:
-        for target in ('datetime', 'discover_lists', 'get_view', 'time_zone'):
+        for target in (
+            'datetime',
+            'discover_lists',
+            'get_item',
+            'get_view',
+            'time_zone',
+        ):
             patcher = patch(f'{SRC}.{target}', autospec=True)
             setattr(t, target, patcher.start())
             t.addCleanup(patcher.stop)
@@ -113,6 +170,24 @@ class SessionTests(TestCase):
 
             t.assertEqual(str(caught.exception), 'no such source')
 
+    def test_item(t) -> None:
+        with t.subTest('reads the JSON item'):
+            t.get_item.return_value = dumps(ITEM_RECORD)
+
+            ret = t.session.item('ab12cd')
+
+            t.assertEqual(ret, ITEM)
+            t.get_item.assert_called_once_with(t.conf, NOW, selector='ab12cd')
+
+        with t.subTest('raises Refusal when battodo refuses'):
+            t.get_item.reset_mock()
+            t.get_item.side_effect = ValueError('no such task')
+
+            with t.assertRaises(Refusal) as caught:
+                t.session.item('ab12cd')
+
+            t.assertEqual(str(caught.exception), 'no such task')
+
 
 class RefusalsTests(TestCase):
     """Unit tests for battodo.tui.session.refusals."""
@@ -169,3 +244,19 @@ class RankedTaskTests(TestCase):
                 task = RankedTask('the-list', None, 'A title', 1.0, due, 0)
                 ret = task.due_label(TODAY)
                 t.assertEqual(ret, expected)
+
+
+class TodoItemTests(TestCase):
+    """Unit tests for battodo.tui.session.TodoItem."""
+
+    def test_from_record(t) -> None:
+        ret = TodoItem.from_record(ITEM_RECORD)
+        t.assertEqual(ret, ITEM)
+
+
+class SubtaskTests(TestCase):
+    """Unit tests for battodo.tui.session.Subtask."""
+
+    def test_from_record(t) -> None:
+        ret = Subtask.from_record(SUBTASK_RECORD)
+        t.assertEqual(ret, SUBTASK)

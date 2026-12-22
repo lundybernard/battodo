@@ -16,7 +16,7 @@ from typing import Any
 from batconf import Configuration
 
 from battodo.conf import time_zone
-from battodo.lib import get_view
+from battodo.lib import get_item, get_view
 from battodo.lists import discover_lists
 
 
@@ -60,6 +60,17 @@ class Session:
         with refusals():
             form = get_view(self._conf, self._now, show_all=show_all)
         return Ranking.from_record(loads(form))
+
+    def item(self, selector: str) -> 'TodoItem':
+        """The one open task that `selector` names.
+
+        Raises
+        ------
+        Refusal
+            The selector does not name exactly one open task, or battodo
+            cannot read it.
+        """
+        raise NotImplementedError
 
     @property
     def _now(self) -> datetime:
@@ -149,3 +160,41 @@ class RankedTask:
             return date.fromisoformat(self.due or '')
         except ValueError:
             return None
+
+
+@dataclass(frozen=True)
+class TodoItem:
+    """One open task with every field and its subtasks."""
+
+    list_name: str
+    task_id: str | None
+    title: str
+    rank: float
+    priority: float
+    loe: float | None
+    due: str | None
+    added: str | None
+    repeat: str | None
+    tags: tuple[str, ...]
+    description: str | None
+    subtasks: tuple['Subtask', ...]
+
+    @classmethod
+    def from_record(cls, record: dict[str, Any]) -> 'TodoItem':
+        """Read the JSON form of one item."""
+        raise NotImplementedError
+
+
+@dataclass(frozen=True)
+class Subtask:
+    """One child of a task, open or done, with its own children."""
+
+    title: str
+    done: bool
+    due: str | None
+    subtasks: tuple['Subtask', ...]
+
+    @classmethod
+    def from_record(cls, record: dict[str, Any]) -> 'Subtask':
+        """Read one subtask of the JSON form of an item."""
+        raise NotImplementedError

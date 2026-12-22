@@ -9,7 +9,7 @@ from unittest.mock import patch
 from batconf import Namespace
 
 from battodo.conf import get_config
-from battodo.tui.session import RankedTask, Session
+from battodo.tui.session import RankedTask, Refusal, Session
 from tests.environment import TZ, isolate_environ
 
 NOW = datetime(2026, 8, 5, 10, 30, tzinfo=TZ)
@@ -69,3 +69,21 @@ class SessionTests(TestCase):
                 RankedTask('work', None, 'File the form', 2.07, None, 0),
             ),
         )
+
+    def test_item(t) -> None:
+        with t.subTest('an open task, by its id'):
+            ret = t.session.item('wr01ab')
+
+            t.assertEqual(ret.title, 'Write the report')
+            t.assertEqual(
+                [(subtask.title, subtask.done) for subtask in ret.subtasks],
+                [('Collect the numbers', False), ('Choose a title', True)],
+            )
+
+        with t.subTest('raises Refusal for a selector that names no task'):
+            with t.assertRaises(Refusal) as caught:
+                t.session.item('zz99zz')
+
+            t.assertEqual(
+                str(caught.exception), "no open task matches 'zz99zz'"
+            )
