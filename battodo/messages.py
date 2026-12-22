@@ -49,7 +49,8 @@ MESSAGES = {
     'add.list.help': "the list's filename stem, e.g. chores for chores.md",
     'add.title.metavar': 'title',
     'add.title.help': 'the task title, without any [FIELD:] markup',
-    'add.priority.help': 'priority multiplier, 0 and up; absent reads as 0',
+    'add.priority.help': 'priority multiplier, 0 and up; absent reads as the'
+    ' neutral 1',
     'add.loe.help': 'level of effort, a whole number of 1 or more',
     'add.due.help': 'due date, YYYY-MM-DD',
     'add.repeat.help': 'recurrence: Nd, Nw, weekly:DAY or monthly:N',
