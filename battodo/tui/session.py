@@ -19,6 +19,23 @@ from battodo.conf import time_zone
 from battodo.lib import add_item, complete_item, get_item, get_view
 from battodo.lists import discover_lists
 
+# The first and the last code point of each range that can steer a
+# terminal: the control characters and the direction marks.
+UNSAFE = (
+    (0x00, 0x08),
+    (0x0B, 0x1F),
+    (0x7F, 0x9F),
+    (0x061C, 0x061C),
+    (0x200E, 0x200F),
+    (0x202A, 0x202E),
+    (0x2066, 0x2069),
+)
+REPLACEMENTS = {
+    code: '\N{REPLACEMENT CHARACTER}'
+    for first, last in UNSAFE
+    for code in range(first, last + 1)
+}
+
 
 class Refusal(Exception):
     """battodo refused a read or a write. The text says why."""
@@ -27,7 +44,8 @@ class Refusal(Exception):
 class Session:
     """The todo lists that one configuration names.
 
-    Nothing is cached: each read is a new read of the disk.
+    Nothing is cached: each read is a new read of the disk. Every text
+    that leaves a session went through `displayable`.
     """
 
     def __init__(self, conf: Configuration) -> None:
@@ -37,7 +55,8 @@ class Session:
     def lists(self) -> list[str]:
         """The names of the lists, parked and empty ones included."""
         with refusals():
-            return [path.stem for path in discover_lists(self._source)]
+            paths = discover_lists(self._source)
+        return displayable([path.stem for path in paths])
 
     @property
     def _source(self) -> Path:
@@ -59,7 +78,7 @@ class Session:
         """
         with refusals():
             form = get_view(self._conf, self._now, show_all=show_all)
-        return Ranking.from_record(loads(form))
+        return Ranking.from_record(displayable(loads(form)))
 
     def item(self, selector: str) -> 'TodoItem':
         """The one open task that `selector` names.
@@ -72,7 +91,7 @@ class Session:
         """
         with refusals():
             form = get_item(self._conf, self._now, selector=selector)
-        return TodoItem.from_record(loads(form))
+        return TodoItem.from_record(displayable(loads(form)))
 
     def add(
         self,
@@ -124,7 +143,7 @@ class Session:
                 tags=tags or None,
                 description=description or None,
             )
-        return echo.partition('\n')[0]
+        return displayable(echo.partition('\n')[0])
 
     def complete(
         self,
@@ -152,13 +171,14 @@ class Session:
         """
         self._refuse_stale(item)
         with refusals():
-            return complete_item(
+            echo = complete_item(
                 self._conf,
                 self._now,
                 selector=item.selector,
                 scratch=scratch,
                 note=note or None,
             )
+        return displayable(echo)
 
     def _refuse_stale(self, item: 'TodoItem') -> None:
         """Read the task again, and refuse a write on another state of it.
@@ -195,7 +215,7 @@ def refusals() -> Iterator[None]:
     # Some error classes of battodo derive from Exception alone, and a
     # screen shows each refusal as text.
     except Exception as exp:
-        raise Refusal(str(exp)) from exp
+        raise Refusal(displayable(str(exp))) from exp
 
 
 def displayable(value: Any) -> Any:
@@ -210,7 +230,13 @@ def displayable(value: Any) -> Any:
     value : Any
         A text, or a value that a JSON document holds.
     """
-    raise NotImplementedError
+    if isinstance(value, str):
+        return value.translate(REPLACEMENTS)
+    if isinstance(value, list):
+        return [displayable(part) for part in value]
+    if isinstance(value, dict):
+        return {key: displayable(part) for key, part in value.items()}
+    return value
 
 
 @dataclass(frozen=True)
