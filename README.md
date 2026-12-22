@@ -193,12 +193,9 @@ names each candidate on a line of its own: its id, the day of its last
 event and its title, newest first. Entries run newest first: by day,
 and on one day the later event in the journal comes first. A completion
 falls on the day it is for, and any other event on the local day it was
-recorded.
-Each attribute follows on a line of its own, in recorded order. The
-close of a checklist item reads `TaskCompleted (checklist item)` or
-`TaskScratched (checklist item)`.
-`--format json` gives the same document. A completion made by hand
-edit writes no event, so `history` does not list it.
+recorded. Each attribute follows on a line of its own, in recorded
+order. `--format json` gives the same document. A completion made by
+hand edit writes no event, so `history` does not list it.
 
 ### Machine-readable output
 

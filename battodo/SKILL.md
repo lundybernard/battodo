@@ -57,11 +57,11 @@ completion and a scratch each close the task, with or without
 attributes. Its JSON holds `id`, `title` and `entries`. Each entry
 holds `kind` (the event type: `TaskCompleted`, `TaskScratched`,
 `TaskAnnotated`, or `TaskUpdated` for a reopen and an update with
-attributes), `checklist_item` (true for the close of a checklist item
-under the task), `day` and `attrs`. `day` is the day that a close is
-for, as `done --date` sets it, or the local day of the record for any
-other event. Within one day, the later event in the journal comes
-first.
+attributes), `day` and `attrs`. `day` is the day that a close is for,
+as `done --date` sets it, or the local day of the record for any other
+event. Within one day, the later event in the journal comes first. An
+old journal can hold the close of a child with no fields on the stream
+of a task above it; `history` does not list that close.
 
 `completed` reads the completed log for one period, DONE records only.
 `today` is the local day, `week` is seven days ending today, and

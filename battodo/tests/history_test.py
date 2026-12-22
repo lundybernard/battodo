@@ -406,16 +406,6 @@ class HistoryEntryTests(TestCase):
         ret = t.he.kind
         t.assertEqual(ret, 'TaskCompleted')
 
-    def test_checklist_item(t) -> None:
-        with t.subTest('an event with no mark'):
-            ret = t.he.checklist_item
-            t.assertFalse(ret)
-
-        with t.subTest('the event of a checklist item'):
-            t.payload['checklist_item'] = True
-            ret = t.he.checklist_item
-            t.assertTrue(ret)
-
     def test_day(t) -> None:
         with t.subTest('the local day of occurred_at, in the zone'):
             ret = t.he.day
@@ -514,20 +504,16 @@ class HistoryEntryViewTests(TestCase):
     """Unit tests for battodo.history.HistoryEntryView."""
 
     def setUp(t) -> None:
-        t.entry = Mock(spec=['kind', 'checklist_item', 'day', 'attrs'])
+        t.entry = Mock(spec=['kind', 'day', 'attrs'])
         t.entry.kind = 'TaskCompleted'
-        t.entry.checklist_item = False
         t.entry.day = date(2026, 9, 30)
         t.entry.attrs = {}
         t.hev = HistoryEntryView(t.entry)
 
-    @patch.object(HistoryEntryView, '_label', new_callable=PropertyMock)
-    def test_lines(t, label: PropertyMock) -> None:
-        label.return_value = 'A label'
-
-        with t.subTest('the day and the label'):
+    def test_lines(t) -> None:
+        with t.subTest('the day and the kind'):
             ret = t.hev.lines
-            t.assertEqual(ret, ['  2026-09-30  A label'])
+            t.assertEqual(ret, ['  2026-09-30  TaskCompleted'])
 
         with t.subTest('then each attribute, in recorded order'):
             t.entry.attrs = {'place': 'Main St, Suite 4', 'cost': '45.00'}
@@ -537,21 +523,11 @@ class HistoryEntryViewTests(TestCase):
             t.assertEqual(
                 ret,
                 [
-                    '  2026-09-30  A label',
+                    '  2026-09-30  TaskCompleted',
                     '    place=Main St, Suite 4',
                     '    cost=45.00',
                 ],
             )
-
-    def test_label(t) -> None:
-        with t.subTest('the kind'):
-            ret = t.hev._label
-            t.assertEqual(ret, 'TaskCompleted')
-
-        with t.subTest('marked on the event of a checklist item'):
-            t.entry.checklist_item = True
-            ret = t.hev._label
-            t.assertEqual(ret, 'TaskCompleted (checklist item)')
 
 
 class HistoryJsonViewTests(TestCase):

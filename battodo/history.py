@@ -21,8 +21,6 @@ from .journal import COMPLETED_EVENT, SCRATCHED_EVENT, Journal
 
 # The text form of a history indents each level by two spaces.
 INDENT = '  '
-# The label the text form gives the event of a checklist item.
-CHECKLIST_LABEL = '(checklist item)'
 
 
 class TaskHistory:
@@ -94,12 +92,11 @@ class TaskHistory:
     def entries(self) -> list['HistoryEntry']:
         """Each close and reopen, and each other event with attributes.
 
-        A completion and a scratch each close the task. Newest first: by
-        day, then the later event in the journal first.
+        Only the events of the task's own are listed. A completion and a
+        scratch each close the task. Newest first: by day, then the
+        later event in the journal first.
         """
-        read = [
-            HistoryEntry(event, self._zone) for event in self._stream.events
-        ]
+        read = [HistoryEntry(event, self._zone) for event in self._stream.own]
         closes = (COMPLETED_EVENT, SCRATCHED_EVENT)
         listed = [
             entry
@@ -169,8 +166,8 @@ class StreamSelection:
 class TaskStream:
     """One task's stream: its events, in journal order (ADR 0014).
 
-    The events of a checklist item go on the stream of its owner, marked
-    as such. Every other event of the stream is the task's own.
+    An old journal can also hold the close of a child on the stream,
+    marked `checklist_item`. Every other event is the task's own.
     """
 
     def __init__(
@@ -180,7 +177,7 @@ class TaskStream:
         zone: tzinfo | None,
     ) -> None:
         self._stream_id = stream_id
-        self.events = events
+        self._events = events
         self._zone = zone
 
     @property
@@ -205,12 +202,12 @@ class TaskStream:
     @property
     def day(self) -> date:
         """The day of the last event, as a history entry reads it."""
-        return HistoryEntry(self.events[-1], self._zone).day
+        return HistoryEntry(self._events[-1], self._zone).day
 
     @property
     def seq(self) -> int:
         """The place of the last event in the journal."""
-        return self.events[-1]['seq']
+        return self._events[-1]['seq']
 
     @property
     def closed(self) -> bool:
@@ -270,7 +267,7 @@ class TaskStream:
         """The events of the task's own, in journal order."""
         return [
             event
-            for event in self.events
+            for event in self._events
                 if not event['payload'].get('checklist_item')
         ]  # fmt: skip
 
@@ -286,11 +283,6 @@ class HistoryEntry:
     def kind(self) -> str:
         """The event type."""
         return self._event['type']
-
-    @property
-    def checklist_item(self) -> bool:
-        """Whether the event belongs to a checklist item."""
-        return bool(self._event['payload'].get('checklist_item'))
 
     @property
     def day(self) -> date:
@@ -353,23 +345,15 @@ class HistoryEntryView:
 
     @property
     def lines(self) -> list[str]:
-        """The day and the label, then one `key=value` line each."""
+        """The day and the kind, then one `key=value` line each."""
         day = self._entry.day.isoformat()
         return [
-            f'{INDENT}{day}{INDENT}{self._label}',
+            f'{INDENT}{day}{INDENT}{self._entry.kind}',
             *(
                 f'{INDENT * 2}{key}={value}'
                 for key, value in self._entry.attrs.items()
             ),
         ]
-
-    @property
-    def _label(self) -> str:
-        """The kind. The checklist marker labels a checklist item's."""
-        kind = self._entry.kind
-        return (
-            f'{kind} {CHECKLIST_LABEL}' if self._entry.checklist_item else kind
-        )
 
 
 class HistoryJsonView:
@@ -393,8 +377,7 @@ class HistoryJsonView:
         Shaped as::
 
             {"id": "ab12cd", "title": "Renew the parking permit",
-             "entries": [{"kind": "TaskCompleted",
-                          "checklist_item": false, "day": "2026-09-30",
+             "entries": [{"kind": "TaskCompleted", "day": "2026-09-30",
                           "attrs": {"cost": "45.00"}}]}
 
         `title` is null when no event of the task's own records one.
@@ -422,7 +405,6 @@ class HistoryEntryJsonView:
         """The entry as `HistoryJsonView._data` records it."""
         return {
             'kind': self._entry.kind,
-            'checklist_item': self._entry.checklist_item,
             'day': self._entry.day.isoformat(),
             'attrs': self._entry.attrs,
         }
