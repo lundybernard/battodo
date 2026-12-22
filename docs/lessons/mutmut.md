@@ -17,8 +17,8 @@ read 2026-10-19 at mutmut 3.8.0 (`HISTORY.rst`). battodo locks 3.8.0
   not posted.
 - The copy step fails on a destination file that another user owns.
   `shutil.copy` runs `copystat`, which raises `PermissionError` even
-  with group write on the directory. battodo works around it in
-  `pyproject.toml:162-171`. An upstream issue is optional.
+  with group write on the directory. battodo works around it in the
+  `_mutate` task of `pyproject.toml`. An upstream issue is optional.
 - Only `rm -rf mutants/` gives a cold run. The cache is mtime-based on
   the copies, and a delete of `mutmut-stats.json` alone remaps only the
   new test ids. Why: a stale survivor list reads as a real result.
