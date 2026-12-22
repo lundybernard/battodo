@@ -116,6 +116,9 @@ stamped — `[ADDED:today]` in the user's local day, since ADR 0005
 computes rank from it, and `[ID:]`, because a task btodo itself created
 has no reason to wait for the lazy injection hand-written ones get.
 
+> Amended 2026-12-22 by [ADR 0005](0005-computed-rank.md): an absent `P`
+> reads as the neutral multiplier 1, and `[P:0]` parks the task at rank 0.
+
 **What is checked.** `DUE` must be an ISO date, and is written back
 normalised: `date.fromisoformat` accepts more spellings on newer
 interpreters, and a line's meaning must not depend on which one wrote
