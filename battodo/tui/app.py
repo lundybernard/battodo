@@ -14,6 +14,9 @@ from textual.widgets import DataTable, Footer, Header, Static
 from .forms import AddForm, CloseForm
 from .session import RankedTask, Ranking, Refusal, Session, Subtask, TodoItem
 
+# How often the screen reads the lists again, for the writes of others.
+REFRESH_SECONDS = 5.0
+
 
 class TodoApp(App[None]):
     """The application, on the lists of one session."""

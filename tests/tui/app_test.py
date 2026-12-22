@@ -6,7 +6,7 @@ from unittest import IsolatedAsyncioTestCase, TestCase
 from unittest.mock import MagicMock, patch
 
 from textual.events import Key
-from textual.widgets import DataTable, Static
+from textual.widgets import DataTable, Input, Static
 
 from battodo.tui.app import TodoApp
 from battodo.tui.demo import DemoLists
@@ -445,3 +445,67 @@ class CloseFormTests(IsolatedAsyncioTestCase):
             t.assertEqual(
                 shown(t.app, '#status'), 'There is no task to close.'
             )
+
+
+@patch('battodo.tui.app.REFRESH_SECONDS', 0.05)
+class RefreshTests(IsolatedAsyncioTestCase):
+    """End-to-end tests for the timer of battodo.tui.app.RankedScreen."""
+
+    def setUp(t) -> None:
+        t.app, t.source = start_app(t)
+        t.work = t.source / 'work.md'
+
+    def write_urgent(t) -> None:
+        """Add a task at the head of the view, as another writer does."""
+        text = t.work.read_text()
+        urgent = '- [ ] Call back [P:5] [DUE:2026-08-04] [ADDED:2026-07-01]'
+        t.work.write_text(
+            text.replace('## Open\n\n', f'## Open\n\n{urgent}\n')
+        )
+
+    async def test_view(t) -> None:
+        async with t.app.run_test(size=SIZE) as pilot:
+            await pilot.press('down', 'down')
+            await pilot.pause()
+            t.write_urgent()
+            await pilot.pause(0.5)
+            first, page = rows(t.app)[0], shown(t.app, '#page')
+
+        with t.subTest('the new task shows'):
+            t.assertEqual(first, ('work', 'OVERDUE', 'Call back'))
+        with t.subTest('the cursor stays on its task'):
+            t.assertEqual(page.partition('\n')[0], 'Prepare the workshop')
+
+    async def test_page(t) -> None:
+        async with t.app.run_test(size=SIZE) as pilot:
+            await pilot.press('down', 'down')
+            await pilot.pause()
+            text = t.work.read_text()
+            t.work.write_text(text.replace('Two hours', 'Three hours'))
+            await pilot.pause(0.5)
+            page = shown(t.app, '#page')
+
+        t.assertIn('Three hours, for about ten people.', page)
+
+    @patch.object(
+        DataTable, 'clear', autospec=True, side_effect=DataTable.clear
+    )
+    async def test_no_change(t, clear: MagicMock) -> None:
+        async with t.app.run_test(size=SIZE) as pilot:
+            await pilot.pause(0.5)
+
+        clear.assert_called_once()
+
+    async def test_open_form(t) -> None:
+        async with t.app.run_test(size=SIZE) as pilot:
+            await pilot.press('a', *'Half a ti')
+            t.write_urgent()
+            await pilot.pause(0.5)
+            await pilot.press(*'tle')
+            text = t.app.screen.query_one('#title', Input).value
+            await pilot.press('escape')
+            await pilot.pause()
+            first = rows(t.app)[0]
+
+        t.assertEqual(text, 'Half a title')
+        t.assertEqual(first, ('work', 'OVERDUE', 'Call back'))
