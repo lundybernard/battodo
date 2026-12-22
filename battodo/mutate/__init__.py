@@ -34,14 +34,8 @@ The package re-exports the names that outside code reads, so
 `battodo.mutate` stays the one import path.
 """
 
-from .addition import (
-    Addition,
-    Annotation,
-    Backfill,
-    Reopen,
-    SubtaskAddition,
-    Update,
-)
+from .addition import Addition, Backfill, Reopen, SubtaskAddition, Update
+from .annotation import Annotation
 from .changeset import (
     ATTRIBUTES_MARK,
     COMPLETED_LOG,

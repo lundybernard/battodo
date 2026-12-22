@@ -64,6 +64,7 @@ SOURCE = '<source>'
 # The modules that draw new ids.
 MUTATE = (
     'battodo.mutate.addition',
+    'battodo.mutate.annotation',
     'battodo.mutate.completion',
 )
 # A new id as the stand-in draws it. No drawn text holds one: a title
