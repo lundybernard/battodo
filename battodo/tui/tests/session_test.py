@@ -1,0 +1,171 @@
+from datetime import date, datetime
+from json import dumps
+from pathlib import Path
+from unittest import TestCase
+from unittest.mock import MagicMock, Mock, patch
+from zoneinfo import ZoneInfo
+
+from ..session import (
+    RankedTask,
+    Ranking,
+    Refusal,
+    Session,
+    refusals,
+)
+
+SRC = 'battodo.tui.session'
+TZ = ZoneInfo('America/Los_Angeles')
+NOW = datetime(2026, 8, 5, 10, 30, tzinfo=TZ)
+TODAY = date(2026, 8, 5)
+
+TASK_RECORD = {
+    'list': 'the-list',
+    'id': 'ab12cd',
+    'title': 'A title',
+    'rank': 6.0,
+    'priority': 2.0,
+    'loe': None,
+    'due': '2026-08-07',
+    'subtasks': 3,
+}
+RANKED_TASK = RankedTask(
+    list_name='the-list',
+    task_id='ab12cd',
+    title='A title',
+    rank=6.0,
+    due='2026-08-07',
+    subtasks=3,
+)
+LIST_RECORD = {'name': 'the-list', 'hidden': 2, 'tasks': [TASK_RECORD]}
+VIEW_RECORD = {
+    'date': '2026-08-05',
+    'active': ['the-list'],
+    'categories': [LIST_RECORD, LIST_RECORD],
+}
+RANKING = Ranking(day=TODAY, hidden=4, tasks=(RANKED_TASK, RANKED_TASK))
+
+
+class SessionTests(TestCase):
+    """Unit tests for battodo.tui.session.Session."""
+
+    datetime: MagicMock
+    discover_lists: MagicMock
+    get_view: MagicMock
+    time_zone: MagicMock
+
+    def setUp(t) -> None:
+        for target in ('datetime', 'discover_lists', 'get_view', 'time_zone'):
+            patcher = patch(f'{SRC}.{target}', autospec=True)
+            setattr(t, target, patcher.start())
+            t.addCleanup(patcher.stop)
+        t.datetime.now.return_value = NOW
+        t.time_zone.return_value = TZ
+
+        view = Mock(spec=['source_dir'], source_dir='~/the-source')
+        t.conf = Mock(spec=['view'], view=view)
+        t.session = Session(t.conf)
+
+    def test__now(t) -> None:
+        ret = t.session._now
+
+        t.assertEqual(ret, NOW)
+        t.time_zone.assert_called_once_with(t.conf)
+        t.datetime.now.assert_called_once_with(TZ)
+
+    def test_lists(t) -> None:
+        with t.subTest('the stem of each discovered file'):
+            t.discover_lists.return_value = [Path('a.md'), Path('b.md')]
+
+            ret = t.session.lists
+
+            t.assertEqual(ret, ['a', 'b'])
+            t.discover_lists.assert_called_once_with(
+                Path('~/the-source').expanduser()
+            )
+
+        with t.subTest('raises Refusal when a list does not read'):
+            t.discover_lists.side_effect = OSError('unreadable')
+
+            with t.assertRaises(Refusal) as caught:
+                _ = t.session.lists
+
+            t.assertEqual(str(caught.exception), 'unreadable')
+
+    def test_ranking(t) -> None:
+        for show_all in (False, True):
+            with t.subTest('reads the JSON view', show_all=show_all):
+                t.get_view.reset_mock()
+                t.get_view.return_value = dumps(VIEW_RECORD)
+
+                ret = t.session.ranking(show_all=show_all)
+
+                t.assertEqual(ret, RANKING)
+                t.get_view.assert_called_once_with(
+                    t.conf, NOW, show_all=show_all
+                )
+
+        with t.subTest('raises Refusal when battodo refuses'):
+            t.get_view.reset_mock()
+            t.get_view.side_effect = ValueError('no such source')
+
+            with t.assertRaises(Refusal) as caught:
+                t.session.ranking(show_all=False)
+
+            t.assertEqual(str(caught.exception), 'no such source')
+
+
+class RefusalsTests(TestCase):
+    """Unit tests for battodo.tui.session.refusals."""
+
+    def test_error(t) -> None:
+        cause = KeyError('the-key')
+
+        with t.assertRaises(Refusal) as caught, refusals():
+            raise cause
+
+        t.assertEqual(str(caught.exception), "'the-key'")
+        t.assertIs(caught.exception.__cause__, cause)
+
+    def test_no_error(t) -> None:
+        with refusals():
+            ret = 'the block ran'
+        t.assertEqual(ret, 'the block ran')
+
+
+class RankingTests(TestCase):
+    """Unit tests for battodo.tui.session.Ranking."""
+
+    def test_from_record(t) -> None:
+        ret = Ranking.from_record(VIEW_RECORD)
+        t.assertEqual(ret, RANKING)
+
+
+class RankedTaskTests(TestCase):
+    """Unit tests for battodo.tui.session.RankedTask."""
+
+    def test_from_record(t) -> None:
+        ret = RankedTask.from_record(TASK_RECORD)
+        t.assertEqual(ret, RANKED_TASK)
+
+    def test_selector(t) -> None:
+        for label, task_id, selector in (
+            ('the id', 'ab12cd', 'ab12cd'),
+            ('the title of a task with no id', None, 'A title'),
+        ):
+            with t.subTest(label):
+                task = RankedTask('the-list', task_id, 'A title', 1.0, None, 0)
+                ret = task.selector
+                t.assertEqual(ret, selector)
+
+    def test_due_label(t) -> None:
+        for label, due, expected in (
+            ('no due date', None, ''),
+            ('before the day', '2026-08-04', 'OVERDUE'),
+            ('on the day', '2026-08-05', 'TODAY'),
+            ('after the day', '2026-08-06', '2026-08-06'),
+            ('not a date', '1 May', '1 May'),
+        ):
+            with t.subTest(label):
+                task = RankedTask('the-list', None, 'A title', 1.0, due, 0)
+                ret = task.due_label(TODAY)
+                t.assertEqual(ret, expected)
