@@ -1,4 +1,4 @@
-"""Refusal test for the priority.
+"""CLI tests for the priority.
 
 The fixture lists are copied to a temporary directory first: `add` and
 `update` write, and the committed fixtures are read-only inputs to the
@@ -6,6 +6,7 @@ The fixture lists are copied to a temporary directory first: `add` and
 
 `-p` takes a whole number that `int` reads. A superscript digit is not
 one, so `add` and `update` refuse it, write nothing, and journal no event.
+`add --help` states the priority of a task with no `-p`.
 """
 
 from datetime import datetime
@@ -26,7 +27,7 @@ SOURCE_VAR = 'BATTODO_VIEW_SOURCE_DIR'
 
 
 class PriorityCommandTests(TestCase):
-    """Refusal tests for the `-p` option."""
+    """CLI tests for the `-p` option."""
 
     maxDiff = None
 
@@ -41,6 +42,16 @@ class PriorityCommandTests(TestCase):
         t.datetime = patcher.start()
         t.addCleanup(patcher.stop)
         t.datetime.now.return_value = FROZEN
+
+    def test_add_help(t) -> None:
+        # The width keeps the help of the option on one line.
+        ret, _, code = run_cli(['add', '--help'], t.env | {'COLUMNS': '200'})
+
+        t.assertIn(
+            'priority multiplier, 0 and up; absent reads as the neutral 1\n',
+            ret,
+        )
+        t.assertEqual(code, 0)
 
     def test_priority_refused(t) -> None:
         """A superscript digit reports on stderr and writes nothing."""
