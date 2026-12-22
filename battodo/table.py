@@ -6,10 +6,109 @@ down the whole page, and joins the tables under its header with
 `page_text`.
 """
 
+from dataclasses import dataclass
+from functools import cached_property
+
 INDENT = '  '
 GAP = '  '
 RULE = '─'
 ELLIPSIS = '…'
+
+
+class Page:
+    """A header, then one table per section, all at the same widths.
+
+    One set of widths serves every table, so the columns line up down
+    the whole page.
+    """
+
+    def __init__(
+        self,
+        header: str,
+        columns: tuple[str, ...],
+        align: tuple[str, ...],
+        sections: list['PageSection'],
+        elastic: 'ElasticColumn | None' = None,
+    ) -> None:
+        self._header = header
+        self._columns = columns
+        self._align = align
+        self._sections = sections
+        self._elastic = elastic
+
+    @property
+    def text(self) -> str:
+        """The header, then each table under a blank line."""
+        return '\n\n'.join(
+            [self._header, *(table.text for table in self._tables)]
+        )
+
+    @property
+    def _tables(self) -> list['Table']:
+        return [
+            Table(
+                section.name,
+                self._columns,
+                self._align,
+                section.rows,
+                self._widths,
+                section.hidden,
+            )
+            for section in self._sections
+        ]
+
+    @cached_property
+    def _widths(self) -> list[int]:
+        """Each column's width, the elastic one fitted to its line."""
+        if self._elastic is None:
+            return self._content_widths
+        return self._elastic.fit(self._content_widths)
+
+    @property
+    def _content_widths(self) -> list[int]:
+        """Each column's width: its widest cell, the name included."""
+        return [
+            max(len(cell) for cell in column)
+            for column in zip(self._columns, *self._rows)
+        ]
+
+    @property
+    def _rows(self) -> list[tuple[str, ...]]:
+        """The rows of every section, in the order of the page."""
+        return [
+            row
+            for section in self._sections
+            for row in section.rows
+        ]  # fmt: skip
+
+
+@dataclass(frozen=True)
+class PageSection:
+    """One table of a page: its name, its rows, and how many it holds back."""
+
+    name: str
+    rows: list[tuple[str, ...]]
+    hidden: int = 0
+
+
+@dataclass(frozen=True)
+class ElasticColumn:
+    """The column that gives way when a line has too little room."""
+
+    position: int
+    minimum: int
+    line_width: int
+
+    def fit(self, widths: list[int]) -> list[int]:
+        """`widths`, with this column cut to the room the others leave.
+
+        The column keeps its minimum, so a narrower line overruns.
+        """
+        width = widths[self.position]
+        room = self.line_width - (table_width(widths) - width)
+        fitted = list(widths)
+        fitted[self.position] = max(self.minimum, min(width, room))
+        return fitted
 
 
 def page_text(header: str, tables: list['Table']) -> str:
@@ -44,6 +143,11 @@ class Table:
         self._rows = rows
         self._widths = widths
         self._hidden = hidden
+
+    @property
+    def text(self) -> str:
+        """The heading, then the lines under it."""
+        return '\n'.join([self.heading, *self.lines])
 
     @property
     def heading(self) -> str:

@@ -1,8 +1,18 @@
 from unittest import TestCase
-from unittest.mock import Mock
+from unittest.mock import MagicMock, Mock, PropertyMock, call, patch
 
-from ..table import Table, _clip, column_widths, page_text, table_width
+from ..table import (
+    ElasticColumn,
+    Page,
+    PageSection,
+    Table,
+    _clip,
+    column_widths,
+    page_text,
+    table_width,
+)
 
+SRC = 'battodo.table'
 COLUMNS = ('NUM', 'TEXT')
 ALIGN = ('>', '<')
 # Two columns wide enough to lay a short row out without a cut.
@@ -17,6 +27,145 @@ def table(heading: str, *lines: str) -> Mock:
     stub.heading = heading
     stub.lines = list(lines)
     return stub
+
+
+class PageTests(TestCase):
+    """Unit tests for battodo.table.Page."""
+
+    def setUp(t) -> None:
+        rows: list[tuple[str, ...]] = [('1', 'A cell'), ('12345', 'A')]
+        other_rows: list[tuple[str, ...]] = [('2', 'Another')]
+        t.sections = [
+            PageSection('a-list', rows),
+            PageSection('another-list', other_rows, hidden=3),
+        ]
+        t.page = Page(
+            'a-header',
+            COLUMNS,
+            ALIGN,
+            t.sections,
+            # Default: elastic=None,
+        )
+
+    @patch.object(Page, '_tables', new_callable=PropertyMock)
+    def test_text(t, tables: PropertyMock) -> None:
+        with t.subTest('the header alone'):
+            tables.return_value = []
+            ret = t.page.text
+            t.assertEqual(ret, 'a-header')
+
+        with t.subTest('then each table under a blank line'):
+            tables.reset_mock()
+            tables.return_value = [
+                Mock(spec=Table, text='a-table\na-line'),
+                Mock(spec=Table, text='another-table'),
+            ]
+
+            ret = t.page.text
+
+            t.assertEqual(
+                ret,
+                'a-header\n\na-table\na-line\n\nanother-table',
+            )
+
+    @patch(f'{SRC}.Table', autospec=True)
+    @patch.object(Page, '_widths', new_callable=PropertyMock)
+    def test_tables(t, widths: PropertyMock, table: MagicMock) -> None:
+        ret = t.page._tables
+
+        # A table per section, each at the widths of the page.
+        t.assertEqual(ret, [table.return_value] * 2)
+        t.assertEqual(
+            table.call_args_list,
+            [
+                call(
+                    'a-list',
+                    COLUMNS,
+                    ALIGN,
+                    t.sections[0].rows,
+                    widths.return_value,
+                    0,
+                ),
+                call(
+                    'another-list',
+                    COLUMNS,
+                    ALIGN,
+                    t.sections[1].rows,
+                    widths.return_value,
+                    3,
+                ),
+            ],
+        )
+
+    @patch.object(Page, '_content_widths', new_callable=PropertyMock)
+    def test_widths(t, content_widths: PropertyMock) -> None:
+        with t.subTest('default parameters'):
+            ret = t.page._widths
+            t.assertIs(ret, content_widths.return_value)
+
+        with t.subTest('an elastic column fits itself to its line'):
+            content_widths.reset_mock()
+            t.page.__dict__.pop('_widths', None)
+            t.page._elastic = Mock(spec=ElasticColumn)
+
+            ret = t.page._widths
+
+            t.page._elastic.fit.assert_called_once_with(
+                content_widths.return_value
+            )
+            t.assertIs(ret, t.page._elastic.fit.return_value)
+
+    @patch.object(Page, '_rows', new_callable=PropertyMock)
+    def test_content_widths(t, rows: PropertyMock) -> None:
+        with t.subTest('the widest cell of any row'):
+            rows.return_value = [('1', 'A cell'), ('12345', 'Another')]
+            ret = t.page._content_widths
+            t.assertEqual(ret, [5, 7])
+
+        with t.subTest('the column name counts too'):
+            rows.reset_mock()
+            rows.return_value = [('1', 'A')]
+            ret = t.page._content_widths
+            t.assertEqual(ret, [len('NUM'), len('TEXT')])
+
+        with t.subTest('with no rows, the names alone'):
+            rows.reset_mock()
+            rows.return_value = []
+            ret = t.page._content_widths
+            t.assertEqual(ret, [len('NUM'), len('TEXT')])
+
+    def test_rows(t) -> None:
+        ret = t.page._rows
+        # The rows of every section, in the order of the page.
+        t.assertEqual(ret, [('1', 'A cell'), ('12345', 'A'), ('2', 'Another')])
+
+
+class ElasticColumnTests(TestCase):
+    """Unit tests for battodo.table.ElasticColumn."""
+
+    def test_fit(t) -> None:
+        # The indent, the gap and the other column take 9 of each line.
+        cases = {
+            'the room left over, when the column needs more': (29, 20),
+            'no more than the column needs, when there is more': (100, 40),
+            'the minimum, when the line has less room than that': (12, 8),
+        }
+
+        for name, (line_width, expected) in cases.items():
+            with t.subTest(name):
+                column = ElasticColumn(1, minimum=8, line_width=line_width)
+                ret = column.fit([5, 40])
+                t.assertEqual(ret, [5, expected])
+
+        with t.subTest('a short column still gets the minimum'):
+            column = ElasticColumn(1, minimum=8, line_width=100)
+            ret = column.fit([5, 4])
+            t.assertEqual(ret, [5, 8])
+
+        with t.subTest('the widths passed in stay as they are'):
+            widths = [5, 40]
+            ElasticColumn(1, minimum=8, line_width=29).fit(widths)
+            t.assertEqual(widths, [5, 40])
 
 
 class PageTextTests(TestCase):
@@ -59,6 +208,16 @@ class TableTests(TestCase):
             WIDTHS,
             # Default: hidden=0,
         )
+
+    @patch.object(Table, 'lines', new_callable=PropertyMock)
+    @patch.object(Table, 'heading', new_callable=PropertyMock)
+    def test_text(t, heading: PropertyMock, lines: PropertyMock) -> None:
+        heading.return_value = 'a-heading'
+        lines.return_value = ['a-line', 'another-line']
+
+        ret = t.tb.text
+
+        t.assertEqual(ret, 'a-heading\na-line\nanother-line')
 
     def test_title(t) -> None:
         with t.subTest('a plain name is capitalized'):
