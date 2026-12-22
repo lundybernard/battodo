@@ -10,10 +10,11 @@ from ..completed import (
     DigestView,
     Group,
     GroupJsonView,
+    GroupView,
+    PageSection,
     Record,
     RecordJsonView,
     RecordView,
-    Table,
     read_attributes,
     read_record,
     split_attributes,
@@ -387,77 +388,73 @@ class DigestViewTests(TestCase):
             'Completed week: 2026-07-30 to 2026-08-05 — 2 done',
         )
 
-    @patch(f'{SRC}.RecordView', autospec=True)
-    def test_widths(t, record_view: MagicMock) -> None:
-        with t.subTest('each column as wide as its widest cell'):
-            record_view.return_value.cells = ('2026-08-02', 'A record cell')
-            ret = t.v._widths
-            t.assertEqual(ret, [10, len('A record cell')])
-
-        with t.subTest('the cells of each record come from its view'):
-            t.assertEqual(
-                record_view.call_args_list,
-                [call(record) for record in t.records],
-            )
-
-        with t.subTest('the column name counts too'):
-            record_view.return_value.cells = ('2026-08-05', 'Go')
-            ret = DigestView(t.digest)._widths
-            t.assertEqual(ret, [10, len('TASK')])
-
-        with t.subTest('and with no records, the names alone'):
-            t.digest.records = []
-            ret = DigestView(t.digest)._widths
-            t.assertEqual(ret, [len('DATE'), len('TASK')])
-
-    @patch(f'{SRC}.Table', autospec=True)
-    @patch(f'{SRC}.RecordView', autospec=True)
-    def test_tables(t, record_view: MagicMock, table: MagicMock) -> None:
-        record_view.return_value.cells = ('2026-08-02', 'A record cell')
-        t.v._widths = [10, 28]
-
-        ret = t.v._tables
-
-        # A table per group, at the widths of the digest, with the cells
-        # of each record it holds.
-        t.assertEqual(ret, [table.return_value] * 2)
-        t.assertEqual(
-            record_view.call_args_list,
-            [call(record) for record in t.records],
-        )
-        t.assertEqual(
-            table.call_args_list,
-            [
-                call(
-                    'work',
-                    ('DATE', 'TASK'),
-                    ('<', '<'),
-                    [('2026-08-02', 'A record cell')],
-                    [10, 28],
-                ),
-                call(
-                    'unlisted',
-                    ('DATE', 'TASK'),
-                    ('<', '<'),
-                    [('2026-08-02', 'A record cell')],
-                    [10, 28],
-                ),
-            ],
-        )
-
-    @patch(f'{SRC}.page_text', autospec=True)
-    def test_text(t, page_text: MagicMock) -> None:
-        t.v._tables = [Mock(spec=Table)]
-
+    @patch.object(DigestView, '_page', new_callable=PropertyMock)
+    def test_text(t, page: PropertyMock) -> None:
         ret = t.v.text
+        t.assertIs(ret, page.return_value.text)
 
-        # The header, then the tables, laid out as one page.
-        page_text.assert_called_once_with(t.v._header, t.v._tables)
-        t.assertIs(ret, page_text.return_value)
+    @patch(f'{SRC}.Page', autospec=True)
+    @patch.object(DigestView, '_sections', new_callable=PropertyMock)
+    @patch.object(DigestView, '_header', new_callable=PropertyMock)
+    def test_page(
+        t,
+        header: PropertyMock,
+        sections: PropertyMock,
+        page: MagicMock,
+    ) -> None:
+        ret = t.v._page
+
+        page.assert_called_once_with(
+            header.return_value,
+            ('DATE', 'TASK'),
+            ('<', '<'),
+            sections.return_value,
+        )
+        t.assertIs(ret, page.return_value)
+
+    @patch(f'{SRC}.GroupView', autospec=True)
+    def test_sections(t, group_view: MagicMock) -> None:
+        ret = t.v._sections
+
+        # One per group, in the digest's order.
+        t.assertEqual(ret, [group_view.return_value.section] * 2)
+        t.assertEqual(
+            group_view.call_args_list,
+            [call(group) for group in t.digest.groups],
+        )
 
     def test___str__(t) -> None:
         ret = str(t.v)
         t.assertEqual(ret, t.v.text)
+
+
+class GroupViewTests(TestCase):
+    """Unit tests for battodo.completed.GroupView."""
+
+    def setUp(t) -> None:
+        t.group = Mock(spec=Group)
+        t.group.name = 'a-category'
+        t.gv = GroupView(t.group)
+
+    @patch.object(GroupView, '_rows', new_callable=PropertyMock)
+    def test_section(t, rows: PropertyMock) -> None:
+        ret = t.gv.section
+        t.assertEqual(ret, PageSection('a-category', rows.return_value))
+
+    @patch(f'{SRC}.RecordView', autospec=True)
+    def test_rows(t, record_view: MagicMock) -> None:
+        first = Mock(spec=Record)
+        second = Mock(spec=Record)
+        t.group.records = [first, second]
+
+        ret = t.gv._rows
+
+        # The cells of each record, in the group's order.
+        t.assertEqual(ret, [record_view.return_value.cells] * 2)
+        t.assertEqual(
+            record_view.call_args_list,
+            [call(first), call(second)],
+        )
 
 
 class RecordViewTests(TestCase):

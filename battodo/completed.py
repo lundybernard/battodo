@@ -37,7 +37,7 @@ from batconf import Configuration
 from .lists import category_order
 from .mutate import ATTRIBUTES_MARK, COMPLETED_LOG, DONE_STATUS
 from .parser import FIELD_RE, parse_date
-from .table import Table, column_widths, page_text
+from .table import Page, PageSection
 
 # The field separator a completion is written with. The log's name and
 # its statuses come from `mutate`, which writes them.
@@ -263,7 +263,11 @@ class DigestView:
 
     @cached_property
     def text(self) -> str:
-        return page_text(self._header, self._tables)
+        return self._page.text
+
+    @property
+    def _page(self) -> Page:
+        return Page(self._header, COLUMNS, ALIGN, self._sections)
 
     def __str__(self) -> str:
         return self.text
@@ -275,18 +279,9 @@ class DigestView:
             f'— {len(self._digest.records)} done'
         )
 
-    @cached_property
-    def _tables(self) -> list[Table]:
-        return [
-            Table(
-                group.name,
-                COLUMNS,
-                ALIGN,
-                [RecordView(record).cells for record in group.records],
-                self._widths,
-            )
-            for group in self._digest.groups
-        ]
+    @property
+    def _sections(self) -> list[PageSection]:
+        return [GroupView(group).section for group in self._digest.groups]
 
     @property
     def _span(self) -> str:
@@ -295,15 +290,21 @@ class DigestView:
             return self._digest.end.isoformat()
         return f'{self._digest.start} to {self._digest.end}'
 
-    @cached_property
-    def _widths(self) -> list[int]:
-        """Each column's width: its widest cell, the name included.
 
-        Sized against every record at once, so one set of widths serves
-        all of the tables and the columns line up down the whole page.
-        """
-        cells = [RecordView(record).cells for record in self._digest.records]
-        return column_widths(COLUMNS, cells)
+class GroupView:
+    """One category's records laid out as a section of the page."""
+
+    def __init__(self, group: Group) -> None:
+        self._group = group
+
+    @property
+    def section(self) -> PageSection:
+        return PageSection(self._group.name, self._rows)
+
+    @property
+    def _rows(self) -> list[tuple[str, ...]]:
+        """The cells of each record."""
+        return [RecordView(record).cells for record in self._group.records]
 
 
 class RecordView:
