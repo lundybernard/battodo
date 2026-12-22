@@ -197,15 +197,14 @@ class TaskStream:
     def title(self) -> str | None:
         """The current title of the task.
 
-        The snapshot title, with the title delta applied, of the last
-        event of the task's own. None when the stream holds none.
+        None when the stream holds no event of the task's own.
         """
-        own = self.own
-        if not own:
-            return None
-        payload = own[-1]['payload']
-        renamed = payload.get('delta', {}).get('title')
-        return renamed[1] if renamed else payload['snapshot']['title']
+        return self._last_own.title if self._last_own else None
+
+    @property
+    def _last_own(self) -> 'JournalEvent | None':
+        """The last event of the task's own, or None."""
+        return next(reversed(self.own_events), None)
 
     @property
     def own_events(self) -> list['JournalEvent']:
@@ -250,8 +249,7 @@ class TaskStream:
     @property
     def snapshot(self) -> dict[str, Any] | None:
         """The snapshot of the last event of the task's own, or None."""
-        own = self.own
-        return own[-1]['payload']['snapshot'] if own else None
+        return self._last_own.snapshot if self._last_own else None
 
     @property
     def list_name(self) -> str:
@@ -390,6 +388,31 @@ class JournalEvent:
     def _delta(self) -> dict[str, Any]:
         """The old and the new value of each change. Absent reads as none."""
         return self._payload.get('delta', {})
+
+    @property
+    def title(self) -> str:
+        """The title the event leaves the task with.
+
+        The snapshot title, with the title delta applied.
+        """
+        if self._title_delta:
+            return self._title_delta[1]
+        return self._snapshot_title
+
+    @property
+    def _title_delta(self) -> list[str] | None:
+        """The old and the new title, or None without a rename."""
+        return self._delta.get('title')
+
+    @property
+    def _snapshot_title(self) -> str:
+        """The title as the snapshot records it."""
+        return self.snapshot['title']
+
+    @property
+    def snapshot(self) -> dict[str, Any]:
+        """The task as the event records it."""
+        return self._payload['snapshot']
 
 
 class HistoryView:

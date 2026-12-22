@@ -220,45 +220,35 @@ class TaskStreamTests(TestCase):
     """Unit tests for battodo.history.TaskStream."""
 
     def setUp(t) -> None:
-        t.events: list[dict[str, Any]] = [
-            {'payload': {'delta': {}, 'snapshot': {'title': 'A first'}}},
-            {
-                'payload': {
-                    'delta': {'title': ['A second', 'A third']},
-                    'snapshot': {'title': 'A second'},
-                },
-            },
-            {
-                'payload': {
-                    'snapshot': {'title': 'A fieldless subtask'},
-                    'checklist_item': True,
-                },
-            },
-        ]
-        t.ts = TaskStream('task/ab12cd', t.events, ZONE)
+        t.ts = TaskStream('task/ab12cd', [], ZONE)
 
     def test_task_id(t) -> None:
         ret = t.ts.task_id
         t.assertEqual(ret, 'ab12cd')
 
-    @patch.object(TaskStream, 'own', new_callable=PropertyMock)
-    def test_title(t, own: PropertyMock) -> None:
-        cases = {
-            'the snapshot title of the last event of its own': (
-                [{'payload': {'snapshot': {'title': 'A first'}}}],
-                'A first',
-            ),
-            'with its title delta applied': (
-                [t.events[0], t.events[1]],
-                'A third',
-            ),
-            'none without an event of its own': ([], None),
-        }
-        for name, (events, expected) in cases.items():
-            with t.subTest(name):
-                own.return_value = events
-                ret = t.ts.title
-                t.assertEqual(ret, expected)
+    @patch.object(TaskStream, '_last_own', new_callable=PropertyMock)
+    def test_title(t, last_own: PropertyMock) -> None:
+        with t.subTest('the title the last event of its own leaves'):
+            last_own.return_value = Mock(spec=['title'], title='A title')
+            ret = t.ts.title
+            t.assertEqual(ret, 'A title')
+
+        with t.subTest('none without an event of its own'):
+            last_own.return_value = None
+            ret = t.ts.title
+            t.assertIsNone(ret)
+
+    @patch.object(TaskStream, 'own_events', new_callable=PropertyMock)
+    def test__last_own(t, own_events: PropertyMock) -> None:
+        with t.subTest('the last event of its own'):
+            own_events.return_value = [sentinel.first, sentinel.last]
+            ret = t.ts._last_own
+            t.assertIs(ret, sentinel.last)
+
+        with t.subTest('none without an event of its own'):
+            own_events.return_value = []
+            ret = t.ts._last_own
+            t.assertIsNone(ret)
 
     @patch.object(TaskStream, '_events', new_callable=PropertyMock)
     def test_own_events(t, events: PropertyMock) -> None:
@@ -340,15 +330,15 @@ class TaskStreamTests(TestCase):
                 ret = t.ts.closed
                 t.assertIs(ret, expected)
 
-    @patch.object(TaskStream, 'own', new_callable=PropertyMock)
-    def test_snapshot(t, own: PropertyMock) -> None:
+    @patch.object(TaskStream, '_last_own', new_callable=PropertyMock)
+    def test_snapshot(t, last_own: PropertyMock) -> None:
         with t.subTest('the snapshot of the last event of its own'):
-            own.return_value = t.events[:2]
+            last_own.return_value = Mock(spec=['snapshot'])
             ret = t.ts.snapshot
-            t.assertEqual(ret, {'title': 'A second'})
+            t.assertIs(ret, last_own.return_value.snapshot)
 
         with t.subTest('none without an event of its own'):
-            own.return_value = []
+            last_own.return_value = None
             ret = t.ts.snapshot
             t.assertIsNone(ret)
 
@@ -563,6 +553,44 @@ class JournalEventTests(TestCase):
             t.payload['delta'] = sentinel.delta
             ret = t.je._delta
             t.assertIs(ret, sentinel.delta)
+
+    def test_title(t) -> None:
+        snapshot = {'title': 'A first'}
+        cases: dict[str, tuple[dict[str, Any], str]] = {
+            'the snapshot title': ({}, 'A first'),
+            'the title delta applied': (
+                {'delta': {'title': ['A first', 'A second']}},
+                'A second',
+            ),
+        }
+        for name, (payload, expected) in cases.items():
+            with t.subTest(name):
+                t.raw['payload'] = {'snapshot': snapshot, **payload}
+
+                ret = t.je.title
+
+                t.assertEqual(ret, expected)
+
+    def test__title_delta(t) -> None:
+        with t.subTest('none where the event renames nothing'):
+            t.payload['delta'] = {'P': ['1', '2']}
+            ret = t.je._title_delta
+            t.assertIsNone(ret)
+
+        with t.subTest('the old and the new title'):
+            t.payload['delta'] = {'title': ['A first', 'A second']}
+            ret = t.je._title_delta
+            t.assertEqual(ret, ['A first', 'A second'])
+
+    def test__snapshot_title(t) -> None:
+        t.payload['snapshot'] = {'title': 'A first'}
+        ret = t.je._snapshot_title
+        t.assertEqual(ret, 'A first')
+
+    def test_snapshot(t) -> None:
+        t.payload['snapshot'] = sentinel.snapshot
+        ret = t.je.snapshot
+        t.assertIs(ret, sentinel.snapshot)
 
 
 class HistoryViewTests(TestCase):
