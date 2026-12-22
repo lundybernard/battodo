@@ -312,9 +312,8 @@ class SubtaskAddition:
         SelectionError
             The parent's selector does not name exactly one open task.
         ValueError
-            The parent is a task in another list or a checklist item,
-            the title holds a line break, or a description line is
-            refused.
+            The parent is a task in another list, the title holds a line
+            break, or a description line is refused.
         """
         return self.document.text
 
@@ -377,17 +376,8 @@ class SubtaskAddition:
 
     @property
     def node(self) -> TaskNode:
-        """The parent as the parser reads it.
-
-        Raises
-        ------
-        ValueError
-            The parent is a checklist item. Any field written to one, an
-            `[ID:]` included, promotes it to a subtask (SCHEMA.md).
-        """
-        node = self.parent.node
-        node.refuse_checklist_item()
-        return node
+        """The parent as the parser reads it."""
+        return self.parent.node
 
     @cached_property
     def parent_id(self) -> str:
@@ -540,9 +530,9 @@ class Update:
         SelectionError
             The selector does not name exactly one open task.
         ValueError
-            The task is a checklist item, a subtask is given a field
-            only the top-level task carries or a list, the title holds
-            a line break, or a description line is refused.
+            A subtask is given a field only the top-level task carries
+            or a list, the title holds a line break, or a description
+            line is refused.
         ListError
             `list_name` names no discovered list.
         """
@@ -617,11 +607,10 @@ class Update:
         Raises
         ------
         ValueError
-            The task is a checklist item, or a subtask is given a list
-            or a field only the top-level task carries.
+            A subtask is given a list or a field only the top-level
+            task carries.
         """
         node = self.task.node
-        node.refuse_checklist_item()
         if self.nested:
             if self.list_name is not None:
                 raise ValueError(
@@ -1384,13 +1373,7 @@ class Completion:
         """One `TaskCompleted` per completion, deepest first.
 
         A scratch records one `TaskScratched` instead.
-
-        Raises
-        ------
-        ValueError
-            The named task is a checklist item and attributes are given.
         """
-        self.task.node.refuse_attributes(self.attrs)
         return [*self.assignments, *self._closes]
 
     @property
@@ -1498,8 +1481,7 @@ class Annotation:
         Raises
         ------
         ValueError
-            The note carries no attribute, or the task is a checklist
-            item, which takes no attributes.
+            The note carries no attribute.
         SelectionError
             The selector does not name exactly one open task.
         """
@@ -1539,17 +1521,8 @@ class Annotation:
 
     @property
     def node(self) -> TaskNode:
-        """The task as the parser reads it.
-
-        Raises
-        ------
-        ValueError
-            The task is a checklist item, which takes no attributes. An
-            `[ID:]` stamped on one would promote it to a subtask.
-        """
-        node = self.task.node
-        node.refuse_attributes(self.attrs)
-        return node
+        """The task as the parser reads it."""
+        return self.task.node
 
     @cached_property
     def task_id(self) -> str:

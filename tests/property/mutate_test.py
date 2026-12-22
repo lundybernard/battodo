@@ -873,7 +873,6 @@ def added_below(
     if name != LIST_FILE:
         raise ValueError(f'{parent!r} names a task in {LIST_FILE}, not {name}')
     node = ancestry[-1]
-    refuse_checklist_item(node)
     refuse_line_break(title)
     lines = description_lines(description or '')
     new = new_ids()
@@ -1039,12 +1038,11 @@ def reached_task(
     SelectionError
         The selector reached no open task, or several.
     ValueError
-        The task is a checklist item, or a subtask is given a list or a
-        field only the top-level task carries.
+        A subtask is given a list or a field only the top-level task
+        carries.
     """
     text, ancestry = reached(found)
     node = ancestry[-1]
-    refuse_checklist_item(node)
     if len(ancestry) > 1:
         if list_name is not None:
             raise ValueError(
@@ -1274,8 +1272,6 @@ def completed(
     last = ancestries[-1][-1]
     recurrence = last if last.repeat else None
     rescheduled = next_due(last.repeat or '', TODAY) if recurrence else None
-    if attrs:
-        refuse_checklist_attributes(ancestry[-1])
     ids = stream_ids(ancestries)
     closed = {each[-1].raw_index: each[-1] for each in ancestries}
     stamped: list[int] = []
@@ -1339,14 +1335,11 @@ def scratched(
 
     Nothing cascades. The event lands on the stream of the task, and a
     task with no id takes a new one there. The event carries the
-    attributes, which a checklist item does not take, and the day of
-    the scratch.
+    attributes and the day of the scratch.
     """
     attrs = attributes(given)
     text, ancestry = reached(found)
     node = ancestry[-1]
-    if attrs:
-        refuse_checklist_attributes(node)
     task_id = node.task_id or next(new_ids())
     doc = TodoDocument(text)
     doc.drop(node.block)
@@ -1372,16 +1365,14 @@ def annotated(
 ) -> 'Outcome':
     """The note on the stream of the task, which changes nothing in it.
 
-    A note that carries nothing is refused before the task is read, and
-    a checklist item takes no note. A task with no id is stamped first,
-    on an event of its own.
+    A note that carries nothing is refused before the task is read. A
+    task with no id is stamped first, on an event of its own.
     """
     attrs = attributes(given)
     if not attrs:
         raise ValueError('nothing to note: give a note or an attribute')
     text, ancestry = reached(found)
     node = ancestry[-1]
-    refuse_checklist_attributes(node)
     task_id = node.task_id or next(new_ids())
     doc = TodoDocument(text)
     events = []
@@ -1536,18 +1527,6 @@ def attributes(given: Attributes) -> dict[str, str]:
             raise ValueError(f'attribute {key!r} is given twice')
         found[key] = value
     return found
-
-
-def refuse_checklist_attributes(task: TaskNode) -> None:
-    """Refuse attributes on a checklist item.
-
-    Raises
-    ------
-    ValueError
-        `task` is a checklist item.
-    """
-    if is_checklist_item(task):
-        raise ValueError('a checklist item takes no attributes')
 
 
 def refuse_repeating_subtask(task: TaskNode) -> None:
@@ -1873,21 +1852,6 @@ def reached(found: Answer) -> tuple[str, list[TaskNode]]:
         raise SelectionError(found)
     _, text, ancestry = found
     return text, ancestry
-
-
-def refuse_checklist_item(task: TaskNode) -> None:
-    """Refuse a checklist item, which a field would promote.
-
-    Raises
-    ------
-    ValueError
-        `task` is a checklist item.
-    """
-    if is_checklist_item(task):
-        raise ValueError(
-            f'{task.title!r} is a checklist item: a field written to it '
-            'would promote it to a subtask'
-        )
 
 
 def snapshot(task: TaskNode, file: str) -> dict[str, Any]:

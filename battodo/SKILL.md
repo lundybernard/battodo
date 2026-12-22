@@ -222,8 +222,7 @@ task the command names. `note` records them with no other change.
   of these before it writes anything: a key given twice (`note=` in
   `--attrs` beside `--note`, or beside the `TEXT` of `note`, counts),
   an empty value (`--attrs ''` and `--note ''` count), a line break, a
-  segment with no `=`, a key outside the grammar, and any attribute on
-  a checklist item.
+  segment with no `=`, and a key outside the grammar.
 - Attributes ride on a change. On an open task, `update` with `--attrs`
   or `--note` and no other change refuses with "nothing to update".
   Record a note alone with `note`.
@@ -257,9 +256,10 @@ journal when no open task matches.
 - `update`, `done` and `show` reach a task at any depth.
 - `-p` is refused on a child: only a top-level task carries a rank.
   `--repeat` works on a child as on a top-level task.
-- A checklist item is a child line with no fields. It cannot be a
-  parent and it cannot be updated: writing a field to it would promote
-  it to a subtask.
+- Every indented child line is a subtask, with or without fields. The
+  first write that touches a child with no `[ID:]`, such as a `note` on
+  it or an `add --parent` below it, adds one to its line, unless the
+  write removes the line.
 
 ## Configuration
 

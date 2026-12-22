@@ -479,17 +479,9 @@ class SubtaskAdditionTests(TestCase):
             ret = t.sa.stamped
             t.assertTrue(ret)
 
-    @patch.object(TaskNode, 'refuse_checklist_item', autospec=True)
-    def test_node(t, refuse_checklist_item: MagicMock) -> None:
-        with t.subTest('the parent the selector names'):
-            ret = t.sa.node
-            refuse_checklist_item.assert_called_once_with(t.parent)
-            t.assertIs(ret, t.parent)
-
-        with t.subTest('a parent that is a checklist item is refused'):
-            refuse_checklist_item.side_effect = ValueError('a checklist item')
-            with t.assertRaisesRegex(ValueError, 'a checklist item'):
-                _ = t.sa.node
+    def test_node(t) -> None:
+        ret = t.sa.node
+        t.assertIs(ret, t.parent)
 
     @patch(f'{SRC}.new_task_id', autospec=True)
     @patch.object(SubtaskAddition, 'node', new_callable=PropertyMock)
@@ -903,20 +895,14 @@ class UpdateTests(TestCase):
             ret = t.up.written
             t.assertEqual(ret, {'P': '5', 'ID': 'zz01ab'})
 
-    @patch.object(TaskNode, 'refuse_checklist_item', autospec=True)
     @patch.object(Update, 'edit', new_callable=PropertyMock)
-    def test_node(
-        t,
-        edit: PropertyMock,
-        refuse_checklist_item: MagicMock,
-    ) -> None:
+    def test_node(t, edit: PropertyMock) -> None:
         edit.return_value = MagicMock(spec=['refuse_root_fields'])
         refuse_root_fields = edit.return_value.refuse_root_fields
 
         with t.subTest('the task the selector names'):
             ret = t.up.node
 
-            refuse_checklist_item.assert_called_once_with(t.parent)
             refuse_root_fields.assert_not_called()
             t.assertIs(ret, t.parent)
 
@@ -940,16 +926,6 @@ class UpdateTests(TestCase):
                 "'A subtask of it' is a subtask: --list moves a top-level "
                 'task, and its subtasks with it',
             )
-
-        with t.subTest('a checklist item is refused before its fields'):
-            t.up.list_name = None
-            refuse_root_fields.reset_mock()
-            refuse_checklist_item.side_effect = ValueError('a checklist item')
-
-            with t.assertRaisesRegex(ValueError, 'a checklist item'):
-                _ = t.up.node
-
-            refuse_root_fields.assert_not_called()
 
     @patch.object(Update, 'node', new_callable=PropertyMock)
     @patch.object(Update, 'edit', new_callable=PropertyMock)
@@ -2357,35 +2333,20 @@ class CompletionTests(TestCase):
                 below, {}, GIVEN_DAY, 'a-list', sentinel.attrs, True
             )
 
-    @patch.object(TaskNode, 'refuse_attributes', autospec=True)
     @patch.object(Completion, '_closes', new_callable=PropertyMock)
     @patch.object(Completion, 'assignments', new_callable=PropertyMock)
     def test_events(
         t,
         assignments: PropertyMock,
         closes: PropertyMock,
-        refuse_attributes: MagicMock,
     ) -> None:
         assignments.return_value = [sentinel.stamp]
         closes.return_value = [sentinel.close]
-        t.co.attrs = sentinel.attrs
 
-        with t.subTest('each id stamp, then each close'):
-            ret = t.co.events
+        ret = t.co.events
 
-            refuse_attributes.assert_called_once_with(t.child, sentinel.attrs)
-            t.assertEqual(ret, [sentinel.stamp, sentinel.close])
-
-        with t.subTest('a refused attribute: nothing else is read'):
-            assignments.reset_mock()
-            closes.reset_mock()
-            refuse_attributes.side_effect = ValueError('refused')
-
-            with t.assertRaises(ValueError):
-                _ = t.co.events
-
-            assignments.assert_not_called()
-            closes.assert_not_called()
+        # Each id stamp, then each close.
+        t.assertEqual(ret, [sentinel.stamp, sentinel.close])
 
     @patch.object(Completion, '_streams', new_callable=PropertyMock)
     @patch.object(Completion, 'completions', new_callable=PropertyMock)
@@ -2650,21 +2611,9 @@ class AnnotationTests(TestCase):
             ret = t.an.stamped
             t.assertTrue(ret)
 
-    @patch.object(TaskNode, 'refuse_attributes', autospec=True)
-    def test_node(t, refuse_attributes: MagicMock) -> None:
-        with t.subTest('the task the selector names'):
-            ret = t.an.node
-
-            refuse_attributes.assert_called_once_with(
-                t.parent,
-                {'note': 'a note'},
-            )
-            t.assertIs(ret, t.parent)
-
-        with t.subTest('a checklist item is refused'):
-            refuse_attributes.side_effect = ValueError('a checklist item')
-            with t.assertRaisesRegex(ValueError, 'a checklist item'):
-                _ = t.an.node
+    def test_node(t) -> None:
+        ret = t.an.node
+        t.assertIs(ret, t.parent)
 
     @patch(f'{SRC}.new_task_id', autospec=True)
     @patch.object(Annotation, 'node', new_callable=PropertyMock)

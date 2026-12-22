@@ -471,9 +471,9 @@ def complete_item(
         A completed recurring task carries a `[REPEAT:]` btodo cannot
         read. Raised before anything is written.
     ValueError
-        The attributes do not read, a checklist item is given
-        attributes, `date` is not an ISO date, or an open subtask below
-        the task repeats. Raised before anything is written.
+        The attributes do not read, `date` is not an ISO date, or an
+        open subtask below the task repeats. Raised before anything is
+        written.
     """
     checked = SuppliedAttributes(attrs, note).checked
     task = Task.from_config(conf, now, selector=selector, date=date)
@@ -516,8 +516,8 @@ def annotate_item(
     SelectionError
         The selector does not name exactly one open task.
     ValueError
-        The attributes do not read, the note carries nothing, or the
-        task is a checklist item. Raised before anything is written.
+        The attributes do not read, or the note carries nothing. Raised
+        before anything is written.
     """
     checked = SuppliedAttributes(attrs, text).checked
     task = Task(_source(conf), selector, now.date())

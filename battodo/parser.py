@@ -502,33 +502,6 @@ class TaskNode:
                 if name in self.fields
         )  # fmt: skip
 
-    def refuse_checklist_item(self) -> None:
-        """Refuse a field written to the task if it is a checklist item.
-
-        Raises
-        ------
-        ValueError
-            The task is a checklist item. Any field written to one, an
-            `[ID:]` included, promotes it to a subtask (SCHEMA.md).
-        """
-        if self.is_checklist_item:
-            raise ValueError(
-                f'{self.title!r} is a checklist item: a field written to it '
-                'would promote it to a subtask'
-            )
-
-    def refuse_attributes(self, attrs: dict[str, str] | None) -> None:
-        """Refuse attributes given to the task if it is a checklist item.
-
-        Raises
-        ------
-        ValueError
-            The task is a checklist item and `attrs` holds any. A
-            checklist item takes no attributes (ADR 0020).
-        """
-        if attrs and self.is_checklist_item:
-            raise ValueError('a checklist item takes no attributes')
-
 
 def join_description(lines: list[str]) -> str | None:
     """The description `lines` hold, joined by newlines, or None if none."""
