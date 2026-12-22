@@ -35,6 +35,7 @@ class RankedScreen(Screen[None]):
 
     BINDINGS: ClassVar = [
         ('a', 'add', 'Add'),
+        ('d', 'close', 'Done or scratch'),
         ('v', 'switch_view', 'Short or full'),
         ('r', 'read', 'Refresh'),
         ('q', 'app.quit', 'Quit'),
@@ -82,6 +83,10 @@ class RankedScreen(Screen[None]):
             list_name = selected.list_name
         form = AddForm(self._session, lists, list_name)
         self.app.push_screen(form, self._show_written)
+
+    def action_close(self) -> None:
+        """Open the form that closes the task on the page."""
+        raise NotImplementedError
 
     def _show_written(self, written: str | None) -> None:
         """Show what a form wrote, and the lists as they are after it."""

@@ -333,3 +333,115 @@ class AddFormTests(IsolatedAsyncioTestCase):
             await pilot.pause()
 
             t.assertEqual(shown(t.app, '#status'), 'There is no list.')
+
+
+class CloseFormTests(IsolatedAsyncioTestCase):
+    """End-to-end tests for battodo.tui.forms.CloseForm."""
+
+    def setUp(t) -> None:
+        t.app, t.source = start_app(t)
+        t.work = t.source / 'work.md'
+        t.log = t.source / 'completed.md'
+
+    async def test_done(t) -> None:
+        async with t.app.run_test(size=SIZE) as pilot:
+            await pilot.pause()
+            await pilot.press('d')
+            await pilot.pause()
+            asked = shown(t.app, '#task-title')
+            await pilot.press('enter')
+            await pilot.pause()
+            status, view = shown(t.app, '#status'), rows(t.app)
+
+        record = (
+            '2026-08-05 | work | DONE | Send the invoice [P:5] [LOE:1] '
+            '[DUE:2026-08-04]'
+        )
+        t.assertEqual(asked, 'Send the invoice')
+        t.assertEqual(status, record)
+        t.assertIn(record, t.log.read_text())
+        t.assertNotIn(SHORT_VIEW[0], view)
+
+    async def test_scratch(t) -> None:
+        async with t.app.run_test(size=SIZE) as pilot:
+            await pilot.pause()
+            await pilot.press('d', 'shift+tab', *'Paid in cash')
+            await pilot.click('#scratch')
+            await pilot.pause()
+
+        t.assertIn(
+            '| SCRATCHED | Send the invoice [P:5] [LOE:1] [DUE:2026-08-04] '
+            '[attrs:{"note": "Paid in cash"}]',
+            t.log.read_text(),
+        )
+
+    async def test_stale_task(t) -> None:
+        chores = t.source / 'chores.md'
+
+        async with t.app.run_test(size=SIZE) as pilot:
+            await pilot.press(*['down'] * 6, 'd')
+            await pilot.pause()
+            asked = shown(t.app, '#task-title')
+            # Another writer closes the task, which sets its next date.
+            text = chores.read_text().replace(
+                '[DUE:2026-08-05] [REPEAT:7d]', '[DUE:2026-08-12] [REPEAT:7d]'
+            )
+            chores.write_text(text)
+            await pilot.press('enter')
+            await pilot.pause()
+            refusal = shown(t.app, '#refusal')
+
+        t.assertEqual(asked, 'Water the plants')
+        t.assertEqual(
+            refusal, "'Water the plants' changed since this page was read"
+        )
+        t.assertEqual(chores.read_text(), text)
+        t.assertFalse(t.log.exists())
+
+    async def test_cursor(t) -> None:
+        async with t.app.run_test(size=SIZE) as pilot:
+            await pilot.pause()
+            queue(t.app, 'down', 'd')
+            await pilot.pause(0.2)
+            asked = shown(t.app, '#task-title')
+
+        t.assertEqual(asked, 'Review the budget')
+
+    async def test_cancel(t) -> None:
+        async with t.app.run_test(size=SIZE) as pilot:
+            await pilot.pause()
+            await pilot.press('d', 'escape')
+            await pilot.pause()
+
+            t.assertEqual(rows(t.app), SHORT_VIEW)
+        t.assertFalse(t.log.exists())
+
+    async def test_title_as_text(t) -> None:
+        title = "[@click=app.simulate_key('x')]Press[/] [word][/]"
+        write_title(t.source, title)
+
+        async with t.app.run_test(size=SIZE) as pilot:
+            await pilot.pause()
+            await pilot.press('d')
+            await pilot.pause()
+            asked = shown(t.app, '#task-title')
+            await pilot.press('enter')
+            await pilot.pause()
+            status = shown(t.app, '#status')
+
+        t.assertEqual(asked, title)
+        t.assertEqual(status, f'2026-08-05 | work | DONE | {title}')
+
+    async def test_no_task(t) -> None:
+        for path in t.source.glob('*.md'):
+            path.write_text('## Open\n')
+
+        async with t.app.run_test(size=SIZE) as pilot:
+            await pilot.pause()
+            await pilot.press('d')
+            await pilot.pause()
+
+            t.assertEqual(shown(t.app, '#page'), 'No open task.')
+            t.assertEqual(
+                shown(t.app, '#status'), 'There is no task to close.'
+            )
