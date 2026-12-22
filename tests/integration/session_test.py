@@ -23,6 +23,14 @@ WORK = """# Work
   - [x] Choose a title
 - [ ] File the form [P:2] [ADDED:2026-08-04]
 """
+CHORES = """# Chores
+
+## Open
+
+- [ ] Water the plants [DUE:2026-08-05] [REPEAT:7d] [ID:wp01ab]
+- [ ] Buy milk
+- [ ] Buy milk chocolate
+"""
 EMPTY = '# Empty\n\n## Open\n'
 
 
@@ -98,3 +106,80 @@ class SessionTests(TestCase):
             f'[ID:{added.task_id}]',
         )
         t.assertEqual((added.list_name, added.due), ('empty', '2026-08-06'))
+
+    def test_complete(t) -> None:
+        chores = t.source / 'chores.md'
+
+        with t.subTest('a scratch with a note'):
+            item = t.session.item('wr01ab')
+
+            ret = t.session.complete(item, scratch=True, note='Not needed')
+
+            t.assertEqual(
+                ret,
+                '2026-08-05 | work | SCRATCHED | Write the report [P:4] '
+                '[DUE:2026-08-04] [attrs:{"note": "Not needed"}]',
+            )
+
+        with t.subTest('raises Refusal for a task that is closed'):
+            with t.assertRaises(Refusal) as caught:
+                t.session.complete(item)
+
+            t.assertEqual(
+                str(caught.exception), "no open task matches 'wr01ab'"
+            )
+
+        with t.subTest('raises Refusal for a recurrence that is closed'):
+            chores.write_text(CHORES)
+            item = t.session.item('wp01ab')
+            t.session.complete(item)
+            text = chores.read_text()
+
+            with t.assertRaises(Refusal) as caught:
+                t.session.complete(item)
+
+            t.assertEqual(
+                str(caught.exception),
+                "'Water the plants' changed since this page was read",
+            )
+            t.assertEqual(chores.read_text(), text)
+
+        with t.subTest('raises Refusal when a longer title answers'):
+            chores.write_text(CHORES.replace('- [ ] Buy milk chocolate\n', ''))
+            item = t.session.item('Buy milk')
+            chores.write_text(CHORES.replace('- [ ] Buy milk\n', ''))
+
+            with t.assertRaises(Refusal) as caught:
+                t.session.complete(item)
+
+            t.assertEqual(
+                str(caught.exception),
+                "'Buy milk' changed since this page was read",
+            )
+
+        with t.subTest('raises Refusal when a subtask answers'):
+            chores.write_text(
+                CHORES.replace('- [ ] Buy milk chocolate', '- [ ] Shop')
+                .replace('- [ ] Buy milk\n', '')
+                .replace('- [ ] Shop\n', '- [ ] Shop\n  - [ ] Buy milk\n')
+            )
+
+            with t.assertRaises(Refusal) as caught:
+                t.session.complete(item)
+
+            t.assertEqual(
+                str(caught.exception),
+                "'Buy milk' changed since this page was read",
+            )
+
+        with t.subTest('raises Refusal for a task in another list'):
+            (t.source / 'empty.md').write_text(f'{EMPTY}\n- [ ] Buy milk\n')
+            chores.write_text('## Open\n')
+
+            with t.assertRaises(Refusal) as caught:
+                t.session.complete(item)
+
+            t.assertEqual(
+                str(caught.exception),
+                "'Buy milk' changed since this page was read",
+            )

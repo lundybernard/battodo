@@ -16,7 +16,7 @@ from typing import Any
 from batconf import Configuration
 
 from battodo.conf import time_zone
-from battodo.lib import add_item, get_item, get_view
+from battodo.lib import add_item, complete_item, get_item, get_view
 from battodo.lists import discover_lists
 
 
@@ -125,6 +125,46 @@ class Session:
                 description=description or None,
             )
         return echo.partition('\n')[0]
+
+    def complete(
+        self,
+        item: 'TodoItem',
+        *,
+        scratch: bool = False,
+        note: str = '',
+    ) -> str:
+        """Complete or scratch a task, and return the record of the close.
+
+        Parameters
+        ----------
+        item : TodoItem
+            The task as the screen shows it.
+        scratch : bool
+            Close the task without completing it.
+        note : str
+            A note on the close. An empty note is not written.
+
+        Raises
+        ------
+        Refusal
+            Another writer closed or changed the task since `item` was
+            read, or battodo refuses the close. Nothing is written.
+        """
+        raise NotImplementedError
+
+    def _refuse_stale(self, item: 'TodoItem') -> None:
+        """Read the task again, and refuse a write on another state of it.
+
+        After a close, the selector can reach another task: a longer
+        title, a subtask with the title, or the next date of a recurring
+        task.
+
+        Raises
+        ------
+        Refusal
+            The view does not hold the task, or not in the same state.
+        """
+        raise NotImplementedError
 
     @property
     def _now(self) -> datetime:
@@ -250,6 +290,15 @@ class TodoItem:
             description=record['description'],
             subtasks=tuple(map(Subtask.from_record, record['subtasks'])),
         )
+
+    @property
+    def selector(self) -> str:
+        """What names the task to battodo: its id, or else its title."""
+        raise NotImplementedError
+
+    def is_same(self, other: 'TodoItem') -> bool:
+        """Whether `other` is this task in this state, whatever its rank."""
+        raise NotImplementedError
 
 
 @dataclass(frozen=True)

@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import date, datetime
 from json import dumps
 from pathlib import Path
@@ -99,6 +100,7 @@ class SessionTests(TestCase):
     """Unit tests for battodo.tui.session.Session."""
 
     add_item: MagicMock
+    complete_item: MagicMock
     datetime: MagicMock
     discover_lists: MagicMock
     get_item: MagicMock
@@ -108,6 +110,7 @@ class SessionTests(TestCase):
     def setUp(t) -> None:
         for target in (
             'add_item',
+            'complete_item',
             'datetime',
             'discover_lists',
             'get_item',
@@ -255,6 +258,84 @@ class SessionTests(TestCase):
 
             t.assertEqual(str(caught.exception), 'unreadable due date')
 
+    @patch.object(Session, '_refuse_stale', autospec=True)
+    def test_complete(t, _refuse_stale: MagicMock) -> None:
+        with t.subTest('default parameters'):
+            t.complete_item.return_value = 'the log entry'
+
+            ret = t.session.complete(ITEM)
+
+            t.assertEqual(ret, 'the log entry')
+            _refuse_stale.assert_called_once_with(t.session, ITEM)
+            t.complete_item.assert_called_once_with(
+                t.conf, NOW, selector='ab12cd', scratch=False, note=None
+            )
+
+        with t.subTest('a scratch with a note'):
+            t.complete_item.reset_mock()
+
+            t.session.complete(ITEM, scratch=True, note='A reason')
+
+            t.complete_item.assert_called_once_with(
+                t.conf, NOW, selector='ab12cd', scratch=True, note='A reason'
+            )
+
+        with t.subTest('raises Refusal when battodo refuses'):
+            t.complete_item.reset_mock()
+            t.complete_item.side_effect = ValueError('unreadable repeat')
+
+            with t.assertRaises(Refusal) as caught:
+                t.session.complete(ITEM)
+
+            t.assertEqual(str(caught.exception), 'unreadable repeat')
+
+        with t.subTest('writes nothing on a stale task'):
+            t.complete_item.reset_mock()
+            _refuse_stale.side_effect = Refusal('stale')
+
+            with t.assertRaises(Refusal) as caught:
+                t.session.complete(ITEM)
+
+            t.assertEqual(str(caught.exception), 'stale')
+            t.complete_item.assert_not_called()
+
+    @patch.object(Session, 'ranking', autospec=True)
+    @patch.object(Session, 'item', autospec=True)
+    def test__refuse_stale(t, item: MagicMock, ranking: MagicMock) -> None:
+        ranking.return_value = RANKING
+
+        with t.subTest('passes the task that is still open'):
+            item.return_value = ITEM
+
+            t.session._refuse_stale(ITEM)
+
+            item.assert_called_once_with(t.session, 'ab12cd')
+            ranking.assert_called_once_with(t.session, show_all=True)
+
+        with t.subTest('raises Refusal when another task answers'):
+            item.reset_mock()
+            item.return_value = replace(ITEM, due='2026-08-14')
+
+            with t.assertRaises(Refusal) as caught:
+                t.session._refuse_stale(ITEM)
+
+            t.assertEqual(
+                str(caught.exception),
+                "'A title' changed since this page was read",
+            )
+
+        with t.subTest('raises Refusal when a subtask answers'):
+            item.return_value = ITEM
+            ranking.return_value = Ranking(TODAY, hidden=0, tasks=())
+
+            with t.assertRaises(Refusal) as caught:
+                t.session._refuse_stale(ITEM)
+
+            t.assertEqual(
+                str(caught.exception),
+                "'A title' changed since this page was read",
+            )
+
 
 class RefusalsTests(TestCase):
     """Unit tests for battodo.tui.session.refusals."""
@@ -319,6 +400,29 @@ class TodoItemTests(TestCase):
     def test_from_record(t) -> None:
         ret = TodoItem.from_record(ITEM_RECORD)
         t.assertEqual(ret, ITEM)
+
+    def test_selector(t) -> None:
+        for label, task_id, selector in (
+            ('the id', 'ab12cd', 'ab12cd'),
+            ('the title of a task with no id', None, 'A title'),
+        ):
+            with t.subTest(label):
+                item = replace(ITEM, task_id=task_id)
+                ret = item.selector
+                t.assertEqual(ret, selector)
+
+    def test_is_same(t) -> None:
+        for label, other, expected in (
+            ('a new rank', replace(ITEM, rank=9.0), True),
+            ('another title', replace(ITEM, title='New'), False),
+            ('another list', replace(ITEM, list_name='new'), False),
+            ('another subtask', replace(ITEM, subtasks=(CHILD,)), False),
+            ('another id', replace(ITEM, task_id='zz99zz'), False),
+            ('another due date', replace(ITEM, due=None), False),
+        ):
+            with t.subTest(label):
+                ret = ITEM.is_same(other)
+                t.assertEqual(ret, expected)
 
 
 class SubtaskTests(TestCase):
