@@ -62,15 +62,6 @@ COLUMNS = ('DATE', 'TASK')
 ALIGN = ('<', '<')
 
 
-class CompletedError(Exception):
-    """The source directory holds no completed log.
-
-    Raised rather than reporting an empty period: pointed at the wrong
-    directory, a digest would read as "nothing done". The message
-    always carries the resolved path.
-    """
-
-
 class Digest:
     """What one digest holds: one period of one log, by category."""
 
@@ -213,6 +204,23 @@ def read_record(line: str) -> Record | None:
     return Record(day, category, clean_title(title), attrs)
 
 
+class CompletedError(Exception):
+    """The source directory holds no completed log.
+
+    Raised rather than reporting an empty period: pointed at the wrong
+    directory, a digest would read as "nothing done". The message
+    always carries the resolved path.
+    """
+
+
+class Group:
+    """One category's records within a digest."""
+
+    def __init__(self, name: str, records: list[Record]) -> None:
+        self.name = name
+        self.records = records
+
+
 def split_attributes(text: str) -> tuple[str, dict[str, str]]:
     """The text before its attribute block, and the attributes in it.
 
@@ -224,6 +232,12 @@ def split_attributes(text: str) -> tuple[str, dict[str, str]]:
         if attrs is not None:
             return text[: found.start()], attrs
     return text, {}
+
+
+def clean_title(title: str) -> str:
+    """The title as a digest shows it: no fields, no double spaces."""
+    text = FIELD_RE.sub('', title)
+    return ' '.join(text.split())
 
 
 def read_attributes(block: str) -> dict[str, str] | None:
@@ -239,20 +253,6 @@ def read_attributes(block: str) -> dict[str, str] | None:
     if not all(isinstance(value, str) for value in found.values()):
         return None
     return found
-
-
-def clean_title(title: str) -> str:
-    """The title as a digest shows it: no fields, no double spaces."""
-    text = FIELD_RE.sub('', title)
-    return ' '.join(text.split())
-
-
-class Group:
-    """One category's records within a digest."""
-
-    def __init__(self, name: str, records: list[Record]) -> None:
-        self.name = name
-        self.records = records
 
 
 class DigestView:
