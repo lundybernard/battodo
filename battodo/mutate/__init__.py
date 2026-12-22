@@ -40,7 +40,6 @@ from .addition import (
     Backfill,
     Completion,
     CompletionLines,
-    ListError,
     Reopen,
     SubtaskAddition,
     Update,
@@ -55,3 +54,4 @@ from .changeset import (
     LogEntry,
     TaskCompletion,
 )
+from .named_list import ListError
