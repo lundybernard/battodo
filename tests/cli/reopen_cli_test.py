@@ -224,6 +224,20 @@ class ReopenCommandTests(TestCase):
             [f'task/{parent_id}', f'task/{paint_id}', f'task/{brush_id}'],
         )
 
+    def test_reopen_with_fieldless_subtasks(t) -> None:
+        """A subtask with no field opens too, and takes an id."""
+        t.run_ok('done', 'Legacy priority task')
+
+        t.run_ok('update', 'Legacy priority task', '--with-subtasks')
+
+        work = (t.source / 'work.md').read_text(encoding='utf-8')
+        t.assertRegex(
+            work,
+            r'  - \[ \] Open fieldless subtask \[ID:\w{6}\]\n'
+            r'  - \[ \] Open subtask \[LOE:1\] \[ID:\w{6}\]\n'
+            r'  - \[ \] Completed fieldless subtask \[ID:\w{6}\]\n',
+        )
+
     def test_reopen_fieldless_subtask(t) -> None:
         """A closed subtask opens by its title where its line stands."""
         title = 'Open fieldless subtask'

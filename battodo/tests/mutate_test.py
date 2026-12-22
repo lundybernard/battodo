@@ -1823,8 +1823,8 @@ class ReopenTests(TestCase):
         parent = parent_node()
         parent.done = True
         closed, still_open = done_child_node(), child_node()
-        item = fieldless_node()
-        item.raw_index, item.done = 6, True
+        fieldless = fieldless_node()
+        fieldless.raw_index, fieldless.done = 6, True
         below = grandchild_node()
         below.done = True
         elsewhere = done_child_node()
@@ -1837,7 +1837,7 @@ class ReopenTests(TestCase):
             8: [other],
             5: [parent, closed, below],
             3: [parent, still_open],
-            6: [parent, item],
+            6: [parent, fieldless],
             4: [parent, closed],
             9: [other, elsewhere],
         }
@@ -1845,9 +1845,9 @@ class ReopenTests(TestCase):
 
         ret = t.ro.subtasks
 
-        # Closed, below the task, at any depth, in file order; neither
-        # an open subtask nor a checklist item.
-        t.assertEqual(ret, [closed, below])
+        # Closed, below the task, at any depth, in file order, with or
+        # without fields.
+        t.assertEqual(ret, [closed, below, fieldless])
 
     @patch(f'{SRC}.new_task_id', autospec=True)
     @patch.object(Reopen, 'opened', new_callable=PropertyMock)

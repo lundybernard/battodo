@@ -152,7 +152,7 @@ TWIN_ID_LIST = (
     '  - [ ] An open subtask with a twin id [LOE:1] [ID:sc01ab]\n'
 )
 # The last snapshot of a finished top-level task with a description, a
-# subtask and a checklist item.
+# subtask and a subtask with no field.
 FINISHED_SNAPSHOT = {
     'title': 'A finished task',
     'done': False,
@@ -1238,10 +1238,6 @@ class ReopenTests(TestCase):
                 reopen_of(t.source, 'db03ef'),
                 HELD_LIST.replace('[x]', '[ ]'),
             ),
-            'a top-level task with its subtasks, a checklist item closed': (
-                reopen_of(t.source, 'ft01ab', with_subtasks=True),
-                with_subtask_open,
-            ),
             'a subtask with the closed subtask below it': (
                 reopen_of(t.source, 'ds02cd', with_subtasks=True),
                 HELD_LIST.replace('[x]', '[ ]'),
@@ -1255,6 +1251,16 @@ class ReopenTests(TestCase):
             with t.subTest(name):
                 ret = reopen.text
                 t.assertEqual(ret, expected)
+
+        with t.subTest('a top-level task with its subtasks, each open'):
+            opened = [line.replace('[x]', '[ ]') for line in FINISHED_BLOCK]
+            reopen = reopen_of(t.source, 'ft01ab', with_subtasks=True)
+
+            ret = reopen.text
+
+            # The subtask with no field takes an id, on the last line.
+            opened[-1] += f' [ID:{reopen.ids[RESTORED_INDEX + 3]}]'
+            t.assertEqual(ret, with_lines(A_LIST, RESTORED_INDEX, opened))
 
     def test_checked(t) -> None:
         with t.subTest('the named fields that change the task, read'):
@@ -1287,10 +1293,10 @@ class ReopenTests(TestCase):
                     'tw01ab  2026-08-01  A twin task'
                 ),
             ),
-            'a checklist item, named with its task': (
+            'a child whose close an old journal keeps on its parent': (
                 reopen_of(t.source, 'Its fieldless subtask'),
-                ValueError,
-                r'names a checklist item of \[ID:ft01ab\]',
+                SelectionError,
+                "no open task matches 'Its fieldless subtask'",
             ),
         }
         for name, (refusal, error, message) in refused.items():
@@ -1431,13 +1437,18 @@ class ReopenTests(TestCase):
         with t.subTest('with its subtasks, each opens on its own stream'):
             whole = reopen_of(t.source, 'ft01ab', with_subtasks=True)
 
-            top, below = whole.events
+            top, below, fieldless = whole.events
 
+            task_id = whole.ids[RESTORED_INDEX + 3]
             t.assertEqual(
-                [top.stream, below.stream],
-                ['task/ft01ab', 'task/fs02cd'],
+                [top.stream, below.stream, fieldless.stream],
+                ['task/ft01ab', 'task/fs02cd', f'task/{task_id}'],
             )
             t.assertEqual(below.payload['delta'], {'done': [True, False]})
+            t.assertEqual(
+                fieldless.payload['delta'],
+                {'ID': [None, task_id], 'done': [True, False]},
+            )
             t.assertEqual(
                 below.payload['ancestry'],
                 'A finished task > Its subtask',
