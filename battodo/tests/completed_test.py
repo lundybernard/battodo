@@ -79,14 +79,18 @@ class DigestTests(TestCase):
         ret = t.d.end
         t.assertEqual(ret, TODAY)
 
-    def test_path(t) -> None:
-        with t.subTest('the log sits beside the lists'):
-            ret = t.d._path
+    def test_log(t) -> None:
+        ret = t.d._log
+        # The log sits beside the lists.
+        t.directory.expanduser.return_value.__truediv__.assert_called_with(
+            'completed.md'
+        )
+        t.assertIs(ret, t.log)
 
+    def test_path(t) -> None:
+        with t.subTest('the log, where it is there'):
+            ret = t.d._path
             t.assertIs(ret, t.log)
-            t.directory.expanduser.return_value.__truediv__.assert_called_with(
-                'completed.md'
-            )
 
         with t.subTest('a source with no log is an error, not an empty day'):
             t.log.is_file.return_value = False
@@ -108,22 +112,33 @@ class DigestTests(TestCase):
         t.log.read_text.assert_called_once_with(encoding='utf-8')
 
     def test_records(t) -> None:
-        with t.subTest('the DONE records of the period, oldest first'):
-            ret = t.d.records
+        late = Record(TODAY, 'work', 'A late record')
+        early = Record(date(2026, 7, 30), 'work', 'An early record')
+        early_too = Record(date(2026, 7, 30), 'work', 'A second early record')
+        t.d._logged = [late, early, early_too]
+
+        ret = t.d.records
+
+        # Oldest first, and one day's records in the order of the log.
+        t.assertEqual(ret, [early, early_too, late])
+
+    def test_logged(t) -> None:
+        with t.subTest('the DONE records of the period, as the log runs'):
+            ret = t.d._logged
 
             t.assertEqual(
                 [found.title for found in ret],
                 [
+                    'Completed today',
                     'Oldest in the week',
                     'In the other category',
-                    'Completed today',
                 ],
             )
 
         with t.subTest('a shorter period holds fewer of them'):
             digest = Digest(t.directory, NOW, period='today')
 
-            ret = digest.records
+            ret = digest._logged
 
             t.assertEqual(
                 [found.title for found in ret],
@@ -140,7 +155,7 @@ class DigestTests(TestCase):
             )
             digest = Digest(t.directory, NOW, period='today')
 
-            ret = digest.records
+            ret = digest._logged
 
             t.assertEqual(
                 [found.title for found in ret],
@@ -148,19 +163,34 @@ class DigestTests(TestCase):
             )
 
     def test_groups(t) -> None:
+        first = Record(TODAY, 'work', 'A record')
+        other = Record(TODAY, 'unlisted', 'A record of another category')
+        last = Record(TODAY, 'work', 'Another record')
+        t.d.records = [first, other, last]
+        t.d._categories = ['work', 'unlisted']
+        expected = [('work', [first, last]), ('unlisted', [other])]
+
         ret = t.d.groups
 
-        with t.subTest('one group per category, in the view order'):
-            t.assertEqual(
-                [group.name for group in ret],
-                ['work', 'unlisted'],
-            )
+        # One group per category, each holding its own records.
+        t.assertEqual(
+            [(group.name, group.records) for group in ret],
+            expected,
+        )
 
-        with t.subTest('each holding its own records'):
-            t.assertEqual(
-                [found.title for found in ret[0].records],
-                ['Oldest in the week', 'Completed today'],
-            )
+    @patch(f'{SRC}.category_order', autospec=True)
+    def test_categories(t, category_order: MagicMock) -> None:
+        category_order.side_effect = ['work', 'chores', 'van'].index
+        t.d.records = [
+            Record(TODAY, 'van', 'A record'),
+            Record(TODAY, 'chores', 'A record of another category'),
+            Record(TODAY, 'work', 'A record of the first category'),
+            Record(TODAY, 'van', 'Another record'),
+        ]
+
+        ret = t.d._categories
+
+        t.assertEqual(ret, ['work', 'chores', 'van'])
 
 
 class DigestFromConfigTests(TestCase):
@@ -437,27 +467,42 @@ class RecordViewTests(TestCase):
         t.record = Record(date(2026, 8, 4), 'chores', 'A parent > A record')
         t.rv = RecordView(t.record)
 
+    @patch.object(RecordView, '_task', new_callable=PropertyMock)
+    def test_cells(t, task: PropertyMock) -> None:
+        task.return_value = 'A task cell'
+        ret = t.rv.cells
+        t.assertEqual(ret, ('2026-08-04', 'A task cell'))
+
     @patch.object(RecordView, '_attributes', new_callable=PropertyMock)
-    def test_cells(t, attributes: PropertyMock) -> None:
-        with t.subTest('the date and the title'):
+    def test_task(t, attributes: PropertyMock) -> None:
+        with t.subTest('the title alone'):
             attributes.return_value = ''
-            ret = t.rv.cells
-            t.assertEqual(ret, ('2026-08-04', 'A parent > A record'))
+            ret = t.rv._task
+            t.assertEqual(ret, 'A parent > A record')
 
         with t.subTest('the attributes follow the title'):
+            attributes.reset_mock()
             attributes.return_value = 'cost=45.00'
+            ret = t.rv._task
+            t.assertEqual(ret, 'A parent > A record cost=45.00')
 
-            ret = t.rv.cells
-
-            t.assertEqual(
-                ret,
-                ('2026-08-04', 'A parent > A record cost=45.00'),
-            )
-
-    def test_attributes(t) -> None:
+    @patch.object(RecordView, '_pairs', new_callable=PropertyMock)
+    def test_attributes(t, pairs: PropertyMock) -> None:
         with t.subTest('none'):
+            pairs.return_value = []
             ret = t.rv._attributes
             t.assertEqual(ret, '')
+
+        with t.subTest('each after the last'):
+            pairs.reset_mock()
+            pairs.return_value = ['a-key=a-value', 'cost=45.00']
+            ret = t.rv._attributes
+            t.assertEqual(ret, 'a-key=a-value, cost=45.00')
+
+    def test_pairs(t) -> None:
+        with t.subTest('none'):
+            ret = t.rv._pairs
+            t.assertEqual(ret, [])
 
         with t.subTest('each as key=value, in the order logged'):
             t.rv._record = Record(
@@ -467,9 +512,9 @@ class RecordViewTests(TestCase):
                 {'place': 'Main St, Suite 4', 'cost': '45.00'},
             )
 
-            ret = t.rv._attributes
+            ret = t.rv._pairs
 
-            t.assertEqual(ret, 'place=Main St, Suite 4, cost=45.00')
+            t.assertEqual(ret, ['place=Main St, Suite 4', 'cost=45.00'])
 
     def test_record(t) -> None:
         ret = t.rv._record

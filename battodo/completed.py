@@ -120,16 +120,23 @@ class Digest:
 
         Sorted here rather than trusted from the file: the log is
         appended to as tasks complete, and a hand-edited one is in no
-        order at all. A line feed alone ends a line: a title may hold
-        any other line break, as the list it came from does.
+        order at all.
         """
-        found = [
+        return sorted(self._logged, key=lambda record: record.day)
+
+    @cached_property
+    def _logged(self) -> list['Record']:
+        """The period's DONE records, in the order of the log.
+
+        A line feed alone ends a line: a title may hold any other line
+        break, as the list it came from does.
+        """
+        return [
             record
             for line in self._text.split('\n')
                 if (record := read_record(line)) is not None
                 if self.start <= record.day <= self.end
         ]  # fmt: skip
-        return sorted(found, key=lambda record: record.day)
 
     @cached_property
     def _text(self) -> str:
@@ -144,18 +151,18 @@ class Digest:
         CompletedError
             The log is not there.
         """
-        found = self._directory.expanduser() / COMPLETED_LOG
-        if not found.is_file():
-            raise CompletedError(f'completed log not found: {found}')
-        return found
+        if not self._log.is_file():
+            raise CompletedError(f'completed log not found: {self._log}')
+        return self._log
+
+    @cached_property
+    def _log(self) -> Path:
+        """Where the log sits, whether or not it is there."""
+        return self._directory.expanduser() / COMPLETED_LOG
 
     @cached_property
     def groups(self) -> list['Group']:
         """The records by category, in the order a view shows them."""
-        names = sorted(
-            {record.category for record in self.records},
-            key=category_order,
-        )
         return [
             Group(
                 name,
@@ -165,8 +172,16 @@ class Digest:
                         if record.category == name
                 ],
             )
-            for name in names
+            for name in self._categories
         ]  # fmt: skip
+
+    @cached_property
+    def _categories(self) -> list[str]:
+        """The categories of the records, in the view's order."""
+        return sorted(
+            {record.category for record in self.records},
+            key=category_order,
+        )
 
 
 @dataclass(frozen=True)
@@ -228,7 +243,8 @@ def read_attributes(block: str) -> dict[str, str] | None:
 
 def clean_title(title: str) -> str:
     """The title as a digest shows it: no fields, no double spaces."""
-    return ' '.join(FIELD_RE.sub('', title).split())
+    text = FIELD_RE.sub('', title)
+    return ' '.join(text.split())
 
 
 class Group:
@@ -275,10 +291,9 @@ class DigestView:
     @property
     def _span(self) -> str:
         """The days covered: the first and the last, or the one day."""
-        start, end = self._digest.start, self._digest.end
-        if start == end:
-            return start.isoformat()
-        return f'{start.isoformat()} to {end.isoformat()}'
+        if self._digest.start == self._digest.end:
+            return self._digest.end.isoformat()
+        return f'{self._digest.start} to {self._digest.end}'
 
     @cached_property
     def _widths(self) -> list[int]:
@@ -299,20 +314,25 @@ class RecordView:
 
     @property
     def cells(self) -> tuple[str, ...]:
-        """The record's two values, in COLUMNS order.
+        """The record's two values, in COLUMNS order."""
+        return (self._record.day.isoformat(), self._task)
 
-        The attributes follow the title in its cell.
-        """
-        title = self._record.title
-        attributes = self._attributes
-        task = f'{title} {attributes}' if attributes else title
-        return (self._record.day.isoformat(), task)
+    @property
+    def _task(self) -> str:
+        """The title, with the attributes after it."""
+        if not self._attributes:
+            return self._record.title
+        return f'{self._record.title} {self._attributes}'
 
     @property
     def _attributes(self) -> str:
-        """Each attribute as `key=value`, in the order logged."""
-        pairs = (f'{key}={value}' for key, value in self._record.attrs.items())
-        return ', '.join(pairs)
+        """The attributes on one line, in the order logged."""
+        return ', '.join(self._pairs)
+
+    @property
+    def _pairs(self) -> list[str]:
+        """Each attribute as `key=value`."""
+        return [f'{key}={value}' for key, value in self._record.attrs.items()]
 
 
 class DigestJsonView:
