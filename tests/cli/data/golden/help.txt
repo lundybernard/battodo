@@ -1,0 +1,27 @@
+usage: btodo [<args>] <command>
+
+Utility for executing various btodo tasks
+
+options:
+  -h, --help            show this help message and exit
+  -v, --verbose         enable INFO output
+  --debug               enable DEBUG output
+  -c, --conf, --config_file CONFIG_FILE
+                        read config from this file. without it, ./battodo.toml and then the XDG user config file are searched
+  -e, --env, --config_environment CONFIG_ENV
+                        specify the remote environment to use from the config file
+
+commands:
+  for additional details on each command use: "btodo {command name} --help"
+
+  {view,add,show,history,update,done,note,backfill,completed,skill}
+    view                for details use view --help
+    add                 for details use add --help
+    show                for details use show --help
+    history             for details use history --help
+    update              for details use update --help
+    done                for details use done --help
+    note                for details use note --help
+    backfill            for details use backfill --help
+    completed           for details use completed --help
+    skill               for details use skill --help

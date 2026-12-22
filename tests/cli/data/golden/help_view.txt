@@ -1,0 +1,10 @@
+usage: btodo view [-h] [--all] [--top BATTODO.VIEW.TOP] [--format {text,json}]
+
+show open items for the currently active categories
+
+options:
+  -h, --help            show this help message and exit
+  --all                 show every open item, and every category, not just those active now; outranks the configured view.all
+  --top BATTODO.VIEW.TOP
+                        how many items a category shows, 1 or more; overrides the configured view.top, and --all outranks it
+  --format {text,json}  output format: text for a terminal, json for agents

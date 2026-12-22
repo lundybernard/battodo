@@ -1,0 +1,13 @@
+usage: btodo done [-h] [--date DATE] [--scratch] [--attrs ATTRS] [--note NOTE] selector
+
+close a task and log it to completed.md: complete it, or scratch it
+
+positional arguments:
+  selector       the task's [ID:] value, or part of its title
+
+options:
+  -h, --help     show this help message and exit
+  --date DATE    the day the task was closed, YYYY-MM-DD; default today
+  --scratch      close the task without completing it; the log records it as SCRATCHED
+  --attrs ATTRS  attributes of the close: key=value, ...; a key is a lowercase identifier, a value may hold commas and =
+  --note NOTE    a note on the close, such as why it was scratched; the attribute note

@@ -1,0 +1,6 @@
+usage: btodo backfill [-h]
+
+one-time migration: stamp [ADDED:today] on tasks that predate the field
+
+options:
+  -h, --help  show this help message and exit
