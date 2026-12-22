@@ -324,44 +324,33 @@ class TaskStreamTests(TestCase):
             ret = t.ts.snapshot
             t.assertIsNone(ret)
 
-    @patch.object(TaskStream, 'own', new_callable=PropertyMock)
-    def test_list_name(t, own: PropertyMock) -> None:
-        own.return_value = [
-            {'payload': {'snapshot': {'list': 'a-list'}}},
-            {'payload': {'snapshot': {'list': 'chores'}}},
+    @patch.object(TaskStream, 'own_events', new_callable=PropertyMock)
+    def test_list_name(t, own_events: PropertyMock) -> None:
+        own_events.return_value = [
+            Mock(spec=['list_name'], list_name='a-list'),
+            Mock(spec=['list_name'], list_name='chores'),
         ]
 
         ret = t.ts.list_name
 
         t.assertEqual(ret, 'chores')
 
-    @patch.object(TaskStream, 'own', new_callable=PropertyMock)
-    def test_nested(t, own: PropertyMock) -> None:
-        cases = {
-            'a path past its own title': (
-                'A subtask',
-                'A task > A subtask',
-                True,
-            ),
-            'its own title alone': ('A subtask', 'A subtask', False),
-            'a title that holds the separator': ('A > B', 'A > B', False),
-            'no ancestry recorded': ('A subtask', None, False),
-        }
-        for name, (title, ancestry, expected) in cases.items():
-            with t.subTest(name):
-                payload: dict[str, Any] = {'snapshot': {'title': title}}
-                if ancestry is not None:
-                    payload['ancestry'] = ancestry
-                own.return_value = [{'payload': payload}]
+    @patch.object(TaskStream, '_last_own', new_callable=PropertyMock)
+    def test_nested(t, last_own: PropertyMock) -> None:
+        with t.subTest('the last event of its own is a subtask'):
+            last_own.return_value = Mock(spec=['nested'], nested=True)
+            ret = t.ts.nested
+            t.assertIs(ret, True)
 
-                ret = t.ts.nested
-
-                t.assertIs(ret, expected)
+        with t.subTest('the last event of its own is a top-level task'):
+            last_own.return_value = Mock(spec=['nested'], nested=False)
+            ret = t.ts.nested
+            t.assertIs(ret, False)
 
         with t.subTest('a stream with no event of its own'):
-            own.return_value = []
+            last_own.return_value = None
             ret = t.ts.nested
-            t.assertFalse(ret)
+            t.assertIs(ret, False)
 
     @patch.object(TaskStream, 'own', new_callable=PropertyMock)
     def test_parent_id(t, own: PropertyMock) -> None:
@@ -599,6 +588,56 @@ class JournalEventTests(TestCase):
                 ret = t.je.closes
 
                 t.assertIs(ret, expected)
+
+    def test_list_name(t) -> None:
+        t.payload['snapshot'] = {'list': 'chores'}
+        ret = t.je.list_name
+        t.assertEqual(ret, 'chores')
+
+    def test_nested(t) -> None:
+        cases: dict[str, tuple[str, dict[str, Any], bool]] = {
+            'a path past its own title': (
+                'A subtask',
+                {'ancestry': 'A task > A subtask'},
+                True,
+            ),
+            'its own title alone': (
+                'A subtask',
+                {'ancestry': 'A subtask'},
+                False,
+            ),
+            'a title that holds the separator': (
+                'A > B',
+                {'ancestry': 'A > B'},
+                False,
+            ),
+            'its own title before a rename': (
+                'A first',
+                {
+                    'ancestry': 'A first',
+                    'delta': {'title': ['A first', 'A second']},
+                },
+                False,
+            ),
+            'no ancestry recorded': ('A subtask', {}, False),
+        }
+        for name, (title, payload, expected) in cases.items():
+            with t.subTest(name):
+                t.raw['payload'] = {'snapshot': {'title': title}, **payload}
+
+                ret = t.je.nested
+
+                t.assertIs(ret, expected)
+
+    def test__ancestry(t) -> None:
+        with t.subTest('absent reads as none'):
+            ret = t.je._ancestry
+            t.assertIsNone(ret)
+
+        with t.subTest('the recorded path'):
+            t.payload['ancestry'] = 'A task > A subtask'
+            ret = t.je._ancestry
+            t.assertEqual(ret, 'A task > A subtask')
 
 
 class HistoryViewTests(TestCase):

@@ -243,21 +243,12 @@ class TaskStream:
     @property
     def list_name(self) -> str:
         """The list the snapshot of the last event of its own names."""
-        return self.own[-1]['payload']['snapshot']['list']
+        return self.own_events[-1].list_name
 
     @property
     def nested(self) -> bool:
-        """Whether the last event of the task's own places it under another.
-
-        Its ancestry is a path longer than its own title.
-        """
-        own = self.own
-        if not own:
-            return False
-        payload = own[-1]['payload']
-        ancestry = payload.get('ancestry')
-        title = payload['snapshot']['title']
-        return ancestry is not None and ancestry != title
+        """Whether the last event of the task's own places it under another."""
+        return self._last_own is not None and self._last_own.nested
 
     @property
     def parent_id(self) -> str | None:
@@ -413,6 +404,28 @@ class JournalEvent:
         if self.kind == SCRATCHED_EVENT:
             return True
         return self.kind == COMPLETED_EVENT and 'DUE' not in self._delta
+
+    @property
+    def list_name(self) -> str:
+        """The list the snapshot names."""
+        return self.snapshot['list']
+
+    @property
+    def nested(self) -> bool:
+        """Whether the event places the task under another.
+
+        Its ancestry is a path longer than its snapshot title. An event
+        without an ancestry, such as the add of a subtask, reads as not
+        nested.
+        """
+        if self._ancestry is None:
+            return False
+        return self._ancestry != self._snapshot_title
+
+    @property
+    def _ancestry(self) -> str | None:
+        """The path of titles to the task. Absent reads as none."""
+        return self._payload.get('ancestry')
 
 
 class HistoryView:
