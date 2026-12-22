@@ -394,25 +394,6 @@ class TaskNode:
         ]  # fmt: skip
 
     @property
-    def is_subtask(self) -> bool:
-        """A child carrying at least one field, per SCHEMA.md.
-
-        Children with no fields are checklist items.
-        """
-        return bool(self.indent) and bool(self.fields)
-
-    @property
-    def is_checklist_item(self) -> bool:
-        """A child carrying no fields: plain text, not an entity of its own.
-
-        SCHEMA.md keeps these out of `completed.md`, and they must never
-        be given an `[ID:]` -- carrying a field is exactly what
-        distinguishes a subtask from a checklist item, so injecting one
-        would silently promote the line.
-        """
-        return bool(self.indent) and not self.fields
-
-    @property
     def block(self) -> set[int]:
         """Every line the task owns: its own, its notes, its children's."""
         owned = {self.raw_index, *self.note_indices}

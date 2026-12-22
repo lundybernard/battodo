@@ -97,41 +97,6 @@ class TaskNodeTests(TestCase):
             ret = t.tk.tags
             t.assertEqual(ret, [])
 
-    def test_is_subtask(t) -> None:
-        with t.subTest('a top-level task is not a subtask'):
-            ret = t.tk.is_subtask
-            t.assertFalse(ret)
-
-        with t.subTest('an indented task carrying a field is'):
-            t.tk.indent = 2
-            ret = t.tk.is_subtask
-            t.assertTrue(ret)
-
-        with t.subTest('one carrying none is a checklist item'):
-            t.tk.fields = {}
-            ret = t.tk.is_subtask
-            t.assertFalse(ret)
-
-    def test_is_checklist_item(t) -> None:
-        with t.subTest('a top-level task is not one'):
-            ret = t.tk.is_checklist_item
-            t.assertFalse(ret)
-
-        with t.subTest('nor is a top-level task that carries no field'):
-            t.tk.fields = {}
-            ret = t.tk.is_checklist_item
-            t.assertFalse(ret)
-
-        with t.subTest('an indented task carrying no field is one'):
-            t.tk.indent = 2
-            ret = t.tk.is_checklist_item
-            t.assertTrue(ret)
-
-        with t.subTest('one carrying a field is a subtask'):
-            t.tk.fields = {'LOE': '1'}
-            ret = t.tk.is_checklist_item
-            t.assertFalse(ret)
-
     def test_repeating_subtasks(t) -> None:
         step = TaskNode(
             raw_index=3,

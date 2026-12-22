@@ -46,7 +46,7 @@ SHAPES = {
         '  - [ ] Child task [LOE:2]\n'
         '    - [ ] Grandchild task [LOE:1]\n'
     ),
-    'checklist items and note lines': (
+    'fieldless subtasks and note lines': (
         '## Open\n\n- [ ] Parent task [P:1]\n'
         '      A note line under the parent.\n'
         '  - [ ] Fieldless subtask\n'

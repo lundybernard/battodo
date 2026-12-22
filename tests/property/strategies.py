@@ -31,16 +31,11 @@ NEARBY = timedelta(days=100)
 # `Node` leads the classes: the annotations below it name this type, and
 # an annotation evaluates at definition time.
 class Node(NamedTuple):
-    """One task line, with its note lines and its child nodes.
-
-    `subtask` is the flag the schema gives the node: a child that
-    carries at least one field.
-    """
+    """One task line, with its note lines and its child nodes."""
 
     line: str
     notes: list[str]
     children: list['Node']
-    subtask: bool
 
 
 class Grammar:
@@ -148,11 +143,6 @@ class Grammar:
         )
 
     @cached_property
-    def subtask_fields(self) -> st.SearchStrategy[str]:
-        """A subtask carries at least one field, per the schema."""
-        return st.tuples(self.one_field, self.fields).map(''.join)
-
-    @cached_property
     def notes(self) -> st.SearchStrategy[str]:
         """A note is indented text, never a heading and never a comment."""
         return st.builds(
@@ -210,15 +200,6 @@ class Grammar:
         ]
         return st.sampled_from(forms).flatmap(lambda form: form)
 
-    @cached_property
-    def one_field(self) -> st.SearchStrategy[str]:
-        """One field, written as the parser's field pattern."""
-        return st.builds(
-            field_text,
-            st.sampled_from(FIELD_NAMES),
-            self.field_values,
-        )
-
 
 class Level:
     """One indentation depth, and every construct the schema puts there."""
@@ -242,7 +223,6 @@ class Level:
             self.task_line,
             self.grammar.note_runs,
             self.children,
-            st.just(False),
         )
 
     @cached_property
@@ -258,17 +238,10 @@ class Level:
 
     @cached_property
     def children(self) -> st.SearchStrategy[list[Node]]:
-        """The children of a task at this depth.
-
-        A task has subtasks or a checklist, never both, per the schema.
-        """
+        """The subtasks of a task at this depth: zero to three."""
         if self.depth >= self.MAX_DEPTH:
             return st.builds(list)
-        return st.one_of(
-            st.builds(list),
-            st.lists(self.below.subtask_nodes, min_size=1, max_size=3),
-            st.lists(self.below.checklist_nodes, min_size=1, max_size=3),
-        )
+        return st.lists(self.below.nodes, max_size=3)
 
     @cached_property
     def indent(self) -> st.SearchStrategy[str]:
@@ -280,50 +253,6 @@ class Level:
         """The level one indent deeper than this one."""
         return Level(self.depth + 1, self.grammar)
 
-    @cached_property
-    def subtask_nodes(self) -> st.SearchStrategy[Node]:
-        """A subtask at this depth: at least one field, per the schema."""
-        return st.builds(
-            Node,
-            self.subtask_line,
-            self.grammar.note_runs,
-            self.children,
-            st.just(True),
-        )
-
-    @cached_property
-    def checklist_nodes(self) -> st.SearchStrategy[Node]:
-        """A checklist item at this depth: no field and no children."""
-        return st.builds(
-            Node,
-            self.checklist_line,
-            self.grammar.note_runs,
-            st.builds(list),
-            st.just(False),
-        )
-
-    @cached_property
-    def subtask_line(self) -> st.SearchStrategy[str]:
-        """One subtask line at this depth, with at least one field."""
-        return st.builds(
-            task_text,
-            self.indent,
-            self.grammar.marks,
-            self.grammar.titles,
-            self.grammar.subtask_fields,
-        )
-
-    @cached_property
-    def checklist_line(self) -> st.SearchStrategy[str]:
-        """One checklist line at this depth, with no field."""
-        return st.builds(
-            task_text,
-            self.indent,
-            self.grammar.marks,
-            self.grammar.titles,
-            st.just(''),
-        )
-
 
 def task_text(indent: str, mark: str, title: str, field_run: str) -> str:
     """One task line: the indent, the checkbox, the title, then fields."""
@@ -333,11 +262,6 @@ def task_text(indent: str, mark: str, title: str, field_run: str) -> str:
 def note_line(indent: int, text: str) -> str:
     """One note line: the indent, then the text."""
     return f'{" " * indent}{text}'
-
-
-def field_text(name: str, value: str) -> str:
-    """One field, written as the parser's field pattern."""
-    return f' [{name}:{value}]'
 
 
 def interval_text(count: int, unit: str) -> str:

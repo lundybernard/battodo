@@ -81,8 +81,7 @@ item of the category. Each task holds `id`, `title`, `rank`,
 - `rank` has two decimal places.
 - `priority` is the multiplier on a 0-5 scale. A stored `P` above 5
   maps into that scale, and a task with no `P` reads 1.
-- `subtasks` is the number of open children: subtasks and checklist
-  items.
+- `subtasks` is the number of open children.
 - `due` holds the stored date, with no `OVERDUE` or `TODAY` label.
 - `id`, `loe`, `due`, `added` and `repeat` are `null` when the task
   does not carry them. `tags` is then `[]`.

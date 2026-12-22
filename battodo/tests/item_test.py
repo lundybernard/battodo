@@ -455,7 +455,7 @@ class SubtaskJsonViewTests(TestCase):
             ret = t.sjv.data
             t.assertEqual(ret['repeat'], '7d')
 
-        with t.subTest('a checklist item carries no field at all'):
+        with t.subTest('a subtask with no field at all'):
             t.sjv._node = TaskNode(
                 raw_index=1,
                 indent=2,

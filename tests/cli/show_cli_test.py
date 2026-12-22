@@ -5,8 +5,8 @@ stdout is compared, byte for byte, with a committed file in
 `data/golden/`. Nothing below the entry point is imported.
 
 `Legacy priority task` is the fixture the goldens read: it carries a
-legacy-scale priority, an LOE, no `[ID:]`, and three children covering
-an open checklist item, an open subtask, and a completed one.
+legacy-scale priority, an LOE, no `[ID:]`, and three subtasks: an open
+one with no field, an open one with a field, and a completed one.
 
 The clock is pinned because the rank depends on it.
 """
