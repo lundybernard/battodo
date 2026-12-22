@@ -7,6 +7,10 @@ requires-python = ">=3.11"
 dynamic = ["version"]
 dependencies = ["batconf>=0.4.0"]
 
+# The text user interface. The CLI does not need it.
+[project.optional-dependencies]
+tui = ["textual>=8.2.8,<9"]
+
 [project.scripts]
 btodo = "battodo.cli:BATCLI"
 btd = "battodo.cli:BATCLI"
@@ -81,6 +85,7 @@ tests = { depends-on = [
     { task = "_unit", environment = "test" },
     { task = "_integration", environment = "test" },
     { task = "_cli", environment = "test" },
+    { task = "_tui", environment = "test" },
 ] }
 test = { depends-on = [{ task = "_test", environment = "test" }] }
 unit = { depends-on = [{ task = "_unit", environment = "test" }] }
@@ -88,8 +93,10 @@ integration = { depends-on = [
     { task = "_integration", environment = "test" },
 ] }
 cli = { depends-on = [{ task = "_cli", environment = "test" }] }
+tui = { depends-on = [{ task = "_tui", environment = "test" }] }
 # Per supported interpreter: unit-pyNNN runs the unit suite, and
-# tests-pyNNN runs the unit, integration, and CLI suites in that order.
+# tests-pyNNN runs the unit, integration, CLI, and TUI suites in that
+# order.
 # matrix runs each tests-pyNNN in turn, oldest first. CI runs
 # tests-pyNNN; locally these tasks check a requires-python claim.
 unit-py311 = { depends-on = [{ task = "_unit", environment = "test-py311" }] }
@@ -101,26 +108,31 @@ tests-py311 = { depends-on = [
     { task = "_unit", environment = "test-py311" },
     { task = "_integration", environment = "test-py311" },
     { task = "_cli", environment = "test-py311" },
+    { task = "_tui", environment = "test-py311" },
 ] }
 tests-py312 = { depends-on = [
     { task = "_unit", environment = "test-py312" },
     { task = "_integration", environment = "test-py312" },
     { task = "_cli", environment = "test-py312" },
+    { task = "_tui", environment = "test-py312" },
 ] }
 tests-py313 = { depends-on = [
     { task = "_unit", environment = "test-py313" },
     { task = "_integration", environment = "test-py313" },
     { task = "_cli", environment = "test-py313" },
+    { task = "_tui", environment = "test-py313" },
 ] }
 tests-py314 = { depends-on = [
     { task = "_unit", environment = "test-py314" },
     { task = "_integration", environment = "test-py314" },
     { task = "_cli", environment = "test-py314" },
+    { task = "_tui", environment = "test-py314" },
 ] }
 tests-py315 = { depends-on = [
     { task = "_unit", environment = "test-py315" },
     { task = "_integration", environment = "test-py315" },
     { task = "_cli", environment = "test-py315" },
+    { task = "_tui", environment = "test-py315" },
 ] }
 matrix = { depends-on = [
     "tests-py311",
@@ -163,6 +175,27 @@ _integration = "python -m unittest discover --top-level-directory tests --start-
 _cli = "python -m unittest discover --top-level-directory tests --start-directory tests/cli --pattern '*_test.py'"
 _property = "python -m unittest discover --top-level-directory tests --start-directory tests/property --pattern '*_test.py'"
 _oracle = "python -m unittest discover --top-level-directory tests --start-directory tests/oracle --pattern '*_test.py'"
+
+# The text user interface: Textual and the packages it needs. The exact
+# pins hold the set at the versions that the lock already carries, until
+# a security review of the set is on record and the set moves to its
+# long-term source.
+[tool.pixi.feature.tui.dependencies]
+pygments = "==2.20.0"
+typing_extensions = "==4.16.0"
+
+[tool.pixi.feature.tui.pypi-dependencies]
+textual = ">=8.2.8,<9"
+linkify-it-py = "==2.1.0"
+markdown-it-py = "==4.2.0"
+mdit-py-plugins = "==0.6.1"
+mdurl = "==0.1.2"
+platformdirs = "==4.11.2"
+rich = "==15.0.0"
+uc-micro-py = "==2.0.0"
+
+[tool.pixi.feature.tui.tasks]
+_tui = "python -m unittest discover --top-level-directory tests --start-directory tests/tui --pattern '*_test.py'"
 
 [tool.pixi.feature.lint.dependencies]
 ruff = "*"
@@ -224,13 +257,17 @@ python = "3.15.*"
 # resolves as one package set, so test, typecheck and dev inherit that
 # same interpreter build.
 default = { features = ["py315"], solve-group = "default" }
-test = { features = ["test"], solve-group = "default" }
+test = { features = ["test", "tui"], solve-group = "default" }
 # ruff is a standalone binary: no interpreter, no project install.
 lint = { features = [
     "lint",
 ], no-default-feature = true, solve-group = "default" }
 # mypy checks the test tree too, so it needs what the tests import.
-typecheck = { features = ["typecheck", "test"], solve-group = "default" }
+typecheck = { features = [
+    "typecheck",
+    "test",
+    "tui",
+], solve-group = "default" }
 # mutmut needs the interpreter and the editable install, nothing from
 # the test feature: it runs the suite through its own pytest. The
 # feature pins its own interpreter, so the env has no solve group, and
@@ -238,17 +275,18 @@ typecheck = { features = ["typecheck", "test"], solve-group = "default" }
 mutation = { features = ["mutation"] }
 dev = { features = [
     "test",
+    "tui",
     "lint",
     "typecheck",
 ], solve-group = "default" }
 # The version matrix: what turns requires-python from a claim into a
 # tested range. Each interpreter other than 3.15 needs its own solve
 # group, since one group means one shared package set.
-test-py311 = { features = ["py311", "test"] }
-test-py312 = { features = ["py312", "test"] }
-test-py313 = { features = ["py313", "test"] }
-test-py314 = { features = ["py314", "test"] }
-test-py315 = { features = ["py315", "test"], solve-group = "default" }
+test-py311 = { features = ["py311", "test", "tui"] }
+test-py312 = { features = ["py312", "test", "tui"] }
+test-py313 = { features = ["py313", "test", "tui"] }
+test-py314 = { features = ["py314", "test", "tui"] }
+test-py315 = { features = ["py315", "test", "tui"], solve-group = "default" }
 
 [tool.coverage.run]
 data_file = ".cache/coverage"
@@ -285,8 +323,14 @@ do_not_mutate = [
 ]
 # no:cacheprovider — a stale .pytest_cache across mutants is a lie.
 # The property suite is not part of the oracle, and the mutation env
-# holds no hypothesis to collect it with.
-pytest_add_cli_args = ["-p", "no:cacheprovider", "--ignore=tests/property"]
+# holds no hypothesis to collect it with. The TUI suite drives the
+# screens, which are not under mutation.
+pytest_add_cli_args = [
+    "-p",
+    "no:cacheprovider",
+    "--ignore=tests/property",
+    "--ignore=tests/tui",
+]
 
 # Every tool cache in this project lives under .cache/.
 [tool.pytest.ini_options]
