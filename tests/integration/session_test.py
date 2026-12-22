@@ -1,5 +1,6 @@
 """Contract tests for the session of the screens, against real files."""
 
+from collections import Counter
 from datetime import date, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -9,6 +10,7 @@ from unittest.mock import patch
 from batconf import Namespace
 
 from battodo.conf import get_config
+from battodo.tui.demo import DemoLists
 from battodo.tui.session import RankedTask, Refusal, Session
 from tests.environment import TZ, isolate_environ
 
@@ -34,6 +36,20 @@ CHORES = """# Chores
 EMPTY = '# Empty\n\n## Open\n'
 
 
+def start_session(case: TestCase, source: Path) -> Session:
+    """A session on `source` at `NOW`, with no setting of the host."""
+    case.enterContext(isolate_environ({'XDG_CONFIG_HOME': str(source)}))
+    clock = case.enterContext(
+        patch('battodo.tui.session.datetime', autospec=True)
+    )
+    clock.now.return_value = NOW
+    inputs = {
+        'battodo.view.source_dir': str(source),
+        'battodo.format': 'json',
+    }
+    return Session(get_config(cli_args=Namespace(**inputs)))
+
+
 class SessionTests(TestCase):
     """Integration tests for battodo.tui.session.Session."""
 
@@ -43,17 +59,7 @@ class SessionTests(TestCase):
         t.source = Path(source.name)
         (t.source / 'work.md').write_text(WORK)
         (t.source / 'empty.md').write_text(EMPTY)
-        t.enterContext(isolate_environ({'XDG_CONFIG_HOME': source.name}))
-        clock = t.enterContext(
-            patch('battodo.tui.session.datetime', autospec=True)
-        )
-        clock.now.return_value = NOW
-
-        inputs = {
-            'battodo.view.source_dir': source.name,
-            'battodo.format': 'json',
-        }
-        t.session = Session(get_config(cli_args=Namespace(**inputs)))
+        t.session = start_session(t, t.source)
 
     def test_lists(t) -> None:
         ret = t.session.lists
@@ -183,3 +189,21 @@ class SessionTests(TestCase):
                 str(caught.exception),
                 "'Buy milk' changed since this page was read",
             )
+
+
+class DemoListsTests(TestCase):
+    """Integration tests for battodo.tui.demo.DemoLists."""
+
+    def test_write(t) -> None:
+        with TemporaryDirectory() as home:
+            source = Path(home) / 'demo'
+            session = start_session(t, source)
+
+            DemoLists(source, NOW.date()).write()
+
+            ranking = session.ranking(show_all=True)
+        counts = Counter(task.list_name for task in ranking.tasks)
+        labels = {task.due_label(ranking.day) for task in ranking.tasks}
+
+        t.assertEqual(counts, {'work': 7, 'chores': 3, 'study': 2})
+        t.assertLessEqual({'OVERDUE', 'TODAY', ''}, labels)
