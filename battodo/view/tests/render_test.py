@@ -38,37 +38,42 @@ class ViewTests(TestCase):
 
         t.get_terminal_size.return_value.columns = 80
 
-        t.selection = Mock(spec=['now', 'today', 'active', 'categories'])
+        t.selection = Mock(spec=['now', 'active', 'categories'])
         t.selection.now = datetime(2026, 8, 5, 10, 30, tzinfo=UTC)
-        t.selection.today = TODAY
         t.selection.active = {'work', 'study'}
         t.selection.categories = [category('work')]
 
         t.v = View(t.selection)
 
-    def test_today(t) -> None:
-        ret = t.v._today
-        t.assertEqual(ret, TODAY)
+    @patch.object(View, '_active', new_callable=PropertyMock)
+    @patch.object(View, '_stamp', new_callable=PropertyMock)
+    def test_header(t, stamp: PropertyMock, active: PropertyMock) -> None:
+        stamp.return_value = 'a-stamp'
+        active.return_value = 'a-list, another-list'
 
-    def test_header(t) -> None:
-        with t.subTest('the day, the date, the time, then what is open'):
+        with t.subTest('the stamp, then what is open'):
             ret = t.v._header
+            t.assertEqual(ret, 'a-stamp — active: a-list, another-list')
 
-            t.assertEqual(
-                ret, 'Wednesday 2026-08-05 10:30 — active: study, work'
-            )
-
-        with t.subTest('the active set reads in a settled order'):
-            # Given in the wrong order on purpose: a set would iterate
-            # in whatever order it liked, which is no test of sorting.
-            t.selection.active = ['work', 'study', 'career']
-            ret = t.v._header
-            t.assertTrue(ret.endswith('career, study, work'))
-
-        with t.subTest('with nothing active, the day and the time alone'):
+        with t.subTest('with nothing active, the stamp alone'):
+            stamp.reset_mock()
+            active.reset_mock()
             t.selection.active = set()
+
             ret = t.v._header
-            t.assertEqual(ret, 'Wednesday 2026-08-05 10:30')
+
+            t.assertEqual(ret, 'a-stamp')
+
+    def test_stamp(t) -> None:
+        ret = t.v._stamp
+        t.assertEqual(ret, 'Wednesday 2026-08-05 10:30')
+
+    def test_active(t) -> None:
+        # Given in the wrong order on purpose: a set would iterate in
+        # whatever order it liked, which is no test of sorting.
+        t.selection.active = ['work', 'study', 'career']
+        ret = t.v._active
+        t.assertEqual(ret, 'career, study, work')
 
     def test_columns(t) -> None:
         ret = t.v._columns
@@ -175,14 +180,9 @@ class RowViewTests(TestCase):
             ret = t.rv.cells
             t.assertEqual(ret[:2], ('4.2', '3.0'))
 
-        with t.subTest('a level of effort is shown when there is one'):
+        with t.subTest('the level of effort follows them'):
             ret = t.rv.cells
             t.assertEqual(ret[2], '2')
-
-        with t.subTest('an unestimated task leaves its column empty'):
-            t.task.loe = None
-            ret = t.rv.cells
-            t.assertEqual(ret[2], '')
 
         with t.subTest('the title carries its badge'):
             badge.return_value = ' (+1)'
@@ -197,6 +197,16 @@ class RowViewTests(TestCase):
         with t.subTest('there is one cell for each of the five columns'):
             ret = t.rv.cells
             t.assertEqual(len(ret), 5)
+
+    def test_loe(t) -> None:
+        with t.subTest('a level of effort is shown when there is one'):
+            ret = t.rv._loe
+            t.assertEqual(ret, '2')
+
+        with t.subTest('an unestimated task leaves its column empty'):
+            t.task.loe = None
+            ret = t.rv._loe
+            t.assertEqual(ret, '')
 
     def test_badge(t) -> None:
         with t.subTest('a task with nothing outstanding wears no badge'):

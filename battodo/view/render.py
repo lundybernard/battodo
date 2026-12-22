@@ -14,7 +14,6 @@ line, and the published form reads the same row, so the two never
 derive a task apart.
 """
 
-from datetime import date
 from functools import cached_property
 from shutil import get_terminal_size
 
@@ -51,12 +50,9 @@ class View:
 
     @property
     def _header(self) -> str:
-        now = self._selection.now
-        stamp = f'{now.strftime("%A")} {self._today} {now.strftime("%H:%M")}'
-        active = self._selection.active
-        if not active:
-            return stamp
-        return f'{stamp} — active: {", ".join(sorted(active))}'
+        if not self._selection.active:
+            return self._stamp
+        return f'{self._stamp} — active: {self._active}'
 
     @property
     def _sections(self) -> list[PageSection]:
@@ -70,8 +66,14 @@ class View:
         return ElasticColumn(TASK_COLUMN, MIN_TASK_WIDTH, self._columns)
 
     @property
-    def _today(self) -> date:
-        return self._selection.today
+    def _stamp(self) -> str:
+        """The day of the week, the date, and the time of the view."""
+        return f'{self._selection.now:%A %Y-%m-%d %H:%M}'
+
+    @property
+    def _active(self) -> str:
+        """The active categories on one line, in a settled order."""
+        return ', '.join(sorted(self._selection.active))
 
     @cached_property
     def _columns(self) -> int:
@@ -110,14 +112,20 @@ class RowView:
     @property
     def cells(self) -> tuple[str, ...]:
         """The five values a table shows, in the order its columns run."""
-        task = self._row.task
         return (
             f'{self._row.rank:.1f}',
             f'{self._row.priority:.1f}',
-            '' if task.loe is None else str(task.loe),
-            f'{task.title}{self._badge}',
+            self._loe,
+            f'{self._row.task.title}{self._badge}',
             self._due_label,
         )
+
+    @property
+    def _loe(self) -> str:
+        """The level of effort, or nothing where there is no estimate."""
+        if self._row.task.loe is None:
+            return ''
+        return str(self._row.task.loe)
 
     @property
     def _badge(self) -> str:
@@ -126,8 +134,7 @@ class RowView:
         `(+2)`, not `(2 subtasks)`: it stays out of the title's way, and
         the count needs no plural.
         """
-        subtasks = self._row.subtasks
-        return f' (+{subtasks})' if subtasks else ''
+        return f' (+{self._row.subtasks})' if self._row.subtasks else ''
 
     @property
     def _due_label(self) -> str:
@@ -136,16 +143,14 @@ class RowView:
         Named apart from the stored `due` field, which `RowJsonView`
         publishes verbatim.
         """
-        due = self._row.task.due
-        if due is None:
+        if self._row.task.due is None:
             return ''
-        parsed = self._row.parsed_due
-        if parsed is None:
+        if self._row.parsed_due is None:
             # A due value that does not parse as a date, such as the
             # placeholder `YYYY-MM-DD`, shows as written.
-            return due
-        if parsed < self._row.today:
+            return self._row.task.due
+        if self._row.parsed_due < self._row.today:
             return 'OVERDUE'
-        if parsed == self._row.today:
+        if self._row.parsed_due == self._row.today:
             return 'TODAY'
-        return due
+        return self._row.task.due
