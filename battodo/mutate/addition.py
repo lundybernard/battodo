@@ -35,6 +35,7 @@ from ..supplied import (
 )
 from ..task import Task
 from .changeset import Changeset, Event, LogEntry, TaskCompletion
+from .id_assignment import IdAssignment
 from .named_list import NamedList
 
 # SCHEMA.md indents every level by two spaces.
@@ -1574,24 +1575,6 @@ class AddedLine:
     def node(self) -> TaskNode:
         """The block alone in an open section, as the parser reads it."""
         return TodoDocument(f'{OPEN_HEADING}\n{self.block}').tasks[0]
-
-
-class IdAssignment:
-    """The `TaskUpdated` that records an id given to a task with none."""
-
-    def __init__(self, node: TaskNode, task_id: str, list_name: str) -> None:
-        self.node = node
-        self.task_id = task_id
-        self.list_name = list_name
-
-    @property
-    def event(self) -> Event:
-        """The new id against nothing, on the stream it names."""
-        payload = {
-            'delta': {'ID': [None, self.task_id]},
-            'snapshot': self.node.listed_snapshot(self.list_name),
-        }
-        return Event(UPDATED_EVENT, f'task/{self.task_id}', payload)
 
 
 class CompletionLines:

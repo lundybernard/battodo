@@ -27,7 +27,6 @@ from ..addition import (
     Completion,
     CompletionLines,
     Event,
-    IdAssignment,
     ListBackfill,
     OpenedTask,
     RecordedTask,
@@ -2776,32 +2775,6 @@ class AddedLineTests(TestCase):
             f'{OPEN_HEADING}\nthe line as written'
         )
         t.assertIs(ret, sentinel.node)
-
-
-class IdAssignmentTests(TestCase):
-    """Unit tests for battodo.mutate.IdAssignment."""
-
-    def setUp(t) -> None:
-        t.ia = IdAssignment(bare_node(), 'pp02cd', 'a-list')
-
-    @patch.object(TaskNode, 'listed_snapshot', autospec=True)
-    def test_event(t, snapshot: MagicMock) -> None:
-        snapshot.return_value = sentinel.snapshot
-
-        ret = t.ia.event
-
-        snapshot.assert_called_once_with(t.ia.node, 'a-list')
-        t.assertEqual(
-            ret,
-            Event(
-                'TaskUpdated',
-                'task/pp02cd',
-                {
-                    'delta': {'ID': [None, 'pp02cd']},
-                    'snapshot': sentinel.snapshot,
-                },
-            ),
-        )
 
 
 class CompletionLinesTests(TestCase):
