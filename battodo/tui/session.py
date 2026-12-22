@@ -70,7 +70,9 @@ class Session:
             The selector does not name exactly one open task, or battodo
             cannot read it.
         """
-        raise NotImplementedError
+        with refusals():
+            form = get_item(self._conf, self._now, selector=selector)
+        return TodoItem.from_record(loads(form))
 
     @property
     def _now(self) -> datetime:
@@ -182,7 +184,20 @@ class TodoItem:
     @classmethod
     def from_record(cls, record: dict[str, Any]) -> 'TodoItem':
         """Read the JSON form of one item."""
-        raise NotImplementedError
+        return cls(
+            list_name=record['list'],
+            task_id=record['id'],
+            title=record['title'],
+            rank=record['rank'],
+            priority=record['priority'],
+            loe=record['loe'],
+            due=record['due'],
+            added=record['added'],
+            repeat=record['repeat'],
+            tags=tuple(record['tags']),
+            description=record['description'],
+            subtasks=tuple(map(Subtask.from_record, record['subtasks'])),
+        )
 
 
 @dataclass(frozen=True)
@@ -197,4 +212,9 @@ class Subtask:
     @classmethod
     def from_record(cls, record: dict[str, Any]) -> 'Subtask':
         """Read one subtask of the JSON form of an item."""
-        raise NotImplementedError
+        return cls(
+            title=record['title'],
+            done=record['done'],
+            due=record['due'],
+            subtasks=tuple(map(cls.from_record, record['subtasks'])),
+        )
