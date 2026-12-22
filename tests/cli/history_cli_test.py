@@ -6,8 +6,8 @@ the `view` and `show` goldens.
 
 The narrative completes a one-shot task, which leaves its list, and
 reads its history back from the journal by title and by id. A second
-task takes a note and a checklist completion, and its history lists
-both, newest first.
+task takes a note and the completion of a subtask with no field, and
+each of the two has a history of its own.
 """
 
 from datetime import datetime
@@ -120,15 +120,19 @@ class HistoryCommandTests(TestCase):
         stamp, *_ = Journal(t.source).events
         task_id = stamp['stream_id'].removeprefix('task/')
 
-        out = t.run_ok('history', 'legacy')
+        with t.subTest('the task lists its note, not the close below it'):
+            out = t.run_ok('history', 'legacy')
+            t.assertEqual(
+                out,
+                f'Legacy priority task [ID:{task_id}]\n'
+                '  2026-08-04  TaskAnnotated\n'
+                '    note=Waiting on the vendor\n',
+            )
 
-        t.assertEqual(
-            out,
-            f'Legacy priority task [ID:{task_id}]\n'
-            '  2026-08-05  TaskCompleted (checklist item)\n'
-            '  2026-08-04  TaskAnnotated\n'
-            '    note=Waiting on the vendor\n',
-        )
+        with t.subTest('a fieldless subtask has a history of its own'):
+            out = t.run_ok('history', 'open fieldless')
+            _, entry = out.splitlines()
+            t.assertEqual(entry, '  2026-08-05  TaskCompleted')
 
     def test_reopened_task(t) -> None:
         t.run_ok('done', 'Overdue task', '--date', '2026-08-03')

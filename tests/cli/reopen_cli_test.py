@@ -224,32 +224,24 @@ class ReopenCommandTests(TestCase):
             [f'task/{parent_id}', f'task/{paint_id}', f'task/{brush_id}'],
         )
 
+    def test_reopen_fieldless_subtask(t) -> None:
+        """A closed subtask opens by its title where its line stands."""
+        title = 'Open fieldless subtask'
+        t.run_ok('done', title)
+
+        t.run_ok('update', title)
+
+        task_id = Journal(t.source).events[-1]['stream_id'][len('task/') :]
+        work = (t.source / 'work.md').read_text(encoding='utf-8')
+        t.assertIn(f'  - [ ] {title} [ID:{task_id}]\n', work)
+
     def test_reopen_rejected(t) -> None:
         """A rejected reopen reports on stderr and writes nothing."""
-        t.run_ok('done', 'Open fieldless subtask')
-        owner_id = Journal(t.source).events[0]['stream_id'][len('task/') :]
         for _ in range(2):
             t.added('chores', 'Rx refill')
             t.run_ok('done', 'Rx refill')
-        with t.subTest('a checklist item opens with its task'):
-            before = t.chores()
-
-            out, err, code = run_cli(
-                ['update', 'Open fieldless subtask'], t.env
-            )
-
-            t.assertEqual(code, 1)
-            t.assertEqual(out, '')
-            t.assertEqual(
-                err,
-                "'Open fieldless subtask' names a checklist item of "
-                f'[ID:{owner_id}]: a checklist item opens with its '
-                'task, not on its own\n',
-            )
-            t.assertEqual(t.chores(), before)
-
         with t.subTest('an open task takes no --with-subtasks'):
-            out, err, code = run_cli(
+            _, err, code = run_cli(
                 ['update', 'Overdue task', '--with-subtasks'], t.env
             )
 
@@ -261,7 +253,7 @@ class ReopenCommandTests(TestCase):
             )
 
         with t.subTest('several closed tasks: each named by id'):
-            out, err, code = run_cli(['update', 'rx refill'], t.env)
+            _, err, code = run_cli(['update', 'rx refill'], t.env)
 
             t.assertEqual(code, 1)
             t.assertTrue(

@@ -94,29 +94,14 @@ ANOTHER_LIST = '# Another list\n\n## Open\n'
 # A list whose one task carries an `[ID:]` with nothing in it.
 EMPTY_ID_TASK = '- [ ] A task with an empty id [P:2] [ID:]'
 EMPTY_ID_LIST = f'## Open\n\n{EMPTY_ID_TASK}\n'
-# A list whose task has no id and two checklist items, so a write to one
-# item leaves the task in the list. The titles name the role each line
-# plays.
+# A list whose task has no id and two fieldless subtasks, so a write to
+# one subtask leaves the task in the list. The titles name the role each
+# line plays.
 NO_ID_PARENT_LIST = (
     '## Open\n\n- [ ] A parent of subtasks with no id [P:3]\n'
     '  - [ ] A fieldless subtask to write\n'
     '  - [ ] A fieldless subtask that stays open\n'
 )
-# The parent as the file states it before a write.
-NO_ID_PARENT_SNAPSHOT = {
-    'list': 'a-no-id-parent-list',
-    'title': 'A parent of subtasks with no id',
-    'done': False,
-    'fields': {'P': '3'},
-    'children': [
-        {'title': 'A fieldless subtask to write', 'done': False, 'fields': {}},
-        {
-            'title': 'A fieldless subtask that stays open',
-            'done': False,
-            'fields': {},
-        },
-    ],
-}
 # The fields the recurring task rr01ab gains at its completion on TODAY.
 RR01AB_GAINED = {'DUE': '2026-08-15', 'ADDED': '2026-08-08'}
 
@@ -1515,22 +1500,14 @@ class CompletionTests(TestCase):
             days = [event['payload']['completed_on'] for event in appended]
             t.assertEqual(days, ['2026-08-01', '2026-08-01'])
 
-        with t.subTest('the journal line of a checklist item marks it'):
-            source = a_source(t)
-
-            completion_of(source, 'A fieldless subtask').write()
-
-            (event,) = Journal(source).events
-            t.assertIs(event['payload']['checklist_item'], True)
-
-        with t.subTest('a checklist item journals its owner stamp first'):
+        with t.subTest('a fieldless subtask journals its own stamp first'):
             completion = completion_of(
                 a_no_id_parent_source(t), 'A fieldless subtask to write'
             )
 
             completion.write()
 
-            stream = f'task/{completion.lines.ids[2]}'
+            stream = f'task/{completion.lines.ids[3]}'
             t.assertEqual(
                 journaled(completion.source),
                 [('TaskUpdated', stream), ('TaskCompleted', stream)],
@@ -1548,17 +1525,17 @@ class CompletionTests(TestCase):
             t.assertEqual(logged, '\n'.join(scratched.entries) + '\n')
             t.assertEqual(journaled(source), as_journaled(scratched.events))
 
-        with t.subTest('a scratched checklist item journals its owner stamp'):
+        with t.subTest('a scratched fieldless subtask journals no stamp'):
             scratched = scratch_of(
                 a_no_id_parent_source(t), 'A fieldless subtask to write'
             )
 
             scratched.write()
 
-            stream = f'task/{scratched.lines.ids[2]}'
+            stream = f'task/{scratched.lines.ids[3]}'
             t.assertEqual(
                 journaled(scratched.source),
-                [('TaskUpdated', stream), ('TaskScratched', stream)],
+                [('TaskScratched', stream)],
             )
 
     def test_lists(t) -> None:
@@ -1731,10 +1708,13 @@ class CompletionTests(TestCase):
                 ],
             )
 
-        with t.subTest('a checklist item is not logged'):
+        with t.subTest('a fieldless subtask is logged by its path alone'):
             completed = completion_of(t.source, 'A fieldless subtask')
             ret = completed.entries
-            t.assertEqual(ret, [])
+            t.assertEqual(
+                ret,
+                ['2026-08-08 | a-list | DONE | A task > A fieldless subtask'],
+            )
 
         with t.subTest('a rescheduled subtask: one record, no ancestor'):
             completed = completion_of(a_stepped_source(t), 'os01ab')
@@ -1763,10 +1743,18 @@ class CompletionTests(TestCase):
                 ],
             )
 
-        with t.subTest('a scratched checklist item is not logged'):
+        with t.subTest('a scratched fieldless subtask is logged too'):
             scratched = scratch_of(t.source, 'A fieldless subtask')
             ret = scratched.entries
-            t.assertEqual(ret, [])
+            t.assertEqual(
+                ret,
+                [
+                    (
+                        '2026-08-08 | a-list | SCRATCHED | A task > '
+                        'A fieldless subtask'
+                    )
+                ],
+            )
 
     def test_events(t) -> None:
         with t.subTest('one TaskCompleted a completion, deepest first'):
@@ -1806,37 +1794,42 @@ class CompletionTests(TestCase):
                 {'done': [False, True], 'DUE': ['2026-08-05', '2026-08-15']},
             )
 
-        with t.subTest('a checklist item lands on its owner stream'):
+        with t.subTest('a fieldless subtask is stamped, then closed'):
             completed = completion_of(t.source, 'A fieldless subtask')
 
-            (ret,) = completed.events
+            events = completed.events
 
-            t.assertEqual(ret.stream, 'task/9o71lx')
+            task_id = completed.lines.ids[7]
+            stream = f'task/{task_id}'
+            snapshot = {
+                'title': 'A fieldless subtask',
+                'done': False,
+                'fields': {},
+                'list': 'a-list',
+            }
             t.assertEqual(
-                ret.payload['ancestry'], 'A task > A fieldless subtask'
+                events,
+                [
+                    (
+                        'TaskUpdated',
+                        stream,
+                        {
+                            'delta': {'ID': [None, task_id]},
+                            'snapshot': snapshot,
+                        },
+                    ),
+                    (
+                        'TaskCompleted',
+                        stream,
+                        {
+                            'delta': {'done': [False, True]},
+                            'snapshot': snapshot,
+                            'ancestry': 'A task > A fieldless subtask',
+                            'completed_on': '2026-08-08',
+                        },
+                    ),
+                ],
             )
-            t.assertIs(ret.payload['checklist_item'], True)
-
-        with t.subTest('an owner with no id is stamped first, on its own'):
-            completed = completion_of(
-                a_no_id_parent_source(t), 'A fieldless subtask to write'
-            )
-
-            stamp, item = completed.events
-
-            task_id = completed.lines.ids[2]
-            t.assertEqual(
-                stamp,
-                (
-                    'TaskUpdated',
-                    f'task/{task_id}',
-                    {
-                        'delta': {'ID': [None, task_id]},
-                        'snapshot': NO_ID_PARENT_SNAPSHOT,
-                    },
-                ),
-            )
-            t.assertEqual(item.stream, f'task/{task_id}')
 
         with t.subTest('the attributes go on the named task alone'):
             completed = completion_of(
@@ -1884,18 +1877,16 @@ class CompletionTests(TestCase):
 
             t.assertEqual(ret.stream, f'task/{scratched.lines.ids[8]}')
 
-        with t.subTest('a scratched checklist item: its owner stamp first'):
+        with t.subTest('a scratched fieldless subtask: a stream of its own'):
             scratched = scratch_of(
                 a_no_id_parent_source(t), 'A fieldless subtask to write'
             )
 
-            stamp, item = scratched.events
+            (ret,) = scratched.events
 
-            task_id = scratched.lines.ids[2]
-            t.assertEqual(stamp.type, 'TaskUpdated')
             t.assertEqual(
-                (item.type, item.stream, item.payload['checklist_item']),
-                ('TaskScratched', f'task/{task_id}', True),
+                (ret.type, ret.stream),
+                ('TaskScratched', f'task/{scratched.lines.ids[3]}'),
             )
 
         with t.subTest('a scratched checklist item takes no attributes'):
@@ -2575,7 +2566,7 @@ class CompletionLinesTests(TestCase):
             ret = lines.ids
             t.assertEqual(ret[9], 'rr01ab')
 
-        with t.subTest('an owner with no id takes one, drawn once'):
+        with t.subTest('a fieldless subtask takes one, drawn once'):
             lines = lines_of(
                 a_no_id_parent_source(t), 'A fieldless subtask to write'
             )
@@ -2583,7 +2574,7 @@ class CompletionLinesTests(TestCase):
             ret = lines.ids
             again = lines.ids
 
-            t.assertEqual(list(ret), [2])
+            t.assertEqual(list(ret), [3])
             t.assertIs(again, ret)
 
     def test_rescheduled(t) -> None:
@@ -2746,11 +2737,6 @@ class TaskCompletionTests(TestCase):
                     'completed_on': '2026-08-08',
                 },
             )
-
-        with t.subTest('a checklist item is marked as one'):
-            record = record_of(t.source, 'A fieldless subtask')
-            ret = record.payload
-            t.assertIs(ret['checklist_item'], True)
 
         with t.subTest('the attributes it is given'):
             record = record_of(t.source, '9o71lx')
