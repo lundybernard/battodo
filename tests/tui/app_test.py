@@ -184,6 +184,23 @@ class TodoAppTests(IsolatedAsyncioTestCase):
 
         t.assertEqual(texts, (title, title))
 
+    async def test_markup_in_a_row(t) -> None:
+        for path in t.source.glob('*.md'):
+            path.unlink()
+        # A field ends at its first closing bracket, so a due value holds
+        # no tag. An emoji code is the markup that it can hold.
+        (t.source / '[word].md').write_text(
+            '## Open\n\n- [ ] Read [word] and [/] now [DUE::x:]\n'
+        )
+
+        async with t.app.run_test(size=SIZE) as pilot:
+            await pilot.pause()
+            row = t.app.screen.query_one(DataTable).render_line(1).text
+
+        t.assertEqual(
+            ' '.join(row.split()), '[word] 1.0 :x: Read [word] and [/] now'
+        )
+
     async def test_refusal(t) -> None:
         async with t.app.run_test(size=SIZE) as pilot:
             for path in t.source.glob('*.md'):
