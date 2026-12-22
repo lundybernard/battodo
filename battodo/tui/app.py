@@ -33,6 +33,7 @@ class RankedScreen(Screen[None]):
     """The ranked view on the left, and the task at its cursor on the right."""
 
     BINDINGS: ClassVar = [
+        ('a', 'add', 'Add'),
         ('v', 'switch_view', 'Short or full'),
         ('r', 'read', 'Refresh'),
         ('q', 'app.quit', 'Quit'),
@@ -40,6 +41,7 @@ class RankedScreen(Screen[None]):
     # Textual does not load the `CSS` of the first screen.
     DEFAULT_CSS = """
     #ranking { width: 3fr; }
+    #status { height: auto; padding: 0 1; }
     #task { width: 2fr; border-left: solid $primary; padding: 0 1; }
     """
 
@@ -55,11 +57,16 @@ class RankedScreen(Screen[None]):
             yield DataTable[Text](id='ranking', cursor_type='row')
             with VerticalScroll(id='task', can_focus=False):
                 yield Static(id='page')
+        yield Static(id='status')
         yield Footer()
 
     def on_mount(self) -> None:
         self._table.add_columns('List', 'Rank', 'Due', 'Title')
         self.action_read()
+
+    def action_add(self) -> None:
+        """Open the form that adds a task."""
+        raise NotImplementedError
 
     def action_switch_view(self) -> None:
         """Switch between the short view and every task."""

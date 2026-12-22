@@ -192,3 +192,144 @@ class TodoAppTests(IsolatedAsyncioTestCase):
             await pilot.press('r')
 
             t.assertIn('no todo lists', t.app.screen.sub_title or '')
+
+
+class AddFormTests(IsolatedAsyncioTestCase):
+    """End-to-end tests for battodo.tui.forms.AddForm."""
+
+    def setUp(t) -> None:
+        t.app, t.source = start_app(t)
+        t.work = t.source / 'work.md'
+
+    async def test_add(t) -> None:
+        async with t.app.run_test(size=SIZE) as pilot:
+            await pilot.press('a', *'Buy a quiet fan', 'tab', *'2026-08-05')
+            await pilot.press('enter')
+            await pilot.pause()
+
+            line = t.work.read_text().splitlines()[-1]
+            status, titles = shown(t.app, '#status'), rows(t.app)
+
+        t.assertRegex(
+            line,
+            r'^- \[ \] Buy a quiet fan \[DUE:2026-08-05\] '
+            r'\[ADDED:2026-08-05\] \[ID:\w{6}\]$',
+        )
+        t.assertEqual(status, line)
+        t.assertIn(('work', 'TODAY', 'Buy a quiet fan'), titles)
+
+    async def test_layout(t) -> None:
+        async with t.app.run_test(size=(80, 24)) as pilot:
+            await pilot.press('a')
+            await pilot.pause()
+            dialog = t.app.screen.query_one('#dialog').region
+
+        t.assertEqual((dialog.x, dialog.width), (5, 70))
+
+    async def test_every_field(t) -> None:
+        async with t.app.run_test(size=SIZE) as pilot:
+            await pilot.press('a', *'A title', 'tab', *'2026-08-05')
+            for value in ('7d', '3', '2', 'one,two', 'A description'):
+                await pilot.press('tab', *value)
+            await pilot.click('#save')
+            await pilot.pause()
+            lines = t.work.read_text().splitlines()[-2:]
+
+        t.assertRegex(
+            lines[0],
+            r'^- \[ \] A title \[P:3\] \[LOE:2\] \[DUE:2026-08-05\] '
+            r'\[REPEAT:7d\] \[TAGS:one,two\]',
+        )
+        t.assertEqual(lines[1].strip(), 'A description')
+
+    async def test_list(t) -> None:
+        async with t.app.run_test(size=SIZE) as pilot:
+            with t.subTest('the list of the task at the cursor'):
+                await pilot.press(*['down'] * 5, 'a', *'Sweep', 'enter')
+                await pilot.pause()
+                t.assertIn('Sweep', (t.source / 'chores.md').read_text())
+
+            with t.subTest('another list, chosen in the form'):
+                await pilot.press('a', *'Take notes', 'shift+tab')
+                await pilot.press('enter', 'down', 'enter')
+                await pilot.click('#save')
+                await pilot.pause()
+                t.assertIn('Take notes', (t.source / 'study.md').read_text())
+
+    async def test_refusal(t) -> None:
+        before = t.work.read_text()
+
+        async with t.app.run_test(size=SIZE) as pilot:
+            with t.subTest('the form stays open and shows the reason'):
+                await pilot.press('a', *'Call', 'tab', *'soon', 'enter')
+                await pilot.pause()
+                t.assertEqual(
+                    shown(t.app, '#refusal'),
+                    "DUE must be an ISO date, not 'soon'",
+                )
+                t.assertEqual(t.work.read_text(), before)
+
+            with t.subTest('a corrected input saves'):
+                await pilot.press(*['backspace'] * 4, *'2026-08-06', 'enter')
+                await pilot.pause()
+                t.assertIn('Call [DUE:2026-08-06]', t.work.read_text())
+
+    async def test_refusal_as_text(t) -> None:
+        async with t.app.run_test(size=SIZE) as pilot:
+            await pilot.press('a', *'Call', 'tab', *'[/]', 'enter')
+            await pilot.pause()
+            refusal = shown(t.app, '#refusal')
+
+        t.assertEqual(refusal, "DUE must be an ISO date, not '[/]'")
+
+    async def test_list_name_as_text(t) -> None:
+        for path in t.source.glob('*.md'):
+            path.unlink()
+        (t.source / '[word].md').write_text('## Open\n')
+
+        async with t.app.run_test(size=SIZE) as pilot:
+            await pilot.press('a')
+            await pilot.pause()
+            name = shown(t.app, 'SelectCurrent #label')
+
+        t.assertEqual(name, '[word]')
+
+    async def test_enter_twice(t) -> None:
+        async with t.app.run_test(size=SIZE) as pilot:
+            await pilot.press('a', *'Only once')
+            queue(t.app, 'enter', 'enter')
+            await pilot.pause(0.2)
+            running = t.app.is_running
+
+        t.assertTrue(running)
+        t.assertEqual(t.work.read_text().count('Only once'), 1)
+
+    async def test_list_gone(t) -> None:
+        async with t.app.run_test(size=SIZE) as pilot:
+            await pilot.pause()
+            t.work.rename(t.source / 'home.md')
+            await pilot.press('a')
+            await pilot.pause()
+            name = shown(t.app, 'SelectCurrent #label')
+
+        t.assertEqual(name, 'chores')
+
+    async def test_cancel(t) -> None:
+        before = t.work.read_text()
+
+        async with t.app.run_test(size=SIZE) as pilot:
+            await pilot.press('a', *'Nothing', 'escape')
+            await pilot.pause()
+
+            t.assertEqual(rows(t.app), SHORT_VIEW)
+        t.assertEqual(t.work.read_text(), before)
+
+    async def test_no_list(t) -> None:
+        for path in t.source.glob('*.md'):
+            path.unlink()
+
+        async with t.app.run_test(size=SIZE) as pilot:
+            await pilot.press('a')
+            await pilot.pause()
+
+            t.assertEqual(shown(t.app, '#status'), 'There is no list.')
