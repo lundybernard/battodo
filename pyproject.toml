@@ -233,7 +233,7 @@ mutmut = ">=3.6"
 # a new test package needs no update here.
 # The mutated sources under mutants/battodo are skipped if they already
 # exist, so they stay put as the incremental cache.
-_mutate = "rm -rf mutants/pyproject.toml mutants/tests mutants/battodo/_version.py mutants/battodo/messages.py && find mutants/battodo -type d -name tests -prune -exec rm -rf '{}' + 2>/dev/null; mutmut run"
+_mutate = "rm -rf mutants/pyproject.toml mutants/tests mutants/battodo/_version.py mutants/battodo/messages.py mutants/battodo/tui/app.py mutants/battodo/tui/forms.py && find mutants/battodo -type d -name tests -prune -exec rm -rf '{}' + 2>/dev/null; mutmut run"
 
 # Interpreter-only features: one per CPython in requires-python. They
 # carry no tools — pair one with `test` to get that version's suite.
@@ -296,6 +296,9 @@ omit = [
     # Build-time metadata. hatchling reads __version__ from here; nothing
     # imports it at runtime, so no unit test can legitimately reach it.
     "battodo/_version.py",
+    # The screens of the prototype. tests/tui drives them.
+    "battodo/tui/app.py",
+    "battodo/tui/forms.py",
 ]
 
 # No fail_under here — the 100% gate lives in the `unit` task so partial
@@ -320,6 +323,9 @@ do_not_mutate = [
     # the catalog stays under mutation -- a mangled key is a KeyError
     # the moment the parser is built.
     "*/messages.py",
+    # The screens of the prototype, outside the coverage gate too.
+    "*/tui/app.py",
+    "*/tui/forms.py",
 ]
 # no:cacheprovider — a stale .pytest_cache across mutants is a lie.
 # The property suite is not part of the oracle, and the mutation env
