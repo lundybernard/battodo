@@ -69,6 +69,7 @@ class RankedScreen(Screen[None]):
     def on_mount(self) -> None:
         self._table.add_columns('List', 'Rank', 'Due', 'Title')
         self.action_read()
+        self.set_interval(REFRESH_SECONDS, self.action_read)
 
     def action_add(self) -> None:
         """Open the form that adds a task."""
