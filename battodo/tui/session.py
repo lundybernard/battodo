@@ -7,7 +7,7 @@ JSON forms of `lib`, so its configuration sets `format` to `json`.
 
 from collections.abc import Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime
 from json import loads
 from pathlib import Path
@@ -150,7 +150,15 @@ class Session:
             Another writer closed or changed the task since `item` was
             read, or battodo refuses the close. Nothing is written.
         """
-        raise NotImplementedError
+        self._refuse_stale(item)
+        with refusals():
+            return complete_item(
+                self._conf,
+                self._now,
+                selector=item.selector,
+                scratch=scratch,
+                note=note or None,
+            )
 
     def _refuse_stale(self, item: 'TodoItem') -> None:
         """Read the task again, and refuse a write on another state of it.
@@ -164,7 +172,14 @@ class Session:
         Refusal
             The view does not hold the task, or not in the same state.
         """
-        raise NotImplementedError
+        current = self.item(item.selector)
+        rows = {
+            (task.list_name, task.selector)
+            for task in self.ranking(show_all=True).tasks
+        }
+        in_view = (item.list_name, item.selector) in rows
+        if not (in_view and item.is_same(current)):
+            raise Refusal(f'{item.title!r} changed since this page was read')
 
     @property
     def _now(self) -> datetime:
@@ -294,11 +309,11 @@ class TodoItem:
     @property
     def selector(self) -> str:
         """What names the task to battodo: its id, or else its title."""
-        raise NotImplementedError
+        return self.task_id or self.title
 
     def is_same(self, other: 'TodoItem') -> bool:
         """Whether `other` is this task in this state, whatever its rank."""
-        raise NotImplementedError
+        return replace(other, rank=self.rank) == self
 
 
 @dataclass(frozen=True)
