@@ -109,7 +109,10 @@ interface.
 - At the PR tip, run `pixi run mutate` and `pixi run fuz` (the property
   suite). The mutation target is zero surviving mutants; list each
   survivor in the PR notes. The CI `mutate` job runs the same task, and
-  a survivor does not fail it.
+  a survivor does not fail it. After a rename, remove or move aside
+  `mutants/` before the run, because it still maps the tests to the old
+  name. Then read `pixi run -e mutation mutmut results`, because exit
+  code 0 does not prove that no mutant survives.
 - A statement holds at most two nested calls, whether it fits one line
   or wraps. A deeper inner value becomes its own `@property`, or a local
   name in the cases that the named-intermediate rule above keeps.
