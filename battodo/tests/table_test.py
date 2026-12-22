@@ -7,9 +7,7 @@ from ..table import (
     PageSection,
     Table,
     _clip,
-    column_widths,
-    page_text,
-    table_width,
+    _table_width,
 )
 
 SRC = 'battodo.table'
@@ -19,14 +17,6 @@ ALIGN = ('>', '<')
 WIDTHS = [4, 20]
 # One short row's cells, in the order the columns run.
 CELLS = ('4.2', 'A cell')
-
-
-def table(heading: str, *lines: str) -> Mock:
-    """A stand-in table, holding only the text a page reads off one."""
-    stub = Mock(spec=['heading', 'lines'])
-    stub.heading = heading
-    stub.lines = list(lines)
-    return stub
 
 
 class PageTests(TestCase):
@@ -78,22 +68,8 @@ class PageTests(TestCase):
         t.assertEqual(
             table.call_args_list,
             [
-                call(
-                    'a-list',
-                    COLUMNS,
-                    ALIGN,
-                    t.sections[0].rows,
-                    widths.return_value,
-                    0,
-                ),
-                call(
-                    'another-list',
-                    COLUMNS,
-                    ALIGN,
-                    t.sections[1].rows,
-                    widths.return_value,
-                    3,
-                ),
+                call(section, COLUMNS, ALIGN, widths.return_value)
+                for section in t.sections
             ],
         )
 
@@ -168,49 +144,15 @@ class ElasticColumnTests(TestCase):
             t.assertEqual(widths, [5, 40])
 
 
-class PageTextTests(TestCase):
-    """Unit tests for battodo.table.page_text."""
-
-    def test_header(t) -> None:
-        ret = page_text('a-header', [])
-        t.assertEqual(ret, 'a-header')
-
-    def test_tables(t) -> None:
-        tables: list[Table] = [
-            table('a-heading', 'a-line', 'another-line'),
-            table('another-heading', 'a-last-line'),
-        ]
-
-        ret = page_text('a-header', tables)
-
-        t.assertEqual(
-            ret,
-            'a-header\n'
-            '\n'
-            'a-heading\n'
-            'a-line\n'
-            'another-line\n'
-            '\n'
-            'another-heading\n'
-            'a-last-line',
-        )
-
-
 class TableTests(TestCase):
     """Unit tests for battodo.table.Table."""
 
     def setUp(t) -> None:
-        t.tb = Table(
-            'another-list',
-            COLUMNS,
-            ALIGN,
-            [CELLS],
-            WIDTHS,
-            # Default: hidden=0,
-        )
+        t.section = PageSection('another-list', [CELLS])
+        t.tb = Table(t.section, COLUMNS, ALIGN, WIDTHS)
 
-    @patch.object(Table, 'lines', new_callable=PropertyMock)
-    @patch.object(Table, 'heading', new_callable=PropertyMock)
+    @patch.object(Table, '_lines', new_callable=PropertyMock)
+    @patch.object(Table, '_heading', new_callable=PropertyMock)
     def test_text(t, heading: PropertyMock, lines: PropertyMock) -> None:
         heading.return_value = 'a-heading'
         lines.return_value = ['a-line', 'another-line']
@@ -221,22 +163,22 @@ class TableTests(TestCase):
 
     def test_title(t) -> None:
         with t.subTest('a plain name is capitalized'):
-            t.tb._name = 'list'
+            t.tb._section = PageSection('list', [])
             ret = t.tb._title
             t.assertEqual(ret, 'List')
 
         with t.subTest('a hyphen reads as the space it stands in for'):
-            t.tb._name = 'another-list'
+            t.tb._section = PageSection('another-list', [])
             ret = t.tb._title
             t.assertEqual(ret, 'Another list')
 
     def test_heading(t) -> None:
         with t.subTest('the title sits in a rule spanning the table'):
-            ret = t.tb.heading
+            ret = t.tb._heading
             t.assertEqual(ret, '── Another list ' + '─' * 12)
 
         with t.subTest('which is as wide as the table itself'):
-            ret = t.tb.heading
+            ret = t.tb._heading
             t.assertEqual(len(ret), 2 + 24 + 2)
 
         with t.subTest('a table too narrow for the title is not padded'):
@@ -244,17 +186,17 @@ class TableTests(TestCase):
             # that overruns its own narrow table beats one that wraps,
             # and a negative count must not eat the title.
             t.tb._widths = [1, 1]
-            ret = t.tb.heading
+            ret = t.tb._heading
             t.assertEqual(ret, '── Another list ')
 
     def test_lines(t) -> None:
         with t.subTest('the column names lead, then a line per row'):
-            ret = t.tb.lines
+            ret = t.tb._lines
             t.assertEqual(ret, ['   NUM  TEXT', '   4.2  A cell'])
 
         with t.subTest('an abridged table says how much it holds back'):
-            t.tb._hidden = 3
-            ret = t.tb.lines
+            t.tb._section = PageSection('a-list', [CELLS], hidden=3)
+            ret = t.tb._lines
             t.assertEqual(ret[-1], '  … and 3 more')
 
     def test__line(t) -> None:
@@ -275,9 +217,9 @@ class TableTests(TestCase):
             ret = t.tb._line(CELLS)
             t.assertEqual(ret, '  4.2   A cell')
 
-    def test_name(t) -> None:
-        ret = t.tb._name
-        t.assertEqual(ret, 'another-list')
+    def test_section(t) -> None:
+        ret = t.tb._section
+        t.assertIs(ret, t.section)
 
     def test_columns(t) -> None:
         ret = t.tb._columns
@@ -287,31 +229,23 @@ class TableTests(TestCase):
         ret = t.tb._align
         t.assertEqual(ret, ALIGN)
 
-    def test_rows(t) -> None:
-        ret = t.tb._rows
-        t.assertEqual(ret, [CELLS])
-
     def test_widths(t) -> None:
         ret = t.tb._widths
         t.assertEqual(ret, WIDTHS)
 
-    def test_hidden(t) -> None:
-        ret = t.tb._hidden
-        t.assertEqual(ret, 0)
-
 
 class TableWidthTests(TestCase):
-    """Unit tests for battodo.table.table_width."""
+    """Unit tests for battodo.table._table_width."""
 
     def test_columns(t) -> None:
-        ret = table_width([1, 1, 1, 1, 1])
+        ret = _table_width([1, 1, 1, 1, 1])
 
         # Two of indent, the cells themselves, and a gap between each
         # neighbouring pair.
         t.assertEqual(ret, 2 + 5 + 8)
 
     def test_gaps(t) -> None:
-        ret = table_width([10, 20])
+        ret = _table_width([10, 20])
 
         # Two columns have one pair of neighbours between them.
         t.assertEqual(ret, 2 + 30 + 2)
@@ -332,19 +266,3 @@ class ClipTests(TestCase):
 
         with t.subTest('the mark counts towards the width'):
             t.assertEqual(len(ret), 3)
-
-
-class ColumnWidthsTests(TestCase):
-    """Unit tests for battodo.table.column_widths."""
-
-    def test_cells(t) -> None:
-        ret = column_widths(COLUMNS, [('1', 'A cell'), ('12345', 'Another')])
-        t.assertEqual(ret, [5, 7])
-
-    def test_names(t) -> None:
-        ret = column_widths(COLUMNS, [('1', 'A')])
-        t.assertEqual(ret, [len('NUM'), len('TEXT')])
-
-    def test_no_rows(t) -> None:
-        ret = column_widths(COLUMNS, [])
-        t.assertEqual(ret, [len('NUM'), len('TEXT')])
