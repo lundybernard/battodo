@@ -235,7 +235,7 @@ class CommandInputTests(TestCase):
             output = args.command.output(conf, _command_inputs(args))
         return f'{output}\n'
 
-    @patch('battodo.mutate.new_task_id', autospec=True)
+    @patch('battodo.mutate.addition.new_task_id', autospec=True)
     def test_add(t, new_task_id: MagicMock):
         new_task_id.return_value = 'nw01id'
         listed = t.source / 'yard.md'

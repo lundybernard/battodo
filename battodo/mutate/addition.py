@@ -1,35 +1,4 @@
-"""The writes to a todo list, one object each (ADR 0004, ADR 0005).
-
-A write object derives the new text of one list and the journal events
-that record it. Its `write` method reads every value first, then writes
-the list, the completed-log records and the events, so the markdown
-stays authoritative while the journal accumulates history. The document
-performs every line edit.
-
-`Addition` and `SubtaskAddition` create a task. A top-level task
-lands last in the `## Open` section of a named list and carries only
-the fields the caller gave it, plus the `[ADDED:]` and `[ID:]` btodo
-owns. A subtask lands last in its parent's block, one level deeper:
-the file states the relation by indentation, and the event names the
-parent by id.
-
-`Completion` follows SCHEMA.md's completion rules: it logs the
-ancestry to `completed.md`, checks the box, removes the block once all
-of it is done, and reschedules a recurring task, at any depth, instead
-of closing it. A scratched `Completion` abandons a task: the block
-goes, the log records it as SCRATCHED, and nothing cascades or
-reschedules. `Update` sets the fields and the title it is given and
-leaves the rest of the list, or moves a top-level task and its block to
-another list.
-`Reopen` brings a closed task back open, named by its stream in the
-journal. `Annotation` records a note on a task and changes nothing in it.
-`Backfill` stamps `[ADDED:]` once on every task that lacks it, and
-leaves a list with nothing to stamp unwritten, so file sync sees no
-change.
-
-A write to an existing task is built on the `Task` its caller built,
-so the write edits the document that selection read.
-"""
+"""The writes that add a task or a subtask."""
 
 from collections.abc import Sequence
 from datetime import date, tzinfo
@@ -39,8 +8,8 @@ from json import dumps
 from pathlib import Path
 from typing import Any, NamedTuple, Protocol
 
-from .history import StreamSelection, TaskStream
-from .journal import (
+from ..history import StreamSelection, TaskStream
+from ..journal import (
     ADDED_EVENT,
     ANNOTATED_EVENT,
     COMPLETED_EVENT,
@@ -49,8 +18,8 @@ from .journal import (
     Journal,
     new_task_id,
 )
-from .lists import discover_lists
-from .parser import (
+from ..lists import discover_lists
+from ..parser import (
     ANCESTRY_SEPARATOR,
     DESCRIPTION_INDENT,
     OPEN_HEADING,
@@ -58,15 +27,15 @@ from .parser import (
     TaskNode,
     TodoDocument,
 )
-from .repeat import next_due
-from .selector import SelectionError
-from .supplied import (
+from ..repeat import next_due
+from ..selector import SelectionError
+from ..supplied import (
     SuppliedDescription,
     SuppliedEdit,
     SuppliedFields,
     SuppliedTitle,
 )
-from .task import Task
+from ..task import Task
 
 COMPLETED_LOG = 'completed.md'
 # Opens the attribute block that ends a completed-log record.

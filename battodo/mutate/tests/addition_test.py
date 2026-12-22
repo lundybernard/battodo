@@ -5,7 +5,21 @@ from typing import Any
 from unittest import TestCase
 from unittest.mock import MagicMock, Mock, PropertyMock, call, patch, sentinel
 
-from ..mutate import (
+from ...tests.samples import (
+    ANOTHER_PATH,
+    GIVEN_DAY,
+    LIST_PATH,
+    SOURCE,
+    TODAY,
+    ancestry_of,
+    bare_node,
+    child_node,
+    done_child_node,
+    grandchild_node,
+    named_task,
+    parent_node,
+)
+from ..addition import (
     OPEN_HEADING,
     AddedLine,
     Addition,
@@ -29,22 +43,8 @@ from ..mutate import (
     TaskNode,
     Update,
 )
-from .samples import (
-    ANOTHER_PATH,
-    GIVEN_DAY,
-    LIST_PATH,
-    SOURCE,
-    TODAY,
-    ancestry_of,
-    bare_node,
-    child_node,
-    done_child_node,
-    grandchild_node,
-    named_task,
-    parent_node,
-)
 
-SRC = 'battodo.mutate'
+SRC = 'battodo.mutate.addition'
 # A document as an add writes it: the new line at index 1, one
 # description line under it, then the line that follows the block.
 BLOCK_LINES = [
@@ -2956,7 +2956,7 @@ class NamedListTests(TestCase):
 
 
 class AddedLineTests(TestCase):
-    """Unit tests for battodo.mutate.AddedLine."""
+    """Unit tests for battodo.mutate.addition.AddedLine."""
 
     def setUp(t) -> None:
         t.al = AddedLine(
