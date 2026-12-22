@@ -1,6 +1,6 @@
 """Demo todo lists for a trial of the screens, dated around one day."""
 
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 # The text of each list by its name. The names in braces are the days of
@@ -68,9 +68,18 @@ class DemoLists:
             The directory exists. Nothing is written, so the demo never
             lands among real lists.
         """
-        raise NotImplementedError
+        self._directory.mkdir(parents=True)
+        for name, text in LISTS.items():
+            path = self._directory / f'{name}.md'
+            path.write_text(text.format(**self._days))
 
     @property
     def _days(self) -> dict[str, date]:
         """The days that the texts name."""
-        raise NotImplementedError
+        return {
+            'last_week': self._today - timedelta(days=7),
+            'yesterday': self._today - timedelta(days=1),
+            'today': self._today,
+            'tomorrow': self._today + timedelta(days=1),
+            'next_week': self._today + timedelta(days=7),
+        }
