@@ -13,6 +13,7 @@ from ..session import (
     Session,
     Subtask,
     TodoItem,
+    displayable,
     refusals,
 )
 
@@ -20,6 +21,9 @@ SRC = 'battodo.tui.session'
 TZ = ZoneInfo('America/Los_Angeles')
 NOW = datetime(2026, 8, 5, 10, 30, tzinfo=TZ)
 TODAY = date(2026, 8, 5)
+ESCAPE = chr(0x1B)
+RAW = f'A{ESCAPE}c'
+FILTERED = 'A\N{REPLACEMENT CHARACTER}c'
 
 TASK_RECORD = {
     'list': 'the-list',
@@ -153,6 +157,14 @@ class SessionTests(TestCase):
 
             t.assertEqual(str(caught.exception), 'unreadable')
 
+        with t.subTest('filters the text'):
+            t.discover_lists.side_effect = None
+            t.discover_lists.return_value = [Path(f'{RAW}.md')]
+
+            ret = t.session.lists
+
+            t.assertEqual(ret, [FILTERED])
+
     def test_ranking(t) -> None:
         for show_all in (False, True):
             with t.subTest('reads the JSON view', show_all=show_all):
@@ -175,6 +187,17 @@ class SessionTests(TestCase):
 
             t.assertEqual(str(caught.exception), 'no such source')
 
+        with t.subTest('filters the text'):
+            t.get_view.side_effect = None
+            tasks = [TASK_RECORD | {'title': RAW}]
+            t.get_view.return_value = dumps(
+                VIEW_RECORD | {'categories': [LIST_RECORD | {'tasks': tasks}]}
+            )
+
+            ret = t.session.ranking(show_all=False)
+
+            t.assertEqual(ret.tasks[0].title, FILTERED)
+
     def test_item(t) -> None:
         with t.subTest('reads the JSON item'):
             t.get_item.return_value = dumps(ITEM_RECORD)
@@ -192,6 +215,14 @@ class SessionTests(TestCase):
                 t.session.item('ab12cd')
 
             t.assertEqual(str(caught.exception), 'no such task')
+
+        with t.subTest('filters the text'):
+            t.get_item.side_effect = None
+            t.get_item.return_value = dumps(ITEM_RECORD | {'title': RAW})
+
+            ret = t.session.item('ab12cd')
+
+            t.assertEqual(ret.title, FILTERED)
 
     def test_add(t) -> None:
         with t.subTest('default parameters'):
@@ -258,6 +289,14 @@ class SessionTests(TestCase):
 
             t.assertEqual(str(caught.exception), 'unreadable due date')
 
+        with t.subTest('filters the text'):
+            t.add_item.side_effect = None
+            t.add_item.return_value = RAW
+
+            ret = t.session.add('the-list', 'A title')
+
+            t.assertEqual(ret, FILTERED)
+
     @patch.object(Session, '_refuse_stale', autospec=True)
     def test_complete(t, _refuse_stale: MagicMock) -> None:
         with t.subTest('default parameters'):
@@ -288,6 +327,14 @@ class SessionTests(TestCase):
                 t.session.complete(ITEM)
 
             t.assertEqual(str(caught.exception), 'unreadable repeat')
+
+        with t.subTest('filters the text'):
+            t.complete_item.side_effect = None
+            t.complete_item.return_value = RAW
+
+            ret = t.session.complete(ITEM)
+
+            t.assertEqual(ret, FILTERED)
 
         with t.subTest('writes nothing on a stale task'):
             t.complete_item.reset_mock()
@@ -353,6 +400,68 @@ class RefusalsTests(TestCase):
         with refusals():
             ret = 'the block ran'
         t.assertEqual(ret, 'the block ran')
+
+    def test_control_character(t) -> None:
+        with t.assertRaises(Refusal) as caught, refusals():
+            raise ValueError(f'no {ESCAPE}c')
+
+        t.assertEqual(str(caught.exception), 'no \N{REPLACEMENT CHARACTER}c')
+
+
+class DisplayableTests(TestCase):
+    """Unit tests for battodo.tui.session.displayable."""
+
+    def test_replaced(t) -> None:
+        for label, code in (
+            ('null', 0x00),
+            ('backspace, before the tab', 0x08),
+            ('vertical tab, after the line feed', 0x0B),
+            ('carriage return', 0x0D),
+            ('escape', 0x1B),
+            ('unit separator, the last C0 control', 0x1F),
+            ('delete', 0x7F),
+            ('the first C1 control', 0x80),
+            ('control sequence introducer', 0x9B),
+            ('the last C1 control', 0x9F),
+            ('Arabic letter mark', 0x061C),
+            ('left-to-right mark', 0x200E),
+            ('right-to-left mark', 0x200F),
+            ('left-to-right embedding', 0x202A),
+            ('right-to-left override', 0x202E),
+            ('left-to-right isolate', 0x2066),
+            ('pop directional isolate', 0x2069),
+        ):
+            with t.subTest(label):
+                ret = displayable(f'a{chr(code)}b')
+                t.assertEqual(ret, 'a\N{REPLACEMENT CHARACTER}b')
+
+    def test_kept(t) -> None:
+        for label, code in (
+            ('tab', 0x09),
+            ('line feed', 0x0A),
+            ('space', 0x20),
+            ('tilde, before delete', 0x7E),
+            ('no-break space, after the C1 controls', 0xA0),
+            ('zero width joiner, before the marks', 0x200D),
+            ('narrow no-break space, after the overrides', 0x202F),
+            ('left bracket', 0x5B),
+        ):
+            with t.subTest(label):
+                text = f'a{chr(code)}b'
+                ret = displayable(text)
+                t.assertEqual(ret, text)
+
+    def test_nested(t) -> None:
+        ret = displayable(
+            {'a': [f'{ESCAPE}c', 1, None], 'b': {'c': f'{ESCAPE}d'}}
+        )
+        t.assertEqual(
+            ret,
+            {
+                'a': ['\N{REPLACEMENT CHARACTER}c', 1, None],
+                'b': {'c': '\N{REPLACEMENT CHARACTER}d'},
+            },
+        )
 
 
 class RankingTests(TestCase):

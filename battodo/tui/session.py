@@ -198,6 +198,21 @@ def refusals() -> Iterator[None]:
         raise Refusal(str(exp)) from exp
 
 
+def displayable(value: Any) -> Any:
+    """Replace each character that can steer a terminal, at any depth.
+
+    A task holds text that another program can write. The screen library
+    passes control characters and direction marks to the terminal. A
+    line feed and a tab stay.
+
+    Parameters
+    ----------
+    value : Any
+        A text, or a value that a JSON document holds.
+    """
+    raise NotImplementedError
+
+
 @dataclass(frozen=True)
 class Ranking:
     """The ranked view on one day: its tasks, list by list, best first.
