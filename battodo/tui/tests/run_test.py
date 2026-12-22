@@ -100,6 +100,11 @@ class MainTests(TestCase):
                 t.Session.return_value.ranking,
                 Refusal('why'),
             ),
+            (
+                'a configuration that does not read',
+                t.get_config,
+                FileNotFoundError('why'),
+            ),
         ):
             with t.subTest(label):
                 target.side_effect = error
@@ -153,7 +158,7 @@ class ArgparserTests(TestCase):
             ],
         )
 
-    @patch('sys.stderr')
+    @patch('sys.stderr', autospec=True)
     def test_directory(t, stderr: MagicMock) -> None:
         for label, args in (('none', []), ('an empty one', [''])):
             with t.subTest(label):
