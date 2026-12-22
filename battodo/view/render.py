@@ -39,9 +39,6 @@ class View:
     def text(self) -> str:
         return self._page.text
 
-    def __str__(self) -> str:
-        return self.text
-
     @property
     def _page(self) -> Page:
         return Page(

@@ -121,11 +121,6 @@ class ViewTests(TestCase):
         # TASK is the fourth column, and it gives way to the terminal.
         t.assertEqual(ret, ElasticColumn(3, minimum=20, line_width=80))
 
-    def test___str__(t) -> None:
-        t.v.text = 'a-text'
-        ret = str(t.v)
-        t.assertEqual(ret, 'a-text')
-
 
 class CategoryViewTests(TestCase):
     """Unit tests for battodo.view.render.CategoryView."""

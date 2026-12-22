@@ -269,9 +269,6 @@ class DigestView:
     def _page(self) -> Page:
         return Page(self._header, COLUMNS, ALIGN, self._sections)
 
-    def __str__(self) -> str:
-        return self.text
-
     @property
     def _header(self) -> str:
         return (

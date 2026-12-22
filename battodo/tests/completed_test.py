@@ -423,10 +423,6 @@ class DigestViewTests(TestCase):
             [call(group) for group in t.digest.groups],
         )
 
-    def test___str__(t) -> None:
-        ret = str(t.v)
-        t.assertEqual(ret, t.v.text)
-
 
 class GroupViewTests(TestCase):
     """Unit tests for battodo.completed.GroupView."""
