@@ -11,6 +11,7 @@ from textual.content import Content
 from textual.screen import Screen
 from textual.widgets import DataTable, Footer, Header, Static
 
+from .forms import AddForm
 from .session import RankedTask, Ranking, Refusal, Session, Subtask, TodoItem
 
 
@@ -66,7 +67,31 @@ class RankedScreen(Screen[None]):
 
     def action_add(self) -> None:
         """Open the form that adds a task."""
-        raise NotImplementedError
+        try:
+            lists = self._session.lists
+        except Refusal as refusal:
+            self._show_status(str(refusal))
+            return
+        if not lists:
+            self._show_status('There is no list.')
+            return
+        selected = self._selected
+        list_name = lists[0]
+        # The list of the row can be gone since the last read.
+        if selected is not None and selected.list_name in lists:
+            list_name = selected.list_name
+        form = AddForm(self._session, lists, list_name)
+        self.app.push_screen(form, self._show_written)
+
+    def _show_written(self, written: str | None) -> None:
+        """Show what a form wrote, and the lists as they are after it."""
+        if written is not None:
+            self._show_status(written)
+            self.action_read()
+
+    def _show_status(self, text: str) -> None:
+        """Show one message below the lists."""
+        self.query_one('#status', Static).update(Content(text))
 
     def action_switch_view(self) -> None:
         """Switch between the short view and every task."""
