@@ -182,10 +182,6 @@ _typecheck = "mypy battodo tests"
 # it collects the stdlib TestCase suite unchanged.
 [tool.pixi.feature.mutation.dependencies]
 pytest = "*"
-# mutmut needs libcst, and libcst needs PyYAML, which does not ship a
-# 3.15 wheel. Until it does, the pin keeps the lock free of source
-# builds.
-python = "3.14.*"
 
 [tool.pixi.feature.mutation.pypi-dependencies]
 mutmut = ">=3.6"
@@ -221,8 +217,8 @@ python = "3.15.*"
 
 [tool.pixi.environments]
 # Spelled out to pin the dev interpreter at 3.15; a solve group
-# resolves as one package set, so test, typecheck and dev inherit that
-# same interpreter build.
+# resolves as one package set, so test, typecheck, mutation and dev
+# inherit that same interpreter build.
 default = { features = ["py315"], solve-group = "default" }
 test = { features = ["test"], solve-group = "default" }
 # ruff is a standalone binary: no interpreter, no project install.
@@ -232,10 +228,8 @@ lint = { features = [
 # mypy checks the test tree too, so it needs what the tests import.
 typecheck = { features = ["typecheck", "test"], solve-group = "default" }
 # mutmut needs the interpreter and the editable install, nothing from
-# the test feature: it runs the suite through its own pytest. The
-# feature pins its own interpreter, so the env has no solve group, and
-# dev leaves the feature out.
-mutation = { features = ["mutation"] }
+# the test feature: it runs the suite through its own pytest.
+mutation = { features = ["mutation"], solve-group = "default" }
 dev = { features = [
     "test",
     "lint",
