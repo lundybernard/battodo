@@ -170,10 +170,12 @@ class AddItemTests(TestCase):
         found = sought(lists, parent)
         list_name = data.draw(parent_list_names(found))
         title = data.draw(supplied_titles())
-        options = data.draw(subtask_options())
+        some_options = either(st.just({}), subtask_options())
+        options = data.draw(some_options)
         description = data.draw(supplied_descriptions())
         named = described(options, description)
-        given = data.draw(supplied_attributes())
+        unnamed = Attributes(None, None)
+        given = data.draw(either(st.just(unnamed), supplied_attributes()))
         before = Source(lists, None, [])
         expected = foreseen(
             added_below,
@@ -203,6 +205,39 @@ class AddItemTests(TestCase):
 
         t.assertEqual(ret, expected)
 
+    @given(st.data())
+    def test_subtask_alone(t, data: st.DataObject) -> None:
+        lists = data.draw(source_lists())
+        parent = data.draw(list_selectors(lists))
+        found = sought(lists, parent)
+        list_name = data.draw(parent_list_names(found))
+        title = data.draw(grammar.titles)
+        before = Source(lists, None, [])
+        expected = foreseen(
+            added_below,
+            before,
+            found,
+            parent,
+            list_name,
+            title,
+            {},
+            None,
+            Attributes(None, None),
+        )
+
+        with written(before) as directory:
+            conf = configuration(directory)
+            ret = observed(
+                add_item,
+                conf,
+                directory,
+                list_name=list_name,
+                title=title,
+                parent=parent,
+            )
+
+        t.assertEqual(ret, expected)
+
 
 class UpdateItemTests(TestCase):
     """Property tests for battodo.lib.update_item."""
@@ -218,7 +253,8 @@ class UpdateItemTests(TestCase):
         named = data.draw(with_held(drawn_inputs, held_inputs(found)))
         list_name = data.draw(st.one_of(st.none(), list_names()))
         with_subtasks = data.draw(either(st.just(False), st.booleans()))
-        given = data.draw(supplied_attributes())
+        unnamed = Attributes(None, None)
+        given = data.draw(either(st.just(unnamed), supplied_attributes()))
         before = Source(lists, None, [])
         expected = foreseen(
             updated,
@@ -245,6 +281,38 @@ class UpdateItemTests(TestCase):
                 note=given.note,
                 list_name=list_name,
                 with_subtasks=with_subtasks,
+            )
+
+        t.assertEqual(ret, expected)
+
+    @given(st.data())
+    def test_update_alone(t, data: st.DataObject) -> None:
+        lists = data.draw(source_lists())
+        selector = data.draw(list_selectors(lists))
+        found = sought(lists, selector)
+        title = data.draw(grammar.titles)
+        before = Source(lists, None, [])
+        expected = foreseen(
+            updated,
+            before,
+            found,
+            title,
+            {},
+            None,
+            Attributes(None, None),
+            None,
+            selector,
+            False,
+        )
+
+        with written(before) as directory:
+            conf = configuration(directory)
+            ret = observed(
+                update_item,
+                conf,
+                directory,
+                selector=selector,
+                title=title,
             )
 
         t.assertEqual(ret, expected)
