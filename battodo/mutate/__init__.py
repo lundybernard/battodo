@@ -35,21 +35,23 @@ The package re-exports the names that outside code reads, so
 """
 
 from .addition import (
-    ATTRIBUTES_MARK,
-    COMPLETED_LOG,
-    DONE_STATUS,
     Addition,
     Annotation,
     Backfill,
-    Changeset,
-    CompletedLog,
     Completion,
     CompletionLines,
-    Event,
     ListError,
-    LogEntry,
     Reopen,
     SubtaskAddition,
-    TaskCompletion,
     Update,
+)
+from .changeset import (
+    ATTRIBUTES_MARK,
+    COMPLETED_LOG,
+    DONE_STATUS,
+    Changeset,
+    CompletedLog,
+    Event,
+    LogEntry,
+    TaskCompletion,
 )
