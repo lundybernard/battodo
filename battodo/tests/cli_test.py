@@ -253,6 +253,13 @@ class ArgparserTests(TestCase):
                 args = t.parser.parse_args(['add', 'chores', 'X', flag, '4'])
                 t.assertEqual(args.priority, '4')
 
+    def test_add_priority_help(t):
+        ret = dict(documented(subparsers(t.parser)['add']))
+        t.assertEqual(
+            ret['priority'],
+            'priority multiplier, 0 and up; absent reads as the neutral 1',
+        )
+
     def test_selector(t):
         commands = ('show', 'update', 'done', 'note', 'history')
         for command in commands:
