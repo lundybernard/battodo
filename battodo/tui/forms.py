@@ -14,7 +14,7 @@ from textual.content import Content
 from textual.screen import ModalScreen
 from textual.widgets import Button, Input, Label, Select, Static
 
-from .session import Refusal, Session
+from .session import Refusal, Session, TodoItem
 
 
 class Form(ModalScreen[str]):
@@ -116,3 +116,49 @@ class AddForm(Form):
             name: self.query_one(f'#{name}', Input).value
             for name in self.FIELDS
         }
+
+
+class CloseForm(Form):
+    """The dialog that completes or scratches one task."""
+
+    AUTO_FOCUS = '#done'
+
+    def __init__(self, session: Session, item: TodoItem) -> None:
+        super().__init__()
+        self._session = session
+        self._item = item
+
+    def compose(self) -> ComposeResult:
+        with VerticalScroll(id='dialog', can_focus=False) as dialog:
+            dialog.border_title = 'Close this task'
+            yield Static(Content(self._item.title), id='task-title')
+            with Horizontal():
+                yield Label('Note')
+                yield Input(id='note', placeholder='optional', compact=True)
+            yield Static(id='refusal')
+            with Horizontal():
+                yield Button('Done', id='done', variant='primary')
+                yield Button('Scratch', id='scratch', variant='warning')
+                yield Button('Cancel', id='cancel')
+
+    @on(Input.Submitted)
+    def _leave_note(self) -> None:
+        """Move from the note to the most common answer."""
+        self.query_one('#done').focus()
+
+    @on(Button.Pressed, '#done')
+    def _complete(self) -> None:
+        self._close(scratch=False)
+
+    @on(Button.Pressed, '#scratch')
+    def _scratch(self) -> None:
+        self._close(scratch=True)
+
+    def _close(self, *, scratch: bool) -> None:
+        """Close the task with the note."""
+        note = self.query_one('#note', Input).value
+        self._submit(
+            lambda: self._session.complete(
+                self._item, scratch=scratch, note=note
+            )
+        )

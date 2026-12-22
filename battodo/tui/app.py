@@ -11,7 +11,7 @@ from textual.content import Content
 from textual.screen import Screen
 from textual.widgets import DataTable, Footer, Header, Static
 
-from .forms import AddForm
+from .forms import AddForm, CloseForm
 from .session import RankedTask, Ranking, Refusal, Session, Subtask, TodoItem
 
 
@@ -52,6 +52,7 @@ class RankedScreen(Screen[None]):
         self._session = session
         self._show_all = False
         self._ranking: Ranking | None = None
+        self._item: TodoItem | None = None
 
     def compose(self) -> ComposeResult:
         yield Header()
@@ -86,7 +87,13 @@ class RankedScreen(Screen[None]):
 
     def action_close(self) -> None:
         """Open the form that closes the task on the page."""
-        raise NotImplementedError
+        # The page can trail the cursor by one event.
+        self._read_page()
+        if self._item is None:
+            self._show_status('There is no task to close.')
+            return
+        form = CloseForm(self._session, self._item)
+        self.app.push_screen(form, self._show_written)
 
     def _show_written(self, written: str | None) -> None:
         """Show what a form wrote, and the lists as they are after it."""
@@ -151,18 +158,15 @@ class RankedScreen(Screen[None]):
     @on(DataTable.RowHighlighted)
     def _read_page(self) -> None:
         """Read the task at the cursor, and show its page."""
-        self.query_one('#page', Static).update(Content(self._page))
-
-    @property
-    def _page(self) -> str:
-        """The page of the task at the cursor, or why there is none."""
-        if self._selected is None:
-            return 'No open task.'
-        try:
-            item = self._session.item(self._selected.selector)
-        except Refusal as refusal:
-            return str(refusal)
-        return TaskPage(item).text
+        self._item = None
+        page = 'No open task.'
+        if self._selected is not None:
+            try:
+                self._item = self._session.item(self._selected.selector)
+                page = TaskPage(self._item).text
+            except Refusal as refusal:
+                page = str(refusal)
+        self.query_one('#page', Static).update(Content(page))
 
 
 class TaskRow:
