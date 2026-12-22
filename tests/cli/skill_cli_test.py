@@ -26,3 +26,9 @@ class SkillCommandTests(TestCase):
             # A relative link into the checkout resolves nowhere once
             # the manual prints; an anchor into the manual stays.
             t.assertNotRegex(out, r'\]\((?!#)')
+
+    def test_wrong_time_zone(t) -> None:
+        """The manual does not depend on the clock."""
+        expected = run_cli(['skill'], {})
+        ret = run_cli(['skill'], {'BATTODO_VIEW_TIME_ZONE': 'No/Such_Zone'})
+        t.assertEqual(ret, expected)
