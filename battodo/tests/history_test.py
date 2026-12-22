@@ -352,18 +352,18 @@ class TaskStreamTests(TestCase):
             ret = t.ts.nested
             t.assertIs(ret, False)
 
-    @patch.object(TaskStream, 'own', new_callable=PropertyMock)
-    def test_parent_id(t, own: PropertyMock) -> None:
+    @patch.object(TaskStream, 'own_events', new_callable=PropertyMock)
+    def test_parent_id(t, own_events: PropertyMock) -> None:
+        added = Mock(spec=['parent_id'], parent_id='pf11pf')
+        noted = Mock(spec=['parent_id'], parent_id=None)
+
         with t.subTest('the parent its add names'):
-            own.return_value = [
-                {'payload': {'snapshot': {}, 'parent': 'pf11pf'}},
-                {'payload': {'snapshot': {}}},
-            ]
+            own_events.return_value = [noted, added, noted]
             ret = t.ts.parent_id
             t.assertEqual(ret, 'pf11pf')
 
         with t.subTest('none where no event names one'):
-            own.return_value = [{'payload': {'snapshot': {}}}]
+            own_events.return_value = [noted]
             ret = t.ts.parent_id
             t.assertIsNone(ret)
 
@@ -638,6 +638,16 @@ class JournalEventTests(TestCase):
             t.payload['ancestry'] = 'A task > A subtask'
             ret = t.je._ancestry
             t.assertEqual(ret, 'A task > A subtask')
+
+    def test_parent_id(t) -> None:
+        with t.subTest('none where the record names no parent'):
+            ret = t.je.parent_id
+            t.assertIsNone(ret)
+
+        with t.subTest('the parent the record names'):
+            t.payload['parent'] = 'pf11pf'
+            ret = t.je.parent_id
+            t.assertEqual(ret, 'pf11pf')
 
 
 class HistoryViewTests(TestCase):

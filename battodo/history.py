@@ -255,9 +255,9 @@ class TaskStream:
         """The id of the parent its add names, or None."""
         return next(
             (
-                event['payload']['parent']
-                for event in self.own
-                    if 'parent' in event['payload']
+                event.parent_id
+                for event in self.own_events
+                    if event.parent_id is not None
             ),
             None,
         )  # fmt: skip
@@ -426,6 +426,11 @@ class JournalEvent:
     def _ancestry(self) -> str | None:
         """The path of titles to the task. Absent reads as none."""
         return self._payload.get('ancestry')
+
+    @property
+    def parent_id(self) -> str | None:
+        """The id of the parent the record names, or None."""
+        return self._payload.get('parent')
 
 
 class HistoryView:
