@@ -393,9 +393,9 @@ def update_item(
         task, the task cannot carry a field, a supplied value is
         unreadable, the title holds a line break, or a description line
         is refused.
-        A reopen also refuses several closed tasks, a checklist item,
-        and a subtask line that no list and no record holds. Raised
-        before anything is written.
+        A reopen also refuses several closed tasks, and a subtask line
+        that no list and no record holds. Raised before anything is
+        written.
     """
     checked = SuppliedAttributes(attrs, note).checked
     task = Task(_source(conf), selector, now.date())

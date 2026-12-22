@@ -462,10 +462,6 @@ class TaskStreamTests(TestCase):
             ret = t.fence.parent_id
             t.assertIsNone(ret)
 
-    def test_checklist_titles(t) -> None:
-        ret = t.permit.checklist_titles
-        t.assertEqual(ret, ['Print the receipt'])
-
     def test_own(t) -> None:
         ret = t.permit.own
         # The checklist item's completion is not the task's own.

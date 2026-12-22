@@ -376,10 +376,6 @@ class TaskStreamTests(TestCase):
             ret = t.ts.parent_id
             t.assertIsNone(ret)
 
-    def test_checklist_titles(t) -> None:
-        ret = t.ts.checklist_titles
-        t.assertEqual(ret, ['A fieldless subtask'])
-
     def test_own(t) -> None:
         ret = t.ts.own
         # A checklist item's event belongs to the item, not the task.

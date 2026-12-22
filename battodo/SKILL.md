@@ -189,8 +189,9 @@ reopens it under the same id.
   call apply on top. A call with no option reopens it unchanged.
 - Its subtasks come back checked off. `--with-subtasks` opens each of
   them too. A closed subtask reopens with each closed task above it;
-  its siblings keep their state. A checklist item reopens only with
-  its task: naming one exits 1 and names the `[ID:]` of its task.
+  its siblings keep their state. A subtask with no `[ID:]` whose close
+  also finishes its top-level task does not reopen by name: reopen that
+  task with `--with-subtasks`.
 - `--list <list>` reopens a top-level task into that list.
 - `--list <list>` on an open top-level task moves it, its description
   and subtasks with it, to the end of that list. A subtask refuses

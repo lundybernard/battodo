@@ -832,10 +832,10 @@ class Reopen:
         ------
         ValueError
             A supplied value does not read, the selector names several
-            closed tasks or a checklist item, a subtask is given a list
-            or a field only the top-level task carries, no list or record
-            holds the line of a subtask, the title holds a line break, or
-            a description line is refused.
+            closed tasks, a subtask is given a list or a field only the
+            top-level task carries, no list or record holds the line of
+            a subtask, the title holds a line break, or a description
+            line is refused.
         SelectionError
             The selector names no open task and no closed task.
         ListError
@@ -904,8 +904,7 @@ class Reopen:
         Raises
         ------
         ValueError
-            The selector names several closed tasks, or a checklist
-            item.
+            The selector names several closed tasks.
         SelectionError
             The selector names no closed task either.
         """
@@ -916,7 +915,6 @@ class Reopen:
         ]  # fmt: skip
         selection = StreamSelection(closed, self.task.selector)
         if not selection.candidates:
-            self.refuse_checklist_item()
             raise SelectionError(
                 f'no open task matches {self.task.selector!r}'
             )
@@ -938,28 +936,6 @@ class Reopen:
         write.
         """
         return Journal(self.source)
-
-    def refuse_checklist_item(self) -> None:
-        """Refuse a selector that names a checklist item in the journal.
-
-        Raises
-        ------
-        ValueError
-            A checklist item's title holds the selector. The refusal
-            names the id of each task that owns one.
-        """
-        part = self.task.selector.lower()
-        owners = [
-            f'[ID:{stream.task_id}]'
-            for stream in self.streams
-                if any(part in title.lower() for title in stream.checklist_titles)
-        ]  # fmt: skip
-        if owners:
-            raise ValueError(
-                f'{self.task.selector!r} names a checklist item of '
-                f'{", ".join(owners)}: a checklist item opens with its '
-                'task, not on its own'
-            )
 
     def refuse_nested_changes(self) -> None:
         """Refuse a list, or a field the top-level task owns, on a subtask.
@@ -1125,10 +1101,7 @@ class Reopen:
 
     @property
     def subtasks(self) -> list[TaskNode]:
-        """Each closed subtask below the task, in file order.
-
-        A checklist item is not a subtask.
-        """
+        """Each closed subtask below the task, in file order."""
         named = self.node.raw_index
         chains = sorted(self.chains.items())
         return [
@@ -1136,7 +1109,6 @@ class Reopen:
             for _, chain in chains
                 if any(task.raw_index == named for task in chain[:-1])
                 and chain[-1].done
-                and not chain[-1].is_checklist_item
         ]  # fmt: skip
 
     @cached_property

@@ -1207,13 +1207,12 @@ def reopened(
 def subtasks_below(chain: list[TaskNode]) -> list[list[TaskNode]]:
     """Each subtask below the last of `chain`, with every task above it.
 
-    In file order, at any depth. A checklist item is not a subtask.
+    In file order, at any depth.
     """
     found = []
     for child in chain[-1].children:
         below = [*chain, child]
-        if not is_checklist_item(child):
-            found.append(below)
+        found.append(below)
         found.extend(subtasks_below(below))
     return found
 
@@ -1938,11 +1937,6 @@ def log_entry(
     category = Path(LIST_FILE).stem
     path = path_of(ancestry)
     return f'{TODAY} | {category} | {status} | {path}{fields}{block}'
-
-
-def is_checklist_item(task: TaskNode) -> bool:
-    """A child that carries no field."""
-    return bool(task.indent) and not task.fields
 
 
 def appended(log: str | None, entries: list[str]) -> str | None:

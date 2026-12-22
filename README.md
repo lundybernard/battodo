@@ -152,8 +152,7 @@ task comes back last in the open section of its list, with the fields,
 title and description it closed with and the changes the update names.
 With no option, it comes back unchanged. Its subtasks come back checked
 off; `--with-subtasks` opens them. A closed subtask opens with each
-closed task above it, and its siblings stay as they are. A checklist
-item opens only with its task.
+closed task above it, and its siblings stay as they are.
 
 The completed log keeps the record of each closing, and a later `done`
 adds a new one under the same id.

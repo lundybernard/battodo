@@ -266,15 +266,6 @@ class TaskStream:
         )  # fmt: skip
 
     @property
-    def checklist_titles(self) -> list[str]:
-        """The title of each checklist item event on the stream."""
-        return [
-            event['payload']['snapshot']['title']
-            for event in self.events
-                if event['payload'].get('checklist_item')
-        ]  # fmt: skip
-
-    @property
     def own(self) -> list[dict[str, Any]]:
         """The events of the task's own, in journal order."""
         return [

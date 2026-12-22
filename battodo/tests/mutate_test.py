@@ -1392,12 +1392,10 @@ class ReopenTests(TestCase):
         t.assertIs(ret, supplied_edit.return_value)
 
     @patch(f'{SRC}.StreamSelection', autospec=True)
-    @patch.object(Reopen, 'refuse_checklist_item', autospec=True)
     @patch.object(Reopen, 'streams', new_callable=PropertyMock)
     def test_stream(
         t,
         streams: PropertyMock,
-        refuse_checklist_item: MagicMock,
         stream_selection: MagicMock,
     ) -> None:
         closed = Mock(spec=['closed'], closed=True)
@@ -1411,16 +1409,14 @@ class ReopenTests(TestCase):
             ret = t.ro.stream
 
             stream_selection.assert_called_once_with([closed], 'a selector')
-            refuse_checklist_item.assert_not_called()
             t.assertIs(ret, selection.stream)
 
-        with t.subTest('none: a checklist item, then no task at all'):
+        with t.subTest('none: no task at all'):
             selection.candidates = []
 
             with t.assertRaises(Exception) as caught:
                 _ = t.ro.stream
 
-            refuse_checklist_item.assert_called_once_with(t.ro)
             t.assertEqual(
                 str(caught.exception),
                 "no open task matches 'a selector'",
@@ -1456,41 +1452,6 @@ class ReopenTests(TestCase):
         again = t.ro.journal
         t.assertIs(again, ret)
         journal.assert_called_once_with(SOURCE)
-
-    @patch.object(Reopen, 'streams', new_callable=PropertyMock)
-    def test_refuse_checklist_item(t, streams: PropertyMock) -> None:
-        streams.return_value = [
-            Mock(
-                spec=['task_id', 'checklist_titles'],
-                task_id='ab12cd',
-                checklist_titles=['Print A Selector'],
-            ),
-            Mock(
-                spec=['task_id', 'checklist_titles'],
-                task_id='zz99yy',
-                checklist_titles=['Water'],
-            ),
-            Mock(
-                spec=['task_id', 'checklist_titles'],
-                task_id='cc03ef',
-                checklist_titles=['Find a selector'],
-            ),
-        ]
-
-        with t.subTest('the owner of each item whose title holds it'):
-            with t.assertRaises(ValueError) as caught:
-                t.ro.refuse_checklist_item()
-
-            t.assertEqual(
-                str(caught.exception),
-                "'a selector' names a checklist item of [ID:ab12cd], "
-                '[ID:cc03ef]: a checklist item opens with its task, not on '
-                'its own',
-            )
-
-        with t.subTest('no item holds it: no refusal'):
-            t.task.selector = 'nothing'
-            t.ro.refuse_checklist_item()
 
     @patch.object(Reopen, 'edit', new_callable=PropertyMock)
     @patch.object(Reopen, 'stream', new_callable=PropertyMock)
