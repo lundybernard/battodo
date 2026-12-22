@@ -48,7 +48,7 @@ A_LIST = """# A list
 - [ ] A task [P:4] [LOE:8] [ADDED:2026-07-06] [ID:9o71lx]
       A note that stays put.
   - [ ] A subtask of it [LOE:2]
-  - [ ] A checklist item
+  - [ ] A fieldless subtask
 - [ ] A task with no id [P:2]
 - [ ] A recurring task [P:3] [DUE:2026-08-05] [REPEAT:7d] [ID:rr01ab]
   - [ ] A subtask that does not recur [LOE:1]
@@ -85,7 +85,7 @@ RESCHEDULED_RECURRENCE = (
 # The children of A task, as its snapshot records them.
 A_TASK_CHILDREN = [
     {'title': 'A subtask of it', 'done': False, 'fields': {'LOE': '2'}},
-    {'title': 'A checklist item', 'done': False, 'fields': {}},
+    {'title': 'A fieldless subtask', 'done': False, 'fields': {}},
 ]
 # The attributes of a note.
 A_NOTE = {'note': 'Waiting on the vendor'}
@@ -97,21 +97,21 @@ EMPTY_ID_LIST = f'## Open\n\n{EMPTY_ID_TASK}\n'
 # A list whose task has no id and two checklist items, so a write to one
 # item leaves the task in the list. The titles name the role each line
 # plays.
-OWNER_LIST = (
-    '## Open\n\n- [ ] A checklist owner with no id [P:3]\n'
-    '  - [ ] A checklist item to write\n'
-    '  - [ ] A checklist item that stays open\n'
+NO_ID_PARENT_LIST = (
+    '## Open\n\n- [ ] A parent of subtasks with no id [P:3]\n'
+    '  - [ ] A fieldless subtask to write\n'
+    '  - [ ] A fieldless subtask that stays open\n'
 )
-# The owner as the file states it before a write.
-OWNER_SNAPSHOT = {
-    'list': 'an-owner-list',
-    'title': 'A checklist owner with no id',
+# The parent as the file states it before a write.
+NO_ID_PARENT_SNAPSHOT = {
+    'list': 'a-no-id-parent-list',
+    'title': 'A parent of subtasks with no id',
     'done': False,
     'fields': {'P': '3'},
     'children': [
-        {'title': 'A checklist item to write', 'done': False, 'fields': {}},
+        {'title': 'A fieldless subtask to write', 'done': False, 'fields': {}},
         {
-            'title': 'A checklist item that stays open',
+            'title': 'A fieldless subtask that stays open',
             'done': False,
             'fields': {},
         },
@@ -179,7 +179,7 @@ FINISHED_SNAPSHOT = {
             'done': True,
             'fields': {'LOE': '1', 'ID': 'fs02cd'},
         },
-        {'title': 'Its checklist item', 'done': True, 'fields': {}},
+        {'title': 'Its fieldless subtask', 'done': True, 'fields': {}},
     ],
     'list': 'a-list',
 }
@@ -188,7 +188,7 @@ FINISHED_BLOCK = [
     '- [x] A finished task [P:2] [ADDED:2026-07-01] [ID:ft01ab]',
     '      Its note.',
     '  - [x] Its subtask [LOE:1] [ID:fs02cd]',
-    '  - [x] Its checklist item',
+    '  - [x] Its fieldless subtask',
 ]
 # Where a block restored to `a-list` goes: after its last open entry.
 RESTORED_INDEX = 13
@@ -214,12 +214,12 @@ CLOSED_EVENTS = (
         {
             'delta': {'done': [False, True]},
             'snapshot': {
-                'title': 'Its checklist item',
+                'title': 'Its fieldless subtask',
                 'done': False,
                 'fields': {},
                 'list': 'a-list',
             },
-            'ancestry': 'A finished task > Its checklist item',
+            'ancestry': 'A finished task > Its fieldless subtask',
             'checklist_item': True,
         },
     ),
@@ -659,9 +659,9 @@ class SubtaskAdditionTests(TestCase):
                 "'9o71lx' names a task in a-list.md, not another-list.md",
             ),
             'a checklist item, which a field would promote': (
-                subtask(t.source, 'A checklist item'),
+                subtask(t.source, 'A fieldless subtask'),
                 ValueError,
-                "'A checklist item' is a checklist item",
+                "'A fieldless subtask' is a checklist item",
             ),
             'a parent no selector reaches': (
                 subtask(t.source, 'nothing'),
@@ -976,14 +976,14 @@ class UpdateTests(TestCase):
             ),
             'a checklist item, which a field would promote': (
                 Update(
-                    Task(t.source, 'A checklist item', TODAY),
+                    Task(t.source, 'A fieldless subtask', TODAY),
                     {'DUE': '2026-09-01'},
                 ),
                 ValueError,
                 'is a checklist item',
             ),
             'a checklist item, which takes no description': (
-                described_update(t.source, 'A checklist item', 'A line.'),
+                described_update(t.source, 'A fieldless subtask', 'A line.'),
                 ValueError,
                 'is a checklist item',
             ),
@@ -1048,7 +1048,7 @@ class UpdateTests(TestCase):
                 A_TASK.replace('[P:4]', '[P:5]'),
                 '      A note that stays put.',
                 A_CHILD,
-                '  - [ ] A checklist item',
+                '  - [ ] A fieldless subtask',
             ]
             t.assertEqual(
                 ret,
@@ -1302,7 +1302,7 @@ class ReopenTests(TestCase):
                 ),
             ),
             'a checklist item, named with its task': (
-                reopen_of(t.source, 'Its checklist item'),
+                reopen_of(t.source, 'Its fieldless subtask'),
                 ValueError,
                 r'names a checklist item of \[ID:ft01ab\]',
             ),
@@ -1400,7 +1400,7 @@ class ReopenTests(TestCase):
                     'done': True,
                     'fields': {'LOE': '1', 'ID': 'fs02cd'},
                 },
-                {'title': 'Its checklist item', 'done': True, 'fields': {}},
+                {'title': 'Its fieldless subtask', 'done': True, 'fields': {}},
             ],
         }
 
@@ -1518,14 +1518,14 @@ class CompletionTests(TestCase):
         with t.subTest('the journal line of a checklist item marks it'):
             source = a_source(t)
 
-            completion_of(source, 'A checklist item').write()
+            completion_of(source, 'A fieldless subtask').write()
 
             (event,) = Journal(source).events
             t.assertIs(event['payload']['checklist_item'], True)
 
         with t.subTest('a checklist item journals its owner stamp first'):
             completion = completion_of(
-                an_owner_source(t), 'A checklist item to write'
+                a_no_id_parent_source(t), 'A fieldless subtask to write'
             )
 
             completion.write()
@@ -1550,7 +1550,7 @@ class CompletionTests(TestCase):
 
         with t.subTest('a scratched checklist item journals its owner stamp'):
             scratched = scratch_of(
-                an_owner_source(t), 'A checklist item to write'
+                a_no_id_parent_source(t), 'A fieldless subtask to write'
             )
 
             scratched.write()
@@ -1732,7 +1732,7 @@ class CompletionTests(TestCase):
             )
 
         with t.subTest('a checklist item is not logged'):
-            completed = completion_of(t.source, 'A checklist item')
+            completed = completion_of(t.source, 'A fieldless subtask')
             ret = completed.entries
             t.assertEqual(ret, [])
 
@@ -1764,7 +1764,7 @@ class CompletionTests(TestCase):
             )
 
         with t.subTest('a scratched checklist item is not logged'):
-            scratched = scratch_of(t.source, 'A checklist item')
+            scratched = scratch_of(t.source, 'A fieldless subtask')
             ret = scratched.entries
             t.assertEqual(ret, [])
 
@@ -1807,17 +1807,19 @@ class CompletionTests(TestCase):
             )
 
         with t.subTest('a checklist item lands on its owner stream'):
-            completed = completion_of(t.source, 'A checklist item')
+            completed = completion_of(t.source, 'A fieldless subtask')
 
             (ret,) = completed.events
 
             t.assertEqual(ret.stream, 'task/9o71lx')
-            t.assertEqual(ret.payload['ancestry'], 'A task > A checklist item')
+            t.assertEqual(
+                ret.payload['ancestry'], 'A task > A fieldless subtask'
+            )
             t.assertIs(ret.payload['checklist_item'], True)
 
         with t.subTest('an owner with no id is stamped first, on its own'):
             completed = completion_of(
-                an_owner_source(t), 'A checklist item to write'
+                a_no_id_parent_source(t), 'A fieldless subtask to write'
             )
 
             stamp, item = completed.events
@@ -1830,7 +1832,7 @@ class CompletionTests(TestCase):
                     f'task/{task_id}',
                     {
                         'delta': {'ID': [None, task_id]},
-                        'snapshot': OWNER_SNAPSHOT,
+                        'snapshot': NO_ID_PARENT_SNAPSHOT,
                     },
                 ),
             )
@@ -1851,7 +1853,7 @@ class CompletionTests(TestCase):
         with t.subTest('a checklist item takes no attributes'):
             completed = completion_of(
                 t.source,
-                'A checklist item',
+                'A fieldless subtask',
                 attrs={'note': 'a note'},
             )
 
@@ -1884,7 +1886,7 @@ class CompletionTests(TestCase):
 
         with t.subTest('a scratched checklist item: its owner stamp first'):
             scratched = scratch_of(
-                an_owner_source(t), 'A checklist item to write'
+                a_no_id_parent_source(t), 'A fieldless subtask to write'
             )
 
             stamp, item = scratched.events
@@ -1899,7 +1901,7 @@ class CompletionTests(TestCase):
         with t.subTest('a scratched checklist item takes no attributes'):
             scratched = scratch_of(
                 t.source,
-                'A checklist item',
+                'A fieldless subtask',
                 attrs={'note': 'a note'},
             )
 
@@ -1970,7 +1972,7 @@ class AnnotationTests(TestCase):
                 'nothing to note: give a note or an attribute',
             ),
             'a checklist item, which takes no attributes': (
-                annotation_of(t.source, 'A checklist item'),
+                annotation_of(t.source, 'A fieldless subtask'),
                 ValueError,
                 'a checklist item takes no attributes',
             ),
@@ -2574,7 +2576,9 @@ class CompletionLinesTests(TestCase):
             t.assertEqual(ret[9], 'rr01ab')
 
         with t.subTest('an owner with no id takes one, drawn once'):
-            lines = lines_of(an_owner_source(t), 'A checklist item to write')
+            lines = lines_of(
+                a_no_id_parent_source(t), 'A fieldless subtask to write'
+            )
 
             ret = lines.ids
             again = lines.ids
@@ -2744,7 +2748,7 @@ class TaskCompletionTests(TestCase):
             )
 
         with t.subTest('a checklist item is marked as one'):
-            record = record_of(t.source, 'A checklist item')
+            record = record_of(t.source, 'A fieldless subtask')
             ret = record.payload
             t.assertIs(ret['checklist_item'], True)
 
@@ -2794,11 +2798,11 @@ def reopen_of(
     return Reopen(Task(source, selector, TODAY), TZ, fields or {}, **named)
 
 
-def an_owner_source(t: TestCase) -> Path:
-    """A source directory holding both lists and the owner list."""
+def a_no_id_parent_source(t: TestCase) -> Path:
+    """A source directory holding both lists and the no-id parent list."""
     source = a_source(t)
-    owner = source / 'an-owner-list.md'
-    owner.write_text(OWNER_LIST, encoding='utf-8')
+    parent = source / 'a-no-id-parent-list.md'
+    parent.write_text(NO_ID_PARENT_LIST, encoding='utf-8')
     return source
 
 

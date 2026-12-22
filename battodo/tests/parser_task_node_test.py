@@ -192,7 +192,7 @@ class TaskNodeTests(TestCase):
                             raw_index=6,
                             indent=4,
                             done=False,
-                            title='A checklist item',
+                            title='A fieldless subtask',
                             fields={},
                         ),
                     ],
@@ -209,7 +209,7 @@ class TaskNodeTests(TestCase):
             raw_index=4,
             indent=4,
             done=False,
-            title='A checklist item',
+            title='A fieldless subtask',
             fields={},
         )
         child = TaskNode(

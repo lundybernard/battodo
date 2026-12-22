@@ -234,7 +234,7 @@ class TaskStreamTests(TestCase):
             },
             {
                 'payload': {
-                    'snapshot': {'title': 'A checklist item'},
+                    'snapshot': {'title': 'A fieldless subtask'},
                     'checklist_item': True,
                 },
             },
@@ -378,7 +378,7 @@ class TaskStreamTests(TestCase):
 
     def test_checklist_titles(t) -> None:
         ret = t.ts.checklist_titles
-        t.assertEqual(ret, ['A checklist item'])
+        t.assertEqual(ret, ['A fieldless subtask'])
 
     def test_own(t) -> None:
         ret = t.ts.own

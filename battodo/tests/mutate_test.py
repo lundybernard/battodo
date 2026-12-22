@@ -1847,7 +1847,7 @@ class ReopenTests(TestCase):
         parent = parent_node()
         parent.done = True
         closed, still_open = done_child_node(), child_node()
-        item = checklist_node()
+        item = fieldless_node()
         item.raw_index, item.done = 6, True
         below = grandchild_node()
         below.done = True
@@ -2269,7 +2269,7 @@ class CompletionTests(TestCase):
 
         with t.subTest('a checklist item is not logged'):
             log_entry.reset_mock()
-            below.ancestry = ancestry_of(t.parent, checklist_node())
+            below.ancestry = ancestry_of(t.parent, fieldless_node())
 
             ret = t.co.entries
 
@@ -2468,7 +2468,7 @@ class CompletionTests(TestCase):
         with t.subTest('a stream with no id: its new id, on its own event'):
             # A checklist item lands on the stream of its parent.
             lines.ancestries = [
-                ancestry_of(bare, checklist_node(), stream=bare),
+                ancestry_of(bare, fieldless_node(), stream=bare),
             ]
             lines.stamps = {1: {'ID': 'zz01ab'}}
 
@@ -2482,7 +2482,7 @@ class CompletionTests(TestCase):
             empty = bare_node()
             empty.fields = {'P': '2', 'ID': ''}
             lines.ancestries = [
-                ancestry_of(empty, checklist_node(), stream=empty),
+                ancestry_of(empty, fieldless_node(), stream=empty),
             ]
             lines.stamps = {1: {'ID': 'ee04gh'}}
 
@@ -2494,7 +2494,7 @@ class CompletionTests(TestCase):
         with t.subTest('a stream that keeps its id: none'):
             id_assignment.reset_mock()
             lines.ancestries = [
-                ancestry_of(t.parent, checklist_node(), stream=t.parent),
+                ancestry_of(t.parent, fieldless_node(), stream=t.parent),
             ]
             lines.stamps = {1: {'ID': '9o71lx'}}
 
@@ -3333,7 +3333,7 @@ class CompletionLinesTests(TestCase):
         with t.subTest('a stream keeps its id; one with none is given one'):
             # A checklist item lands on its parent's stream.
             ancestries.return_value = [
-                ancestry_of(t.parent, checklist_node(), stream=t.parent),
+                ancestry_of(t.parent, fieldless_node(), stream=t.parent),
                 ancestry_of(t.parent, t.child),
             ]
 
@@ -3347,7 +3347,7 @@ class CompletionLinesTests(TestCase):
             t.cl = CompletionLines([t.parent, t.child], GIVEN_DAY)
             bare = bare_node()
             ancestries.return_value = [
-                ancestry_of(bare, checklist_node(), stream=bare),
+                ancestry_of(bare, fieldless_node(), stream=bare),
                 ancestry_of(bare),
             ]
 
@@ -3543,7 +3543,7 @@ class TaskCompletionTests(TestCase):
         with t.subTest('a checklist item is marked as one'):
             t.tc.ancestry = ancestry_of(
                 t.node,
-                checklist_node(),
+                fieldless_node(),
                 stream=t.node,
                 path='a path',
             )
@@ -4129,13 +4129,13 @@ def grandchild_node() -> TaskNode:
     )
 
 
-def checklist_node() -> TaskNode:
+def fieldless_node() -> TaskNode:
     """A child that carries no field."""
     return TaskNode(
         raw_index=3,
         indent=2,
         done=False,
-        title='A checklist item',
+        title='A fieldless subtask',
         fields={},
     )
 

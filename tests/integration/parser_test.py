@@ -49,7 +49,7 @@ SHAPES = {
     'checklist items and note lines': (
         '## Open\n\n- [ ] Parent task [P:1]\n'
         '      A note line under the parent.\n'
-        '  - [ ] Checklist item\n'
+        '  - [ ] Fieldless subtask\n'
     ),
     'fields in any order': (
         '## Open\n\n- [ ] First task [LOE:2] [P:1] [DUE:2026-01-01]\n'
@@ -116,7 +116,7 @@ class TaskNodeTests(TestCase):
                 ret['children'],
                 [
                     {
-                        'title': 'Open checklist item',
+                        'title': 'Open fieldless subtask',
                         'done': False,
                         'fields': {},
                     },
@@ -126,7 +126,7 @@ class TaskNodeTests(TestCase):
                         'fields': {'LOE': '1'},
                     },
                     {
-                        'title': 'Completed checklist item',
+                        'title': 'Completed fieldless subtask',
                         'done': True,
                         'fields': {},
                     },
@@ -202,9 +202,9 @@ class TodoDocumentTests(TestCase):
             t.assertEqual(
                 titles,
                 [
-                    'Open checklist item',
+                    'Open fieldless subtask',
                     'Open subtask',
-                    'Completed checklist item',
+                    'Completed fieldless subtask',
                 ],
             )
 
@@ -274,9 +274,9 @@ class TodoDocumentTests(TestCase):
                     'Overdue task',
                     'Due today task',
                     'Legacy priority task',
-                    'Legacy priority task > Open checklist item',
+                    'Legacy priority task > Open fieldless subtask',
                     'Legacy priority task > Open subtask',
-                    'Legacy priority task > Completed checklist item',
+                    'Legacy priority task > Completed fieldless subtask',
                     (
                         'A very long task title that the task column '
                         'has to clip to fit'

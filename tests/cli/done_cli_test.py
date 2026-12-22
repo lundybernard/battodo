@@ -195,7 +195,7 @@ class DoneCommandTests(TestCase):
                 "attribute key must be a lowercase identifier, not 'Place'\n",
             ),
             'a checklist item takes no attributes': (
-                ['Open checklist item', '--note', 'Renewed online'],
+                ['Open fieldless subtask', '--note', 'Renewed online'],
                 'a checklist item takes no attributes\n',
             ),
             'a line break after a comma': (

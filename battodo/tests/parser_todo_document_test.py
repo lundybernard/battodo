@@ -14,8 +14,8 @@ OPEN_DOC = """# Work
 - [ ] Alpha [P:95] [BUMPED:2026-08-08] [ADDED:2026-07-01] [LOE:8] [TAGS:a,b]
       A note line, six-space indented.
   - [ ] Sub one [LOE:3]
-    - [ ] Checklist item
-  - [ ] Plain checklist child
+    - [ ] Fieldless subtask
+  - [ ] Plain fieldless child
 
 - [x] Beta [P:3] [DUE:2026-01-01] [REPEAT:14d]
 
@@ -88,7 +88,7 @@ class TodoDocumentTests(TestCase):
 
             t.assertTrue(sub.is_subtask)
             t.assertFalse(checklist.is_subtask)
-            t.assertEqual(titles, ['Checklist item'])
+            t.assertEqual(titles, ['Fieldless subtask'])
 
         with t.subTest('a note line is an index on its task, not a child'):
             t.assertEqual(ret[0].note_indices, [NOTE_INDEX])

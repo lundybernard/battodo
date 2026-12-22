@@ -158,7 +158,7 @@ class DescriptionCommandTests(TestCase):
 
         with t.subTest('a checklist item takes no description'):
             out, err, code = run_cli(
-                ['update', 'Open checklist', '--description', CHANGED],
+                ['update', 'Open fieldless', '--description', CHANGED],
                 t.env,
             )
 

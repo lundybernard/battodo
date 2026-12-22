@@ -107,7 +107,7 @@ class NoteCommandTests(TestCase):
             'a note with no text and no attributes': ('note', SELECTOR),
             'a checklist item takes no note': (
                 'note',
-                'Open checklist item',
+                'Open fieldless subtask',
                 'Started',
             ),
             'a done task is out of reach': (

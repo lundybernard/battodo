@@ -226,7 +226,7 @@ class ReopenCommandTests(TestCase):
 
     def test_reopen_rejected(t) -> None:
         """A rejected reopen reports on stderr and writes nothing."""
-        t.run_ok('done', 'Open checklist item')
+        t.run_ok('done', 'Open fieldless subtask')
         owner_id = Journal(t.source).events[0]['stream_id'][len('task/') :]
         for _ in range(2):
             t.added('chores', 'Rx refill')
@@ -234,13 +234,15 @@ class ReopenCommandTests(TestCase):
         with t.subTest('a checklist item opens with its task'):
             before = t.chores()
 
-            out, err, code = run_cli(['update', 'Open checklist item'], t.env)
+            out, err, code = run_cli(
+                ['update', 'Open fieldless subtask'], t.env
+            )
 
             t.assertEqual(code, 1)
             t.assertEqual(out, '')
             t.assertEqual(
                 err,
-                "'Open checklist item' names a checklist item of "
+                "'Open fieldless subtask' names a checklist item of "
                 f'[ID:{owner_id}]: a checklist item opens with its '
                 'task, not on its own\n',
             )

@@ -100,7 +100,7 @@ class SubtaskCommandTests(TestCase):
         cases = {
             'no task carries that id': ('zz01ab', 'Sand the rails'),
             'a checklist item cannot be a parent': (
-                'Open checklist item',
+                'Open fieldless subtask',
                 'Sand the rails',
             ),
             'a title with a line break never reaches the file': (

@@ -129,7 +129,7 @@ class SectionTests(TestCase):
                 '- [ ] A task',
                 '    - [ ] A deep subtask',
                 '  - [ ] A shallow subtask',
-                '      - [ ] A checklist item',
+                '      - [ ] A fieldless subtask',
                 '- [ ] Another task',
             ]
             t.sn.indices = [0, 1, 2, 3, 4]

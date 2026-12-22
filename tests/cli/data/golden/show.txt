@@ -5,6 +5,6 @@ Legacy priority task
   P     4.8
   LOE   2
   subtasks
-    [ ] Open checklist item
+    [ ] Open fieldless subtask
     [ ] Open subtask [LOE:1]
-    [x] Completed checklist item
+    [x] Completed fieldless subtask

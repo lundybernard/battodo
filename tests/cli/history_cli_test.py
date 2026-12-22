@@ -116,7 +116,7 @@ class HistoryCommandTests(TestCase):
 
     def test_open_task(t) -> None:
         t.run_ok('note', 'Legacy priority', 'Waiting on the vendor')
-        t.run_ok('done', 'Open checklist item')
+        t.run_ok('done', 'Open fieldless subtask')
         stamp, *_ = Journal(t.source).events
         task_id = stamp['stream_id'].removeprefix('task/')
 
