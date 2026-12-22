@@ -139,10 +139,6 @@ class Table:
         )
 
     @property
-    def _title(self) -> str:
-        return self._section.name.replace('-', ' ').capitalize()
-
-    @property
     def _lines(self) -> list[str]:
         """Everything under the heading: the column names, then the rows."""
         out = [self._line(self._columns)]
@@ -150,6 +146,10 @@ class Table:
         if self._section.hidden:
             out.append(f'{INDENT}{ELLIPSIS} and {self._section.hidden} more')
         return out
+
+    @property
+    def _title(self) -> str:
+        return self._section.name.replace('-', ' ').capitalize()
 
     def _line(self, cells: tuple[str, ...]) -> str:
         """Clip, pad and align one row's cells. Trailing space is stripped."""
