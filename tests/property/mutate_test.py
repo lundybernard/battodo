@@ -1311,10 +1311,10 @@ def completed(
             'delta': delta,
             'snapshot': snapshot(node, LIST_FILE),
             'ancestry': path_of(each),
-            'completed_on': TODAY.isoformat(),
         }
         if attrs and each is ancestry:
             payload['attrs'] = attrs
+        payload['completed_on'] = TODAY.isoformat()
         stream = ids[node.raw_index]
         events.append(
             Appended('TaskCompleted', f'task/{stream}', payload, LIST_FILE)
@@ -1575,15 +1575,20 @@ def refusal(error: Exception) -> str:
 
 
 def canonical(found: Outcome) -> Any:
-    """`found` as JSON data, its new ids renumbered in order of use."""
-    text = dumps(found, sort_keys=True)
+    """`found` as JSON data, its new ids renumbered in order of use.
+
+    An object becomes the list of its pairs, so two outcomes are equal
+    only where their keys stand in one order.
+    """
+    text = dumps(found)
     order: dict[str, int] = {}
 
     def renumbered(new_id: re.Match[str]) -> str:
         number = order.setdefault(new_id.group(), len(order) + 1)
         return NEW_ID.format(number)
 
-    return loads(NEW_ID_RE.sub(renumbered, text))
+    renamed = NEW_ID_RE.sub(renumbered, text)
+    return loads(renamed, object_pairs_hook=list)
 
 
 def list_file(before: Source, list_name: str) -> str:
@@ -1800,10 +1805,13 @@ def journal(appended_events: list[Appended]) -> list[dict[str, Any]]:
         events.append(
             {
                 'seq': seq,
+                'event_id': None,
                 'stream_id': event.stream,
                 'stream_seq': len(prior) + 1,
                 'type': event.type,
                 'schema_version': 1,
+                'occurred_at': None,
+                'recorded_at': None,
                 'metadata': {'actor': 'agent', 'source_file': event.file},
                 'payload': event.payload,
             }
@@ -1962,9 +1970,8 @@ def undated(task: TaskNode) -> bool:
 
 
 def recorded(event: dict[str, Any]) -> dict[str, Any]:
-    """The event without the fields that differ on every run."""
+    """The event, each field that differs on every run read as None."""
     return {
-        name: value
+        name: None if name in VOLATILE else value
         for name, value in event.items()
-            if name not in VOLATILE
-    }  # fmt: skip
+    }
