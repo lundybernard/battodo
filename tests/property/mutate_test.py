@@ -50,7 +50,7 @@ from battodo.supplied import SuppliedAttributes
 from tests.environment import TZ
 
 from .item_test import item_selectors
-from .strategies import NEARBY, TODAY, Node, grammar
+from .strategies import NEARBY, TODAY, grammar
 from .task_test import LIST_FILE, Answer, descend, outcome
 
 # The clock every write runs at. Its day is TODAY.
@@ -69,8 +69,10 @@ NEW_ID = 'fresh[{:04}'
 NEW_ID_RE = re.compile(r'fresh\[\d{4,}')
 # The event fields that differ on every run.
 VOLATILE = frozenset({'event_id', 'occurred_at', 'recorded_at'})
-# The stream a reopen case closes its task on. No drawn text holds it.
-CLOSED_ID = 'closed-stream'
+# How the ids that each close of a reopen case draws start.
+CLOSED_ID = 'closed{}['
+# A title that closed tasks share up to the number.
+TWIN = 'twin {}'
 # How a selector that names no open task is refused.
 NO_OPEN_TASK = 'no open task matches'
 # The errors a write refuses with, before it writes anything.
@@ -280,31 +282,22 @@ class UpdateItemTests(TestCase):
 
         t.assertEqual(ret, expected)
 
-    @given(grammar.documents, st.data())
-    def test_reopen(
-        t,
-        drawn: tuple[str, list[Node]],
-        data: st.DataObject,
-    ) -> None:
-        text, _ = drawn
-        tasks = TodoDocument(text).tasks
-        assume(tasks)
-        closed = data.draw(st.sampled_from(tasks))
-        drawn_inputs = data.draw(update_inputs())
-        named = data.draw(with_held(drawn_inputs, held_inputs(closed)))
-        list_name = data.draw(st.one_of(st.none(), list_names()))
+    @given(st.data())
+    def test_reopen_alone(t, data: st.DataObject) -> None:
+        before = data.draw(closed_sources())
+        closed = data.draw(st.sampled_from(closes(before)))
+        selector = data.draw(closed_selectors(closed))
         with_subtasks = data.draw(st.booleans())
-        given = data.draw(supplied_attributes())
-        before = closed_source(text, closed)
         expected = foreseen(
-            reopened,
+            updated,
             before,
-            closed,
-            named.get('title'),
-            options_of(named),
-            named.get('description'),
-            given,
-            list_name,
+            sought(before.lists, selector),
+            None,
+            {},
+            None,
+            Attributes(None, None),
+            None,
+            selector,
             with_subtasks,
         )
 
@@ -314,7 +307,45 @@ class UpdateItemTests(TestCase):
                 update_item,
                 conf,
                 directory,
-                selector=CLOSED_ID,
+                selector=selector,
+                with_subtasks=with_subtasks,
+            )
+
+        t.assertEqual(ret, expected)
+
+    @given(st.data())
+    def test_reopen(t, data: st.DataObject) -> None:
+        before = data.draw(closed_sources())
+        closed = data.draw(st.sampled_from(closes(before)))
+        selector = data.draw(closed_selectors(closed))
+        some_inputs = either(st.just({}), update_inputs())
+        drawn_inputs = data.draw(some_inputs)
+        held = held_inputs(recorded_task(closed))
+        named = data.draw(with_held(drawn_inputs, held))
+        list_name = data.draw(either(st.none(), list_names()))
+        with_subtasks = data.draw(st.booleans())
+        unnamed = Attributes(None, None)
+        given = data.draw(either(st.just(unnamed), supplied_attributes()))
+        expected = foreseen(
+            updated,
+            before,
+            sought(before.lists, selector),
+            named.get('title'),
+            options_of(named),
+            named.get('description'),
+            given,
+            list_name,
+            selector,
+            with_subtasks,
+        )
+
+        with written(before) as directory:
+            conf = configuration(directory)
+            ret = observed(
+                update_item,
+                conf,
+                directory,
+                selector=selector,
                 **named,
                 attrs=given.text,
                 note=given.note,
@@ -777,7 +808,7 @@ def added(
     payload = addition(block(doc, index, lines), fields, attrs, name)
     event = Appended('TaskAdded', f'task/{fields["ID"]}', payload, name)
     lists = {**before.lists, name: doc.text}
-    after = Source(lists, before.log, journal([event]))
+    after = Source(lists, before.log, journal(before, [event]))
     return Outcome(f'{entry}\n{SOURCE}/{name}', after)
 
 
@@ -912,7 +943,7 @@ def added_below(
     child_stream = f'task/{child_fields["ID"]}'
     events.append(Appended('TaskAdded', child_stream, child, file))
     lists = {**before.lists, file: doc.text}
-    after = Source(lists, before.log, journal(events))
+    after = Source(lists, before.log, journal(before, events))
     return Outcome(f'{entry}\n{SOURCE}/{file}', after)
 
 
@@ -941,10 +972,17 @@ def updated(
     attrs = attributes(given)
     fields = supplied(options, UPDATE_OPTIONS)
     if isinstance(found, str) and found.startswith(NO_OPEN_TASK):
-        # No open task answers, so the update reopens a closed one, and
-        # the journal of the case holds none.
-        changed(fields)
-        raise SelectionError(found)
+        # No open task answers, so the update reopens a closed one.
+        return reopened(
+            before,
+            selector,
+            title,
+            options,
+            description,
+            given,
+            list_name,
+            with_subtasks,
+        )
     if with_subtasks:
         raise ValueError(
             f'{selector!r} names an open task: --with-subtasks reopens a '
@@ -1013,7 +1051,7 @@ def updated(
     if attrs:
         payload['attrs'] = attrs
     event = Appended('TaskUpdated', f'task/{task_id}', payload, name)
-    after = Source(lists, before.log, journal([event]))
+    after = Source(lists, before.log, journal(before, [event]))
     return Outcome(f'{entry}\n{SOURCE}/{name}', after)
 
 
@@ -1088,36 +1126,100 @@ def moved(
     return {file: left.text, name: joined.text}
 
 
-def closed_source(text: str, task: TaskNode) -> Source:
-    """The drawn list without the block of `task`, which its journal closed.
+@st.composite
+def closed_sources(draw: st.DrawFn) -> Source:
+    """A source after one to four closes, at any depth, on drawn days.
 
-    The journal holds the scratch of the task, on the stream CLOSED_ID.
+    A close is a completion, or a scratch where the task refuses one or
+    in one draw of four. At least one close closes its task: a repeat
+    leaves its task open. Half the closed tasks share a part of their
+    titles.
     """
-    doc = TodoDocument(text)
-    doc.drop(task.block)
-    lists = {LIST_FILE: doc.text, OTHER_FILE: OTHER}
-    return Source(lists, None, journal([closing(task)]))
+    lists = draw(source_lists())
+    before = Source(lists, None, [])
+    unnamed = Attributes(None, None)
+    close_count = draw(st.integers(min_value=1, max_value=4))
+    for number in range(close_count):
+        places = open_places(before.lists)
+        if not places:
+            break
+        place = draw(st.sampled_from(places))
+        file, text, ancestry = placed(before.lists)[place]
+        if draw(st.booleans()):
+            doc = TodoDocument(text)
+            doc.set_title(ancestry[-1].raw_index, TWIN.format(number))
+            before = before._replace(lists={**before.lists, file: doc.text})
+        named = placed(before.lists)[place]
+        day = draw(either(st.none(), near_days()))
+        close = draw(
+            either(st.just(completed), st.sampled_from([completed, scratched]))
+        )
+        try:
+            after = close(before, named, unnamed, day).source
+        except ValueError:
+            after = scratched(before, named, unnamed, day).source
+        # Each close, and the reopen after it, draws new ids of its own.
+        old_id = CLOSED_ID.format(number)
+        renamed = dumps(after).replace(NEW_ID.partition('{')[0], old_id)
+        before = Source(*loads(renamed))
+    assume(closes(before))
+    return before
 
 
-def closing(task: TaskNode) -> 'Appended':
-    """The scratch of `task` on the stream CLOSED_ID."""
-    payload = {
-        'delta': {'removed': [False, True]},
-        'snapshot': closed_snapshot(task),
-        'ancestry': task.title,
-    }
-    return Appended('TaskScratched', f'task/{CLOSED_ID}', payload, LIST_FILE)
+def open_places(lists: dict[str, str]) -> list[int]:
+    """The place of each open task among the tasks of the lists."""
+    return [
+        place
+        for place, (*_, ancestry) in enumerate(placed(lists))
+            if not ancestry[-1].done
+    ]  # fmt: skip
 
 
-def closed_snapshot(task: TaskNode) -> dict[str, Any]:
-    """The task as its scratch records it, its id CLOSED_ID."""
-    fields = {**task.fields, 'ID': CLOSED_ID}
-    return {**state(task), 'fields': fields, 'list': Path(LIST_FILE).stem}
+def closes(before: Source) -> list[dict[str, Any]]:
+    """The close of each closed task, in the order the streams began.
+
+    The last event of a stream closes its task: a scratch, or a
+    completion that gives no new due date.
+    """
+    last = {event['stream_id']: event for event in before.events}
+    return [
+        event
+        for event in last.values()
+            if event['type'] == 'TaskScratched'
+            or event['type'] == 'TaskCompleted'
+            and 'DUE' not in event['payload']['delta']
+    ]  # fmt: skip
+
+
+def closed_selectors(closed: dict[str, Any]) -> st.SearchStrategy[str]:
+    """The id of a closed task, its title, or the start of the title.
+
+    The start of a shared title often names several tasks.
+    """
+    title = closed['payload']['snapshot']['title']
+    shared, *_ = TWIN.partition(' ')
+    start = title[: len(shared)]
+    return st.one_of(
+        st.just(closed_id(closed)),
+        st.just(title),
+        st.just(start),
+    )
+
+
+def closed_id(closed: dict[str, Any]) -> str:
+    """The id of the task that the event closes."""
+    return closed['stream_id'].removeprefix('task/')
+
+
+def recorded_task(closed: dict[str, Any]) -> TaskNode:
+    """The closed task as a list holds its recorded lines."""
+    lines = recorded_lines(closed['payload']['snapshot'], 0)
+    return TodoDocument('\n'.join([OPEN_HEADING, *lines])).tasks[0]
 
 
 def reopened(
     before: Source,
-    task: TaskNode,
+    selector: str,
     title: str | None,
     options: dict[str, str],
     description: str | None,
@@ -1125,105 +1227,220 @@ def reopened(
     list_name: str | None,
     with_subtasks: bool,
 ) -> 'Outcome':
-    """The closed task open again, last in the open section of its list.
+    """The closed task open again, and each closed task above it.
 
-    Its block comes back as its snapshot records it, each line checked
-    off, to the list named or else to its recorded list. The task then
-    opens and takes the named fields, title and description; its
-    children stay closed. One TaskUpdated records the opening and the
-    changes, and carries the attributes. With its subtasks, each
-    subtask below it opens too, in file order, each on a TaskUpdated of
-    its own; a subtask with no id takes a new one.
+    The task takes the named fields, title and description. With its
+    subtasks, each closed subtask below it opens too. A task with no id
+    takes a new one. Each task opens on a TaskUpdated of its own,
+    outermost first, then the subtasks in file order. The event of the
+    named task carries the changes and the attributes.
     """
     attrs = attributes(given)
-    values = changed(supplied(options, UPDATE_OPTIONS))
-    left = Path(LIST_FILE).stem
-    file = list_file(before, list_name or left)
+    fields = supplied(options, UPDATE_OPTIONS)
+    values = changed(fields)
+    closed = named_close(before, selector)
+    if fields:
+        # A named field is compared with the task before a subtask
+        # refuses its list or its field.
+        restored(before, closed, list_name)
+    if nested(closed):
+        if list_name is not None:
+            subtask_title = closed['payload']['snapshot']['title']
+            raise ValueError(
+                f'{subtask_title!r} is a subtask: --list moves a top-level '
+                'task, and its subtasks with it'
+            )
+        refuse_root_fields(fields)
+    left, file, doc = restored(before, closed, list_name)
     if title is not None:
         refuse_line_break(title)
     lines = updated_lines(description)
-    doc = TodoDocument(before.lists[file])
-    index = doc.open_end
-    block = recorded_lines(closed_snapshot(task), 0)
-    for offset, line in enumerate(block):
-        doc.insert(index + offset, line)
-    (root,) = [
-        each
-        for each in TodoDocument(doc.text).tasks
-            if each.raw_index == index
+    chains = descend(TodoDocument(doc.text).tasks, [])
+    task_id = closed_id(closed)
+    # Two tasks can carry one id: the shallowest answers.
+    chain = min(
+        (each for each in chains if each[-1].task_id == task_id),
+        key=len,
+    )
+    node = chain[-1]
+    opened = [
+        chain[: depth + 1]
+        for depth, task in enumerate(chain)
+            if task.done
     ]  # fmt: skip
-    below = subtasks_below([root]) if with_subtasks else []
+    if with_subtasks:
+        below = descend(node.children, chain)
+        opened.extend(each for each in below if each[-1].done)
     new = new_ids()
-    stamped = {
-        chain[-1].raw_index: chain[-1].task_id or next(new) for chain in below
-    }
-    doc.lines[index] = doc.lines[index].replace('- [x]', '- [ ]', 1)
-    for chain in below:
-        at = chain[-1].raw_index
-        doc.lines[at] = doc.lines[at].replace('- [x]', '- [ ]', 1)
-        if not chain[-1].task_id:
-            doc.set_field(at, 'ID', stamped[at])
-    values = unheld(values, root)
-    if title is not None and title.strip() == root.title:
+    ids = [each[-1].task_id or next(new) for each in opened]
+    for each, opened_id in zip(opened, ids):
+        doc.mark_open(each[-1].raw_index)
+        if not each[-1].task_id:
+            doc.set_field(each[-1].raw_index, 'ID', opened_id)
+    values = unheld(values, node)
+    if title is not None and title.strip() == node.title:
         title = None
-    if lines == root.description_lines:
+    if lines == node.description_lines:
         lines = None
-    doc.set_fields(index, values)
+    doc.set_fields(node.raw_index, values)
     if title is not None:
-        doc.set_title(index, title)
+        doc.set_title(node.raw_index, title)
     if lines is not None:
-        doc.drop(set(root.note_indices))
-        describe(doc, index, '', lines)
-    entry = doc.lines[index]
-    delta: dict[str, Any] = {
-        field: [root.fields.get(field), value]
+        doc.drop(set(node.note_indices))
+        describe(doc, node.raw_index, ' ' * node.indent, lines)
+    changes: dict[str, Any] = {
+        field: [node.fields.get(field), value]
         for field, value in values.items()
     }
     if title is not None:
-        delta['title'] = [root.title, title]
+        changes['title'] = [node.title, title]
     if lines is not None:
-        before_text = '\n'.join(root.description_lines) or None
-        delta['description'] = [before_text, '\n'.join(lines) or None]
+        before_text = '\n'.join(node.description_lines) or None
+        changes['description'] = [before_text, '\n'.join(lines) or None]
     if left != Path(file).stem:
-        delta['list'] = [left, Path(file).stem]
-    delta['done'] = [True, False]
-    payload: dict[str, Any] = {
-        'delta': delta,
-        'snapshot': {**state(root), 'list': left},
-    }
-    if attrs:
-        payload['attrs'] = attrs
-    stream = f'task/{CLOSED_ID}'
-    opened = [Appended('TaskUpdated', stream, payload, file)]
-    for chain in below:
-        subtask = chain[-1]
-        sub_delta: dict[str, Any] = {}
-        if not subtask.task_id:
-            sub_delta['ID'] = [None, stamped[subtask.raw_index]]
-        sub_delta['done'] = [True, False]
-        sub_payload = {
-            'delta': sub_delta,
-            'snapshot': {**state(subtask), 'list': left},
-            'ancestry': path_of(chain),
+        changes['list'] = [left, Path(file).stem]
+    events = []
+    for each, opened_id in zip(opened, ids):
+        task = each[-1]
+        delta = dict(changes) if task is node else {}
+        if not task.task_id:
+            delta['ID'] = [None, opened_id]
+        delta['done'] = [True, False]
+        payload: dict[str, Any] = {
+            'delta': delta,
+            'snapshot': {**state(task), 'list': left},
         }
-        sub_stream = f'task/{stamped[subtask.raw_index]}'
-        opened.append(Appended('TaskUpdated', sub_stream, sub_payload, file))
-    events = journal([closing(task), *opened])
+        if len(each) > 1:
+            payload['ancestry'] = path_of(each)
+        if attrs and task is node:
+            payload['attrs'] = attrs
+        events.append(
+            Appended('TaskUpdated', f'task/{opened_id}', payload, file)
+        )
     lists = {**before.lists, file: doc.text}
-    return Outcome(f'{entry}\n{SOURCE}/{file}', Source(lists, None, events))
+    after = Source(lists, before.log, journal(before, events))
+    return Outcome(f'{doc.lines[node.raw_index]}\n{SOURCE}/{file}', after)
 
 
-def subtasks_below(chain: list[TaskNode]) -> list[list[TaskNode]]:
-    """Each subtask below the last of `chain`, with every task above it.
+def named_close(before: Source, selector: str) -> dict[str, Any]:
+    """The close of the one closed task the selector names.
 
-    In file order, at any depth.
+    An id narrows out the title matches.
+
+    Raises
+    ------
+    SelectionError
+        No closed task matches.
+    ValueError
+        Several match. The refusal names each, the last day first.
     """
-    found = []
-    for child in chain[-1].children:
-        below = [*chain, child]
-        found.append(below)
-        found.extend(subtasks_below(below))
-    return found
+    found = closes(before)
+    by_id = [each for each in found if closed_id(each) == selector]
+    named = by_id or [
+        each
+        for each in found
+            if selector.lower() in each['payload']['snapshot']['title'].lower()
+    ]  # fmt: skip
+    if not named:
+        raise SelectionError(f'{NO_OPEN_TASK} {selector!r}')
+    if len(named) > 1:
+        newest = sorted(
+            named,
+            key=lambda each: (each['payload']['completed_on'], each['seq']),
+            reverse=True,
+        )
+        lines = ''.join(
+            f'\n{closed_id(each)}  {each["payload"]["completed_on"]}'
+            f'  {each["payload"]["snapshot"]["title"]}'
+            for each in newest
+        )
+        raise ValueError(
+            f'{selector!r} matches {len(named)} tasks in the journal:{lines}'
+        )
+    return named[0]
+
+
+def nested(closed: dict[str, Any]) -> bool:
+    """Whether the closed task is a subtask: its path holds a parent."""
+    payload = closed['payload']
+    return payload['ancestry'] != payload['snapshot']['title']
+
+
+def restored(
+    before: Source,
+    closed: dict[str, Any],
+    list_name: str | None,
+) -> tuple[str, str, TodoDocument]:
+    """The list the task left, the file it opens in, and the text there.
+
+    A list that still holds the line of a subtask stays as it is.
+    Otherwise the record of the top-level task goes last in the open
+    section of the named list, or of its own.
+
+    Raises
+    ------
+    ListError
+        No list carries the name.
+    ValueError
+        No list and no record holds the line of a subtask.
+    """
+    task_id = closed_id(closed)
+    if nested(closed):
+        for file, text, ancestry in placed(before.lists):
+            if ancestry[-1].done and ancestry[-1].task_id == task_id:
+                return Path(file).stem, file, TodoDocument(text)
+    if list_name is not None:
+        list_file(before, list_name)
+    record = recording(before, closed)
+    snapshot = record['payload']['snapshot']
+    file = list_file(before, list_name or snapshot['list'])
+    fields = dict(snapshot['fields'])
+    if not fields.get('ID'):
+        fields['ID'] = closed_id(record)
+    doc = TodoDocument(before.lists[file])
+    end = doc.open_end
+    block = recorded_lines({**snapshot, 'fields': fields}, 0)
+    for offset, line in enumerate(block):
+        doc.insert(end + offset, line)
+    return snapshot['list'], file, doc
+
+
+def recording(before: Source, closed: dict[str, Any]) -> dict[str, Any]:
+    """The last close of a top-level task whose snapshot holds the task.
+
+    A subtask with no id draws one at its close, and the record of a
+    parent that closes with it does not hold that id.
+
+    Raises
+    ------
+    ValueError
+        No snapshot holds the id of a subtask.
+    """
+    if not nested(closed):
+        return closed
+    task_id = closed_id(closed)
+    found = [
+        each
+        for each in closes(before)
+            if not nested(each)
+            and task_id in snapshot_ids(each['payload']['snapshot'])
+    ]  # fmt: skip
+    if not found:
+        title = closed['payload']['snapshot']['title']
+        parent = closed['payload']['ancestry'].removesuffix(f' > {title}')
+        raise ValueError(
+            f'{title!r} is a subtask of {parent!r}, and no list and no '
+            'record of a closed task holds its line'
+        )
+    return found[-1]
+
+
+def snapshot_ids(snapshot: dict[str, Any]) -> list[str]:
+    """The id of a recorded task and of each task below it."""
+    ids = [snapshot['fields'].get('ID')]
+    for child in snapshot.get('children', []):
+        ids.extend(snapshot_ids(child))
+    return ids
 
 
 def recorded_lines(snapshot: dict[str, Any], depth: int) -> list[str]:
@@ -1351,7 +1568,7 @@ def completed(
         )
     lists = {**before.lists, file: doc.text}
     log = appended(before.log, entries)
-    after = Source(lists, log, journal(events))
+    after = Source(lists, log, journal(before, events))
     return Outcome('\n'.join(entries), after)
 
 
@@ -1386,7 +1603,7 @@ def scratched(
     event = Appended('TaskScratched', f'task/{task_id}', payload, file)
     lists = {**before.lists, file: doc.text}
     log = appended(before.log, [entry])
-    return Outcome(entry, Source(lists, log, journal([event])))
+    return Outcome(entry, Source(lists, log, journal(before, [event])))
 
 
 def annotated(
@@ -1421,7 +1638,7 @@ def annotated(
     events.append(Appended('TaskAnnotated', f'task/{task_id}', payload, file))
     entry = doc.lines[node.raw_index]
     lists = {**before.lists, file: doc.text}
-    after = Source(lists, before.log, journal(events))
+    after = Source(lists, before.log, journal(before, events))
     return Outcome(f'{entry}\n{SOURCE}/{file}', after)
 
 
@@ -1460,7 +1677,7 @@ def backfilled(before: Source) -> 'Outcome':
     answer = '\n'.join(
         f'{name}: stamped {len(titles)}' for name, titles in stamped.items()
     )
-    after = Source(lists, before.log, journal(events))
+    after = Source(lists, before.log, journal(before, events))
     return Outcome(answer or 'nothing to backfill', after)
 
 
@@ -1828,13 +2045,13 @@ class Appended(NamedTuple):
     file: str
 
 
-def journal(appended_events: list[Appended]) -> list[dict[str, Any]]:
-    """The events as the journal records them, numbered from one.
+def journal(before: Source, new: list[Appended]) -> list[dict[str, Any]]:
+    """The journal with the new events after its own, numbered from one.
 
     Each event also counts its place in its own stream.
     """
-    events: list[dict[str, Any]] = []
-    for seq, event in enumerate(appended_events, start=1):
+    events = list(before.events)
+    for seq, event in enumerate(new, start=len(events) + 1):
         prior = [
             found
             for found in events
