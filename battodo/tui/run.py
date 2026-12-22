@@ -28,13 +28,13 @@ def main(args: list[str] | None = None) -> None:
         The screens cannot start. The message says why.
     """
     options = argparser().parse_args(args)
-    conf = get_config(
-        cli_args=options,
-        config_file_name=options.config_file,
-        config_env=options.config_env,
-    )
-    session = Session(conf)
     try:
+        conf = get_config(
+            cli_args=options,
+            config_file_name=options.config_file,
+            config_env=options.config_env,
+        )
+        session = Session(conf)
         app = todo_app(session)
         if options.demo:
             today = datetime.now(time_zone(conf)).date()
