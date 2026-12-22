@@ -1,6 +1,6 @@
 # 0030 — Every indented child is a subtask
 
-Status: Proposed
+Status: Accepted
 Date: 2026-10-25
 
 ## Context
