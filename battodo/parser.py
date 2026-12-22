@@ -742,17 +742,3 @@ class Ancestry:
     def path(self) -> str:
         """The `Parent > Child` path SCHEMA.md logs a nested task under."""
         return ANCESTRY_SEPARATOR.join(task.title for task in self.tasks)
-
-    @property
-    def stream(self) -> TaskNode:
-        """The task whose event stream owns a write to the last task.
-
-        Usually that task itself. A checklist item cannot hold an
-        `[ID:]`, so its events are recorded against the nearest ancestor
-        that can -- at worst the top-level task, which never is one.
-        """
-        return next(
-            task
-            for task in reversed(self.tasks)
-                if not task.is_checklist_item
-        )  # fmt: skip

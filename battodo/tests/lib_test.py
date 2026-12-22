@@ -611,17 +611,6 @@ class CompleteItemTests(TestCase):
         complete_item(t.conf, t.now, selector='a selector')
         t.completion.write.assert_called_once_with()
 
-    def test_nothing_logged(t):
-        with t.subTest('a checklist item is checked off'):
-            logged = complete_item(t.conf, t.now, selector='a selector')
-            t.assertEqual(logged, 'checked off')
-
-        with t.subTest('and a scratched one is dropped'):
-            logged = complete_item(
-                t.conf, t.now, selector='a selector', scratch=True
-            )
-            t.assertEqual(logged, 'dropped')
-
 
 class AnnotateItemTests(TestCase):
     """Unit tests for battodo.lib.annotate_item."""

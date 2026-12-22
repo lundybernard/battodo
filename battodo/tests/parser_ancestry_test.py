@@ -47,18 +47,3 @@ class AncestryTests(TestCase):
     def test_path(t) -> None:
         ret = t.an.path
         t.assertEqual(ret, 'A task > A subtask > A fieldless subtask')
-
-    def test_stream(t) -> None:
-        with t.subTest('a checklist item: the nearest task that can'):
-            ret = t.an.stream
-            t.assertIs(ret, t.subtask)
-
-        with t.subTest('a task that carries a field: the task itself'):
-            t.an.tasks = [t.task, t.subtask]
-            ret = t.an.stream
-            t.assertIs(ret, t.subtask)
-
-        with t.subTest('a top-level task, which always can'):
-            t.an.tasks = [t.task]
-            ret = t.an.stream
-            t.assertIs(ret, t.task)

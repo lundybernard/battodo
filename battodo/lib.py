@@ -461,8 +461,7 @@ def complete_item(
     Returns
     -------
     str
-        The logged entries, one per line. A checklist item is checked
-        off or dropped without a log entry, and says so instead.
+        The logged entries, one per line.
 
     Raises
     ------
@@ -480,10 +479,7 @@ def complete_item(
     task = Task.from_config(conf, now, selector=selector, date=date)
     completion = Completion(task, attrs=checked, scratched=scratch)
     completion.write()
-    entries = completion.entries
-    if entries:
-        return '\n'.join(entries)
-    return 'dropped' if scratch else 'checked off'
+    return '\n'.join(completion.entries)
 
 
 def annotate_item(

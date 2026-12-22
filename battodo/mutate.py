@@ -1373,15 +1373,11 @@ class Completion:
 
     @property
     def entries(self) -> list[str]:
-        """The completed-log records, deepest first.
-
-        SCHEMA.md logs no checklist item.
-        """
+        """The completed-log records, deepest first."""
         return [
             LogEntry(self.path, completion).text
             for completion in self.completions
-                if not completion.ancestry.node.is_checklist_item
-        ]  # fmt: skip
+        ]
 
     @property
     def events(self) -> list['Event']:
@@ -1414,7 +1410,7 @@ class Completion:
     def _streams(self) -> list[str]:
         """The stream of each completion, deepest first."""
         return [
-            f'task/{self.lines.ids[completion.ancestry.stream.raw_index]}'
+            f'task/{self.lines.ids[completion.ancestry.node.raw_index]}'
             for completion in self.completions
         ]
 
@@ -1443,20 +1439,21 @@ class Completion:
 
     @property
     def assignments(self) -> list['Event']:
-        """The `TaskUpdated` of each stream task given a new id.
+        """The `TaskUpdated` of each closed task given a new id.
 
         A block that goes keeps no line to carry an id, so it records
         none.
         """
-        lines = self.lines
-        streams = {
-            ancestry.stream.raw_index: ancestry.stream
-            for ancestry in lines.ancestries
-        }
+        stamps = self.lines.stamps
         return [
-            IdAssignment(streams[index], fields['ID'], self.path.stem).event
-            for index, fields in lines.stamps.items()
-                if not streams[index].task_id
+            IdAssignment(
+                ancestry.node,
+                stamps[ancestry.node.raw_index]['ID'],
+                self.path.stem,
+            ).event
+            for ancestry in self.lines.ancestries
+                if ancestry.node.raw_index in stamps
+                and not ancestry.node.task_id
         ]  # fmt: skip
 
 
@@ -1945,17 +1942,15 @@ class CompletionLines:
 
     @cached_property
     def ids(self) -> dict[int, str]:
-        """The id of each stream the closes land on, by its line.
+        """The id of each task the close finishes, by its line.
 
-        A stream task with no id takes a new one. Cached: a new id is
-        drawn at random, so every read names one.
+        A task with no id takes a new one. Cached: a new id is drawn at
+        random, so every read names one.
         """
-        ids: dict[int, str] = {}
-        for ancestry in self.ancestries:
-            stream = ancestry.stream
-            if stream.raw_index not in ids:
-                ids[stream.raw_index] = stream.task_id or new_task_id()
-        return ids
+        return {
+            ancestry.node.raw_index: ancestry.node.task_id or new_task_id()
+            for ancestry in self.ancestries
+        }
 
     @property
     def rescheduled(self) -> date | None:
@@ -2024,9 +2019,8 @@ class TaskCompletion:
     reschedules gains, and is empty for every other task. `day` is the
     day the completion is for, and `list_name` the stem of the list that
     holds the task. `attrs` holds the attributes of the named task, and None
-    for every other task. The event of a checklist item lands on the
-    stream of an ancestor, so its payload marks it as a checklist item.
-    `scratched` marks the close of a task that is not completed.
+    for every other task. `scratched` marks the close of a task that is
+    not completed.
     """
 
     def __init__(
@@ -2049,8 +2043,7 @@ class TaskCompletion:
     def payload(self) -> dict[str, Any]:
         """The delta, the task as it was, its path, its day.
 
-        A checklist item also carries its mark, and the named task its
-        attributes.
+        The named task also carries its attributes.
         """
         node = self.ancestry.node
         payload: dict[str, Any] = {
@@ -2058,8 +2051,6 @@ class TaskCompletion:
             'snapshot': node.listed_snapshot(self.list_name),
             'ancestry': self.ancestry.path,
         }
-        if node.is_checklist_item:
-            payload['checklist_item'] = True
         if self.attrs:
             payload['attrs'] = self.attrs
         payload['completed_on'] = self.day.isoformat()

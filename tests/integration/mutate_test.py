@@ -2561,7 +2561,7 @@ class CompletionLinesTests(TestCase):
                 t.assertEqual(ret, expected)
 
     def test_ids(t) -> None:
-        with t.subTest('a stream keeps its id'):
+        with t.subTest('a task keeps its id'):
             lines = lines_of(t.source, 'A subtask that does not')
             ret = lines.ids
             t.assertEqual(ret[9], 'rr01ab')

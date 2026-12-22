@@ -2267,15 +2267,6 @@ class CompletionTests(TestCase):
             )
             t.assertEqual(ret, ['a record', 'a record'])
 
-        with t.subTest('a checklist item is not logged'):
-            log_entry.reset_mock()
-            below.ancestry = ancestry_of(t.parent, fieldless_node())
-
-            ret = t.co.entries
-
-            t.assertEqual(log_entry.call_args_list, [call(LIST_PATH, top)])
-            t.assertEqual(ret, ['a record'])
-
     @patch(f'{SRC}.TaskCompletion', autospec=True)
     @patch.object(Completion, 'completed_on', new_callable=PropertyMock)
     def test_completions(
@@ -2455,7 +2446,7 @@ class CompletionTests(TestCase):
 
         ret = t.co._streams
 
-        # The stream of each completion, by the id of its stream task.
+        # The stream of each completion, by the id of its task.
         t.assertEqual(ret, ['task/zz01ab', 'task/9o71lx'])
 
     @patch(f'{SRC}.IdAssignment', autospec=True)
@@ -2465,11 +2456,8 @@ class CompletionTests(TestCase):
         lines = MagicMock(spec=['ancestries', 'stamps'])
         t.co.lines = lines
 
-        with t.subTest('a stream with no id: its new id, on its own event'):
-            # A checklist item lands on the stream of its parent.
-            lines.ancestries = [
-                ancestry_of(bare, fieldless_node(), stream=bare),
-            ]
+        with t.subTest('a task with no id: its new id, on its own event'):
+            lines.ancestries = [ancestry_of(bare)]
             lines.stamps = {1: {'ID': 'zz01ab'}}
 
             ret = t.co.assignments
@@ -2477,13 +2465,11 @@ class CompletionTests(TestCase):
             id_assignment.assert_called_once_with(bare, 'zz01ab', 'a-list')
             t.assertEqual(ret, [event])
 
-        with t.subTest('a stream whose id is empty counts as none'):
+        with t.subTest('a task whose id is empty counts as none'):
             id_assignment.reset_mock()
             empty = bare_node()
             empty.fields = {'P': '2', 'ID': ''}
-            lines.ancestries = [
-                ancestry_of(empty, fieldless_node(), stream=empty),
-            ]
+            lines.ancestries = [ancestry_of(empty)]
             lines.stamps = {1: {'ID': 'ee04gh'}}
 
             ret = t.co.assignments
@@ -2491,11 +2477,9 @@ class CompletionTests(TestCase):
             id_assignment.assert_called_once_with(empty, 'ee04gh', 'a-list')
             t.assertEqual(ret, [event])
 
-        with t.subTest('a stream that keeps its id: none'):
+        with t.subTest('a task that keeps its id: none'):
             id_assignment.reset_mock()
-            lines.ancestries = [
-                ancestry_of(t.parent, fieldless_node(), stream=t.parent),
-            ]
+            lines.ancestries = [ancestry_of(t.parent)]
             lines.stamps = {1: {'ID': '9o71lx'}}
 
             ret = t.co.assignments
@@ -2522,7 +2506,7 @@ class CompletionTests(TestCase):
             id_assignment.assert_not_called()
             t.assertEqual(ret, [])
 
-        with t.subTest('each stream given an id, deepest first'):
+        with t.subTest('each task given an id, deepest first'):
             id_assignment.reset_mock()
             lines.ancestries = [
                 ancestry_of(bare, t.child),
@@ -3157,12 +3141,12 @@ class CompletionLinesTests(TestCase):
         t.cl.ids = {3: 'zz01ab', 1: '9o71lx'}
         dropped.return_value = set()
 
-        with t.subTest('a block that stays: each stream gains its id'):
+        with t.subTest('a block that stays: each task gains its id'):
             recurrence.return_value = None
             ret = t.cl.stamps
             t.assertEqual(ret, {3: {'ID': 'zz01ab'}, 1: {'ID': '9o71lx'}})
 
-        with t.subTest('a stream whose line goes: no id'):
+        with t.subTest('a task whose line goes: no id'):
             dropped.return_value = {3}
             ret = t.cl.stamps
             t.assertEqual(ret, {1: {'ID': '9o71lx'}})
@@ -3330,26 +3314,21 @@ class CompletionLinesTests(TestCase):
     def test_ids(t, ancestries: PropertyMock, new_task_id: MagicMock) -> None:
         new_task_id.return_value = 'zz01ab'
 
-        with t.subTest('a stream keeps its id; one with none is given one'):
-            # A checklist item lands on its parent's stream.
+        with t.subTest('a task keeps its id; one with none is given one'):
             ancestries.return_value = [
-                ancestry_of(t.parent, fieldless_node(), stream=t.parent),
                 ancestry_of(t.parent, t.child),
+                ancestry_of(t.parent),
             ]
 
             ret = t.cl.ids
 
-            t.assertEqual(ret, {1: '9o71lx', 3: 'zz01ab'})
+            t.assertEqual(ret, {3: 'zz01ab', 1: '9o71lx'})
 
         with t.subTest('a new id is drawn once, however often it is read'):
             # Two reads: an id drawn at random must name one task.
             new_task_id.reset_mock()
             t.cl = CompletionLines([t.parent, t.child], GIVEN_DAY)
-            bare = bare_node()
-            ancestries.return_value = [
-                ancestry_of(bare, fieldless_node(), stream=bare),
-                ancestry_of(bare),
-            ]
+            ancestries.return_value = [ancestry_of(bare_node())]
 
             ret = t.cl.ids
             t.assertEqual(ret, {1: 'zz01ab'})
@@ -3540,20 +3519,7 @@ class TaskCompletionTests(TestCase):
                 },
             )
 
-        with t.subTest('a checklist item is marked as one'):
-            t.tc.ancestry = ancestry_of(
-                t.node,
-                fieldless_node(),
-                stream=t.node,
-                path='a path',
-            )
-
-            ret = t.tc.payload
-
-            t.assertIs(ret['checklist_item'], True)
-
         with t.subTest('the attributes of the named task'):
-            t.tc.ancestry = ancestry_of(t.node, path='a path')
             t.tc.attrs = {'cost': '45.00'}
 
             ret = t.tc.payload
@@ -4065,21 +4031,13 @@ def named_task(*ancestry: TaskNode) -> Mock:
     return task
 
 
-def ancestry_of(
-    *tasks: TaskNode,
-    stream: TaskNode | None = None,
-    path: str = 'a path',
-) -> MagicMock:
-    """The ancestry of the last of `tasks`, outermost first.
-
-    Its events land on `stream`, the last task unless one is named.
-    """
-    ancestry = MagicMock(spec=['tasks', 'node', 'nested', 'path', 'stream'])
+def ancestry_of(*tasks: TaskNode, path: str = 'a path') -> MagicMock:
+    """The ancestry of the last of `tasks`, outermost first."""
+    ancestry = MagicMock(spec=['tasks', 'node', 'nested', 'path'])
     ancestry.tasks = list(tasks)
     ancestry.node = tasks[-1]
     ancestry.nested = len(tasks) > 1
     ancestry.path = path
-    ancestry.stream = tasks[-1] if stream is None else stream
     return ancestry
 
 
