@@ -108,7 +108,23 @@ class Session:
             The title is blank, or battodo refuses an input. Nothing is
             written.
         """
-        raise NotImplementedError
+        # `lib.add_item` writes a task with no title.
+        if not title.strip():
+            raise Refusal('a task needs a title')
+        with refusals():
+            echo = add_item(
+                self._conf,
+                self._now,
+                list_name=list_name,
+                title=title,
+                priority=priority or None,
+                loe=loe or None,
+                due=due or None,
+                repeat=repeat or None,
+                tags=tags or None,
+                description=description or None,
+            )
+        return echo.partition('\n')[0]
 
     @property
     def _now(self) -> datetime:
