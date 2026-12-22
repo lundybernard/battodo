@@ -627,6 +627,17 @@ class SubtaskAdditionTests(TestCase):
                 r'^    - \[ \] A new subtask \[ID:[0-9a-z]{6}\]$',
             )
 
+        with t.subTest('a parent with no field is given an id'):
+            below = subtask(t.source, 'A fieldless subtask')
+
+            ret = below.text
+
+            t.assertIn(
+                f'  - [ ] A fieldless subtask [ID:{below.parent_id}]\n'
+                f'    - [ ] A new subtask [ID:{below.task_id}]\n',
+                ret,
+            )
+
         refused = {
             'a list no file carries': (
                 subtask(t.source, '9o71lx', list_name='a-missing-list'),
@@ -642,11 +653,6 @@ class SubtaskAdditionTests(TestCase):
                 subtask(t.source, '9o71lx', list_name='another-list'),
                 ValueError,
                 "'9o71lx' names a task in a-list.md, not another-list.md",
-            ),
-            'a checklist item, which a field would promote': (
-                subtask(t.source, 'A fieldless subtask'),
-                ValueError,
-                "'A fieldless subtask' is a checklist item",
             ),
             'a parent no selector reaches': (
                 subtask(t.source, 'nothing'),
@@ -953,24 +959,19 @@ class UpdateTests(TestCase):
             ret = t.up.node
             t.assertEqual(ret.raw, A_TASK)
 
+        with t.subTest('a subtask with no field'):
+            t.up.task = Task(t.source, 'A fieldless subtask', TODAY)
+            t.up.fields = {'DUE': '2026-09-01'}
+
+            ret = t.up.node
+
+            t.assertEqual(ret.raw, '  - [ ] A fieldless subtask')
+
         refused = {
             'a field only the top-level task carries': (
                 Update(Task(t.source, 'A subtask of', TODAY), {'P': '5'}),
                 ValueError,
                 'P belongs to the top-level task',
-            ),
-            'a checklist item, which a field would promote': (
-                Update(
-                    Task(t.source, 'A fieldless subtask', TODAY),
-                    {'DUE': '2026-09-01'},
-                ),
-                ValueError,
-                'is a checklist item',
-            ),
-            'a checklist item, which takes no description': (
-                described_update(t.source, 'A fieldless subtask', 'A line.'),
-                ValueError,
-                'is a checklist item',
             ),
             'a subtask, which moves with its top-level task': (
                 Update(
@@ -1843,20 +1844,16 @@ class CompletionTests(TestCase):
             t.assertEqual(child.payload['attrs'], {'cost': '45.00'})
             t.assertNotIn('attrs', parent.payload)
 
-        with t.subTest('a checklist item takes no attributes'):
+        with t.subTest('a fieldless subtask carries its attributes'):
             completed = completion_of(
                 t.source,
                 'A fieldless subtask',
                 attrs={'note': 'a note'},
             )
 
-            with t.assertRaises(ValueError) as caught:
-                _ = completed.events
+            _, ret = completed.events
 
-            t.assertEqual(
-                str(caught.exception),
-                'a checklist item takes no attributes',
-            )
+            t.assertEqual(ret.payload['attrs'], {'note': 'a note'})
 
         with t.subTest('a scratch: one TaskScratched, on its stream'):
             scratched = scratch_of(t.source, '9o71lx', attrs={'cost': '0'})
@@ -1887,21 +1884,6 @@ class CompletionTests(TestCase):
             t.assertEqual(
                 (ret.type, ret.stream),
                 ('TaskScratched', f'task/{scratched.lines.ids[3]}'),
-            )
-
-        with t.subTest('a scratched checklist item takes no attributes'):
-            scratched = scratch_of(
-                t.source,
-                'A fieldless subtask',
-                attrs={'note': 'a note'},
-            )
-
-            with t.assertRaises(ValueError) as caught:
-                _ = scratched.events
-
-            t.assertEqual(
-                str(caught.exception),
-                'a checklist item takes no attributes',
             )
 
 
@@ -1956,16 +1938,22 @@ class AnnotationTests(TestCase):
             line = f'{NO_ID_TASK} [ID:{unidentified.task_id}]'
             t.assertEqual(ret, A_LIST.replace(NO_ID_TASK, line))
 
+        with t.subTest('a subtask with no field is given one too'):
+            fieldless = annotation_of(t.source, 'A fieldless subtask')
+
+            ret = fieldless.text
+
+            line = '  - [ ] A fieldless subtask'
+            t.assertEqual(
+                ret,
+                A_LIST.replace(line, f'{line} [ID:{fieldless.task_id}]'),
+            )
+
         refused = {
             'a note that carries nothing, before the selector': (
                 Annotation(Task(t.source, 'nothing', TODAY), {}),
                 ValueError,
                 'nothing to note: give a note or an attribute',
-            ),
-            'a checklist item, which takes no attributes': (
-                annotation_of(t.source, 'A fieldless subtask'),
-                ValueError,
-                'a checklist item takes no attributes',
             ),
             'a selector that names no open task': (
                 annotation_of(t.source, 'nothing'),

@@ -101,15 +101,19 @@ class NoteCommandTests(TestCase):
             t.assertEqual(len(events), 3)
             t.assertEqual(events[-1]['type'], 'TaskAnnotated')
 
+    def test_note_fieldless_subtask(t) -> None:
+        """A subtask with no field is stamped, then noted."""
+        t.run_ok('note', 'Open fieldless subtask', 'Started')
+
+        stamp, annotated = Journal(t.source).events
+        ((_, task_id),) = stamp['payload']['delta'].values()
+        t.assertEqual(annotated['stream_id'], f'task/{task_id}')
+        t.assertEqual(annotated['payload']['attrs'], {'note': 'Started'})
+
     def test_note_rejected(t) -> None:
         """A rejected note reports on stderr and writes nothing."""
         cases = {
             'a note with no text and no attributes': ('note', SELECTOR),
-            'a checklist item takes no note': (
-                'note',
-                'Open fieldless subtask',
-                'Started',
-            ),
             'a done task is out of reach': (
                 'note',
                 'Completed task',
