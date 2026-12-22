@@ -38,8 +38,6 @@ from .addition import (
     Addition,
     Annotation,
     Backfill,
-    Completion,
-    CompletionLines,
     Reopen,
     SubtaskAddition,
     Update,
@@ -54,4 +52,5 @@ from .changeset import (
     LogEntry,
     TaskCompletion,
 )
+from .completion import Completion, CompletionLines
 from .named_list import ListError

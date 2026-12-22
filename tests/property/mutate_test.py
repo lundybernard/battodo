@@ -62,7 +62,10 @@ LOG_FILE = 'completed.md'
 # Stands in for the source directory, which an answer may name.
 SOURCE = '<source>'
 # The modules that draw new ids.
-MUTATE = ('battodo.mutate.addition',)
+MUTATE = (
+    'battodo.mutate.addition',
+    'battodo.mutate.completion',
+)
 # A new id as the stand-in draws it. No drawn text holds one: a title
 # holds no bracket, and a drawn field value is shorter.
 NEW_ID = 'fresh[{:04}'
