@@ -16,7 +16,7 @@ from ..supplied import (
     SuppliedFields,
     SuppliedTitle,
 )
-from .mutate_test import TODAY, parent_node
+from .samples import TODAY, parent_node
 
 SRC = 'battodo.supplied'
 

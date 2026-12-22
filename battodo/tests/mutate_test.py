@@ -3,14 +3,7 @@ from io import TextIOWrapper
 from pathlib import Path
 from typing import Any
 from unittest import TestCase
-from unittest.mock import (
-    MagicMock,
-    Mock,
-    PropertyMock,
-    call,
-    patch,
-    sentinel,
-)
+from unittest.mock import MagicMock, Mock, PropertyMock, call, patch, sentinel
 
 from ..mutate import (
     OPEN_HEADING,
@@ -36,16 +29,22 @@ from ..mutate import (
     TaskNode,
     Update,
 )
+from .samples import (
+    ANOTHER_PATH,
+    GIVEN_DAY,
+    LIST_PATH,
+    SOURCE,
+    TODAY,
+    ancestry_of,
+    bare_node,
+    child_node,
+    done_child_node,
+    grandchild_node,
+    named_task,
+    parent_node,
+)
 
 SRC = 'battodo.mutate'
-
-TODAY = date(2026, 8, 8)
-# A completion day the user gives, earlier than TODAY.
-GIVEN_DAY = date(2026, 8, 1)
-# The source directory, the list a task lives in, and another list.
-SOURCE = Path('/a-source')
-LIST_PATH = SOURCE / 'a-list.md'
-ANOTHER_PATH = SOURCE / 'another-list.md'
 # A document as an add writes it: the new line at index 1, one
 # description line under it, then the line that follows the block.
 BLOCK_LINES = [
@@ -3925,78 +3924,6 @@ class ListBackfillTests(TestCase):
         t.assertEqual(ret, [sentinel.snapshot])
 
 
-def named_task(*ancestry: TaskNode) -> Mock:
-    """The task a selector names, the last of `ancestry`, in a list."""
-    task = Mock(
-        spec=['source', 'path', 'doc', 'ancestry', 'node', 'today', 'selector']
-    )
-    task.source = SOURCE
-    task.path = LIST_PATH
-    task.doc = Mock(spec=['text'])
-    task.doc.text = 'the list as read'
-    task.ancestry = list(ancestry)
-    task.node = ancestry[-1]
-    task.today = TODAY
-    task.selector = 'a selector'
-    return task
-
-
-def ancestry_of(*tasks: TaskNode, path: str = 'a path') -> MagicMock:
-    """The ancestry of the last of `tasks`, outermost first."""
-    ancestry = MagicMock(spec=['tasks', 'node', 'nested', 'path'])
-    ancestry.tasks = list(tasks)
-    ancestry.node = tasks[-1]
-    ancestry.nested = len(tasks) > 1
-    ancestry.path = path
-    return ancestry
-
-
-def parent_node() -> TaskNode:
-    """A top-level task with an id, a note and a subtask."""
-    return TaskNode(
-        raw_index=1,
-        indent=0,
-        done=False,
-        title='A task',
-        fields={'P': '4', 'LOE': '8', 'ID': '9o71lx'},
-        children=[child_node()],
-        note_indices=[2],
-    )
-
-
-def child_node() -> TaskNode:
-    """An open subtask with no id."""
-    return TaskNode(
-        raw_index=3,
-        indent=2,
-        done=False,
-        title='A subtask of it',
-        fields={'LOE': '2'},
-    )
-
-
-def done_child_node() -> TaskNode:
-    """A subtask already done."""
-    return TaskNode(
-        raw_index=4,
-        indent=2,
-        done=True,
-        title='A finished subtask',
-        fields={'LOE': '1'},
-    )
-
-
-def grandchild_node() -> TaskNode:
-    """A task one level below a subtask."""
-    return TaskNode(
-        raw_index=5,
-        indent=4,
-        done=False,
-        title='A task below the subtask',
-        fields={'LOE': '1'},
-    )
-
-
 def fieldless_node() -> TaskNode:
     """A child that carries no field."""
     return TaskNode(
@@ -4005,17 +3932,6 @@ def fieldless_node() -> TaskNode:
         done=False,
         title='A fieldless subtask',
         fields={},
-    )
-
-
-def bare_node() -> TaskNode:
-    """A top-level task with no id and no add date."""
-    return TaskNode(
-        raw_index=1,
-        indent=0,
-        done=False,
-        title='A task with no id',
-        fields={'P': '2'},
     )
 
 
