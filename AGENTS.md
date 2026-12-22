@@ -86,6 +86,24 @@ the domain object, `<Entity>.<verb>(<args>)`, and keep its helper classes
 internal. Read the production consumers first: the names they read are the
 interface.
 
+### Definitions run top-down
+
+In a module and in a class, the highest-level definition comes first. The
+definitions that it references follow in first-reference order, then the
+definitions that those reference. In a class, the constants and the
+constructors lead, and each public member starts a new walk. A value that
+Python evaluates at import, such as a module constant, stands above its
+first use.
+
+**Why:** a reader meets each concept before its parts.
+
+**How to apply:** a new member joins in walk order. A reorder of existing
+code is a commit of its own, because it hides any other change in the same
+diff. Quote an annotation that names a class defined lower in the module:
+Python before 3.14 evaluates it at import. A configuration dataclass
+keeps real-class annotations, because batconf reads them, so its field
+classes stand above it.
+
 ## Working rules
 
 - Work on a feature branch, never on `main`. A maintainer reviews each
@@ -111,8 +129,10 @@ interface.
   survivor in the PR notes. The CI `mutate` job runs the same task, and
   a survivor does not fail it.
 - A statement holds at most two nested calls, whether it fits one line
-  or wraps. A deeper inner value becomes its own `@property`, or a local
-  name in the cases that the named-intermediate rule above keeps.
+  or wraps. An expression holds at most three levels of brackets of any
+  kind, call parentheses included. A deeper inner value becomes its own
+  `@property`, or a local name in the cases that the named-intermediate
+  rule above keeps.
 - Docstrings use the numpydoc sections `Parameters`, `Returns`, and
   `Raises` with underline headers, as `battodo/lib.py` does.
 - A code comment states the one constraint that the code cannot show, in
