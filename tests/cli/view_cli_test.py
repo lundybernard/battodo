@@ -152,6 +152,58 @@ class ViewCommandTests(TestCase):
             t.assertNotEqual(code, 0)
             t.assertEqual(out, '')
 
+    def test_view_terminal_width(t) -> None:
+        cases = {
+            'a narrow terminal clips the titles to the room left': (
+                '60',
+                'view_narrow.txt',
+            ),
+            'a narrower one overruns: the titles keep a minimum': (
+                '30',
+                'view_minimum.txt',
+            ),
+            'a wide one shows each title in full, and no wider': (
+                '160',
+                'view_wide.txt',
+            ),
+        }
+
+        for name, (width, recorded) in cases.items():
+            with t.subTest(name):
+                out = t.render(env={'COLUMNS': width})
+                t.assertEqual(out, golden(recorded))
+
+    def test_view_small_lists(t) -> None:
+        tmp = TemporaryDirectory()
+        t.addCleanup(tmp.cleanup)
+        source = Path(tmp.name)
+        a_list = source / 'a-list.md'
+        header = (
+            'Wednesday 2026-08-05 10:30 — active: career, events, study, work'
+        )
+
+        with t.subTest('short titles still get the minimum column'):
+            a_list.write_text(
+                '# A list\n\n## Open\n\n- [ ] A task [P:3]\n',
+                encoding='utf-8',
+            )
+
+            out = t.render(env={SOURCE_VAR: str(source)})
+
+            t.assertEqual(
+                out,
+                f'{header}\n'
+                '\n'
+                '── A list ' + '─' * 33 + '\n'
+                '  RANK    P  LOE  TASK                  DUE\n'
+                '   3.0  3.0       A task\n',
+            )
+
+        with t.subTest('a list with no open item leaves the header alone'):
+            a_list.write_text('# A list\n\n## Open\n', encoding='utf-8')
+            out = t.render(env={SOURCE_VAR: str(source)})
+            t.assertEqual(out, f'{header}\n')
+
     def test_view_fenced_example(t) -> None:
         tmp = TemporaryDirectory()
         t.addCleanup(tmp.cleanup)

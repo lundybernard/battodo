@@ -66,11 +66,14 @@ class DigestTests(TestCase):
                 ret = digest.start
                 t.assertEqual(ret, expected)
 
-        with (
-            t.subTest('a period with no definition is an error'),
-            t.assertRaises(ValueError),
-        ):
-            _ = Digest(t.directory, NOW, period='fortnight').start
+        with t.subTest('a period with no definition is an error'):
+            with t.assertRaises(ValueError) as caught:
+                _ = Digest(t.directory, NOW, period='fortnight').start
+
+            t.assertEqual(
+                str(caught.exception),
+                "unknown period 'fortnight'; choose one of today, week, month",
+            )
 
     def test_end(t) -> None:
         ret = t.d.end
@@ -87,11 +90,17 @@ class DigestTests(TestCase):
 
         with t.subTest('a source with no log is an error, not an empty day'):
             t.log.is_file.return_value = False
+            t.log.configure_mock(
+                **{'__str__.return_value': 'a-source-dir/completed.md'}
+            )
 
             with t.assertRaises(CompletedError) as caught:
                 _ = Digest(t.directory, NOW, period='week')._path
 
-            t.assertIn('completed log not found', str(caught.exception))
+            t.assertEqual(
+                str(caught.exception),
+                'completed log not found: a-source-dir/completed.md',
+            )
 
     def test_text(t) -> None:
         ret = t.d._text
