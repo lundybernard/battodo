@@ -90,10 +90,6 @@ class Digest:
         """Build the digest of `period` from a resolved configuration."""
         return cls(Path(conf.view.source_dir), now, period=period)
 
-    @property
-    def _today(self) -> date:
-        return self._now.date()
-
     @cached_property
     def start(self) -> date:
         """The first day the digest covers.
@@ -111,26 +107,12 @@ class Digest:
         return PERIOD_STARTS[self.period](self._today)
 
     @property
+    def _today(self) -> date:
+        return self._now.date()
+
+    @property
     def end(self) -> date:
         return self._today
-
-    @cached_property
-    def _path(self) -> Path:
-        """The log this reads.
-
-        Raises
-        ------
-        CompletedError
-            The log is not there.
-        """
-        found = self._directory.expanduser() / COMPLETED_LOG
-        if not found.is_file():
-            raise CompletedError(f'completed log not found: {found}')
-        return found
-
-    @cached_property
-    def _text(self) -> str:
-        return self._path.read_text(encoding='utf-8')
 
     @cached_property
     def records(self) -> list['Record']:
@@ -148,6 +130,24 @@ class Digest:
                 if self.start <= record.day <= self.end
         ]  # fmt: skip
         return sorted(found, key=lambda record: record.day)
+
+    @cached_property
+    def _text(self) -> str:
+        return self._path.read_text(encoding='utf-8')
+
+    @cached_property
+    def _path(self) -> Path:
+        """The log this reads.
+
+        Raises
+        ------
+        CompletedError
+            The log is not there.
+        """
+        found = self._directory.expanduser() / COMPLETED_LOG
+        if not found.is_file():
+            raise CompletedError(f'completed log not found: {found}')
+        return found
 
     @cached_property
     def groups(self) -> list['Group']:
@@ -245,13 +245,12 @@ class DigestView:
     def __init__(self, digest: Digest) -> None:
         self._digest = digest
 
-    @property
-    def _span(self) -> str:
-        """The days covered: the first and the last, or the one day."""
-        start, end = self._digest.start, self._digest.end
-        if start == end:
-            return start.isoformat()
-        return f'{start.isoformat()} to {end.isoformat()}'
+    @cached_property
+    def text(self) -> str:
+        return page_text(self._header, self._tables)
+
+    def __str__(self) -> str:
+        return self.text
 
     @property
     def _header(self) -> str:
@@ -259,16 +258,6 @@ class DigestView:
             f'Completed {self._digest.period}: {self._span} '
             f'— {len(self._digest.records)} done'
         )
-
-    @cached_property
-    def _widths(self) -> list[int]:
-        """Each column's width: its widest cell, the name included.
-
-        Sized against every record at once, so one set of widths serves
-        all of the tables and the columns line up down the whole page.
-        """
-        cells = [RecordView(record).cells for record in self._digest.records]
-        return column_widths(COLUMNS, cells)
 
     @cached_property
     def _tables(self) -> list[Table]:
@@ -283,12 +272,23 @@ class DigestView:
             for group in self._digest.groups
         ]
 
-    @cached_property
-    def text(self) -> str:
-        return page_text(self._header, self._tables)
+    @property
+    def _span(self) -> str:
+        """The days covered: the first and the last, or the one day."""
+        start, end = self._digest.start, self._digest.end
+        if start == end:
+            return start.isoformat()
+        return f'{start.isoformat()} to {end.isoformat()}'
 
-    def __str__(self) -> str:
-        return self.text
+    @cached_property
+    def _widths(self) -> list[int]:
+        """Each column's width: its widest cell, the name included.
+
+        Sized against every record at once, so one set of widths serves
+        all of the tables and the columns line up down the whole page.
+        """
+        cells = [RecordView(record).cells for record in self._digest.records]
+        return column_widths(COLUMNS, cells)
 
 
 class RecordView:
