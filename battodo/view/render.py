@@ -35,9 +35,12 @@ class View:
     def __init__(self, selection: Selection) -> None:
         self._selection = selection
 
-    @property
-    def _today(self) -> date:
-        return self._selection.today
+    @cached_property
+    def text(self) -> str:
+        return page_text(self._header, self._tables)
+
+    def __str__(self) -> str:
+        return self.text
 
     @property
     def _header(self) -> str:
@@ -49,23 +52,22 @@ class View:
         return f'{stamp} — active: {", ".join(sorted(active))}'
 
     @cached_property
-    def _categories(self) -> list[Category]:
-        """The categories this view lays out, in display order."""
-        return self._selection.categories
-
-    @cached_property
-    def _rows(self) -> list[Row]:
-        """Every row the view shows, across all of its categories."""
+    def _tables(self) -> list[Table]:
         return [
-            row
+            Table(
+                category.name,
+                COLUMNS,
+                ALIGN,
+                [RowView(row).cells for row in category.shown],
+                self._widths,
+                category.hidden,
+            )
             for category in self._categories
-            for row in category.shown
-        ]  # fmt: skip
+        ]
 
-    @cached_property
-    def _columns(self) -> int:
-        """The width to lay out in: the terminal's, or 80 if it has none."""
-        return get_terminal_size().columns
+    @property
+    def _today(self) -> date:
+        return self._selection.today
 
     @cached_property
     def _widths(self) -> list[int]:
@@ -85,25 +87,23 @@ class View:
         return widths
 
     @cached_property
-    def _tables(self) -> list[Table]:
-        return [
-            Table(
-                category.name,
-                COLUMNS,
-                ALIGN,
-                [RowView(row).cells for row in category.shown],
-                self._widths,
-                category.hidden,
-            )
-            for category in self._categories
-        ]
+    def _categories(self) -> list[Category]:
+        """The categories this view lays out, in display order."""
+        return self._selection.categories
 
     @cached_property
-    def text(self) -> str:
-        return page_text(self._header, self._tables)
+    def _rows(self) -> list[Row]:
+        """Every row the view shows, across all of its categories."""
+        return [
+            row
+            for category in self._categories
+            for row in category.shown
+        ]  # fmt: skip
 
-    def __str__(self) -> str:
-        return self.text
+    @cached_property
+    def _columns(self) -> int:
+        """The width to lay out in: the terminal's, or 80 if it has none."""
+        return get_terminal_size().columns
 
 
 class RowView:

@@ -46,10 +46,6 @@ class Table:
         self._hidden = hidden
 
     @property
-    def _title(self) -> str:
-        return self._name.replace('-', ' ').capitalize()
-
-    @property
     def heading(self) -> str:
         """A titled rule spanning the table, e.g. `── Work ────`.
 
@@ -58,6 +54,10 @@ class Table:
         """
         prefix = f'{RULE * 2} {self._title} '
         return prefix + RULE * max(0, table_width(self._widths) - len(prefix))
+
+    @property
+    def _title(self) -> str:
+        return self._name.replace('-', ' ').capitalize()
 
     @property
     def lines(self) -> list[str]:
