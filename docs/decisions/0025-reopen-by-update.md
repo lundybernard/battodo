@@ -117,3 +117,11 @@ value, a title or a description that the task holds stays out of the
 delta. The reopen is a change by itself, so a reopen whose named inputs
 are all no change still opens the task, and its delta records the
 opening alone.
+
+## Amendment — 2026-12-22
+
+[ADR 0030](0030-every-child-is-a-subtask.md) drops the checklist item,
+so the last sentence of the third Consequences bullet no longer holds. A
+close gives a subtask with no field a stream of its own, and the subtask
+reopens as every other subtask does. An old close on the stream of the
+parent gives the child no stream, so that child opens only with its task.

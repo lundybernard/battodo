@@ -110,3 +110,11 @@ vocabulary, and the vocabulary is what this decision declines to fix.
   the journal ([DESIGN.md](DESIGN.md#event-attributes)).
 - Nothing catches a misspelt key. A reader that lists the keys in use
   is where a check would start.
+
+## Amendment — 2026-12-22
+
+[ADR 0030](../0030-every-child-is-a-subtask.md) drops the checklist item.
+A subtask with no field takes attributes, and its events go on its own
+stream with no marker. The Consequences bullet on the marker holds for
+old records only: `history` still reads the marker, and it leaves out
+the close that carries it.
