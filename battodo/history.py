@@ -232,19 +232,8 @@ class TaskStream:
 
     @property
     def closed(self) -> bool:
-        """Whether the last event of the task's own closes the task.
-
-        A scratch closes it, and so does a completion that does not
-        reschedule it.
-        """
-        own = self.own
-        if not own:
-            return False
-        last = own[-1]
-        if last['type'] == SCRATCHED_EVENT:
-            return True
-        delta = last['payload'].get('delta', {})
-        return last['type'] == COMPLETED_EVENT and 'DUE' not in delta
+        """Whether the last event of the task's own closes the task."""
+        return self._last_own is not None and self._last_own.closes
 
     @property
     def snapshot(self) -> dict[str, Any] | None:
@@ -413,6 +402,17 @@ class JournalEvent:
     def snapshot(self) -> dict[str, Any]:
         """The task as the event records it."""
         return self._payload['snapshot']
+
+    @property
+    def closes(self) -> bool:
+        """Whether the event closes the task.
+
+        A scratch closes it, and so does a completion that does not
+        reschedule it.
+        """
+        if self.kind == SCRATCHED_EVENT:
+            return True
+        return self.kind == COMPLETED_EVENT and 'DUE' not in self._delta
 
 
 class HistoryView:

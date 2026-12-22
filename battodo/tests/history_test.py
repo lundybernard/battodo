@@ -295,40 +295,22 @@ class TaskStreamTests(TestCase):
 
         t.assertEqual(ret, 7)
 
-    @patch.object(TaskStream, 'own', new_callable=PropertyMock)
-    def test_closed(t, own: PropertyMock) -> None:
-        cases = {
-            'a stream with no event of its own': ([], False),
-            'a completion closes the task': (
-                [{'type': 'TaskCompleted', 'payload': {'delta': {}}}],
-                True,
-            ),
-            'a scratch closes it too': (
-                [{'type': 'TaskScratched', 'payload': {'delta': {}}}],
-                True,
-            ),
-            'a completion that reschedules leaves it open': (
-                [
-                    {
-                        'type': 'TaskCompleted',
-                        'payload': {'delta': {'DUE': ['a', 'b']}},
-                    },
-                ],
-                False,
-            ),
-            'a later event of its own reopens it': (
-                [
-                    {'type': 'TaskCompleted', 'payload': {'delta': {}}},
-                    {'type': 'TaskUpdated', 'payload': {'delta': {}}},
-                ],
-                False,
-            ),
-        }
-        for name, (events, expected) in cases.items():
-            with t.subTest(name):
-                own.return_value = events
-                ret = t.ts.closed
-                t.assertIs(ret, expected)
+    @patch.object(TaskStream, '_last_own', new_callable=PropertyMock)
+    def test_closed(t, last_own: PropertyMock) -> None:
+        with t.subTest('the last event of its own closes the task'):
+            last_own.return_value = Mock(spec=['closes'], closes=True)
+            ret = t.ts.closed
+            t.assertIs(ret, True)
+
+        with t.subTest('the last event of its own leaves it open'):
+            last_own.return_value = Mock(spec=['closes'], closes=False)
+            ret = t.ts.closed
+            t.assertIs(ret, False)
+
+        with t.subTest('a stream with no event of its own'):
+            last_own.return_value = None
+            ret = t.ts.closed
+            t.assertIs(ret, False)
 
     @patch.object(TaskStream, '_last_own', new_callable=PropertyMock)
     def test_snapshot(t, last_own: PropertyMock) -> None:
@@ -591,6 +573,32 @@ class JournalEventTests(TestCase):
         t.payload['snapshot'] = sentinel.snapshot
         ret = t.je.snapshot
         t.assertIs(ret, sentinel.snapshot)
+
+    def test_closes(t) -> None:
+        reschedule = {'delta': {'DUE': ['a', 'b']}}
+        cases: dict[str, tuple[str, dict[str, Any], bool]] = {
+            'a completion closes the task': ('TaskCompleted', {}, True),
+            'a completion that reschedules leaves it open': (
+                'TaskCompleted',
+                reschedule,
+                False,
+            ),
+            'a scratch closes it': ('TaskScratched', {}, True),
+            'a scratch closes it, whatever its delta': (
+                'TaskScratched',
+                reschedule,
+                True,
+            ),
+            'any other event leaves it open': ('TaskUpdated', {}, False),
+        }
+        for name, (kind, payload, expected) in cases.items():
+            with t.subTest(name):
+                t.raw['type'] = kind
+                t.raw['payload'] = payload
+
+                ret = t.je.closes
+
+                t.assertIs(ret, expected)
 
 
 class HistoryViewTests(TestCase):
