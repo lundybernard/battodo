@@ -16,7 +16,7 @@ from typing import Any
 from batconf import Configuration
 
 from battodo.conf import time_zone
-from battodo.lib import get_item, get_view
+from battodo.lib import add_item, get_item, get_view
 from battodo.lists import discover_lists
 
 
@@ -73,6 +73,42 @@ class Session:
         with refusals():
             form = get_item(self._conf, self._now, selector=selector)
         return TodoItem.from_record(loads(form))
+
+    def add(
+        self,
+        list_name: str,
+        title: str,
+        *,
+        priority: str = '',
+        loe: str = '',
+        due: str = '',
+        repeat: str = '',
+        tags: str = '',
+        description: str = '',
+    ) -> str:
+        """Add a task, and return the line that battodo wrote.
+
+        An empty value means that the input was not given.
+
+        Parameters
+        ----------
+        list_name : str
+            The list that receives the task.
+        title : str
+            The title of the task.
+        priority, loe, due, repeat, tags : str
+            The values of the `P`, `LOE`, `DUE`, `REPEAT` and `TAGS`
+            fields.
+        description : str
+            The description, one description line per line.
+
+        Raises
+        ------
+        Refusal
+            The title is blank, or battodo refuses an input. Nothing is
+            written.
+        """
+        raise NotImplementedError
 
     @property
     def _now(self) -> datetime:

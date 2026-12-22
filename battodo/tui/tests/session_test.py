@@ -98,6 +98,7 @@ ITEM = TodoItem(
 class SessionTests(TestCase):
     """Unit tests for battodo.tui.session.Session."""
 
+    add_item: MagicMock
     datetime: MagicMock
     discover_lists: MagicMock
     get_item: MagicMock
@@ -106,6 +107,7 @@ class SessionTests(TestCase):
 
     def setUp(t) -> None:
         for target in (
+            'add_item',
             'datetime',
             'discover_lists',
             'get_item',
@@ -187,6 +189,71 @@ class SessionTests(TestCase):
                 t.session.item('ab12cd')
 
             t.assertEqual(str(caught.exception), 'no such task')
+
+    def test_add(t) -> None:
+        with t.subTest('default parameters'):
+            t.add_item.return_value = 'the entry\nthe-list.md'
+
+            ret = t.session.add('the-list', 'A title')
+
+            t.assertEqual(ret, 'the entry')
+            t.add_item.assert_called_once_with(
+                t.conf,
+                NOW,
+                list_name='the-list',
+                title='A title',
+                priority=None,
+                loe=None,
+                due=None,
+                repeat=None,
+                tags=None,
+                description=None,
+            )
+
+        with t.subTest('each given field'):
+            t.add_item.reset_mock()
+
+            t.session.add(
+                'the-list',
+                'A title',
+                priority='3',
+                loe='2',
+                due='2026-08-07',
+                repeat='7d',
+                tags='a-tag',
+                description='A line',
+            )
+
+            t.add_item.assert_called_once_with(
+                t.conf,
+                NOW,
+                list_name='the-list',
+                title='A title',
+                priority='3',
+                loe='2',
+                due='2026-08-07',
+                repeat='7d',
+                tags='a-tag',
+                description='A line',
+            )
+
+        with t.subTest('raises Refusal for a blank title'):
+            t.add_item.reset_mock()
+
+            with t.assertRaises(Refusal) as caught:
+                t.session.add('the-list', '  ')
+
+            t.assertEqual(str(caught.exception), 'a task needs a title')
+            t.add_item.assert_not_called()
+
+        with t.subTest('raises Refusal when battodo refuses'):
+            t.add_item.reset_mock()
+            t.add_item.side_effect = ValueError('unreadable due date')
+
+            with t.assertRaises(Refusal) as caught:
+                t.session.add('the-list', 'A title')
+
+            t.assertEqual(str(caught.exception), 'unreadable due date')
 
 
 class RefusalsTests(TestCase):

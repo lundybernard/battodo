@@ -87,3 +87,14 @@ class SessionTests(TestCase):
             t.assertEqual(
                 str(caught.exception), "no open task matches 'zz99zz'"
             )
+
+    def test_add(t) -> None:
+        ret = t.session.add('empty', 'Buy milk', due='2026-08-06')
+        added = t.session.item('Buy milk')
+
+        t.assertEqual(
+            ret,
+            '- [ ] Buy milk [DUE:2026-08-06] [ADDED:2026-08-05] '
+            f'[ID:{added.task_id}]',
+        )
+        t.assertEqual((added.list_name, added.due), ('empty', '2026-08-06'))
