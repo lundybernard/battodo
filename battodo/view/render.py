@@ -18,7 +18,7 @@ from datetime import date
 from functools import cached_property
 from shutil import get_terminal_size
 
-from ..table import Table, column_widths, page_text, table_width
+from ..table import ElasticColumn, Page, PageSection
 from .selection import Category, Row, Selection
 
 COLUMNS = ('RANK', 'P', 'LOE', 'TASK', 'DUE')
@@ -37,10 +37,20 @@ class View:
 
     @cached_property
     def text(self) -> str:
-        return page_text(self._header, self._tables)
+        return self._page.text
 
     def __str__(self) -> str:
         return self.text
+
+    @property
+    def _page(self) -> Page:
+        return Page(
+            self._header,
+            COLUMNS,
+            ALIGN,
+            self._sections,
+            self._task_column,
+        )
 
     @property
     def _header(self) -> str:
@@ -51,59 +61,43 @@ class View:
             return stamp
         return f'{stamp} — active: {", ".join(sorted(active))}'
 
-    @cached_property
-    def _tables(self) -> list[Table]:
+    @property
+    def _sections(self) -> list[PageSection]:
         return [
-            Table(
-                category.name,
-                COLUMNS,
-                ALIGN,
-                [RowView(row).cells for row in category.shown],
-                self._widths,
-                category.hidden,
-            )
-            for category in self._categories
+            CategoryView(category).section
+            for category in self._selection.categories
         ]
+
+    @property
+    def _task_column(self) -> ElasticColumn:
+        return ElasticColumn(TASK_COLUMN, MIN_TASK_WIDTH, self._columns)
 
     @property
     def _today(self) -> date:
         return self._selection.today
 
     @cached_property
-    def _widths(self) -> list[int]:
-        """Each column's width: its widest cell, TASK fitted to the rest.
-
-        Sized against every row in the view at once, so one set of
-        widths serves all of its tables and the columns line up down the
-        whole page.
-        """
-        cells = [RowView(row).cells for row in self._rows]
-        widths = column_widths(COLUMNS, cells)
-        room = self._columns - (table_width(widths) - widths[TASK_COLUMN])
-        widths[TASK_COLUMN] = max(
-            MIN_TASK_WIDTH,
-            min(widths[TASK_COLUMN], room),
-        )
-        return widths
-
-    @cached_property
-    def _categories(self) -> list[Category]:
-        """The categories this view lays out, in display order."""
-        return self._selection.categories
-
-    @cached_property
-    def _rows(self) -> list[Row]:
-        """Every row the view shows, across all of its categories."""
-        return [
-            row
-            for category in self._categories
-            for row in category.shown
-        ]  # fmt: skip
-
-    @cached_property
     def _columns(self) -> int:
         """The width to lay out in: the terminal's, or 80 if it has none."""
         return get_terminal_size().columns
+
+
+class CategoryView:
+    """One category of a selection laid out as a section of the page."""
+
+    def __init__(self, category: Category) -> None:
+        self._category = category
+
+    @property
+    def section(self) -> PageSection:
+        return PageSection(
+            self._category.name, self._rows, self._category.hidden
+        )
+
+    @property
+    def _rows(self) -> list[tuple[str, ...]]:
+        """The cells of each row the category shows."""
+        return [RowView(row).cells for row in self._category.shown]
 
 
 class RowView:
