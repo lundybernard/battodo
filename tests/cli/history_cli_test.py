@@ -102,7 +102,6 @@ class HistoryCommandTests(TestCase):
                     'entries': [
                         {
                             'kind': 'TaskCompleted',
-                            'checklist_item': False,
                             'day': '2026-08-03',
                             'attrs': {
                                 'cost': '45.00',

@@ -96,8 +96,8 @@ class TaskHistoryTests(TestCase):
     def test_entries(
         t, stream: PropertyMock, history_entry: MagicMock
     ) -> None:
-        stream.return_value = Mock(spec=['events'])
-        stream.return_value.events = [
+        stream.return_value = Mock(spec=['own'])
+        stream.return_value.own = [
             sentinel.added,
             sentinel.updated,
             sentinel.completed,
@@ -378,7 +378,7 @@ class TaskStreamTests(TestCase):
 
     def test_own(t) -> None:
         ret = t.ts.own
-        # A checklist item's event belongs to the item, not the task.
+        # The close of a child that an old journal keeps on the stream.
         t.assertEqual(ret, t.events[:2])
 
 
@@ -606,9 +606,8 @@ class HistoryEntryJsonViewTests(TestCase):
     """Unit tests for battodo.history.HistoryEntryJsonView."""
 
     def setUp(t) -> None:
-        t.entry = Mock(spec=['kind', 'checklist_item', 'day', 'attrs'])
+        t.entry = Mock(spec=['kind', 'day', 'attrs'])
         t.entry.kind = 'TaskCompleted'
-        t.entry.checklist_item = True
         t.entry.day = date(2026, 9, 30)
         t.entry.attrs = {'cost': '45.00'}
         t.hejv = HistoryEntryJsonView(t.entry)
@@ -619,7 +618,6 @@ class HistoryEntryJsonViewTests(TestCase):
             ret,
             {
                 'kind': 'TaskCompleted',
-                'checklist_item': True,
                 'day': '2026-09-30',
                 'attrs': {'cost': '45.00'},
             },
