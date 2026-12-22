@@ -18,6 +18,7 @@ from datetime import datetime
 from functools import cache
 from itertools import count
 from json import dumps, loads
+from operator import itemgetter
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any, NamedTuple
@@ -54,8 +55,7 @@ from .task_test import LIST_FILE, Answer, descend, outcome
 
 # The clock every write runs at. Its day is TODAY.
 NOW = datetime(2026, 8, 5, 10, 30, tzinfo=TZ)
-# A second list with an empty open section: an add may target it, and
-# no selector reaches a task in it.
+# A second list, and the text of a list that holds no task.
 OTHER_FILE = 'b-list.md'
 OTHER = '# Another list\n\n## Open\n'
 LOG_FILE = 'completed.md'
@@ -126,20 +126,16 @@ class AddItemTests(TestCase):
 
     maxDiff = None
 
-    @given(grammar.documents, st.data())
-    def test_task(
-        t,
-        drawn: tuple[str, list[Node]],
-        data: st.DataObject,
-    ) -> None:
-        text, _ = drawn
+    @given(st.data())
+    def test_task(t, data: st.DataObject) -> None:
+        lists = data.draw(source_lists())
         list_name = data.draw(list_names())
         title = data.draw(supplied_titles())
         options = data.draw(supplied_options(ADD_OPTIONS))
         description = data.draw(supplied_descriptions())
         named = described(options, description)
         given = data.draw(supplied_attributes())
-        before = Source(source_lists(text), None, [])
+        before = Source(lists, None, [])
         expected = foreseen(
             added,
             before,
@@ -165,23 +161,18 @@ class AddItemTests(TestCase):
 
         t.assertEqual(ret, expected)
 
-    @given(grammar.documents, st.data())
-    def test_subtask(
-        t,
-        drawn: tuple[str, list[Node]],
-        data: st.DataObject,
-    ) -> None:
-        text, _ = drawn
-        ancestries = descend(TodoDocument(text).tasks, [])
-        parent = data.draw(item_selectors(ancestries))
-        list_name = data.draw(parent_list_names())
+    @given(st.data())
+    def test_subtask(t, data: st.DataObject) -> None:
+        lists = data.draw(source_lists())
+        parent = data.draw(list_selectors(lists))
+        found = sought(lists, parent)
+        list_name = data.draw(parent_list_names(found))
         title = data.draw(supplied_titles())
         options = data.draw(subtask_options())
         description = data.draw(supplied_descriptions())
         named = described(options, description)
         given = data.draw(supplied_attributes())
-        before = Source(source_lists(text), None, [])
-        found = outcome(text, ancestries, parent)
+        before = Source(lists, None, [])
         expected = foreseen(
             added_below,
             before,
@@ -216,22 +207,17 @@ class UpdateItemTests(TestCase):
 
     maxDiff = None
 
-    @given(grammar.documents, st.data())
-    def test_outcome(
-        t,
-        drawn: tuple[str, list[Node]],
-        data: st.DataObject,
-    ) -> None:
-        text, _ = drawn
-        ancestries = descend(TodoDocument(text).tasks, [])
-        selector = data.draw(item_selectors(ancestries))
-        found = outcome(text, ancestries, selector)
+    @given(st.data())
+    def test_outcome(t, data: st.DataObject) -> None:
+        lists = data.draw(source_lists())
+        selector = data.draw(list_selectors(lists))
+        found = sought(lists, selector)
         drawn_inputs = data.draw(update_inputs())
         named = data.draw(with_held(drawn_inputs, held_inputs(found)))
         list_name = data.draw(st.one_of(st.none(), list_names()))
         with_subtasks = data.draw(either(st.just(False), st.booleans()))
         given = data.draw(supplied_attributes())
-        before = Source(source_lists(text), None, [])
+        before = Source(lists, None, [])
         expected = foreseen(
             updated,
             before,
@@ -261,18 +247,13 @@ class UpdateItemTests(TestCase):
 
         t.assertEqual(ret, expected)
 
-    @given(grammar.documents, st.data())
-    def test_move(
-        t,
-        drawn: tuple[str, list[Node]],
-        data: st.DataObject,
-    ) -> None:
-        text, _ = drawn
-        ancestries = descend(TodoDocument(text).tasks, [])
-        selector = data.draw(item_selectors(ancestries))
-        before = Source(source_lists(text), None, [])
-        found = outcome(text, ancestries, selector)
-        list_name = Path(OTHER_FILE).stem
+    @given(st.data())
+    def test_move(t, data: st.DataObject) -> None:
+        lists = data.draw(source_lists())
+        selector = data.draw(list_selectors(lists))
+        before = Source(lists, None, [])
+        found = sought(lists, selector)
+        list_name = data.draw(target_names(found))
         unnamed = Attributes(None, None)
         expected = foreseen(
             updated,
@@ -349,20 +330,15 @@ class CompleteItemTests(TestCase):
 
     maxDiff = None
 
-    @given(grammar.documents, st.data())
-    def test_outcome(
-        t,
-        drawn: tuple[str, list[Node]],
-        data: st.DataObject,
-    ) -> None:
-        text, _ = drawn
-        ancestries = descend(TodoDocument(text).tasks, [])
-        selector = data.draw(item_selectors(ancestries))
+    @given(st.data())
+    def test_outcome(t, data: st.DataObject) -> None:
+        lists = data.draw(source_lists())
+        selector = data.draw(list_selectors(lists))
         log = data.draw(logs())
         given = data.draw(supplied_attributes())
         scratch = data.draw(st.booleans())
-        before = Source(source_lists(text), log, [])
-        found = outcome(text, ancestries, selector)
+        before = Source(lists, log, [])
+        found = sought(lists, selector)
         model = scratched if scratch else completed
         expected = foreseen(model, before, found, given)
 
@@ -386,19 +362,14 @@ class AnnotateItemTests(TestCase):
 
     maxDiff = None
 
-    @given(grammar.documents, st.data())
-    def test_outcome(
-        t,
-        drawn: tuple[str, list[Node]],
-        data: st.DataObject,
-    ) -> None:
-        text, _ = drawn
-        ancestries = descend(TodoDocument(text).tasks, [])
-        selector = data.draw(item_selectors(ancestries))
+    @given(st.data())
+    def test_outcome(t, data: st.DataObject) -> None:
+        lists = data.draw(source_lists())
+        selector = data.draw(list_selectors(lists))
         log = data.draw(logs())
         given = data.draw(note_inputs())
-        before = Source(source_lists(text), log, [])
-        found = outcome(text, ancestries, selector)
+        before = Source(lists, log, [])
+        found = sought(lists, selector)
         expected = foreseen(annotated, before, found, given)
 
         with written(before) as directory:
@@ -420,10 +391,10 @@ class BackfillItemsTests(TestCase):
 
     maxDiff = None
 
-    @given(grammar.documents)
-    def test_outcome(t, drawn: tuple[str, list[Node]]) -> None:
-        text, _ = drawn
-        before = Source(source_lists(text), None, [])
+    @given(st.data())
+    def test_outcome(t, data: st.DataObject) -> None:
+        lists = data.draw(source_lists())
+        before = Source(lists, None, [])
         expected = foreseen(backfilled, before)
 
         with written(before) as directory:
@@ -721,9 +692,36 @@ class Source(NamedTuple):
     events: list[dict[str, Any]]
 
 
-def source_lists(text: str) -> dict[str, str]:
-    """The drawn list beside a list with an empty open section."""
-    return {LIST_FILE: text, OTHER_FILE: OTHER}
+def source_lists() -> st.SearchStrategy[dict[str, str]]:
+    """Two drawn lists. In half the draws one of them is OTHER."""
+    texts = grammar.documents.map(itemgetter(0))
+    pairs = st.tuples(texts, either(st.just(OTHER), texts))
+    return pairs.flatmap(st.permutations).map(
+        lambda drawn: dict(zip((LIST_FILE, OTHER_FILE), drawn))
+    )
+
+
+def list_selectors(lists: dict[str, str]) -> st.SearchStrategy[str]:
+    """A selector the item suite draws, over the tasks of every list."""
+    return item_selectors([ancestry for *_, ancestry in placed(lists)])
+
+
+def placed(lists: dict[str, str]) -> list[tuple[str, str, list[TaskNode]]]:
+    """Every task of the lists: its file, the text there, its ancestry."""
+    return [
+        (file, text, ancestry)
+        for file, text in sorted(lists.items())
+        for ancestry in descend(TodoDocument(text).tasks, [])
+    ]
+
+
+def sought(lists: dict[str, str], selector: str) -> Answer:
+    """The one open task the selector names in the lists, or the error."""
+    tasks = placed(lists)
+    found = outcome('', [ancestry for *_, ancestry in tasks], selector)
+    if isinstance(found, str):
+        return found
+    return next(task for task in tasks if task[2] is found[2])
 
 
 def foreseen(
@@ -831,9 +829,18 @@ def observed(
     return canonical(Outcome(named, after))
 
 
-def parent_list_names() -> st.SearchStrategy[str]:
-    """Most draws name the list that holds every drawn task."""
-    return either(st.just(Path(LIST_FILE).stem), list_names())
+def target_names(found: Answer) -> st.SearchStrategy[str]:
+    """The list a move names: three draws in four, not the task's own."""
+    names = [Path(OTHER_FILE).stem, Path(LIST_FILE).stem]
+    if not isinstance(found, str) and found[0] == OTHER_FILE:
+        names.reverse()
+    return either(st.just(names[0]), st.sampled_from(names))
+
+
+def parent_list_names(found: Answer) -> st.SearchStrategy[str]:
+    """Most draws name the list that holds the parent."""
+    file = LIST_FILE if isinstance(found, str) else found[0]
+    return either(st.just(Path(file).stem), list_names())
 
 
 def subtask_options() -> st.SearchStrategy[dict[str, str]]:
@@ -869,9 +876,9 @@ def added_below(
     values = checked(fields)
     if 'REPEAT' in values:
         next_due(values['REPEAT'], TODAY)
-    text, ancestry = reached(found)
-    if name != LIST_FILE:
-        raise ValueError(f'{parent!r} names a task in {LIST_FILE}, not {name}')
+    file, text, ancestry = reached(found)
+    if name != file:
+        raise ValueError(f'{parent!r} names a task in {file}, not {name}')
     node = ancestry[-1]
     refuse_line_break(title)
     lines = description_lines(description or '')
@@ -892,19 +899,19 @@ def added_below(
     if stamped:
         stamp = {
             'delta': {'ID': [None, parent_id]},
-            'snapshot': snapshot(node, LIST_FILE),
+            'snapshot': snapshot(node, file),
         }
         events.append(
-            Appended('TaskUpdated', f'task/{parent_id}', stamp, LIST_FILE)
+            Appended('TaskUpdated', f'task/{parent_id}', stamp, file)
         )
     added_block = block(doc, index, lines)
-    added_payload = addition(added_block, child_fields, attrs, LIST_FILE)
+    added_payload = addition(added_block, child_fields, attrs, file)
     child = {**added_payload, 'parent': parent_id}
     child_stream = f'task/{child_fields["ID"]}'
-    events.append(Appended('TaskAdded', child_stream, child, LIST_FILE))
-    lists = {**before.lists, LIST_FILE: doc.text}
+    events.append(Appended('TaskAdded', child_stream, child, file))
+    lists = {**before.lists, file: doc.text}
     after = Source(lists, before.log, journal(events))
-    return Outcome(f'{entry}\n{SOURCE}/{LIST_FILE}', after)
+    return Outcome(f'{entry}\n{SOURCE}/{file}', after)
 
 
 def updated(
@@ -945,30 +952,28 @@ def updated(
     # changes it.
     values = changed(fields)
     if values:
-        _, ancestry = reached_task(found, list_name, fields)
+        *_, ancestry = reached_task(found, list_name, fields)
         values = unheld(values, ancestry[-1])
     if title is not None:
         refuse_line_break(title)
-        _, ancestry = reached_task(found, list_name, fields)
+        *_, ancestry = reached_task(found, list_name, fields)
         title = None if title.strip() == ancestry[-1].title else title
     lines = updated_lines(description)
     if lines is not None:
-        _, ancestry = reached_task(found, list_name, fields)
+        *_, ancestry = reached_task(found, list_name, fields)
         held = ancestry[-1].description_lines
         lines = None if lines == held else lines
     # The list counts only where it moves the task.
-    file = None if list_name is None else list_file(before, list_name)
-    if file is not None:
-        reached(found)
-    moves = file not in (None, LIST_FILE)
+    target = None if list_name is None else list_file(before, list_name)
+    moves = target is not None and target != reached(found)[0]
     if not values and title is None and lines is None and not moves:
         raise ValueError(
             'nothing to update: name a field, a title, a description or a list'
         )
-    text, ancestry = reached_task(found, list_name, fields)
+    file, text, ancestry = reached_task(found, list_name, fields)
     node = ancestry[-1]
     nested = len(ancestry) > 1
-    name = LIST_FILE if file is None else file
+    name = target or file
     task_id = node.task_id or next(new_ids())
     written_fields = dict(values)
     if not node.task_id:
@@ -982,9 +987,10 @@ def updated(
         indent = ' ' * node.indent
         describe(doc, node.raw_index, indent, lines)
     entry = doc.lines[node.raw_index]
-    lists = {**before.lists, LIST_FILE: doc.text}
-    if name != LIST_FILE:
-        lists.update(moved(doc, node.raw_index, before.lists[name], name))
+    lists = {**before.lists, file: doc.text}
+    if name != file:
+        joined = before.lists[name]
+        lists.update(moved(doc, node.raw_index, file, joined, name))
     delta = {
         field: [node.fields.get(field), value]
         for field, value in written_fields.items()
@@ -994,11 +1000,11 @@ def updated(
     if lines is not None:
         before_text = '\n'.join(node.description_lines) or None
         delta['description'] = [before_text, '\n'.join(lines) or None]
-    if name != LIST_FILE:
-        delta['list'] = [Path(LIST_FILE).stem, Path(name).stem]
+    if name != file:
+        delta['list'] = [Path(file).stem, Path(name).stem]
     payload: dict[str, Any] = {
         'delta': delta,
-        'snapshot': snapshot(node, LIST_FILE),
+        'snapshot': snapshot(node, file),
     }
     if nested:
         payload['ancestry'] = path_of(ancestry)
@@ -1030,8 +1036,8 @@ def reached_task(
     found: Answer,
     list_name: str | None,
     fields: dict[str, str],
-) -> tuple[str, list[TaskNode]]:
-    """The list text and the ancestry of the task an update may write.
+) -> tuple[str, str, list[TaskNode]]:
+    """The file, its text and the ancestry of the task an update writes.
 
     Raises
     ------
@@ -1041,7 +1047,7 @@ def reached_task(
         A subtask is given a list or a field only the top-level task
         carries.
     """
-    text, ancestry = reached(found)
+    file, text, ancestry = reached(found)
     node = ancestry[-1]
     if len(ancestry) > 1:
         if list_name is not None:
@@ -1050,16 +1056,17 @@ def reached_task(
                 'task, and its subtasks with it'
             )
         refuse_root_fields(fields)
-    return text, ancestry
+    return file, text, ancestry
 
 
 def moved(
     doc: TodoDocument,
     index: int,
+    file: str,
     target: str,
     name: str,
 ) -> dict[str, str]:
-    """The list the task at `index` leaves, and the list `name` it joins.
+    """The list `file` the task at `index` leaves, and `name`, which it joins.
 
     Each line of its block goes in the order of the file, last in the
     open section of `target`.
@@ -1076,7 +1083,7 @@ def moved(
     end = joined.open_end
     for offset, line in enumerate(block):
         joined.insert(end + offset, line)
-    return {LIST_FILE: left.text, name: joined.text}
+    return {file: left.text, name: joined.text}
 
 
 def closed_source(text: str, task: TaskNode) -> Source:
@@ -1263,7 +1270,7 @@ def completed(
     own.
     """
     attrs = attributes(given)
-    text, ancestry = reached(found)
+    file, text, ancestry = reached(found)
     refuse_repeating_subtask(ancestry[-1])
     ancestries = cascade(ancestry)
     root = ancestry[0]
@@ -1292,11 +1299,11 @@ def completed(
         for each in ancestries:
             doc.mark_done(each[-1].raw_index)
     entries = [
-        log_entry(each, 'DONE', attrs if each is ancestry else None)
+        log_entry(each, file, 'DONE', attrs if each is ancestry else None)
         for each in ancestries
     ]
     events = [
-        id_stamp(closed[index], ids[index])
+        id_stamp(closed[index], ids[index], file)
         for index in stamped
             if not closed[index].task_id
     ]  # fmt: skip
@@ -1309,7 +1316,7 @@ def completed(
                 delta['ADDED'] = [node.added, TODAY.isoformat()]
         payload: dict[str, Any] = {
             'delta': delta,
-            'snapshot': snapshot(node, LIST_FILE),
+            'snapshot': snapshot(node, file),
             'ancestry': path_of(each),
         }
         if attrs and each is ancestry:
@@ -1317,9 +1324,9 @@ def completed(
         payload['completed_on'] = TODAY.isoformat()
         stream = ids[node.raw_index]
         events.append(
-            Appended('TaskCompleted', f'task/{stream}', payload, LIST_FILE)
+            Appended('TaskCompleted', f'task/{stream}', payload, file)
         )
-    lists = {**before.lists, LIST_FILE: doc.text}
+    lists = {**before.lists, file: doc.text}
     log = appended(before.log, entries)
     after = Source(lists, log, journal(events))
     return Outcome('\n'.join(entries), after)
@@ -1337,22 +1344,22 @@ def scratched(
     attributes and the day of the scratch.
     """
     attrs = attributes(given)
-    text, ancestry = reached(found)
+    file, text, ancestry = reached(found)
     node = ancestry[-1]
     task_id = node.task_id or next(new_ids())
     doc = TodoDocument(text)
     doc.drop(node.block)
-    entry = log_entry(ancestry, 'SCRATCHED', attrs)
+    entry = log_entry(ancestry, file, 'SCRATCHED', attrs)
     payload: dict[str, Any] = {
         'delta': {'removed': [False, True]},
-        'snapshot': snapshot(node, LIST_FILE),
+        'snapshot': snapshot(node, file),
         'ancestry': path_of(ancestry),
     }
     if attrs:
         payload['attrs'] = attrs
     payload['completed_on'] = TODAY.isoformat()
-    event = Appended('TaskScratched', f'task/{task_id}', payload, LIST_FILE)
-    lists = {**before.lists, LIST_FILE: doc.text}
+    event = Appended('TaskScratched', f'task/{task_id}', payload, file)
+    lists = {**before.lists, file: doc.text}
     log = appended(before.log, [entry])
     return Outcome(entry, Source(lists, log, journal([event])))
 
@@ -1370,7 +1377,7 @@ def annotated(
     attrs = attributes(given)
     if not attrs:
         raise ValueError('nothing to note: give a note or an attribute')
-    text, ancestry = reached(found)
+    file, text, ancestry = reached(found)
     node = ancestry[-1]
     task_id = node.task_id or next(new_ids())
     doc = TodoDocument(text)
@@ -1379,22 +1386,18 @@ def annotated(
         doc.set_field(node.raw_index, 'ID', task_id)
         stamp = {
             'delta': {'ID': [None, task_id]},
-            'snapshot': snapshot(node, LIST_FILE),
+            'snapshot': snapshot(node, file),
         }
-        events.append(
-            Appended('TaskUpdated', f'task/{task_id}', stamp, LIST_FILE)
-        )
-    payload: dict[str, Any] = {'snapshot': snapshot(node, LIST_FILE)}
+        events.append(Appended('TaskUpdated', f'task/{task_id}', stamp, file))
+    payload: dict[str, Any] = {'snapshot': snapshot(node, file)}
     if len(ancestry) > 1:
         payload['ancestry'] = path_of(ancestry)
     payload['attrs'] = attrs
-    events.append(
-        Appended('TaskAnnotated', f'task/{task_id}', payload, LIST_FILE)
-    )
+    events.append(Appended('TaskAnnotated', f'task/{task_id}', payload, file))
     entry = doc.lines[node.raw_index]
-    lists = {**before.lists, LIST_FILE: doc.text}
+    lists = {**before.lists, file: doc.text}
     after = Source(lists, before.log, journal(events))
-    return Outcome(f'{entry}\n{SOURCE}/{LIST_FILE}', after)
+    return Outcome(f'{entry}\n{SOURCE}/{file}', after)
 
 
 def backfilled(before: Source) -> 'Outcome':
@@ -1746,13 +1749,13 @@ def ordered(fields: dict[str, str]) -> dict[str, str]:
     }  # fmt: skip
 
 
-def id_stamp(task: TaskNode, task_id: str) -> 'Appended':
+def id_stamp(task: TaskNode, task_id: str, file: str) -> 'Appended':
     """The `TaskUpdated` that records `task_id` given to `task`."""
     stamp = {
         'delta': {'ID': [None, task_id]},
-        'snapshot': snapshot(task, LIST_FILE),
+        'snapshot': snapshot(task, file),
     }
-    return Appended('TaskUpdated', f'task/{task_id}', stamp, LIST_FILE)
+    return Appended('TaskUpdated', f'task/{task_id}', stamp, file)
 
 
 def new_ids() -> Iterator[str]:
@@ -1847,8 +1850,8 @@ def refuse_root_fields(fields: dict[str, str]) -> None:
             )
 
 
-def reached(found: Answer) -> tuple[str, list[TaskNode]]:
-    """The list text and the ancestry of the task a selector reached.
+def reached(found: Answer) -> tuple[str, str, list[TaskNode]]:
+    """The file, its text and the ancestry of the task a selector reached.
 
     Raises
     ------
@@ -1857,8 +1860,7 @@ def reached(found: Answer) -> tuple[str, list[TaskNode]]:
     """
     if isinstance(found, str):
         raise SelectionError(found)
-    _, text, ancestry = found
-    return text, ancestry
+    return found
 
 
 def snapshot(task: TaskNode, file: str) -> dict[str, Any]:
@@ -1928,6 +1930,7 @@ def stream_ids(ancestries: list[list[TaskNode]]) -> dict[int, str]:
 
 def log_entry(
     ancestry: list[TaskNode],
+    file: str,
     status: str,
     attrs: dict[str, str] | None,
 ) -> str:
@@ -1942,7 +1945,7 @@ def log_entry(
             if field in task.fields
     )  # fmt: skip
     block = f' [attrs:{dumps(attrs)}]' if attrs else ''
-    category = Path(LIST_FILE).stem
+    category = Path(file).stem
     path = path_of(ancestry)
     return f'{TODAY} | {category} | {status} | {path}{fields}{block}'
 
