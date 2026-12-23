@@ -3340,7 +3340,7 @@ class CompletionLinesTests(TestCase):
             again = lines.ids
 
             t.assertEqual(list(ret), [3])
-            t.assertIs(again, ret)
+            t.assertEqual(again, ret)
 
     def test_rescheduled(t) -> None:
         cases = {

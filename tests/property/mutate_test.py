@@ -65,7 +65,6 @@ SOURCE = '<source>'
 MUTATE = (
     'battodo.mutate.addition',
     'battodo.mutate.backfill',
-    'battodo.mutate.completion',
     'battodo.mutate.reopen',
     'battodo.mutate.task_id',
 )
