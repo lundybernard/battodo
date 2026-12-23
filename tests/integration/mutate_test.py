@@ -1600,15 +1600,19 @@ class ReopenTests(TestCase):
 
     def test_write(t) -> None:
         with t.subTest('the list and the journal take its values'):
+            line = '- [ ] A finished task [P:5] [ADDED:2026-07-01] [ID:ft01ab]'
+            text = with_lines(
+                A_LIST, RESTORED_INDEX, [line, *FINISHED_BLOCK[1:]]
+            )
             # Read before the write: once written, the task is open.
-            text, events = t.ro.text, t.ro.events
+            events = t.ro.events
             before = journaled(t.source)
 
             t.ro.write()
 
             written = (t.source / 'a-list.md').read_text(encoding='utf-8')
-            # The list holds the text the reopen derives, the journal its
-            # events after the events it read.
+            # The journal holds the events of the reopen after the events it
+            # read.
             t.assertEqual(written, text)
             t.assertEqual(journaled(t.source), before + as_journaled(events))
 
@@ -1682,17 +1686,6 @@ class ReopenTests(TestCase):
                 t.assertEqual(journaled(source), log)
 
     def test_lists(t) -> None:
-        with t.subTest('the text of the list, by its path'):
-            ret = t.ro.lists
-            t.assertEqual(ret, {t.source / 'a-list.md': t.ro.text})
-
-        with t.subTest('a value that does not read is refused'):
-            t.ro = reopen_of(t.source, 'ft01ab', {'DUE': 'x'})
-
-            with t.assertRaisesRegex(ValueError, 'DUE must be an ISO date'):
-                _ = t.ro.lists
-
-    def test_text(t) -> None:
         opened = [
             FINISHED_BLOCK[0].replace('[x]', '[ ]').replace('[P:2]', '[P:5]'),
             *FINISHED_BLOCK[1:],
@@ -1752,22 +1745,28 @@ class ReopenTests(TestCase):
         }
         for name, (reopen, expected) in cases.items():
             with t.subTest(name):
-                ret = reopen.text
-                t.assertEqual(ret, expected)
+                (written,) = reopen.lists.values()
+                t.assertEqual(written, expected)
 
         with t.subTest('a top-level task with its subtasks, each open'):
             opened = [line.replace('[x]', '[ ]') for line in FINISHED_BLOCK]
             reopen = reopen_of(t.source, 'ft01ab', with_subtasks=True)
 
-            ret = reopen.text
+            (written,) = reopen.lists.values()
 
             # The subtask with no field takes an id, on the last line.
             *_, fieldless = reopen.events
             _, task_id = fieldless.payload['delta']['ID']
             opened[-1] += f' [ID:{task_id}]'
-            t.assertEqual(ret, with_lines(A_LIST, RESTORED_INDEX, opened))
+            t.assertEqual(written, with_lines(A_LIST, RESTORED_INDEX, opened))
 
-    def test_refuse_nested_changes(t) -> None:
+        with t.subTest('a value that does not read is refused'):
+            t.ro = reopen_of(t.source, 'ft01ab', {'DUE': 'x'})
+
+            with t.assertRaisesRegex(ValueError, 'DUE must be an ISO date'):
+                _ = t.ro.lists
+
+    def test_top_level_changes(t) -> None:
         with t.subTest('a top-level task takes a list and any field'):
             t.ro = reopen_of(t.source, 'ft01ab', list_name='another-list')
 
@@ -2195,9 +2194,10 @@ class ReopenTests(TestCase):
             whole = reopen_of(t.source, 'ft01ab', with_subtasks=True)
 
             top, below, fieldless = whole.events
+            (text,) = whole.lists.values()
 
             # The subtask with no field is the last line of the block.
-            task_id = id_on(whole.text.split('\n')[RESTORED_INDEX + 3])
+            task_id = id_on(text.split('\n')[RESTORED_INDEX + 3])
             t.assertEqual(
                 [top.stream, below.stream, fieldless.stream],
                 ['task/ft01ab', 'task/fs02cd', f'task/{task_id}'],
