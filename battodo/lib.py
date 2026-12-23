@@ -396,20 +396,17 @@ def update_item(
     edit = SuppliedEdit(fields, title, description, now.date(), list_name)
     update: Update | Reopen
     if task.selection.records:
-        update = Update(
-            task,
+        update = task.update(
             edit,
             attrs=checked,
             with_subtasks=with_subtasks,
         )
     else:
-        update = Reopen(
-            task,
+        update = task.reopen(
             edit,
             attrs=checked,
             with_subtasks=with_subtasks,
         )
-    update.write()
     return f'{update.entry}\n{update.path}'
 
 

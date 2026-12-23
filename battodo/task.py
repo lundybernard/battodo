@@ -21,10 +21,13 @@ from .lists import TodoSource
 from .mutate import (
     Annotation,
     Completion,
+    Reopen,
     SubtaskAddition,
+    Update,
 )
 from .parser import TaskNode, TodoDocument, parse_date
 from .selector import TaskSelection
+from .supplied import SuppliedEdit
 
 
 def _completion_day(given: str | None, now: datetime) -> date:
@@ -44,7 +47,17 @@ def _completion_day(given: str | None, now: datetime) -> date:
 
 
 class Task:
-    """One open task, selected from the source directory."""
+    """One task, selected from the source directory.
+
+    `selection` holds each open task that the selector reaches. `reopen`
+    reads the selector as the name of a closed task. Each other verb and
+    property reads the one open task.
+
+    A `Task` takes one write, and a caller builds a new `Task` for the
+    next one. A `Task` reads its selection once, so a second verb does
+    not see what the first one wrote, and can drop it from the list file
+    without an error.
+    """
 
     def __init__(
         self,
@@ -196,6 +209,94 @@ class Task:
         completion = Completion(self, attrs, scratched)
         completion.write()
         return completion
+
+    def update(
+        self,
+        edit: SuppliedEdit,
+        attrs: dict[str, str] | None = None,
+        with_subtasks: bool = False,
+    ) -> Update:
+        """Write an edit of the open task, or its move to another list.
+
+        A closed task stays closed: `reopen` opens it.
+
+        Parameters
+        ----------
+        edit : SuppliedEdit
+            The fields, the title, the description and the list to write.
+        attrs : dict[str, str] or None
+            The attributes of the update, by key.
+        with_subtasks : bool
+            Whether to open the closed subtasks too, which an open task
+            refuses.
+
+        Returns
+        -------
+        Update
+            The update as written. Its `entry` is the task line, and its
+            `path` the list file.
+
+        Raises
+        ------
+        SelectionError
+            The selector does not name exactly one open task.
+        ListError
+            The edit names a list that does not exist.
+        ValueError
+            `with_subtasks` is set, the edit changes nothing, a field
+            does not read, the title holds a line break, a description
+            line is refused, or the task cannot take the edit. Each
+            refusal is raised before anything is written.
+        """
+        update = Update(self, edit, attrs, with_subtasks)
+        update.write()
+        return update
+
+    def reopen(
+        self,
+        edit: SuppliedEdit,
+        attrs: dict[str, str] | None = None,
+        with_subtasks: bool = False,
+    ) -> Reopen:
+        """Open the closed task again, with the edit written to it.
+
+        Call this verb only when `selection` holds no open task: the verb
+        does not check. A top-level task that the journal holds closed
+        and its list holds open gets a second line with the same id.
+
+        Parameters
+        ----------
+        edit : SuppliedEdit
+            The fields, the title, the description and the list to write.
+            An edit that names nothing opens the task as it was.
+        attrs : dict[str, str] or None
+            The attributes of the reopen, by key.
+        with_subtasks : bool
+            Whether to open each closed subtask below the task too.
+
+        Returns
+        -------
+        Reopen
+            The reopen as written. Its `entry` is the task line, and its
+            `path` the list file.
+
+        Raises
+        ------
+        SelectionError
+            The selector names no closed task.
+        ListError
+            The edit names a list that does not exist, or names none and
+            the list that the task left does not exist.
+        ValueError
+            The selector names several closed tasks, a field does not
+            read, the title holds a line break, a description line is
+            refused, the task cannot take the edit, or no list and no
+            record holds the line of a subtask. Each refusal is raised
+            before anything is written.
+        """
+        reopen = Reopen(self, edit, attrs, with_subtasks)
+        reopen.write()
+        return reopen
 
     @property
     def path(self) -> Path:

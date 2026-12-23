@@ -185,6 +185,107 @@ class TaskTests(TestCase):
 
             t.assertEqual(str(caught.exception), 'refused')
 
+    @patch(f'{SRC}.Update', autospec=True)
+    def test_update(t, update: MagicMock) -> None:
+        # The write is the one member, so a read of the entry raises.
+        update.return_value = Mock(spec=['write'])
+
+        with t.subTest('default parameters: no attributes, no subtasks'):
+            ret = t.tk.update(sentinel.edit)
+
+            t.assertEqual(
+                update.mock_calls,
+                [call(t.tk, sentinel.edit, None, False), call().write()],
+            )
+            t.assertIs(ret, update.return_value)
+
+        with t.subTest('attributes and the subtasks: both reach the update'):
+            update.reset_mock()
+
+            ret = t.tk.update(
+                sentinel.edit, sentinel.attrs, sentinel.with_subtasks
+            )
+
+            t.assertEqual(
+                update.mock_calls,
+                [
+                    call(
+                        t.tk,
+                        sentinel.edit,
+                        sentinel.attrs,
+                        sentinel.with_subtasks,
+                    ),
+                    call().write(),
+                ],
+            )
+            t.assertIs(ret, update.return_value)
+
+        with t.subTest('a closed task: an update still, and no reopen'):
+            update.reset_mock()
+            # The caller picks the verb, so `update` never reopens.
+            t.tk.selection = Mock(spec=['records'], records=[])
+
+            ret = t.tk.update(sentinel.edit)
+
+            t.assertEqual(
+                update.mock_calls,
+                [call(t.tk, sentinel.edit, None, False), call().write()],
+            )
+            t.assertIs(ret, update.return_value)
+
+        with t.subTest('a refused write: the refusal goes on'):
+            update.reset_mock()
+            update.return_value.write.side_effect = ValueError('refused')
+
+            with t.assertRaises(ValueError) as caught:
+                t.tk.update(sentinel.edit)
+
+            t.assertEqual(str(caught.exception), 'refused')
+
+    @patch(f'{SRC}.Reopen', autospec=True)
+    def test_reopen(t, reopen: MagicMock) -> None:
+        # The write is the one member, so a read of the entry raises.
+        reopen.return_value = Mock(spec=['write'])
+
+        with t.subTest('default parameters: no attributes, no subtasks'):
+            ret = t.tk.reopen(sentinel.edit)
+
+            t.assertEqual(
+                reopen.mock_calls,
+                [call(t.tk, sentinel.edit, None, False), call().write()],
+            )
+            t.assertIs(ret, reopen.return_value)
+
+        with t.subTest('attributes and the subtasks: both reach the reopen'):
+            reopen.reset_mock()
+
+            ret = t.tk.reopen(
+                sentinel.edit, sentinel.attrs, sentinel.with_subtasks
+            )
+
+            t.assertEqual(
+                reopen.mock_calls,
+                [
+                    call(
+                        t.tk,
+                        sentinel.edit,
+                        sentinel.attrs,
+                        sentinel.with_subtasks,
+                    ),
+                    call().write(),
+                ],
+            )
+            t.assertIs(ret, reopen.return_value)
+
+        with t.subTest('a refused write: the refusal goes on'):
+            reopen.reset_mock()
+            reopen.return_value.write.side_effect = ValueError('refused')
+
+            with t.assertRaises(ValueError) as caught:
+                t.tk.reopen(sentinel.edit)
+
+            t.assertEqual(str(caught.exception), 'refused')
+
     def test_path(t):
         t.tk.selection = t.selection
         ret = t.tk.path

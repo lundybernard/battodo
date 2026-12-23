@@ -403,7 +403,6 @@ class UpdateItemTests(TestCase):
 
     def setUp(t):
         patches = [
-            'Update',
             'Task',
             'SuppliedAttributes',
             'SuppliedEdit',
@@ -414,12 +413,14 @@ class UpdateItemTests(TestCase):
             t.addCleanup(patcher.stop)
         t.task = t.Task.return_value
         t.Task.from_config.return_value = t.task
-        t.update = t.Update.return_value
+        # The task writes the update, so a second write here raises.
+        t.update = Mock(spec=['path', 'entry'])
         t.update.path = Path('~/a-source-dir/a-list.md')
         t.update.entry = '- [ ] A task title [P:4] [ID:ab12cd]'
+        t.task.update.return_value = t.update
         # An open task answers the selector.
-        t.Task.return_value.selection = Mock(spec=['records'])
-        t.Task.return_value.selection.records = [sentinel.record]
+        t.task.selection = Mock(spec=['records'])
+        t.task.selection.records = [sentinel.record]
 
         t.now = Mock(spec=datetime)
         t.today = t.now.date.return_value
@@ -448,12 +449,12 @@ class UpdateItemTests(TestCase):
             t.today,
             'another-list',
         )
-        t.Update.assert_called_once_with(
-            t.Task.return_value,
+        t.task.update.assert_called_once_with(
             t.SuppliedEdit.return_value,
             attrs=t.SuppliedAttributes.return_value.checked,
             with_subtasks=True,
         )
+        t.task.reopen.assert_not_called()
 
     def test_attributes(t):
         with t.subTest('the attribute inputs are read'):
@@ -484,24 +485,31 @@ class UpdateItemTests(TestCase):
 
             t.Task.from_config.assert_not_called()
 
-    def test_written(t):
-        update_item(t.conf, t.now, **t.inputs)
-        t.update.write.assert_called_once_with()
-
     def test_result(t):
         written = update_item(t.conf, t.now, **t.inputs)
         t.assertEqual(written, f'{t.update.entry}\n{t.update.path}')
 
-    @patch(f'{SRC}.Reopen', autospec=True)
-    def test_closed(t, reopen):
-        t.Task.return_value.selection.records = []
-        reopen.return_value.path = Path('~/a-source-dir/a-list.md')
-        reopen.return_value.entry = '- [ ] A task title [P:4] [ID:ab12cd]'
+    def test_several_open(t):
+        t.task.selection.records = [sentinel.record, sentinel.another_record]
+
+        ret = update_item(t.conf, t.now, **t.inputs)
+
+        # Several open tasks answer: the update, whose write refuses them.
+        t.assertEqual(ret, f'{t.update.entry}\n{t.update.path}')
+        t.task.reopen.assert_not_called()
+
+    def test_closed(t):
+        t.task.selection.records = []
+        # The task writes the reopen, so a second write here raises.
+        reopen = Mock(spec=['path', 'entry'])
+        reopen.path = Path('~/a-source-dir/another-list.md')
+        reopen.entry = '- [ ] A reopened title [P:4] [ID:ef56gh]'
+        t.task.reopen.return_value = reopen
 
         ret = update_item(t.conf, t.now, **t.inputs)
 
         # No open task answers: the reopen of a closed one.
-        t.Update.assert_not_called()
+        t.task.update.assert_not_called()
         t.SuppliedEdit.assert_called_once_with(
             {'P': '4', 'DUE': '2026-09-01', 'REPEAT': '14d'},
             'A task title',
@@ -509,17 +517,12 @@ class UpdateItemTests(TestCase):
             t.today,
             'another-list',
         )
-        reopen.assert_called_once_with(
-            t.Task.return_value,
+        t.task.reopen.assert_called_once_with(
             t.SuppliedEdit.return_value,
             attrs=t.SuppliedAttributes.return_value.checked,
             with_subtasks=True,
         )
-        reopen.return_value.write.assert_called_once_with()
-        t.assertEqual(
-            ret,
-            f'{reopen.return_value.entry}\n{reopen.return_value.path}',
-        )
+        t.assertEqual(ret, f'{reopen.entry}\n{reopen.path}')
 
     def test_option_left_off(t):
         update_item(
@@ -533,7 +536,7 @@ class UpdateItemTests(TestCase):
         t.SuppliedEdit.assert_called_once_with(
             {'TAGS': 'a-tag,another-tag'}, None, None, t.today, None
         )
-        t.assertIs(t.Update.call_args.kwargs['with_subtasks'], False)
+        t.assertIs(t.task.update.call_args.kwargs['with_subtasks'], False)
 
 
 class CompleteItemTests(TestCase):
