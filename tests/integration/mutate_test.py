@@ -459,7 +459,7 @@ class AdditionTests(TestCase):
             t.ad.write()
 
             written = (t.source / 'a-list.md').read_text(encoding='utf-8')
-            t.assertEqual(written, t.ad.text)
+            t.assertEqual({t.source / 'a-list.md': written}, t.ad.lists)
             t.assertEqual(journaled(t.source), as_journaled(t.ad.events))
 
         with t.subTest('an id in use is written again, and names two tasks'):
@@ -484,10 +484,6 @@ class AdditionTests(TestCase):
                 "'A task that draws an id in use'",
             )
 
-    def test_lists(t) -> None:
-        ret = t.ad.lists
-        t.assertEqual(ret, {t.source / 'a-list.md': t.ad.text})
-
     def test_path(t) -> None:
         with t.subTest('the list whose file the name stems'):
             ret = t.ad.path
@@ -507,38 +503,41 @@ class AdditionTests(TestCase):
                 'available: a-list, another-list',
             )
 
-    def test_text(t) -> None:
+    def test_lists(t) -> None:
         with t.subTest('the task last in Open, every other line kept'):
-            ret = t.ad.text
-            t.assertEqual(ret, with_line(A_LIST, 13, t.ad.entry))
+            ret = t.ad.lists
+            expected = with_line(A_LIST, 13, t.ad.entry)
+            t.assertEqual(ret, {t.source / 'a-list.md': expected})
 
         with t.subTest('an empty open section takes it under its heading'):
             empty = Addition(
                 TodoSource(t.source), 'another-list', 'X', {}, TODAY
             )
-            ret = empty.text
-            t.assertEqual(ret, f'{ANOTHER_LIST}{empty.entry}\n')
+
+            (text,) = empty.lists.values()
+
+            t.assertEqual(text, f'{ANOTHER_LIST}{empty.entry}\n')
 
         with t.subTest('a description goes under the task line'):
             described = described_addition(t.source, DESCRIPTION)
 
-            ret = described.text
+            (text,) = described.lists.values()
 
             lines = [described.entry, *DESCRIPTION_LINES]
-            t.assertEqual(ret, with_lines(A_LIST, 13, lines))
+            t.assertEqual(text, with_lines(A_LIST, 13, lines))
 
         with t.subTest('an empty description writes no line'):
             undescribed = described_addition(t.source, '')
 
-            ret = undescribed.text
+            (text,) = undescribed.lists.values()
 
-            t.assertEqual(ret, with_line(A_LIST, 13, undescribed.entry))
+            t.assertEqual(text, with_line(A_LIST, 13, undescribed.entry))
 
         with t.subTest('a description with a blank line is refused'):
             blank = described_addition(t.source, 'A line.\n\nA line.')
 
             with t.assertRaises(ValueError) as caught:
-                _ = blank.text
+                _ = blank.lists
 
             t.assertEqual(
                 str(caught.exception),
@@ -570,7 +569,7 @@ class AdditionTests(TestCase):
                 )
 
                 with t.assertRaises(ValueError) as caught:
-                    _ = refusal.text
+                    _ = refusal.lists
 
                 t.assertEqual(str(caught.exception), message)
 
@@ -591,7 +590,7 @@ class AdditionTests(TestCase):
                 )
 
                 with t.assertRaises(ValueError) as caught:
-                    _ = refusal.text
+                    _ = refusal.lists
 
                 t.assertEqual(str(caught.exception), message)
 
@@ -754,7 +753,7 @@ class SubtaskAdditionTests(TestCase):
         written = (t.source / 'a-list.md').read_text(encoding='utf-8')
 
         # The list holds the text the add derives, the journal its event.
-        t.assertEqual(written, t.sa.text)
+        t.assertEqual({t.source / 'a-list.md': written}, t.sa.lists)
         t.assertEqual(journaled(t.source), as_journaled(t.sa.events))
 
         with t.subTest('a parent with no id: the new task takes the first id'):
@@ -778,68 +777,66 @@ class SubtaskAdditionTests(TestCase):
                 [('TaskUpdated', 'task/pa01ab'), ('TaskAdded', 'task/nw01ab')],
             )
 
-    def test_lists(t) -> None:
-        ret = t.sa.lists
-        t.assertEqual(ret, {t.source / 'a-list.md': t.sa.text})
-
     def test_path(t) -> None:
         ret = t.sa.path
         t.assertEqual(ret, t.source / 'a-list.md')
 
-    def test_text(t) -> None:
+    def test_lists(t) -> None:
         with t.subTest('last in its parent block, one level deeper'):
-            ret = t.sa.text
-            t.assertEqual(ret, with_line(A_LIST, 8, t.sa.entry))
+            ret = t.sa.lists
+            expected = with_line(A_LIST, 8, t.sa.entry)
+            t.assertEqual(ret, {t.source / 'a-list.md': expected})
 
         with t.subTest('a parent with no id is stamped first'):
             unidentified = subtask(t.source, 'A task with no id')
 
-            ret = unidentified.text
+            (text,) = unidentified.lists.values()
 
             _, added = unidentified.events
             stamp = f'{NO_ID_TASK} [ID:{added.payload["parent"]}]'
             expected = A_LIST.replace(NO_ID_TASK, stamp)
-            t.assertEqual(ret, with_line(expected, 9, unidentified.entry))
+            t.assertEqual(text, with_line(expected, 9, unidentified.entry))
 
         with t.subTest('a description goes under the subtask line'):
             described = subtask(t.source, '9o71lx', description=DESCRIPTION)
 
-            ret = described.text
+            (text,) = described.lists.values()
 
             lines = [
                 described.entry,
                 '        A first line.',
                 '        A second line.',
             ]
-            t.assertEqual(ret, with_lines(A_LIST, 8, lines))
+            t.assertEqual(text, with_lines(A_LIST, 8, lines))
 
         with t.subTest('a subtask takes a repeat of its own'):
             repeating = subtask(t.source, '9o71lx', fields={'REPEAT': '7d'})
-            ret = repeating.entry
+            line = repeating.entry
             t.assertRegex(
-                ret,
+                line,
                 r'^  - \[ \] A new subtask \[REPEAT:7d\] \[ID:[0-9a-z]{6}\]$',
             )
 
         with t.subTest('a subtask nests one level under a subtask'):
             deeper = subtask(t.source, 'A subtask of it')
-            ret = deeper.entry
+            line = deeper.entry
             t.assertRegex(
-                ret,
+                line,
                 r'^    - \[ \] A new subtask \[ID:[0-9a-z]{6}\]$',
             )
 
         with t.subTest('a parent with no field is given an id'):
             below = subtask(t.source, 'A fieldless subtask')
 
-            ret = below.text
+            (text,) = below.lists.values()
 
             _, added = below.events
             parent_id = added.payload['parent']
+            _, added_id = added.payload['delta']['ID']
             t.assertIn(
                 f'  - [ ] A fieldless subtask [ID:{parent_id}]\n'
-                f'    - [ ] A new subtask [ID:{below.task_id}]\n',
-                ret,
+                f'    - [ ] A new subtask [ID:{added_id}]\n',
+                text,
             )
 
         refused = {
@@ -876,29 +873,29 @@ class SubtaskAdditionTests(TestCase):
         }
         for name, (refusal, error, message) in refused.items():
             with t.subTest(name), t.assertRaisesRegex(error, message):
-                _ = refusal.text
+                _ = refusal.lists
 
         with t.subTest('a parent whose id is empty is stamped too'):
             unrecorded = under_an_empty_id(t.source)
 
-            ret = unrecorded.text
+            (text,) = unrecorded.lists.values()
 
             _, added = unrecorded.events
             stamp = EMPTY_ID_TASK.replace(
                 '[ID:]',
                 f'[ID:{added.payload["parent"]}]',
             )
-            t.assertEqual(ret, f'## Open\n\n{stamp}\n{unrecorded.entry}\n')
+            t.assertEqual(text, f'## Open\n\n{stamp}\n{unrecorded.entry}\n')
 
         with t.subTest('a description of one line, in the whole list'):
             t.id_choice.reset_mock()
             t.id_choice.side_effect = 'nw01ab'
             described = subtask(t.source, '9o71lx', description='A line.')
 
-            ret = described.text
+            (text,) = described.lists.values()
 
             t.assertEqual(
-                ret,
+                text,
                 """# A list
 
 ## Open
@@ -1007,7 +1004,8 @@ class SubtaskAdditionTests(TestCase):
             stamp, added = unidentified.events
 
             # The parent is at index 8 in the lines as written.
-            parent_id = id_on(unidentified.text.split('\n')[8])
+            (text,) = unidentified.lists.values()
+            parent_id = id_on(text.split('\n')[8])
             t.assertEqual(
                 stamp,
                 (
@@ -1046,14 +1044,10 @@ class SubtaskAdditionTests(TestCase):
             streams = [event.stream for event in unrecorded.events]
 
             # The parent is at index 2 in the lines as written.
-            parent_id = id_on(unrecorded.text.split('\n')[2])
-            t.assertEqual(
-                streams,
-                [
-                    f'task/{parent_id}',
-                    f'task/{unrecorded.task_id}',
-                ],
-            )
+            (text,) = unrecorded.lists.values()
+            parent_id = id_on(text.split('\n')[2])
+            added_id = id_on(unrecorded.entry)
+            t.assertEqual(streams, [f'task/{parent_id}', f'task/{added_id}'])
 
 
 class UpdateTests(TestCase):

@@ -37,12 +37,12 @@ class Addition:
         attrs: dict[str, str] | None = None,
     ) -> None:
         self._source = source
-        self.list_name = list_name
-        self.title = title
-        self.fields = fields
-        self.today = today
-        self.description = description
-        self.attrs = attrs
+        self._list_name = list_name
+        self._title = title
+        self._raw_fields = fields
+        self._today = today
+        self._description = description
+        self._attrs = attrs
 
     def write(self) -> None:
         """Write the list, its log records and its events."""
@@ -50,11 +50,20 @@ class Addition:
 
     @property
     def lists(self) -> dict[Path, str]:
-        """The text of the list, by its path.
+        """The text of the list with the task in it, by its path.
 
         The text is read first, so its refusals come first.
+
+        Raises
+        ------
+        ListError
+            `list_name` names no discovered list.
+        ValueError
+            A supplied `P`, `LOE`, `DUE` or `REPEAT` does not read, the
+            title holds a line break, or a description line is refused.
+            `RepeatError`, a ValueError, covers `REPEAT`.
         """
-        text = self.text
+        text = self._text
         return {self.path: text}
 
     @property
@@ -76,25 +85,15 @@ class Addition:
     @property
     def _target(self) -> TodoList:
         """The list that `list_name` names, as the source read it."""
-        return self._source.named(self.list_name)
+        return self._source.named(self._list_name)
 
     @property
-    def text(self) -> str:
-        """The list with the task in it.
-
-        Raises
-        ------
-        ListError
-            `list_name` names no discovered list.
-        ValueError
-            A supplied `P`, `LOE`, `DUE` or `REPEAT` does not read, the
-            title holds a line break, or a description line is refused.
-            `RepeatError`, a ValueError, covers `REPEAT`.
-        """
-        return self.document.text
+    def _text(self) -> str:
+        """The list with the task in it."""
+        return self._document.text
 
     @property
-    def document(self) -> TodoDocument:
+    def _document(self) -> TodoDocument:
         """The list as read, the task last in its open section.
 
         Its description lines go under it.
@@ -107,28 +106,28 @@ class Addition:
     @property
     def _block(self) -> TaskBlock:
         """The task line and its description lines, as written."""
-        return TaskBlock(self.title, self.written, self.description)
+        return TaskBlock(self._title, self._written, self._description)
 
     @property
-    def written(self) -> dict[str, str]:
+    def _written(self) -> dict[str, str]:
         """The fields the line carries.
 
         The supplied fields come first, read and in SCHEMA.md order,
         then the add date and the id.
         """
         return {
-            **self.supplied.ordered,
-            'ADDED': self.today.isoformat(),
-            'ID': self.task_id,
+            **self._supplied.ordered,
+            'ADDED': self._today.isoformat(),
+            'ID': self._new_id,
         }
 
     @property
-    def supplied(self) -> 'SuppliedFields':
+    def _supplied(self) -> 'SuppliedFields':
         """The supplied fields, read against the add date."""
-        return SuppliedFields(self.fields, self.today)
+        return SuppliedFields(self._raw_fields, self._today)
 
     @cached_property
-    def task_id(self) -> str:
+    def _new_id(self) -> str:
         """A new id. Cached: drawn at random, so every read names one."""
         return new_task_id()
 
@@ -143,11 +142,11 @@ class Addition:
         return [
             TaskEvent(
                 ADDED_EVENT,
-                self.task_id,
+                self._new_id,
                 self._block.node,
                 self.path.stem,
                 delta=self._block.delta,
-                attrs=self.attrs,
+                attrs=self._attrs,
             ).event
         ]
 
@@ -169,12 +168,12 @@ class SubtaskAddition:
         description: str | None = None,
         attrs: dict[str, str] | None = None,
     ) -> None:
-        self.parent = parent
-        self.list_name = list_name
-        self.title = title
-        self.fields = fields
-        self.description = description
-        self.attrs = attrs
+        self._parent = parent
+        self._list_name = list_name
+        self._title = title
+        self._raw_fields = fields
+        self._description = description
+        self._attrs = attrs
 
     def write(self) -> None:
         """Write the list, its log records and its events."""
@@ -182,32 +181,9 @@ class SubtaskAddition:
 
     @property
     def lists(self) -> dict[Path, str]:
-        """The text of the list, by its path.
+        """The text of the list with the subtask in it, by its path.
 
         The text is read first, so its refusals come first.
-        """
-        text = self.text
-        return {self.path: text}
-
-    @property
-    def source(self) -> Path:
-        """The source directory of the parent."""
-        return self.parent.source.path
-
-    @property
-    def path(self) -> Path:
-        """The discovered list whose filename stem is `list_name`.
-
-        Raises
-        ------
-        ListError
-            No discovered list carries that stem.
-        """
-        return self.parent.source.named(self.list_name).path
-
-    @property
-    def text(self) -> str:
-        """The list with the subtask in it.
 
         Raises
         ------
@@ -222,29 +198,55 @@ class SubtaskAddition:
             The parent is a task in another list, the title holds a line
             break, or a description line is refused.
         """
-        return self.document.text
+        text = self._text
+        return {self.path: text}
 
     @property
-    def document(self) -> TodoDocument:
+    def source(self) -> Path:
+        """The source directory of the parent."""
+        return self._parent.source.path
+
+    @property
+    def path(self) -> Path:
+        """The discovered list whose filename stem is `list_name`.
+
+        Raises
+        ------
+        ListError
+            No discovered list carries that stem.
+        """
+        return self._parent.source.named(self._list_name).path
+
+    @property
+    def _text(self) -> str:
+        """The list with the subtask in it."""
+        return self._document.text
+
+    @property
+    def _document(self) -> TodoDocument:
         """The parent's list: the parent stamped, the subtask added.
 
         The subtask's description lines go under it.
 
-        The checks run in the order `text` lists them: the list, then
+        The checks run in the order `lists` gives them: the list, then
         the fields, then the parent.
         """
         # `_block` reads the fields before it reads the parent, so a
         # refused field comes before the refusals of the parent.
         path, block = self.path, self._block
-        if self.parent.path != path:
+        if self._parent.path != path:
             raise ValueError(
-                f'{self.parent.selector!r} names a task in '
-                f'{self.parent.path.name}, not {path.name}'
+                f'{self._parent.selector!r} names a task in '
+                f'{self._parent.path.name}, not {path.name}'
             )
-        doc = TodoDocument(self.parent.doc.text)
+        doc = TodoDocument(self._parent.doc.text)
         if self._parent_id.new:
-            doc.set_field(self.node.raw_index, 'ID', self._parent_id.value)
-        for index, line in enumerate(block.lines, start=self.index):
+            doc.set_field(
+                self._parent_node.raw_index,
+                'ID',
+                self._parent_id.value,
+            )
+        for index, line in enumerate(block.lines, start=self._index):
             doc.insert(index, line)
         return doc
 
@@ -255,34 +257,27 @@ class SubtaskAddition:
         The fields are read before the indent, which reads the parent.
         """
         return TaskBlock(
-            self.title,
-            self.written,
-            self.description,
-            self.indent,
+            self._title,
+            self._written,
+            self._description,
+            self._indent,
         )
 
     @property
-    def written(self) -> dict[str, str]:
+    def _written(self) -> dict[str, str]:
         """The fields the subtask line carries.
 
         The supplied fields come first, read and in SCHEMA.md order,
         then the id. No `[ADDED:]` is stamped: rank reads the add date,
         and only a top-level task is ranked.
-
-        Raises
-        ------
-        ValueError
-            `fields` names a field only the top-level task carries, or a
-            supplied value does not read.
         """
-        supplied = self.supplied
-        supplied.refuse_root_fields()
-        return {**supplied.ordered, 'ID': self.task_id}
+        self._supplied.refuse_root_fields()
+        return {**self._supplied.ordered, 'ID': self._new_id}
 
     @property
-    def supplied(self) -> 'SuppliedFields':
+    def _supplied(self) -> 'SuppliedFields':
         """The supplied fields, read against the day of the parent."""
-        return SuppliedFields(self.fields, self.parent.today)
+        return SuppliedFields(self._raw_fields, self._parent.today)
 
     @cached_property
     def _parent_id(self) -> TaskId:
@@ -290,25 +285,25 @@ class SubtaskAddition:
 
         Cached: a new id is drawn at random, so every read names one.
         """
-        return TaskId(self.node)
+        return TaskId(self._parent_node)
 
     @property
-    def node(self) -> TaskNode:
+    def _parent_node(self) -> TaskNode:
         """The parent as the parser reads it."""
-        return self.parent.node
+        return self._parent.node
 
     @property
-    def index(self) -> int:
+    def _index(self) -> int:
         """Where the subtask lands: after every line the parent owns."""
-        return max(self.node.block) + 1
+        return max(self._parent_node.block) + 1
 
     @property
-    def indent(self) -> str:
+    def _indent(self) -> str:
         """The indent of the subtask: one level deeper than the parent."""
-        return ' ' * (self.node.indent + SUBTASK_INDENT)
+        return ' ' * (self._parent_node.indent + SUBTASK_INDENT)
 
     @cached_property
-    def task_id(self) -> str:
+    def _new_id(self) -> str:
         """A new id. Cached: drawn at random, so every read names one."""
         return new_task_id()
 
@@ -337,10 +332,10 @@ class SubtaskAddition:
         """
         return TaskEvent(
             ADDED_EVENT,
-            self.task_id,
+            self._new_id,
             self._block.node,
             self.path.stem,
             delta=self._block.delta,
-            attrs=self.attrs,
+            attrs=self._attrs,
             details={'parent': self._parent_id.value},
         ).event
