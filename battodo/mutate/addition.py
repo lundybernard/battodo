@@ -3,12 +3,11 @@
 from datetime import date
 from functools import cached_property
 from pathlib import Path
-from typing import Any
 
 from ..journal import ADDED_EVENT, new_task_id
 from ..lists import TodoList, TodoSource
-from ..parser import OPEN_HEADING, TaskNode, TodoDocument
-from ..supplied import SuppliedDescription, SuppliedFields, SuppliedTitle
+from ..parser import TaskNode, TodoDocument
+from ..supplied import SuppliedFields
 from ..task import Task
 from .changeset import Changeset, Event
 from .id_assignment import IdAssignment
@@ -234,7 +233,9 @@ class SubtaskAddition:
         The checks run in the order `text` lists them: the list, then
         the fields, then the parent.
         """
-        path, written = self.path, self.written
+        # `_block` reads the fields before it reads the parent, so a
+        # refused field comes before the refusals of the parent.
+        path, block = self.path, self._block
         if self.parent.path != path:
             raise ValueError(
                 f'{self.parent.selector!r} names a task in '
@@ -243,12 +244,22 @@ class SubtaskAddition:
         doc = TodoDocument(self.parent.doc.text)
         if self.stamped:
             doc.set_field(self.node.raw_index, 'ID', self.parent_id)
-        title = SuppliedTitle(self.title).checked
-        description_lines = self.description_lines
-        doc.insert(self.index, f'{self.indent}- [ ] {title}')
-        doc.set_fields(self.index, written)
-        doc.insert_description(self.index, description_lines)
+        for index, line in enumerate(block.lines, start=self.index):
+            doc.insert(index, line)
         return doc
+
+    @property
+    def _block(self) -> TaskBlock:
+        """The subtask line and its description lines, as written.
+
+        The fields are read before the indent, which reads the parent.
+        """
+        return TaskBlock(
+            self.title,
+            self.written,
+            self.description,
+            self.indent,
+        )
 
     @property
     def written(self) -> dict[str, str]:
@@ -296,19 +307,6 @@ class SubtaskAddition:
         return self.node.task_id or new_task_id()
 
     @property
-    def description_lines(self) -> list[str]:
-        """The lines of the given description, read; none if none is given.
-
-        Raises
-        ------
-        ValueError
-            A description line is refused.
-        """
-        if self.description is None:
-            return []
-        return SuppliedDescription(self.description).lines
-
-    @property
     def index(self) -> int:
         """Where the subtask lands: after every line the parent owns."""
         return max(self.node.block) + 1
@@ -326,13 +324,7 @@ class SubtaskAddition:
     @property
     def entry(self) -> str:
         """The subtask line as written."""
-        return self.document.lines[self.index]
-
-    @property
-    def block(self) -> str:
-        """The subtask line and its description lines, as written."""
-        end = self.index + 1 + len(self.description_lines)
-        return '\n'.join(self.document.lines[self.index : end])
+        return self._block.entry
 
     @property
     def events(self) -> list['Event']:
@@ -350,69 +342,12 @@ class SubtaskAddition:
 
         It names the parent by id and carries the attributes.
         """
-        return AddedLine(
-            self.block,
-            self.written,
-            self.path.stem,
-            self.attrs,
-            self.parent_id,
-        ).event
-
-
-class AddedLine:
-    """A task an add writes, as its `TaskAdded` records it.
-
-    `block` is the task line and its description lines, `written` the
-    fields on the line, its id included, and `list_name` the stem of the
-    list that receives it. `attrs` holds the attributes of the add, or
-    None. `parent_id` names the parent of a subtask, and is None for a
-    top-level task.
-    """
-
-    def __init__(
-        self,
-        block: str,
-        written: dict[str, str],
-        list_name: str,
-        attrs: dict[str, str] | None = None,
-        parent_id: str | None = None,
-    ) -> None:
-        self.block = block
-        self.written = written
-        self.list_name = list_name
-        self.attrs = attrs
-        self._parent_id = parent_id
-
-    @property
-    def event(self) -> Event:
-        """The `TaskAdded` on the stream of the new task."""
         return TaskEvent(
             ADDED_EVENT,
-            self.written['ID'],
-            # Post-state, unlike every other event here: an add has no
-            # prior state for a snapshot to describe.
-            self.node,
-            self.list_name,
-            delta=self._delta,
+            self.task_id,
+            self._block.node,
+            self.path.stem,
+            delta=self._block.delta,
             attrs=self.attrs,
-            details=self._parent,
+            details={'parent': self.parent_id},
         ).event
-
-    @property
-    def node(self) -> TaskNode:
-        """The block alone in an open section, as the parser reads it.
-
-        The block as written, so the event records the file, not the
-        intent.
-        """
-        return TodoDocument(f'{OPEN_HEADING}\n{self.block}').tasks[0]
-
-    @property
-    def _delta(self) -> dict[str, list[Any]]:
-        """Each field written, against nothing."""
-        return {name: [None, value] for name, value in self.written.items()}
-
-    @property
-    def _parent(self) -> dict[str, str] | None:
-        """The id of the parent under its key, or None without a parent."""
-        return None if self._parent_id is None else {'parent': self._parent_id}

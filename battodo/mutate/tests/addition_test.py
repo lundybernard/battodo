@@ -12,22 +12,9 @@ from ...tests.samples import (
     named_task,
     parent_node,
 )
-from ..addition import (
-    OPEN_HEADING,
-    AddedLine,
-    Addition,
-    SubtaskAddition,
-)
+from ..addition import Addition, SubtaskAddition
 
 SRC = 'battodo.mutate.addition'
-# A document as an add writes it: the new line at index 1, one
-# description line under it, then the line that follows the block.
-BLOCK_LINES = [
-    OPEN_HEADING,
-    'the line as written',
-    '      A line.',
-    'the next line',
-]
 
 
 class AdditionTests(TestCase):
@@ -265,53 +252,41 @@ class SubtaskAdditionTests(TestCase):
         ret = t.sa.text
         t.assertIs(ret, document.return_value.text)
 
-    @patch(f'{SRC}.SuppliedTitle', autospec=True)
     @patch(f'{SRC}.TodoDocument', autospec=True)
-    @patch.object(
-        SubtaskAddition,
-        'description_lines',
-        new_callable=PropertyMock,
-    )
-    @patch.object(SubtaskAddition, 'indent', new_callable=PropertyMock)
     @patch.object(SubtaskAddition, 'index', new_callable=PropertyMock)
     @patch.object(SubtaskAddition, 'node', new_callable=PropertyMock)
     @patch.object(SubtaskAddition, 'stamped', new_callable=PropertyMock)
-    @patch.object(SubtaskAddition, 'written', new_callable=PropertyMock)
+    @patch.object(SubtaskAddition, '_block', new_callable=PropertyMock)
     @patch.object(SubtaskAddition, 'path', new_callable=PropertyMock)
     def test_document(
         t,
         path: PropertyMock,
-        written: PropertyMock,
+        block: PropertyMock,
         stamped: PropertyMock,
         node: PropertyMock,
         index: PropertyMock,
-        indent: PropertyMock,
-        description_lines: PropertyMock,
         todo_document: MagicMock,
-        supplied_title: MagicMock,
     ) -> None:
-        written.return_value = sentinel.written
+        block.return_value = Mock(
+            spec=['lines'],
+            lines=['the subtask line', 'a description line'],
+        )
         stamped.return_value = False
         node.return_value = t.parent
         index.return_value = 4
-        indent.return_value = '  '
-        description_lines.return_value = sentinel.description_lines
-        supplied_title.return_value.checked = 'A checked title'
         doc = todo_document.return_value
         path.return_value = LIST_PATH
         t.sa.parent_id = 'pp02cd'
 
-        with t.subTest('the subtask goes in at its index, its fields on it'):
+        with t.subTest('the lines of the block go in from its index'):
             ret = t.sa.document
 
-            supplied_title.assert_called_once_with('A new subtask')
             todo_document.assert_called_once_with(t.task.doc.text)
             t.assertEqual(
                 doc.method_calls,
                 [
-                    call.insert(4, '  - [ ] A checked title'),
-                    call.set_fields(4, sentinel.written),
-                    call.insert_description(4, sentinel.description_lines),
+                    call.insert(4, 'the subtask line'),
+                    call.insert(5, 'a description line'),
                 ],
             )
             t.assertIs(ret, doc)
@@ -338,14 +313,47 @@ class SubtaskAdditionTests(TestCase):
                 "'a selector' names a task in a-list.md, not another-list.md",
             )
 
-        with t.subTest('the fields are checked before the parent'):
-            node.reset_mock()
-            written.side_effect = ValueError('a field')
+        with t.subTest('the block is read before the list of the parent'):
+            block.reset_mock()
+            path.return_value = ANOTHER_PATH
+            block.side_effect = ValueError('a field')
 
+            # The parent is in another list, and its refusal waits.
             with t.assertRaisesRegex(ValueError, 'a field'):
                 _ = t.sa.document
 
-            node.assert_not_called()
+    @patch(f'{SRC}.TaskBlock', autospec=True)
+    @patch.object(SubtaskAddition, 'indent', new_callable=PropertyMock)
+    @patch.object(SubtaskAddition, 'written', new_callable=PropertyMock)
+    def test__block(
+        t,
+        written: PropertyMock,
+        indent: PropertyMock,
+        task_block: MagicMock,
+    ) -> None:
+        written.return_value = sentinel.written
+        indent.return_value = '  '
+        t.sa.description = 'A description'
+
+        with t.subTest('the subtask, at its indent'):
+            ret = t.sa._block
+
+            task_block.assert_called_once_with(
+                'A new subtask',
+                sentinel.written,
+                'A description',
+                '  ',
+            )
+            t.assertIs(ret, task_block.return_value)
+
+        with t.subTest('the fields are read before the parent'):
+            indent.reset_mock()
+            written.side_effect = ValueError('a field')
+
+            with t.assertRaisesRegex(ValueError, 'a field'):
+                _ = t.sa._block
+
+            indent.assert_not_called()
 
     @patch.object(SubtaskAddition, 'supplied', new_callable=PropertyMock)
     def test_written(t, supplied: PropertyMock) -> None:
@@ -453,53 +461,22 @@ class SubtaskAdditionTests(TestCase):
         t.assertIs(again, ret)
         new_task_id.assert_called_once_with()
 
-    @patch.object(SubtaskAddition, 'index', new_callable=PropertyMock)
     @patch.object(SubtaskAddition, 'document', new_callable=PropertyMock)
-    def test_entry(t, document: PropertyMock, index: PropertyMock) -> None:
-        document.return_value = MagicMock(spec=['lines'])
-        document.return_value.lines = [OPEN_HEADING, 'the line as written']
-        index.return_value = 1
+    @patch.object(SubtaskAddition, '_block', new_callable=PropertyMock)
+    def test_entry(t, block: PropertyMock, document: PropertyMock) -> None:
+        block.return_value = Mock(spec=['entry'], entry='the subtask line')
 
-        ret = t.sa.entry
+        with t.subTest('the subtask line of the block'):
+            ret = t.sa.entry
+            t.assertEqual(ret, 'the subtask line')
 
-        t.assertEqual(ret, 'the line as written')
+        with t.subTest('a refused document: it is not read'):
+            document.reset_mock()
+            document.side_effect = ValueError('refused')
 
-    @patch.object(
-        SubtaskAddition,
-        'description_lines',
-        new_callable=PropertyMock,
-    )
-    @patch.object(SubtaskAddition, 'index', new_callable=PropertyMock)
-    @patch.object(SubtaskAddition, 'document', new_callable=PropertyMock)
-    def test_block(
-        t,
-        document: PropertyMock,
-        index: PropertyMock,
-        description_lines: PropertyMock,
-    ) -> None:
-        document.return_value = MagicMock(spec=['lines'])
-        document.return_value.lines = BLOCK_LINES
-        index.return_value = 1
-        description_lines.return_value = ['A line.']
+            ret = t.sa.entry
 
-        ret = t.sa.block
-
-        t.assertEqual(ret, 'the line as written\n      A line.')
-
-    @patch(f'{SRC}.SuppliedDescription', autospec=True)
-    def test_description_lines(t, supplied_description: MagicMock) -> None:
-        with t.subTest('none, where no description is given'):
-            ret = t.sa.description_lines
-            supplied_description.assert_not_called()
-            t.assertEqual(ret, [])
-
-        with t.subTest('the lines of the description given, read'):
-            t.sa.description = 'A description'
-
-            ret = t.sa.description_lines
-
-            supplied_description.assert_called_once_with('A description')
-            t.assertIs(ret, supplied_description.return_value.lines)
+            t.assertEqual(ret, 'the subtask line')
 
     @patch.object(SubtaskAddition, '_added', new_callable=PropertyMock)
     @patch.object(SubtaskAddition, 'stamp', new_callable=PropertyMock)
@@ -528,32 +505,32 @@ class SubtaskAdditionTests(TestCase):
 
             t.assertEqual(ret, [sentinel.stamp, sentinel.added])
 
-    @patch(f'{SRC}.AddedLine', autospec=True)
-    @patch.object(SubtaskAddition, 'written', new_callable=PropertyMock)
-    @patch.object(SubtaskAddition, 'block', new_callable=PropertyMock)
+    @patch(f'{SRC}.TaskEvent', autospec=True)
+    @patch.object(SubtaskAddition, '_block', new_callable=PropertyMock)
     @patch.object(SubtaskAddition, 'path', LIST_PATH)
-    def test__added(
-        t,
-        block: PropertyMock,
-        written: PropertyMock,
-        added_line: MagicMock,
-    ) -> None:
-        block.return_value = 'the block as written'
-        written.return_value = sentinel.written
+    def test__added(t, block: PropertyMock, task_event: MagicMock) -> None:
+        block.return_value = Mock(
+            spec=['node', 'delta'],
+            node=sentinel.node,
+            delta=sentinel.delta,
+        )
+        t.sa.task_id = 'cc03ef'
         t.sa.parent_id = '9o71lx'
         t.sa.attrs = sentinel.attrs
 
         ret = t.sa._added
 
         # It names the list and the parent, and carries the attributes.
-        added_line.assert_called_once_with(
-            'the block as written',
-            sentinel.written,
+        task_event.assert_called_once_with(
+            'TaskAdded',
+            'cc03ef',
+            sentinel.node,
             'a-list',
-            sentinel.attrs,
-            '9o71lx',
+            delta=sentinel.delta,
+            attrs=sentinel.attrs,
+            details={'parent': '9o71lx'},
         )
-        t.assertIs(ret, added_line.return_value.event)
+        t.assertIs(ret, task_event.return_value.event)
 
     @patch(f'{SRC}.IdAssignment', autospec=True)
     @patch.object(SubtaskAddition, 'node', new_callable=PropertyMock)
@@ -568,59 +545,3 @@ class SubtaskAdditionTests(TestCase):
             node.return_value, 'pp02cd', 'a-list'
         )
         t.assertIs(ret, id_assignment.return_value.event)
-
-
-class AddedLineTests(TestCase):
-    """Unit tests for battodo.mutate.addition.AddedLine."""
-
-    def setUp(t) -> None:
-        t.al = AddedLine(
-            'the line as written',
-            {'P': '3', 'ID': 'zz01ab'},
-            'a-list',
-            # Default: attrs=None,
-            # Default: parent_id=None,
-        )
-
-    @patch(f'{SRC}.TaskEvent', autospec=True)
-    @patch.object(AddedLine, 'node', new_callable=PropertyMock)
-    def test_event(t, node: PropertyMock, task_event: MagicMock) -> None:
-        node.return_value = sentinel.node
-        t.al.attrs = {'cost': '45.00'}
-        t.al._parent_id = '9o71lx'
-
-        ret = t.al.event
-
-        # Each field against nothing, on the stream of the id written.
-        task_event.assert_called_once_with(
-            'TaskAdded',
-            'zz01ab',
-            sentinel.node,
-            'a-list',
-            delta={'P': [None, '3'], 'ID': [None, 'zz01ab']},
-            attrs={'cost': '45.00'},
-            details={'parent': '9o71lx'},
-        )
-        t.assertIs(ret, task_event.return_value.event)
-
-    def test__parent(t) -> None:
-        with t.subTest('default parameters: no parent'):
-            ret = t.al._parent
-            t.assertIsNone(ret)
-
-        with t.subTest('the parent of a subtask, by its id'):
-            t.al._parent_id = '9o71lx'
-            ret = t.al._parent
-            t.assertEqual(ret, {'parent': '9o71lx'})
-
-    @patch(f'{SRC}.TodoDocument', autospec=True)
-    def test_node(t, todo_document: MagicMock) -> None:
-        todo_document.return_value.tasks = [sentinel.node]
-
-        ret = t.al.node
-
-        # The line alone in an open section, as the parser reads it.
-        todo_document.assert_called_once_with(
-            f'{OPEN_HEADING}\nthe line as written'
-        )
-        t.assertIs(ret, sentinel.node)
