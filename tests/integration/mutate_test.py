@@ -1409,6 +1409,21 @@ class UpdateTests(TestCase):
         ]
         t.assertEqual(ret, in_order)
 
+    def test_nothing_named(t) -> None:
+        """An update that names nothing is refused before its selector."""
+        unnamed = Update(a_task(t.source, 'no such task', TODAY), {})
+
+        # A read of the selector raises SelectionError, which the comparison
+        # below then reports.
+        with t.assertRaises((ValueError, SelectionError)) as caught:
+            _ = unnamed.lists
+
+        message = (
+            'nothing to update: name a field, a title, a description or a list'
+        )
+        refusal = (type(caught.exception), str(caught.exception))
+        t.assertEqual(refusal, (ValueError, message))
+
     def test_events(t) -> None:
         with t.subTest('one TaskUpdated: what changed, and from what'):
             ret = t.up.events
@@ -2082,6 +2097,19 @@ class ReopenTests(TestCase):
             ('task/la01ab', [('ID', [None, 'la01ab']), done], None),
         ]
         t.assertEqual(records, in_order)
+
+    def test_unreadable_journal(t) -> None:
+        """A value that does not read is refused before the journal."""
+        Journal(t.source).path.write_text('not a record\n', encoding='utf-8')
+        refused = reopen_of(t.source, 'ft01ab', {'DUE': 'x'})
+
+        # The journal raises a ValueError too, with a message of its own.
+        with t.assertRaises(ValueError) as caught:
+            _ = refused.lists
+
+        t.assertEqual(
+            str(caught.exception), "DUE must be an ISO date, not 'x'"
+        )
 
     def test_recorded_changes(t) -> None:
         """The event of a reopen records each change, then the opening."""
