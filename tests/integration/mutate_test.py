@@ -2633,12 +2633,15 @@ class WrittenIdTests(TestCase):
 
         with t.subTest('an add below it records the empty id as null'):
             t.id_choice.reset_mock()
-            t.id_choice.side_effect = 'pa01abnw01ab'
-            added = subtask(t.source, selector)
+            # A write draws the id of the new task before the parent's.
+            t.id_choice.side_effect = 'nw01abpa01ab'
+            source = source_dir(t)
+            write_list(source, 'a-list', *EMPTY_ID_TASKS)
 
-            stamp, _ = added.events
+            subtask(source, selector).write()
 
-            t.assertEqual(stamp.payload['delta'], {'ID': [None, 'pa01ab']})
+            stamp, _ = Journal(source).events
+            t.assertEqual(stamp['payload']['delta'], {'ID': [None, 'pa01ab']})
 
         with t.subTest('a reopen with subtasks records the empty id as null'):
             t.id_choice.reset_mock()
