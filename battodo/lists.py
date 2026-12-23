@@ -4,7 +4,10 @@ A file is a todo list if it holds an `## Open` heading (ADR 0004).
 Every reader of a source directory finds its lists here.
 """
 
+from functools import cached_property
 from pathlib import Path
+
+from batconf import Configuration
 
 from .parser import TodoDocument
 
@@ -33,6 +36,76 @@ def discover_lists(directory: Path) -> list[Path]:
         if document.open_headings:
             found.append(path)
     return sorted(found)
+
+
+class TodoSource:
+    """The todo lists of one source directory, read once.
+
+    One object answers from one snapshot. After a write, build a new one.
+    """
+
+    def __init__(self, directory: Path) -> None:
+        self._directory = directory
+
+    @classmethod
+    def from_config(cls, conf: Configuration) -> 'TodoSource':
+        """Build the source that a resolved configuration names."""
+        raise NotImplementedError
+
+    @property
+    def path(self) -> Path:
+        """The source directory, `~` expanded."""
+        raise NotImplementedError
+
+    @cached_property
+    def lists(self) -> list['TodoList']:
+        """Every todo list, by file path.
+
+        A file is a list if it holds a `## Open` heading outside fenced
+        code. Parked lists are included: a write must still reach them.
+        """
+        raise NotImplementedError
+
+    @property
+    def _files(self) -> list['TodoList']:
+        """Every markdown file of the source, read."""
+        raise NotImplementedError
+
+    @property
+    def _paths(self) -> list[Path]:
+        """Every markdown file of the source; none if it is missing."""
+        raise NotImplementedError
+
+
+class TodoList:
+    """One markdown file of a source, as it was read."""
+
+    def __init__(self, path: Path, text: str) -> None:
+        self.path = path
+        self._text = text
+
+    @property
+    def name(self) -> str:
+        """The name of the list: its file's name without the extension."""
+        raise NotImplementedError
+
+    @cached_property
+    def document(self) -> TodoDocument:
+        """The file, parsed.
+
+        Part of the snapshot: a writer edits a document of its own.
+        """
+        raise NotImplementedError
+
+    @property
+    def parked(self) -> bool:
+        """Whether the list opts out of views."""
+        raise NotImplementedError
+
+    @property
+    def order(self) -> tuple[int, str]:
+        """Where the list sorts among the others in a view."""
+        raise NotImplementedError
 
 
 def category_order(name: str) -> tuple[int, str]:

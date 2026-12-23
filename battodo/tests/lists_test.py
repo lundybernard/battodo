@@ -1,10 +1,20 @@
 from pathlib import Path
 from unittest import TestCase
-from unittest.mock import MagicMock, Mock, call, create_autospec, patch
+from unittest.mock import (
+    MagicMock,
+    Mock,
+    PropertyMock,
+    call,
+    create_autospec,
+    patch,
+    sentinel,
+)
 
 from ..lists import (
     COUNT_ERROR,
     TodoDocument,
+    TodoList,
+    TodoSource,
     category_order,
     discover_lists,
     full_view,
@@ -98,6 +108,126 @@ class DiscoverListsTests(TestCase):
 
         with t.subTest('and is not searched at all'):
             t.dir.glob.assert_not_called()
+
+
+class TodoSourceTests(TestCase):
+    """Unit tests for battodo.lists.TodoSource."""
+
+    def setUp(t) -> None:
+        t.path = MagicMock(spec=Path)
+        t.directory = Mock(spec=Path)
+        t.directory.expanduser.return_value = t.path
+        t.ts = TodoSource(t.directory)
+
+    def test_from_config(t) -> None:
+        conf = Mock(spec=['view'])
+        conf.view = Mock(spec=['source_dir'], source_dir='~/a-source-dir')
+
+        ret = TodoSource.from_config(conf)
+
+        # Unexpanded, so an unknown home directory is no refusal here.
+        t.assertEqual(ret._directory, Path('~/a-source-dir'))
+
+    def test_path(t) -> None:
+        ret = t.ts.path
+        t.assertIs(ret, t.path)
+
+    @patch.object(TodoSource, '_files', new_callable=PropertyMock)
+    def test_lists(t, files: PropertyMock) -> None:
+        listed, prose, another = (
+            Mock(spec=['document'], document=document(open_headings))
+            for open_headings in ([2], [], [0])
+        )
+        files.return_value = [listed, prose, another]
+
+        with t.subTest('each file with an open heading, in file order'):
+            ret = t.ts.lists
+            t.assertEqual(ret, [listed, another])
+
+        with t.subTest('a second read answers from the same snapshot'):
+            again = t.ts.lists
+            t.assertIs(again, ret)
+            files.assert_called_once_with()
+
+    @patch(f'{SRC}.TodoList', autospec=True)
+    @patch.object(TodoSource, '_paths', new_callable=PropertyMock)
+    def test__files(t, paths: PropertyMock, todo_list: MagicMock) -> None:
+        paths.return_value = [
+            md('a-list.md', 'a-list text'),
+            md('another-list.md', 'another-list text'),
+        ]
+        todo_list.side_effect = [sentinel.a_list, sentinel.another_list]
+
+        ret = t.ts._files
+
+        t.assertEqual(ret, [sentinel.a_list, sentinel.another_list])
+        t.assertEqual(
+            todo_list.mock_calls,
+            [
+                call(paths.return_value[0], 'a-list text'),
+                call(paths.return_value[1], 'another-list text'),
+            ],
+        )
+
+    def test__paths(t) -> None:
+        dashed, plain = Path('/a-source/a-b.md'), Path('/a-source/a.md')
+        t.path.glob.return_value = [plain, dashed]
+
+        with t.subTest('each markdown file, sorted by its path'):
+            t.path.is_dir.return_value = True
+
+            ret = t.ts._paths
+
+            # By path, `a-b.md` leads. By name, `a` would.
+            t.assertEqual(ret, [dashed, plain])
+            t.path.glob.assert_called_once_with('*.md')
+
+        with t.subTest('none, where the directory is missing'):
+            t.path.reset_mock()
+            t.path.is_dir.return_value = False
+
+            ret = t.ts._paths
+
+            t.assertEqual(ret, [])
+
+
+class TodoListTests(TestCase):
+    """Unit tests for battodo.lists.TodoList."""
+
+    def setUp(t) -> None:
+        t.tl = TodoList(Path('/a-source/a-list.md'), 'a-list text')
+
+    def test_name(t) -> None:
+        ret = t.tl.name
+        t.assertEqual(ret, 'a-list')
+
+    @patch(f'{SRC}.TodoDocument', autospec=True)
+    def test_document(t, todo_document: MagicMock) -> None:
+        # Two reads: the file is parsed once.
+        ret = t.tl.document
+        t.assertIs(ret, todo_document.return_value)
+
+        again = t.tl.document
+        t.assertIs(again, ret)
+        todo_document.assert_called_once_with('a-list text')
+
+    def test_parked(t) -> None:
+        with t.subTest('a list that holds the marker'):
+            t.tl._text = '# A list\n\n<!-- battodo:parked -->\n'
+            ret = t.tl.parked
+            t.assertIs(ret, True)
+
+        with t.subTest('a list without it'):
+            t.tl._text = '# A list\n'
+            ret = t.tl.parked
+            t.assertIs(ret, False)
+
+    @patch(f'{SRC}.category_order', autospec=True)
+    @patch.object(TodoList, 'name', new_callable=PropertyMock)
+    def test_order(t, name: PropertyMock, category_order: MagicMock) -> None:
+        ret = t.tl.order
+        category_order.assert_called_once_with(name.return_value)
+        t.assertIs(ret, category_order.return_value)
 
 
 class CategoryOrderTests(TestCase):
