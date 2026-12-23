@@ -233,6 +233,11 @@ class Update:
             self._list_name,
         )
 
+    @property
+    def _ancestry(self) -> Ancestry:
+        """The task and every task above it."""
+        return Ancestry(self._task.ancestry)
+
     @cached_property
     def _task_id(self) -> TaskId:
         """The task's id, or a new one.
@@ -290,8 +295,3 @@ class Update:
         if not self._moved:
             return {}
         return {'list': [self._task.path.stem, self.path.stem]}
-
-    @property
-    def _ancestry(self) -> Ancestry:
-        """The task and every task above it."""
-        return Ancestry(self._task.ancestry)

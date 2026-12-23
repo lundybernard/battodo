@@ -454,6 +454,16 @@ class UpdateTests(TestCase):
         )
         t.assertIs(ret, supplied_edit.return_value)
 
+    @patch(f'{SRC}.Ancestry', autospec=True)
+    def test__ancestry(t, ancestry: MagicMock) -> None:
+        child = child_node()
+        t.task.ancestry = [t.parent, child]
+
+        ret = t.up._ancestry
+
+        ancestry.assert_called_once_with([t.parent, child])
+        t.assertIs(ret, ancestry.return_value)
+
     @patch(f'{SRC}.TaskId', autospec=True)
     @patch.object(Update, 'node', new_callable=PropertyMock)
     def test__task_id(t, node: PropertyMock, task_id: MagicMock) -> None:
@@ -544,13 +554,3 @@ class UpdateTests(TestCase):
             ret = t.up._list_delta
 
             t.assertEqual(ret, {'list': ['a-list', 'another-list']})
-
-    @patch(f'{SRC}.Ancestry', autospec=True)
-    def test__ancestry(t, ancestry: MagicMock) -> None:
-        child = child_node()
-        t.task.ancestry = [t.parent, child]
-
-        ret = t.up._ancestry
-
-        ancestry.assert_called_once_with([t.parent, child])
-        t.assertIs(ret, ancestry.return_value)
