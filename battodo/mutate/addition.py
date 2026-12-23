@@ -12,6 +12,7 @@ from ..task import Task
 from .changeset import Changeset, Event
 from .id_assignment import IdAssignment
 from .named_list import NamedList
+from .task_event import TaskEvent
 
 # SCHEMA.md indents every level by two spaces.
 SUBTASK_INDENT = 2
@@ -167,9 +168,14 @@ class Addition:
     @property
     def events(self) -> list['Event']:
         """One `TaskAdded`, on the stream of the new task."""
-        added = AddedLine(self.block, self.written, self.path.stem, self.attrs)
-        payload = added.payload
-        return [Event(ADDED_EVENT, f'task/{self.task_id}', payload)]
+        return [
+            AddedLine(
+                self.block,
+                self.written,
+                self.path.stem,
+                self.attrs,
+            ).event
+        ]
 
 
 class SubtaskAddition:
@@ -362,28 +368,37 @@ class SubtaskAddition:
 
     @property
     def events(self) -> list['Event']:
-        """The parent's stamp if it has one, then one `TaskAdded`.
-
-        The `TaskAdded` lands on the stream of the subtask, names the
-        parent by id and carries the attributes.
-        """
-        added = AddedLine(self.block, self.written, self.path.stem, self.attrs)
-        payload = {**added.payload, 'parent': self.parent_id}
-        event = Event(ADDED_EVENT, f'task/{self.task_id}', payload)
-        return [self.stamp, event] if self.stamped else [event]
+        """The parent's stamp if it has one, then one `TaskAdded`."""
+        return [self.stamp, self._added] if self.stamped else [self._added]
 
     @property
     def stamp(self) -> 'Event':
         """The `TaskUpdated` that records the parent's new id."""
         return IdAssignment(self.node, self.parent_id, self.path.stem).event
 
+    @property
+    def _added(self) -> 'Event':
+        """The `TaskAdded`, on the stream of the subtask.
+
+        It names the parent by id and carries the attributes.
+        """
+        return AddedLine(
+            self.block,
+            self.written,
+            self.path.stem,
+            self.attrs,
+            self.parent_id,
+        ).event
+
 
 class AddedLine:
     """A task an add writes, as its `TaskAdded` records it.
 
-    `block` is the task line and its description lines, and `list_name`
-    the stem of the list that receives it. `attrs` holds the attributes
-    of the add, or None.
+    `block` is the task line and its description lines, `written` the
+    fields on the line, its id included, and `list_name` the stem of the
+    list that receives it. `attrs` holds the attributes of the add, or
+    None. `parent_id` names the parent of a subtask, and is None for a
+    top-level task.
     """
 
     def __init__(
@@ -392,28 +407,44 @@ class AddedLine:
         written: dict[str, str],
         list_name: str,
         attrs: dict[str, str] | None = None,
+        parent_id: str | None = None,
     ) -> None:
         self.block = block
         self.written = written
         self.list_name = list_name
         self.attrs = attrs
+        self._parent_id = parent_id
 
     @property
-    def payload(self) -> dict[str, Any]:
-        """Each field written against nothing, the task, the attributes."""
-        delta = {name: [None, value] for name, value in self.written.items()}
-        payload = {
-            'delta': delta,
+    def event(self) -> Event:
+        """The `TaskAdded` on the stream of the new task."""
+        return TaskEvent(
+            ADDED_EVENT,
+            self.written['ID'],
             # Post-state, unlike every other event here: an add has no
-            # prior state for a snapshot to describe. Taken from the block
-            # as written, so it records the file, not the intent.
-            'snapshot': self.node.listed_snapshot(self.list_name),
-        }
-        if self.attrs:
-            payload['attrs'] = self.attrs
-        return payload
+            # prior state for a snapshot to describe.
+            self.node,
+            self.list_name,
+            delta=self._delta,
+            attrs=self.attrs,
+            details=self._parent,
+        ).event
 
     @property
     def node(self) -> TaskNode:
-        """The block alone in an open section, as the parser reads it."""
+        """The block alone in an open section, as the parser reads it.
+
+        The block as written, so the event records the file, not the
+        intent.
+        """
         return TodoDocument(f'{OPEN_HEADING}\n{self.block}').tasks[0]
+
+    @property
+    def _delta(self) -> dict[str, list[Any]]:
+        """Each field written, against nothing."""
+        return {name: [None, value] for name, value in self.written.items()}
+
+    @property
+    def _parent(self) -> dict[str, str] | None:
+        """The id of the parent under its key, or None without a parent."""
+        return None if self._parent_id is None else {'parent': self._parent_id}
