@@ -2446,7 +2446,10 @@ class AnnotationTests(TestCase):
             unidentified.write()
 
             written = (t.source / 'a-list.md').read_text(encoding='utf-8')
-            t.assertEqual(written, unidentified.text)
+            t.assertEqual(
+                {t.source / 'a-list.md': written},
+                unidentified.lists,
+            )
             t.assertEqual(
                 journaled(t.source),
                 as_journaled(unidentified.events),
@@ -2465,34 +2468,30 @@ class AnnotationTests(TestCase):
             t.assertEqual(journaled(source), as_journaled(noted.events))
 
     def test_lists(t) -> None:
-        ret = t.an.lists
-        t.assertEqual(ret, {t.source / 'a-list.md': t.an.text})
-
-    def test_text(t) -> None:
         with t.subTest('a task with an id: the list as read'):
-            ret = t.an.text
-            t.assertEqual(ret, A_LIST)
+            ret = t.an.lists
+            t.assertEqual(ret, {t.source / 'a-list.md': A_LIST})
 
         with t.subTest('a task with no id is given one'):
             unidentified = annotation_of(t.source, 'A task with no id')
 
-            ret = unidentified.text
+            (text,) = unidentified.lists.values()
 
             stamp, _ = unidentified.events
             _, task_id = stamp.payload['delta']['ID']
             line = f'{NO_ID_TASK} [ID:{task_id}]'
-            t.assertEqual(ret, A_LIST.replace(NO_ID_TASK, line))
+            t.assertEqual(text, A_LIST.replace(NO_ID_TASK, line))
 
         with t.subTest('a subtask with no field is given one too'):
             fieldless = annotation_of(t.source, 'A fieldless subtask')
 
-            ret = fieldless.text
+            (text,) = fieldless.lists.values()
 
             stamp, _ = fieldless.events
             _, task_id = stamp.payload['delta']['ID']
             line = '  - [ ] A fieldless subtask'
             t.assertEqual(
-                ret,
+                text,
                 A_LIST.replace(line, f'{line} [ID:{task_id}]'),
             )
 
@@ -2510,7 +2509,7 @@ class AnnotationTests(TestCase):
         }
         for name, (refusal, error, message) in refused.items():
             with t.subTest(name), t.assertRaisesRegex(error, message):
-                _ = refusal.text
+                _ = refusal.lists
 
     def test_entry(t) -> None:
         ret = t.an.entry

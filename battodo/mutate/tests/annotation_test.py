@@ -22,7 +22,7 @@ class AnnotationTests(TestCase):
         changeset.from_mutation.return_value.write.assert_called_once_with()
 
     @patch.object(Annotation, 'path', new_callable=PropertyMock)
-    @patch.object(Annotation, 'text', new_callable=PropertyMock)
+    @patch.object(Annotation, '_text', new_callable=PropertyMock)
     def test_lists(t, text: PropertyMock, path: PropertyMock) -> None:
         text.return_value = sentinel.text
         path.return_value = LIST_PATH
@@ -48,16 +48,16 @@ class AnnotationTests(TestCase):
         ret = t.an.path
         t.assertIs(ret, t.task.path)
 
-    @patch.object(Annotation, 'document', new_callable=PropertyMock)
-    def test_text(t, document: PropertyMock) -> None:
+    @patch.object(Annotation, '_document', new_callable=PropertyMock)
+    def test__text(t, document: PropertyMock) -> None:
         document.return_value = MagicMock(spec=['text'])
-        ret = t.an.text
+        ret = t.an._text
         t.assertIs(ret, document.return_value.text)
 
     @patch(f'{SRC}.TodoDocument', autospec=True)
     @patch.object(Annotation, '_task_id', new_callable=PropertyMock)
-    @patch.object(Annotation, 'refuse_empty', autospec=True)
-    def test_document(
+    @patch.object(Annotation, '_refuse_empty', autospec=True)
+    def test__document(
         t,
         refuse_empty: MagicMock,
         task_id: PropertyMock,
@@ -67,7 +67,7 @@ class AnnotationTests(TestCase):
         doc = todo_document.return_value
 
         with t.subTest('a task with an id: the list as read'):
-            ret = t.an.document
+            ret = t.an._document
 
             refuse_empty.assert_called_once_with(t.an)
             todo_document.assert_called_once_with(t.task.doc.text)
@@ -82,7 +82,7 @@ class AnnotationTests(TestCase):
                 value='pp02cd',
             )
 
-            _ = t.an.document
+            _ = t.an._document
 
             t.assertEqual(
                 doc.method_calls, [call.set_field(1, 'ID', 'pp02cd')]
@@ -94,33 +94,33 @@ class AnnotationTests(TestCase):
             refuse_empty.side_effect = ValueError('nothing to note')
 
             with t.assertRaisesRegex(ValueError, 'nothing to note'):
-                _ = t.an.document
+                _ = t.an._document
 
             task_id.assert_not_called()
             todo_document.assert_not_called()
 
-    def test_refuse_empty(t) -> None:
+    def test__refuse_empty(t) -> None:
         with t.subTest('a note that carries an attribute'):
             # Nothing to refuse: the call returns.
-            t.an.refuse_empty()
+            t.an._refuse_empty()
 
         with t.subTest('a note that carries nothing'):
-            t.an.attrs = {}
+            t.an._attrs = {}
 
             with t.assertRaises(ValueError) as caught:
-                t.an.refuse_empty()
+                t.an._refuse_empty()
 
             t.assertEqual(
                 str(caught.exception),
                 'nothing to note: give a note or an attribute',
             )
 
-    def test_node(t) -> None:
-        ret = t.an.node
+    def test__node(t) -> None:
+        ret = t.an._node
         t.assertIs(ret, t.parent)
 
     @patch(f'{SRC}.TaskId', autospec=True)
-    @patch.object(Annotation, 'node', new_callable=PropertyMock)
+    @patch.object(Annotation, '_node', new_callable=PropertyMock)
     def test__task_id(t, node: PropertyMock, task_id: MagicMock) -> None:
         node.return_value = sentinel.node
 
@@ -132,7 +132,7 @@ class AnnotationTests(TestCase):
         t.assertIs(ret, task_id.return_value)
         t.assertIs(again, ret)
 
-    @patch.object(Annotation, 'document', new_callable=PropertyMock)
+    @patch.object(Annotation, '_document', new_callable=PropertyMock)
     def test_entry(t, document: PropertyMock) -> None:
         document.return_value = MagicMock(spec=['lines'])
         document.return_value.lines = [OPEN_HEADING, 'the line as written']
@@ -170,7 +170,7 @@ class AnnotationTests(TestCase):
         t.assertIs(ret, t.an._task_id.assignment.return_value)
 
     @patch(f'{SRC}.TaskEvent', autospec=True)
-    @patch.object(Annotation, 'ancestry', new_callable=PropertyMock)
+    @patch.object(Annotation, '_ancestry', new_callable=PropertyMock)
     def test__note(t, ancestry: PropertyMock, task_event: MagicMock) -> None:
         ancestry.return_value = MagicMock(spec=['nested_path'])
         ancestry.return_value.nested_path = 'a path'
@@ -190,7 +190,7 @@ class AnnotationTests(TestCase):
         t.assertIs(ret, task_event.return_value.event)
 
     @patch(f'{SRC}.Ancestry', autospec=True)
-    def test_ancestry(t, ancestry: MagicMock) -> None:
-        ret = t.an.ancestry
+    def test__ancestry(t, ancestry: MagicMock) -> None:
+        ret = t.an._ancestry
         ancestry.assert_called_once_with(t.task.ancestry)
         t.assertIs(ret, ancestry.return_value)
