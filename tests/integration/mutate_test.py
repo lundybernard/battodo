@@ -1473,6 +1473,44 @@ class UpdateTests(TestCase):
                 ret = update.delta
                 t.assertEqual(ret, expected)
 
+    def test_recorded_changes(t) -> None:
+        """The event of an update records each change, in a fixed order."""
+        with t.subTest('the fields as named, the id, the texts, the list'):
+            # A second id follows, so a new draw fails on the assertion.
+            t.id_choice.side_effect = 'nw01abnw02ab'
+            changed = Update(
+                a_task(t.source, 'A task with no id', TODAY),
+                {'DUE': '2026-09-01', 'P': '5'},
+                title='A renamed task',
+                description='A new note.',
+                list_name='another-list',
+            )
+
+            (event,) = changed.events
+
+            delta = list(event.payload['delta'].items())
+            in_order = [
+                ('DUE', [None, '2026-09-01']),
+                ('P', ['2', '5']),
+                ('ID', [None, 'nw01ab']),
+                ('title', ['A task with no id', 'A renamed task']),
+                ('description', [None, 'A new note.']),
+                ('list', ['a-list', 'another-list']),
+            ]
+            t.assertEqual(delta, in_order)
+
+        with t.subTest('the list of the task itself is no change'):
+            kept = Update(
+                a_task(t.source, '9o71lx', TODAY),
+                {'P': '5'},
+                list_name='a-list',
+            )
+
+            (event,) = kept.events
+
+            delta = list(event.payload['delta'].items())
+            t.assertEqual(delta, [('P', ['4', '5'])])
+
 
 class ReopenTests(TestCase):
     """Contract tests for battodo.mutate.Reopen."""
