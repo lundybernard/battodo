@@ -408,7 +408,6 @@ def update_item(
     else:
         update = Reopen(
             task,
-            now.tzinfo,
             edit,
             attrs=checked,
             with_subtasks=with_subtasks,

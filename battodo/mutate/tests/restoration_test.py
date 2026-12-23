@@ -14,8 +14,9 @@ class RestorationTests(TestCase):
     def setUp(t) -> None:
         # The task has no attribute yet, so a read in the constructor raises.
         t.task = Mock(spec=[])
-        t.rs = Restoration(t.task, sentinel.zone, None)
+        t.rs = Restoration(t.task, None)
         t.task.selector = 'a selector'
+        t.task.zone = sentinel.zone
         t.task.source = Mock(spec=['lists', 'journal', 'named'])
 
     @patch.object(Restoration, '_document', new_callable=PropertyMock)

@@ -8,11 +8,11 @@ from ..journal import UPDATED_EVENT
 from ..lists import TodoList
 from ..parser import Ancestry, TaskNode, TodoDocument
 from ..supplied import SuppliedEdit
-from ..task import Task
 from .changeset import Changeset, Event
 from .task_edit import TaskEdit
 from .task_event import TaskEvent
 from .task_id import TaskId
+from .task_reference import TaskReference
 
 
 class Update:
@@ -27,7 +27,7 @@ class Update:
 
     def __init__(
         self,
-        task: Task,
+        task: TaskReference,
         supplied: SuppliedEdit,
         attrs: dict[str, str] | None = None,
         with_subtasks: bool = False,

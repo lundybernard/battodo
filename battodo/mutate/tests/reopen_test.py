@@ -25,7 +25,7 @@ class ReopenTests(TestCase):
         # The task has no attribute yet, so a read in the constructor raises.
         t.task = Mock(spec=[])
         t.supplied = Mock(spec=['list_name', 'refuse_nested'], list_name=None)
-        t.ro = Reopen(t.task, sentinel.zone, t.supplied)
+        t.ro = Reopen(t.task, t.supplied)
         t.task.source = a_source()
 
     @patch(f'{SRC}.Changeset', autospec=True)
@@ -72,7 +72,7 @@ class ReopenTests(TestCase):
         ret = t.ro._restoration
         again = t.ro._restoration
 
-        restoration.assert_called_once_with(t.task, sentinel.zone, '')
+        restoration.assert_called_once_with(t.task, '')
         t.assertIs(ret, restoration.return_value)
         t.assertIs(again, ret)
 

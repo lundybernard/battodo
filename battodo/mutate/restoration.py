@@ -1,6 +1,5 @@
 """The list that a closed task comes back to, before the task opens."""
 
-from datetime import tzinfo
 from functools import cached_property
 from pathlib import Path
 from typing import Any
@@ -9,8 +8,8 @@ from ..history import StreamSelection, TaskStream
 from ..lists import TodoList
 from ..parser import ANCESTRY_SEPARATOR, TaskNode, TodoDocument
 from ..selector import SelectionError
-from ..task import Task
 from .recorded_task import RecordedTask
+from .task_reference import TaskReference
 
 
 class Restoration:
@@ -22,11 +21,8 @@ class Restoration:
     lists and the journal are the ones that the source of `task` holds.
     """
 
-    def __init__(
-        self, task: Task, zone: tzinfo | None, list_name: str | None
-    ) -> None:
+    def __init__(self, task: TaskReference, list_name: str | None) -> None:
         self._task = task
-        self._zone = zone
         self._list_name = list_name
 
     @property
@@ -215,7 +211,7 @@ class Restoration:
     def _streams(self) -> list[TaskStream]:
         """Every stream of the journal of the source."""
         return [
-            TaskStream(stream_id, events, self._zone)
+            TaskStream(stream_id, events, self._task.zone)
             for stream_id, events in self._task.source.journal.streams.items()
         ]
 
