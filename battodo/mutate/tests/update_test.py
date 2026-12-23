@@ -60,6 +60,17 @@ class UpdateTests(TestCase):
             ]
             t.assertEqual([*ret.items()], in_order)
 
+        with t.subTest('a refused text: the move is not read'):
+            text.reset_mock()
+            moved.reset_mock()
+            text.side_effect = ValueError('a refused text')
+
+            with t.assertRaises(ValueError) as caught:
+                _ = t.up.lists
+
+            t.assertEqual(str(caught.exception), 'a refused text')
+            moved.assert_not_called()
+
     def test_source(t) -> None:
         ret = t.up.source
         t.assertIs(ret, SOURCE)
