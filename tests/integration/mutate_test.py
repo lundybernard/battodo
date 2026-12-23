@@ -1834,6 +1834,41 @@ class ReopenTests(TestCase):
             '- [ ] A finished task [P:5] [ADDED:2026-07-01] [ID:ft01ab]',
         )
 
+    def test_recorded_changes(t) -> None:
+        """The event of a reopen records each change, then the opening."""
+        with t.subTest('the fields, the texts, the list, the opening'):
+            changed = reopen_of(
+                t.source,
+                'sc01ab',
+                {'DUE': '2026-09-01', 'P': '5'},
+                title='A renamed task',
+                description='A new note.',
+                list_name='another-list',
+            )
+
+            (event,) = changed.events
+
+            delta = list(event.payload['delta'].items())
+            in_order = [
+                ('DUE', [None, '2026-09-01']),
+                ('P', ['1', '5']),
+                ('title', ['A scratched task', 'A renamed task']),
+                ('description', [None, 'A new note.']),
+                ('list', ['a-list', 'another-list']),
+                ('done', [True, False]),
+            ]
+            t.assertEqual(delta, in_order)
+            # The snapshot names the list that the task leaves.
+            t.assertEqual(event.payload['snapshot']['list'], 'a-list')
+
+        with t.subTest('the list of the task itself is no change'):
+            kept = reopen_of(t.source, 'sc01ab', list_name='a-list')
+
+            (event,) = kept.events
+
+            delta = list(event.payload['delta'].items())
+            t.assertEqual(delta, [('done', [True, False])])
+
     def test_events(t) -> None:
         restored = {
             **FINISHED_SNAPSHOT,
@@ -3677,6 +3712,24 @@ def a_step_close(step_id: str) -> tuple[str, str, Any]:
         'ancestry': 'A chore > A closed step',
     }
     return 'TaskCompleted', f'task/{step_id}', payload
+
+
+def a_task_close(
+    task_id: str, title: str, fields: dict[str, str]
+) -> tuple[str, str, Any]:
+    """The close of a top-level task of `a-list`, on the stream `task_id`."""
+    snapshot = {
+        'title': title,
+        'done': False,
+        'fields': fields,
+        'list': 'a-list',
+    }
+    payload = {
+        'delta': {'done': [False, True]},
+        'snapshot': snapshot,
+        'ancestry': title,
+    }
+    return 'TaskCompleted', f'task/{task_id}', payload
 
 
 def reopen_of(
