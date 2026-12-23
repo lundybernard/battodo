@@ -4,6 +4,7 @@ from unittest.mock import Mock, create_autospec
 
 from ..selector import (
     SelectionError,
+    Selector,
     TaskNode,
     TaskRecord,
     TaskSelection,
@@ -152,3 +153,80 @@ class TaskSelectionTests(TestCase):
                 message,
                 "'b' matches 2 open tasks: 'Branch task', 'Subtask below it'",
             )
+
+
+class SelectorTests(TestCase):
+    """Unit tests for battodo.selector.Selector."""
+
+    def setUp(t) -> None:
+        t.selector = Selector('Ab12')
+
+    def test_matches(t) -> None:
+        carrier = a_candidate('Ab12', 'The carrier of the id')
+        other_case = a_candidate('aB12', 'The carrier in another case')
+        quoting = a_candidate(None, 'Quotes AB12')
+        leading = a_candidate(None, 'AB12 leads this title')
+        later = a_candidate('zz99', 'Quotes ab12 later')
+        untitled = a_candidate('yy88', None)
+        untitled_carrier = a_candidate('Ab12', None)
+        cases = {
+            'an id narrows out the titles that quote it': (
+                [quoting, carrier, later],
+                [carrier],
+            ),
+            'an id names every candidate that carries it': (
+                [carrier, quoting, untitled_carrier],
+                [carrier, untitled_carrier],
+            ),
+            'an id names a candidate without a title': (
+                [quoting, untitled_carrier],
+                [untitled_carrier],
+            ),
+            'an id in another case is no id': (
+                [other_case, quoting],
+                [quoting],
+            ),
+            'each title that holds it, in the order given': (
+                [later, untitled, quoting],
+                [later, quoting],
+            ),
+            'no id and no title names nothing': ([other_case, untitled], []),
+        }
+
+        for name, (candidates, expected) in cases.items():
+            with t.subTest(name):
+                ret = t.selector.matches(candidates)
+                t.assertEqual(ret, expected)
+
+        with t.subTest('a space around the text is a part of it'):
+            selector = Selector(' Ab12 ')
+
+            ret = selector.matches([carrier, quoting, leading, later])
+
+            t.assertEqual(ret, [later])
+
+    def test__in_title(t) -> None:
+        cases = {
+            'a title that holds it, in any case': ('Quotes aB12', True),
+            'a title that does not': ('Quotes ab21', False),
+            'no title': (None, False),
+        }
+
+        for name, (title, expected) in cases.items():
+            with t.subTest(name):
+                ret = t.selector._in_title(title)
+                t.assertIs(ret, expected)
+
+        with t.subTest('lower() keeps the letter that casefold() expands'):
+            selector = Selector('SS')
+            ret = selector._in_title('Quotes ß')
+            t.assertIs(ret, False)
+
+    def test__part(t) -> None:
+        ret = t.selector._part
+        t.assertEqual(ret, 'ab12')
+
+
+def a_candidate(task_id: str | None, title: str | None) -> Mock:
+    """A stand-in for what a selector reads of one task."""
+    return Mock(spec=['task_id', 'title'], task_id=task_id, title=title)

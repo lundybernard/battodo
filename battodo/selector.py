@@ -7,12 +7,16 @@ land on exactly one open task; anything else is a `SelectionError`, and
 the fix is always a longer selector or the task's `[ID:]`.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
+from typing import Protocol, TypeVar
 
 from .lists import TodoSource
 from .parser import TaskNode, TodoDocument
+
+T = TypeVar('T', bound='Named')
 
 
 class SelectionError(Exception):
@@ -99,3 +103,37 @@ class TaskRecord:
     @property
     def task(self) -> TaskNode:
         return self.ancestry[-1]
+
+
+class Selector:
+    """The text that names a task: its id, or a part of its title."""
+
+    def __init__(self, text: str) -> None:
+        self._text = text
+
+    def matches(self, candidates: Sequence[T]) -> list[T]:
+        """The candidates that the selector names, in their order.
+
+        An id equal to the selector narrows out the titles. Every
+        candidate counts, so a caller filters the candidates first.
+        """
+        raise NotImplementedError
+
+    def _in_title(self, title: str | None) -> bool:
+        """Whether `title` holds the selector, in any case."""
+        raise NotImplementedError
+
+    @property
+    def _part(self) -> str:
+        """The selector as a part of a title, in lower case."""
+        raise NotImplementedError
+
+
+class Named(Protocol):
+    """What a selector reads of a candidate."""
+
+    @property
+    def task_id(self) -> str | None: ...
+
+    @property
+    def title(self) -> str | None: ...
