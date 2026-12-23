@@ -323,50 +323,18 @@ class CompletionTests(TestCase):
         t.assertEqual(ret, [sentinel.below, sentinel.top])
 
     def test_assignments(t) -> None:
-        below = Mock(spec=['new', 'assignment'], new=True)
+        below = Mock(spec=['assignment'])
         below.assignment.return_value = sentinel.below
-        top = Mock(spec=['new', 'assignment'], new=True)
+        top = Mock(spec=['assignment'])
         top.assignment.return_value = sentinel.top
-        lines = Mock(spec=['stamps', 'task_ids'])
-        lines.task_ids = {3: below, 1: top}
-        t.co.lines = lines
+        t.co.lines = Mock(spec=['assigned'], assigned=[below, top])
 
-        with t.subTest('each task given an id, deepest first'):
-            lines.stamps = {3: {'ID': 'cc03ef'}, 1: {'ID': 'pp02cd'}}
+        ret = t.co.assignments
 
-            ret = t.co.assignments
-
-            below.assignment.assert_called_once_with('a-list')
-            top.assignment.assert_called_once_with('a-list')
-            t.assertEqual(ret, [sentinel.below, sentinel.top])
-
-        with t.subTest('a recurrence: its own alone, as its children go'):
-            below.reset_mock()
-            top.reset_mock()
-            lines.stamps = {1: {'DUE': '2026-08-15', 'ID': 'pp02cd'}}
-
-            ret = t.co.assignments
-
-            t.assertEqual(ret, [sentinel.top])
-
-        with t.subTest('a finished block that goes: none'):
-            below.reset_mock()
-            top.reset_mock()
-            lines.stamps = {}
-
-            ret = t.co.assignments
-
-            t.assertEqual(ret, [])
-
-        with t.subTest('a task that keeps its id: the other event alone'):
-            below.reset_mock()
-            top.reset_mock()
-            top.new = False
-            lines.stamps = {3: {'ID': 'cc03ef'}, 1: {'ID': '9o71lx'}}
-
-            ret = t.co.assignments
-
-            t.assertEqual(ret, [sentinel.below])
+        # One event for each new id, deepest first, which names the list.
+        below.assignment.assert_called_once_with('a-list')
+        top.assignment.assert_called_once_with('a-list')
+        t.assertEqual(ret, [sentinel.below, sentinel.top])
 
 
 class CompletionLinesTests(TestCase):
@@ -563,7 +531,7 @@ class CompletionLinesTests(TestCase):
             t.assertTrue(ret)
 
     def test_ids(t) -> None:
-        t.cl.task_ids = {
+        t.cl._task_ids = {
             3: Mock(spec=['value'], value='cc03ef'),
             1: Mock(spec=['value'], value='pp02cd'),
         }
@@ -573,9 +541,45 @@ class CompletionLinesTests(TestCase):
         # The order of the items is the order of the draws.
         t.assertEqual([*ret.items()], [(3, 'cc03ef'), (1, 'pp02cd')])
 
+    @patch.object(CompletionLines, 'stamps', new_callable=PropertyMock)
+    def test_assigned(t, stamps: PropertyMock) -> None:
+        below = Mock(spec=['new'], new=True)
+        top = Mock(spec=['new'], new=True)
+        t.cl._task_ids = {3: below, 1: top}
+
+        with t.subTest('each task given an id, deepest first'):
+            stamps.return_value = {3: {'ID': 'cc03ef'}, 1: {'ID': 'pp02cd'}}
+            ret = t.cl.assigned
+            t.assertEqual(ret, [below, top])
+
+        with t.subTest('a recurrence: its own alone, as its children go'):
+            stamps.reset_mock()
+            stamps.return_value = {1: {'DUE': '2026-08-15', 'ID': 'pp02cd'}}
+
+            ret = t.cl.assigned
+
+            t.assertEqual(ret, [top])
+
+        with t.subTest('a finished block that goes: none'):
+            stamps.reset_mock()
+            stamps.return_value = {}
+
+            ret = t.cl.assigned
+
+            t.assertEqual(ret, [])
+
+        with t.subTest('a task that keeps its id: the other id alone'):
+            stamps.reset_mock()
+            top.new = False
+            stamps.return_value = {3: {'ID': 'cc03ef'}, 1: {'ID': '9o71lx'}}
+
+            ret = t.cl.assigned
+
+            t.assertEqual(ret, [below])
+
     @patch(f'{SRC}.TaskId', autospec=True)
     @patch.object(CompletionLines, 'ancestries', new_callable=PropertyMock)
-    def test_task_ids(
+    def test__task_ids(
         t,
         ancestries: PropertyMock,
         task_id: MagicMock,
@@ -587,8 +591,8 @@ class CompletionLinesTests(TestCase):
         task_id.side_effect = [sentinel.below, sentinel.top]
 
         # Two reads: a new id must name one task.
-        ret = t.cl.task_ids
-        again = t.cl.task_ids
+        ret = t.cl._task_ids
+        again = t.cl._task_ids
 
         t.assertEqual(task_id.call_args_list, [call(t.child), call(t.parent)])
         t.assertEqual(

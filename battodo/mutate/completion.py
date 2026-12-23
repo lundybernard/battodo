@@ -174,18 +174,11 @@ class Completion:
 
     @property
     def assignments(self) -> list['Event']:
-        """The `TaskUpdated` of each closed task given a new id.
-
-        A block that goes keeps no line to carry an id, so it records
-        none.
-        """
-        stamps = self.lines.stamps
+        """The `TaskUpdated` of each closed task given a new id."""
         return [
             task_id.assignment(self.path.stem)
-            for index, task_id in self.lines.task_ids.items()
-                if index in stamps
-                and task_id.new
-        ]  # fmt: skip
+            for task_id in self.lines.assigned
+        ]
 
 
 class CompletionLines:
@@ -217,8 +210,8 @@ class CompletionLines:
         if recurrence is None:
             dropped = self.dropped
             return {
-                index: {'ID': task_id}
-                for index, task_id in self.ids.items()
+                index: {'ID': value}
+                for index, value in self.ids.items()
                     if index not in dropped
             }  # fmt: skip
         index = recurrence.raw_index
@@ -279,11 +272,24 @@ class CompletionLines:
         id, deepest first, also where the reader looks up one line.
         """
         return {
-            index: task_id.value for index, task_id in self.task_ids.items()
+            index: task_id.value for index, task_id in self._task_ids.items()
         }
 
+    @property
+    def assigned(self) -> list[TaskId]:
+        """Each new id that a line of the list takes, deepest first.
+
+        A block that goes keeps no line to carry an id, so it takes none.
+        """
+        return [
+            task_id
+            for index, task_id in self._task_ids.items()
+                if index in self.stamps
+                and task_id.new
+        ]  # fmt: skip
+
     @cached_property
-    def task_ids(self) -> dict[int, TaskId]:
+    def _task_ids(self) -> dict[int, TaskId]:
         """The `TaskId` of each task the close finishes, by its line.
 
         Deepest first. Cached: each one holds the id that it draws.
