@@ -157,3 +157,45 @@ The words "one write object per write operation" supersede the words
 "one command object per write operation" in the first Consequence.
 "Command" also names a CLI subcommand in this project, and the Decision
 already says "write object".
+
+## Amendment — 2026-12-23
+
+A write to a task that a selector names is a verb of `Task`:
+`add_subtask`, `annotate`, `complete`, `update` or `reopen`. The verb
+builds the write object, calls its `write`, and returns the object. The
+`lib` entry point calls the verb, and reads its answer from the object
+that comes back. A write object reads its task through a protocol, so
+`Task` imports the write objects and no write object imports `Task`.
+
+Each caller then names the task and the change. The write object, and
+the call that writes it, stay behind the verb. A verb that returned an
+unwritten object would leave the write to each caller:
+`task.complete()` would complete nothing.
+
+The amendment supersedes two texts for these writes: "The `lib` entry
+point composes the object and calls `write`" in the Decision, and "when
+its `lib` entry point calls it" in the first Consequence (#144).
+
+Among the steps that stay in `lib`:
+
+- `lib` reads the attributes, so that their refusal comes before the
+  refusals of the date and of the selector.
+- `lib` turns the texts of an update into one edit, which either verb
+  takes.
+- `lib` composes the backfill of add dates, which names no task.
+
+Two boundaries of the verbs:
+
+- **`Task.reopen` opens a closed task, and `Task.update` does not.** A
+  caller of `Task.update` thus never opens a closed task by accident.
+  `lib.update_item` picks the verb. The command `update` still reopens a
+  closed task from its journal record, as
+  [ADR 0025](../0025-reopen-by-update.md) decides: the split into two
+  verbs is below the command.
+- **The add of a new top-level task stays in `lib.add_item`.** No `Task`
+  exists before the add, so no `Task` can carry the verb.
+
+A caller builds a new `Task` for each write. A `Task` reads its
+selection once, so a second verb on the same `Task` does not see what
+the first one wrote, and can drop it from the list file without an
+error.

@@ -167,7 +167,7 @@ named. Its payload carries `attrs` and no `delta`. `occurred_at` dates
 the note, and `note` takes no `--date`.
 
 **Write.** The write object `Annotation` builds the event, and the
-`lib` entry point `annotate_item` writes it. The selector reaches an
+verb `annotate` of `Task` writes it. The selector reaches an
 open task. A task without an `[ID:]` gets its id stamped first, on an
 event of its own, as a subtask add stamps its parent.
 
