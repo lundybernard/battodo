@@ -1290,6 +1290,37 @@ class UpdateTests(TestCase):
         ret = t.up.entry
         t.assertEqual(ret, RENAMED_TASK)
 
+    def test_title_as_given(t) -> None:
+        """A new title goes on the line whole, before the fields."""
+        # Each case: the named fields, the new title, the line as written.
+        cases = {
+            'a field in the title stays beside the written one': (
+                {'P': '5'},
+                'A new title [P:3] of the task',
+                '- [ ] A new title [P:3] of the task [P:5] [ID:nw01ab]',
+            ),
+            'an id in the title stays beside the drawn one': (
+                {},
+                'A new title [ID:zz99zz]',
+                '- [ ] A new title [ID:zz99zz] [P:2] [ID:nw01ab]',
+            ),
+            'the outer spaces of the title stay': (
+                {},
+                '  A new title ',
+                '- [ ]   A new title  [P:2] [ID:nw01ab]',
+            ),
+        }
+        for name, (fields, title, line) in cases.items():
+            with t.subTest(name):
+                t.id_choice.reset_mock()
+                t.id_choice.side_effect = 'nw01ab'
+                task = a_task(t.source, 'A task with no id', TODAY)
+                titled = Update(task, fields, title=title)
+
+                ret = titled.entry
+
+                t.assertEqual(ret, line)
+
     def test_lists(t) -> None:
         with t.subTest('an update in place writes the list of the task'):
             ret = t.up.lists
