@@ -15,12 +15,13 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from battodo.completed import Digest, Record
-from battodo.mutate import CompletedLog, LogEntry, TaskCompletion
+from battodo.journal import COMPLETED_EVENT
+from battodo.mutate import CompletedLog, Event, LogEntry
+from battodo.mutate.task_event import TaskEvent
 from battodo.parser import Ancestry, TaskNode
 
 from .mutate_test import ATTRIBUTE_KEY, SCHEMA_FIELDS
 from .strategies import grammar
-from .task_test import LIST_FILE
 
 # Title text an attribute syntax could claim: the separator, `=`, a
 # comma before a key, and an attribute block or a JSON object that
@@ -46,7 +47,7 @@ class LogEntryTests(TestCase):
 
         with TemporaryDirectory() as tmp:
             source = Path(tmp)
-            line = LogEntry(source / LIST_FILE, logged).text
+            line = LogEntry(logged).text
             CompletedLog(source).append([line])
             now = datetime.combine(day, datetime.min.time())
             ret = Digest(source, now, period='today').records
@@ -96,14 +97,22 @@ def stand_in(
     fields: dict[str, str],
     day: date,
     attrs: dict[str, str],
-) -> TaskCompletion:
-    """The completion of the last of `titles`, which carries `fields`."""
+) -> Event:
+    """The close of the last of `titles`, which carries `fields`."""
     tasks = [
         TaskNode(index, index * 2, False, title, {'LOE': '1'})
         for index, title in enumerate(titles)
     ]
     tasks[-1].fields = fields
-    return TaskCompletion(Ancestry(tasks), {}, day, 'a-list', attrs)
+    return TaskEvent(
+        COMPLETED_EVENT,
+        'zz01ab',
+        tasks[-1],
+        'a-list',
+        path=Ancestry(tasks).path,
+        attrs=attrs,
+        details={'completed_on': day.isoformat()},
+    ).event
 
 
 def shown(titles: list[str]) -> str:

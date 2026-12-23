@@ -458,15 +458,6 @@ class TaskNode:
         return {**self.snapshot, 'list': list_name}
 
     @property
-    def schema_fields(self) -> dict[str, str]:
-        """The fields SCHEMA.md names, in its order."""
-        return {
-            name: self.fields[name]
-            for name in SCHEMA_FIELDS
-                if name in self.fields
-        }  # fmt: skip
-
-    @property
     def needs_added(self) -> bool:
         """Whether an open top-level task with no `[ADDED:]` takes one.
 

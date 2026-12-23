@@ -131,10 +131,7 @@ class Completion:
     @property
     def entries(self) -> list[str]:
         """The completed-log records, deepest first."""
-        return [
-            LogEntry(self.path, completion).text
-            for completion in self.completions
-        ]
+        return [LogEntry(event).text for event in self._closes]
 
     @property
     def events(self) -> list['Event']:

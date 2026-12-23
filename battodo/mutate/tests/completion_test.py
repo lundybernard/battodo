@@ -174,28 +174,23 @@ class CompletionTests(TestCase):
         t.assertIs(ret, t.task.today)
 
     @patch(f'{SRC}.LogEntry', autospec=True)
-    @patch.object(Completion, 'completions', new_callable=PropertyMock)
+    @patch.object(Completion, '_closes', new_callable=PropertyMock)
     def test_entries(
         t,
-        completions: PropertyMock,
+        closes: PropertyMock,
         log_entry: MagicMock,
     ) -> None:
+        closes.return_value = [sentinel.below, sentinel.top]
         log_entry.return_value.text = 'a record'
-        below = MagicMock(spec=['ancestry'])
-        below.ancestry = ancestry_of(t.parent, t.child)
-        top = MagicMock(spec=['ancestry'])
-        top.ancestry = ancestry_of(t.parent)
 
-        with t.subTest('one record a task finished, deepest first'):
-            completions.return_value = [below, top]
+        ret = t.co.entries
 
-            ret = t.co.entries
-
-            t.assertEqual(
-                log_entry.call_args_list,
-                [call(LIST_PATH, below), call(LIST_PATH, top)],
-            )
-            t.assertEqual(ret, ['a record', 'a record'])
+        # One record a task finished, deepest first.
+        t.assertEqual(
+            log_entry.call_args_list,
+            [call(sentinel.below), call(sentinel.top)],
+        )
+        t.assertEqual(ret, ['a record', 'a record'])
 
     @patch(f'{SRC}.TaskCompletion', autospec=True)
     @patch.object(Completion, 'completed_on', new_callable=PropertyMock)

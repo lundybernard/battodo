@@ -264,31 +264,6 @@ class TaskNodeTests(TestCase):
 
         t.assertEqual(ret, {'title': 'A task', 'list': 'a-list'})
 
-    def test_schema_fields(t) -> None:
-        t.tk.fields = {
-            'TAGS': 'a-tag',
-            'ID': 'zz01ab',
-            'REPEAT': '7d',
-            'ADDED': '2026-07-01',
-            'DUE': '2026-08-20',
-            'LOE': '1',
-            'P': '2',
-        }
-
-        ret = t.tk.schema_fields
-
-        # SCHEMA.md's fields in its order; btodo's own fields left out.
-        t.assertEqual(
-            list(ret.items()),
-            [
-                ('P', '2'),
-                ('LOE', '1'),
-                ('DUE', '2026-08-20'),
-                ('REPEAT', '7d'),
-                ('TAGS', 'a-tag'),
-            ],
-        )
-
     def test_needs_added(t) -> None:
         with t.subTest('an open top-level task with no add date'):
             ret = t.tk.needs_added

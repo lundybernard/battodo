@@ -6,14 +6,19 @@ from json import dumps
 from pathlib import Path
 from typing import Any, NamedTuple, Protocol
 
-from ..journal import Journal
-from ..parser import Ancestry
+from ..journal import COMPLETED_EVENT, SCRATCHED_EVENT, Journal
+from ..parser import SCHEMA_FIELDS, Ancestry
 
 COMPLETED_LOG = 'completed.md'
 # Opens the attribute block that ends a completed-log record.
 ATTRIBUTES_MARK = '[attrs:'
 DONE_STATUS = 'DONE'
 SCRATCHED_STATUS = 'SCRATCHED'
+# The status of each event the log records. It records no other event.
+LOG_STATUSES = {
+    COMPLETED_EVENT: DONE_STATUS,
+    SCRATCHED_EVENT: SCRATCHED_STATUS,
+}
 # Whom every journal event names as its actor.
 ACTOR = 'agent'
 
@@ -159,9 +164,9 @@ class TaskCompletion:
     ) -> None:
         self.ancestry = ancestry
         self.recurrence_fields = recurrence_fields
-        self.day = day
+        self._day = day
         self.list_name = list_name
-        self.attrs = attrs
+        self._attrs = attrs
         self.scratched = scratched
 
     @property
@@ -176,9 +181,9 @@ class TaskCompletion:
             'snapshot': node.listed_snapshot(self.list_name),
             'ancestry': self.ancestry.path,
         }
-        if self.attrs:
-            payload['attrs'] = self.attrs
-        payload['completed_on'] = self.day.isoformat()
+        if self._attrs:
+            payload['attrs'] = self._attrs
+        payload['completed_on'] = self._day.isoformat()
         return payload
 
     @property
@@ -194,68 +199,77 @@ class TaskCompletion:
             delta[name] = [node.fields.get(name), value]
         return delta
 
-    @property
-    def status(self) -> str:
-        """The status the log records the close under."""
-        return SCRATCHED_STATUS if self.scratched else DONE_STATUS
-
 
 class LogEntry:
-    """One `completed.md` record of a write to one task, in `path`.
+    """One `completed.md` record, read from the event of a close.
 
-    The record reads the object that also builds the event of the
-    write, so the log renders what the journal records.
+    The log therefore renders what the journal records.
     """
 
-    def __init__(self, path: Path, logged: TaskCompletion) -> None:
-        self.path = path
-        self.logged = logged
+    def __init__(self, event: Event) -> None:
+        self._event = event
 
     @property
     def text(self) -> str:
         """The record: the path, the SCHEMA.md fields, the attributes."""
-        entry = f'{self.day} | {self.category} | {self.status} | {self.title}'
-        parts = (entry, self.fields, self.attributes)
         return ' '.join(
             part
-            for part in parts
+            for part in (self._columns, self._fields, self._attributes)
                 if part
         )  # fmt: skip
 
     @property
-    def day(self) -> date:
-        """The day the record is logged under."""
-        return self.logged.day
+    def _columns(self) -> str:
+        """The part every record has: day, list, status and path."""
+        return (
+            f'{self._day} | {self._category} | {self._status} | {self._title}'
+        )
 
     @property
-    def category(self) -> str:
-        """The list that holds the task, by its name."""
-        return self.path.stem
-
-    @property
-    def status(self) -> str:
-        """DONE or SCRATCHED."""
-        return self.logged.status
-
-    @property
-    def title(self) -> str:
-        """The `Parent > Child` path of the task."""
-        return self.logged.ancestry.path
-
-    @property
-    def fields(self) -> str:
+    def _fields(self) -> str:
         """The SCHEMA.md fields of the task, in SCHEMA.md order."""
-        ordered = self.logged.ancestry.node.schema_fields
-        return ' '.join(f'[{name}:{value}]' for name, value in ordered.items())
+        return ' '.join(
+            f'[{name}:{self._task_fields[name]}]'
+            for name in SCHEMA_FIELDS
+                if name in self._task_fields
+        )  # fmt: skip
 
     @property
-    def attributes(self) -> str:
+    def _attributes(self) -> str:
         """The attributes of the write as one block, or none without them.
 
         The block holds a JSON object in ASCII, so a value can hold no
         line break and no character a reader could take for the end.
         """
-        attrs = self.logged.attrs
-        if not attrs:
-            return ''
-        return f'{ATTRIBUTES_MARK}{dumps(attrs)}]'
+        attrs = self._event.payload.get('attrs')
+        return f'{ATTRIBUTES_MARK}{dumps(attrs)}]' if attrs else ''
+
+    @property
+    def _day(self) -> str:
+        """The day the record is logged under, in ISO form."""
+        return self._event.payload['completed_on']
+
+    @property
+    def _category(self) -> str:
+        """The list that holds the task, by its name."""
+        return self._snapshot['list']
+
+    @property
+    def _status(self) -> str:
+        """DONE or SCRATCHED."""
+        return LOG_STATUSES[self._event.type]
+
+    @property
+    def _title(self) -> str:
+        """The `Parent > Child` path of the task."""
+        return self._event.payload['ancestry']
+
+    @property
+    def _task_fields(self) -> dict[str, str]:
+        """Every field of the task, in the order of its line."""
+        return self._snapshot['fields']
+
+    @property
+    def _snapshot(self) -> dict[str, Any]:
+        """The task as it was."""
+        return self._event.payload['snapshot']

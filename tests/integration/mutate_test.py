@@ -2812,7 +2812,7 @@ class TaskCompletionTests(TestCase):
 
         with t.subTest('the attributes it is given'):
             record = record_of(t.source, '9o71lx')
-            record.attrs = {'cost': '45.00'}
+            record._attrs = {'cost': '45.00'}
 
             ret = record.payload
 
