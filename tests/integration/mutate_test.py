@@ -691,29 +691,6 @@ class AdditionTests(TestCase):
                 },
             )
 
-    def test_block(t) -> None:
-        with t.subTest('the task line alone, where it has no description'):
-            ret = t.ad.block
-            t.assertEqual(ret, t.ad.entry)
-
-        with t.subTest('and its description lines under it'):
-            described = described_addition(t.source, DESCRIPTION)
-
-            ret = described.block
-
-            lines = [described.entry, *DESCRIPTION_LINES]
-            t.assertEqual(ret, '\n'.join(lines))
-
-    def test_description_lines(t) -> None:
-        with t.subTest('none, where no description is given'):
-            ret = t.ad.description_lines
-            t.assertEqual(ret, [])
-
-        with t.subTest('the lines of the description, stripped'):
-            described = described_addition(t.source, DESCRIPTION)
-            ret = described.description_lines
-            t.assertEqual(ret, ['A first line.', 'A second line.'])
-
 
 class SubtaskAdditionTests(TestCase):
     """Contract tests for battodo.mutate.SubtaskAddition."""

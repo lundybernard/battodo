@@ -89,96 +89,66 @@ class AdditionTests(TestCase):
         ret = t.ad.text
         t.assertIs(ret, document.return_value.text)
 
-    @patch(f'{SRC}.SuppliedTitle', autospec=True)
     @patch(f'{SRC}.TodoDocument', autospec=True)
-    @patch.object(Addition, 'description_lines', new_callable=PropertyMock)
-    @patch.object(Addition, 'index', new_callable=PropertyMock)
-    @patch.object(Addition, 'written', new_callable=PropertyMock)
+    @patch.object(Addition, '_block', new_callable=PropertyMock)
     @patch.object(Addition, '_target', new_callable=PropertyMock)
     def test_document(
         t,
         target: PropertyMock,
-        written: PropertyMock,
-        index: PropertyMock,
-        description_lines: PropertyMock,
+        block: PropertyMock,
         todo_document: MagicMock,
-        supplied_title: MagicMock,
     ) -> None:
         target.return_value = Mock(spec=['text'], text='the list as read')
-        written.return_value = sentinel.written
-        index.return_value = 4
-        description_lines.return_value = sentinel.description_lines
-        supplied_title.return_value.checked = 'A checked title'
+        block.return_value = Mock(
+            spec=['lines'],
+            lines=['the task line', 'a description line'],
+        )
         doc = todo_document.return_value
 
         ret = t.ad.document
 
-        # The bare line goes in last in Open, then its fields go on,
-        # then its description lines go under it.
-        supplied_title.assert_called_once_with('A new task')
+        # Each line of the block goes in last in Open, in order.
         todo_document.assert_called_once_with('the list as read')
         t.assertEqual(
             doc.method_calls,
             [
-                call.insert(4, '- [ ] A checked title'),
-                call.set_fields(4, sentinel.written),
-                call.insert_description(4, sentinel.description_lines),
+                call.append_open('the task line'),
+                call.append_open('a description line'),
             ],
         )
         t.assertIs(ret, doc)
 
-    @patch.object(Addition, '_target', new_callable=PropertyMock)
-    def test_index(t, target: PropertyMock) -> None:
-        document = Mock(spec=['open_end'], open_end=9)
-        target.return_value = Mock(spec=['document'], document=document)
+    @patch(f'{SRC}.TaskBlock', autospec=True)
+    @patch.object(Addition, 'written', new_callable=PropertyMock)
+    def test__block(t, written: PropertyMock, task_block: MagicMock) -> None:
+        written.return_value = sentinel.written
+        t.ad.description = 'A description'
 
-        ret = t.ad.index
+        ret = t.ad._block
 
-        t.assertEqual(ret, 9)
+        task_block.assert_called_once_with(
+            'A new task',
+            sentinel.written,
+            'A description',
+        )
+        t.assertIs(ret, task_block.return_value)
 
-    @patch.object(Addition, 'index', new_callable=PropertyMock)
     @patch.object(Addition, 'document', new_callable=PropertyMock)
-    def test_entry(t, document: PropertyMock, index: PropertyMock) -> None:
-        document.return_value = MagicMock(spec=['lines'])
-        document.return_value.lines = [OPEN_HEADING, 'the line as written']
-        index.return_value = 1
+    @patch.object(Addition, '_block', new_callable=PropertyMock)
+    def test_entry(t, block: PropertyMock, document: PropertyMock) -> None:
+        block.return_value = Mock(spec=['entry'], entry='the task line')
 
-        ret = t.ad.entry
+        with t.subTest('the task line of the block'):
+            ret = t.ad.entry
+            t.assertEqual(ret, 'the task line')
 
-        t.assertEqual(ret, 'the line as written')
+        with t.subTest('a refused document: it is not read'):
+            document.reset_mock()
+            document.side_effect = ValueError('refused')
 
-    @patch.object(Addition, 'description_lines', new_callable=PropertyMock)
-    @patch.object(Addition, 'index', new_callable=PropertyMock)
-    @patch.object(Addition, 'document', new_callable=PropertyMock)
-    def test_block(
-        t,
-        document: PropertyMock,
-        index: PropertyMock,
-        description_lines: PropertyMock,
-    ) -> None:
-        document.return_value = MagicMock(spec=['lines'])
-        document.return_value.lines = BLOCK_LINES
-        index.return_value = 1
-        description_lines.return_value = ['A line.']
+            ret = t.ad.entry
 
-        ret = t.ad.block
-
-        t.assertEqual(ret, 'the line as written\n      A line.')
-
-    @patch(f'{SRC}.SuppliedDescription', autospec=True)
-    def test_description_lines(t, supplied_description: MagicMock) -> None:
-        with t.subTest('none, where no description is given'):
-            ret = t.ad.description_lines
-            supplied_description.assert_not_called()
-            t.assertEqual(ret, [])
-
-        with t.subTest('the lines of the description given, read'):
-            t.ad.description = 'A description'
-
-            ret = t.ad.description_lines
-
-            supplied_description.assert_called_once_with('A description')
-            t.assertIs(ret, supplied_description.return_value.lines)
+            t.assertEqual(ret, 'the task line')
 
     @patch.object(Addition, 'supplied', new_callable=PropertyMock)
     def test_written(t, supplied: PropertyMock) -> None:
@@ -220,34 +190,31 @@ class AdditionTests(TestCase):
         t.assertIs(again, ret)
         new_task_id.assert_called_once_with()
 
-    @patch(f'{SRC}.AddedLine', autospec=True)
-    @patch.object(Addition, 'written', new_callable=PropertyMock)
-    @patch.object(Addition, 'block', new_callable=PropertyMock)
-    @patch.object(Addition, 'entry', new_callable=PropertyMock)
+    @patch(f'{SRC}.TaskEvent', autospec=True)
+    @patch.object(Addition, '_block', new_callable=PropertyMock)
     @patch.object(Addition, 'path', LIST_PATH)
-    def test_events(
-        t,
-        entry: PropertyMock,
-        block: PropertyMock,
-        written: PropertyMock,
-        added_line: MagicMock,
-    ) -> None:
-        entry.return_value = 'the line as written'
-        block.return_value = 'the block as written'
-        written.return_value = sentinel.written
+    def test_events(t, block: PropertyMock, task_event: MagicMock) -> None:
+        block.return_value = Mock(
+            spec=['node', 'delta'],
+            node=sentinel.node,
+            delta=sentinel.delta,
+        )
+        t.ad.task_id = 'zz01ab'
         t.ad.attrs = sentinel.attrs
 
         ret = t.ad.events
 
         # One TaskAdded, on the stream of the new task, which carries
         # the attributes and names the list.
-        added_line.assert_called_once_with(
-            'the block as written',
-            sentinel.written,
+        task_event.assert_called_once_with(
+            'TaskAdded',
+            'zz01ab',
+            sentinel.node,
             'a-list',
-            sentinel.attrs,
+            delta=sentinel.delta,
+            attrs=sentinel.attrs,
         )
-        t.assertEqual(ret, [added_line.return_value.event])
+        t.assertEqual(ret, [task_event.return_value.event])
 
 
 class SubtaskAdditionTests(TestCase):

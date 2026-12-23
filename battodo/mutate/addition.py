@@ -12,6 +12,7 @@ from ..supplied import SuppliedDescription, SuppliedFields, SuppliedTitle
 from ..task import Task
 from .changeset import Changeset, Event
 from .id_assignment import IdAssignment
+from .task_block import TaskBlock
 from .task_event import TaskEvent
 
 # SCHEMA.md indents every level by two spaces.
@@ -100,13 +101,14 @@ class Addition:
         Its description lines go under it.
         """
         doc = TodoDocument(self._target.text)
-        written = self.written
-        title = SuppliedTitle(self.title).checked
-        description_lines = self.description_lines
-        doc.insert(self.index, f'- [ ] {title}')
-        doc.set_fields(self.index, written)
-        doc.insert_description(self.index, description_lines)
+        for line in self._block.lines:
+            doc.append_open(line)
         return doc
+
+    @property
+    def _block(self) -> TaskBlock:
+        """The task line and its description lines, as written."""
+        return TaskBlock(self.title, self.written, self.description)
 
     @property
     def written(self) -> dict[str, str]:
@@ -126,24 +128,6 @@ class Addition:
         """The supplied fields, read against the add date."""
         return SuppliedFields(self.fields, self.today)
 
-    @property
-    def description_lines(self) -> list[str]:
-        """The lines of the given description, read; none if none is given.
-
-        Raises
-        ------
-        ValueError
-            A description line is refused.
-        """
-        if self.description is None:
-            return []
-        return SuppliedDescription(self.description).lines
-
-    @property
-    def index(self) -> int:
-        """Where the task lands: last in the open section."""
-        return self._target.document.open_end
-
     @cached_property
     def task_id(self) -> str:
         """A new id. Cached: drawn at random, so every read names one."""
@@ -152,23 +136,19 @@ class Addition:
     @property
     def entry(self) -> str:
         """The task line as written."""
-        return self.document.lines[self.index]
-
-    @property
-    def block(self) -> str:
-        """The task line and its description lines, as written."""
-        end = self.index + 1 + len(self.description_lines)
-        return '\n'.join(self.document.lines[self.index : end])
+        return self._block.entry
 
     @property
     def events(self) -> list['Event']:
         """One `TaskAdded`, on the stream of the new task."""
         return [
-            AddedLine(
-                self.block,
-                self.written,
+            TaskEvent(
+                ADDED_EVENT,
+                self.task_id,
+                self._block.node,
                 self.path.stem,
-                self.attrs,
+                delta=self._block.delta,
+                attrs=self.attrs,
             ).event
         ]
 
