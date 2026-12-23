@@ -1768,6 +1768,15 @@ class CompletionTests(TestCase):
                 ],
             )
 
+        with t.subTest('a task with no title is logged under no path'):
+            held = t.source / 'a-list.md'
+            held.write_text('## Open\n- [ ] [ID:un01aa]\n', encoding='utf-8')
+            completed = completion_of(t.source, 'un01aa')
+
+            ret = completed.entries
+
+            t.assertEqual(ret, ['2026-08-08 | a-list | DONE | '])
+
     def test_events(t) -> None:
         with t.subTest('one TaskCompleted a completion, deepest first'):
             completed = completion_of(t.source, 'A subtask that does not')
@@ -1895,6 +1904,28 @@ class CompletionTests(TestCase):
             t.assertEqual(
                 (ret.type, ret.stream),
                 ('TaskScratched', f'task/{scratched.lines.ids[3]}'),
+            )
+
+        with t.subTest('a task with no title records its empty path'):
+            held = t.source / 'a-list.md'
+            held.write_text('## Open\n- [ ] [ID:un01aa]\n', encoding='utf-8')
+            completed = completion_of(t.source, 'un01aa')
+
+            (ret,) = completed.events
+
+            t.assertEqual(
+                ret.payload,
+                {
+                    'delta': {'done': [False, True]},
+                    'snapshot': {
+                        'title': '',
+                        'done': False,
+                        'fields': {'ID': 'un01aa'},
+                        'list': 'a-list',
+                    },
+                    'ancestry': '',
+                    'completed_on': '2026-08-08',
+                },
             )
 
 
