@@ -2098,6 +2098,51 @@ class ReopenTests(TestCase):
         ]
         t.assertEqual(records, in_order)
 
+    def test_steps_below_a_description(t) -> None:
+        """A new description moves the steps below it, and each one opens.
+
+        Each new id and each open box stands on the line of its own step.
+        """
+        # Four spare ids follow, so that a new draw on each read fails on an
+        # assertion: the list and the events would each draw all four.
+        t.id_choice.side_effect = 'fi01abde01abun01abla01ab' + 'nw01ab' * 4
+        source = source_dir(t)
+        write_list(source, 'a-list', *STEPS_BELOW)
+        journal_events(source, a_step_close('cs01ab'))
+        reopen = reopen_of(
+            source,
+            'cs01ab',
+            description='A first line.\nA second line.',
+            with_subtasks=True,
+        )
+
+        ret = reopen.lists
+        events = reopen.events
+
+        text = (
+            '# a-list\n\n## Open\n\n'
+            '- [ ] A chore [P:1] [ID:oc05ab]\n'
+            '  - [ ] A closed step [ID:cs01ab]\n'
+            '        A first line.\n'
+            '        A second line.\n'
+            '    - [ ] A first step below it [ID:fi01ab]\n'
+            '      - [ ] A deeper step [ID:de01ab]\n'
+            '    - [ ] A step that is open [ID:so05ab]\n'
+            '      - [ ] A step under an open one [ID:un01ab]\n'
+            '    - [ ] A last step below it [ID:la01ab]\n'
+            '  - [x] A step beside it\n'
+        )
+        t.assertEqual(ret, {source / 'a-list.md': text})
+        streams = [event.stream for event in events]
+        in_order = [
+            'task/cs01ab',
+            'task/fi01ab',
+            'task/de01ab',
+            'task/un01ab',
+            'task/la01ab',
+        ]
+        t.assertEqual(streams, in_order)
+
     def test_unreadable_journal(t) -> None:
         """A value that does not read is refused before the journal."""
         Journal(t.source).path.write_text('not a record\n', encoding='utf-8')
