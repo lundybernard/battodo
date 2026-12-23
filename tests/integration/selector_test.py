@@ -17,7 +17,7 @@ WORK = """# Work
 - [ ] Deck rebuild [P:4] [ID:9o71lx]
   - [ ] Chip the brush [LOE:2]
     - [ ] Sand the rails
-  - [x] Pack tools [LOE:1]
+  - [x] Pack tools [LOE:1] [ID:pck001]
 - [ ] Bare [P:2]
 
 ## Done
@@ -28,6 +28,7 @@ CHORES = """# Chores
 ## Open
 
 - [ ] Chase invoice 9o71lx [P:1]
+- [ ] Follow up on pck001 [P:2]
 - [ ] Water the plants [P:3] [ID:wtr001]
 
 ## Done
@@ -70,6 +71,7 @@ class TaskSelectionTests(TestCase):
                 [task.title for _, doc in lists for task in doc.tasks],
                 [
                     'Chase invoice 9o71lx',
+                    'Follow up on pck001',
                     'Water the plants',
                     'Deck rebuild',
                     'Bare',
@@ -96,6 +98,18 @@ class TaskSelectionTests(TestCase):
                 [record.task.title for record in ret],
                 ['Deck rebuild'],
             )
+
+        with t.subTest('the id of a checked task leaves the titles'):
+            ret = TaskSelection(t.dir, 'pck001').records
+
+            t.assertEqual(
+                [record.task.title for record in ret],
+                ['Follow up on pck001'],
+            )
+
+        with t.subTest('an id in another case is no id'):
+            ret = TaskSelection(t.dir, 'WTR001').records
+            t.assertEqual(ret, [])
 
     def test_record(t) -> None:
         with t.subTest('by id, with the list that holds it'):

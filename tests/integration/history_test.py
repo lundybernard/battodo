@@ -360,6 +360,10 @@ class StreamSelectionTests(TestCase):
                 'Buy nails',
                 "no task in the journal matches 'Buy nails'",
             ),
+            'an id in another case': (
+                'QQ11RR',
+                "no task in the journal matches 'QQ11RR'",
+            ),
             'a part of several titles, each named': (
                 'the',
                 (
