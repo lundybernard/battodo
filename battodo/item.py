@@ -17,11 +17,11 @@ shows.
 from datetime import datetime
 from functools import cached_property
 from json import dumps
-from pathlib import Path
 from typing import Any
 
 from batconf import Configuration
 
+from .lists import TodoSource
 from .parser import TaskNode
 from .rank import DEFAULT_DUE_CURVE, Curve, multiplier, parse_curve, rank
 from .task import Task
@@ -62,7 +62,7 @@ class Item:
         The local day of the clock decides the rank.
         """
         task = Task(
-            Path(conf.view.source_dir),
+            TodoSource.from_config(conf),
             selector,
             now.date(),
         )

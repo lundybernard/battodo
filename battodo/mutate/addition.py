@@ -213,7 +213,7 @@ class SubtaskAddition:
     @property
     def source(self) -> Path:
         """The source directory of the parent."""
-        return self.parent.source
+        return self.parent.source.path
 
     @cached_property
     def path(self) -> Path:

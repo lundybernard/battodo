@@ -12,6 +12,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 from battodo.item import Item, ItemJsonView, ItemView
+from battodo.lists import TodoSource
 from battodo.task import Task
 from tests.environment import TZ
 
@@ -226,7 +227,7 @@ def source_dir(t: TestCase) -> Path:
 def read(source: Path, selector: str) -> Item:
     """The item `selector` names in `source`, ranked on the day of NOW."""
     task = Task(
-        source,
+        TodoSource(source),
         selector,
         NOW.date(),
     )

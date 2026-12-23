@@ -17,6 +17,7 @@ from unittest import TestCase
 from hypothesis import given
 from hypothesis import strategies as st
 
+from battodo.lists import TodoSource
 from battodo.parser import TaskNode, TodoDocument
 from battodo.selector import SelectionError
 from battodo.task import Task
@@ -46,7 +47,8 @@ class TaskTests(TestCase):
         expected = outcome(text, ancestries, selector)
 
         with source(text) as directory:
-            ret = answer(Task(directory, selector, TODAY))
+            task = Task(TodoSource(directory), selector, TODAY)
+            ret = answer(task)
 
         t.assertEqual(ret, expected)
 

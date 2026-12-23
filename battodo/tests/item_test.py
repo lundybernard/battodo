@@ -38,12 +38,16 @@ class ItemTests(TestCase):
         t.task.today = TODAY
         t.it = Item(t.task)
 
+    @patch(f'{SRC}.TodoSource', autospec=True)
     @patch(f'{SRC}.Task', autospec=True)
-    def test_from_config(t, task: MagicMock) -> None:
+    def test_from_config(
+        t,
+        task: MagicMock,
+        todo_source: MagicMock,
+    ) -> None:
         conf = Mock(spec=['view'])
-        conf.view = Mock(spec=['source_dir', 'rank_due_curve'])
-        conf.view.source_dir = '~/a-source-dir'
-        conf.view.rank_due_curve = 'a-curve'
+        conf.view = Mock(spec=['rank_due_curve'], rank_due_curve='a-curve')
+        todo_source.from_config.return_value = sentinel.source
 
         ret = Item.from_config(
             conf,
@@ -51,12 +55,9 @@ class ItemTests(TestCase):
             selector='a selector',
         )
 
-        # The task expands the directory. The clock's day ranks it.
-        task.assert_called_once_with(
-            Path('~/a-source-dir'),
-            'a selector',
-            TODAY,
-        )
+        # The clock's day ranks the task.
+        todo_source.from_config.assert_called_once_with(conf)
+        task.assert_called_once_with(sentinel.source, 'a selector', TODAY)
         t.assertIs(ret._task, task.return_value)
         t.assertEqual(ret._raw_curve, 'a-curve')
 

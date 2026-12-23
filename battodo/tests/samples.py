@@ -20,7 +20,7 @@ def named_task(*ancestry: TaskNode) -> Mock:
     task = Mock(
         spec=['source', 'path', 'doc', 'ancestry', 'node', 'today', 'selector']
     )
-    task.source = SOURCE
+    task.source = Mock(spec=['path'], path=SOURCE)
     task.path = LIST_PATH
     task.doc = Mock(spec=['text'])
     task.doc.text = 'the list as read'

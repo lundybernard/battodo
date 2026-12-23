@@ -71,7 +71,7 @@ class Reopen:
     @property
     def source(self) -> Path:
         """The source directory of the task."""
-        return self.task.source
+        return self.task.source.path
 
     @property
     def text(self) -> str:

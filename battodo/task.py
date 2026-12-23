@@ -13,6 +13,7 @@ from pathlib import Path
 
 from batconf import Configuration
 
+from .lists import TodoSource
 from .parser import TaskNode, TodoDocument, parse_date
 from .selector import TaskSelection
 
@@ -36,8 +37,8 @@ def _completion_day(given: str | None, now: datetime) -> date:
 class Task:
     """One open task, selected from the source directory."""
 
-    def __init__(self, directory: Path, selector: str, today: date) -> None:
-        self.directory = directory
+    def __init__(self, source: TodoSource, selector: str, today: date) -> None:
+        self.source = source
         self.selector = selector
         self.today = today
 
@@ -61,15 +62,10 @@ class Task:
             written.
         """
         return cls(
-            Path(conf.view.source_dir),
+            TodoSource.from_config(conf),
             selector,
             _completion_day(date, now),
         )
-
-    @cached_property
-    def source(self) -> Path:
-        """The source directory, `~` expanded."""
-        return self.directory.expanduser()
 
     @property
     def path(self) -> Path:
@@ -98,4 +94,4 @@ class Task:
         One selection answers from one read of the source, so every
         property above reads the same document.
         """
-        return TaskSelection(self.source, self.selector)
+        return TaskSelection(self.source.path, self.selector)

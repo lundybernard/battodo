@@ -48,7 +48,7 @@ class AnnotationTests(TestCase):
 
     def test_source(t) -> None:
         ret = t.an.source
-        t.assertIs(ret, t.task.source)
+        t.assertIs(ret, t.task.source.path)
 
     def test_path(t) -> None:
         ret = t.an.path

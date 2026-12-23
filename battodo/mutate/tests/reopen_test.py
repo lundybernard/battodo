@@ -31,7 +31,7 @@ class ReopenTests(TestCase):
 
     def setUp(t) -> None:
         t.task = Mock(spec=['source', 'selector', 'today', 'selection'])
-        t.task.source = SOURCE
+        t.task.source = Mock(spec=['path'], path=SOURCE)
         t.task.selector = 'a selector'
         t.task.today = TODAY
         t.ro = Reopen(t.task, sentinel.zone, {'P': '5'}, title='A new title')

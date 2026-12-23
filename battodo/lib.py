@@ -26,7 +26,7 @@ from .completed import (
 )
 from .history import HistoryJsonView, HistoryView, TaskHistory
 from .item import Item, ItemJsonView, ItemView
-from .lists import item_count
+from .lists import TodoSource, item_count
 from .mutate import (
     Addition,
     Annotation,
@@ -311,7 +311,8 @@ def add_item(
             attrs=checked,
         )
     else:
-        parent_task = Task(_source(conf), parent, now.date())
+        source = TodoSource.from_config(conf)
+        parent_task = Task(source, parent, now.date())
         addition = SubtaskAddition(
             parent_task,
             list_name,
@@ -398,7 +399,8 @@ def update_item(
         written.
     """
     checked = SuppliedAttributes(attrs, note).checked
-    task = Task(_source(conf), selector, now.date())
+    source = TodoSource.from_config(conf)
+    task = Task(source, selector, now.date())
     fields = _supplied(
         {'P': priority, 'DUE': due, 'REPEAT': repeat, 'TAGS': tags}
     )
@@ -520,7 +522,8 @@ def annotate_item(
         before anything is written.
     """
     checked = SuppliedAttributes(attrs, text).checked
-    task = Task(_source(conf), selector, now.date())
+    source = TodoSource.from_config(conf)
+    task = Task(source, selector, now.date())
     annotation = Annotation(task, checked)
     annotation.write()
     return f'{annotation.entry}\n{annotation.path}'

@@ -290,7 +290,7 @@ class SubtaskAdditionTests(TestCase):
 
     def test_source(t) -> None:
         ret = t.sa.source
-        t.assertIs(ret, t.task.source)
+        t.assertIs(ret, SOURCE)
 
     @patch(f'{SRC}.NamedList', autospec=True)
     def test_path(t, named_list: MagicMock) -> None:
