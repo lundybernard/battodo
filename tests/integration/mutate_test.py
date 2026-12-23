@@ -734,7 +734,8 @@ class SubtaskAdditionTests(TestCase):
 
             ret = unidentified.text
 
-            stamp = f'{NO_ID_TASK} [ID:{unidentified.parent_id}]'
+            _, added = unidentified.events
+            stamp = f'{NO_ID_TASK} [ID:{added.payload["parent"]}]'
             expected = A_LIST.replace(NO_ID_TASK, stamp)
             t.assertEqual(ret, with_line(expected, 9, unidentified.entry))
 
@@ -771,8 +772,10 @@ class SubtaskAdditionTests(TestCase):
 
             ret = below.text
 
+            _, added = below.events
+            parent_id = added.payload['parent']
             t.assertIn(
-                f'  - [ ] A fieldless subtask [ID:{below.parent_id}]\n'
+                f'  - [ ] A fieldless subtask [ID:{parent_id}]\n'
                 f'    - [ ] A new subtask [ID:{below.task_id}]\n',
                 ret,
             )
@@ -818,9 +821,10 @@ class SubtaskAdditionTests(TestCase):
 
             ret = unrecorded.text
 
+            _, added = unrecorded.events
             stamp = EMPTY_ID_TASK.replace(
                 '[ID:]',
-                f'[ID:{unrecorded.parent_id}]',
+                f'[ID:{added.payload["parent"]}]',
             )
             t.assertEqual(ret, f'## Open\n\n{stamp}\n{unrecorded.entry}\n')
 
@@ -940,7 +944,8 @@ class SubtaskAdditionTests(TestCase):
 
             stamp, added = unidentified.events
 
-            parent_id = unidentified.parent_id
+            # The parent is at index 8 in the lines as written.
+            parent_id = id_on(unidentified.text.split('\n')[8])
             t.assertEqual(
                 stamp,
                 (
@@ -978,10 +983,12 @@ class SubtaskAdditionTests(TestCase):
 
             streams = [event.stream for event in unrecorded.events]
 
+            # The parent is at index 2 in the lines as written.
+            parent_id = id_on(unrecorded.text.split('\n')[2])
             t.assertEqual(
                 streams,
                 [
-                    f'task/{unrecorded.parent_id}',
+                    f'task/{parent_id}',
                     f'task/{unrecorded.task_id}',
                 ],
             )

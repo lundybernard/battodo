@@ -10,9 +10,9 @@ from ..parser import TaskNode, TodoDocument
 from ..supplied import SuppliedFields
 from ..task import Task
 from .changeset import Changeset, Event
-from .id_assignment import IdAssignment
 from .task_block import TaskBlock
 from .task_event import TaskEvent
+from .task_id import TaskId
 
 # SCHEMA.md indents every level by two spaces.
 SUBTASK_INDENT = 2
@@ -242,8 +242,8 @@ class SubtaskAddition:
                 f'{self.parent.path.name}, not {path.name}'
             )
         doc = TodoDocument(self.parent.doc.text)
-        if self.stamped:
-            doc.set_field(self.node.raw_index, 'ID', self.parent_id)
+        if self._parent_id.new:
+            doc.set_field(self.node.raw_index, 'ID', self._parent_id.value)
         for index, line in enumerate(block.lines, start=self.index):
             doc.insert(index, line)
         return doc
@@ -284,27 +284,18 @@ class SubtaskAddition:
         """The supplied fields, read against the day of the parent."""
         return SuppliedFields(self.fields, self.parent.today)
 
-    @property
-    def stamped(self) -> bool:
-        """Whether the parent is given an id: it carries none.
+    @cached_property
+    def _parent_id(self) -> TaskId:
+        """The parent's id, or a new one.
 
-        An `[ID:]` with nothing in it names no stream, so it counts as
-        none.
+        Cached: a new id is drawn at random, so every read names one.
         """
-        return not self.node.task_id
+        return TaskId(self.node)
 
     @property
     def node(self) -> TaskNode:
         """The parent as the parser reads it."""
         return self.parent.node
-
-    @cached_property
-    def parent_id(self) -> str:
-        """The parent's id, or a new one.
-
-        Cached: a new id is drawn at random, so every read names one.
-        """
-        return self.node.task_id or new_task_id()
 
     @property
     def index(self) -> int:
@@ -329,12 +320,14 @@ class SubtaskAddition:
     @property
     def events(self) -> list['Event']:
         """The parent's stamp if it has one, then one `TaskAdded`."""
-        return [self.stamp, self._added] if self.stamped else [self._added]
+        if self._parent_id.new:
+            return [self._stamp, self._added]
+        return [self._added]
 
     @property
-    def stamp(self) -> 'Event':
+    def _stamp(self) -> 'Event':
         """The `TaskUpdated` that records the parent's new id."""
-        return IdAssignment(self.node, self.parent_id, self.path.stem).event
+        return self._parent_id.assignment(self.path.stem)
 
     @property
     def _added(self) -> 'Event':
@@ -349,5 +342,5 @@ class SubtaskAddition:
             self.path.stem,
             delta=self._block.delta,
             attrs=self.attrs,
-            details={'parent': self.parent_id},
+            details={'parent': self._parent_id.value},
         ).event
