@@ -87,6 +87,14 @@ class TaskSelectionTests(TestCase):
                 ['Follow up on pck001'],
             )
 
+        with t.subTest('a part of an id names only the titles that hold it'):
+            ret = TaskSelection(TodoSource(t.dir), '9o71').records
+
+            t.assertEqual(
+                [record.task.title for record in ret],
+                ['Chase invoice 9o71lx'],
+            )
+
         with t.subTest('an id in another case is no id'):
             ret = TaskSelection(TodoSource(t.dir), 'WTR001').records
             t.assertEqual(ret, [])
