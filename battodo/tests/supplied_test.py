@@ -16,7 +16,7 @@ from ..supplied import (
     SuppliedFields,
     SuppliedTitle,
 )
-from .samples import TODAY, parent_node
+from .samples import TODAY
 
 SRC = 'battodo.supplied'
 
@@ -25,7 +25,6 @@ class SuppliedEditTests(TestCase):
     """Unit tests for battodo.supplied.SuppliedEdit."""
 
     def setUp(t) -> None:
-        t.node = parent_node()
         t.se = SuppliedEdit(
             {'P': '5'}, 'A new title', 'A line.', TODAY, list_name=None
         )
@@ -154,95 +153,6 @@ class SuppliedEditTests(TestCase):
             supplied_description.assert_not_called()
             t.assertIsNone(ret)
 
-    @patch.object(SuppliedEdit, 'changed', new_callable=PropertyMock)
-    def test_changes(t, changed: PropertyMock) -> None:
-        t.node.fields = {'P': '4', 'DUE': '2026-08-01', 'REPEAT': '7d'}
-        cases = {
-            'a new value is a change': ({'P': '5'}, {'P': '5'}),
-            'the value the task holds is no change': ({'P': '4'}, {}),
-            'a value read as the one it holds is no change': (
-                {'P': '5', 'DUE': '2026-08-01'},
-                {'P': '5'},
-            ),
-            'a clear of a field the task carries is a change': (
-                {'REPEAT': None},
-                {'REPEAT': None},
-            ),
-        }
-        for name, (read, expected) in cases.items():
-            with t.subTest(name):
-                changed.return_value = read
-                ret = t.se.changes(t.node)
-                t.assertEqual(ret, expected)
-
-        held = {
-            'a clear of a field the task does not carry is no change': (
-                {},
-                {'REPEAT': None},
-            ),
-            'nor is a clear of a field it carries empty': (
-                {'REPEAT': ''},
-                {'REPEAT': None},
-            ),
-            'nor is an empty value the task holds': (
-                {'TAGS': ''},
-                {'TAGS': ''},
-            ),
-        }
-        for name, (fields, read) in held.items():
-            with t.subTest(name):
-                t.node.fields = fields
-                changed.return_value = read
-
-                ret = t.se.changes(t.node)
-
-                t.assertEqual(ret, {})
-
-    @patch.object(SuppliedEdit, 'checked_title', new_callable=PropertyMock)
-    def test_new_title(t, checked_title: PropertyMock) -> None:
-        cases = {
-            'a title that changes the task': ('A new title', 'A new title'),
-            'none, where the task holds that title': ('A task', None),
-            'none, where it holds the title spaces aside': (' A task ', None),
-            'none, where none is named': (None, None),
-        }
-        for name, (title, expected) in cases.items():
-            with t.subTest(name):
-                checked_title.return_value = title
-                ret = t.se.new_title(t.node)
-                t.assertEqual(ret, expected)
-
-    @patch.object(
-        SuppliedEdit, 'checked_description', new_callable=PropertyMock
-    )
-    def test_new_description(t, checked_description: PropertyMock) -> None:
-        t.node.description_lines = ['A line.']
-        cases = {
-            'lines that change the task': (['A new line.'], ['A new line.']),
-            'a clear of the lines the task holds': ([], []),
-            'none, where the task holds those lines': (['A line.'], None),
-            'none, where none is named': (None, None),
-        }
-        for name, (lines, expected) in cases.items():
-            with t.subTest(name):
-                checked_description.return_value = lines
-                ret = t.se.new_description(t.node)
-                t.assertEqual(ret, expected)
-
-        with t.subTest('none, where it clears a task with no description'):
-            t.node.description_lines = []
-            checked_description.return_value = []
-
-            ret = t.se.new_description(t.node)
-
-            t.assertIsNone(ret)
-
-    @patch.object(SuppliedEdit, '_supplied', new_callable=PropertyMock)
-    def test_refuse_root_fields(t, supplied: PropertyMock) -> None:
-        supplied.return_value = MagicMock(spec=['refuse_root_fields'])
-        t.se.refuse_root_fields()
-        supplied.return_value.refuse_root_fields.assert_called_once_with()
-
     @patch.object(SuppliedEdit, '_supplied', new_callable=PropertyMock)
     def test_refuse_nested(t, supplied: PropertyMock) -> None:
         supplied.return_value = MagicMock(spec=['refuse_root_fields'])
@@ -266,46 +176,6 @@ class SuppliedEditTests(TestCase):
                     "'A subtask' is a subtask: --list moves a top-level "
                     'task, and its subtasks with it',
                 )
-
-    @patch.object(SuppliedEdit, 'new_description', autospec=True)
-    @patch.object(SuppliedEdit, 'new_title', autospec=True)
-    def test_delta(
-        t,
-        new_title: MagicMock,
-        new_description: MagicMock,
-    ) -> None:
-        t.node.description_lines = ['A line.']
-        new_title.return_value = 'A new title'
-        new_description.return_value = ['A first line.', 'A second line.']
-
-        with t.subTest('each written field, the title, the description'):
-            ret = t.se.delta(t.node, {'P': '5', 'DUE': '2026-09-01'})
-
-            new_title.assert_called_once_with(t.se, t.node)
-            new_description.assert_called_once_with(t.se, t.node)
-            t.assertEqual(
-                ret,
-                {
-                    'P': ['4', '5'],
-                    'DUE': [None, '2026-09-01'],
-                    'title': ['A task', 'A new title'],
-                    'description': [
-                        'A line.',
-                        'A first line.\nA second line.',
-                    ],
-                },
-            )
-
-        with t.subTest('a cleared description, against null'):
-            new_title.return_value = None
-            new_description.return_value = []
-            ret = t.se.delta(t.node, {})
-            t.assertEqual(ret, {'description': ['A line.', None]})
-
-        with t.subTest('nothing that changes the task'):
-            new_description.return_value = None
-            ret = t.se.delta(t.node, {})
-            t.assertEqual(ret, {})
 
 
 class SuppliedTitleTests(TestCase):

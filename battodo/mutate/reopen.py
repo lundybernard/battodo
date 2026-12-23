@@ -20,6 +20,7 @@ from ..supplied import SuppliedEdit
 from ..task import Task
 from .addition import SUBTASK_INDENT
 from .changeset import Changeset, Event
+from .task_edit import TaskEdit
 from .task_event import TaskEvent
 from .task_id import TaskId
 
@@ -100,7 +101,9 @@ class Reopen:
         The task the reopen names takes its fields, title and
         description.
         """
-        written = self.checked
+        # Read first: a refused field value comes before a refused change of
+        # a subtask.
+        fields = self._edit.fields
         self.refuse_nested_changes()
         doc = TodoDocument(self.restored.text)
         for task in self.opened:
@@ -108,35 +111,16 @@ class Reopen:
             task_id = self._task_ids[task.raw_index]
             if task_id.new:
                 doc.set_field(task.raw_index, 'ID', task_id.value)
-        node = self.node
-        doc.set_fields(node.raw_index, written)
-        new_title = self.new_title
-        if new_title is not None:
-            doc.set_title(node.raw_index, new_title)
-        new_description = self.new_description
-        if new_description is not None:
-            doc.set_description(node, new_description)
+        self._edit.apply(doc, fields)
         return doc
 
     @property
-    def checked(self) -> dict[str, str | None]:
-        """The named fields that change the task, read, a cleared one None.
-
-        The values are read before the task, and the task only where a
-        field is named.
-
-        Raises
-        ------
-        ValueError
-            A supplied value does not read.
-        """
-        edit = self.edit
-        if not edit.changed:
-            return {}
-        return edit.changes(self.node)
+    def _edit(self) -> TaskEdit:
+        """The changes to the task, which `node` looks up."""
+        return TaskEdit(self._supplied, self)
 
     @property
-    def edit(self) -> 'SuppliedEdit':
+    def _supplied(self) -> SuppliedEdit:
         """The named fields, title, description and list.
 
         The fields are read against the day of the task.
@@ -193,14 +177,8 @@ class Reopen:
             such a field.
         """
         stream = self.stream
-        if not stream.nested:
-            return
-        if self.list_name is not None:
-            raise ValueError(
-                f'{stream.title!r} is a subtask: --list moves a top-level '
-                'task, and its subtasks with it'
-            )
-        self.edit.refuse_root_fields()
+        if stream.nested:
+            self._supplied.refuse_nested(stream.title)
 
     @property
     def path(self) -> Path:
@@ -380,40 +358,6 @@ class Reopen:
         return self.ancestry[-1]
 
     @property
-    def new_title(self) -> str | None:
-        """The title that changes the task, or None.
-
-        The title is read before the task, and the task only where a
-        title is named.
-
-        Raises
-        ------
-        ValueError
-            The title holds a line break.
-        """
-        edit = self.edit
-        if edit.checked_title is None:
-            return None
-        return edit.new_title(self.node)
-
-    @property
-    def new_description(self) -> list[str] | None:
-        """The description lines that change the task, or None.
-
-        The description is read before the task, and the task only where
-        a description is named.
-
-        Raises
-        ------
-        ValueError
-            A description line is refused.
-        """
-        edit = self.edit
-        if edit.checked_description is None:
-            return None
-        return edit.new_description(self.node)
-
-    @property
     def entry(self) -> str:
         """The task line as written."""
         return self.document.lines[self.node.raw_index]
@@ -448,7 +392,7 @@ class Reopen:
         A top-level task that comes back to another list records the
         list it left.
         """
-        delta = self.edit.delta(self.node, self.checked)
+        delta = self._edit.delta(self._edit.fields)
         list_left, list_name = self.list_left, self.path.stem
         if list_left != list_name:
             delta['list'] = [list_left, list_name]

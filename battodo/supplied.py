@@ -8,17 +8,9 @@ the source as it was.
 """
 
 import re
-from collections.abc import Mapping
 from datetime import date
-from typing import Any
 
-from .parser import (
-    CHECKBOX_RE,
-    SCHEMA_FIELDS,
-    TaskNode,
-    join_description,
-    parse_date,
-)
+from .parser import CHECKBOX_RE, SCHEMA_FIELDS, parse_date
 from .repeat import next_due
 
 # The fields a top-level task owns. SCHEMA.md gives a subtask no `P` of
@@ -42,8 +34,7 @@ class SuppliedEdit:
     """The fields, the title, the description and the list an update names.
 
     Each value is read before any write. The clear token is decoded here
-    alone. A value the task holds is no change (ADR 0028), so each
-    comparison takes the task as the update finds it.
+    alone.
     """
 
     def __init__(
@@ -129,46 +120,6 @@ class SuppliedEdit:
         text = '' if self.description == CLEAR_TOKEN else self.description
         return SuppliedDescription(text).lines
 
-    def changes(self, node: TaskNode) -> dict[str, str | None]:
-        """The named fields that change `node`, read, a cleared one None.
-
-        A value the task holds is no change, and a clear of a field the
-        task does not carry, or carries empty, is no change either.
-        """
-        held = node.fields
-        return {
-            name: value
-            for name, value in self.changed.items()
-                if value != held.get(name)
-                and (value is not None or held.get(name))
-        }  # fmt: skip
-
-    def new_title(self, node: TaskNode) -> str | None:
-        """The named title where it changes `node`, or None.
-
-        The list reads a title back without its outer spaces, so they
-        are no change.
-        """
-        title = self.checked_title
-        if title is None or title.strip() == node.title:
-            return None
-        return title
-
-    def new_description(self, node: TaskNode) -> list[str] | None:
-        """The named description lines where they change `node`, or None."""
-        lines = self.checked_description
-        return None if lines == node.description_lines else lines
-
-    def refuse_root_fields(self) -> None:
-        """Refuse a named field that only the top-level task carries.
-
-        Raises
-        ------
-        ValueError
-            The fields name one.
-        """
-        self._supplied.refuse_root_fields()
-
     def refuse_nested(self, title: str | None) -> None:
         """Refuse a list, or a field the top-level task owns, on a subtask.
 
@@ -188,29 +139,6 @@ class SuppliedEdit:
                 'and its subtasks with it'
             )
         self._supplied.refuse_root_fields()
-
-    def delta(
-        self,
-        node: TaskNode,
-        written: Mapping[str, str | None],
-    ) -> dict[str, list[Any]]:
-        """Each written field, title and description that changes `node`.
-
-        Each stands against the one it replaces. A cleared field or
-        description stands as None.
-        """
-        delta: dict[str, list[Any]] = {
-            name: [node.fields.get(name), value]
-            for name, value in written.items()
-        }
-        new_title = self.new_title(node)
-        if new_title is not None:
-            delta['title'] = [node.title, new_title]
-        new_description = self.new_description(node)
-        if new_description is not None:
-            text = join_description(new_description)
-            delta['description'] = [node.description, text]
-        return delta
 
 
 class SuppliedTitle:
