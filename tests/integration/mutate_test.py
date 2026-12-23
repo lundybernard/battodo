@@ -37,6 +37,7 @@ from battodo.selector import SelectionError
 from battodo.supplied import SuppliedEdit
 from battodo.task import Task
 from tests.environment import TZ
+from tests.integration.lists_test import write as write_list
 
 TODAY = date(2026, 8, 8)
 # A completion day the user gives, earlier than TODAY.
@@ -103,6 +104,14 @@ NO_ID_PARENT_LIST = (
     '## Open\n\n- [ ] A parent of subtasks with no id [P:3]\n'
     '  - [ ] A fieldless subtask to write\n'
     '  - [ ] A fieldless subtask that stays open\n'
+)
+# Two subtasks that a hand edit indented by four and by three spaces, each
+# below its parent.
+HAND_INDENTED_TASKS = (
+    '- [ ] A parent of a hand-indented subtask [P:1] [ID:hp02ab]',
+    '    - [ ] A hand-indented subtask [ID:hi01ab]',
+    '- [ ] A parent of an oddly indented subtask [P:1] [ID:op01ab]',
+    '   - [ ] An oddly indented subtask [ID:oi01ab]',
 )
 # The fields the recurring task rr01ab gains at its completion on TODAY.
 RR01AB_GAINED = {'DUE': '2026-08-15', 'ADDED': '2026-08-08'}
@@ -663,6 +672,7 @@ class SubtaskAdditionTests(TestCase):
 
     def setUp(t) -> None:
         t.source = a_source(t)
+        t.id_choice = an_id_choice(t)
         t.sa = SubtaskAddition(
             a_task(t.source, '9o71lx', TODAY),
             'a-list',
@@ -788,8 +798,52 @@ class SubtaskAdditionTests(TestCase):
             t.assertEqual(ret, f'## Open\n\n{stamp}\n{unrecorded.entry}\n')
 
     def test_entry(t) -> None:
-        ret = t.sa.entry
-        t.assertRegex(ret, r'^  - \[ \] A new subtask \[LOE:2\] \[ID:\w{6}\]$')
+        with t.subTest('the supplied fields, then the id'):
+            ret = t.sa.entry
+            t.assertRegex(
+                ret,
+                r'^  - \[ \] A new subtask \[LOE:2\] \[ID:\w{6}\]$',
+            )
+
+        write_list(t.source, 'a-hand-indented-list', *HAND_INDENTED_TASKS)
+        titled = subtask(
+            t.source,
+            '9o71lx',
+            title='A title [LOE:9] around it',
+            fields={'LOE': '3'},
+        )
+        cases = {
+            'a field in the title takes the supplied value, in its place': (
+                titled,
+                '  - [ ] A title [LOE:3] around it [ID:nw01ab]',
+            ),
+            'the space before a title stays, the spaces after it go': (
+                subtask(t.source, '9o71lx', title=' A spaced title  '),
+                '  - [ ]  A spaced title [ID:nw01ab]',
+            ),
+            'two spaces deeper than a parent that a hand indented by four': (
+                subtask(t.source, 'hi01ab', list_name='a-hand-indented-list'),
+                '      - [ ] A new subtask [ID:nw01ab]',
+            ),
+            'two spaces deeper than a parent that a hand indented by three': (
+                subtask(t.source, 'oi01ab', list_name='a-hand-indented-list'),
+                '     - [ ] A new subtask [ID:nw01ab]',
+            ),
+            'an id in the title gives its place to the new id': (
+                subtask(
+                    t.source, '9o71lx', title='A title [ID:tt01aa] around it'
+                ),
+                '  - [ ] A title [ID:nw01ab] around it',
+            ),
+        }
+        for name, (added, expected) in cases.items():
+            with t.subTest(name):
+                t.id_choice.reset_mock()
+                t.id_choice.side_effect = 'nw01ab'
+
+                ret = added.entry
+
+                t.assertEqual(ret, expected)
 
     def test_block(t) -> None:
         with t.subTest('the subtask line alone, where it has no description'):
