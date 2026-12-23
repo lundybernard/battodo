@@ -49,7 +49,13 @@ class Reopen:
         self._with_subtasks = with_subtasks
 
     def write(self) -> None:
-        """Write the list and its events."""
+        """Write the list and its events.
+
+        Raises
+        ------
+        ValueError, SelectionError, ListError
+            As `lists` raises them, before the first write.
+        """
         Changeset.from_mutation(self).write()
 
     @property
@@ -57,6 +63,20 @@ class Reopen:
         """The text of the list, by its path.
 
         The text is read first, so its refusals come first.
+
+        Raises
+        ------
+        ValueError
+            A supplied value does not read, the selector names several
+            closed tasks, a subtask is given a list or a field only the
+            top-level task carries, no list and no record holds the line
+            of a subtask, the title holds a line break, or a description
+            line is refused.
+        SelectionError
+            The selector names no closed task.
+        ListError
+            The list named, or else the one the task left, is not a
+            discovered list.
         """
         text = self._text
         return {self.path: text}
@@ -75,8 +95,14 @@ class Reopen:
 
         Raises
         ------
+        ValueError
+            The selector names several closed tasks, or no list is named,
+            and no list and no record holds the line of a subtask.
+        SelectionError
+            The selector names no closed task.
         ListError
             The name is not a discovered list.
+            That name is `list_name`, or else the one in the record.
         """
         return self._restoration.path
 
@@ -91,21 +117,7 @@ class Reopen:
 
     @property
     def _text(self) -> str:
-        """The list with the task open in it.
-
-        Raises
-        ------
-        ValueError
-            A supplied value does not read, the selector names several
-            closed tasks, a subtask is given a list or a field only the
-            top-level task carries, no list or record holds the line of
-            a subtask, the title holds a line break, or a description
-            line is refused.
-        SelectionError
-            The selector names no open task and no closed task.
-        ListError
-            The list named is not a discovered list.
-        """
+        """The list with the task open in it."""
         return self._document.text
 
     @property
@@ -147,14 +159,7 @@ class Reopen:
         )
 
     def _refuse_nested_changes(self) -> None:
-        """Refuse a list, or a field the top-level task owns, on a subtask.
-
-        Raises
-        ------
-        ValueError
-            The stream is a subtask's, and the reopen names a list or
-            such a field.
-        """
+        """Refuse a list, or a field the top-level task owns, on a subtask."""
         if self._restoration.stream.nested:
             self._supplied.refuse_nested(self._restoration.stream.title)
 
@@ -206,7 +211,13 @@ class Reopen:
 
     @property
     def entry(self) -> str:
-        """The task line as written."""
+        """The task line as written.
+
+        Raises
+        ------
+        ValueError, SelectionError, ListError
+            As `lists` raises them.
+        """
         return self._document.lines[self._restoration.node.raw_index]
 
     @property
@@ -215,6 +226,19 @@ class Reopen:
 
         The event of the task the reopen names carries its changes and
         its attributes.
+
+        Raises
+        ------
+        ValueError
+            The selector names several closed tasks, no list and no record
+            holds the line of a subtask, a supplied value does not read,
+            the title holds a line break, or a description line is
+            refused.
+        SelectionError
+            The selector names no closed task.
+        ListError
+            The list named, or else the one the task left, is not a
+            discovered list.
         """
         return [
             OpenedTask(

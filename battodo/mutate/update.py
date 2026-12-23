@@ -44,7 +44,13 @@ class Update:
         self._with_subtasks = with_subtasks
 
     def write(self) -> None:
-        """Write the list, its log records and its events."""
+        """Write the list, its log records and its events.
+
+        Raises
+        ------
+        ValueError, SelectionError, ListError
+            As `lists` raises them, before the first write.
+        """
         Changeset.from_mutation(self).write()
 
     @property
@@ -86,6 +92,9 @@ class Update:
 
         Raises
         ------
+        SelectionError
+            No list is named, and the selector does not name exactly one
+            open task.
         ListError
             `list_name` names no discovered list.
         """
@@ -173,6 +182,8 @@ class Update:
 
         Raises
         ------
+        SelectionError
+            The selector does not name exactly one open task.
         ValueError
             A subtask is given a list or a field only the top-level
             task carries.
@@ -183,15 +194,7 @@ class Update:
 
     @property
     def _checked(self) -> dict[str, str | None]:
-        """The named fields that change the task, read, a cleared one None.
-
-        Raises
-        ------
-        ValueError
-            The update asks for the subtasks of a reopen, no field, title
-            or description changes the task and no list moves it, or a
-            supplied value does not read.
-        """
+        """The named fields that change the task, read, a cleared one None."""
         if self._with_subtasks:
             raise ValueError(
                 f'{self._task.selector!r} names an open task: '
@@ -240,7 +243,13 @@ class Update:
 
     @property
     def entry(self) -> str:
-        """The task line as written."""
+        """The task line as written.
+
+        Raises
+        ------
+        ValueError, SelectionError, ListError
+            As `lists` raises them.
+        """
         return self._document.lines[self.node.raw_index]
 
     @property
@@ -248,6 +257,11 @@ class Update:
         """One `TaskUpdated`, on the stream of the task.
 
         A move names the list the task leaves.
+
+        Raises
+        ------
+        ValueError, SelectionError, ListError
+            As `lists` raises them, those of `node` first.
         """
         return [
             TaskEvent(
