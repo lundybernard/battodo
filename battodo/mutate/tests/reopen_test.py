@@ -395,15 +395,15 @@ class OpenedTaskTests(TestCase):
     def setUp(t) -> None:
         t.node = parent_node()
         t.node.done = True
-        t.task_id = Mock(spec=['new', 'value'], new=False, value='pp02cd')
+        t.task_id = Mock(spec=['delta', 'value'], delta={}, value='pp02cd')
         t.ot = OpenedTask(
             ancestry_of(t.node, path='a path'), t.task_id, 'a-list'
         )
 
     @patch(f'{SRC}.TaskEvent', autospec=True)
-    @patch.object(OpenedTask, '_opening', new_callable=PropertyMock)
-    def test_event(t, opening: PropertyMock, task_event: MagicMock) -> None:
-        opening.return_value = sentinel.opening
+    @patch.object(OpenedTask, '_delta', new_callable=PropertyMock)
+    def test_event(t, delta: PropertyMock, task_event: MagicMock) -> None:
+        delta.return_value = sentinel.delta
         t.ot._ancestry = ancestry_of(parent_node(), t.node, path='a path')
         t.ot._attrs = {'cost': '45.00'}
 
@@ -414,21 +414,21 @@ class OpenedTaskTests(TestCase):
             'pp02cd',
             t.node,
             'a-list',
-            delta=sentinel.opening,
+            delta=sentinel.delta,
             path='a path',
             attrs={'cost': '45.00'},
         )
         t.assertIs(ret, task_event.return_value.event)
 
-    def test__opening(t) -> None:
+    def test__delta(t) -> None:
         with t.subTest('default parameters: the opening alone'):
-            ret = t.ot._opening
+            ret = t.ot._delta
             t.assertEqual(ret, {'done': [True, False]})
 
         with t.subTest('the changes to the named task go first'):
             t.ot._raw_delta = {'P': ['4', '5']}
 
-            ret = t.ot._opening
+            ret = t.ot._delta
 
             t.assertEqual(
                 list(ret.items()),
@@ -436,9 +436,9 @@ class OpenedTaskTests(TestCase):
             )
 
         with t.subTest('a task with no id takes one before the opening'):
-            t.task_id.new = True
+            t.task_id.delta = {'ID': [None, 'pp02cd']}
 
-            ret = t.ot._opening
+            ret = t.ot._delta
 
             t.assertEqual(
                 list(ret.items()),

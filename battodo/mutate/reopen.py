@@ -271,16 +271,16 @@ class OpenedTask:
             self._task_id.value,
             self._ancestry.node,
             self._list_name,
-            delta=self._opening,
+            delta=self._delta,
             path=self._ancestry.nested_path,
             attrs=self._attrs,
         ).event
 
     @property
-    def _opening(self) -> dict[str, list[Any]]:
+    def _delta(self) -> dict[str, list[Any]]:
         """The changes given, the id a task with none takes, the opening."""
-        delta = dict(self._raw_delta or {})
-        if self._task_id.new:
-            delta['ID'] = [None, self._task_id.value]
-        delta['done'] = [True, False]
-        return delta
+        return {
+            **(self._raw_delta or {}),
+            **self._task_id.delta,
+            'done': [True, False],
+        }
