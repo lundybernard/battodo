@@ -1,7 +1,13 @@
 from unittest import TestCase
 from unittest.mock import MagicMock, Mock, PropertyMock, call, patch, sentinel
 
-from ...tests.samples import LIST_PATH, OPEN_HEADING, named_task, parent_node
+from ...tests.samples import (
+    LIST_PATH,
+    OPEN_HEADING,
+    child_node,
+    named_task,
+    parent_node,
+)
 from ..annotation import Annotation
 
 SRC = 'battodo.mutate.annotation'
@@ -191,6 +197,11 @@ class AnnotationTests(TestCase):
 
     @patch(f'{SRC}.Ancestry', autospec=True)
     def test__ancestry(t, ancestry: MagicMock) -> None:
+        # Two tasks, so the named task alone is not the whole ancestry.
+        child = child_node()
+        t.an._task = named_task(t.parent, child)
+
         ret = t.an._ancestry
-        ancestry.assert_called_once_with(t.task.ancestry)
+
+        ancestry.assert_called_once_with([t.parent, child])
         t.assertIs(ret, ancestry.return_value)
