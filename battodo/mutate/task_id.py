@@ -1,6 +1,7 @@
 """The id that names the stream of a task."""
 
 from functools import cached_property
+from typing import Any
 
 from ..journal import UPDATED_EVENT, new_task_id
 from ..parser import TaskNode
@@ -33,9 +34,6 @@ class TaskId:
     def assignment(self, list_name: str) -> Event:
         """The `TaskUpdated` that records a new id, on its own stream.
 
-        The delta holds the id against null, also where the line holds
-        an empty `[ID:]`.
-
         Parameters
         ----------
         list_name : str
@@ -44,12 +42,23 @@ class TaskId:
         Returns
         -------
         Event
-            The `TaskUpdated`, with that delta.
+            The `TaskUpdated`, with `delta`.
         """
         return TaskEvent(
             UPDATED_EVENT,
             self.value,
             self._node,
             list_name,
-            delta={'ID': [None, self.value]},
+            delta=self.delta,
         ).event
+
+    @property
+    def delta(self) -> dict[str, list[Any]]:
+        """The change a new id makes to the fields of the task.
+
+        A new id stands against null, also where the line holds an empty
+        `[ID:]`. An id that the line carries is no change.
+        """
+        if not self.new:
+            return {}
+        return {'ID': [None, self.value]}

@@ -1,6 +1,6 @@
 from typing import Any
 from unittest import TestCase
-from unittest.mock import MagicMock, call, patch
+from unittest.mock import MagicMock, call, patch, sentinel
 
 from ...tests.samples import bare_node
 from ..task_id import TaskId
@@ -72,24 +72,36 @@ class TaskIdTests(TestCase):
             t.assertIs(ret, True)
 
     @patch(f'{SRC}.TaskEvent', autospec=True)
+    @patch.object(TaskId, 'delta', sentinel.delta)
     def test_assignment(t, task_event: MagicMock) -> None:
         t.ti.value = 'nw01ab'
-        cases = {
-            'a line with no id: the new id against null': {'P': '2'},
-            'a line with an empty id: against null too': {'ID': ''},
+
+        ret = t.ti.assignment('a-list')
+
+        task_event.assert_called_once_with(
+            'TaskUpdated',
+            'nw01ab',
+            t.node,
+            'a-list',
+            delta=sentinel.delta,
+        )
+        t.assertIs(ret, task_event.return_value.event)
+
+    def test_delta(t) -> None:
+        t.ti.value = 'nw01ab'
+        cases: dict[str, tuple[dict[str, str], dict[str, list[Any]]]] = {
+            'an id on the line: no change': ({'ID': '9o71lx'}, {}),
+            'no id: the new id against null': (
+                {'P': '2'},
+                {'ID': [None, 'nw01ab']},
+            ),
+            'an empty id: against null too': (
+                {'ID': ''},
+                {'ID': [None, 'nw01ab']},
+            ),
         }
-        for name, fields in cases.items():
+        for name, (fields, expected) in cases.items():
             with t.subTest(name):
-                task_event.reset_mock()
                 t.node.fields = fields
-
-                ret = t.ti.assignment('a-list')
-
-                task_event.assert_called_once_with(
-                    'TaskUpdated',
-                    'nw01ab',
-                    t.node,
-                    'a-list',
-                    delta={'ID': [None, 'nw01ab']},
-                )
-                t.assertIs(ret, task_event.return_value.event)
+                ret = t.ti.delta
+                t.assertEqual(ret, expected)
