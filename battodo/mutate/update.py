@@ -4,13 +4,14 @@ from functools import cached_property
 from pathlib import Path
 from typing import Any
 
-from ..journal import UPDATED_EVENT, new_task_id
+from ..journal import UPDATED_EVENT
 from ..lists import TodoList
 from ..parser import Ancestry, TaskNode, TodoDocument
 from ..supplied import SuppliedEdit
 from ..task import Task
 from .changeset import Changeset, Event
 from .task_event import TaskEvent
+from .task_id import TaskId
 
 
 class Update:
@@ -169,9 +170,9 @@ class Update:
     def written(self) -> dict[str, str | None]:
         """The fields written: the named ones, then an id if none."""
         checked = self.checked
-        if self.node.task_id:
-            return checked
-        return {**checked, 'ID': self.task_id}
+        if self._task_id.new:
+            return {**checked, 'ID': self._task_id.value}
+        return checked
 
     @property
     def node(self) -> TaskNode:
@@ -289,12 +290,12 @@ class Update:
         )
 
     @cached_property
-    def task_id(self) -> str:
+    def _task_id(self) -> TaskId:
         """The task's id, or a new one.
 
         Cached: a new id is drawn at random, so every read names one.
         """
-        return self.node.task_id or new_task_id()
+        return TaskId(self.node)
 
     @property
     def nested(self) -> bool:
@@ -315,7 +316,7 @@ class Update:
         return [
             TaskEvent(
                 UPDATED_EVENT,
-                self.task_id,
+                self._task_id.value,
                 self.node,
                 self.task.path.stem,
                 delta=self.delta,
@@ -326,7 +327,11 @@ class Update:
 
     @property
     def delta(self) -> dict[str, list[Any]]:
-        """Each value written against the one it replaced."""
+        """Each value written against the one it replaced.
+
+        The delta of an edit records each field as the line held it, so a
+        new id stands against the `""` of an empty `[ID:]`.
+        """
         delta = self.edit.delta(self.node, self.written)
         if self.moved:
             delta['list'] = [self.task.path.stem, self.path.stem]

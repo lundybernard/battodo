@@ -7,7 +7,6 @@ from ...tests.samples import (
     OPEN_HEADING,
     SOURCE,
     TODAY,
-    bare_node,
     child_node,
     grandchild_node,
     named_task,
@@ -257,21 +256,28 @@ class UpdateTests(TestCase):
         )
         t.assertIs(ret, doc)
 
-    @patch.object(Update, 'node', new_callable=PropertyMock)
     @patch.object(Update, 'checked', new_callable=PropertyMock)
-    def test_written(t, checked: PropertyMock, node: PropertyMock) -> None:
+    def test_written(t, checked: PropertyMock) -> None:
         checked.return_value = {'P': '5'}
-        t.up.task_id = 'zz01ab'
 
         with t.subTest('the named fields, on a task that has an id'):
-            node.return_value = t.parent
+            t.up._task_id = Mock(spec=['new'], new=False)
             ret = t.up.written
             t.assertEqual(ret, {'P': '5'})
 
-        with t.subTest('and an id, on a task that has none'):
-            node.return_value = bare_node()
+        with t.subTest('then an id, on a task that has none'):
+            checked.reset_mock()
+            t.up._task_id = Mock(
+                spec=['new', 'value'],
+                new=True,
+                value='zz01ab',
+            )
+
             ret = t.up.written
-            t.assertEqual(ret, {'P': '5', 'ID': 'zz01ab'})
+
+            # The line takes the fields in this order.
+            in_order = [('P', '5'), ('ID', 'zz01ab')]
+            t.assertEqual([*ret.items()], in_order)
 
     @patch.object(Update, 'edit', new_callable=PropertyMock)
     def test_node(t, edit: PropertyMock) -> None:
@@ -476,25 +482,18 @@ class UpdateTests(TestCase):
         )
         t.assertIs(ret, supplied_edit.return_value)
 
-    @patch(f'{SRC}.new_task_id', autospec=True)
+    @patch(f'{SRC}.TaskId', autospec=True)
     @patch.object(Update, 'node', new_callable=PropertyMock)
-    def test_task_id(t, node: PropertyMock, new_task_id: MagicMock) -> None:
-        with t.subTest('the id the task carries'):
-            node.return_value = t.parent
-            ret = t.up.task_id
-            t.assertEqual(ret, '9o71lx')
+    def test__task_id(t, node: PropertyMock, task_id: MagicMock) -> None:
+        node.return_value = sentinel.node
 
-        with t.subTest('a new one, drawn once, where it carries none'):
-            # Two reads: an id drawn at random must name one task.
-            t.up = Update(t.task, {'P': '5'})
-            node.return_value = bare_node()
+        # Two reads: a new id must name one task.
+        ret = t.up._task_id
+        again = t.up._task_id
 
-            ret = t.up.task_id
-            t.assertIs(ret, new_task_id.return_value)
-
-            again = t.up.task_id
-            t.assertIs(again, ret)
-            new_task_id.assert_called_once_with()
+        task_id.assert_called_once_with(sentinel.node)
+        t.assertIs(ret, task_id.return_value)
+        t.assertIs(again, ret)
 
     def test_nested(t) -> None:
         with t.subTest('a top-level task is not nested'):
@@ -533,7 +532,7 @@ class UpdateTests(TestCase):
         node.return_value = t.parent
         ancestry.return_value = MagicMock(spec=['nested_path'])
         ancestry.return_value.nested_path = 'a path'
-        t.up.task_id = '9o71lx'
+        t.up._task_id = Mock(spec=['value'], value='pp02cd')
         t.up.attrs = {'cost': '45.00'}
 
         ret = t.up.events
@@ -541,7 +540,7 @@ class UpdateTests(TestCase):
         # The event names the list the task leaves, not the one it joins.
         task_event.assert_called_once_with(
             'TaskUpdated',
-            '9o71lx',
+            'pp02cd',
             t.parent,
             'a-list',
             delta=sentinel.delta,

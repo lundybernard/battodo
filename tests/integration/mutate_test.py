@@ -1093,7 +1093,9 @@ class UpdateTests(TestCase):
 
             ret = unidentified.text
 
-            line = f'- [ ] A task with no id [P:5] [ID:{unidentified.task_id}]'
+            (event,) = unidentified.events
+            _, task_id = event.payload['delta']['ID']
+            line = f'- [ ] A task with no id [P:5] [ID:{task_id}]'
             t.assertEqual(ret, A_LIST.replace(NO_ID_TASK, line))
 
         with t.subTest('a task with no id takes one after its new field'):
@@ -1365,7 +1367,7 @@ class UpdateTests(TestCase):
 
             (event,) = child.events
 
-            t.assertEqual(event.stream, f'task/{child.task_id}')
+            t.assertEqual(event.stream, f'task/{id_on(child.entry)}')
 
         with t.subTest('a subtask records where it sits'):
             t.up = Update(
@@ -1430,7 +1432,7 @@ class UpdateTests(TestCase):
             ),
             'a new id, against null': (
                 unidentified,
-                {'P': ['2', '5'], 'ID': [None, unidentified.task_id]},
+                {'P': ['2', '5'], 'ID': [None, id_on(unidentified.entry)]},
             ),
             'a move: the list it leaves and the list it joins': (
                 Update(
