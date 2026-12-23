@@ -34,7 +34,7 @@ class Completion:
         scratched: bool = False,
     ) -> None:
         self._task = task
-        self.attrs = attrs
+        self._attrs = attrs
         self._scratched = scratched
 
     def write(self) -> None:
@@ -93,14 +93,12 @@ class Completion:
     @property
     def document(self) -> TodoDocument:
         """The task's list: lines stamped, checked off, or dropped."""
-        lines = self.lines
-        stamps = lines.stamps
         doc = TodoDocument(self._task.doc.text)
-        for index, fields in stamps.items():
+        for index, fields in self._lines.stamps.items():
             doc.set_fields(index, fields)
-        for index in lines.checked_off:
+        for index in self._lines.checked_off:
             doc.mark_done(index)
-        doc.drop(lines.dropped)
+        doc.drop(self._lines.dropped)
         return doc
 
     @property
@@ -121,14 +119,14 @@ class Completion:
         return self._subtask.task_id or repr(self._subtask.title)
 
     @cached_property
-    def lines(self) -> 'CompletionLines':
+    def _lines(self) -> 'CompletionLines':
         """The lines the close stamps, checks off and drops.
 
         Cached: they draw new ids, and the events name the same ones.
         """
         return CompletionLines(
             self._task.ancestry,
-            self.completed_on,
+            self._completed_on,
             self._scratched,
         )
 
@@ -138,7 +136,7 @@ class Completion:
         return self._repeating_subtasks[0]
 
     @property
-    def completed_on(self) -> date:
+    def _completed_on(self) -> date:
         """The day the completion is for: the given day, or the clock's."""
         return self._task.today
 
@@ -153,43 +151,39 @@ class Completion:
 
         A scratch records one `TaskScratched` instead.
         """
-        return [*self.assignments, *self._closes]
+        return [*self._assignments, *self._closes]
 
     @property
     def _closes(self) -> list['Event']:
         """One event per completion, deepest first."""
-        return [completion.event for completion in self.completions]
+        return [completion.event for completion in self._completions]
 
     @property
-    def completions(self) -> list['TaskCompletion']:
+    def _assignments(self) -> list['Event']:
+        """The `TaskUpdated` of each closed task given a new id."""
+        return [
+            task_id.assignment(self.path.stem)
+            for task_id in self._lines.assigned
+        ]
+
+    @property
+    def _completions(self) -> list['TaskCompletion']:
         """One per task the completion finishes, deepest first.
 
         The recurrence takes the fields it gains. The attributes go to
         the named task alone.
         """
-        lines = self.lines
-        recurrence, gained = lines.recurrence, lines.recurrence_fields
-        day, ancestries = self.completed_on, lines.ancestries
-        list_name = self.path.stem
         return [
             TaskCompletion(
                 ancestry,
-                lines.ids[ancestry.node.raw_index],
-                gained if ancestry.node is recurrence else {},
-                day,
-                list_name,
-                self.attrs if ancestry is ancestries[0] else None,
+                self._lines.ids[ancestry.node.raw_index],
+                self._lines.gained(ancestry.node),
+                self._completed_on,
+                self.path.stem,
+                self._attrs if ancestry.node is self._task.node else None,
                 self._scratched,
             )
-            for ancestry in ancestries
-        ]
-
-    @property
-    def assignments(self) -> list['Event']:
-        """The `TaskUpdated` of each closed task given a new id."""
-        return [
-            task_id.assignment(self.path.stem)
-            for task_id in self.lines.assigned
+            for ancestry in self._lines.ancestries
         ]
 
 
@@ -208,8 +202,8 @@ class CompletionLines:
         scratched: bool = False,
     ) -> None:
         self.ancestry = ancestry
-        self.day = day
-        self.scratched = scratched
+        self._day = day
+        self._scratched = scratched
 
     @property
     def stamps(self) -> dict[int, dict[str, str]]:
@@ -217,32 +211,59 @@ class CompletionLines:
 
         A task still in the list gains the id of its stream. The
         recurrence gains its own fields as well.
-        """
-        recurrence = self.recurrence
-        if recurrence is None:
-            dropped = self.dropped
-            return {
-                index: {'ID': value}
-                for index, value in self.ids.items()
-                    if index not in dropped
-            }  # fmt: skip
-        index = recurrence.raw_index
-        return {index: {**self.recurrence_fields, 'ID': self.ids[index]}}
 
-    @property
-    def recurrence_fields(self) -> dict[str, str]:
-        """The fields the recurrence gains, or none without one.
+        Raises
+        ------
+        RepeatError
+            The `[REPEAT:]` of the recurrence does not read.
+        """
+        return {
+            ancestry.node.raw_index: {
+                **self.gained(ancestry.node),
+                'ID': self.ids[ancestry.node.raw_index],
+            }
+            for ancestry in self._kept
+        }
+
+    def gained(self, node: TaskNode) -> dict[str, str]:
+        """The fields that `node` gains: none unless the close reschedules it.
 
         Its next due date, and on a top-level task the day as its
         `[ADDED:]`, so its age counts from the last completion.
+
+        Parameters
+        ----------
+        node : TaskNode
+            A task that the close finishes.
+
+        Returns
+        -------
+        dict[str, str]
+            Each value, by the name of its field.
+
+        Raises
+        ------
+        RepeatError
+            Its `[REPEAT:]` does not read.
         """
-        rescheduled = self.rescheduled
-        if rescheduled is None:
+        if node is not self._recurrence:
             return {}
-        fields = {'DUE': rescheduled.isoformat()}
-        if self.root_done:
-            fields['ADDED'] = self.day.isoformat()
+        due = next_due(node.fields['REPEAT'], self._day)
+        fields = {'DUE': due.isoformat()}
+        if self._root_done:
+            fields['ADDED'] = self._day.isoformat()
         return fields
+
+    @property
+    def ids(self) -> dict[int, str]:
+        """The id of each task the close finishes, by its line.
+
+        A task with no id takes a new one. The first read draws every new
+        id, deepest first, also where the reader looks up one line.
+        """
+        return {
+            index: task_id.value for index, task_id in self._task_ids.items()
+        }
 
     @property
     def _kept(self) -> list[Ancestry]:
@@ -273,36 +294,42 @@ class CompletionLines:
         and its notes. Its children do not carry over. A scratch drops
         the block of the named task.
         """
-        if self.scratched:
+        if self._scratched:
             return self.ancestry[-1].block
-        recurrence = self.recurrence
-        if recurrence is not None:
-            return set().union(*(child.block for child in recurrence.children))
-        if self.root_done:
+        if self._recurrence is not None:
+            return set().union(
+                *(child.block for child in self._recurrence.children)
+            )
+        if self._root_done:
             return self.root.block
         return set()
 
     @property
-    def root_done(self) -> bool:
-        """Whether the close finishes the top-level task."""
-        return not self.ancestries[-1].nested
+    def _recurrence(self) -> TaskNode | None:
+        """The task the close reschedules, or None.
+
+        The last task the close finishes, where it repeats. A scratch
+        reschedules nothing.
+        """
+        if self._scratched or not self.ancestries[-1].node.repeat:
+            return None
+        return self.ancestries[-1].node
 
     @property
-    def ids(self) -> dict[int, str]:
-        """The id of each task the close finishes, by its line.
-
-        A task with no id takes a new one. The first read draws every new
-        id, deepest first, also where the reader looks up one line.
-        """
-        return {
-            index: task_id.value for index, task_id in self._task_ids.items()
-        }
+    def _root_done(self) -> bool:
+        """Whether the close finishes the top-level task."""
+        return not self.ancestries[-1].nested
 
     @property
     def assigned(self) -> list[TaskId]:
         """Each new id that a line of the list takes, deepest first.
 
         A block that goes keeps no line to carry an id, so it takes none.
+
+        Raises
+        ------
+        RepeatError
+            As `stamps` raises it.
         """
         return [
             task_id
@@ -321,30 +348,6 @@ class CompletionLines:
             ancestry.node.raw_index: TaskId(ancestry.node)
             for ancestry in self.ancestries
         }
-
-    @property
-    def rescheduled(self) -> date | None:
-        """The next due date of the recurrence, or None without one.
-
-        Raises
-        ------
-        RepeatError
-            Its `[REPEAT:]` does not read.
-        """
-        recurrence = self.recurrence
-        if recurrence is None:
-            return None
-        return next_due(recurrence.fields['REPEAT'], self.day)
-
-    @property
-    def recurrence(self) -> TaskNode | None:
-        """The task the close reschedules, or None.
-
-        The last task the close finishes, where it repeats. A scratch
-        reschedules nothing.
-        """
-        last = self.ancestries[-1].node
-        return last if last.repeat and not self.scratched else None
 
     @property
     def root(self) -> TaskNode:
@@ -367,7 +370,7 @@ class CompletionLines:
     @property
     def _still_open(self) -> int:
         """How many tasks at the top of the ancestry the close leaves open."""
-        if self.scratched:
+        if self._scratched:
             return len(self.ancestry) - 1
         return max(self._stops, default=-1) + 1
 

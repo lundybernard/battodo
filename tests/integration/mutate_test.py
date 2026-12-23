@@ -37,7 +37,7 @@ from battodo.mutate import (
 from battodo.mutate.changeset import Mutation
 from battodo.mutate.restoration import Restoration
 from battodo.mutate.task_edit import TaskEdit
-from battodo.parser import Ancestry, TodoDocument
+from battodo.parser import Ancestry
 from battodo.repeat import RepeatError
 from battodo.selector import SelectionError
 from battodo.supplied import SuppliedEdit
@@ -3719,25 +3719,51 @@ class CompletionLinesTests(TestCase):
                 ret = lines.stamps
                 t.assertEqual(ret, expected)
 
-    def test_recurrence_fields(t) -> None:
+    def test_gained(t) -> None:
+        # Each case: the lines, and the fields that each task of the close
+        # gains, deepest first.
         cases = {
             'a top-level recurrence: its next due date, the day as ADDED': (
                 lines_of(t.source, 'A subtask that does not'),
-                {'DUE': '2026-08-15', 'ADDED': '2026-08-08'},
+                [{}, {'DUE': '2026-08-15', 'ADDED': '2026-08-08'}],
+            ),
+            'from the given day': (
+                lines_of(t.source, 'A subtask that does not', GIVEN_DAY),
+                [{}, {'DUE': '2026-08-08', 'ADDED': '2026-08-01'}],
             ),
             'a repeating subtask: its next due date alone': (
                 lines_of(t.stepped, 'rs01ab'),
-                {'DUE': '2026-08-15'},
+                [{'DUE': '2026-08-15'}],
+            ),
+            'a monthly repeat of a subtask': (
+                lines_of(t.stepped, 'os01ab'),
+                [{'DUE': '2026-09-05'}],
             ),
             'none without a recurrence': (
                 lines_of(t.source, 'A subtask of it'),
-                {},
+                [{}],
+            ),
+            'none for a scratch': (
+                lines_of(t.source, 'rr01ab', scratched=True),
+                [{}],
             ),
         }
         for name, (lines, expected) in cases.items():
             with t.subTest(name):
-                ret = lines.recurrence_fields
+                ret = [
+                    lines.gained(ancestry.node)
+                    for ancestry in lines.ancestries
+                ]
                 t.assertEqual(ret, expected)
+
+        with t.subTest('a repeat that does not read is refused'):
+            odd = t.source / 'a-list.md'
+            odd.write_text('## Open\n- [ ] An odd one [REPEAT:often]\n')
+            lines = lines_of(t.source, 'An odd one')
+            (ancestry,) = lines.ancestries
+
+            with t.assertRaisesRegex(RepeatError, "'often'"):
+                _ = lines.gained(ancestry.node)
 
     def test_checked_off(t) -> None:
         cases = {
@@ -3796,22 +3822,6 @@ class CompletionLinesTests(TestCase):
                 ret = lines.dropped
                 t.assertEqual(ret, expected)
 
-    def test_root_done(t) -> None:
-        cases = {
-            'a top-level task with no open child': (
-                lines_of(t.source, 'A task with no id'),
-                True,
-            ),
-            'a subtask beside an open sibling': (
-                lines_of(t.source, 'A subtask of it'),
-                False,
-            ),
-        }
-        for name, (lines, expected) in cases.items():
-            with t.subTest(name):
-                ret = lines.root_done
-                t.assertEqual(ret, expected)
-
     def test_ids(t) -> None:
         with t.subTest('a task keeps its id'):
             lines = lines_of(t.source, 'A subtask that does not')
@@ -3828,58 +3838,6 @@ class CompletionLinesTests(TestCase):
 
             t.assertEqual(list(ret), [3])
             t.assertEqual(again, ret)
-
-    def test_rescheduled(t) -> None:
-        cases = {
-            'the next due date of the recurrence': (
-                lines_of(t.source, 'A subtask that does not'),
-                date(2026, 8, 15),
-            ),
-            'from the given day': (
-                lines_of(t.source, 'A subtask that does not', GIVEN_DAY),
-                date(2026, 8, 8),
-            ),
-            'a monthly repeat of a subtask': (
-                lines_of(t.stepped, 'os01ab'),
-                date(2026, 9, 5),
-            ),
-            'none without a recurrence': (
-                lines_of(t.source, 'A subtask of it'),
-                None,
-            ),
-        }
-        for name, (lines, expected) in cases.items():
-            with t.subTest(name):
-                ret = lines.rescheduled
-                t.assertEqual(ret, expected)
-
-        with t.subTest('a repeat that does not read is refused'):
-            odd = t.source / 'a-list.md'
-            odd.write_text('## Open\n- [ ] An odd one [REPEAT:often]\n')
-            lines = lines_of(t.source, 'An odd one')
-
-            with t.assertRaisesRegex(RepeatError, "'often'"):
-                _ = lines.rescheduled
-
-    def test_recurrence(t) -> None:
-        cases = {
-            'the last task finished, where it repeats': (
-                lines_of(t.source, 'A subtask that does not'),
-                TodoDocument(A_LIST).tasks[2],
-            ),
-            'none where it does not repeat': (
-                lines_of(t.source, 'A subtask of it'),
-                None,
-            ),
-            'none for a scratch': (
-                lines_of(t.source, 'rr01ab', scratched=True),
-                None,
-            ),
-        }
-        for name, (lines, expected) in cases.items():
-            with t.subTest(name):
-                ret = lines.recurrence
-                t.assertEqual(ret, expected)
 
     def test_root(t) -> None:
         lines = lines_of(t.source, 'A subtask of it')
