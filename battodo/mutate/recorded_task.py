@@ -14,58 +14,76 @@ class RecordedTask:
     """
 
     def __init__(self, snapshot: dict[str, Any], depth: int) -> None:
-        self.snapshot = snapshot
-        self.depth = depth
+        self._snapshot = snapshot
+        self._depth = depth
 
     @property
     def lines(self) -> list[str]:
         """The task line, its description lines, then each child's."""
         return [
-            self.line,
-            *self.description_lines,
+            self._line,
+            *self._description_lines,
             *(
                 line
-                for child in self.children
+                for child in self._children
                 for line in child.lines
             ),
         ]  # fmt: skip
 
     @property
-    def line(self) -> str:
+    def _line(self) -> str:
         """The task line, checked off, its fields in recorded order."""
-        fields = ''.join(
-            f' [{name}:{value}]'
-            for name, value in self.snapshot['fields'].items()
-        )
-        return f'{self.indent}- [x] {self.snapshot["title"]}{fields}'
+        return f'{self._indent}- [x] {self._snapshot["title"]}{self._fields}'
 
     @property
-    def indent(self) -> str:
+    def _indent(self) -> str:
         """The indent of the task line."""
-        return ' ' * (self.depth * SUBTASK_INDENT)
+        return ' ' * (self._depth * SUBTASK_INDENT)
 
     @property
-    def description_lines(self) -> list[str]:
+    def _fields(self) -> str:
+        """The recorded fields, each after a space."""
+        return ''.join(
+            f' [{name}:{value}]'
+            for name, value in self._snapshot['fields'].items()
+        )
+
+    @property
+    def _description_lines(self) -> list[str]:
         """The description lines, under the title."""
-        description = self.snapshot.get('description')
-        if not description:
+        if not self._description:
             return []
-        lead = self.indent + ' ' * DESCRIPTION_INDENT
-        return [f'{lead}{line}' for line in description.split('\n')]
+        return [
+            f'{self._description_indent}{line}'
+            for line in self._description.split('\n')
+        ]
 
     @property
-    def children(self) -> list['RecordedTask']:
+    def _description(self) -> str | None:
+        """The recorded description, or None without one."""
+        return self._snapshot.get('description')
+
+    @property
+    def _description_indent(self) -> str:
+        """The indent of each description line."""
+        return self._indent + ' ' * DESCRIPTION_INDENT
+
+    @property
+    def _children(self) -> list['RecordedTask']:
         """Each child the snapshot records, one level deeper."""
         return [
-            RecordedTask(child, self.depth + 1)
-            for child in self.snapshot.get('children', [])
+            RecordedTask(child, self._depth + 1)
+            for child in self._snapshot.get('children', [])
         ]
 
     @property
     def ids(self) -> set[str]:
         """The id of the task and of each task below it that has one."""
-        own = self.snapshot['fields'].get('ID')
-        found = {own} if own else set()
-        for child in self.children:
-            found |= child.ids
-        return found
+        return self._own_ids.union(*(child.ids for child in self._children))
+
+    @property
+    def _own_ids(self) -> set[str]:
+        """The id of the task alone, or no id. An empty `[ID:]` is none."""
+        if not self._snapshot['fields'].get('ID'):
+            return set()
+        return {self._snapshot['fields']['ID']}
