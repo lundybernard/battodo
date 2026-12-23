@@ -4,10 +4,11 @@ Each test runs the console entry point in process on lists in a temporary
 directory, and compares what the command answers.
 """
 
+from json import loads
 from pathlib import Path
 from unittest import TestCase
 
-from tests.integration.lists_test import source_dir
+from tests.integration.lists_test import source_dir, write
 
 from .cli_runner import run_cli
 
@@ -75,3 +76,58 @@ class NoListsTests(TestCase):
 
             written = list(t.source.iterdir())
             t.assertEqual(written, [])
+
+
+class ListOrderTests(TestCase):
+    """Round-trip tests for the order of three lists, `a`, `a-b` and `b`.
+
+    The path `a-b.md` sorts before `a.md`, and the name `a` before `a-b`.
+    """
+
+    maxDiff = None
+
+    def setUp(t) -> None:
+        t.source = source_dir(t)
+        t.env = {SOURCE_VAR: str(t.source)}
+        # tmpfs lists the newest file first: `b`, `a`, `a-b` with no sort.
+        write(t.source, 'a-b', '- [ ] A twin in a-b')
+        write(t.source, 'a', '- [ ] A twin in a')
+        write(t.source, 'b', '- [ ] A task in b')
+
+    def test_messages(t) -> None:
+        """A message holds the lists in the order of their file paths."""
+        refusals = {
+            ('add', 'no-list', 'A task'): (
+                f"no list named 'no-list' in {t.source}; available: a-b, a, b"
+            ),
+            ('show', 'twin'): (
+                "'twin' matches 2 open tasks: 'A twin in a-b', 'A twin in a'"
+            ),
+        }
+
+        for args, text in refusals.items():
+            with t.subTest(args[0]):
+                out, err, code = run_cli(list(args), t.env)
+
+                t.assertEqual(err, f'{text}\n')
+                t.assertEqual(code, 1)
+                t.assertEqual(out, '')
+
+        with t.subTest('backfill'):
+            out, err, code = run_cli(['backfill'], t.env)
+
+            t.assertEqual(
+                out,
+                'a-b.md: stamped 1\na.md: stamped 1\nb.md: stamped 1\n',
+            )
+            t.assertEqual(code, 0)
+            t.assertEqual(err, '')
+
+    def test_view(t) -> None:
+        """`view` shows the lists in the order of their names."""
+        out, err, code = run_cli(['view', '--format', 'json'], t.env)
+
+        t.assertEqual(err, '')
+        t.assertEqual(code, 0)
+        names = [category['name'] for category in loads(out)['categories']]
+        t.assertEqual(names, ['a', 'a-b', 'b'])
