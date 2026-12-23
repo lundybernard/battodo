@@ -24,12 +24,10 @@ from ..lists import (
 SRC = 'battodo.lists'
 
 
-def md(name: str, text: str) -> MagicMock:
-    """A stand-in file: one that can be read, and can be sorted."""
+def md(text: str) -> MagicMock:
+    """A stand-in file: one that can be read."""
     path = MagicMock(spec=Path)
-    path.name = name
     path.read_text.return_value = text
-    path.__lt__.side_effect = lambda other: name < other.name
     return path
 
 
@@ -43,71 +41,18 @@ def document(open_headings: list[int]) -> MagicMock:
 class DiscoverListsTests(TestCase):
     """Unit tests for battodo.lists.discover_lists."""
 
-    TodoDocument: MagicMock
+    @patch(f'{SRC}.TodoSource', autospec=True)
+    def test_paths(t, todo_source: MagicMock) -> None:
+        todo_source.return_value.lists = [
+            Mock(spec=['path'], path=path)
+            for path in (sentinel.path, sentinel.another_path)
+        ]
 
-    def setUp(t) -> None:
-        patcher = patch(f'{SRC}.TodoDocument', autospec=True)
-        t.TodoDocument = patcher.start()
-        t.addCleanup(patcher.stop)
+        ret = discover_lists(sentinel.directory)
 
-        t.work = md('work.md', 'work-list text')
-        t.backlog = md('backlog.md', 'backlog-list text')
-        t.prose = md('SCHEMA.md', 'schema text')
-        t.documents = {
-            'work-list text': document([2]),
-            'backlog-list text': document([0]),
-            'schema text': document([]),
-        }
-        t.TodoDocument.side_effect = t.documents.__getitem__
-        t.dir = Mock(spec=Path)
-        t.dir.is_dir.return_value = True
-        t.dir.glob.return_value = [t.work, t.prose, t.backlog]
-
-    def test_open_section(t) -> None:
-        ret = discover_lists(t.dir)
-
-        with t.subTest('each file is parsed from its text'):
-            t.assertEqual(
-                t.TodoDocument.mock_calls,
-                [
-                    call('work-list text'),
-                    call('schema text'),
-                    call('backlog-list text'),
-                ],
-            )
-
-        with t.subTest('a list is a file with an open heading'):
-            t.assertEqual(ret, [t.backlog, t.work])
-
-        with t.subTest('which is what an ad-hoc name is admitted on'):
-            t.assertIn(t.backlog, ret)
-
-        with t.subTest('prose without one is not a list'):
-            t.assertNotIn(t.prose, ret)
-
-    def test_order(t) -> None:
-        ret = discover_lists(t.dir)
-
-        t.assertEqual(
-            [path.name for path in ret],
-            ['backlog.md', 'work.md'],
-        )
-
-    def test_markdown(t) -> None:
-        discover_lists(t.dir)
-        # Only markdown is ever considered.
-        t.dir.glob.assert_called_with('*.md')
-
-    def test_absent(t) -> None:
-        t.dir.is_dir.return_value = False
-
-        ret = discover_lists(t.dir)
-
-        with t.subTest('a directory that is not there yields nothing'):
-            t.assertEqual(ret, [])
-
-        with t.subTest('and is not searched at all'):
-            t.dir.glob.assert_not_called()
+        # The source decides which files are lists, and their order.
+        todo_source.assert_called_once_with(sentinel.directory)
+        t.assertEqual(ret, [sentinel.path, sentinel.another_path])
 
 
 class TodoSourceTests(TestCase):
@@ -152,10 +97,7 @@ class TodoSourceTests(TestCase):
     @patch(f'{SRC}.TodoList', autospec=True)
     @patch.object(TodoSource, '_paths', new_callable=PropertyMock)
     def test__files(t, paths: PropertyMock, todo_list: MagicMock) -> None:
-        paths.return_value = [
-            md('a-list.md', 'a-list text'),
-            md('another-list.md', 'another-list text'),
-        ]
+        paths.return_value = [md('a-list text'), md('another-list text')]
         todo_list.side_effect = [sentinel.a_list, sentinel.another_list]
 
         ret = t.ts._files

@@ -16,26 +16,14 @@ CATEGORY_ORDER = ['work', 'chores', 'study', 'career', 'events']
 COUNT_ERROR = 'the item count must be a whole number of 1 or more'
 # The values `view.all` takes: off, then on.
 SWITCHES = ('false', 'true')
+# A list that carries this marker anywhere is parked. Mutations reach it,
+# and a view never shows it (ADR 0006).
+PARKED_MARKER = 'battodo:parked'
 
 
 def discover_lists(directory: Path) -> list[Path]:
-    """Every markdown file in `directory` that is a todo list.
-
-    The predicate is the presence of a `## Open` heading outside fenced
-    code, so an ad-hoc list such as backlog.md is found, while SCHEMA.md,
-    CLAUDE.md and the differently-formatted completed.md are not.
-
-    Parked lists are included -- opting out of *views* is not opting out
-    of existing, and a mutation must still reach them.
-    """
-    if not directory.is_dir():
-        return []
-    found: list[Path] = []
-    for path in directory.glob('*.md'):
-        document = TodoDocument(path.read_text())
-        if document.open_headings:
-            found.append(path)
-    return sorted(found)
+    """The file of every todo list in `directory`, as TodoSource reads it."""
+    return [todo.path for todo in TodoSource(directory).lists]
 
 
 class TodoSource:
@@ -50,12 +38,12 @@ class TodoSource:
     @classmethod
     def from_config(cls, conf: Configuration) -> 'TodoSource':
         """Build the source that a resolved configuration names."""
-        raise NotImplementedError
+        return cls(Path(conf.view.source_dir))
 
     @property
     def path(self) -> Path:
         """The source directory, `~` expanded."""
-        raise NotImplementedError
+        return self._directory.expanduser()
 
     @cached_property
     def lists(self) -> list['TodoList']:
@@ -64,17 +52,23 @@ class TodoSource:
         A file is a list if it holds a `## Open` heading outside fenced
         code. Parked lists are included: a write must still reach them.
         """
-        raise NotImplementedError
+        return [
+            todo
+            for todo in self._files
+                if todo.document.open_headings
+        ]  # fmt: skip
 
     @property
     def _files(self) -> list['TodoList']:
         """Every markdown file of the source, read."""
-        raise NotImplementedError
+        return [TodoList(path, path.read_text()) for path in self._paths]
 
     @property
     def _paths(self) -> list[Path]:
         """Every markdown file of the source; none if it is missing."""
-        raise NotImplementedError
+        if not self.path.is_dir():
+            return []
+        return sorted(self.path.glob('*.md'))
 
 
 class TodoList:
@@ -87,7 +81,7 @@ class TodoList:
     @property
     def name(self) -> str:
         """The name of the list: its file's name without the extension."""
-        raise NotImplementedError
+        return self.path.stem
 
     @cached_property
     def document(self) -> TodoDocument:
@@ -95,17 +89,17 @@ class TodoList:
 
         Part of the snapshot: a writer edits a document of its own.
         """
-        raise NotImplementedError
+        return TodoDocument(self._text)
 
     @property
     def parked(self) -> bool:
         """Whether the list opts out of views."""
-        raise NotImplementedError
+        return PARKED_MARKER in self._text
 
     @property
     def order(self) -> tuple[int, str]:
         """Where the list sorts among the others in a view."""
-        raise NotImplementedError
+        return category_order(self.name)
 
 
 def category_order(name: str) -> tuple[int, str]:

@@ -54,7 +54,7 @@ class DiscoverListsTests(TestCase):
 
         ret = discover_lists(t.source)
 
-        # Every list is found, in name order.
+        # Every list is found, in the order of the file paths.
         t.assertEqual(ret, [career, study])
 
     def test_open_section(t) -> None:

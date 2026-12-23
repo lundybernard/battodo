@@ -24,7 +24,13 @@ from typing import NamedTuple
 
 from batconf import Configuration
 
-from ..lists import category_order, discover_lists, full_view, item_count
+from ..lists import (
+    PARKED_MARKER,
+    category_order,
+    discover_lists,
+    full_view,
+    item_count,
+)
 from ..parser import OPEN_HEADING, TaskNode, TodoDocument, parse_date
 from ..rank import DEFAULT_DUE_CURVE, Curve, multiplier, parse_curve, rank
 from ..repeat import WEEKDAYS
@@ -40,9 +46,6 @@ class SourceError(Exception):
 
 
 NO_DUE_SORTS_LAST = 'zzzz'
-# A list that carries this marker anywhere is parked. Mutations reach it,
-# and a view never shows it (ADR 0006).
-PARKED_MARKER = 'battodo:parked'
 # A view shows this many items of a category before it starts abridging.
 TOP_N = 5
 RANK_PLACES = 2
