@@ -70,6 +70,61 @@ class TaskTests(TestCase):
                 "completion date must be an ISO date, not 'yesterday'",
             )
 
+    @patch(f'{SRC}.SubtaskAddition', autospec=True)
+    def test_add_subtask(t, addition: MagicMock) -> None:
+        # The write is the one member, so a read of the entry raises.
+        addition.return_value = Mock(spec=['write'])
+
+        with t.subTest('default parameters: no description, no attributes'):
+            ret = t.tk.add_subtask('a-list', 'A title', sentinel.fields)
+
+            t.assertEqual(
+                addition.mock_calls,
+                [
+                    call(
+                        t.tk, 'a-list', 'A title', sentinel.fields, None, None
+                    ),
+                    call().write(),
+                ],
+            )
+            t.assertIs(ret, addition.return_value)
+
+        with t.subTest('a description and attributes: both reach the add'):
+            addition.reset_mock()
+
+            ret = t.tk.add_subtask(
+                'a-list',
+                'A title',
+                sentinel.fields,
+                sentinel.description,
+                sentinel.attrs,
+            )
+
+            t.assertEqual(
+                addition.mock_calls,
+                [
+                    call(
+                        t.tk,
+                        'a-list',
+                        'A title',
+                        sentinel.fields,
+                        sentinel.description,
+                        sentinel.attrs,
+                    ),
+                    call().write(),
+                ],
+            )
+            t.assertIs(ret, addition.return_value)
+
+        with t.subTest('a refused write: the refusal goes on'):
+            addition.reset_mock()
+            addition.return_value.write.side_effect = ValueError('refused')
+
+            with t.assertRaises(ValueError) as caught:
+                t.tk.add_subtask('a-list', 'A title', sentinel.fields)
+
+            t.assertEqual(str(caught.exception), 'refused')
+
     @patch(f'{SRC}.Annotation', autospec=True)
     def test_annotate(t, annotation: MagicMock) -> None:
         # The write is the one member, so a read of the entry raises.

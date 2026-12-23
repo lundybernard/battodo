@@ -21,6 +21,7 @@ from .lists import TodoSource
 from .mutate import (
     Annotation,
     Completion,
+    SubtaskAddition,
 )
 from .parser import TaskNode, TodoDocument, parse_date
 from .selector import TaskSelection
@@ -82,6 +83,59 @@ class Task:
             _completion_day(date, now),
             now.tzinfo,
         )
+
+    def add_subtask(
+        self,
+        list_name: str,
+        title: str,
+        fields: dict[str, str],
+        description: str | None = None,
+        attrs: dict[str, str] | None = None,
+    ) -> SubtaskAddition:
+        """Write a new subtask, last in the block of the task.
+
+        Parameters
+        ----------
+        list_name : str
+            The name of the list that holds the task.
+        title : str
+            The title of the subtask.
+        fields : dict[str, str]
+            The fields of the subtask, by name.
+        description : str or None
+            The description of the subtask, one description line per
+            line.
+        attrs : dict[str, str] or None
+            The attributes of the add, by key.
+
+        Returns
+        -------
+        SubtaskAddition
+            The add as written. Its `entry` is the subtask line, and its
+            `path` the list file.
+
+        Raises
+        ------
+        ListError
+            `list_name` names no list.
+        SelectionError
+            The selector does not name exactly one open task.
+        ValueError
+            A field is one that only a top-level task carries, or does
+            not read, the task is in another list, the title holds a line
+            break, or a description line is refused. Each refusal is
+            raised before anything is written.
+        """
+        addition = SubtaskAddition(
+            self,
+            list_name,
+            title,
+            fields,
+            description,
+            attrs,
+        )
+        addition.write()
+        return addition
 
     def annotate(self, attrs: dict[str, str]) -> Annotation:
         """Write a note on the task: its attributes, on their own event.

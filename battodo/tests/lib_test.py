@@ -246,7 +246,6 @@ class AddItemTests(TestCase):
     def setUp(t):
         patches = [
             'Addition',
-            'SubtaskAddition',
             'SuppliedAttributes',
             'Task',
             'TodoSource',
@@ -344,9 +343,12 @@ class AddItemTests(TestCase):
         t.assertIsNone(kwargs['description'])
 
     def test_subtask(t):
-        addition = t.SubtaskAddition.return_value
+        # The parent writes the subtask, so a second write here raises.
+        addition = Mock(spec=['path', 'entry'])
         addition.path = Path('~/a-source-dir/a-list.md')
         addition.entry = '  - [ ] A subtask title [LOE:2] [ID:cd34ef]'
+        add_subtask = t.Task.return_value.add_subtask
+        add_subtask.return_value = addition
 
         written = add_item(
             t.conf,
@@ -360,8 +362,7 @@ class AddItemTests(TestCase):
 
         with t.subTest('a parent sends the add to a subtask'):
             t.Addition.assert_not_called()
-            t.SubtaskAddition.assert_called_once_with(
-                t.Task.return_value,
+            add_subtask.assert_called_once_with(
                 'a-list',
                 'A subtask title',
                 {'LOE': '2'},
@@ -374,11 +375,27 @@ class AddItemTests(TestCase):
                 t.conf, t.now, selector='9o71lx'
             )
 
-        with t.subTest('the subtask is written'):
-            addition.write.assert_called_once_with()
-
         with t.subTest('the subtask line and its file come back'):
             t.assertEqual(written, f'{addition.entry}\n{addition.path}')
+
+    def test_empty_parent(t):
+        addition = Mock(spec=['path', 'entry'])
+        addition.path = Path('~/a-source-dir/a-list.md')
+        addition.entry = '  - [ ] A subtask title [ID:cd34ef]'
+        t.Task.return_value.add_subtask.return_value = addition
+
+        written = add_item(
+            t.conf,
+            t.now,
+            list_name='a-list',
+            title='A subtask title',
+            parent='',
+        )
+
+        # An empty text is a selector too: None alone means no parent.
+        t.Task.from_config.assert_called_once_with(t.conf, t.now, selector='')
+        t.assertEqual(written, f'{addition.entry}\n{addition.path}')
+        t.Addition.assert_not_called()
 
 
 class UpdateItemTests(TestCase):

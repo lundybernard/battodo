@@ -302,17 +302,16 @@ def add_item(
             description=description,
             attrs=checked,
         )
+        addition.write()
     else:
         parent_task = Task.from_config(conf, now, selector=parent)
-        addition = SubtaskAddition(
-            parent_task,
+        addition = parent_task.add_subtask(
             list_name,
             title,
             fields,
             description=description,
             attrs=checked,
         )
-    addition.write()
     return f'{addition.entry}\n{addition.path}'
 
 
