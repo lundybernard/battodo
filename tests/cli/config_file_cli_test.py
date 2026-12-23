@@ -1,18 +1,21 @@
-"""Golden test for a run configured by a file the CLI finds itself.
+"""Tests for a run whose source directory comes from a config file.
 
-`view` runs with no source directory in the environment and no
-`--conf` argument, so the config file in the user config directory is
-the only place the source can come from. The output is the same
-golden the environment-configured run produces.
+`UserConfigFileTests` runs `view` with no source directory in the
+environment and no `--conf` argument, so the config file in the user
+config directory is the only place the source can come from. The output
+is the same golden the environment-configured run produces.
+`ConfigEnvironmentTests` selects an environment of a config file.
 """
 
 from datetime import datetime
+from json import loads
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
 from tests.environment import CLOCK, TZ
+from tests.integration.lists_test import write
 
 from .cli_runner import run_cli
 
@@ -71,3 +74,90 @@ class UserConfigFileTests(TestCase):
             out,
             (GOLDEN_DIR / 'view.txt').read_text(encoding='utf-8'),
         )
+
+
+class ConfigEnvironmentTests(TestCase):
+    """Round-trip tests for the source that a config environment selects.
+
+    Each source holds one list, and the name of the list tells which
+    source the run reads.
+    """
+
+    maxDiff = None
+
+    def setUp(t) -> None:
+        tmp = TemporaryDirectory()
+        t.addCleanup(tmp.cleanup)
+        t.home = Path(tmp.name)
+        # `todo` in the home directory is the default source.
+        for name in ('todo', 'dev', 'staging', 'variable'):
+            source = t.home / name
+            source.mkdir()
+            write(source, f'{name}-list', '- [ ] A task')
+        t.config_file = t.home / 'config.toml'
+        t.config_file.write_text(
+            '[batconf]\n'
+            'default_env = "dev"\n'
+            '\n'
+            '[dev.battodo.view]\n'
+            f'source_dir = "{t.home}/dev"\n'
+            '\n'
+            '[staging.battodo.view]\n'
+            f'source_dir = "{t.home}/staging"\n'
+            '\n'
+            '[no-source.battodo.view]\n'
+            'top = "1"\n',
+            encoding='utf-8',
+        )
+
+    def view(t, *args: str, **env: str) -> tuple[str, str, object]:
+        """Run `view` after the global `args`, with the temporary home."""
+        return run_cli(
+            [*args, 'view', '--format', 'json'], {'HOME': str(t.home)} | env
+        )
+
+    def test_source_dir(t) -> None:
+        """The variable wins, then `--env`, `default_env` and the default."""
+        file = {'BATTODO_CONFIG_FILE': str(t.config_file)}
+        variable = {'BATTODO_VIEW_SOURCE_DIR': f'{t.home}/variable'}
+        staging = ('--env', 'staging')
+        cases = {
+            'default_env names the environment': ((), file, 'dev-list'),
+            '--env outranks default_env': (staging, file, 'staging-list'),
+            '--env of a table with no source_dir: the default source': (
+                ('--env', 'no-source'),
+                file,
+                'todo-list',
+            ),
+            'the variable outranks --env': (
+                staging,
+                file | variable,
+                'variable-list',
+            ),
+            '--env with no config file: the default source': (
+                staging,
+                {},
+                'todo-list',
+            ),
+        }
+
+        for label, (args, env, name) in cases.items():
+            with t.subTest(label):
+                out, err, code = t.view(*args, **env)
+
+                t.assertEqual(err, '')
+                t.assertEqual(code, 0)
+                t.assertEqual(
+                    [found['name'] for found in loads(out)['categories']],
+                    [name],
+                )
+
+        with t.subTest('a name the file does not hold: reported, exit 1'):
+            out, err, code = t.view('--env', 'no-env', **file)
+
+            t.assertEqual(
+                err,
+                f'Config Environment "no-env" not found in {t.config_file}\n',
+            )
+            t.assertEqual(code, 1)
+            t.assertEqual(out, '')
