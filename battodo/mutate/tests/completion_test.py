@@ -66,7 +66,7 @@ class CompletionTests(TestCase):
         ret = t.co.path
         t.assertIs(ret, t.task.path)
 
-    @patch.object(Completion, 'refuse_repeating_subtask', autospec=True)
+    @patch.object(Completion, '_refuse_repeating_subtask', autospec=True)
     @patch.object(Completion, 'document', new_callable=PropertyMock)
     def test_text(
         t,
@@ -90,49 +90,82 @@ class CompletionTests(TestCase):
 
             document.assert_not_called()
 
-    @patch.object(TaskNode, 'repeating_subtasks', new_callable=PropertyMock)
-    def test_refuse_repeating_subtask(
+    @patch.object(Completion, '_subtask_selector', new_callable=PropertyMock)
+    @patch.object(Completion, '_subtask_name', new_callable=PropertyMock)
+    @patch.object(Completion, '_repeating_subtasks', new_callable=PropertyMock)
+    def test__refuse_repeating_subtask(
         t,
-        repeating_subtasks: PropertyMock,
+        repeating: PropertyMock,
+        subtask_name: PropertyMock,
+        subtask_selector: PropertyMock,
     ) -> None:
         t.task.node = t.parent
+        subtask_name.return_value = 'a name'
+        subtask_selector.return_value = 'a-selector'
 
         with t.subTest('a task with no repeating subtask'):
             # Nothing to refuse: the call returns.
-            repeating_subtasks.return_value = []
-            t.co.refuse_repeating_subtask()
+            repeating.return_value = []
+            t.co._refuse_repeating_subtask()
 
-        with t.subTest('the first repeating subtask, by its title and id'):
-            t.child.fields = {'REPEAT': '7d', 'ID': 'zz01ab'}
-            repeating_subtasks.return_value = [t.child, grandchild_node()]
+        with t.subTest('a repeating subtask: refused, with what clears it'):
+            repeating.return_value = [t.child]
 
             with t.assertRaises(ValueError) as caught:
-                t.co.refuse_repeating_subtask()
+                t.co._refuse_repeating_subtask()
 
             t.assertEqual(
                 str(caught.exception),
-                "'A task' has a repeating subtask, 'A subtask of it' "
-                '[ID:zz01ab]: remove its repeat first with update zz01ab '
-                '--repeat None',
-            )
-
-        with t.subTest('one with no id, by its title alone'):
-            t.child.fields = {'REPEAT': '7d'}
-
-            with t.assertRaises(ValueError) as caught:
-                t.co.refuse_repeating_subtask()
-
-            t.assertEqual(
-                str(caught.exception),
-                "'A task' has a repeating subtask, 'A subtask of it': "
-                "remove its repeat first with update 'A subtask of it' "
-                '--repeat None',
+                "'A task' has a repeating subtask, a name: remove its repeat "
+                'first with update a-selector --repeat None',
             )
 
         with t.subTest('a scratch, which completes nothing'):
             # Nothing to refuse: the call returns.
-            t.co.scratched = True
-            t.co.refuse_repeating_subtask()
+            t.co._scratched = True
+            t.co._refuse_repeating_subtask()
+
+    def test__repeating_subtasks(t) -> None:
+        t.task.node = Mock(spec=TaskNode)
+        ret = t.co._repeating_subtasks
+        t.assertIs(ret, t.task.node.repeating_subtasks)
+
+    @patch.object(Completion, '_subtask', new_callable=PropertyMock)
+    def test__subtask_name(t, subtask: PropertyMock) -> None:
+        t.task.node = t.parent
+        subtask.return_value = t.child
+
+        with t.subTest('one with an id: its title and its id'):
+            t.child.fields = {'REPEAT': '7d', 'ID': 'zz01ab'}
+            ret = t.co._subtask_name
+            t.assertEqual(ret, "'A subtask of it' [ID:zz01ab]")
+
+        with t.subTest('one with no id: its title alone'):
+            t.child.fields = {'REPEAT': '7d'}
+            ret = t.co._subtask_name
+            t.assertEqual(ret, "'A subtask of it'")
+
+    @patch.object(Completion, '_subtask', new_callable=PropertyMock)
+    def test__subtask_selector(t, subtask: PropertyMock) -> None:
+        t.task.node = t.parent
+        subtask.return_value = t.child
+
+        with t.subTest('one with an id: its id'):
+            t.child.fields = {'REPEAT': '7d', 'ID': 'zz01ab'}
+            ret = t.co._subtask_selector
+            t.assertEqual(ret, 'zz01ab')
+
+        with t.subTest('one with no id: its title, quoted'):
+            t.child.fields = {'REPEAT': '7d'}
+            ret = t.co._subtask_selector
+            t.assertEqual(ret, "'A subtask of it'")
+
+    @patch.object(Completion, '_repeating_subtasks', new_callable=PropertyMock)
+    def test__subtask(t, repeating: PropertyMock) -> None:
+        # The first of two: the refusal names one subtask at a time.
+        repeating.return_value = [t.child, grandchild_node()]
+        ret = t.co._subtask
+        t.assertIs(ret, t.child)
 
     @patch(f'{SRC}.TodoDocument', autospec=True)
     def test_document(t, todo_document: MagicMock) -> None:
@@ -288,7 +321,7 @@ class CompletionTests(TestCase):
             task_completion.reset_mock()
             lines.recurrence = None
             lines.ancestries = [below]
-            t.co.scratched = True
+            t.co._scratched = True
 
             _ = t.co.completions
 

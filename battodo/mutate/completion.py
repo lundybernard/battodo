@@ -33,9 +33,9 @@ class Completion:
         attrs: dict[str, str] | None = None,
         scratched: bool = False,
     ) -> None:
-        self.task = task
+        self._task = task
         self.attrs = attrs
-        self.scratched = scratched
+        self._scratched = scratched
 
     def write(self) -> None:
         """Write the list, its log records and its events."""
@@ -53,12 +53,12 @@ class Completion:
     @property
     def source(self) -> Path:
         """The source directory of the task."""
-        return self.task.source.path
+        return self._task.source.path
 
     @property
     def path(self) -> Path:
         """The list file that holds the task."""
-        return self.task.path
+        return self._task.path
 
     @property
     def text(self) -> str:
@@ -74,30 +74,20 @@ class Completion:
             A completed recurring task carries a `[REPEAT:]` btodo cannot
             read.
         """
-        self.refuse_repeating_subtask()
+        self._refuse_repeating_subtask()
         return self.document.text
 
-    def refuse_repeating_subtask(self) -> None:
+    def _refuse_repeating_subtask(self) -> None:
         """Refuse a completion that a repeating subtask holds open.
 
-        Raises
-        ------
-        ValueError
-            An open subtask below the task, at any depth, repeats. The
-            message names the first and the update that clears its
-            repeat. A scratch completes nothing, so none is refused.
+        A scratch completes nothing, so none is refused.
         """
-        repeating = self.task.node.repeating_subtasks
-        if self.scratched or not repeating:
+        if self._scratched or not self._repeating_subtasks:
             return
-        subtask = repeating[0]
-        named, selector = repr(subtask.title), repr(subtask.title)
-        if subtask.task_id:
-            named = f'{named} [ID:{subtask.task_id}]'
-            selector = subtask.task_id
         raise ValueError(
-            f'{self.task.node.title!r} has a repeating subtask, {named}: '
-            f'remove its repeat first with update {selector} --repeat None'
+            f'{self._task.node.title!r} has a repeating subtask, '
+            f'{self._subtask_name}: remove its repeat first with update '
+            f'{self._subtask_selector} --repeat None'
         )
 
     @property
@@ -105,13 +95,30 @@ class Completion:
         """The task's list: lines stamped, checked off, or dropped."""
         lines = self.lines
         stamps = lines.stamps
-        doc = TodoDocument(self.task.doc.text)
+        doc = TodoDocument(self._task.doc.text)
         for index, fields in stamps.items():
             doc.set_fields(index, fields)
         for index in lines.checked_off:
             doc.mark_done(index)
         doc.drop(lines.dropped)
         return doc
+
+    @property
+    def _repeating_subtasks(self) -> list[TaskNode]:
+        """The open subtasks below the task that repeat, at any depth."""
+        return self._task.node.repeating_subtasks
+
+    @property
+    def _subtask_name(self) -> str:
+        """The title of the repeating subtask, and its id where it has one."""
+        if not self._subtask.task_id:
+            return repr(self._subtask.title)
+        return f'{self._subtask.title!r} [ID:{self._subtask.task_id}]'
+
+    @property
+    def _subtask_selector(self) -> str:
+        """What names the repeating subtask to an update."""
+        return self._subtask.task_id or repr(self._subtask.title)
 
     @cached_property
     def lines(self) -> 'CompletionLines':
@@ -120,15 +127,20 @@ class Completion:
         Cached: they draw new ids, and the events name the same ones.
         """
         return CompletionLines(
-            self.task.ancestry,
+            self._task.ancestry,
             self.completed_on,
-            self.scratched,
+            self._scratched,
         )
+
+    @property
+    def _subtask(self) -> TaskNode:
+        """The first repeating subtask, which the refusal names."""
+        return self._repeating_subtasks[0]
 
     @property
     def completed_on(self) -> date:
         """The day the completion is for: the given day, or the clock's."""
-        return self.task.today
+        return self._task.today
 
     @property
     def entries(self) -> list[str]:
@@ -167,7 +179,7 @@ class Completion:
                 day,
                 list_name,
                 self.attrs if ancestry is ancestries[0] else None,
-                self.scratched,
+                self._scratched,
             )
             for ancestry in ancestries
         ]
