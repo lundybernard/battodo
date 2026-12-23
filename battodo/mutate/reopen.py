@@ -5,20 +5,12 @@ from functools import cached_property
 from pathlib import Path
 from typing import Any
 
-from ..history import StreamSelection, TaskStream
 from ..journal import UPDATED_EVENT
-from ..lists import TodoList
-from ..parser import (
-    ANCESTRY_SEPARATOR,
-    Ancestry,
-    TaskNode,
-    TodoDocument,
-)
-from ..selector import SelectionError
+from ..parser import Ancestry, TodoDocument
 from ..supplied import SuppliedEdit
 from ..task import Task
 from .changeset import Changeset, Event
-from .recorded_task import RecordedTask
+from .restoration import Restoration
 from .task_edit import TaskEdit
 from .task_event import TaskEvent
 from .task_id import TaskId
@@ -104,19 +96,18 @@ class Reopen:
         # a subtask.
         fields = self._edit.fields
         self.refuse_nested_changes()
-        doc = TodoDocument(self.restored.text)
-        for task in self.opened:
-            doc.mark_open(task.raw_index)
-            task_id = self._task_ids[task.raw_index]
+        doc = TodoDocument(self._restoration.text)
+        for index, task_id in self._task_ids.items():
+            doc.mark_open(index)
             if task_id.new:
-                doc.set_field(task.raw_index, 'ID', task_id.value)
+                doc.set_field(index, 'ID', task_id.value)
         self._edit.apply(doc, fields)
         return doc
 
     @property
     def _edit(self) -> TaskEdit:
-        """The changes to the task, which `node` looks up."""
-        return TaskEdit(self._supplied, self)
+        """The changes to the task, which the restoration looks up."""
+        return TaskEdit(self._supplied, self._restoration)
 
     @property
     def _supplied(self) -> SuppliedEdit:
@@ -132,39 +123,14 @@ class Reopen:
             self.list_name,
         )
 
-    @property
-    def stream(self) -> TaskStream:
-        """The closed stream the selector names.
+    @cached_property
+    def _restoration(self) -> Restoration:
+        """The closed task in its list.
 
-        Raises
-        ------
-        ValueError
-            The selector names several closed tasks.
-        SelectionError
-            The selector names no closed task either.
+        Cached: it holds the closed task that it found, and a new one
+        searches the journal again.
         """
-        closed = [
-            stream
-            for stream in self.streams
-                if stream.closed
-        ]  # fmt: skip
-        selection = StreamSelection(closed, self.task.selector)
-        if not selection.candidates:
-            raise SelectionError(
-                f'no open task matches {self.task.selector!r}'
-            )
-        return selection.stream
-
-    @property
-    def streams(self) -> list[TaskStream]:
-        """Every stream of the journal of the source.
-
-        The source holds the journal as it stood before the write.
-        """
-        return [
-            TaskStream(stream_id, events, self.zone)
-            for stream_id, events in self.task.source.journal.streams.items()
-        ]
+        return Restoration(self.task, self.zone, self.list_name)
 
     def refuse_nested_changes(self) -> None:
         """Refuse a list, or a field the top-level task owns, on a subtask.
@@ -175,9 +141,8 @@ class Reopen:
             The stream is a subtask's, and the reopen names a list or
             such a field.
         """
-        stream = self.stream
-        if stream.nested:
-            self._supplied.refuse_nested(stream.title)
+        if self._restoration.stream.nested:
+            self._supplied.refuse_nested(self._restoration.stream.title)
 
     @property
     def path(self) -> Path:
@@ -191,138 +156,31 @@ class Reopen:
         ListError
             The name is not a discovered list.
         """
-        return self._target.path
+        return self._restoration.path
 
     @cached_property
-    def _target(self) -> TodoList:
-        """The list the task opens in, as the source read it.
+    def _task_ids(self) -> dict[int, TaskId]:
+        """The id of each task the reopen opens, by its line.
 
-        Cached: `_held` builds every stream of the journal again.
+        A task with no id takes a new one. `document` and `events` both
+        read the ids in the order of `opened`, so the new ones are drawn
+        in that order. Cached: a new id is drawn at random, so every read
+        names one.
         """
-        held = self._held
-        if held is not None:
-            return held
-        name = self.list_name or self.record.list_name
-        return self.task.source.named(name)
+        return {
+            ancestry.node.raw_index: TaskId(ancestry.node)
+            for ancestry in self.opened
+        }
 
     @property
-    def _held(self) -> TodoList | None:
-        """The list that holds the closed line of a subtask, or None.
-
-        The lists are the ones the source holds.
-        """
-        stream = self.stream
-        if not stream.nested:
-            return None
-        return next(
-            (
-                todo
-                for todo in self.task.source.lists
-                for ancestry in todo.document.ancestries
-                    if ancestry[-1].done
-                    and ancestry[-1].task_id == stream.task_id
-            ),
-            None,
-        )  # fmt: skip
-
-    @property
-    def record(self) -> TaskStream:
-        """The closed top-level stream whose snapshot holds the task.
-
-        The stream itself for a top-level task. Read only where no list
-        holds the line of the task.
-
-        Raises
-        ------
-        ValueError
-            No list and no record holds the line of a subtask. The
-            refusal names the parent.
-        """
-        stream = self.stream
-        if not stream.nested:
-            return stream
-        found = [
-            record
-            for record in self.streams
-                if record.closed and not record.nested and record.snapshot
-                and stream.task_id in RecordedTask(record.snapshot, 0).ids
-        ]  # fmt: skip
-        if not found:
-            raise ValueError(
-                f'{stream.title!r} is a subtask of {self.parent}, and no '
-                'list and no record of a closed task holds its line'
-            )
-        return found[-1]
-
-    @property
-    def parent(self) -> str:
-        """The parent of a subtask: its `[ID:]`, or else its path."""
-        stream = self.stream
-        if stream.parent_id:
-            return f'[ID:{stream.parent_id}]'
-        payload = stream.own[-1]['payload']
-        title = payload['snapshot']['title']
-        path = payload['ancestry'].removesuffix(f'{ANCESTRY_SEPARATOR}{title}')
-        return repr(path)
-
-    @cached_property
-    def restored(self) -> TodoDocument:
-        """The list as read, the recorded block last in its open section.
-
-        Cached: `_held` and `recorded` build every stream of the journal
-        again. The document edits a copy.
-        """
-        doc = TodoDocument(self._target.text)
-        if self._held is not None:
-            return doc
-        for line in self.recorded.lines:
-            doc.append_open(line)
-        return doc
-
-    @property
-    def recorded(self) -> 'RecordedTask':
-        """The block of the record, with the id of its stream on it."""
-        record = self.record
-        snapshot = record.snapshot or {}
-        fields = dict(snapshot['fields'])
-        if not fields.get('ID'):
-            fields['ID'] = record.task_id
-        return RecordedTask({**snapshot, 'fields': fields}, 0)
-
-    @property
-    def ancestry(self) -> list[TaskNode]:
-        """The task and every task above it in the restored list."""
-        task_id = self.stream.task_id
-        return next(
-            chain
-            for chain in self.chains.values()
-                if chain[-1].task_id == task_id
-        )  # fmt: skip
-
-    @property
-    def chains(self) -> dict[int, list[TaskNode]]:
-        """Each task of the restored list and every task above it.
-
-        By the line of the task, outermost first. Shallowest first, in
-        file order at each depth, so `ancestry` takes the shallowest of
-        two tasks with one id.
-        """
-        return {chain[-1].raw_index: chain for chain in self._breadth_first}
-
-    @property
-    def _breadth_first(self) -> list[list[TaskNode]]:
-        """Each ancestry of the restored list, shallowest first."""
-        return sorted(self.restored.ancestries, key=len)
-
-    @property
-    def opened(self) -> list[TaskNode]:
-        """The closed tasks of the ancestry, outermost first.
+    def opened(self) -> list[Ancestry]:
+        """The ancestry of each task the reopen opens, outermost first.
 
         With `with_subtasks`, each closed subtask below the task follows.
         """
         opened = [
-            task
-            for task in self.ancestry
+            Ancestry(self._restoration.ancestry[:depth])
+            for depth, task in enumerate(self._restoration.ancestry, start=1)
                 if task.done
         ]  # fmt: skip
         if self.with_subtasks:
@@ -330,36 +188,22 @@ class Reopen:
         return opened
 
     @property
-    def subtasks(self) -> list[TaskNode]:
-        """Each closed subtask below the task, in file order."""
-        named = self.node.raw_index
-        chains = sorted(self.chains.items())
-        return [
-            chain[-1]
-            for _, chain in chains
-                if any(task.raw_index == named for task in chain[:-1])
-                and chain[-1].done
-        ]  # fmt: skip
+    def subtasks(self) -> list[Ancestry]:
+        """The ancestry of each closed subtask below the task, in file order.
 
-    @cached_property
-    def _task_ids(self) -> dict[int, TaskId]:
-        """The id of each task the reopen opens, by its line.
-
-        A task with no id takes a new one. `document` and `events` both
-        walk `opened`, so the new ids are drawn in that order. Cached: a
-        new id is drawn at random, so every read names one.
+        Each runs from the top-level task down.
         """
-        return {task.raw_index: TaskId(task) for task in self.opened}
-
-    @property
-    def node(self) -> TaskNode:
-        """The task the reopen names, in the restored list."""
-        return self.ancestry[-1]
+        return [
+            Ancestry(self._restoration.ancestry + below)
+            for child in self._restoration.node.children
+            for below in child.ancestries
+                if below[-1].done
+        ]  # fmt: skip
 
     @property
     def entry(self) -> str:
         """The task line as written."""
-        return self.document.lines[self.node.raw_index]
+        return self.document.lines[self._restoration.node.raw_index]
 
     @property
     def events(self) -> list['Event']:
@@ -370,19 +214,18 @@ class Reopen:
         """
         return [
             OpenedTask(
-                path,
-                self._task_ids[task.raw_index],
-                self.list_left,
-                self.delta if task.raw_index == self.node.raw_index else None,
-                self.attrs if task.raw_index == self.node.raw_index else None,
+                ancestry,
+                self._task_ids[ancestry.node.raw_index],
+                self._restoration.list_left,
+                self.delta if self._is_named(ancestry) else None,
+                self.attrs if self._is_named(ancestry) else None,
             ).event
-            for task, path in zip(self.opened, self._paths)
+            for ancestry in self.opened
         ]
 
-    @property
-    def _paths(self) -> list[Ancestry]:
-        """The ancestry of each task the reopen opens, outermost first."""
-        return [Ancestry(self.chains[task.raw_index]) for task in self.opened]
+    def _is_named(self, ancestry: Ancestry) -> bool:
+        """Whether `ancestry` ends at the task the reopen names."""
+        return ancestry.node.raw_index == self._restoration.node.raw_index
 
     @property
     def delta(self) -> dict[str, list[Any]]:
@@ -392,18 +235,9 @@ class Reopen:
         list it left.
         """
         delta = self._edit.delta(self._edit.fields)
-        list_left, list_name = self.list_left, self.path.stem
-        if list_left != list_name:
-            delta['list'] = [list_left, list_name]
+        if self._restoration.list_left != self.path.stem:
+            delta['list'] = [self._restoration.list_left, self.path.stem]
         return delta
-
-    @property
-    def list_left(self) -> str:
-        """The list the task was in before the reopen, by its name."""
-        held = self._held
-        if held is not None:
-            return held.name
-        return self.record.list_name
 
 
 class OpenedTask:
