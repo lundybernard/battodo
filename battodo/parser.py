@@ -457,6 +457,28 @@ class TaskNode:
         """
         return {**self.snapshot, 'list': list_name}
 
+    def field_delta(
+        self, fields: Mapping[str, str | None]
+    ) -> dict[str, list[str | None]]:
+        """Each of `fields` against the value that the task line holds.
+
+        Parameters
+        ----------
+        fields : Mapping[str, str | None]
+            The fields set on the task line, in order. None clears one.
+
+        Returns
+        -------
+        dict[str, list[str | None]]
+            Each field as the old value and the new one, in the same order.
+            The old value is None where the line does not carry the field,
+            and `""` where it carries an empty one.
+        """
+        return {
+            name: [self.fields.get(name), value]
+            for name, value in fields.items()
+        }
+
     @property
     def needs_added(self) -> bool:
         """Whether an open top-level task with no `[ADDED:]` takes one.

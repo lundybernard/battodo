@@ -143,10 +143,11 @@ class TaskEdit:
         ValueError
             The title holds a line break, or a description line is refused.
         """
-        written = {
-            name: [self._held(name), value] for name, value in fields.items()
+        return {
+            **self._task.node.field_delta(fields),
+            **self._title_delta,
+            **self._description_delta,
         }
-        return {**written, **self._title_delta, **self._description_delta}
 
     @property
     def _title_delta(self) -> dict[str, list[Any]]:

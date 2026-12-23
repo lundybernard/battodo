@@ -847,33 +847,13 @@ class TaskCompletionTests(TestCase):
             t.assertEqual(ret, {'removed': [False, True]})
 
     def test__gained(t) -> None:
-        with t.subTest('a task that gains no field: nothing'):
-            ret = t.tc._gained
-            t.assertEqual(ret, {})
+        named = Mock(spec=['field_delta'])
+        t.tc._ancestry = ancestry_of(t.node, named)
+        t.tc._recurrence_fields = {'DUE': '2026-08-15', 'ID': 'pp02cd'}
 
-        with t.subTest('each field the task gains, against its own'):
-            t.node.fields['DUE'] = '2026-08-05'
-            t.node.fields['ADDED'] = '2026-07-06'
-            t.tc._recurrence_fields = {
-                'DUE': '2026-08-15',
-                'ADDED': '2026-08-01',
-            }
+        ret = t.tc._gained
 
-            ret = t.tc._gained
-
-            # The delta keeps the order of the fields.
-            t.assertEqual(
-                [*ret.items()],
-                [
-                    ('DUE', ['2026-08-05', '2026-08-15']),
-                    ('ADDED', ['2026-07-06', '2026-08-01']),
-                ],
-            )
-
-        with t.subTest('a field the task does not carry stands against None'):
-            t.tc._ancestry = ancestry_of(t.node, child_node())
-            t.tc._recurrence_fields = {'DUE': '2026-08-15'}
-
-            ret = t.tc._gained
-
-            t.assertEqual(ret, {'DUE': [None, '2026-08-15']})
+        named.field_delta.assert_called_once_with(
+            {'DUE': '2026-08-15', 'ID': 'pp02cd'}
+        )
+        t.assertIs(ret, named.field_delta.return_value)

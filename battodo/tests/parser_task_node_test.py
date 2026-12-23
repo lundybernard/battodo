@@ -264,6 +264,27 @@ class TaskNodeTests(TestCase):
 
         t.assertEqual(ret, {'title': 'A task', 'list': 'a-list'})
 
+    def test_field_delta(t) -> None:
+        t.tk.fields = {'P': '2', 'DUE': '2026-08-01', 'ID': ''}
+
+        with t.subTest('each field given, against the value on the line'):
+            ret = t.tk.field_delta(
+                {'DUE': None, 'TAGS': '', 'P': '2', 'ID': 'zz01ab'}
+            )
+
+            # The journal keeps the order given, and `''` is a value.
+            in_order = [
+                ('DUE', ['2026-08-01', None]),
+                ('TAGS', [None, '']),
+                ('P', ['2', '2']),
+                ('ID', ['', 'zz01ab']),
+            ]
+            t.assertEqual([*ret.items()], in_order)
+
+        with t.subTest('nothing, where no field is given'):
+            ret = t.tk.field_delta({})
+            t.assertEqual(ret, {})
+
     def test_needs_added(t) -> None:
         with t.subTest('an open top-level task with no add date'):
             ret = t.tk.needs_added

@@ -468,7 +468,4 @@ class TaskCompletion:
     @property
     def _gained(self) -> dict[str, list[Any]]:
         """Each field the task gains, against the value it replaces."""
-        return {
-            name: [self._ancestry.node.fields.get(name), value]
-            for name, value in self._recurrence_fields.items()
-        }
+        return self._ancestry.node.field_delta(self._recurrence_fields)
