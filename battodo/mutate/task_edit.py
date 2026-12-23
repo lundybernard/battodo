@@ -3,7 +3,7 @@
 from collections.abc import Mapping
 from typing import Any, Protocol
 
-from ..parser import TaskNode, TodoDocument
+from ..parser import TaskNode, TodoDocument, join_description
 from ..supplied import SuppliedEdit
 
 
@@ -29,7 +29,11 @@ class TaskEdit:
         ValueError
             A supplied value does not read.
         """
-        raise NotImplementedError
+        return {
+            name: value
+            for name, value in self._supplied.changed.items()
+                if self._changes(name, value)
+        }  # fmt: skip
 
     def _changes(self, name: str, value: str | None) -> bool:
         """Whether `value` changes the field `name` of the task.
@@ -37,11 +41,14 @@ class TaskEdit:
         A clear of a field the task does not carry, or carries empty, is
         no change.
         """
-        raise NotImplementedError
+        held = self._held(name)
+        if value is None:
+            return bool(held)
+        return value != held
 
     def _held(self, name: str) -> str | None:
         """The field `name` as the task line holds it, or None without it."""
-        raise NotImplementedError
+        return self._task.node.fields.get(name)
 
     @property
     def empty(self) -> bool:
@@ -53,7 +60,13 @@ class TaskEdit:
             A field does not read, the title holds a line break, or a
             description line is refused, checked in that order.
         """
-        raise NotImplementedError
+        # All three are read. An `or` stops at the first change, and leaves
+        # a refused value after it unread.
+        return [self.fields, self._title, self._description] == [
+            {},
+            None,
+            None,
+        ]
 
     @property
     def _title(self) -> str | None:
@@ -62,12 +75,23 @@ class TaskEdit:
         The list reads a title back without its outer spaces, so they are
         no change.
         """
-        raise NotImplementedError
+        if self._supplied.checked_title is None:
+            return None
+        if self._supplied.checked_title.strip() == self._task.node.title:
+            return None
+        return self._supplied.checked_title
 
     @property
     def _description(self) -> list[str] | None:
         """The named description lines where they change the task, or None."""
-        raise NotImplementedError
+        if self._supplied.checked_description is None:
+            return None
+        if (
+            self._supplied.checked_description
+            == self._task.node.description_lines
+        ):
+            return None
+        return self._supplied.checked_description
 
     def apply(
         self,
@@ -82,8 +106,19 @@ class TaskEdit:
             A list that holds the task on the line where the task reads it.
         fields : Mapping[str, str | None]
             The fields to set on the task line, in order. None clears one.
+
+        Raises
+        ------
+        ValueError
+            The title holds a line break, or a description line is refused.
         """
-        raise NotImplementedError
+        # A title can hold a field, and a field set after the title
+        # replaces that one.
+        doc.set_fields(self._task.node.raw_index, fields)
+        if self._title is not None:
+            doc.set_title(self._task.node.raw_index, self._title)
+        if self._description is not None:
+            doc.set_description(self._task.node, self._description)
 
     def delta(
         self,
@@ -102,13 +137,23 @@ class TaskEdit:
             The fields, then the title, then the description, each as the
             old value and the new one. A cleared value stands as None, and
             an empty field of the task as `""`.
+
+        Raises
+        ------
+        ValueError
+            The title holds a line break, or a description line is refused.
         """
-        raise NotImplementedError
+        written = {
+            name: [self._held(name), value] for name, value in fields.items()
+        }
+        return {**written, **self._title_delta, **self._description_delta}
 
     @property
     def _title_delta(self) -> dict[str, list[Any]]:
         """The title that changes the task, against the one it replaces."""
-        raise NotImplementedError
+        if self._title is None:
+            return {}
+        return {'title': [self._task.node.title, self._title]}
 
     @property
     def _description_delta(self) -> dict[str, list[Any]]:
@@ -116,7 +161,14 @@ class TaskEdit:
 
         A cleared description stands as None.
         """
-        raise NotImplementedError
+        if self._description is None:
+            return {}
+        return {
+            'description': [
+                self._task.node.description,
+                join_description(self._description),
+            ]
+        }
 
 
 class EditedTask(Protocol):
