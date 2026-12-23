@@ -141,6 +141,17 @@ class TodoSourceTests(TestCase):
 
             t.assertEqual(ret, [])
 
+    @patch(f'{SRC}.Journal', autospec=True)
+    def test_journal(t, journal: MagicMock) -> None:
+        # Two reads: one journal answers every reader.
+        ret = t.ts.journal
+        t.assertIs(ret, journal.return_value)
+
+        again = t.ts.journal
+        t.assertIs(again, ret)
+        # Unexpanded, so an unknown home directory is no refusal here.
+        journal.assert_called_once_with(t.directory)
+
     @patch.object(TodoSource, '_names', new_callable=PropertyMock)
     @patch.object(TodoSource, 'path', new_callable=PropertyMock)
     def test_named(t, path: PropertyMock, names: PropertyMock) -> None:

@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from ..history import StreamSelection, TaskStream
-from ..journal import UPDATED_EVENT, Journal, new_task_id
+from ..journal import UPDATED_EVENT, new_task_id
 from ..parser import (
     ANCESTRY_SEPARATOR,
     DESCRIPTION_INDENT,
@@ -170,20 +170,14 @@ class Reopen:
 
     @property
     def streams(self) -> list[TaskStream]:
-        """Every stream of the journal of the source."""
+        """Every stream of the journal of the source.
+
+        The source holds the journal as it stood before the write.
+        """
         return [
             TaskStream(stream_id, events, self.zone)
-            for stream_id, events in self.journal.streams.items()
+            for stream_id, events in self.task.source.journal.streams.items()
         ]
-
-    @cached_property
-    def journal(self) -> Journal:
-        """The journal of the source.
-
-        Cached: one journal reads its file once, as it stood before the
-        write.
-        """
-        return Journal(self.source)
 
     def refuse_nested_changes(self) -> None:
         """Refuse a list, or a field the top-level task owns, on a subtask.

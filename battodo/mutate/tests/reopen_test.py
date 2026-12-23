@@ -204,13 +204,13 @@ class ReopenTests(TestCase):
             )
 
     @patch(f'{SRC}.TaskStream', autospec=True)
-    @patch.object(Reopen, 'journal', new_callable=PropertyMock)
-    def test_streams(t, journal: PropertyMock, task_stream: MagicMock) -> None:
-        journal.return_value = Mock(spec=['streams'])
-        journal.return_value.streams = {
+    def test_streams(t, task_stream: MagicMock) -> None:
+        journal = Mock(spec=['streams'])
+        journal.streams = {
             'task/aa': sentinel.aa_events,
             'task/bb': sentinel.bb_events,
         }
+        t.task.source = Mock(spec=['journal'], journal=journal)
         task_stream.side_effect = [sentinel.aa, sentinel.bb]
 
         ret = t.ro.streams
@@ -223,16 +223,6 @@ class ReopenTests(TestCase):
                 call('task/bb', sentinel.bb_events, sentinel.zone),
             ],
         )
-
-    @patch(f'{SRC}.Journal', autospec=True)
-    def test_journal(t, journal: MagicMock) -> None:
-        # Two reads: one journal answers every stream the reopen reads.
-        ret = t.ro.journal
-        t.assertIs(ret, journal.return_value)
-
-        again = t.ro.journal
-        t.assertIs(again, ret)
-        journal.assert_called_once_with(SOURCE)
 
     @patch.object(Reopen, 'edit', new_callable=PropertyMock)
     @patch.object(Reopen, 'stream', new_callable=PropertyMock)

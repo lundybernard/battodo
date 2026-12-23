@@ -13,12 +13,12 @@ Each form is a view that reads the history through its attributes:
 from datetime import date, datetime, tzinfo
 from json import dumps
 from operator import attrgetter
-from pathlib import Path
 from typing import Any
 
 from batconf import Configuration
 
 from .journal import COMPLETED_EVENT, SCRATCHED_EVENT, Journal
+from .lists import TodoSource
 
 # The text form of a history indents each level by two spaces.
 INDENT = '  '
@@ -54,8 +54,8 @@ class TaskHistory:
 
         The zone of the clock decides the local day of each event.
         """
-        journal = Journal(Path(conf.view.source_dir))
-        return cls(journal, selector, now.tzinfo)
+        source = TodoSource.from_config(conf)
+        return cls(source.journal, selector, now.tzinfo)
 
     @property
     def task_id(self) -> str:

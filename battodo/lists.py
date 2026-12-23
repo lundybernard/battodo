@@ -9,6 +9,7 @@ from pathlib import Path
 
 from batconf import Configuration
 
+from .journal import Journal
 from .parser import TodoDocument
 
 CATEGORY_ORDER = ['work', 'chores', 'study', 'career', 'events']
@@ -27,7 +28,7 @@ def discover_lists(directory: Path) -> list[Path]:
 
 
 class TodoSource:
-    """The todo lists of one source directory, read once.
+    """The todo lists and the journal of one source directory, read once.
 
     One object answers from one snapshot. After a write, build a new one.
     """
@@ -69,6 +70,16 @@ class TodoSource:
         if not self.path.is_dir():
             return []
         return sorted(self.path.glob('*.md'))
+
+    @cached_property
+    def journal(self) -> Journal:
+        """The journal of the source, to read.
+
+        A write appends through a `Journal` of its own, because an
+        append clears what a journal has read. The journal expands `~`
+        where it reads its file.
+        """
+        return Journal(self._directory)
 
     def named(self, name: str) -> 'TodoList':
         """The list that carries `name`, a parked one included.
