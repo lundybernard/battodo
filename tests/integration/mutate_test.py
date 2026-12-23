@@ -163,6 +163,47 @@ UNSTAMPED_TASKS = (
     '    - [ ] An inner step',
     '  - [ ] A step that stays open [ID:so02ab]',
 )
+# Nested steps with no id. The titles name the role each line plays.
+NO_ID_STEPS = (
+    '- [ ] A chore [P:1] [ID:oc03ab]',
+    '  - [ ] An outer step',
+    '    - [ ] An inner step',
+    '      - [x] A closed step below it',
+    '  - [ ] A step that stays open [ID:so03ab]',
+)
+# A closed step that has an id, between two closed steps that have none.
+CLOSED_NO_ID_STEPS = (
+    '- [ ] A chore [P:1] [ID:oc04ab]',
+    '  - [x] An outer closed step',
+    '    - [x] A closed step [ID:cs01ab]',
+    '      - [x] A closed step below it',
+)
+# The scratch of a task with two nested steps that have no id: type, stream
+# and payload.
+NO_ID_STEPS_SCRATCH = (
+    'TaskScratched',
+    'task/sc03ab',
+    {
+        'delta': {'removed': [False, True]},
+        'snapshot': {
+            'title': 'A scratched chore',
+            'done': False,
+            'fields': {'P': '1', 'ID': 'sc03ab'},
+            'children': [
+                {
+                    'title': 'An outer step',
+                    'done': True,
+                    'fields': {},
+                    'children': [
+                        {'title': 'An inner step', 'done': True, 'fields': {}}
+                    ],
+                }
+            ],
+            'list': 'a-list',
+        },
+        'ancestry': 'A scratched chore',
+    },
+)
 # The fields the recurring task rr01ab gains at its completion on TODAY.
 RR01AB_GAINED = {'DUE': '2026-08-15', 'ADDED': '2026-08-08'}
 
@@ -715,6 +756,27 @@ class SubtaskAdditionTests(TestCase):
         # The list holds the text the add derives, the journal its event.
         t.assertEqual(written, t.sa.text)
         t.assertEqual(journaled(t.source), as_journaled(t.sa.events))
+
+        with t.subTest('a parent with no id: the new task takes the first id'):
+            t.id_choice.reset_mock()
+            t.id_choice.side_effect = 'nw01abpa01ab'
+            source = source_dir(t)
+            write_list(source, 'a-list', '- [ ] A parent with no id [P:1]')
+            added = subtask(source, 'A parent with no id')
+
+            added.write()
+
+            written = (source / 'a-list.md').read_text(encoding='utf-8')
+            t.assertEqual(
+                written,
+                '# a-list\n\n## Open\n\n'
+                '- [ ] A parent with no id [P:1] [ID:pa01ab]\n'
+                '  - [ ] A new subtask [ID:nw01ab]\n',
+            )
+            t.assertEqual(
+                journaled(source),
+                [('TaskUpdated', 'task/pa01ab'), ('TaskAdded', 'task/nw01ab')],
+            )
 
     def test_lists(t) -> None:
         ret = t.sa.lists
@@ -1392,6 +1454,7 @@ class ReopenTests(TestCase):
 
     def setUp(t) -> None:
         t.source = a_closed_source(t)
+        t.id_choice = an_id_choice(t)
         t.ro = reopen_of(t.source, 'ft01ab', {'P': '5'})
 
     def test_write(t) -> None:
@@ -1419,6 +1482,63 @@ class ReopenTests(TestCase):
 
             # The text is read before the list it goes to.
             t.assertEqual(journaled(t.source), before)
+
+        # Each case: the list, the close, the selector, the ids in the
+        # order of their draws, the list and the journal as written.
+        cases = {
+            'two held steps with no id: the outer takes the first id': (
+                CLOSED_NO_ID_STEPS,
+                a_step_close('cs01ab'),
+                'cs01ab',
+                'ou01abbe01ab',
+                (
+                    '# a-list\n\n## Open\n\n'
+                    '- [ ] A chore [P:1] [ID:oc04ab]\n'
+                    '  - [ ] An outer closed step [ID:ou01ab]\n'
+                    '    - [ ] A closed step [ID:cs01ab]\n'
+                    '      - [ ] A closed step below it [ID:be01ab]\n'
+                ),
+                [
+                    ('TaskCompleted', 'task/cs01ab'),
+                    ('TaskUpdated', 'task/ou01ab'),
+                    ('TaskUpdated', 'task/cs01ab'),
+                    ('TaskUpdated', 'task/be01ab'),
+                ],
+            ),
+            'two recorded steps with no id: the outer takes the first id': (
+                ('- [ ] A task that stays [P:1] [ID:ts01ab]',),
+                NO_ID_STEPS_SCRATCH,
+                'sc03ab',
+                'ou01abin01ab',
+                (
+                    '# a-list\n\n## Open\n\n'
+                    '- [ ] A task that stays [P:1] [ID:ts01ab]\n'
+                    '- [ ] A scratched chore [P:1] [ID:sc03ab]\n'
+                    '  - [ ] An outer step [ID:ou01ab]\n'
+                    '    - [ ] An inner step [ID:in01ab]\n'
+                ),
+                [
+                    ('TaskScratched', 'task/sc03ab'),
+                    ('TaskUpdated', 'task/sc03ab'),
+                    ('TaskUpdated', 'task/ou01ab'),
+                    ('TaskUpdated', 'task/in01ab'),
+                ],
+            ),
+        }
+        for name, (tasks, close, selector, drawn, text, log) in cases.items():
+            with t.subTest(name):
+                t.id_choice.reset_mock()
+                t.id_choice.side_effect = drawn
+                source = source_dir(t)
+                write_list(source, 'a-list', *tasks)
+                journal_events(source, close)
+                reopen = reopen_of(source, selector, with_subtasks=True)
+
+                reopen.write()
+
+                written = (source / 'a-list.md').read_text(encoding='utf-8')
+                t.assertEqual(written, text)
+                t.assertEqual(journaled(source), log)
 
     def test_lists(t) -> None:
         ret = t.ro.lists
@@ -1785,6 +1905,95 @@ class CompletionTests(TestCase):
                 journaled(scratched.source),
                 [('TaskScratched', stream)],
             )
+
+        # Each case: the list, the selector, the ids in the order of their
+        # draws, the list and the journal as written.
+        cases = {
+            'two steps with no id: the deeper takes the first id': (
+                NO_ID_STEPS,
+                'An inner step',
+                'in01abou01ab',
+                (
+                    '# a-list\n\n## Open\n\n'
+                    '- [ ] A chore [P:1] [ID:oc03ab]\n'
+                    '  - [x] An outer step [ID:ou01ab]\n'
+                    '    - [x] An inner step [ID:in01ab]\n'
+                    '      - [x] A closed step below it\n'
+                    '  - [ ] A step that stays open [ID:so03ab]\n'
+                ),
+                [
+                    ('TaskUpdated', 'task/in01ab'),
+                    ('TaskUpdated', 'task/ou01ab'),
+                    ('TaskCompleted', 'task/in01ab'),
+                    ('TaskCompleted', 'task/ou01ab'),
+                ],
+            ),
+            'a step above an open one: it alone takes an id': (
+                NO_ID_STEPS,
+                'An outer step',
+                'ou01ab',
+                (
+                    '# a-list\n\n## Open\n\n'
+                    '- [ ] A chore [P:1] [ID:oc03ab]\n'
+                    '  - [x] An outer step [ID:ou01ab]\n'
+                    '    - [ ] An inner step\n'
+                    '      - [x] A closed step below it\n'
+                    '  - [ ] A step that stays open [ID:so03ab]\n'
+                ),
+                [
+                    ('TaskUpdated', 'task/ou01ab'),
+                    ('TaskCompleted', 'task/ou01ab'),
+                ],
+            ),
+            'a recurrence with no id: the step below takes the first id': (
+                (
+                    '- [ ] A recurring chore [REPEAT:7d]',
+                    '  - [ ] Its only step',
+                ),
+                'Its only step',
+                'st01abrc01ab',
+                (
+                    '# a-list\n\n## Open\n\n'
+                    '- [ ] A recurring chore [REPEAT:7d] [DUE:2026-08-15] '
+                    '[ADDED:2026-08-08] [ID:rc01ab]\n'
+                ),
+                [
+                    ('TaskUpdated', 'task/rc01ab'),
+                    ('TaskCompleted', 'task/st01ab'),
+                    ('TaskCompleted', 'task/rc01ab'),
+                ],
+            ),
+            'a finished block with no id: its step takes the first id': (
+                (
+                    '- [ ] A chore with one step',
+                    '  - [ ] Its only step',
+                    '- [ ] A task that stays [P:1] [ID:ts01ab]',
+                ),
+                'Its only step',
+                'st01abch01ab',
+                (
+                    '# a-list\n\n## Open\n\n'
+                    '- [ ] A task that stays [P:1] [ID:ts01ab]\n'
+                ),
+                [
+                    ('TaskCompleted', 'task/st01ab'),
+                    ('TaskCompleted', 'task/ch01ab'),
+                ],
+            ),
+        }
+        for name, (tasks, selector, drawn, text, log) in cases.items():
+            with t.subTest(name):
+                t.id_choice.reset_mock()
+                t.id_choice.side_effect = drawn
+                source = source_dir(t)
+                write_list(source, 'a-list', *tasks)
+                completion = completion_of(source, selector)
+
+                completion.write()
+
+                written = (source / 'a-list.md').read_text(encoding='utf-8')
+                t.assertEqual(written, text)
+                t.assertEqual(journaled(source), log)
 
     def test_lists(t) -> None:
         completion = completion_of(t.source, 'A subtask that does not')
