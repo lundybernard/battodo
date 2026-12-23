@@ -35,12 +35,12 @@ class Update:
         list_name: str | None = None,
         with_subtasks: bool = False,
     ) -> None:
-        self.task = task
+        self._task = task
         self.fields = fields
         self.title = title
         self.description = description
         self.attrs = attrs
-        self.list_name = list_name
+        self._list_name = list_name
         self.with_subtasks = with_subtasks
 
     def write(self) -> None:
@@ -54,14 +54,14 @@ class Update:
         A move writes the list the task leaves and the list it joins.
         """
         text = self.text
-        if not self.moved:
-            return {self.task.path: text}
-        return {self.task.path: text, self.path: self.joined.text}
+        if not self._moved:
+            return {self._task.path: text}
+        return {self._task.path: text, self.path: self._joined.text}
 
     @property
     def source(self) -> Path:
         """The source directory of the task."""
-        return self.task.source.path
+        return self._task.source.path
 
     @property
     def path(self) -> Path:
@@ -79,23 +79,23 @@ class Update:
     @property
     def _target(self) -> TodoList:
         """The list that holds the task once it is written, as read."""
-        return self.task.source.named(self._target_name)
+        return self._task.source.named(self._target_name)
 
     @property
     def _target_name(self) -> str:
         """The name the update gives, or else the name of the task's list."""
-        if self.list_name is None:
-            return self.task.path.stem
-        return self.list_name
+        if self._list_name is None:
+            return self._task.path.stem
+        return self._list_name
 
     @property
-    def moved(self) -> bool:
+    def _moved(self) -> bool:
         """Whether the task moves to another list.
 
         The task is read only where a list is named, so an update that
         names nothing is refused before the selector is read.
         """
-        return self.list_name is not None and self.path != self.task.path
+        return self._list_name is not None and self.path != self._task.path
 
     @property
     def text(self) -> str:
@@ -116,7 +116,7 @@ class Update:
             `list_name` names no discovered list.
         """
         document = self.document
-        if self.moved:
+        if self._moved:
             document.drop(self._rewritten.block)
         return document.text
 
@@ -125,8 +125,8 @@ class Update:
         """The task's list, the task rewritten."""
         # Read first: a refused field value comes before a refusal of the
         # selector.
-        written = self.written
-        doc = TodoDocument(self.task.doc.text)
+        written = self._written
+        doc = TodoDocument(self._task.doc.text)
         self._edit.apply(doc, written)
         return doc
 
@@ -146,26 +146,20 @@ class Update:
         return [lines[index] for index in sorted(self._rewritten.block)]
 
     @property
-    def joined(self) -> TodoDocument:
-        """The list the task moves to, its block last in the open section.
-
-        Raises
-        ------
-        ListError
-            `list_name` names no discovered list.
-        """
+    def _joined(self) -> TodoDocument:
+        """The list the task moves to, its block last in the open section."""
         doc = TodoDocument(self._target.text)
         for line in self.block:
             doc.append_open(line)
         return doc
 
     @property
-    def written(self) -> dict[str, str | None]:
-        """The fields written: the named ones, then an id if none."""
-        checked = self.checked
-        if self._task_id.new:
-            return {**checked, 'ID': self._task_id.value}
-        return checked
+    def _written(self) -> dict[str, str | None]:
+        """The fields written: the named ones, then an id if none.
+
+        The named fields are read first, so their refusals come first.
+        """
+        return {**self._checked, **self._id_field}
 
     @property
     def _edit(self) -> TaskEdit:
@@ -187,7 +181,7 @@ class Update:
         return self._ancestry.node
 
     @property
-    def checked(self) -> dict[str, str | None]:
+    def _checked(self) -> dict[str, str | None]:
         """The named fields that change the task, read, a cleared one None.
 
         Raises
@@ -199,17 +193,27 @@ class Update:
         """
         if self.with_subtasks:
             raise ValueError(
-                f'{self.task.selector!r} names an open task: '
+                f'{self._task.selector!r} names an open task: '
                 '--with-subtasks reopens a closed task and its subtasks'
             )
         # Both are read. An `and` stops at an edit that changes the task, and
         # leaves an unknown list unread.
-        if all([self._edit.empty, not self.moved]):
+        if all([self._edit.empty, not self._moved]):
             raise ValueError(
                 'nothing to update: name a field, a title, a description '
                 'or a list'
             )
         return self._edit.fields
+
+    @property
+    def _id_field(self) -> dict[str, str]:
+        """The new id as the field to write, or no field for a task with one.
+
+        An empty `[ID:]` counts as no id.
+        """
+        if not self._task_id.new:
+            return {}
+        return {'ID': self._task_id.value}
 
     @property
     def _supplied(self) -> SuppliedEdit:
@@ -221,8 +225,8 @@ class Update:
             self.fields,
             self.title,
             self.description,
-            self.task.today,
-            self.list_name,
+            self._task.today,
+            self._list_name,
         )
 
     @cached_property
@@ -249,26 +253,30 @@ class Update:
                 UPDATED_EVENT,
                 self._task_id.value,
                 self.node,
-                self.task.path.stem,
-                delta=self.delta,
+                self._task.path.stem,
+                delta=self._delta,
                 path=self._ancestry.nested_path,
                 attrs=self.attrs,
             ).event
         ]
 
     @property
-    def delta(self) -> dict[str, list[Any]]:
+    def _delta(self) -> dict[str, list[Any]]:
         """Each value written against the one it replaced.
 
         The delta of an edit records each field as the line held it, so a
         new id stands against the `""` of an empty `[ID:]`.
         """
-        delta = self._edit.delta(self.written)
-        if self.moved:
-            delta['list'] = [self.task.path.stem, self.path.stem]
-        return delta
+        return {**self._edit.delta(self._written), **self._list_delta}
+
+    @property
+    def _list_delta(self) -> dict[str, list[Any]]:
+        """The list a move takes the task to, against the one it leaves."""
+        if not self._moved:
+            return {}
+        return {'list': [self._task.path.stem, self.path.stem]}
 
     @property
     def _ancestry(self) -> Ancestry:
         """The task and every task above it."""
-        return Ancestry(self.task.ancestry)
+        return Ancestry(self._task.ancestry)

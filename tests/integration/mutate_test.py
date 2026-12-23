@@ -1194,11 +1194,8 @@ class UpdateTests(TestCase):
                 FIELDED_LIST.replace('[TAGS:a-tag]', '[TAGS:another-tag]'),
             )
 
-    def test_checked(t) -> None:
-        with t.subTest('the named fields that change the task, read'):
-            ret = t.up.checked
-            t.assertEqual(ret, {'P': '5', 'DUE': '2026-09-01'})
-
+    def test_refusals(t) -> None:
+        """An update that changes nothing, or that does not read, raises."""
         fielded = a_fielded_source(t)
         refused = {
             'an update that names nothing': (
@@ -1254,7 +1251,7 @@ class UpdateTests(TestCase):
         }
         for name, (refusal, message) in refused.items():
             with t.subTest(name), t.assertRaisesRegex(ValueError, message):
-                _ = refusal.checked
+                _ = refusal.lists
 
     def test_node(t) -> None:
         with t.subTest('the task the selector names'):
@@ -1262,10 +1259,13 @@ class UpdateTests(TestCase):
             t.assertEqual(ret.raw, A_TASK)
 
         with t.subTest('a subtask with no field'):
-            t.up.task = a_task(t.source, 'A fieldless subtask', TODAY)
-            t.up.fields = {'DUE': '2026-09-01'}
+            dated = Update(
+                a_task(t.source, 'A fieldless subtask', TODAY),
+                {'DUE': '2026-09-01'},
+                title='A renamed task',
+            )
 
-            ret = t.up.node
+            ret = dated.node
 
             t.assertEqual(ret.raw, '  - [ ] A fieldless subtask')
 
@@ -1489,11 +1489,16 @@ class UpdateTests(TestCase):
             t.assertEqual(event.payload['attrs'], {'cost': '45.00'})
 
         with t.subTest('a move: the task as it was, in the list it left'):
-            t.up.list_name = 'another-list'
-            (event,) = t.up.events
+            moved = Update(
+                a_task(t.source, '9o71lx', TODAY),
+                {'P': '5'},
+                list_name='another-list',
+            )
+            (event,) = moved.events
             t.assertEqual(event.payload['snapshot']['list'], 'a-list')
 
     def test_delta(t) -> None:
+        """The event of an update records each value against the old one."""
         with t.subTest('a new id goes after the named fields'):
             t.id_choice.side_effect = 'nw01ab'
             stamped = Update(
@@ -1501,10 +1506,10 @@ class UpdateTests(TestCase):
                 {'DUE': '2026-09-01'},
             )
 
-            ret = stamped.delta
+            (event,) = stamped.events
 
             # The journal line keeps the order of the delta.
-            items = list(ret.items())
+            items = list(event.payload['delta'].items())
             in_order = [
                 ('DUE', [None, '2026-09-01']),
                 ('ID', [None, 'nw01ab']),
@@ -1545,8 +1550,8 @@ class UpdateTests(TestCase):
         }
         for name, (update, expected) in cases.items():
             with t.subTest(name):
-                ret = update.delta
-                t.assertEqual(ret, expected)
+                (event,) = update.events
+                t.assertEqual(event.payload['delta'], expected)
 
     def test_recorded_changes(t) -> None:
         """The event of an update records each change, in a fixed order."""
