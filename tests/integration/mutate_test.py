@@ -2773,14 +2773,17 @@ class TaskCompletionTests(TestCase):
                 ret = record._delta
                 t.assertEqual(ret, expected)
 
-    def test_payload(t) -> None:
+    def test_event(t) -> None:
         with t.subTest('the delta, the task as it was, its path, its day'):
             record = record_of(t.source, 'rr01ab', RR01AB_GAINED)
 
-            ret = record.payload
+            ret = record.event
 
             t.assertEqual(
-                ret,
+                (ret.type, ret.stream), ('TaskCompleted', 'task/rr01ab')
+            )
+            t.assertEqual(
+                ret.payload,
                 {
                     'delta': {
                         'done': [False, True],
@@ -2814,9 +2817,9 @@ class TaskCompletionTests(TestCase):
             record = record_of(t.source, '9o71lx')
             record._attrs = {'cost': '45.00'}
 
-            ret = record.payload
+            ret = record.event
 
-            t.assertEqual(ret['attrs'], {'cost': '45.00'})
+            t.assertEqual(ret.payload['attrs'], {'cost': '45.00'})
 
 
 def a_source(t: TestCase) -> Path:
@@ -2893,15 +2896,15 @@ def lines_of(
 
 def record_of(
     source: Path,
-    selector: str,
+    task_id: str,
     recurrence_fields: dict[str, str] | None = None,
     scratched: bool = False,
 ) -> TaskCompletion:
-    """The record of a close of the task `selector` names, on TODAY."""
-    ancestry = Ancestry(Task(source, selector, TODAY).ancestry)
+    """The record of a close of the task `task_id` names, on TODAY."""
+    ancestry = Ancestry(Task(source, task_id, TODAY).ancestry)
     gained = recurrence_fields or {}
     return TaskCompletion(
-        ancestry, gained, TODAY, 'a-list', scratched=scratched
+        ancestry, task_id, gained, TODAY, 'a-list', scratched=scratched
     )
 
 
