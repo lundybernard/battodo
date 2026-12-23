@@ -64,9 +64,9 @@ class Changeset:
         """
         # Read before the first write, so an error in one changes no file.
         entries = self._entries
-        for path, text in self.lists.items():
-            if path.read_text() != text:
-                path.write_text(text)
+        changed = self._changed
+        for path, text in changed.items():
+            path.write_text(text)
         CompletedLog(self.source).append(entries)
         journal = Journal(self.source)
         for event in self.events:
@@ -86,6 +86,15 @@ class Changeset:
             for event in self.events
                 if event.type in LOG_STATUSES
         ]  # fmt: skip
+
+    @property
+    def _changed(self) -> dict[Path, str]:
+        """The text of each list whose file does not hold it already."""
+        return {
+            path: text
+            for path, text in self.lists.items()
+                if path.read_text() != text
+        }  # fmt: skip
 
 
 class Mutation(Protocol):

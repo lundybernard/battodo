@@ -1,6 +1,5 @@
-from pathlib import Path
 from unittest import TestCase
-from unittest.mock import MagicMock, PropertyMock, call, patch, sentinel
+from unittest.mock import MagicMock, Mock, PropertyMock, call, patch, sentinel
 
 from ...tests.samples import (
     ANOTHER_PATH,
@@ -65,18 +64,32 @@ class UpdateTests(TestCase):
         ret = t.up.source
         t.assertIs(ret, SOURCE)
 
-    def test_path(t) -> None:
+    @patch.object(Update, '_target', new_callable=PropertyMock)
+    def test_path(t, target: PropertyMock) -> None:
+        target.return_value = Mock(spec=['path'], path=ANOTHER_PATH)
+        ret = t.up.path
+        t.assertIs(ret, ANOTHER_PATH)
+
+    @patch.object(Update, '_target_name', new_callable=PropertyMock)
+    def test__target(t, target_name: PropertyMock) -> None:
+        target_name.return_value = 'another-list'
+
+        ret = t.up._target
+
+        t.task.source.named.assert_called_once_with('another-list')
+        t.assertIs(ret, t.task.source.named.return_value)
+
+    def test__target_name(t) -> None:
         with t.subTest('the list that holds the task'):
-            ret = t.up.path
-            t.assertIs(ret, t.task.path)
+            ret = t.up._target_name
+            t.assertEqual(ret, 'a-list')
 
-        with t.subTest('the list the update names'):
-            t.up = Update(t.task, {}, list_name='another-list')
-
-            ret = t.up.path
-
-            t.task.source.named.assert_called_once_with('another-list')
-            t.assertIs(ret, ANOTHER_PATH)
+        # An empty name is a name too, and the source refuses it.
+        for name in ('another-list', ''):
+            with t.subTest('the list the update names', name=name):
+                t.up.list_name = name
+                ret = t.up._target_name
+                t.assertEqual(ret, name)
 
     def test_moved(t) -> None:
         with t.subTest('a task that stays in its list'):
@@ -216,12 +229,18 @@ class UpdateTests(TestCase):
         )
 
     @patch(f'{SRC}.TodoDocument', autospec=True)
+    @patch.object(Update, '_target', new_callable=PropertyMock)
     @patch.object(Update, 'block', new_callable=PropertyMock)
-    def test_joined(t, block: PropertyMock, todo_document: MagicMock) -> None:
+    def test_joined(
+        t,
+        block: PropertyMock,
+        target: PropertyMock,
+        todo_document: MagicMock,
+    ) -> None:
         block.return_value = ['the task line', 'its child line']
-        path = MagicMock(spec=Path)
-        path.read_text.return_value = 'the other list as read'
-        t.up.path = path
+        target.return_value = Mock(
+            spec=['text'], text='the other list as read'
+        )
         doc = todo_document.return_value
 
         ret = t.up.joined
