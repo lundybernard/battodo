@@ -293,11 +293,10 @@ def add_item(
             'TAGS': tags,
         }
     )
-    source = TodoSource.from_config(conf)
     addition: Addition | SubtaskAddition
     if parent is None:
         addition = Addition(
-            source,
+            TodoSource.from_config(conf),
             list_name,
             title,
             fields,
@@ -306,7 +305,7 @@ def add_item(
             attrs=checked,
         )
     else:
-        parent_task = Task(source, parent, now.date())
+        parent_task = Task.from_config(conf, now, selector=parent)
         addition = SubtaskAddition(
             parent_task,
             list_name,
@@ -393,8 +392,7 @@ def update_item(
         written.
     """
     checked = SuppliedAttributes(attrs, note).checked
-    source = TodoSource.from_config(conf)
-    task = Task(source, selector, now.date())
+    task = Task.from_config(conf, now, selector=selector)
     fields = _supplied(
         {'P': priority, 'DUE': due, 'REPEAT': repeat, 'TAGS': tags}
     )
@@ -511,8 +509,7 @@ def annotate_item(
         before anything is written.
     """
     checked = SuppliedAttributes(attrs, text).checked
-    source = TodoSource.from_config(conf)
-    task = Task(source, selector, now.date())
+    task = Task.from_config(conf, now, selector=selector)
     annotation = Annotation(task, checked)
     annotation.write()
     return f'{annotation.entry}\n{annotation.path}'

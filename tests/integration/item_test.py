@@ -230,5 +230,6 @@ def read(source: Path, selector: str) -> Item:
         TodoSource(source),
         selector,
         NOW.date(),
+        NOW.tzinfo,
     )
     return Item(task)

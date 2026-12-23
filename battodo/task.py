@@ -2,12 +2,13 @@
 
 `Task` holds the open task a selector reaches: its list file, the
 parsed document and its ancestry, all from one read of the source. It
-also holds the command's day: the day a completion is logged under, or
-the day an item is ranked for. A write object in `mutate` is built on
-a `Task` that `lib` builds, and an `Item` builds its own.
+also holds the zone of the clock and the command's day: the day a
+completion is logged under, or the day an item is ranked for. A write
+object in `mutate` is built on a `Task` that `lib` builds, and an `Item`
+builds its own.
 """
 
-from datetime import date, datetime
+from datetime import date, datetime, tzinfo
 from functools import cached_property
 from pathlib import Path
 
@@ -37,10 +38,17 @@ def _completion_day(given: str | None, now: datetime) -> date:
 class Task:
     """One open task, selected from the source directory."""
 
-    def __init__(self, source: TodoSource, selector: str, today: date) -> None:
+    def __init__(
+        self,
+        source: TodoSource,
+        selector: str,
+        today: date,
+        zone: tzinfo | None,
+    ) -> None:
         self.source = source
         self.selector = selector
         self.today = today
+        self.zone = zone
 
     @classmethod
     def from_config(
@@ -53,7 +61,7 @@ class Task:
     ) -> 'Task':
         """Build a task from a resolved configuration and its inputs.
 
-        The clock answers for a `date` of None.
+        The clock answers for a `date` of None, and gives the zone.
 
         Raises
         ------
@@ -65,6 +73,7 @@ class Task:
             TodoSource.from_config(conf),
             selector,
             _completion_day(date, now),
+            now.tzinfo,
         )
 
     @property

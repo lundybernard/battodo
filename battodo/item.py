@@ -21,7 +21,6 @@ from typing import Any
 
 from batconf import Configuration
 
-from .lists import TodoSource
 from .parser import TaskNode
 from .rank import DEFAULT_DUE_CURVE, Curve, multiplier, parse_curve, rank
 from .task import Task
@@ -61,11 +60,7 @@ class Item:
 
         The local day of the clock decides the rank.
         """
-        task = Task(
-            TodoSource.from_config(conf),
-            selector,
-            now.date(),
-        )
+        task = Task.from_config(conf, now, selector=selector)
         return cls(task, conf.view.rank_due_curve)
 
     @property

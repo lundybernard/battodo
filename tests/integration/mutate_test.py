@@ -3968,7 +3968,7 @@ class TaskCompletionTests(TestCase):
 
 def a_task(source: Path, selector: str, today: date) -> Task:
     """The task `selector` names in `source`, on the day `today`."""
-    return Task(TodoSource(source), selector, today)
+    return Task(TodoSource(source), selector, today, TZ)
 
 
 def a_source(t: TestCase) -> Path:

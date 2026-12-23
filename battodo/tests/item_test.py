@@ -38,27 +38,19 @@ class ItemTests(TestCase):
         t.task.today = TODAY
         t.it = Item(t.task)
 
-    @patch(f'{SRC}.TodoSource', autospec=True)
     @patch(f'{SRC}.Task', autospec=True)
-    def test_from_config(
-        t,
-        task: MagicMock,
-        todo_source: MagicMock,
-    ) -> None:
+    def test_from_config(t, task: MagicMock) -> None:
         conf = Mock(spec=['view'])
         conf.view = Mock(spec=['rank_due_curve'], rank_due_curve='a-curve')
-        todo_source.from_config.return_value = sentinel.source
+        now = datetime(2026, 8, 5, 10, 30, tzinfo=UTC)
 
-        ret = Item.from_config(
-            conf,
-            datetime(2026, 8, 5, 10, 30, tzinfo=UTC),
-            selector='a selector',
+        ret = Item.from_config(conf, now, selector='a selector')
+
+        # No date goes on, so the clock's day ranks the task.
+        task.from_config.assert_called_once_with(
+            conf, now, selector='a selector'
         )
-
-        # The clock's day ranks the task.
-        todo_source.from_config.assert_called_once_with(conf)
-        task.assert_called_once_with(sentinel.source, 'a selector', TODAY)
-        t.assertIs(ret._task, task.return_value)
+        t.assertIs(ret._task, task.from_config.return_value)
         t.assertEqual(ret._raw_curve, 'a-curve')
 
     def test_category(t) -> None:

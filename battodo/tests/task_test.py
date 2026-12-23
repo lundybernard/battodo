@@ -18,7 +18,7 @@ class TaskTests(TestCase):
             t.addCleanup(patcher.stop)
 
         t.source = sentinel.source
-        t.tk = Task(t.source, 'a selector', TODAY)
+        t.tk = Task(t.source, 'a selector', TODAY, sentinel.zone)
         t.selection = MagicMock(spec=['record'])
         t.selection.record = MagicMock(spec=['path', 'doc', 'ancestry'])
 
@@ -39,6 +39,9 @@ class TaskTests(TestCase):
 
         with t.subTest('and the clock gives the day it is logged under'):
             t.assertEqual(task.today, t.now.date.return_value)
+
+        with t.subTest('and the zone'):
+            t.assertIs(task.zone, t.now.tzinfo)
 
         with t.subTest('a given date is that day instead'):
             task = Task.from_config(

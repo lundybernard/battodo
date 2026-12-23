@@ -257,6 +257,7 @@ class AddItemTests(TestCase):
             t.addCleanup(patcher.stop)
         t.source = sentinel.source
         t.TodoSource.from_config.return_value = t.source
+        t.Task.from_config.return_value = t.Task.return_value
         t.addition = t.Addition.return_value
         t.addition.path = Path('~/a-source-dir/a-list.md')
         t.addition.entry = '- [ ] A task title [P:4] [ID:ab12cd]'
@@ -369,8 +370,9 @@ class AddItemTests(TestCase):
             )
 
         with t.subTest('the parent is the task its selector names'):
-            t.TodoSource.from_config.assert_called_once_with(t.conf)
-            t.Task.assert_called_once_with(t.source, '9o71lx', t.today)
+            t.Task.from_config.assert_called_once_with(
+                t.conf, t.now, selector='9o71lx'
+            )
 
         with t.subTest('the subtask is written'):
             addition.write.assert_called_once_with()
@@ -386,7 +388,6 @@ class UpdateItemTests(TestCase):
         patches = [
             'Update',
             'Task',
-            'TodoSource',
             'SuppliedAttributes',
             'SuppliedEdit',
         ]
@@ -394,8 +395,8 @@ class UpdateItemTests(TestCase):
             patcher = patch(f'{SRC}.{target}', autospec=True)
             setattr(t, target, patcher.start())
             t.addCleanup(patcher.stop)
-        t.source = sentinel.source
-        t.TodoSource.from_config.return_value = t.source
+        t.task = t.Task.return_value
+        t.Task.from_config.return_value = t.task
         t.update = t.Update.return_value
         t.update.path = Path('~/a-source-dir/a-list.md')
         t.update.entry = '- [ ] A task title [P:4] [ID:ab12cd]'
@@ -420,8 +421,9 @@ class UpdateItemTests(TestCase):
     def test_forwarded(t):
         update_item(t.conf, t.now, **t.inputs)
 
-        t.TodoSource.from_config.assert_called_once_with(t.conf)
-        t.Task.assert_called_once_with(t.source, 'a selector', t.today)
+        t.Task.from_config.assert_called_once_with(
+            t.conf, t.now, selector='a selector'
+        )
         t.SuppliedEdit.assert_called_once_with(
             {'P': '4', 'DUE': '2026-09-01', 'REPEAT': '14d'},
             'A task title',
@@ -457,13 +459,13 @@ class UpdateItemTests(TestCase):
             t.SuppliedAttributes.assert_called_once_with(None, None)
 
         with t.subTest('a refusal comes before the task is built'):
-            t.Task.reset_mock()
+            t.Task.from_config.reset_mock()
             t.SuppliedAttributes.side_effect = ValueError('refused')
 
             with t.assertRaises(ValueError):
                 update_item(t.conf, t.now, **t.inputs)
 
-            t.Task.assert_not_called()
+            t.Task.from_config.assert_not_called()
 
     def test_written(t):
         update_item(t.conf, t.now, **t.inputs)
@@ -641,21 +643,20 @@ class AnnotateItemTests(TestCase):
             patcher = patch(f'{SRC}.{target}', autospec=True)
             setattr(t, target, patcher.start())
             t.addCleanup(patcher.stop)
-        t.source = sentinel.source
-        t.TodoSource.from_config.return_value = t.source
+        t.Task.from_config.return_value = t.Task.return_value
         t.annotation = t.Annotation.return_value
         t.annotation.path = Path('~/a-source-dir/a-list.md')
         t.annotation.entry = '- [ ] A task title [ID:ab12cd]'
 
-        t.now = Mock(spec=datetime)
-        t.today = t.now.date.return_value
+        t.now = sentinel.now
         t.conf = sentinel.conf
 
     def test_forwarded(t):
         annotate_item(t.conf, t.now, selector='a selector', text='a note')
 
-        t.TodoSource.from_config.assert_called_once_with(t.conf)
-        t.Task.assert_called_once_with(t.source, 'a selector', t.today)
+        t.Task.from_config.assert_called_once_with(
+            t.conf, t.now, selector='a selector'
+        )
         t.Annotation.assert_called_once_with(
             t.Task.return_value,
             t.SuppliedAttributes.return_value.checked,
@@ -680,13 +681,13 @@ class AnnotateItemTests(TestCase):
             t.SuppliedAttributes.assert_called_once_with(None, None)
 
         with t.subTest('a refusal comes before the task is built'):
-            t.Task.reset_mock()
+            t.Task.from_config.reset_mock()
             t.SuppliedAttributes.side_effect = ValueError('refused')
 
             with t.assertRaises(ValueError):
                 annotate_item(t.conf, t.now, selector='a selector')
 
-            t.Task.assert_not_called()
+            t.Task.from_config.assert_not_called()
 
     def test_written(t):
         annotate_item(t.conf, t.now, selector='a selector', text='a note')
