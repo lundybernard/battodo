@@ -3,20 +3,45 @@
 Each public function builds one command.
 """
 
-from argparse import ArgumentParser
+from argparse import ArgumentParser, ArgumentTypeError
 from typing import Any
 
 from batconf import Configuration
 
+from ..conf import CONFIG_ROOT
+from ..lib import (
+    DEFAULT_PERIOD,
+    PERIODS,
+    backfill_items,
+    get_completed,
+    get_manual,
+    get_view,
+    item_count,
+)
+from ..messages import MESSAGES
 from .command import Command
+from .options import output_form
 
 
 def view() -> Command:
-    raise NotImplementedError
+    return Command('view', get_view, _view_arguments(), output_form())
 
 
 def _view_arguments() -> ArgumentParser:
-    raise NotImplementedError
+    parser = ArgumentParser(add_help=False)
+    parser.add_argument(
+        '--all',
+        dest='show_all',
+        action='store_true',
+        help=MESSAGES['view.all.help'],
+    )
+    parser.add_argument(
+        '--top',
+        dest=f'{CONFIG_ROOT}.view.top',
+        type=_checked_count,
+        help=MESSAGES['view.top.help'],
+    )
+    return parser
 
 
 def _checked_count(value: str) -> str:
@@ -29,27 +54,42 @@ def _checked_count(value: str) -> str:
     ArgumentTypeError
         The value is not a whole number of one or more.
     """
-    raise NotImplementedError
+    try:
+        item_count(value)
+    except ValueError as exp:
+        raise ArgumentTypeError(str(exp)) from exp
+    return value
 
 
 def backfill() -> Command:
-    raise NotImplementedError
+    return Command('backfill', backfill_items)
 
 
 def completed() -> Command:
-    raise NotImplementedError
+    return Command(
+        'completed', get_completed, _completed_arguments(), output_form()
+    )
 
 
 def _completed_arguments() -> ArgumentParser:
-    raise NotImplementedError
+    parser = ArgumentParser(add_help=False)
+    parser.add_argument(
+        'period',
+        nargs='?',
+        choices=PERIODS,
+        default=DEFAULT_PERIOD,
+        metavar=MESSAGES['completed.period.metavar'],
+        help=MESSAGES['completed.period.help'],
+    )
+    return parser
 
 
 def skill() -> Command:
-    raise NotImplementedError
+    return _ClocklessCommand('skill', get_manual)
 
 
 class _ClocklessCommand(Command):
     """A command that runs even when the configured time zone is unknown."""
 
     def output(self, conf: Configuration, inputs: dict[str, Any]) -> str:
-        raise NotImplementedError
+        return self._function()

@@ -7,7 +7,8 @@ second parser.
 
 Ids are `{command}.{argument}.{kind}`, or `{command}.{kind}` for a
 screen; the top-level parser is the command named `cli`, so nothing a
-subcommand may later be called can collide with it. Ids are the stable
+subcommand may later be called can collide with it. An argument that
+several commands share has the command `shared`. Ids are the stable
 half of the pair: the wording may be reworded freely, but renaming a
 key breaks the lookup that reads it.
 
@@ -30,6 +31,9 @@ MESSAGES = {
     'cli.commands.title': 'commands',
     'cli.commands.description': 'for additional details on each command use: '
     '"btodo {command name} --help"',
+    # The arguments that several commands share.
+    'shared.format.help': 'output format: text for a terminal, json for'
+    ' agents',
     # view
     'view.description': 'show open items for the currently active categories',
     'view.help': 'for details use view --help',
@@ -41,7 +45,6 @@ MESSAGES = {
         'how many items a category shows, 1 or more; overrides the'
         ' configured view.top, and --all outranks it'
     ),
-    'view.format.help': 'output format: text for a terminal, json for agents',
     # add
     'add.description': 'add a task to a list, or under a parent task',
     'add.help': 'for details use add --help',
@@ -67,7 +70,6 @@ MESSAGES = {
     'show.help': 'for details use show --help',
     'show.selector.metavar': 'selector',
     'show.selector.help': "the task's [ID:] value, or part of its title",
-    'show.format.help': 'output format: text for a terminal, json for agents',
     # history
     'history.description': "list one task's completions, scratches and"
     ' reopens, and its other events that carry attributes, newest first,'
@@ -76,8 +78,6 @@ MESSAGES = {
     'history.selector.metavar': 'selector',
     'history.selector.help': "the task's [ID:] value, or part of its"
     ' current title; a finished task stays reachable',
-    'history.format.help': 'output format: text for a terminal, json for'
-    ' agents',
     # update
     'update.description': 'change the fields or the title of one task',
     'update.help': 'for details use update --help',
@@ -131,8 +131,6 @@ MESSAGES = {
     'completed.period.metavar': 'period',
     'completed.period.help': 'how far back to read: today, week or month;'
     ' default week',
-    'completed.format.help': 'output format: text for a terminal, json for'
-    ' agents',
     # skill
     'skill.description': 'print the manual for an agent that operates btodo,'
     ' as this install holds it, without its frontmatter',

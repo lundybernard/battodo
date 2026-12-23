@@ -10,13 +10,30 @@ from typing import Any
 
 from batconf import Configuration
 
+from ..conf import current_time
+from ..messages import MESSAGES
+
 
 def register(parser: ArgumentParser, commands: Iterable['Command']) -> None:
     """Add the commands to a parser as its sub-commands, in the given order.
 
     The parsed line holds the command that it names as `command`.
     """
-    raise NotImplementedError
+    group = parser.add_subparsers(
+        title=MESSAGES['cli.commands.title'],
+        description=MESSAGES['cli.commands.description'],
+    )
+    for command in commands:
+        own = command.parser
+        child = group.add_parser(
+            command.name,
+            parents=[own],
+            # argparse copies the arguments of a parent, and not its
+            # description.
+            description=own.description,
+            help=MESSAGES[f'{command.name}.help'],
+        )
+        child.set_defaults(command=command)
 
 
 class Command:
@@ -43,13 +60,20 @@ class Command:
         function: Callable[..., str],
         *arguments: ArgumentParser,
     ) -> None:
-        raise NotImplementedError
+        self.name = name
+        self._function = function
+        self._arguments = arguments
 
     @property
     def parser(self) -> ArgumentParser:
         """The parser of the command, complete in itself."""
-        raise NotImplementedError
+        return ArgumentParser(
+            # The parser that `register` adds brings its own `--help`.
+            add_help=False,
+            description=MESSAGES[f'{self.name}.description'],
+            parents=self._arguments,
+        )
 
     def output(self, conf: Configuration, inputs: dict[str, Any]) -> str:
         """Run the command, and return the text to print."""
-        raise NotImplementedError
+        return self._function(conf, current_time(conf), **inputs)
