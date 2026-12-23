@@ -12,6 +12,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
 from unittest import TestCase
+from unittest.mock import PropertyMock, patch
 
 from battodo.journal import Journal
 from battodo.mutate import (
@@ -2189,15 +2190,27 @@ class ChangesetTests(TestCase):
             t.source,
         )
 
-    def test_from_mutation(t) -> None:
-        update = Update(Task(t.source, '9o71lx', TODAY), {'P': '5'})
+    @patch.object(Completion, 'events', new_callable=PropertyMock)
+    def test_from_mutation(t, completion_events: PropertyMock) -> None:
+        with t.subTest('the values of the write object, as it reads each'):
+            update = Update(Task(t.source, '9o71lx', TODAY), {'P': '5'})
 
-        ret = Changeset.from_mutation(update)
+            ret = Changeset.from_mutation(update)
 
-        # The values of the write object, each as it reads it.
-        t.assertEqual(ret.lists, update.lists)
-        t.assertEqual((ret.entries, ret.events), ([], update.events))
-        t.assertEqual((ret.path, ret.source), (t.path, t.source))
+            t.assertEqual(ret.lists, update.lists)
+            t.assertEqual((ret.entries, ret.events), ([], update.events))
+            t.assertEqual((ret.path, ret.source), (t.path, t.source))
+
+        with t.subTest('an error in the events leaves every file as it was'):
+            completion_events.side_effect = ValueError('refused')
+            completion = completion_of(t.source, 'A subtask that does not')
+
+            with t.assertRaisesRegex(ValueError, 'refused'):
+                completion.write()
+
+            t.assertEqual(t.path.read_text(encoding='utf-8'), A_LIST)
+            t.assertFalse((t.source / 'completed.md').exists())
+            t.assertFalse((t.source / '.journal').exists())
 
     def test_write(t) -> None:
         with t.subTest('the list, the log and the journal take its values'):
@@ -2241,6 +2254,34 @@ class ChangesetTests(TestCase):
             t.assertEqual(path.stat().st_mtime_ns, 0)
             t.assertEqual(logged, 'a record\n')
             t.assertEqual(journaled(source), [('TaskAdded', 'task/zz01ab')])
+
+        with t.subTest('the journal is last: its error leaves list and log'):
+            source = a_source(t)
+            # The journal cannot make its directory where a file has its name.
+            (source / '.journal').write_text('', encoding='utf-8')
+            completion = completion_of(source, 'A subtask that does not')
+
+            with t.assertRaises(FileExistsError):
+                completion.write()
+
+            written = (source / 'a-list.md').read_text(encoding='utf-8')
+            logged = (source / 'completed.md').read_text(encoding='utf-8')
+            t.assertEqual(written, completion.text)
+            t.assertEqual(logged, '\n'.join(completion.entries) + '\n')
+
+        with t.subTest('an error in a log record leaves every file as it was'):
+            source = a_source(t)
+            # JSON holds no set, so the log record cannot render.
+            attrs: dict[str, Any] = {'cost': {'a set'}}
+            completion = completion_of(source, '9o71lx', attrs)
+
+            with t.assertRaisesRegex(TypeError, 'set is not JSON'):
+                completion.write()
+
+            written = (source / 'a-list.md').read_text(encoding='utf-8')
+            t.assertEqual(written, A_LIST)
+            t.assertFalse((source / 'completed.md').exists())
+            t.assertFalse((source / '.journal').exists())
 
 
 class SuppliedEditTests(TestCase):
