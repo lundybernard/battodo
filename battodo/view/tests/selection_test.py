@@ -12,7 +12,6 @@ from ..selection import (
     Selection,
     SelectionJsonView,
     SourceError,
-    TodoList,
     Window,
     parse_window,
     parse_windows,
@@ -52,13 +51,12 @@ class SelectionTests(TestCase):
             # Default: top_n=TOP_N,
         )
 
-    def todo(t, category: str, *, parked: bool = False, rows=('a',)) -> Mock:
+    def todo(t, name: str, *, parked: bool = False) -> Mock:
         """A stand-in list, holding only what a selection reads off one."""
-        found = Mock(spec=['category', 'parked', 'rows', 'order'])
-        found.category = category
+        found = Mock(spec=['name', 'parked', 'order'])
+        found.name = name
         found.parked = parked
-        found.rows = list(rows)
-        found.order = (0, category)
+        found.order = (0, name)
         return found
 
     def test_today(t) -> None:
@@ -174,9 +172,8 @@ class SelectionTests(TestCase):
         t.assertIs(ret, parse_curve.return_value)
         parse_curve.assert_called_once_with('-30:0.5, -7:1.0, 0:2.0, 14:4.0')
 
-    @patch(f'{SRC}.TodoList', autospec=True)
     @patch.object(Selection, '_refusal', new_callable=PropertyMock)
-    def test__lists(t, refusal: PropertyMock, todo_list: MagicMock) -> None:
+    def test__lists(t, refusal: PropertyMock) -> None:
         refusal.return_value = 'the reason'
         t.s._resolved = Mock(spec=['lists'], lists=[])
 
@@ -187,21 +184,13 @@ class SelectionTests(TestCase):
             t.assertEqual(str(caught.exception), 'the reason')
 
         with t.subTest('every list of the source, in display order'):
-            paths = [Path('later.md'), Path('earlier.md')]
-            t.s._resolved.lists = [
-                Mock(spec=['path'], path=path) for path in paths
-            ]
             later, earlier = t.todo('study'), t.todo('work')
             later.order, earlier.order = (2, 'study'), (0, 'work')
-            todo_list.side_effect = [later, earlier]
-            t.s._curve = sentinel.curve
-            # Each list ranks its tasks on the selection's day and curve.
-            calls = [call(path, TODAY, sentinel.curve) for path in paths]
+            t.s._resolved.lists = [later, earlier]
 
             ret = t.s._lists
 
             t.assertEqual(ret, [earlier, later])
-            t.assertEqual(todo_list.call_args_list, calls)
 
     def test__shows(t) -> None:
         t.s._windows = 'a-list=mon 9-10; another-list=tue 9-10'
@@ -258,29 +247,47 @@ class SelectionTests(TestCase):
                 ret = t.s._shows(found)
                 t.assertEqual(ret, expected)
 
-    def test_categories(t) -> None:
-        t.s._windows = 'chores=sun 9-10'
-        t.s.active = {'work', 'study'}
+    @patch.object(Selection, '_shows', autospec=True)
+    @patch.object(Selection, '_every_category', new_callable=PropertyMock)
+    def test_categories(
+        t,
+        every_category: PropertyMock,
+        shows: MagicMock,
+    ) -> None:
         shown, shut, empty = (
-            t.todo('work'),
-            t.todo('chores'),
-            t.todo('study', rows=()),
+            Mock(spec=['todo', 'rows'], todo=todo, rows=rows)
+            for todo, rows in (
+                (sentinel.shown, [sentinel.row]),
+                (sentinel.shut, [sentinel.row]),
+                (sentinel.empty, []),
+            )
         )
-        t.s._lists = [shown, shut, empty]
+        every_category.return_value = [shown, shut, empty]
+        shows.side_effect = lambda _, todo: todo is not sentinel.shut
 
-        categories = t.s.categories
+        ret = t.s.categories
 
-        with t.subTest('only the lists this view shows become categories'):
-            t.assertEqual([c.name for c in categories], ['work'])
+        # Neither a list the view does not show, nor one with no open task.
+        t.assertEqual(ret, [shown])
 
-        with t.subTest("each carries that list's rows"):
-            t.assertEqual(categories[0].rows, shown.rows)
+    @patch(f'{SRC}.Category', autospec=True)
+    def test__every_category(t, category: MagicMock) -> None:
+        listed, parked = t.todo('a-list'), t.todo('another-list', parked=True)
+        t.s._lists = [listed, parked]
+        t.s._curve = sentinel.curve
+        category.side_effect = [sentinel.category, sentinel.parked]
 
-        with t.subTest('and the limit the view was asked for'):
-            t.assertEqual(categories[0]._limit, TOP_N)
+        ret = t.s._every_category
 
-        with t.subTest('a list with nothing open contributes no category'):
-            t.assertNotIn('study', [c.name for c in categories])
+        # Each ranks its list on the selection's day and curve.
+        t.assertEqual(ret, [sentinel.category, sentinel.parked])
+        t.assertEqual(
+            category.mock_calls,
+            [
+                call(listed, TODAY, sentinel.curve, TOP_N),
+                call(parked, TODAY, sentinel.curve, TOP_N),
+            ],
+        )
 
 
 class SelectionFromConfigTests(TestCase):
@@ -370,47 +377,48 @@ class SelectionFromConfigTests(TestCase):
                 Selection.from_config(t.conf, t.now, show_all=False)
 
 
-class TodoListTests(TestCase):
-    """Unit tests for battodo.view.selection.TodoList."""
+class CategoryTests(TestCase):
+    """Unit tests for battodo.view.selection.Category."""
 
     def setUp(t) -> None:
-        t.path = Mock(spec=Path)
-        t.path.stem = 'work'
-        t.path.read_text.return_value = '## Open\n\n- [ ] A task [P:3]\n'
-        t.tl = TodoList(t.path, TODAY, sentinel.curve)
+        t.todo = Mock(spec=['name', 'document'])
+        t.todo.name = 'work'
+        t.c = Category(t.todo, TODAY, sentinel.curve, 2)
+        t.rows = [getattr(sentinel, f'row_{n}') for n in range(6)]
 
-    def test_category(t) -> None:
-        ret = t.tl.category
+    def test_name(t) -> None:
+        ret = t.c.name
         t.assertEqual(ret, 'work')
 
-    def test_text(t) -> None:
-        with t.subTest('the file is read through'):
-            ret = t.tl.text
-            t.assertEqual(ret, '## Open\n\n- [ ] A task [P:3]\n')
+    @patch.object(Category, '_open_rows', new_callable=PropertyMock)
+    def test_rows(t, open_rows: PropertyMock) -> None:
+        with t.subTest('the rows come back in the order their keys give'):
+            low, high = Mock(spec=['key']), Mock(spec=['key'])
+            low.key = (-1.0, 'zzzz', 'Low')
+            high.key = (-5.0, 'zzzz', 'High')
+            open_rows.return_value = [low, high]
 
-        with t.subTest('and read only the once'):
-            again = t.tl.text
-            t.assertEqual(again, t.tl.text)
-            t.path.read_text.assert_called_once_with()
+            ret = t.c.rows
 
-    @patch(f'{SRC}.TodoDocument', autospec=True)
-    def test_document(t, parsed: MagicMock) -> None:
-        t.tl.text = 'a list file'
+            t.assertEqual(ret, [high, low])
 
-        ret = t.tl._document
+        with t.subTest('a list with nothing open comes back empty'):
+            t.c.__dict__.pop('rows', None)
+            open_rows.return_value = []
 
-        t.assertEqual(ret, parsed.return_value)
-        parsed.assert_called_once_with('a list file')
+            ret = t.c.rows
 
-    def test_open_rows(t) -> None:
-        t.tl._document = Mock(spec=['tasks'])
-        t.tl._document.tasks = [
+            t.assertEqual(ret, [])
+
+    def test__open_rows(t) -> None:
+        t.todo.document = Mock(spec=['tasks'])
+        t.todo.document.tasks = [
             stored('An open task'),
             stored('A finished task', done=True),
             stored('A later recurrence', due='2026-08-20', repeat='7d'),
         ]
 
-        ret = t.tl._open_rows
+        ret = t.c._open_rows
 
         # Every open task is shown, a recurrence due later included:
         # its due date lowers its rank instead of hiding it.
@@ -418,68 +426,12 @@ class TodoListTests(TestCase):
             [row.task.title for row in ret],
             ['An open task', 'A later recurrence'],
         )
+        t.assertEqual([row.today for row in ret], [TODAY] * 2)
         t.assertEqual([row._curve for row in ret], [sentinel.curve] * 2)
 
-    def test_parked(t) -> None:
-        with t.subTest('a list with no marker is not parked'):
-            ret = t.tl.parked
-            t.assertFalse(ret)
-
-        with t.subTest('the marker anywhere in the file parks it'):
-            t.tl.__dict__.pop('parked')
-            t.tl.text = '<!-- battodo:parked -->\n## Open\n\n- [ ] A [P:1]\n'
-
-            ret = t.tl.parked
-
-            t.assertTrue(ret)
-
-    def test_rows(t) -> None:
-        with t.subTest('the rows come back in the order their keys give'):
-            low, high = Mock(spec=['key']), Mock(spec=['key'])
-            low.key = (-1.0, 'zzzz', 'Low')
-            high.key = (-5.0, 'zzzz', 'High')
-            t.tl._open_rows = [low, high]
-
-            ret = t.tl.rows
-
-            t.assertEqual(ret, [high, low])
-
-        with t.subTest('a list with nothing open comes back empty'):
-            t.tl.__dict__.pop('rows')
-            t.tl._open_rows = []
-
-            ret = t.tl.rows
-
-            t.assertEqual(ret, [])
-
-    def test_order(t) -> None:
-        with t.subTest('a named category sorts by its place in the order'):
-            ret = t.tl.order
-            t.assertEqual(ret, (0, 'work'))
-
-        with t.subTest('an unknown name sorts after every named one'):
-            t.tl.category = 'side-quests'
-            ret = t.tl.order
-            t.assertEqual(ret, (5, 'side-quests'))
-
-        with t.subTest('and unknown names sort among themselves by name'):
-            t.tl.category = 'backlog'
-            first = t.tl.order
-            t.tl.category = 'side-quests'
-
-            ret = t.tl.order
-
-            t.assertLess(first, ret)
-
-
-class CategoryTests(TestCase):
-    """Unit tests for battodo.view.selection.Category."""
-
-    def setUp(t) -> None:
-        t.rows = [getattr(sentinel, f'row_{n}') for n in range(6)]
-        t.c = Category('work', t.rows, 2)
-
     def test_shown(t) -> None:
+        t.c.rows = t.rows
+
         with t.subTest('a limit takes the top of the list'):
             ret = t.c.shown
             t.assertEqual(ret, t.rows[:2])
@@ -495,6 +447,8 @@ class CategoryTests(TestCase):
             t.assertEqual(ret, t.rows)
 
     def test_hidden(t) -> None:
+        t.c.rows = t.rows
+
         with t.subTest('what the limit held back is counted'):
             ret = t.c.hidden
             t.assertEqual(ret, 4)
@@ -503,14 +457,6 @@ class CategoryTests(TestCase):
             t.c._limit = None
             ret = t.c.hidden
             t.assertEqual(ret, 0)
-
-    def test_name(t) -> None:
-        ret = t.c.name
-        t.assertEqual(ret, 'work')
-
-    def test_rows(t) -> None:
-        ret = t.c.rows
-        t.assertEqual(ret, t.rows)
 
 
 class RowTests(TestCase):
