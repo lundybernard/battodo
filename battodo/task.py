@@ -6,6 +6,9 @@ also holds the zone of the clock and the command's day: the day a
 completion is logged under, or the day an item is ranked for. A write
 object in `mutate` is built on a `Task` that `lib` builds, and an `Item`
 builds its own.
+
+Each verb of a `Task` builds its write object, writes it, and returns it,
+so the caller reads from it what was written.
 """
 
 from datetime import date, datetime, tzinfo
@@ -15,6 +18,9 @@ from pathlib import Path
 from batconf import Configuration
 
 from .lists import TodoSource
+from .mutate import (
+    Completion,
+)
 from .parser import TaskNode, TodoDocument, parse_date
 from .selector import TaskSelection
 
@@ -75,6 +81,40 @@ class Task:
             _completion_day(date, now),
             now.tzinfo,
         )
+
+    def complete(
+        self,
+        attrs: dict[str, str] | None = None,
+        scratched: bool = False,
+    ) -> Completion:
+        """Write the close of the task: its completion, or its scratch.
+
+        Parameters
+        ----------
+        attrs : dict[str, str] or None
+            The attributes of the close, by key.
+        scratched : bool
+            Whether the close abandons the task without completing it.
+
+        Returns
+        -------
+        Completion
+            The close as written. Its `entries` are the log records.
+
+        Raises
+        ------
+        SelectionError
+            The selector does not name exactly one open task.
+        RepeatError
+            A completed recurring task carries a `[REPEAT:]` btodo cannot
+            read.
+        ValueError
+            An open subtask below a completed task repeats. Each refusal
+            is raised before anything is written.
+        """
+        completion = Completion(self, attrs, scratched)
+        completion.write()
+        return completion
 
     @property
     def path(self) -> Path:

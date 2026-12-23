@@ -1,6 +1,6 @@
 from datetime import date, datetime
 from unittest import TestCase
-from unittest.mock import MagicMock, Mock, patch, sentinel
+from unittest.mock import MagicMock, Mock, call, patch, sentinel
 
 from ..task import Task
 
@@ -69,6 +69,43 @@ class TaskTests(TestCase):
                 str(caught.exception),
                 "completion date must be an ISO date, not 'yesterday'",
             )
+
+    @patch(f'{SRC}.Completion', autospec=True)
+    def test_complete(t, completion: MagicMock) -> None:
+        # The write is the one member, so a read of an entry raises.
+        completion.return_value = Mock(spec=['write'])
+
+        with t.subTest('default parameters: a completion, no attributes'):
+            ret = t.tk.complete()
+
+            t.assertEqual(
+                completion.mock_calls,
+                [call(t.tk, None, False), call().write()],
+            )
+            t.assertIs(ret, completion.return_value)
+
+        with t.subTest('a scratch with attributes: both reach the close'):
+            completion.reset_mock()
+
+            ret = t.tk.complete(sentinel.attrs, sentinel.scratched)
+
+            t.assertEqual(
+                completion.mock_calls,
+                [
+                    call(t.tk, sentinel.attrs, sentinel.scratched),
+                    call().write(),
+                ],
+            )
+            t.assertIs(ret, completion.return_value)
+
+        with t.subTest('a refused write: the refusal goes on'):
+            completion.reset_mock()
+            completion.return_value.write.side_effect = ValueError('refused')
+
+            with t.assertRaises(ValueError) as caught:
+                t.tk.complete()
+
+            t.assertEqual(str(caught.exception), 'refused')
 
     def test_path(t):
         t.tk.selection = t.selection

@@ -523,7 +523,7 @@ class CompleteItemTests(TestCase):
     """Unit tests for battodo.lib.complete_item."""
 
     def setUp(t):
-        patches = ['Task', 'Completion', 'SuppliedAttributes']
+        patches = ['Task', 'SuppliedAttributes']
         for target in patches:
             patcher = patch(f'{SRC}.{target}', autospec=True)
             setattr(t, target, patcher.start())
@@ -533,8 +533,9 @@ class CompleteItemTests(TestCase):
         # classmethod is pointed at that.
         t.task = t.Task.return_value
         t.Task.from_config.return_value = t.task
-        t.completion = t.Completion.return_value
-        t.completion.entries = []
+        # The task writes the close, so a second write here raises.
+        t.completion = Mock(spec=['entries'], entries=[])
+        t.task.complete.return_value = t.completion
 
         t.now = sentinel.now
         # The task decodes the configuration, so this call reads no
@@ -568,9 +569,8 @@ class CompleteItemTests(TestCase):
                 date='a date',
             )
 
-        with t.subTest('which the completion is built on'):
-            t.Completion.assert_called_once_with(
-                t.task,
+        with t.subTest('and is completed with the attributes'):
+            t.task.complete.assert_called_once_with(
                 attrs=t.SuppliedAttributes.return_value.checked,
                 scratched=False,
             )
@@ -588,12 +588,11 @@ class CompleteItemTests(TestCase):
             )
 
         with t.subTest('a scratch closes the task without completing it'):
-            t.Completion.reset_mock()
+            t.task.complete.reset_mock()
 
             complete_item(t.conf, t.now, selector='a selector', scratch=True)
 
-            t.Completion.assert_called_once_with(
-                t.task,
+            t.task.complete.assert_called_once_with(
                 attrs=t.SuppliedAttributes.return_value.checked,
                 scratched=True,
             )
@@ -626,10 +625,6 @@ class CompleteItemTests(TestCase):
                 complete_item(t.conf, t.now, selector='a selector')
 
             t.Task.from_config.assert_not_called()
-
-    def test_written(t):
-        complete_item(t.conf, t.now, selector='a selector')
-        t.completion.write.assert_called_once_with()
 
 
 class AnnotateItemTests(TestCase):

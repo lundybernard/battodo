@@ -30,7 +30,6 @@ from .mutate import (
     Addition,
     Annotation,
     Backfill,
-    Completion,
     Reopen,
     SubtaskAddition,
     Update,
@@ -465,8 +464,7 @@ def complete_item(
     """
     checked = SuppliedAttributes(attrs, note).checked
     task = Task.from_config(conf, now, selector=selector, date=date)
-    completion = Completion(task, attrs=checked, scratched=scratch)
-    completion.write()
+    completion = task.complete(attrs=checked, scratched=scratch)
     return '\n'.join(completion.entries)
 
 
