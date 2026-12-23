@@ -9,10 +9,11 @@ the isolation tests beside the code.
 from datetime import date
 from os import utime
 from pathlib import Path
+from secrets import choice
 from tempfile import TemporaryDirectory
 from typing import Any
 from unittest import TestCase
-from unittest.mock import PropertyMock, patch
+from unittest.mock import MagicMock, PropertyMock, patch
 
 from battodo.journal import Journal
 from battodo.lists import ListError, TodoSource
@@ -344,6 +345,7 @@ class AdditionTests(TestCase):
 
     def setUp(t) -> None:
         t.source = a_source(t)
+        t.id_choice = an_id_choice(t)
         t.ad = Addition(
             TodoSource(t.source),
             'a-list',
@@ -353,13 +355,34 @@ class AdditionTests(TestCase):
         )
 
     def test_write(t) -> None:
-        t.ad.write()
+        with t.subTest('the list and the journal hold its values'):
+            t.ad.write()
 
-        written = (t.source / 'a-list.md').read_text(encoding='utf-8')
+            written = (t.source / 'a-list.md').read_text(encoding='utf-8')
+            t.assertEqual(written, t.ad.text)
+            t.assertEqual(journaled(t.source), as_journaled(t.ad.events))
 
-        # The list holds the text the add derives, the journal its event.
-        t.assertEqual(written, t.ad.text)
-        t.assertEqual(journaled(t.source), as_journaled(t.ad.events))
+        with t.subTest('an id in use is written again, and names two tasks'):
+            t.id_choice.reset_mock()
+            # A second id follows, so a new draw fails on the assertion.
+            t.id_choice.side_effect = '9o71lxnw01ab'
+            source = a_source(t)
+            title = 'A task that draws an id in use'
+            added = Addition(TodoSource(source), 'a-list', title, {}, TODAY)
+
+            added.write()
+
+            t.assertEqual(journaled(source), [('TaskAdded', 'task/9o71lx')])
+
+            # A second cycle reads the id back from the written list.
+            with t.assertRaises(SelectionError) as refused:
+                _ = a_task(source, '9o71lx', TODAY).node
+
+            t.assertEqual(
+                str(refused.exception),
+                "'9o71lx' matches 2 open tasks: 'A task', "
+                "'A task that draws an id in use'",
+            )
 
     def test_lists(t) -> None:
         ret = t.ad.lists
@@ -473,13 +496,48 @@ class AdditionTests(TestCase):
                 t.assertEqual(str(caught.exception), message)
 
     def test_entry(t) -> None:
-        ret = t.ad.entry
-        # The supplied fields in SCHEMA.md order, then the stamps.
-        t.assertRegex(
-            ret,
-            r'^- \[ \] A new task \[P:3\] \[TAGS:a-tag\] '
-            r'\[ADDED:2026-08-08\] \[ID:[0-9a-z]{6}\]$',
-        )
+        with t.subTest('the supplied fields, then the stamps'):
+            ret = t.ad.entry
+            # The supplied fields in SCHEMA.md order, then the stamps.
+            t.assertRegex(
+                ret,
+                r'^- \[ \] A new task \[P:3\] \[TAGS:a-tag\] '
+                r'\[ADDED:2026-08-08\] \[ID:[0-9a-z]{6}\]$',
+            )
+
+        titles = {
+            'a field in the title takes the supplied value, in its place': (
+                'A title [P:9] around it',
+                {'P': '3'},
+                '- [ ] A title [P:3] around it [ADDED:2026-08-08] [ID:nw01ab]',
+            ),
+            'an id in the title gives its place to the new id': (
+                'A title [ID:tt01aa] around it',
+                {},
+                '- [ ] A title [ID:nw01ab] around it [ADDED:2026-08-08]',
+            ),
+            'the space before a title stays, the spaces after it go': (
+                ' A spaced title  ',
+                {},
+                '- [ ]  A spaced title [ADDED:2026-08-08] [ID:nw01ab]',
+            ),
+            'an empty title leaves one space before the stamps': (
+                '',
+                {},
+                '- [ ] [ADDED:2026-08-08] [ID:nw01ab]',
+            ),
+        }
+        for name, (title, fields, expected) in titles.items():
+            with t.subTest(name):
+                t.id_choice.reset_mock()
+                t.id_choice.side_effect = 'nw01ab'
+                added = Addition(
+                    TodoSource(t.source), 'a-list', title, fields, TODAY
+                )
+
+                ret = added.entry
+
+                t.assertEqual(ret, expected)
 
     def test_events(t) -> None:
         with t.subTest('one TaskAdded, on the stream of the new task'):
@@ -538,6 +596,41 @@ class AdditionTests(TestCase):
             (event,) = added.events
 
             t.assertEqual(event.payload['attrs'], {'cost': '45.00'})
+
+        with t.subTest('the snapshot holds a field in the title, no delta'):
+            t.id_choice.reset_mock()
+            t.id_choice.side_effect = 'nw01ab'
+            added = Addition(
+                TodoSource(t.source),
+                'a-list',
+                'A title [P:9] around it',
+                {},
+                TODAY,
+            )
+
+            (event,) = added.events
+
+            # The journal line keeps the order of the delta.
+            delta = list(event.payload['delta'].items())
+            stamps = [
+                ('ADDED', [None, '2026-08-08']),
+                ('ID', [None, 'nw01ab']),
+            ]
+            t.assertEqual(delta, stamps)
+            # The snapshot title keeps the space on each side of the field.
+            t.assertEqual(
+                event.payload['snapshot'],
+                {
+                    'list': 'a-list',
+                    'title': 'A title  around it',
+                    'done': False,
+                    'fields': {
+                        'P': '9',
+                        'ADDED': '2026-08-08',
+                        'ID': 'nw01ab',
+                    },
+                },
+            )
 
     def test_block(t) -> None:
         with t.subTest('the task line alone, where it has no description'):
@@ -2855,6 +2948,19 @@ def a_source(t: TestCase) -> Path:
     (source / 'a-list.md').write_text(A_LIST, encoding='utf-8')
     (source / 'another-list.md').write_text(ANOTHER_LIST, encoding='utf-8')
     return source
+
+
+def an_id_choice(t: TestCase) -> MagicMock:
+    """The choice of each character of a new id, at random until set.
+
+    A test sets its `side_effect` to the characters of the ids it draws.
+    The patch sits below `new_task_id`, so it holds for every write.
+    """
+    patcher = patch(
+        'battodo.journal.choice', autospec=True, side_effect=choice
+    )
+    t.addCleanup(patcher.stop)
+    return patcher.start()
 
 
 def a_closed_source(t: TestCase) -> Path:
