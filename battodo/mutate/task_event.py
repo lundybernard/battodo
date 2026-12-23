@@ -1,0 +1,82 @@
+"""The journal event that a write records on the stream of a task."""
+
+from typing import Any
+
+from ..parser import TaskNode
+from .changeset import Event
+
+
+class TaskEvent:
+    """One journal event of one task, its stream and payload derived.
+
+    `node` is the task whose state the event records, and `list_name` the
+    stem of the list that the event names. `delta` holds each value
+    against the one it replaced, and `path` the `Parent > Child` path of
+    the task. `details` holds the keys that one type of event adds. A
+    part that is None, or attributes that are empty, take no key.
+    """
+
+    def __init__(
+        self,
+        event_type: str,
+        task_id: str,
+        node: TaskNode,
+        list_name: str,
+        *,
+        delta: dict[str, list[Any]] | None = None,
+        path: str | None = None,
+        attrs: dict[str, str] | None = None,
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        self._event_type = event_type
+        self._task_id = task_id
+        self._node = node
+        self._list_name = list_name
+        self._delta = delta
+        self._path = path
+        self._attrs = attrs
+        self._details = details
+
+    @property
+    def event(self) -> Event:
+        """The event, as the journal takes it."""
+        raise NotImplementedError
+
+    @property
+    def _stream(self) -> str:
+        """The stream of the task, named by its id."""
+        raise NotImplementedError
+
+    @property
+    def _payload(self) -> dict[str, Any]:
+        """Each part the event has, in the order the journal keeps."""
+        raise NotImplementedError
+
+    @property
+    def _change(self) -> dict[str, Any]:
+        """The delta, under its key."""
+        raise NotImplementedError
+
+    @property
+    def _snapshot(self) -> dict[str, Any]:
+        """The state of the task, with the list the event names."""
+        raise NotImplementedError
+
+    @property
+    def _place(self) -> dict[str, str]:
+        """The path of the task, under its key.
+
+        The path of a top-level task with no title is empty, and it still
+        takes the key.
+        """
+        raise NotImplementedError
+
+    @property
+    def _attributes(self) -> dict[str, dict[str, str]]:
+        """The attributes of the write, under their key."""
+        raise NotImplementedError
+
+    @property
+    def _extras(self) -> dict[str, Any]:
+        """The keys that this type of event adds."""
+        raise NotImplementedError
