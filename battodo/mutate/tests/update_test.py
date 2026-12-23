@@ -35,6 +35,7 @@ class UpdateTests(TestCase):
     @patch.object(Update, 'joined', new_callable=PropertyMock)
     @patch.object(Update, 'moved', new_callable=PropertyMock)
     @patch.object(Update, 'text', new_callable=PropertyMock)
+    @patch.object(Update, 'path', ANOTHER_PATH)
     def test_lists(
         t,
         text: PropertyMock,
@@ -43,7 +44,6 @@ class UpdateTests(TestCase):
     ) -> None:
         text.return_value = sentinel.text
         joined.return_value = MagicMock(spec=['text'], text=sentinel.joined)
-        t.up.path = ANOTHER_PATH
 
         with t.subTest('the list that holds the task'):
             moved.return_value = False
@@ -91,14 +91,15 @@ class UpdateTests(TestCase):
                 ret = t.up._target_name
                 t.assertEqual(ret, name)
 
-    def test_moved(t) -> None:
+    @patch.object(Update, 'path', new_callable=PropertyMock)
+    def test_moved(t, path: PropertyMock) -> None:
         with t.subTest('a task that stays in its list'):
-            t.up.path = LIST_PATH
+            path.return_value = LIST_PATH
             ret = t.up.moved
             t.assertFalse(ret)
 
         with t.subTest('a task bound for another list'):
-            t.up.path = ANOTHER_PATH
+            path.return_value = ANOTHER_PATH
             ret = t.up.moved
             t.assertTrue(ret)
 
@@ -520,6 +521,7 @@ class UpdateTests(TestCase):
     @patch.object(Update, 'ancestry', new_callable=PropertyMock)
     @patch.object(Update, 'node', new_callable=PropertyMock)
     @patch.object(Update, 'delta', new_callable=PropertyMock)
+    @patch.object(Update, 'path', ANOTHER_PATH)
     def test_events(
         t,
         delta: PropertyMock,
@@ -533,11 +535,10 @@ class UpdateTests(TestCase):
         ancestry.return_value.nested_path = 'a path'
         t.up.task_id = '9o71lx'
         t.up.attrs = {'cost': '45.00'}
-        # The list the task joins, which the event does not name.
-        t.up.path = ANOTHER_PATH
 
         ret = t.up.events
 
+        # The event names the list the task leaves, not the one it joins.
         task_event.assert_called_once_with(
             'TaskUpdated',
             '9o71lx',
@@ -553,6 +554,7 @@ class UpdateTests(TestCase):
     @patch.object(Update, 'edit', new_callable=PropertyMock)
     @patch.object(Update, 'node', new_callable=PropertyMock)
     @patch.object(Update, 'written', new_callable=PropertyMock)
+    @patch.object(Update, 'path', ANOTHER_PATH)
     def test_delta(
         t,
         written: PropertyMock,
@@ -577,7 +579,6 @@ class UpdateTests(TestCase):
         with t.subTest('a move, from the list it leaves to the one it joins'):
             edit_delta.return_value = {}
             moved.return_value = True
-            t.up.path = ANOTHER_PATH
 
             ret = t.up.delta
 

@@ -62,11 +62,9 @@ class Addition:
         """The source directory."""
         return self._source.path
 
-    @cached_property
+    @property
     def path(self) -> Path:
         """The discovered list whose filename stem is `list_name`.
-
-        Cached: the source is one snapshot, so the answer never changes.
 
         Raises
         ------
@@ -217,11 +215,9 @@ class SubtaskAddition:
         """The source directory of the parent."""
         return self.parent.source.path
 
-    @cached_property
+    @property
     def path(self) -> Path:
         """The discovered list whose filename stem is `list_name`.
-
-        Cached: the source is one snapshot, so the answer never changes.
 
         Raises
         ------

@@ -61,12 +61,11 @@ class Update:
         """The source directory of the task."""
         return self.task.source.path
 
-    @cached_property
+    @property
     def path(self) -> Path:
         """The list file that holds the task once it is written.
 
-        The list `list_name` names, or else the list of the task. Cached:
-        the source is one snapshot, so the answer never changes.
+        The list `list_name` names, or else the list of the task.
 
         Raises
         ------
