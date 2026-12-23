@@ -148,6 +148,21 @@ UPPERCASE_ID_TASKS = (
     '  - [ ] A step that stays open [ID:so01ab]',
     '  - [x] A closed step [ID:UC02AB]',
 )
+# An open and a closed subtask, each with two ids on its line.
+TWO_ID_TASKS = (
+    '- [ ] A chore [P:1] [ID:oc01ab]',
+    '  - [ ] A step with two ids [ID:id01ab] [ID:id02ab]',
+    '  - [ ] A step that stays open [ID:so01ab]',
+    '  - [x] A closed step [ID:id03ab] [ID:id04ab]',
+)
+# Two nested subtasks with no id, where the close of the inner one closes
+# the outer one.
+UNSTAMPED_TASKS = (
+    '- [ ] A chore [P:1] [ID:oc02ab]',
+    '  - [ ] An outer step',
+    '    - [ ] An inner step',
+    '  - [ ] A step that stays open [ID:so02ab]',
+)
 # The fields the recurring task rr01ab gains at its completion on TODAY.
 RR01AB_GAINED = {'DUE': '2026-08-15', 'ADDED': '2026-08-08'}
 
@@ -1713,6 +1728,7 @@ class CompletionTests(TestCase):
 
     def setUp(t) -> None:
         t.source = a_source(t)
+        t.id_choice = an_id_choice(t)
 
     def test_write(t) -> None:
         with t.subTest('the list, the log and the journal hold its values'):
@@ -1865,6 +1881,30 @@ class CompletionTests(TestCase):
             scratched = scratch_of(a_source(t), 'rr01ab')
             ret = scratched.text
             t.assertEqual(ret, without(A_LIST, 9, 10))
+
+        with t.subTest('a recurrence with no id takes one after its ADDED'):
+            t.id_choice.reset_mock()
+            t.id_choice.side_effect = 'nw01ab'
+            task_line = '- [ ] A recurrence with no id [REPEAT:7d]'
+            write_list(t.source, 'a-no-id-list', task_line)
+            completed = completion_of(t.source, 'A recurrence with no id')
+
+            ret = completed.text
+
+            line = (
+                '- [ ] A recurrence with no id [REPEAT:7d] [DUE:2026-08-15] '
+                '[ADDED:2026-08-08] [ID:nw01ab]'
+            )
+            t.assertIn(line, ret.split('\n'))
+
+        with t.subTest('the second of two ids replaces the first'):
+            write_list(t.source, 'a-two-id-list', *TWO_ID_TASKS)
+            completed = completion_of(t.source, 'A step with two ids')
+
+            ret = completed.text
+
+            line = '  - [x] A step with two ids [ID:id02ab] [ID:id02ab]'
+            t.assertIn(line, ret.split('\n'))
 
     def test_refuse_repeating_subtask(t) -> None:
         with t.subTest('a task that a repeating subtask holds open'):
@@ -2153,6 +2193,39 @@ class CompletionTests(TestCase):
                     'ancestry': '',
                     'completed_on': '2026-08-08',
                 },
+            )
+
+        with t.subTest('each stamp before each close, deepest first'):
+            t.id_choice.reset_mock()
+            t.id_choice.side_effect = 'in01abou01ab'
+            write_list(t.source, 'an-unstamped-list', *UNSTAMPED_TASKS)
+            completed = completion_of(t.source, 'An inner step')
+
+            events = completed.events
+
+            recorded = [
+                (event.type, event.stream, event.payload['snapshot']['title'])
+                for event in events
+            ]
+            t.assertEqual(
+                recorded,
+                [
+                    ('TaskUpdated', 'task/in01ab', 'An inner step'),
+                    ('TaskUpdated', 'task/ou01ab', 'An outer step'),
+                    ('TaskCompleted', 'task/in01ab', 'An inner step'),
+                    ('TaskCompleted', 'task/ou01ab', 'An outer step'),
+                ],
+            )
+
+        with t.subTest('a line with two ids: the stream of the second'):
+            write_list(t.source, 'a-two-id-list', *TWO_ID_TASKS)
+            completed = completion_of(t.source, 'A step with two ids')
+
+            events = completed.events
+
+            t.assertEqual(
+                as_journaled(events),
+                [('TaskCompleted', 'task/id02ab')],
             )
 
 
