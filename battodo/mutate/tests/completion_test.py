@@ -429,46 +429,68 @@ class CompletionLinesTests(TestCase):
             ret = t.cl.recurrence_fields
             t.assertEqual(ret, {})
 
-    @patch.object(CompletionLines, 'recurrence', new_callable=PropertyMock)
-    @patch.object(CompletionLines, 'ancestries', new_callable=PropertyMock)
-    @patch.object(CompletionLines, 'root_done', new_callable=PropertyMock)
-    def test_checked_off(
-        t,
-        root_done: PropertyMock,
-        ancestries: PropertyMock,
-        recurrence: PropertyMock,
-    ) -> None:
-        ancestries.return_value = [
-            ancestry_of(t.parent, t.child),
-            ancestry_of(t.parent),
-        ]
-        recurrence.return_value = None
+    @patch.object(CompletionLines, '_kept', new_callable=PropertyMock)
+    def test_checked_off(t, kept: PropertyMock) -> None:
+        with t.subTest('each closed task whose line stays, deepest first'):
+            kept.return_value = [
+                ancestry_of(t.parent, t.child),
+                ancestry_of(t.parent),
+            ]
 
-        with t.subTest('a block that stays: each completed task'):
-            root_done.return_value = False
             ret = t.cl.checked_off
+
             t.assertEqual(ret, [3, 1])
 
         with t.subTest('a recurrence: none, as it stays open'):
-            ancestries.return_value = [ancestry_of(t.parent, t.child)]
-            recurrence.return_value = t.child
+            kept.reset_mock()
+            t.parent.fields = {'REPEAT': '7d'}
+            kept.return_value = [ancestry_of(t.parent)]
 
             ret = t.cl.checked_off
 
             t.assertEqual(ret, [])
 
-        with t.subTest('a finished block: none, as the block goes'):
-            root_done.return_value = True
+        with t.subTest('a plain step below a repeating task: its line'):
+            kept.reset_mock()
+            t.parent.fields = {'REPEAT': '7d'}
+            kept.return_value = [ancestry_of(t.parent, t.child)]
+
             ret = t.cl.checked_off
+
+            t.assertEqual(ret, [3])
+
+        with t.subTest('a block that goes: none'):
+            kept.reset_mock()
+            kept.return_value = []
+
+            ret = t.cl.checked_off
+
             t.assertEqual(ret, [])
 
-        with t.subTest('a scratch: none, as its block goes'):
-            root_done.return_value = False
-            recurrence.return_value = None
-            t.cl.scratched = True
+    @patch.object(CompletionLines, 'dropped', new_callable=PropertyMock)
+    @patch.object(CompletionLines, 'ancestries', new_callable=PropertyMock)
+    def test__kept(
+        t,
+        ancestries: PropertyMock,
+        dropped: PropertyMock,
+    ) -> None:
+        below = ancestry_of(t.parent, t.child, grandchild_node())
+        child, top = ancestry_of(t.parent, t.child), ancestry_of(t.parent)
+        ancestries.return_value = [below, child, top]
 
-            ret = t.cl.checked_off
+        with t.subTest('a block that stays: each closed task, deepest first'):
+            dropped.return_value = set()
+            ret = t.cl._kept
+            t.assertEqual(ret, [below, child, top])
 
+        with t.subTest('a recurrence: it alone, as its children go'):
+            dropped.return_value = {3, 4, 5}
+            ret = t.cl._kept
+            t.assertEqual(ret, [top])
+
+        with t.subTest('a block that goes: none'):
+            dropped.return_value = {1, 2, 3, 4, 5}
+            ret = t.cl._kept
             t.assertEqual(ret, [])
 
     @patch.object(CompletionLines, 'recurrence', new_callable=PropertyMock)

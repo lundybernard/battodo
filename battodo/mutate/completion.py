@@ -233,14 +233,25 @@ class CompletionLines:
         return fields
 
     @property
-    def checked_off(self) -> list[int]:
-        """The lines whose box is checked.
+    def _kept(self) -> list[Ancestry]:
+        """The ancestry of each closed task whose line stays in the list."""
+        return [
+            ancestry
+            for ancestry in self.ancestries
+                if ancestry.node.raw_index not in self.dropped
+        ]  # fmt: skip
 
-        None once the block goes, and none where a recurrence stays open.
+    @property
+    def checked_off(self) -> list[int]:
+        """The lines whose box is checked, of the closed tasks that stay.
+
+        A task that repeats stays open, so its box is not checked.
         """
-        if self.root_done or self.scratched or self.recurrence is not None:
-            return []
-        return [ancestry.node.raw_index for ancestry in self.ancestries]
+        return [
+            ancestry.node.raw_index
+            for ancestry in self._kept
+                if not ancestry.node.repeat
+        ]  # fmt: skip
 
     @property
     def dropped(self) -> set[int]:
