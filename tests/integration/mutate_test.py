@@ -958,6 +958,7 @@ class UpdateTests(TestCase):
 
     def setUp(t) -> None:
         t.source = a_source(t)
+        t.id_choice = an_id_choice(t)
         t.up = Update(
             a_task(t.source, '9o71lx', TODAY),
             {'P': '5', 'DUE': '2026-09-01'},
@@ -988,6 +989,19 @@ class UpdateTests(TestCase):
             ret = unidentified.text
 
             line = f'- [ ] A task with no id [P:5] [ID:{unidentified.task_id}]'
+            t.assertEqual(ret, A_LIST.replace(NO_ID_TASK, line))
+
+        with t.subTest('a task with no id takes one after its new field'):
+            t.id_choice.reset_mock()
+            t.id_choice.side_effect = 'nw01ab'
+            unidentified = Update(
+                a_task(t.source, 'A task with no id', TODAY),
+                {'DUE': '2026-09-01'},
+            )
+
+            ret = unidentified.text
+
+            line = f'{NO_ID_TASK} [DUE:2026-09-01] [ID:nw01ab]'
             t.assertEqual(ret, A_LIST.replace(NO_ID_TASK, line))
 
         with t.subTest('a description replaces the description lines'):
@@ -1273,6 +1287,24 @@ class UpdateTests(TestCase):
             t.assertEqual(event.payload['snapshot']['list'], 'a-list')
 
     def test_delta(t) -> None:
+        with t.subTest('a new id goes after the named fields'):
+            t.id_choice.side_effect = 'nw01ab'
+            stamped = Update(
+                a_task(t.source, 'A task with no id', TODAY),
+                {'DUE': '2026-09-01'},
+            )
+
+            ret = stamped.delta
+
+            # The journal line keeps the order of the delta.
+            items = list(ret.items())
+            in_order = [
+                ('DUE', [None, '2026-09-01']),
+                ('ID', [None, 'nw01ab']),
+            ]
+            t.assertEqual(items, in_order)
+
+        t.id_choice.side_effect = choice
         unidentified = Update(
             a_task(t.source, 'A task with no id', TODAY),
             {'P': '5'},
