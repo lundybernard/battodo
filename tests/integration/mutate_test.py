@@ -1801,7 +1801,12 @@ class ReopenTests(TestCase):
     def test_refuse_nested_changes(t) -> None:
         with t.subTest('a top-level task takes a list and any field'):
             t.ro = reopen_of(t.source, 'ft01ab', list_name='another-list')
-            t.ro.refuse_nested_changes()
+
+            ret = t.ro.lists
+
+            opened = '\n'.join(FINISHED_BLOCK).replace('[x]', '[ ]', 1)
+            joined = f'{ANOTHER_LIST}{opened}\n'
+            t.assertEqual(ret, {t.source / 'another-list.md': joined})
 
         refused = {
             'a list for a subtask': (
@@ -1815,7 +1820,7 @@ class ReopenTests(TestCase):
         }
         for name, (refusal, message) in refused.items():
             with t.subTest(name), t.assertRaisesRegex(ValueError, message):
-                refusal.refuse_nested_changes()
+                _ = refusal.lists
 
     def test_path(t) -> None:
         cases = {
@@ -3446,6 +3451,7 @@ class SuppliedEditTests(TestCase):
             'A new title',
             'A new line.',
             TODAY,
+            list_name=None,
         )
 
     def test_changed(t) -> None:
@@ -3521,6 +3527,17 @@ class SuppliedEditTests(TestCase):
 
             with t.assertRaisesRegex(ValueError, 'reads as a task line'):
                 _ = t.se.checked_description
+
+    def test_refuse_nested(t) -> None:
+        with t.subTest('a field a subtask carries'):
+            t.se.fields = {'DUE': '2026-09-01', 'REPEAT': '7d'}
+            t.se.refuse_nested('A subtask')
+
+        with t.subTest('a field only the top-level task carries'):
+            t.se.fields = {'P': '5'}
+
+            with t.assertRaisesRegex(ValueError, 'P belongs to the top-level'):
+                t.se.refuse_nested('A subtask')
 
     def test_changes(t) -> None:
         cases = {

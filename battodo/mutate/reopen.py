@@ -137,15 +137,16 @@ class Reopen:
 
     @property
     def edit(self) -> 'SuppliedEdit':
-        """The named fields, title and description, read against the day.
+        """The named fields, title, description and list.
 
-        The day is the day of the task.
+        The fields are read against the day of the task.
         """
         return SuppliedEdit(
             self.fields,
             self.title,
             self.description,
             self.task.today,
+            self.list_name,
         )
 
     @property

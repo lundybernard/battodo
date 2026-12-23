@@ -487,10 +487,14 @@ class UpdateTests(TestCase):
 
     @patch(f'{SRC}.SuppliedEdit', autospec=True)
     def test_edit(t, supplied_edit: MagicMock) -> None:
+        t.up.list_name = ''
+
         ret = t.up.edit
-        # The named values, read against the day of the task.
+
+        # The named values, read against the day of the task. An empty list
+        # name is a name too.
         supplied_edit.assert_called_once_with(
-            {'P': '5'}, 'A new title', None, TODAY
+            {'P': '5'}, 'A new title', None, TODAY, ''
         )
         t.assertIs(ret, supplied_edit.return_value)
 

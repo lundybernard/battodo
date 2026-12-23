@@ -1,8 +1,8 @@
 """The values a caller supplies to a write, read before any write.
 
 Each class reads one supplied input and refuses a value that does not
-read: the fields, title and description an update names, a title, a
-description, the fields of a task, and the attributes of an event. A
+read: the fields, title, description and list an update names, a title,
+a description, the fields of a task, and the attributes of an event. A
 write object reads them before it writes anything, so a refusal leaves
 the source as it was.
 """
@@ -39,7 +39,7 @@ NOTE_KEY = 'note'
 
 
 class SuppliedEdit:
-    """The fields, the title and the description an update names.
+    """The fields, the title, the description and the list an update names.
 
     Each value is read before any write. The clear token is decoded here
     alone. A value the task holds is no change (ADR 0028), so each
@@ -52,11 +52,13 @@ class SuppliedEdit:
         title: str | None,
         description: str | None,
         today: date,
+        list_name: str | None,
     ) -> None:
         self.fields = fields
         self.title = title
         self.description = description
         self.today = today
+        self.list_name = list_name
 
     @property
     def changed(self) -> dict[str, str | None]:
@@ -165,6 +167,26 @@ class SuppliedEdit:
         ValueError
             The fields name one.
         """
+        self._supplied.refuse_root_fields()
+
+    def refuse_nested(self, title: str | None) -> None:
+        """Refuse a list, or a field the top-level task owns, on a subtask.
+
+        Parameters
+        ----------
+        title : str | None
+            The title of the subtask, as the refusal of a list names it.
+
+        Raises
+        ------
+        ValueError
+            A list or such a field is named, checked in that order.
+        """
+        if self.list_name is not None:
+            raise ValueError(
+                f'{title!r} is a subtask: --list moves a top-level task, '
+                'and its subtasks with it'
+            )
         self._supplied.refuse_root_fields()
 
     def delta(

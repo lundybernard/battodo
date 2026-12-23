@@ -26,7 +26,9 @@ class SuppliedEditTests(TestCase):
 
     def setUp(t) -> None:
         t.node = parent_node()
-        t.se = SuppliedEdit({'P': '5'}, 'A new title', 'A line.', TODAY)
+        t.se = SuppliedEdit(
+            {'P': '5'}, 'A new title', 'A line.', TODAY, list_name=None
+        )
 
     @patch(f'{SRC}.next_due', autospec=True)
     def test_changed(t, next_due: MagicMock) -> None:
@@ -240,6 +242,30 @@ class SuppliedEditTests(TestCase):
         supplied.return_value = MagicMock(spec=['refuse_root_fields'])
         t.se.refuse_root_fields()
         supplied.return_value.refuse_root_fields.assert_called_once_with()
+
+    @patch.object(SuppliedEdit, '_supplied', new_callable=PropertyMock)
+    def test_refuse_nested(t, supplied: PropertyMock) -> None:
+        supplied.return_value = MagicMock(spec=['refuse_root_fields'])
+        refuse_root_fields = supplied.return_value.refuse_root_fields
+
+        with t.subTest('no list named: the fields are checked'):
+            t.se.refuse_nested('A subtask')
+            refuse_root_fields.assert_called_once_with()
+
+        # An empty name is a name too. The list is refused before a field.
+        refuse_root_fields.side_effect = ValueError('a refused field')
+        for name in ('another-list', ''):
+            with t.subTest('a named list is refused first', name=name):
+                t.se.list_name = name
+
+                with t.assertRaises(ValueError) as caught:
+                    t.se.refuse_nested('A subtask')
+
+                t.assertEqual(
+                    str(caught.exception),
+                    "'A subtask' is a subtask: --list moves a top-level "
+                    'task, and its subtasks with it',
+                )
 
     @patch.object(SuppliedEdit, 'new_description', autospec=True)
     @patch.object(SuppliedEdit, 'new_title', autospec=True)
