@@ -1,8 +1,9 @@
 import sys
-from argparse import ArgumentParser, ArgumentTypeError
+from argparse import ArgumentParser, ArgumentTypeError, Namespace
 from datetime import datetime
 from logging import getLevelNamesMapping, getLogger
 from logging.config import dictConfig
+from typing import Any
 
 from battodo.conf import CONFIG_ROOT, get_config, time_zone
 from battodo.lib import (
@@ -26,6 +27,9 @@ from battodo.messages import MESSAGES
 
 dictConfig(logging_config)
 log = getLogger('root')
+
+# The bare names on a parsed line that are not inputs of its command.
+_PROGRAM_NAMES = frozenset({'command', 'config_env', 'config_file'})
 
 
 def BATCLI(ARGS=None):
@@ -491,3 +495,8 @@ class Commands:
                 f'choose one of {", ".join(getLevelNamesMapping())}'
             )
             raise ValueError(message) from None
+
+
+def _command_inputs(args: Namespace) -> dict[str, Any]:
+    """The inputs of the command on a parsed line, by `lib` keyword."""
+    raise NotImplementedError

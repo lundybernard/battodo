@@ -12,6 +12,7 @@ from ..main import (
     PERIODS,
     ArgumentParser,
     Commands,
+    _command_inputs,
     argparser,
 )
 
@@ -964,3 +965,21 @@ class CommandsSetLogLevelTests(TestCase):
                 'DEBUG, NOTSET'
             )
             t.assertEqual(str(raised.exception), expected)
+
+
+class CommandInputsTests(TestCase):
+    """Unit tests for battodo.cli.main._command_inputs."""
+
+    def test_names(t) -> None:
+        args = Namespace(
+            command=sentinel.command,
+            config_file='a file',
+            config_env='an environment',
+            an_input='a value',
+            an_absent_input=None,
+            **{'battodo.an_option': 'an option'},
+        )
+
+        ret = _command_inputs(args)
+
+        t.assertEqual(ret, {'an_input': 'a value', 'an_absent_input': None})
