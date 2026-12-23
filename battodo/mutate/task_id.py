@@ -2,8 +2,10 @@
 
 from functools import cached_property
 
+from ..journal import UPDATED_EVENT, new_task_id
 from ..parser import TaskNode
 from .changeset import Event
+from .task_event import TaskEvent
 
 
 class TaskId:
@@ -21,12 +23,12 @@ class TaskId:
 
         Cached: a new id is drawn at random, so every read names one.
         """
-        raise NotImplementedError
+        return self._node.task_id or new_task_id()
 
     @property
     def new(self) -> bool:
         """Whether the task takes a new id: its line carries none."""
-        raise NotImplementedError
+        return not self._node.task_id
 
     def assignment(self, list_name: str) -> Event:
         """The `TaskUpdated` that records a new id, on its own stream.
@@ -44,4 +46,10 @@ class TaskId:
         Event
             The `TaskUpdated`, with that delta.
         """
-        raise NotImplementedError
+        return TaskEvent(
+            UPDATED_EVENT,
+            self.value,
+            self._node,
+            list_name,
+            delta={'ID': [None, self.value]},
+        ).event

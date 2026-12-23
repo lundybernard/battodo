@@ -68,6 +68,7 @@ MUTATE = (
     'battodo.mutate.backfill',
     'battodo.mutate.completion',
     'battodo.mutate.reopen',
+    'battodo.mutate.task_id',
     'battodo.mutate.update',
 )
 # A new id as the stand-in draws it. No drawn text holds one: a title
