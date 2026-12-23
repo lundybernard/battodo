@@ -17,7 +17,6 @@ from ...tests.samples import (
     parent_node,
 )
 from ..reopen import (
-    Event,
     OpenedTask,
     RecordedTask,
     Reopen,
@@ -911,62 +910,56 @@ class OpenedTaskTests(TestCase):
             ancestry_of(t.node, path='a path'), 'pp02cd', 'a-list'
         )
 
-    @patch.object(OpenedTask, 'payload', new_callable=PropertyMock)
-    def test_event(t, payload: PropertyMock) -> None:
-        payload.return_value = sentinel.payload
+    @patch(f'{SRC}.TaskEvent', autospec=True)
+    @patch.object(OpenedTask, '_opening', new_callable=PropertyMock)
+    def test_event(t, opening: PropertyMock, task_event: MagicMock) -> None:
+        opening.return_value = sentinel.opening
+        t.ot.ancestry = ancestry_of(parent_node(), t.node, path='a path')
+        t.ot.attrs = {'cost': '45.00'}
 
         ret = t.ot.event
 
-        t.assertEqual(
-            ret,
-            Event('TaskUpdated', 'task/pp02cd', sentinel.payload),
+        task_event.assert_called_once_with(
+            'TaskUpdated',
+            'pp02cd',
+            t.node,
+            'a-list',
+            delta=sentinel.opening,
+            path='a path',
+            attrs={'cost': '45.00'},
         )
+        t.assertIs(ret, task_event.return_value.event)
 
-    @patch.object(TaskNode, 'listed_snapshot', autospec=True)
-    def test_payload(t, listed_snapshot: MagicMock) -> None:
-        listed_snapshot.return_value = sentinel.snapshot
+    def test__opening(t) -> None:
+        with t.subTest('default parameters: the opening alone'):
+            ret = t.ot._opening
+            t.assertEqual(ret, {'done': [True, False]})
 
-        with t.subTest('the opening and the task as it was, in its list'):
-            ret = t.ot.payload
-
-            listed_snapshot.assert_called_once_with(t.node, 'a-list')
-            t.assertEqual(
-                ret,
-                {
-                    'delta': {'done': [True, False]},
-                    'snapshot': sentinel.snapshot,
-                },
-            )
-
-        with t.subTest('a task with no id takes one on the same event'):
-            t.node.fields = {'LOE': '2'}
-            ret = t.ot.payload
-            t.assertEqual(
-                ret['delta'],
-                {'ID': [None, 'pp02cd'], 'done': [True, False]},
-            )
-
-        with t.subTest('a subtask records where it sits'):
-            t.ot.ancestry = ancestry_of(parent_node(), t.node, path='a path')
-            ret = t.ot.payload
-            t.assertEqual(ret['ancestry'], 'a path')
-
-        with t.subTest('the named task: its changes and its attributes'):
-            t.ot.ancestry = ancestry_of(t.node, path='a path')
-            t.node.fields = {'LOE': '2', 'ID': 'pp02cd'}
+        with t.subTest('the changes to the named task go first'):
             t.ot.delta = {'P': ['4', '5']}
-            t.ot.attrs = {'cost': '45.00'}
 
-            ret = t.ot.payload
+            ret = t.ot._opening
 
             t.assertEqual(
-                ret,
-                {
-                    'delta': {'P': ['4', '5'], 'done': [True, False]},
-                    'snapshot': sentinel.snapshot,
-                    'attrs': {'cost': '45.00'},
-                },
+                list(ret.items()),
+                [('P', ['4', '5']), ('done', [True, False])],
             )
+
+        with t.subTest('a task with no id takes one before the opening'):
+            t.node.fields = {'LOE': '2'}
+
+            ret = t.ot._opening
+
+            t.assertEqual(
+                list(ret.items()),
+                [
+                    ('P', ['4', '5']),
+                    ('ID', [None, 'pp02cd']),
+                    ('done', [True, False]),
+                ],
+            )
+            # The changes that the reopen gives stay as they were.
+            t.assertEqual(t.ot.delta, {'P': ['4', '5']})
 
 
 def fieldless_node() -> TaskNode:

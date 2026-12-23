@@ -33,10 +33,12 @@ def named_task(*ancestry: TaskNode) -> Mock:
 
 def ancestry_of(*tasks: TaskNode, path: str = 'a path') -> MagicMock:
     """The ancestry of the last of `tasks`, outermost first."""
-    ancestry = MagicMock(spec=['tasks', 'node', 'nested', 'path'])
+    members = ['tasks', 'node', 'nested', 'nested_path', 'path']
+    ancestry = MagicMock(spec=members)
     ancestry.tasks = list(tasks)
     ancestry.node = tasks[-1]
     ancestry.nested = len(tasks) > 1
+    ancestry.nested_path = path if ancestry.nested else None
     ancestry.path = path
     return ancestry
 

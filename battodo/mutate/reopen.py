@@ -20,6 +20,7 @@ from ..task import Task
 from .addition import SUBTASK_INDENT
 from .changeset import Changeset, Event
 from .named_list import NamedList
+from .task_event import TaskEvent
 
 
 class Reopen:
@@ -555,26 +556,22 @@ class OpenedTask:
 
     @property
     def event(self) -> Event:
-        """The `TaskUpdated` on the stream of the task."""
-        return Event(UPDATED_EVENT, f'task/{self.task_id}', self.payload)
+        """The opening, the task as it was, and where a subtask sits."""
+        return TaskEvent(
+            UPDATED_EVENT,
+            self.task_id,
+            self.ancestry.node,
+            self.list_name,
+            delta=self._opening,
+            path=self.ancestry.nested_path,
+            attrs=self.attrs,
+        ).event
 
     @property
-    def payload(self) -> dict[str, Any]:
-        """The opening, the task as it was, and where a subtask sits.
-
-        The changes and the attributes go in where any are given.
-        """
-        node = self.ancestry.node
+    def _opening(self) -> dict[str, list[Any]]:
+        """The changes given, the id a task with none takes, the opening."""
         delta = dict(self.delta or {})
-        if not node.task_id:
+        if not self.ancestry.node.task_id:
             delta['ID'] = [None, self.task_id]
         delta['done'] = [True, False]
-        payload: dict[str, Any] = {
-            'delta': delta,
-            'snapshot': node.listed_snapshot(self.list_name),
-        }
-        if self.ancestry.nested:
-            payload['ancestry'] = self.ancestry.path
-        if self.attrs:
-            payload['attrs'] = self.attrs
-        return payload
+        return delta
