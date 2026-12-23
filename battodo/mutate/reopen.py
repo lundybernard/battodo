@@ -19,7 +19,6 @@ from ..supplied import SuppliedEdit
 from ..task import Task
 from .addition import SUBTASK_INDENT
 from .changeset import Changeset, Event
-from .named_list import NamedList
 from .task_event import TaskEvent
 
 
@@ -211,7 +210,7 @@ class Reopen:
 
         The list that holds the line of a subtask. Otherwise the list
         `list_name` names, or else the list the record names. Cached:
-        discovery reads every list in the source.
+        the source is one snapshot, so the answer never changes.
 
         Raises
         ------
@@ -222,7 +221,7 @@ class Reopen:
         if held is not None:
             return held
         name = self.list_name or self.record.list_name
-        return NamedList(self.source, name).path
+        return self.task.source.named(name).path
 
     @property
     def held(self) -> Path | None:

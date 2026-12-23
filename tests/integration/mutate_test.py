@@ -15,7 +15,7 @@ from unittest import TestCase
 from unittest.mock import PropertyMock, patch
 
 from battodo.journal import Journal
-from battodo.lists import TodoSource
+from battodo.lists import ListError, TodoSource
 from battodo.mutate import (
     Addition,
     Annotation,
@@ -25,7 +25,6 @@ from battodo.mutate import (
     Completion,
     CompletionLines,
     Event,
-    ListError,
     Reopen,
     SubtaskAddition,
     TaskCompletion,
@@ -346,7 +345,7 @@ class AdditionTests(TestCase):
     def setUp(t) -> None:
         t.source = a_source(t)
         t.ad = Addition(
-            t.source,
+            TodoSource(t.source),
             'a-list',
             'A new task',
             {'TAGS': 'a-tag', 'P': '3'},
@@ -372,7 +371,9 @@ class AdditionTests(TestCase):
             t.assertEqual(ret, t.source / 'a-list.md')
 
         with t.subTest('a name no list carries'):
-            missing = Addition(t.source, 'a-missing-list', 'X', {}, TODAY)
+            missing = Addition(
+                TodoSource(t.source), 'a-missing-list', 'X', {}, TODAY
+            )
 
             with t.assertRaises(ListError) as caught:
                 _ = missing.path
@@ -389,7 +390,9 @@ class AdditionTests(TestCase):
             t.assertEqual(ret, with_line(A_LIST, 13, t.ad.entry))
 
         with t.subTest('an empty open section takes it under its heading'):
-            empty = Addition(t.source, 'another-list', 'X', {}, TODAY)
+            empty = Addition(
+                TodoSource(t.source), 'another-list', 'X', {}, TODAY
+            )
             ret = empty.text
             t.assertEqual(ret, f'{ANOTHER_LIST}{empty.entry}\n')
 
@@ -439,7 +442,9 @@ class AdditionTests(TestCase):
         }
         for name, (fields, message) in refused.items():
             with t.subTest(name):
-                refusal = Addition(t.source, 'a-list', 'X', fields, TODAY)
+                refusal = Addition(
+                    TodoSource(t.source), 'a-list', 'X', fields, TODAY
+                )
 
                 with t.assertRaises(ValueError) as caught:
                     _ = refusal.text
@@ -458,7 +463,9 @@ class AdditionTests(TestCase):
         }
         for name, (title, message) in broken.items():
             with t.subTest(name):
-                refusal = Addition(t.source, 'a-list', title, {}, TODAY)
+                refusal = Addition(
+                    TodoSource(t.source), 'a-list', title, {}, TODAY
+                )
 
                 with t.assertRaises(ValueError) as caught:
                     _ = refusal.text
@@ -520,7 +527,7 @@ class AdditionTests(TestCase):
 
         with t.subTest('the attributes go on its event'):
             added = Addition(
-                t.source,
+                TodoSource(t.source),
                 'a-list',
                 'A new task',
                 {},
@@ -2943,7 +2950,7 @@ def with_lines(text: str, index: int, lines: list[str]) -> str:
 def described_addition(source: Path, description: str) -> Addition:
     """A new task in `a-list` that carries `description`."""
     return Addition(
-        source,
+        TodoSource(source),
         'a-list',
         'A new task',
         {},

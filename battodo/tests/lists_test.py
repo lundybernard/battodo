@@ -12,6 +12,7 @@ from unittest.mock import (
 
 from ..lists import (
     COUNT_ERROR,
+    ListError,
     TodoDocument,
     TodoList,
     TodoSource,
@@ -36,6 +37,14 @@ def document(open_headings: list[int]) -> MagicMock:
     doc = create_autospec(TodoDocument, instance=True)
     doc.open_headings = open_headings
     return doc
+
+
+def a_list(name: str) -> Mock:
+    """A stand-in list that carries `name`."""
+    # `name` as a keyword would name the mock itself.
+    todo = Mock(spec=['name'])
+    todo.name = name
+    return todo
 
 
 class DiscoverListsTests(TestCase):
@@ -131,6 +140,33 @@ class TodoSourceTests(TestCase):
             ret = t.ts._paths
 
             t.assertEqual(ret, [])
+
+    @patch.object(TodoSource, '_names', new_callable=PropertyMock)
+    @patch.object(TodoSource, 'path', new_callable=PropertyMock)
+    def test_named(t, path: PropertyMock, names: PropertyMock) -> None:
+        path.return_value = Path('/a-source')
+        names.return_value = 'a-list, another-list'
+        longer, listed = a_list('a-list-of-more'), a_list('a-list')
+        t.ts.lists = [longer, listed]
+
+        with t.subTest('the list that carries the whole name'):
+            ret = t.ts.named('a-list')
+            t.assertIs(ret, listed)
+
+        with t.subTest('no list does: refused, each name listed'):
+            with t.assertRaises(ListError) as caught:
+                t.ts.named('a-typo')
+
+            t.assertEqual(
+                str(caught.exception),
+                "no list named 'a-typo' in /a-source; "
+                'available: a-list, another-list',
+            )
+
+    def test__names(t) -> None:
+        t.ts.lists = [a_list('a-list'), a_list('another-list')]
+        ret = t.ts._names
+        t.assertEqual(ret, 'a-list, another-list')
 
 
 class TodoListTests(TestCase):

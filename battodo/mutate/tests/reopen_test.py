@@ -9,6 +9,7 @@ from ...tests.samples import (
     OPEN_HEADING,
     SOURCE,
     TODAY,
+    a_source,
     ancestry_of,
     bare_node,
     child_node,
@@ -31,7 +32,7 @@ class ReopenTests(TestCase):
 
     def setUp(t) -> None:
         t.task = Mock(spec=['source', 'selector', 'today'])
-        t.task.source = Mock(spec=['path'], path=SOURCE)
+        t.task.source = a_source()
         t.task.selector = 'a selector'
         t.task.today = TODAY
         t.ro = Reopen(t.task, sentinel.zone, {'P': '5'}, title='A new title')
@@ -270,15 +271,9 @@ class ReopenTests(TestCase):
             t.ro.refuse_nested_changes()
             refuse_root_fields.assert_called_once_with()
 
-    @patch(f'{SRC}.NamedList', autospec=True)
     @patch.object(Reopen, 'record', new_callable=PropertyMock)
     @patch.object(Reopen, 'held', new_callable=PropertyMock)
-    def test_path(
-        t,
-        held: PropertyMock,
-        record: PropertyMock,
-        named_list: MagicMock,
-    ) -> None:
+    def test_path(t, held: PropertyMock, record: PropertyMock) -> None:
         record.return_value = Mock(spec=['list_name'], list_name='a-list')
 
         with t.subTest('the list that holds the line of a subtask'):
@@ -293,14 +288,14 @@ class ReopenTests(TestCase):
         }
         for name, (list_name, expected) in cases.items():
             with t.subTest(name):
-                named_list.reset_mock()
+                t.task.source.reset_mock()
                 t.ro.__dict__.pop('path', None)
                 t.ro.list_name = list_name
 
                 ret = t.ro.path
 
-                named_list.assert_called_once_with(SOURCE, expected)
-                t.assertIs(ret, named_list.return_value.path)
+                t.task.source.named.assert_called_once_with(expected)
+                t.assertIs(ret, ANOTHER_PATH)
 
     @patch.object(Reopen, 'stream', new_callable=PropertyMock)
     def test_held(t, stream: PropertyMock) -> None:

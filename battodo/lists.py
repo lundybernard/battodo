@@ -70,6 +70,27 @@ class TodoSource:
             return []
         return sorted(self.path.glob('*.md'))
 
+    def named(self, name: str) -> 'TodoList':
+        """The list that carries `name`, a parked one included.
+
+        Raises
+        ------
+        ListError
+            No list carries the name.
+        """
+        found = [todo for todo in self.lists if todo.name == name]
+        if not found:
+            raise ListError(
+                f'no list named {name!r} in {self.path}; '
+                f'available: {self._names}'
+            )
+        return found[0]
+
+    @property
+    def _names(self) -> str:
+        """The name of every list, as a refusal lists them."""
+        return ', '.join(todo.name for todo in self.lists)
+
 
 class TodoList:
     """One markdown file of a source, as it was read."""
@@ -100,6 +121,15 @@ class TodoList:
     def order(self) -> tuple[int, str]:
         """Where the list sorts among the others in a view."""
         return category_order(self.name)
+
+
+class ListError(Exception):
+    """No list in the source directory carries that name.
+
+    Raised rather than creating the file: `btodo add` writes to lists
+    the user already keeps, and a typo that silently spawns `wrk.md`
+    hides the task instead of filing it.
+    """
 
 
 def category_order(name: str) -> tuple[int, str]:

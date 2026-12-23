@@ -29,7 +29,7 @@ from battodo.lib import (
     get_view,
     update_item,
 )
-from battodo.mutate import ListError
+from battodo.lists import ListError
 from battodo.selector import SelectionError
 from battodo.view.selection import SourceError
 from tests.environment import TZ

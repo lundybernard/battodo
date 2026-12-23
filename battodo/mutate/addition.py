@@ -6,12 +6,12 @@ from pathlib import Path
 from typing import Any
 
 from ..journal import ADDED_EVENT, new_task_id
+from ..lists import TodoSource
 from ..parser import OPEN_HEADING, TaskNode, TodoDocument
 from ..supplied import SuppliedDescription, SuppliedFields, SuppliedTitle
 from ..task import Task
 from .changeset import Changeset, Event
 from .id_assignment import IdAssignment
-from .named_list import NamedList
 from .task_event import TaskEvent
 
 # SCHEMA.md indents every level by two spaces.
@@ -28,7 +28,7 @@ class Addition:
 
     def __init__(
         self,
-        source: Path,
+        source: TodoSource,
         list_name: str,
         title: str,
         fields: dict[str, str],
@@ -36,7 +36,7 @@ class Addition:
         description: str | None = None,
         attrs: dict[str, str] | None = None,
     ) -> None:
-        self.source = source
+        self._source = source
         self.list_name = list_name
         self.title = title
         self.fields = fields
@@ -57,18 +57,23 @@ class Addition:
         text = self.text
         return {self.path: text}
 
+    @property
+    def source(self) -> Path:
+        """The source directory."""
+        return self._source.path
+
     @cached_property
     def path(self) -> Path:
         """The discovered list whose filename stem is `list_name`.
 
-        Cached: discovery reads every list in the source.
+        Cached: the source is one snapshot, so the answer never changes.
 
         Raises
         ------
         ListError
             No discovered list carries that stem.
         """
-        return NamedList(self.source, self.list_name).path
+        return self._source.named(self.list_name).path
 
     @property
     def text(self) -> str:
@@ -219,14 +224,14 @@ class SubtaskAddition:
     def path(self) -> Path:
         """The discovered list whose filename stem is `list_name`.
 
-        Cached: discovery reads every list in the source.
+        Cached: the source is one snapshot, so the answer never changes.
 
         Raises
         ------
         ListError
             No discovered list carries that stem.
         """
-        return NamedList(self.source, self.list_name).path
+        return self.parent.source.named(self.list_name).path
 
     @property
     def text(self) -> str:

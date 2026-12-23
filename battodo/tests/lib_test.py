@@ -17,8 +17,6 @@ from ..lib import (
 )
 
 SRC = 'battodo.lib'
-# The configured `~/a-source-dir` as every function resolves it.
-SOURCE = Path.home() / 'a-source-dir'
 # A manual file: its frontmatter, a blank line, then a body that holds a
 # rule line of the same form as the frontmatter fence.
 MANUAL_FILE = (
@@ -265,9 +263,7 @@ class AddItemTests(TestCase):
 
         t.now = Mock(spec=datetime)
         t.today = t.now.date.return_value
-        t.conf = Mock(spec=['view'])
-        t.conf.view = Mock(spec=['source_dir'])
-        t.conf.view.source_dir = '~/a-source-dir'
+        t.conf = sentinel.conf
         t.inputs = {
             'list_name': 'a-list',
             'title': 'A task title',
@@ -281,8 +277,10 @@ class AddItemTests(TestCase):
 
     def test_forwarded(t):
         add_item(t.conf, t.now, **t.inputs)
+
+        t.TodoSource.from_config.assert_called_once_with(t.conf)
         t.Addition.assert_called_once_with(
-            SOURCE,
+            t.source,
             'a-list',
             'A task title',
             {
@@ -401,9 +399,7 @@ class UpdateItemTests(TestCase):
 
         t.now = Mock(spec=datetime)
         t.today = t.now.date.return_value
-        t.conf = Mock(spec=['view'])
-        t.conf.view = Mock(spec=['source_dir'])
-        t.conf.view.source_dir = '~/a-source-dir'
+        t.conf = sentinel.conf
         t.inputs = {
             'selector': 'a selector',
             'priority': '4',
@@ -641,9 +637,7 @@ class AnnotateItemTests(TestCase):
 
         t.now = Mock(spec=datetime)
         t.today = t.now.date.return_value
-        t.conf = Mock(spec=['view'])
-        t.conf.view = Mock(spec=['source_dir'])
-        t.conf.view.source_dir = '~/a-source-dir'
+        t.conf = sentinel.conf
 
     def test_forwarded(t):
         annotate_item(t.conf, t.now, selector='a selector', text='a note')
@@ -701,19 +695,19 @@ class BackfillItemsTests(TestCase):
     """Unit tests for battodo.lib.backfill_items."""
 
     def setUp(t):
-        patches = ['Backfill']
+        patches = ['Backfill', 'TodoSource']
         for target in patches:
             patcher = patch(f'{SRC}.{target}', autospec=True)
             setattr(t, target, patcher.start())
             t.addCleanup(patcher.stop)
+        t.source = Mock(spec=['path'])
+        t.TodoSource.from_config.return_value = t.source
         t.backfill = t.Backfill.return_value
         t.backfill.lists = []
 
         t.now = Mock(spec=datetime)
         t.today = t.now.date.return_value
-        t.conf = Mock(spec=['view'])
-        t.conf.view = Mock(spec=['source_dir'])
-        t.conf.view.source_dir = '~/a-source-dir'
+        t.conf = sentinel.conf
 
     def test_result(t):
         t.backfill.lists = [
@@ -728,7 +722,8 @@ class BackfillItemsTests(TestCase):
 
     def test_forwarded(t):
         backfill_items(t.conf, t.now)
-        t.Backfill.assert_called_once_with(SOURCE, t.today)
+        t.TodoSource.from_config.assert_called_once_with(t.conf)
+        t.Backfill.assert_called_once_with(t.source.path, t.today)
 
     def test_written(t):
         backfill_items(t.conf, t.now)

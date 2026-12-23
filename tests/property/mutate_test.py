@@ -36,7 +36,7 @@ from battodo.lib import (
     complete_item,
     update_item,
 )
-from battodo.mutate import ListError
+from battodo.lists import ListError
 from battodo.parser import (
     CHECKBOX_RE,
     OPEN_HEADING,

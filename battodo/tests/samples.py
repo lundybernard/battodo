@@ -20,7 +20,7 @@ def named_task(*ancestry: TaskNode) -> Mock:
     task = Mock(
         spec=['source', 'path', 'doc', 'ancestry', 'node', 'today', 'selector']
     )
-    task.source = Mock(spec=['path'], path=SOURCE)
+    task.source = a_source()
     task.path = LIST_PATH
     task.doc = Mock(spec=['text'])
     task.doc.text = 'the list as read'
@@ -29,6 +29,13 @@ def named_task(*ancestry: TaskNode) -> Mock:
     task.today = TODAY
     task.selector = 'a selector'
     return task
+
+
+def a_source() -> Mock:
+    """The source at SOURCE. Every name finds the list at ANOTHER_PATH."""
+    source = Mock(spec=['path', 'named'], path=SOURCE)
+    source.named.return_value = Mock(spec=['path'], path=ANOTHER_PATH)
+    return source
 
 
 def ancestry_of(*tasks: TaskNode, path: str = 'a path') -> MagicMock:

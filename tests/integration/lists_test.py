@@ -105,3 +105,13 @@ class TodoSourceTests(TestCase):
                 [task.title for todo in lists for task in todo.document.tasks],
                 ['A chore', 'A task', 'Another task'],
             )
+
+    def test_named(t) -> None:
+        source = source_dir(t)
+        write(source, 'a-longer-list', '- [ ] Another task')
+        path = write(source, 'list', '- [ ] A task')
+
+        ret = TodoSource(source).named('list')
+
+        # The longer name leads by path, and holds the shorter one.
+        t.assertEqual(ret.path, path)
