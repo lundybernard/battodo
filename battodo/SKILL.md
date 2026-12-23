@@ -284,7 +284,8 @@ default_env = "personal"
 top = "3"
 ```
 
-The table sits under the environment that `default_env` names.
+The table sits under the environment that `default_env` names. A file
+can hold several; see [Environments](#environments).
 
 `view.all`, or `BATTODO_VIEW_ALL`, set to `true` makes every `view`
 call show every open item and every category. The default `false`
@@ -335,3 +336,36 @@ The config file is resolved in this order:
 Finding no config file is normal. Defaults and environment variables
 answer on their own. A file named by `--conf` or `$BATTODO_CONFIG_FILE`
 must exist; the searched paths (3, 4) are optional.
+
+### Environments
+
+Each environment of the config file can name its own source directory:
+
+```toml
+[batconf]
+default_env = "dev"
+
+[dev.battodo.view]
+source_dir = "~/todo-dev"
+
+[staging.battodo.view]
+source_dir = "~/todo-staging"
+```
+
+`--env <name>` selects an environment for one run. It goes before the
+command: `btodo --env staging view`. The source directory is the first
+of these that is set:
+
+1. `BATTODO_VIEW_SOURCE_DIR`, which outranks `--env`,
+2. `source_dir` of the selected environment: the one that `--env` names,
+   or the one that `default_env` names in a run with no `--env`,
+3. the default, `~/todo`.
+
+`--env` does not prove that its environment has a source. In two cases
+the command reads the default source and prints no warning:
+
+- no config file exists,
+- the table of the environment holds no `source_dir`, or an empty one.
+
+A name that the config file does not hold exits 1 and prints
+`Config Environment "<name>" not found in <file>` to stderr.

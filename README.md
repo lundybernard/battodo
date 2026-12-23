@@ -343,6 +343,33 @@ their own. `example.config.toml` is the file to copy into place, and
 `--env NAME` picks an environment from whichever file is read. The
 order is [ADR 0015](docs/decisions/0015-config-file-location.md).
 
+### A source for each environment
+
+Keep the lists of a development checkout and of a staging copy apart by
+giving each its own table:
+
+```toml
+[batconf]
+default_env = "dev"
+
+[dev.battodo.view]
+source_dir = "/path/to/dev/todo"
+
+[staging.battodo.view]
+source_dir = "/path/to/staging/todo"
+```
+
+```bash
+btodo view                # default_env: the dev lists
+btodo --env staging view  # the staging lists
+```
+
+`BATTODO_VIEW_SOURCE_DIR` wins over both, so unset it before you rely on
+`--env`. Two setups fall back to `~/todo` without a word: `--env` when
+btodo finds no config file, and an environment whose table leaves
+`source_dir` out or empty. With a config file, a misspelled environment stops with
+exit 1.
+
 ## Development
 
 ### Pointing btodo at a different source
