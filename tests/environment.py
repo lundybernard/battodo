@@ -18,6 +18,9 @@ from zoneinfo import ZoneInfo
 # a fixture date keeps its local day across a daylight-saving change.
 TZ = ZoneInfo('America/Los_Angeles')
 
+# The `datetime` that a CLI run reads. A test patches it to pin the clock.
+CLOCK = 'battodo.cli.datetime'
+
 # The variables a run reads its configuration from: the environment
 # source of the configuration, and the user config directory.
 CONFIG_PREFIX = 'BATTODO_'

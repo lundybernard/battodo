@@ -24,7 +24,7 @@ from battodo.cli import argparser, get_config
 from battodo.journal import Journal
 from battodo.repeat import RepeatError
 from battodo.view import TOP_N
-from tests.environment import TZ, isolate_environ
+from tests.environment import CLOCK, TZ, isolate_environ
 
 SOURCE_VAR = 'BATTODO_VIEW_SOURCE_DIR'
 FROZEN = datetime(2026, 8, 5, 10, 30, tzinfo=TZ)
@@ -124,7 +124,7 @@ class CommandInputTests(TestCase):
         t.source.mkdir()
         (t.source / 'yard.md').write_text(YARD, encoding='utf-8')
 
-        patcher = patch('battodo.cli.datetime', autospec=True)
+        patcher = patch(CLOCK, autospec=True)
         t.datetime = patcher.start()
         t.addCleanup(patcher.stop)
         t.datetime.now.return_value = FROZEN
