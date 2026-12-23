@@ -21,26 +21,20 @@ class Update:
     Only what the update names is written; the rest of the task, and
     every other line of the file, stays as it was. A task with no `[ID:]` is
     given one, so the caller can name it by id from here on. A top-level
-    task that `list_name` moves takes its whole block, last in the open
-    section of that list.
+    task that moves takes its whole block, last in the open section of
+    the list named.
     """
 
     def __init__(
         self,
         task: Task,
-        fields: dict[str, str],
-        title: str | None = None,
-        description: str | None = None,
+        supplied: SuppliedEdit,
         attrs: dict[str, str] | None = None,
-        list_name: str | None = None,
         with_subtasks: bool = False,
     ) -> None:
         self._task = task
-        self._raw_fields = fields
-        self._title = title
-        self._description = description
+        self._supplied = supplied
         self._attrs = attrs
-        self._list_name = list_name
         self._with_subtasks = with_subtasks
 
     def write(self) -> None:
@@ -72,7 +66,7 @@ class Update:
             or a list, the title holds a line break, or a description
             line is refused.
         ListError
-            `list_name` names no discovered list.
+            The list named is not a discovered list.
         """
         text = self._text
         if not self._moved:
@@ -88,7 +82,7 @@ class Update:
     def path(self) -> Path:
         """The list file that holds the task once it is written.
 
-        The list `list_name` names, or else the list of the task.
+        The list named, or else the list of the task.
 
         Raises
         ------
@@ -96,7 +90,7 @@ class Update:
             No list is named, and the selector does not name exactly one
             open task.
         ListError
-            `list_name` names no discovered list.
+            The list named is not a discovered list.
         """
         return self._target.path
 
@@ -108,9 +102,9 @@ class Update:
     @property
     def _target_name(self) -> str:
         """The name the update gives, or else the name of the task's list."""
-        if self._list_name is None:
+        if self._supplied.list_name is None:
             return self._task.path.stem
-        return self._list_name
+        return self._supplied.list_name
 
     @property
     def _moved(self) -> bool:
@@ -119,7 +113,9 @@ class Update:
         The task is read only where a list is named, so an update that
         names nothing is refused before the selector is read.
         """
-        return self._list_name is not None and self.path != self._task.path
+        if self._supplied.list_name is None:
+            return False
+        return self.path != self._task.path
 
     @property
     def _text(self) -> str:
@@ -218,20 +214,6 @@ class Update:
         if not self._task_id.new:
             return {}
         return {'ID': self._task_id.value}
-
-    @property
-    def _supplied(self) -> SuppliedEdit:
-        """The named fields, title, description and list.
-
-        The fields are read against the day of the task.
-        """
-        return SuppliedEdit(
-            self._raw_fields,
-            self._title,
-            self._description,
-            self._task.today,
-            self._list_name,
-        )
 
     @property
     def _ancestry(self) -> Ancestry:

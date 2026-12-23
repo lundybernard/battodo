@@ -6,7 +6,6 @@ from ...tests.samples import (
     LIST_PATH,
     OPEN_HEADING,
     SOURCE,
-    TODAY,
     child_node,
     named_task,
     parent_node,
@@ -22,7 +21,8 @@ class UpdateTests(TestCase):
     def setUp(t) -> None:
         t.parent = parent_node()
         t.task = named_task(t.parent)
-        t.up = Update(t.task, {'P': '5'}, title='A new title')
+        t.supplied = Mock(spec=['list_name', 'refuse_nested'], list_name=None)
+        t.up = Update(t.task, t.supplied)
 
     @patch(f'{SRC}.Changeset', autospec=True)
     def test_write(t, changeset: MagicMock) -> None:
@@ -98,14 +98,14 @@ class UpdateTests(TestCase):
         # An empty name is a name too, and the source refuses it.
         for name in ('another-list', ''):
             with t.subTest('the list the update names', name=name):
-                t.up._list_name = name
+                t.supplied.list_name = name
                 ret = t.up._target_name
                 t.assertEqual(ret, name)
 
     @patch.object(Update, 'path', new_callable=PropertyMock)
     def test__moved(t, path: PropertyMock) -> None:
         with t.subTest('the list the task is in: not moved'):
-            t.up._list_name = 'a-list'
+            t.supplied.list_name = 'a-list'
             path.return_value = LIST_PATH
 
             ret = t.up._moved
@@ -115,8 +115,23 @@ class UpdateTests(TestCase):
         # An empty name is a name too, and the path refuses it.
         for name in ('another-list', ''):
             with t.subTest('another list: moved', name=name):
-                t.up._list_name = name
+                t.supplied.list_name = name
                 path.return_value = ANOTHER_PATH
+
+                ret = t.up._moved
+
+                t.assertIs(ret, True)
+
+        cases = {
+            'a name in another case: moved': ('a-list.md', 'A-list.md'),
+            'another file of the same name: moved': ('.md.md', '.md'),
+        }
+        for name, (left, joined) in cases.items():
+            with t.subTest(name):
+                path.reset_mock()
+                t.supplied.list_name = 'the-list-named'
+                t.task.path = LIST_PATH.with_name(left)
+                path.return_value = LIST_PATH.with_name(joined)
 
                 ret = t.up._moved
 
@@ -124,7 +139,7 @@ class UpdateTests(TestCase):
 
         with t.subTest('an unknown list is refused'):
             path.reset_mock()
-            t.up._list_name = 'an-unknown-list'
+            t.supplied.list_name = 'an-unknown-list'
             path.side_effect = ValueError('an unknown list')
 
             with t.assertRaises(ValueError) as caught:
@@ -133,7 +148,7 @@ class UpdateTests(TestCase):
             t.assertEqual(str(caught.exception), 'an unknown list')
 
         with t.subTest('no list named: not moved, and the task is not read'):
-            t.up._list_name = None
+            t.supplied.list_name = None
             del t.task.path
 
             ret = t.up._moved
@@ -311,21 +326,18 @@ class UpdateTests(TestCase):
 
     @patch(f'{SRC}.TaskEdit', autospec=True)
     @patch.object(Update, 'node', new_callable=PropertyMock)
-    @patch.object(Update, '_supplied', sentinel.supplied)
     def test__edit(t, node: PropertyMock, task_edit: MagicMock) -> None:
         # The edit looks the task up when it reads a value, not before.
         node.side_effect = ValueError('the task is read')
 
         ret = t.up._edit
 
-        task_edit.assert_called_once_with(sentinel.supplied, t.up)
+        task_edit.assert_called_once_with(t.supplied, t.up)
         t.assertIs(ret, task_edit.return_value)
 
     @patch.object(Update, '_ancestry', new_callable=PropertyMock)
-    @patch.object(Update, '_supplied', new_callable=PropertyMock)
-    def test_node(t, supplied: PropertyMock, ancestry: PropertyMock) -> None:
-        supplied.return_value = MagicMock(spec=['refuse_nested'])
-        refuse_nested = supplied.return_value.refuse_nested
+    def test_node(t, ancestry: PropertyMock) -> None:
+        refuse_nested = t.supplied.refuse_nested
         child = child_node()
         ancestry.return_value = Mock(spec=['nested', 'node'])
 
@@ -440,19 +452,6 @@ class UpdateTests(TestCase):
             ret = t.up._id_field
 
             t.assertEqual(ret, {'ID': 'zz01ab'})
-
-    @patch(f'{SRC}.SuppliedEdit', autospec=True)
-    def test__supplied(t, supplied_edit: MagicMock) -> None:
-        t.up._list_name = ''
-
-        ret = t.up._supplied
-
-        # The named values, read against the day of the task. An empty list
-        # name is a name too.
-        supplied_edit.assert_called_once_with(
-            {'P': '5'}, 'A new title', None, TODAY, ''
-        )
-        t.assertIs(ret, supplied_edit.return_value)
 
     @patch(f'{SRC}.Ancestry', autospec=True)
     def test__ancestry(t, ancestry: MagicMock) -> None:
