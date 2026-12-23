@@ -65,7 +65,6 @@ SOURCE = '<source>'
 MUTATE = (
     'battodo.mutate.addition',
     'battodo.mutate.backfill',
-    'battodo.mutate.reopen',
     'battodo.mutate.task_id',
 )
 # A new id as the stand-in draws it. No drawn text holds one: a title

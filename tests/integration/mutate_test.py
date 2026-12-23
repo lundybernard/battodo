@@ -1616,7 +1616,9 @@ class ReopenTests(TestCase):
             ret = reopen.text
 
             # The subtask with no field takes an id, on the last line.
-            opened[-1] += f' [ID:{reopen.ids[RESTORED_INDEX + 3]}]'
+            *_, fieldless = reopen.events
+            _, task_id = fieldless.payload['delta']['ID']
+            opened[-1] += f' [ID:{task_id}]'
             t.assertEqual(ret, with_lines(A_LIST, RESTORED_INDEX, opened))
 
     def test_checked(t) -> None:
@@ -1796,7 +1798,8 @@ class ReopenTests(TestCase):
 
             top, below, fieldless = whole.events
 
-            task_id = whole.ids[RESTORED_INDEX + 3]
+            # The subtask with no field is the last line of the block.
+            task_id = id_on(whole.text.split('\n')[RESTORED_INDEX + 3])
             t.assertEqual(
                 [top.stream, below.stream, fieldless.stream],
                 ['task/ft01ab', 'task/fs02cd', f'task/{task_id}'],

@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from ..history import StreamSelection, TaskStream
-from ..journal import UPDATED_EVENT, new_task_id
+from ..journal import UPDATED_EVENT
 from ..lists import TodoList
 from ..parser import (
     ANCESTRY_SEPARATOR,
@@ -21,6 +21,7 @@ from ..task import Task
 from .addition import SUBTASK_INDENT
 from .changeset import Changeset, Event
 from .task_event import TaskEvent
+from .task_id import TaskId
 
 
 class Reopen:
@@ -104,8 +105,9 @@ class Reopen:
         doc = TodoDocument(self.restored.text)
         for task in self.opened:
             doc.mark_open(task.raw_index)
-            if not task.task_id:
-                doc.set_field(task.raw_index, 'ID', self.ids[task.raw_index])
+            task_id = self._task_ids[task.raw_index]
+            if task_id.new:
+                doc.set_field(task.raw_index, 'ID', task_id.value)
         node = self.node
         doc.set_fields(node.raw_index, written)
         new_title = self.new_title
@@ -362,16 +364,14 @@ class Reopen:
         ]  # fmt: skip
 
     @cached_property
-    def ids(self) -> dict[int, str]:
+    def _task_ids(self) -> dict[int, TaskId]:
         """The id of each task the reopen opens, by its line.
 
-        A task with no id takes a new one. Cached: a new id is drawn at
-        random, so every read names one.
+        A task with no id takes a new one. `document` and `events` both
+        walk `opened`, so the new ids are drawn in that order. Cached: a
+        new id is drawn at random, so every read names one.
         """
-        return {
-            task.raw_index: task.task_id or new_task_id()
-            for task in self.opened
-        }
+        return {task.raw_index: TaskId(task) for task in self.opened}
 
     @property
     def node(self) -> TaskNode:
@@ -427,7 +427,7 @@ class Reopen:
         return [
             OpenedTask(
                 path,
-                self.ids[task.raw_index],
+                self._task_ids[task.raw_index],
                 self.list_left,
                 self.delta if task.raw_index == self.node.raw_index else None,
                 self.attrs if task.raw_index == self.node.raw_index else None,
@@ -539,13 +539,13 @@ class OpenedTask:
     def __init__(
         self,
         ancestry: Ancestry,
-        task_id: str,
+        task_id: TaskId,
         list_name: str,
         delta: dict[str, list[Any]] | None = None,
         attrs: dict[str, str] | None = None,
     ) -> None:
         self.ancestry = ancestry
-        self.task_id = task_id
+        self._task_id = task_id
         self.list_name = list_name
         self.delta = delta
         self.attrs = attrs
@@ -555,7 +555,7 @@ class OpenedTask:
         """The opening, the task as it was, and where a subtask sits."""
         return TaskEvent(
             UPDATED_EVENT,
-            self.task_id,
+            self._task_id.value,
             self.ancestry.node,
             self.list_name,
             delta=self._opening,
@@ -567,7 +567,7 @@ class OpenedTask:
     def _opening(self) -> dict[str, list[Any]]:
         """The changes given, the id a task with none takes, the opening."""
         delta = dict(self.delta or {})
-        if not self.ancestry.node.task_id:
-            delta['ID'] = [None, self.task_id]
+        if self._task_id.new:
+            delta['ID'] = [None, self._task_id.value]
         delta['done'] = [True, False]
         return delta

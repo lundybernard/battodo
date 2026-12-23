@@ -97,7 +97,10 @@ class ReopenTests(TestCase):
         node.return_value = child
         new_title.return_value = 'A checked title'
         new_description.return_value = None
-        t.ro.ids = {1: '9o71lx', 3: 'zz01ab'}
+        t.ro._task_ids = {
+            1: Mock(spec=['new'], new=False),
+            3: Mock(spec=['new', 'value'], new=True, value='zz01ab'),
+        }
         restored.return_value = MagicMock(spec=['text'])
         restored.return_value.text = 'the restored list'
         doc = todo_document.return_value
@@ -587,19 +590,20 @@ class ReopenTests(TestCase):
         # without fields.
         t.assertEqual(ret, [closed, below, fieldless])
 
-    @patch(f'{SRC}.new_task_id', autospec=True)
+    @patch(f'{SRC}.TaskId', autospec=True)
     @patch.object(Reopen, 'opened', new_callable=PropertyMock)
-    def test_ids(t, opened: PropertyMock, new_task_id: MagicMock) -> None:
-        # Two reads: an id drawn at random must name one task.
-        opened.return_value = [parent_node(), done_child_node()]
-        new_task_id.return_value = 'zz01ab'
+    def test__task_ids(t, opened: PropertyMock, task_id: MagicMock) -> None:
+        parent, child = parent_node(), done_child_node()
+        opened.return_value = [parent, child]
+        task_id.side_effect = [sentinel.top, sentinel.below]
 
-        ret = t.ro.ids
-        t.assertEqual(ret, {1: '9o71lx', 4: 'zz01ab'})
+        # Two reads: a new id must name one task.
+        ret = t.ro._task_ids
+        again = t.ro._task_ids
 
-        again = t.ro.ids
+        t.assertEqual(task_id.call_args_list, [call(parent), call(child)])
+        t.assertEqual(ret, {1: sentinel.top, 4: sentinel.below})
         t.assertIs(again, ret)
-        new_task_id.assert_called_once_with()
 
     @patch.object(Reopen, 'ancestry', new_callable=PropertyMock)
     def test_node(t, ancestry: PropertyMock) -> None:
@@ -695,7 +699,7 @@ class ReopenTests(TestCase):
         list_left.return_value = 'a-list'
         delta.return_value = {'P': ['4', '5']}
         paths.return_value = [sentinel.top, sentinel.below]
-        t.ro.ids = {1: '9o71lx', 4: 'cc03ef'}
+        t.ro._task_ids = {1: sentinel.top_id, 4: sentinel.named_id}
         opened_task.side_effect = [
             Mock(spec=['event'], event=sentinel.top_event),
             Mock(spec=['event'], event=sentinel.named_event),
@@ -709,10 +713,10 @@ class ReopenTests(TestCase):
         t.assertEqual(
             opened_task.call_args_list,
             [
-                call(sentinel.top, '9o71lx', 'a-list', None, None),
+                call(sentinel.top, sentinel.top_id, 'a-list', None, None),
                 call(
                     sentinel.below,
-                    'cc03ef',
+                    sentinel.named_id,
                     'a-list',
                     {'P': ['4', '5']},
                     {'cost': '45.00'},
@@ -902,8 +906,9 @@ class OpenedTaskTests(TestCase):
     def setUp(t) -> None:
         t.node = parent_node()
         t.node.done = True
+        t.task_id = Mock(spec=['new', 'value'], new=False, value='pp02cd')
         t.ot = OpenedTask(
-            ancestry_of(t.node, path='a path'), 'pp02cd', 'a-list'
+            ancestry_of(t.node, path='a path'), t.task_id, 'a-list'
         )
 
     @patch(f'{SRC}.TaskEvent', autospec=True)
@@ -942,7 +947,7 @@ class OpenedTaskTests(TestCase):
             )
 
         with t.subTest('a task with no id takes one before the opening'):
-            t.node.fields = {'LOE': '2'}
+            t.task_id.new = True
 
             ret = t.ot._opening
 
