@@ -7,9 +7,12 @@ the isolation tests beside the code.
 """
 
 from datetime import date
+from functools import partial
+from itertools import chain
 from os import utime
 from pathlib import Path
 from secrets import choice
+from string import ascii_lowercase
 from tempfile import TemporaryDirectory
 from typing import Any
 from unittest import TestCase
@@ -2314,7 +2317,7 @@ class CompletionTests(TestCase):
 
             written = (t.source / 'a-list.md').read_text(encoding='utf-8')
             logged = (t.source / 'completed.md').read_text(encoding='utf-8')
-            t.assertEqual(written, completion.text)
+            t.assertEqual(written, completion.lists[completion.path])
             t.assertEqual(logged, '\n'.join(completion.entries) + '\n')
             t.assertEqual(
                 journaled(t.source),
@@ -2332,16 +2335,19 @@ class CompletionTests(TestCase):
             t.assertEqual(days, ['2026-08-01', '2026-08-01'])
 
         with t.subTest('a fieldless subtask journals its own stamp first'):
+            next_id(t.id_choice, 'fs01ab')
             completion = completion_of(
                 a_no_id_parent_source(t), 'A fieldless subtask to write'
             )
 
             completion.write()
 
-            stream = f'task/{completion.lines.ids[3]}'
             t.assertEqual(
                 journaled(completion.source),
-                [('TaskUpdated', stream), ('TaskCompleted', stream)],
+                [
+                    ('TaskUpdated', 'task/fs01ab'),
+                    ('TaskCompleted', 'task/fs01ab'),
+                ],
             )
 
         with t.subTest('a scratch: the list, the log and the journal'):
@@ -2352,21 +2358,21 @@ class CompletionTests(TestCase):
 
             written = (source / 'a-list.md').read_text(encoding='utf-8')
             logged = (source / 'completed.md').read_text(encoding='utf-8')
-            t.assertEqual(written, scratched.text)
+            t.assertEqual(written, scratched.lists[scratched.path])
             t.assertEqual(logged, '\n'.join(scratched.entries) + '\n')
             t.assertEqual(journaled(source), as_journaled(scratched.events))
 
         with t.subTest('a scratched fieldless subtask journals no stamp'):
+            next_id(t.id_choice, 'fs01ab')
             scratched = scratch_of(
                 a_no_id_parent_source(t), 'A fieldless subtask to write'
             )
 
             scratched.write()
 
-            stream = f'task/{scratched.lines.ids[3]}'
             t.assertEqual(
                 journaled(scratched.source),
-                [('TaskScratched', stream)],
+                [('TaskScratched', 'task/fs01ab')],
             )
 
         # Each case: the list, the selector, the ids in the order of their
@@ -2459,34 +2465,29 @@ class CompletionTests(TestCase):
                 t.assertEqual(journaled(source), log)
 
     def test_lists(t) -> None:
-        completion = completion_of(t.source, 'A subtask that does not')
-        ret = completion.lists
-        t.assertEqual(ret, {t.source / 'a-list.md': completion.text})
-
-    def test_text(t) -> None:
         with t.subTest('a finished top-level task loses its line'):
             completed = completion_of(t.source, 'A task with no id')
-            ret = completed.text
-            t.assertEqual(ret, without(A_LIST, 8))
+            lists = completed.lists
+            t.assertEqual(lists, {t.source / 'a-list.md': without(A_LIST, 8)})
 
         with t.subTest('a block between blank lines takes one along'):
             completed = completion_of(t.source, 'bb01cd')
-            ret = completed.text
+            (ret,) = completed.lists.values()
             t.assertEqual(ret, without(A_LIST, 12, 13))
 
         with t.subTest('a child is stamped and checked, its parent stays'):
+            next_id(t.id_choice, 'st01ab')
             completed = completion_of(t.source, 'A subtask of it')
 
-            ret = completed.text
+            (ret,) = completed.lists.values()
 
-            child_id = completed.lines.ids[6]
-            line = f'  - [x] A subtask of it [LOE:2] [ID:{child_id}]'
+            line = '  - [x] A subtask of it [LOE:2] [ID:st01ab]'
             t.assertEqual(ret, A_LIST.replace(A_CHILD, line))
 
         with t.subTest('the last open child finishes a recurring parent'):
             completed = completion_of(t.source, 'A subtask that does not')
 
-            ret = completed.text
+            (ret,) = completed.lists.values()
 
             # The recurrence keeps its line and its id, gains its next due
             # date and the completion day as its `[ADDED:]`, and loses its
@@ -2502,14 +2503,14 @@ class CompletionTests(TestCase):
             described.write_text(DESCRIBED_RECURRENCE, encoding='utf-8')
             completed = completion_of(t.source, 'dr01ab')
 
-            ret = completed.text
+            (ret,) = completed.lists.values()
 
             t.assertEqual(ret, RESCHEDULED_RECURRENCE)
 
         with t.subTest('a repeating subtask is rescheduled, its parent open'):
             completed = completion_of(a_stepped_source(t), 'rs01ab')
 
-            ret = completed.text
+            (ret,) = completed.lists.values()
 
             # The subtask stays open with its next due date, and takes no
             # `[ADDED:]`.
@@ -2524,7 +2525,7 @@ class CompletionTests(TestCase):
         with t.subTest('and its last open child reschedules it'):
             completed = completion_of(a_stepped_source(t), 'sb01ab')
 
-            ret = completed.text
+            (ret,) = completed.lists.values()
 
             rescheduled = STEPPED_LIST.replace(
                 '[DUE:2026-08-05] [REPEAT:1w]',
@@ -2534,17 +2535,17 @@ class CompletionTests(TestCase):
 
         with t.subTest('a scratch drops a block that a repeat holds open'):
             scratched = scratch_of(a_stepped_source(t), 'ch01ab')
-            ret = scratched.text
+            (ret,) = scratched.lists.values()
             t.assertEqual(ret, without(STEPPED_LIST, 1, 2, 3, 4, 5))
 
         with t.subTest('a scratch drops the task, its note and its children'):
             scratched = scratch_of(a_source(t), '9o71lx')
-            ret = scratched.text
+            (ret,) = scratched.lists.values()
             t.assertEqual(ret, without(A_LIST, 4, 5, 6, 7))
 
         with t.subTest('a scratched recurring task goes, not rescheduled'):
             scratched = scratch_of(a_source(t), 'rr01ab')
-            ret = scratched.text
+            (ret,) = scratched.lists.values()
             t.assertEqual(ret, without(A_LIST, 9, 10))
 
         with t.subTest('a recurrence with no id takes one after its ADDED'):
@@ -2554,7 +2555,7 @@ class CompletionTests(TestCase):
             write_list(t.source, 'a-no-id-list', task_line)
             completed = completion_of(t.source, 'A recurrence with no id')
 
-            ret = completed.text
+            (ret,) = completed.lists.values()
 
             line = (
                 '- [ ] A recurrence with no id [REPEAT:7d] [DUE:2026-08-15] '
@@ -2566,17 +2567,17 @@ class CompletionTests(TestCase):
             write_list(t.source, 'a-two-id-list', *TWO_ID_TASKS)
             completed = completion_of(t.source, 'A step with two ids')
 
-            ret = completed.text
+            (ret,) = completed.lists.values()
 
             line = '  - [x] A step with two ids [ID:id02ab] [ID:id02ab]'
             t.assertIn(line, ret.split('\n'))
 
-    def test_refuse_repeating_subtask(t) -> None:
+    def test_refusals(t) -> None:
         with t.subTest('a task that a repeating subtask holds open'):
             completed = completion_of(a_stepped_source(t), 'ch01ab')
 
             with t.assertRaises(ValueError) as refused:
-                completed.refuse_repeating_subtask()
+                _ = completed.lists
 
             t.assertEqual(
                 str(refused.exception),
@@ -2589,7 +2590,7 @@ class CompletionTests(TestCase):
             completed = completion_of(a_stepped_source(t), 'cd01ab')
 
             with t.assertRaises(ValueError) as refused:
-                completed.refuse_repeating_subtask()
+                _ = completed.lists
 
             t.assertEqual(
                 str(refused.exception),
@@ -2602,7 +2603,7 @@ class CompletionTests(TestCase):
             completed = completion_of(a_stepped_source(t), 'pa01ab')
 
             with t.assertRaises(ValueError) as refused:
-                completed.refuse_repeating_subtask()
+                _ = completed.lists
 
             t.assertEqual(
                 str(refused.exception),
@@ -2621,7 +2622,7 @@ class CompletionTests(TestCase):
             completed = completion_of(t.source, 'A recurring chore')
 
             with t.assertRaises(ValueError) as refused:
-                completed.refuse_repeating_subtask()
+                _ = completed.lists
 
             t.assertEqual(
                 str(refused.exception),
@@ -2629,10 +2630,6 @@ class CompletionTests(TestCase):
                 "'A hand-written repeating step': remove its repeat first "
                 "with update 'A hand-written repeating step' --repeat None",
             )
-
-        with t.subTest('a scratch completes nothing, so none is refused'):
-            scratched = scratch_of(a_stepped_source(t), 'ch01ab')
-            scratched.refuse_repeating_subtask()
 
     def test_entries(t) -> None:
         with t.subTest('the task and each ancestor it ends, deepest first'):
@@ -2711,6 +2708,7 @@ class CompletionTests(TestCase):
 
     def test_events(t) -> None:
         with t.subTest('one TaskCompleted a completion, deepest first'):
+            next_id(t.id_choice, 'st01ab')
             completed = completion_of(t.source, 'A subtask that does not')
 
             events = completed.events
@@ -2718,7 +2716,7 @@ class CompletionTests(TestCase):
             t.assertEqual(
                 as_journaled(events),
                 [
-                    ('TaskCompleted', f'task/{completed.lines.ids[10]}'),
+                    ('TaskCompleted', 'task/st01ab'),
                     ('TaskCompleted', 'task/rr01ab'),
                 ],
             )
@@ -2748,12 +2746,11 @@ class CompletionTests(TestCase):
             )
 
         with t.subTest('a fieldless subtask is stamped, then closed'):
+            next_id(t.id_choice, 'fs01ab')
             completed = completion_of(t.source, 'A fieldless subtask')
 
             events = completed.events
 
-            task_id = completed.lines.ids[7]
-            stream = f'task/{task_id}'
             snapshot = {
                 'title': 'A fieldless subtask',
                 'done': False,
@@ -2765,15 +2762,15 @@ class CompletionTests(TestCase):
                 [
                     (
                         'TaskUpdated',
-                        stream,
+                        'task/fs01ab',
                         {
-                            'delta': {'ID': [None, task_id]},
+                            'delta': {'ID': [None, 'fs01ab']},
                             'snapshot': snapshot,
                         },
                     ),
                     (
                         'TaskCompleted',
-                        stream,
+                        'task/fs01ab',
                         {
                             'delta': {'done': [False, True]},
                             'snapshot': snapshot,
@@ -2820,13 +2817,15 @@ class CompletionTests(TestCase):
 
         with t.subTest('a scratched task with no id takes no stamp'):
             # Its line goes, so no line keeps the new id.
+            next_id(t.id_choice, 'sc01ab')
             scratched = scratch_of(t.source, 'A task with no id')
 
             (ret,) = scratched.events
 
-            t.assertEqual(ret.stream, f'task/{scratched.lines.ids[8]}')
+            t.assertEqual(ret.stream, 'task/sc01ab')
 
         with t.subTest('a scratched fieldless subtask: a stream of its own'):
+            next_id(t.id_choice, 'fs01ab')
             scratched = scratch_of(
                 a_no_id_parent_source(t), 'A fieldless subtask to write'
             )
@@ -2834,8 +2833,7 @@ class CompletionTests(TestCase):
             (ret,) = scratched.events
 
             t.assertEqual(
-                (ret.type, ret.stream),
-                ('TaskScratched', f'task/{scratched.lines.ids[3]}'),
+                (ret.type, ret.stream), ('TaskScratched', 'task/fs01ab')
             )
 
         with t.subTest('a task with no title records its empty path'):
@@ -3423,7 +3421,7 @@ class ChangesetTests(TestCase):
 
             written = (source / 'a-list.md').read_text(encoding='utf-8')
             logged = (source / 'completed.md').read_text(encoding='utf-8')
-            t.assertEqual(written, completion.text)
+            t.assertEqual(written, completion.lists[completion.path])
             t.assertEqual(logged, '\n'.join(completion.entries) + '\n')
 
         with t.subTest('an error in a log record leaves every file as it was'):
@@ -3922,7 +3920,7 @@ class TaskCompletionTests(TestCase):
     def setUp(t) -> None:
         t.source = a_source(t)
 
-    def test__delta(t) -> None:
+    def test_recorded_changes(t) -> None:
         cases = {
             'a completion: the done': (
                 record_of(t.source, '9o71lx'),
@@ -3952,8 +3950,8 @@ class TaskCompletionTests(TestCase):
         }
         for name, (record, expected) in cases.items():
             with t.subTest(name):
-                ret = record._delta
-                t.assertEqual(ret, expected)
+                ret = record.event
+                t.assertEqual(ret.payload['delta'], expected)
 
     def test_event(t) -> None:
         with t.subTest('the delta, the task as it was, its path, its day'):
@@ -3996,11 +3994,8 @@ class TaskCompletionTests(TestCase):
             )
 
         with t.subTest('the attributes it is given'):
-            record = record_of(t.source, '9o71lx')
-            record._attrs = {'cost': '45.00'}
-
+            record = record_of(t.source, '9o71lx', attrs={'cost': '45.00'})
             ret = record.event
-
             t.assertEqual(ret.payload['attrs'], {'cost': '45.00'})
 
 
@@ -4030,6 +4025,14 @@ def an_id_choice(t: TestCase) -> MagicMock:
     )
     t.addCleanup(patcher.stop)
     return patcher.start()
+
+
+def next_id(id_choice: MagicMock, task_id: str) -> None:
+    """Make `task_id` the next new id. Each id after it is random."""
+    id_choice.reset_mock()
+    id_choice.side_effect = chain(
+        task_id, iter(partial(choice, ascii_lowercase), None)
+    )
 
 
 def a_closed_source(t: TestCase) -> Path:
@@ -4178,13 +4181,14 @@ def record_of(
     source: Path,
     task_id: str,
     recurrence_fields: dict[str, str] | None = None,
+    attrs: dict[str, str] | None = None,
     scratched: bool = False,
 ) -> TaskCompletion:
     """The record of a close of the task `task_id` names, on TODAY."""
     ancestry = Ancestry(a_task(source, task_id, TODAY).ancestry)
     gained = recurrence_fields or {}
     return TaskCompletion(
-        ancestry, task_id, gained, TODAY, 'a-list', scratched=scratched
+        ancestry, task_id, gained, TODAY, 'a-list', attrs, scratched
     )
 
 
