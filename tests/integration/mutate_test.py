@@ -1351,6 +1351,36 @@ class UpdateTests(TestCase):
                 },
             )
 
+    def test_move(t) -> None:
+        """A move gives the list the task leaves, then the list it joins.
+
+        The task moves with its subtasks and with its new description, which
+        is longer than the one it replaces.
+        """
+        moved = Update(
+            a_task(t.source, '9o71lx', TODAY),
+            {},
+            description='A first line.\nA second line.\nA third line.',
+            list_name='another-list',
+        )
+
+        ret = list(moved.lists.items())
+
+        joined = (
+            '# Another list\n\n## Open\n'
+            '- [ ] A task [P:4] [LOE:8] [ADDED:2026-07-06] [ID:9o71lx]\n'
+            '      A first line.\n'
+            '      A second line.\n'
+            '      A third line.\n'
+            '  - [ ] A subtask of it [LOE:2]\n'
+            '  - [ ] A fieldless subtask\n'
+        )
+        in_order = [
+            (t.source / 'a-list.md', without(A_LIST, 4, 5, 6, 7)),
+            (t.source / 'another-list.md', joined),
+        ]
+        t.assertEqual(ret, in_order)
+
     def test_events(t) -> None:
         with t.subTest('one TaskUpdated: what changed, and from what'):
             ret = t.up.events
