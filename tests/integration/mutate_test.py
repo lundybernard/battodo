@@ -220,6 +220,18 @@ RECORDED_STEPS = {
     'fields': {'ID': 'os01ab'},
     'children': [{**RECORDED_STEP, 'description': 'A note on the step.'}],
 }
+# A closed step above steps with no id, one of them under an open step. The
+# titles name the role each line plays.
+STEPS_BELOW = (
+    '- [ ] A chore [P:1] [ID:oc05ab]',
+    '  - [x] A closed step [ID:cs01ab]',
+    '    - [x] A first step below it',
+    '      - [x] A deeper step',
+    '    - [ ] A step that is open [ID:so05ab]',
+    '      - [x] A step under an open one',
+    '    - [x] A last step below it',
+    '  - [x] A step beside it',
+)
 # The fields the recurring task rr01ab gains at its completion on TODAY.
 RR01AB_GAINED = {'DUE': '2026-08-15', 'ADDED': '2026-08-08'}
 
@@ -2012,6 +2024,64 @@ class ReopenTests(TestCase):
 
                 text = f'# a-list\n\n## Open\n\n{A_TASK}\n{block}'
                 t.assertEqual(ret, {source / 'a-list.md': text})
+
+    def test_steps_below(t) -> None:
+        """A reopen with its subtasks opens each closed one in file order.
+
+        A new id goes to each step that has none, in the same order. Only
+        the event of the named step carries the changes and the note.
+        """
+        # Four spare ids follow, so that a new draw on each read fails on an
+        # assertion: the list and the events would each draw all four.
+        t.id_choice.side_effect = 'fi01abde01abun01abla01ab' + 'nw01ab' * 4
+        source = source_dir(t)
+        write_list(source, 'a-list', *STEPS_BELOW)
+        journal_events(source, a_step_close('cs01ab'))
+        reopen = reopen_of(
+            source,
+            'cs01ab',
+            {'LOE': '2'},
+            attrs={'note': 'A note'},
+            with_subtasks=True,
+        )
+
+        reopen.write()
+
+        written = (source / 'a-list.md').read_text(encoding='utf-8')
+        text = (
+            '# a-list\n\n## Open\n\n'
+            '- [ ] A chore [P:1] [ID:oc05ab]\n'
+            '  - [ ] A closed step [ID:cs01ab] [LOE:2]\n'
+            '    - [ ] A first step below it [ID:fi01ab]\n'
+            '      - [ ] A deeper step [ID:de01ab]\n'
+            '    - [ ] A step that is open [ID:so05ab]\n'
+            '      - [ ] A step under an open one [ID:un01ab]\n'
+            '    - [ ] A last step below it [ID:la01ab]\n'
+            '  - [x] A step beside it\n'
+        )
+        t.assertEqual(written, text)
+        _, *opened = Journal(source).events
+        records = [
+            (
+                event['stream_id'],
+                list(event['payload']['delta'].items()),
+                event['payload'].get('attrs'),
+            )
+            for event in opened
+        ]
+        done = ('done', [True, False])
+        in_order = [
+            (
+                'task/cs01ab',
+                [('LOE', [None, '2']), done],
+                {'note': 'A note'},
+            ),
+            ('task/fi01ab', [('ID', [None, 'fi01ab']), done], None),
+            ('task/de01ab', [('ID', [None, 'de01ab']), done], None),
+            ('task/un01ab', [('ID', [None, 'un01ab']), done], None),
+            ('task/la01ab', [('ID', [None, 'la01ab']), done], None),
+        ]
+        t.assertEqual(records, in_order)
 
     def test_recorded_changes(t) -> None:
         """The event of a reopen records each change, then the opening."""
