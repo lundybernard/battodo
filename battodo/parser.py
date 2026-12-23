@@ -693,6 +693,15 @@ class Ancestry:
         return len(self.tasks) > 1
 
     @property
+    def nested_path(self) -> str | None:
+        """The path of a nested task, or None for a top-level task.
+
+        The path of a top-level task is its own title, which the snapshot
+        of its event already carries.
+        """
+        return self.path if self.nested else None
+
+    @property
     def path(self) -> str:
         """The `Parent > Child` path SCHEMA.md logs a nested task under."""
         return ANCESTRY_SEPARATOR.join(task.title for task in self.tasks)
