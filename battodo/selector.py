@@ -117,16 +117,25 @@ class Selector:
         An id equal to the selector narrows out the titles. Every
         candidate counts, so a caller filters the candidates first.
         """
-        raise NotImplementedError
+        by_id = [
+            candidate
+            for candidate in candidates
+                if candidate.task_id == self._text
+        ]  # fmt: skip
+        return by_id or [
+            candidate
+            for candidate in candidates
+                if self._in_title(candidate.title)
+        ]  # fmt: skip
 
     def _in_title(self, title: str | None) -> bool:
         """Whether `title` holds the selector, in any case."""
-        raise NotImplementedError
+        return title is not None and self._part in title.lower()
 
     @property
     def _part(self) -> str:
         """The selector as a part of a title, in lower case."""
-        raise NotImplementedError
+        return self._text.lower()
 
 
 class Named(Protocol):
