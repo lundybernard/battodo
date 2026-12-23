@@ -1,26 +1,39 @@
-"""Contract tests for the order of the refusals of each write of battodo.lib.
+"""Contract tests for the order of the refusals of battodo.lib.
 
-An input can break several rules, and the write names one of them. Each
-case lists the rules of a write in the order of their refusals, and each
-pair of them is broken in one call.
+An input or a configured value can break several rules, and the call names
+one of them. Each case lists the rules of a call in the order of their
+refusals, and each pair of them is broken in one call.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import datetime
 from functools import partial
 from itertools import combinations_with_replacement
 from pathlib import Path
 from shutil import copytree, rmtree
 from tempfile import TemporaryDirectory
+from types import MappingProxyType
 from typing import Any, NamedTuple
 from unittest import TestCase
-from unittest.mock import Mock
 
+from battodo.completed import CompletedError
+from battodo.conf import GlobalConfig, ViewConfig
 from battodo.journal import Journal
-from battodo.lib import add_item, annotate_item, complete_item, update_item
+from battodo.lib import (
+    add_item,
+    annotate_item,
+    complete_item,
+    get_completed,
+    get_history,
+    get_item,
+    get_view,
+    update_item,
+)
 from battodo.mutate import ListError
 from battodo.selector import SelectionError
+from battodo.view.selection import SourceError
 from tests.environment import TZ
+from tests.integration.lists_test import write as write_list
 
 NOW = datetime(2026, 8, 5, 10, 30, tzinfo=TZ)
 A_LIST = """\
@@ -44,11 +57,15 @@ B_LIST = '# B list\n\n## Open\n'
 
 
 class Refusal(NamedTuple):
-    """One rule: the inputs that break it, and the text that refuses them."""
+    """One rule: what breaks it, and the text that refuses it.
+
+    The inputs of the call break it, or the configured values do.
+    """
 
     rule: str
     inputs: dict[str, str | bool | None]
     text: str
+    settings: Mapping[str, str] = MappingProxyType({})
 
 
 ATTRS = Refusal(
@@ -88,10 +105,46 @@ CLOSED_TWINS = (
     'ct02aa  2026-08-02  Another closed twin\n'
     'ct01aa  2026-08-01  A closed twin'
 )
+NO_HOME = Refusal(
+    'home',
+    {},
+    'Could not determine home directory.',
+    {'source_dir': '~no-such-user/todo'},
+)
+FORMAT = Refusal(
+    'format',
+    {},
+    "unknown format 'x'; choose one of text, json",
+    {'format': 'x'},
+)
+SHOW_ALL = Refusal(
+    'view.all',
+    {},
+    "unknown view.all value 'x'; choose one of false, true",
+    {'all': 'x'},
+)
+TOP = Refusal(
+    'view.top',
+    {},
+    'the item count must be a whole number of 1 or more: 0',
+    {'top': '0'},
+)
+WINDOWS = Refusal(
+    'view.windows',
+    {},
+    "a view.windows entry must read <category>=<window>: 'x'",
+    {'windows': 'x'},
+)
+CURVE = Refusal(
+    'view.rank_due_curve',
+    {},
+    "a rank due curve point must read days:factor: 'x'",
+    {'rank_due_curve': 'x'},
+)
 
 
 class RefusalOrderTests(TestCase):
-    """Contract tests for the first refusal of each write of battodo.lib."""
+    """Contract tests for the first refusal of each call of battodo.lib."""
 
     maxDiff = None
 
@@ -103,6 +156,15 @@ class RefusalOrderTests(TestCase):
         t.fixture.mkdir()
         (t.fixture / 'a-list.md').write_text(A_LIST, encoding='utf-8')
         (t.fixture / 'b-list.md').write_text(B_LIST, encoding='utf-8')
+        # Three more sources: one of a parked list alone, one of a list with
+        # no open task, and one of no list.
+        parked = t.fixture / 'parked'
+        parked.mkdir()
+        write_list(parked, 'parked-list', '- [ ] A parked task', parked=True)
+        no_open_task = t.fixture / 'no-open-task'
+        no_open_task.mkdir()
+        write_list(no_open_task, 'empty-list')
+        (t.fixture / 'no-lists').mkdir()
         close(t.fixture, 'cl01aa', 'A finished task', '2026-08-01')
         close(t.fixture, 'ct01aa', 'A closed twin', '2026-08-01')
         close(t.fixture, 'ct02aa', 'Another closed twin', '2026-08-02')
@@ -119,31 +181,112 @@ class RefusalOrderTests(TestCase):
 
     def assert_order(
         t,
-        write: Callable[..., str],
+        call: Callable[..., str],
         refusals: list[Refusal],
+        **settings: str,
     ) -> None:
         """Break each rule alone, then with each later one: it refuses.
 
-        Each pair writes to its own copy of the fixture, so a write that
+        Each pair runs on its own copy of the fixture, so a write that
         does not refuse fails its own pairs only. The label of a pair
         replaces the label of an outer `subTest`, so each outer one
-        passes `case=`.
+        passes `case=`. `settings` are the configured values of every
+        pair.
         """
-        conf = Mock(spec=['view'])
-        conf.view = Mock(spec=['source_dir'], source_dir=str(t.source))
+        settings = {'source_dir': str(t.source), **settings}
         for first, later in combinations_with_replacement(refusals, 2):
             with t.subTest(f'{first.rule}, then {later.rule}'):
                 rmtree(t.source, ignore_errors=True)
                 copytree(t.fixture, t.source)
                 before = held(t.source)
+                inputs = {**later.inputs, **first.inputs}
+                conf = configured(
+                    {**settings, **later.settings, **first.settings}
+                )
 
-                with t.assertRaises(
-                    (ListError, SelectionError, ValueError)
-                ) as caught:
-                    write(conf, NOW, **{**later.inputs, **first.inputs})
+                with t.assertRaises(REFUSED) as caught:
+                    call(conf, NOW, **inputs)
 
                 t.assertEqual(str(caught.exception), first.text)
                 t.assertEqual(held(t.source), before)
+
+    def test_get_view(t) -> None:
+        read = partial(get_view, show_all=False)
+        values = [SHOW_ALL, TOP, FORMAT, WINDOWS]
+        # The refusals name the resolved path.
+        missing = t.source.resolve() / 'missing'
+        empty = t.source.resolve() / 'no-lists'
+        no_directory = Refusal(
+            'directory',
+            {},
+            f'todo source directory not found: {missing}',
+            {'source_dir': str(missing)},
+        )
+        no_lists = Refusal(
+            'lists',
+            {},
+            f'no todo lists (no file with a "## Open" heading) in: {empty}',
+            {'source_dir': str(empty)},
+        )
+
+        for form in ('text', 'json'):
+            for source in (NO_HOME, no_directory, no_lists):
+                with t.subTest(case=f'the {form} form, {source.rule}'):
+                    t.assert_order(read, [*values, source, CURVE], format=form)
+
+        with t.subTest(case='every list is parked'):
+            parked = str(t.source / 'parked')
+            t.assert_order(read, [CURVE], source_dir=parked)
+
+        with t.subTest(case='every list is shut by its window'):
+            # NOW is a Wednesday.
+            shut = 'a-list=sat 9-10; b-list=sat 9-10'
+            t.assert_order(read, [CURVE], windows=shut)
+
+        with t.subTest(case='no list holds an open task'):
+            no_open_task = str(t.source / 'no-open-task')
+            t.assert_order(read, [CURVE], source_dir=no_open_task)
+
+    def test_get_item(t) -> None:
+        read = partial(get_item, selector='ta01aa')
+
+        for form in ('text', 'json'):
+            with t.subTest(case=f'the {form} form'):
+                t.assert_order(
+                    read, [FORMAT, NO_HOME, MISSING, CURVE], format=form
+                )
+
+    def test_get_history(t) -> None:
+        read = partial(get_history, selector='cl01aa')
+        no_task = Refusal(
+            'selector',
+            {'selector': 'missing'},
+            "no task in the journal matches 'missing'",
+        )
+
+        for form in ('text', 'json'):
+            with t.subTest(case=f'the {form} form'):
+                t.assert_order(read, [FORMAT, NO_HOME, no_task], format=form)
+
+    def test_get_completed(t) -> None:
+        read = partial(get_completed, period='week')
+        period = Refusal(
+            'period',
+            {'period': 'x'},
+            "unknown period 'x'; choose one of today, week, month",
+        )
+        # No task of the fixture has a line in a completed log.
+        no_log = Refusal(
+            'log',
+            {},
+            f'completed log not found: {t.source}/completed.md',
+        )
+
+        for form in ('text', 'json'):
+            with t.subTest(case=f'the {form} form'):
+                t.assert_order(
+                    read, [FORMAT, period, NO_HOME, no_log], format=form
+                )
 
     def test_add_item(t) -> None:
         with t.subTest(case='a top-level task'):
@@ -154,6 +297,7 @@ class RefusalOrderTests(TestCase):
                 write,
                 [ATTRS, NOTE, t.unknown_list, *fields, TITLE, DESCRIPTION],
             )
+            t.assert_order(write, [ATTRS, NOTE, NO_HOME, *fields])
 
         with t.subTest(case='a subtask'):
             write = partial(
@@ -175,6 +319,7 @@ class RefusalOrderTests(TestCase):
                 write, [ATTRS, NOTE, t.unknown_list, *fields, missing, *last]
             )
             t.assert_order(write, [*fields, missing, other_list, *last])
+            t.assert_order(write, [ATTRS, NOTE, NO_HOME, *fields, missing])
 
     def test_update_item(t) -> None:
         with t.subTest(case='an open task'):
@@ -199,6 +344,10 @@ class RefusalOrderTests(TestCase):
                 [ATTRS, NOTE, with_subtasks, *fields, *texts, t.unknown_list],
             )
             t.assert_order(write, [ATTRS, NOTE, with_subtasks, nothing])
+            t.assert_order(
+                write, [ATTRS, NOTE, NO_HOME, with_subtasks, *fields]
+            )
+            t.assert_order(write, [NO_HOME, nothing])
 
         # The task is read at the first input that is compared with it.
         with t.subTest(case='several open tasks'):
@@ -319,6 +468,7 @@ class RefusalOrderTests(TestCase):
 
             for last in (MISSING, weekly, odd, weekly_and_odd):
                 t.assert_order(write, [ATTRS, NOTE, DATE, last])
+            t.assert_order(write, [ATTRS, NOTE, DATE, NO_HOME, MISSING])
 
         with t.subTest(case='a scratch'):
             write = partial(complete_item, selector='ta01aa', scratch=True)
@@ -334,8 +484,27 @@ class RefusalOrderTests(TestCase):
         )
         write = partial(annotate_item, selector='ta01aa', text='A note')
 
-        t.assert_order(write, [ATTRS, text, MISSING])
-        t.assert_order(write, [nothing, MISSING])
+        t.assert_order(write, [ATTRS, text, NO_HOME, MISSING])
+        t.assert_order(write, [NO_HOME, nothing, MISSING])
+
+
+# What a call of battodo.lib raises to refuse. An unknown home directory is
+# a RuntimeError of `Path.expanduser`.
+REFUSED = (
+    CompletedError,
+    ListError,
+    RuntimeError,
+    SelectionError,
+    SourceError,
+    ValueError,
+)
+
+
+def configured(settings: dict[str, str]) -> GlobalConfig:
+    """The configured values of a run: `settings`, over the defaults."""
+    view = dict(settings)
+    form = view.pop('format', 'text')
+    return GlobalConfig(ViewConfig(**view), format=form)
 
 
 def add_below(source: Path, task_id: str, title: str, parent_id: str) -> None:
