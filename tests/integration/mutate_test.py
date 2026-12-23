@@ -2740,7 +2740,7 @@ class TaskCompletionTests(TestCase):
     def setUp(t) -> None:
         t.source = a_source(t)
 
-    def test_delta(t) -> None:
+    def test__delta(t) -> None:
         cases = {
             'a completion: the done': (
                 record_of(t.source, '9o71lx'),
@@ -2770,7 +2770,7 @@ class TaskCompletionTests(TestCase):
         }
         for name, (record, expected) in cases.items():
             with t.subTest(name):
-                ret = record.delta
+                ret = record._delta
                 t.assertEqual(ret, expected)
 
     def test_payload(t) -> None:

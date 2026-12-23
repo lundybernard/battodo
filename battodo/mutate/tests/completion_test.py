@@ -822,7 +822,7 @@ class TaskCompletionTests(TestCase):
         )
 
     @patch.object(TaskNode, 'listed_snapshot', autospec=True)
-    @patch.object(TaskCompletion, 'delta', new_callable=PropertyMock)
+    @patch.object(TaskCompletion, '_delta', new_callable=PropertyMock)
     def test_payload(t, delta: PropertyMock, snapshot: MagicMock) -> None:
         delta.return_value = sentinel.delta
         snapshot.return_value = sentinel.snapshot
@@ -857,20 +857,20 @@ class TaskCompletionTests(TestCase):
                 },
             )
 
-    def test_delta(t) -> None:
+    def test__delta(t) -> None:
         with t.subTest('the done'):
-            ret = t.tc.delta
+            ret = t.tc._delta
             t.assertEqual(ret, {'done': [False, True]})
 
         with t.subTest('each field the task gains, against its own'):
             t.node.fields['DUE'] = '2026-08-05'
             t.node.fields['ADDED'] = '2026-07-06'
-            t.tc.recurrence_fields = {
+            t.tc._recurrence_fields = {
                 'DUE': '2026-08-15',
                 'ADDED': '2026-08-01',
             }
 
-            ret = t.tc.delta
+            ret = t.tc._delta
 
             t.assertEqual(
                 ret,
@@ -883,9 +883,9 @@ class TaskCompletionTests(TestCase):
 
         with t.subTest('a field the task does not carry stands against None'):
             t.tc.ancestry = ancestry_of(t.node, child_node())
-            t.tc.recurrence_fields = {'DUE': '2026-08-15'}
+            t.tc._recurrence_fields = {'DUE': '2026-08-15'}
 
-            ret = t.tc.delta
+            ret = t.tc._delta
 
             t.assertEqual(
                 ret,
@@ -896,7 +896,7 @@ class TaskCompletionTests(TestCase):
             )
 
         with t.subTest('a scratch records the removal instead'):
-            t.tc.recurrence_fields = {}
-            t.tc.scratched = True
-            ret = t.tc.delta
+            t.tc._recurrence_fields = {}
+            t.tc._scratched = True
+            ret = t.tc._delta
             t.assertEqual(ret, {'removed': [False, True]})

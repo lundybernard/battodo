@@ -382,11 +382,11 @@ class TaskCompletion:
         scratched: bool = False,
     ) -> None:
         self.ancestry = ancestry
-        self.recurrence_fields = recurrence_fields
+        self._recurrence_fields = recurrence_fields
         self._day = day
-        self.list_name = list_name
+        self._list_name = list_name
         self._attrs = attrs
-        self.scratched = scratched
+        self._scratched = scratched
 
     @property
     def payload(self) -> dict[str, Any]:
@@ -396,8 +396,8 @@ class TaskCompletion:
         """
         node = self.ancestry.node
         payload: dict[str, Any] = {
-            'delta': self.delta,
-            'snapshot': node.listed_snapshot(self.list_name),
+            'delta': self._delta,
+            'snapshot': node.listed_snapshot(self._list_name),
             'ancestry': self.ancestry.path,
         }
         if self._attrs:
@@ -406,14 +406,14 @@ class TaskCompletion:
         return payload
 
     @property
-    def delta(self) -> dict[str, list[Any]]:
+    def _delta(self) -> dict[str, list[Any]]:
         """The done or the removal, and each field the task gains.
 
         A gained field stands against the value it replaces.
         """
         node = self.ancestry.node
-        change = 'removed' if self.scratched else 'done'
+        change = 'removed' if self._scratched else 'done'
         delta: dict[str, list[Any]] = {change: [False, True]}
-        for name, value in self.recurrence_fields.items():
+        for name, value in self._recurrence_fields.items():
             delta[name] = [node.fields.get(name), value]
         return delta
