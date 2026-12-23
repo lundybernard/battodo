@@ -255,3 +255,45 @@ class SourcePathTests(TestCase):
                 str(dangling),
                 f'todo source directory not found: {t.home}/missing',
             )
+
+
+class ParkedListTests(TestCase):
+    """Round-trip tests for the commands that reach a parked list."""
+
+    maxDiff = None
+
+    def setUp(t) -> None:
+        source = source_dir(t)
+        t.env = {SOURCE_VAR: str(source)}
+        t.path = write(
+            source,
+            'parked-list',
+            '- [ ] A parked task [ID:pt01aa]',
+            parked=True,
+        )
+
+    def test_show(t) -> None:
+        """A selector finds an open task of a parked list."""
+        out, err, code = run_cli(['show', 'parked task'], t.env)
+
+        t.assertEqual(err, '')
+        t.assertEqual(code, 0)
+        t.assertEqual(
+            out,
+            'A parked task\n'
+            '  list  parked-list\n'
+            '  id    pt01aa\n'
+            '  rank  1.0\n'
+            '  P     1.0\n',
+        )
+
+    def test_add(t) -> None:
+        """`add` writes the task into the parked list that it names."""
+        out, err, code = run_cli(['add', 'parked-list', 'A new task'], t.env)
+
+        t.assertEqual(err, '')
+        t.assertEqual(code, 0)
+        added, path = out.splitlines()
+        t.assertIn('A new task', added)
+        t.assertEqual(path, str(t.path))
+        t.assertIn(added, t.path.read_text(encoding='utf-8'))
