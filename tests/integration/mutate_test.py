@@ -2500,6 +2500,58 @@ class WrittenIdTests(TestCase):
             )
             t.assertEqual(event.stream, 'task/UC02AB')
 
+    def test_two_ids(t) -> None:
+        """Each write but a completion keeps two ids, and names the second."""
+        write_list(t.source, 'a-list', *TWO_ID_TASKS)
+        selector = 'A step with two ids'
+
+        with t.subTest('a note leaves the line, on the stream of the second'):
+            noted = annotation_of(t.source, selector)
+
+            (text,) = noted.lists.values()
+            (event,) = noted.events
+
+            line = '  - [ ] A step with two ids [ID:id01ab] [ID:id02ab]'
+            t.assertIn(line, text.split('\n'))
+            t.assertEqual(event.stream, 'task/id02ab')
+
+        with t.subTest('an add below it names the second as its parent'):
+            t.id_choice.reset_mock()
+            t.id_choice.side_effect = 'nw01ab'
+            added = subtask(t.source, selector)
+
+            (text,) = added.lists.values()
+            (event,) = added.events
+
+            line = '  - [ ] A step with two ids [ID:id01ab] [ID:id02ab]'
+            t.assertIn(line, text.split('\n'))
+            t.assertEqual(event.stream, 'task/nw01ab')
+            t.assertEqual(event.payload['parent'], 'id02ab')
+
+        with t.subTest('an update keeps both, on the stream of the second'):
+            task = a_task(t.source, selector, TODAY)
+            updated = Update(task, {'LOE': '2'})
+
+            (text,) = updated.lists.values()
+            (event,) = updated.events
+
+            line = (
+                '  - [ ] A step with two ids [ID:id01ab] [ID:id02ab] [LOE:2]'
+            )
+            t.assertIn(line, text.split('\n'))
+            t.assertEqual(event.stream, 'task/id02ab')
+
+        with t.subTest('a reopen keeps both, on the stream of the second'):
+            journal_events(t.source, a_step_close('id04ab'))
+            reopened = reopen_of(t.source, 'id04ab')
+
+            (text,) = reopened.lists.values()
+            (event,) = reopened.events
+
+            line = '  - [ ] A closed step [ID:id03ab] [ID:id04ab]'
+            t.assertIn(line, text.split('\n'))
+            t.assertEqual(event.stream, 'task/id04ab')
+
 
 class BackfillTests(TestCase):
     """Contract tests for battodo.mutate.Backfill."""
