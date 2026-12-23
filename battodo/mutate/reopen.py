@@ -417,11 +417,6 @@ class Reopen:
         return self.document.lines[self.node.raw_index]
 
     @property
-    def entries(self) -> list[str]:
-        """None: a reopen logs no completed-log record."""
-        return []
-
-    @property
     def events(self) -> list['Event']:
         """One `TaskUpdated` per task the reopen opens, outermost first.
 

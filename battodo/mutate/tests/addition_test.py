@@ -185,11 +185,6 @@ class AdditionTests(TestCase):
             supplied_description.assert_called_once_with('A description')
             t.assertIs(ret, supplied_description.return_value.lines)
 
-    def test_entries(t) -> None:
-        ret = t.ad.entries
-        # An add logs no completed-log record.
-        t.assertEqual(ret, [])
-
     @patch.object(Addition, 'supplied', new_callable=PropertyMock)
     def test_written(t, supplied: PropertyMock) -> None:
         supplied.return_value = MagicMock(spec=['ordered'])
@@ -547,11 +542,6 @@ class SubtaskAdditionTests(TestCase):
 
             supplied_description.assert_called_once_with('A description')
             t.assertIs(ret, supplied_description.return_value.lines)
-
-    def test_entries(t) -> None:
-        ret = t.sa.entries
-        # An add logs no completed-log record.
-        t.assertEqual(ret, [])
 
     @patch.object(SubtaskAddition, '_added', new_callable=PropertyMock)
     @patch.object(SubtaskAddition, 'stamp', new_callable=PropertyMock)

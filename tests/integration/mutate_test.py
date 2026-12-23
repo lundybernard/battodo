@@ -2180,13 +2180,21 @@ class ChangesetTests(TestCase):
     def setUp(t) -> None:
         t.source = a_source(t)
         t.path = t.source / 'a-list.md'
+        closed = {
+            'snapshot': {'fields': {}, 'list': 'a-list'},
+            'ancestry': 'A task',
+            'completed_on': '2026-08-08',
+        }
+        t.events = [
+            Event('TaskUpdated', 'task/zz01ab', {'delta': {}}),
+            Event('TaskCompleted', 'task/zz01ab', closed),
+        ]
         t.cs = Changeset(
             {
                 t.path: 'the list as written\n',
                 t.source / 'another-list.md': 'the other list as written\n',
             },
-            ['a record'],
-            [Event('TaskAdded', 'task/zz01ab', {'delta': {}})],
+            t.events,
             t.path,
             t.source,
         )
@@ -2199,7 +2207,7 @@ class ChangesetTests(TestCase):
             ret = Changeset.from_mutation(update)
 
             t.assertEqual(ret.lists, update.lists)
-            t.assertEqual((ret.entries, ret.events), ([], update.events))
+            t.assertEqual(ret.events, update.events)
             t.assertEqual((ret.path, ret.source), (t.path, t.source))
 
         with t.subTest('an error in the events leaves every file as it was'):
@@ -2220,41 +2228,42 @@ class ChangesetTests(TestCase):
             written = t.path.read_text(encoding='utf-8')
             other = t.source / 'another-list.md'
             logged = (t.source / 'completed.md').read_text(encoding='utf-8')
-            (event,) = Journal(t.source).events
+            stamp, close = Journal(t.source).events
             t.assertEqual(written, 'the list as written\n')
             t.assertEqual(
                 other.read_text(encoding='utf-8'),
                 'the other list as written\n',
             )
-            t.assertEqual(logged, 'a record\n')
-            t.assertEqual(
-                (event['type'], event['stream_id'], event['payload']),
-                ('TaskAdded', 'task/zz01ab', {'delta': {}}),
-            )
-            t.assertEqual(
-                event['metadata'],
-                {'actor': 'agent', 'source_file': 'a-list.md'},
-            )
+            t.assertEqual(logged, '2026-08-08 | a-list | DONE | A task\n')
+            for event, expected in zip((stamp, close), t.events):
+                t.assertEqual(
+                    (event['type'], event['stream_id'], event['payload']),
+                    expected,
+                )
+                t.assertEqual(
+                    event['metadata'],
+                    {'actor': 'agent', 'source_file': 'a-list.md'},
+                )
 
         with t.subTest('a list that holds the text already is not written'):
             source = a_source(t)
             path = source / 'a-list.md'
             # A known mtime, so a rewrite shows without a wait.
             utime(path, ns=(0, 0))
-            unchanged = Changeset(
-                {path: A_LIST},
-                ['a record'],
-                [Event('TaskAdded', 'task/zz01ab', {'delta': {}})],
-                path,
-                source,
-            )
+            unchanged = Changeset({path: A_LIST}, t.events, path, source)
 
             unchanged.write()
 
             logged = (source / 'completed.md').read_text(encoding='utf-8')
             t.assertEqual(path.stat().st_mtime_ns, 0)
-            t.assertEqual(logged, 'a record\n')
-            t.assertEqual(journaled(source), [('TaskAdded', 'task/zz01ab')])
+            t.assertEqual(logged, '2026-08-08 | a-list | DONE | A task\n')
+            t.assertEqual(
+                journaled(source),
+                [
+                    ('TaskUpdated', 'task/zz01ab'),
+                    ('TaskCompleted', 'task/zz01ab'),
+                ],
+            )
 
         with t.subTest('the journal is last: its error leaves list and log'):
             source = a_source(t)

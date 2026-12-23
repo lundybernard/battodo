@@ -109,11 +109,6 @@ class Annotation:
         return self.document.lines[self.node.raw_index]
 
     @property
-    def entries(self) -> list[str]:
-        """None: a note logs no completed-log record."""
-        return []
-
-    @property
     def events(self) -> list['Event']:
         """The task's stamp if it has no id, then one `TaskAnnotated`."""
         return [self.stamp, self._note] if self.stamped else [self._note]

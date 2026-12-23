@@ -33,13 +33,11 @@ class Changeset:
     def __init__(
         self,
         lists: dict[Path, str],
-        entries: list[str],
         events: list['Event'],
         path: Path,
         source: Path,
     ) -> None:
         self.lists = lists
-        self.entries = entries
         self.events = events
         self.path = path
         self.source = source
@@ -48,12 +46,11 @@ class Changeset:
     def from_mutation(cls, mutation: 'Mutation') -> 'Changeset':
         """The changes of `mutation`, each read before the first write.
 
-        The list texts are read first, then the log records, then the
-        events, so a refusal stops every read after it.
+        The list texts are read first, then the events, so a refusal
+        stops every read after it.
         """
         return cls(
             mutation.lists,
-            mutation.entries,
             mutation.events,
             mutation.path,
             mutation.source,
@@ -65,10 +62,12 @@ class Changeset:
         A list that holds its text already is not written, so file sync
         sees no change.
         """
+        # Read before the first write, so an error in one changes no file.
+        entries = self._entries
         for path, text in self.lists.items():
             if path.read_text() != text:
                 path.write_text(text)
-        CompletedLog(self.source).append(self.entries)
+        CompletedLog(self.source).append(entries)
         journal = Journal(self.source)
         for event in self.events:
             journal.append(
@@ -79,6 +78,15 @@ class Changeset:
                 source_file=self.path.name,
             )
 
+    @property
+    def _entries(self) -> list[str]:
+        """The completed-log record of each close among the events."""
+        return [
+            LogEntry(event).text
+            for event in self.events
+                if event.type in LOG_STATUSES
+        ]  # fmt: skip
+
 
 class Mutation(Protocol):
     """A write object, as `Changeset` reads it."""
@@ -86,10 +94,6 @@ class Mutation(Protocol):
     @property
     def lists(self) -> dict[Path, str]:
         """The text of each list the write changes, by its path."""
-
-    @property
-    def entries(self) -> list[str]:
-        """The completed-log records."""
 
     @property
     def events(self) -> list['Event']:

@@ -679,11 +679,6 @@ class ReopenTests(TestCase):
 
         t.assertEqual(ret, 'the line as written')
 
-    def test_entries(t) -> None:
-        ret = t.ro.entries
-        # A reopen logs no completed-log record.
-        t.assertEqual(ret, [])
-
     @patch(f'{SRC}.OpenedTask', autospec=True)
     @patch.object(Reopen, '_paths', new_callable=PropertyMock)
     @patch.object(Reopen, 'delta', new_callable=PropertyMock)

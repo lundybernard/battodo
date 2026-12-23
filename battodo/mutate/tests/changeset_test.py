@@ -91,15 +91,14 @@ class ChangesetTests(TestCase):
                 t.path: 'the list as written',
                 t.other: 'the other list as written',
             },
-            ['a record'],
             t.events,
             t.path,
             SOURCE,
         )
 
     def test_from_mutation(t) -> None:
-        members = ['lists', 'entries', 'events', 'path', 'source']
-        values = [{LIST_PATH: 'the list'}, ['a record'], t.events, LIST_PATH]
+        members = ['lists', 'events', 'path', 'source']
+        values = [{LIST_PATH: 'the list'}, t.events, LIST_PATH]
         mutation = MagicMock(spec=members)
         # Each read of the write object goes on one record, in order.
         reads = MagicMock(spec=members)
@@ -114,14 +113,13 @@ class ChangesetTests(TestCase):
 
             t.assertEqual(reads.mock_calls, every_read)
             t.assertEqual(
-                [ret.lists, ret.entries, ret.events, ret.path, ret.source],
+                [ret.lists, ret.events, ret.path, ret.source],
                 [*values, SOURCE],
             )
 
         refused = {
             'a refused list: nothing else is read': 1,
-            'a refused record: no event is read': 2,
-            'a refused event: nothing after it is read': 3,
+            'a refused event: nothing after it is read': 2,
         }
         for name, count in refused.items():
             with t.subTest(name):
@@ -137,7 +135,14 @@ class ChangesetTests(TestCase):
 
     @patch(f'{SRC}.Journal', autospec=True)
     @patch(f'{SRC}.CompletedLog', autospec=True)
-    def test_write(t, completed_log: MagicMock, journal: MagicMock) -> None:
+    @patch.object(Changeset, '_entries', new_callable=PropertyMock)
+    def test_write(
+        t,
+        entries: PropertyMock,
+        completed_log: MagicMock,
+        journal: MagicMock,
+    ) -> None:
+        entries.return_value = ['a record']
         steps: list[str] = []
         t.path.write_text.side_effect = lambda text: steps.append('list')
         t.other.write_text.side_effect = lambda text: steps.append('other')
@@ -192,6 +197,32 @@ class ChangesetTests(TestCase):
             t.cs.write()
 
             t.assertEqual(steps, ['other', 'log', 'event', 'event'])
+
+    @patch(f'{SRC}.LogEntry', autospec=True)
+    def test__entries(t, log_entry: MagicMock) -> None:
+        log_entry.return_value.text = 'a record'
+
+        with t.subTest('a record of each close, in the order of the events'):
+            done = Event('TaskCompleted', 'task/cc03ef', sentinel.done)
+            scratched = Event('TaskScratched', 'task/pp02cd', sentinel.gone)
+            t.cs.events = [t.events[0], done, scratched]
+
+            ret = t.cs._entries
+
+            t.assertEqual(
+                log_entry.call_args_list,
+                [call(done), call(scratched)],
+            )
+            t.assertEqual(ret, ['a record', 'a record'])
+
+        with t.subTest('no other event takes a record'):
+            log_entry.reset_mock()
+            others = ['TaskAdded', 'TaskUpdated', 'TaskAnnotated']
+            t.cs.events = [Event(other, 'task/pp02cd', {}) for other in others]
+
+            ret = t.cs._entries
+
+            t.assertEqual(ret, [])
 
 
 class LogEntryTests(TestCase):

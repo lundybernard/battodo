@@ -167,11 +167,6 @@ class AnnotationTests(TestCase):
 
         t.assertEqual(ret, 'the line as written')
 
-    def test_entries(t) -> None:
-        ret = t.an.entries
-        # A note logs no completed-log record.
-        t.assertEqual(ret, [])
-
     @patch.object(Annotation, '_note', new_callable=PropertyMock)
     @patch.object(Annotation, 'stamp', new_callable=PropertyMock)
     @patch.object(Annotation, 'stamped', new_callable=PropertyMock)

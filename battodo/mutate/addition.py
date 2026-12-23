@@ -161,11 +161,6 @@ class Addition:
         return '\n'.join(self.document.lines[self.index : end])
 
     @property
-    def entries(self) -> list[str]:
-        """None: an add logs no completed-log record."""
-        return []
-
-    @property
     def events(self) -> list['Event']:
         """One `TaskAdded`, on the stream of the new task."""
         return [
@@ -360,11 +355,6 @@ class SubtaskAddition:
         """The subtask line and its description lines, as written."""
         end = self.index + 1 + len(self.description_lines)
         return '\n'.join(self.document.lines[self.index : end])
-
-    @property
-    def entries(self) -> list[str]:
-        """None: an add logs no completed-log record."""
-        return []
 
     @property
     def events(self) -> list['Event']:

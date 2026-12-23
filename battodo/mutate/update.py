@@ -298,11 +298,6 @@ class Update:
         return self.document.lines[self.node.raw_index]
 
     @property
-    def entries(self) -> list[str]:
-        """None: an update logs no completed-log record."""
-        return []
-
-    @property
     def events(self) -> list['Event']:
         """One `TaskUpdated`, on the stream of the task.
 

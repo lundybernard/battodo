@@ -499,11 +499,6 @@ class UpdateTests(TestCase):
 
         t.assertEqual(ret, 'the line as written')
 
-    def test_entries(t) -> None:
-        ret = t.up.entries
-        # An update logs no completed-log record.
-        t.assertEqual(ret, [])
-
     @patch(f'{SRC}.TaskEvent', autospec=True)
     @patch.object(Update, 'ancestry', new_callable=PropertyMock)
     @patch.object(Update, 'node', new_callable=PropertyMock)
