@@ -679,10 +679,6 @@ class CompletionLinesTests(TestCase):
 
             t.assertIsNone(ret)
 
-    def test_root(t) -> None:
-        ret = t.cl.root
-        t.assertIs(ret, t.parent)
-
     @patch(f'{SRC}.Ancestry', autospec=True)
     @patch.object(CompletionLines, '_still_open', new_callable=PropertyMock)
     def test_ancestries(
@@ -691,7 +687,7 @@ class CompletionLinesTests(TestCase):
         ancestry: MagicMock,
     ) -> None:
         below = grandchild_node()
-        t.cl.ancestry = [t.parent, t.child, below]
+        t.cl._ancestry = [t.parent, t.child, below]
         # Each ancestry stands in as the tuple of the tasks it holds.
         ancestry.side_effect = tuple
 
@@ -737,10 +733,10 @@ class CompletionLinesTests(TestCase):
             stops.assert_not_called()
             t.assertEqual(ret, 1)
 
-    def test_stops(t) -> None:
+    def test__stops(t) -> None:
         below = grandchild_node()
         t.child.children = [below]
-        t.cl.ancestry = [t.parent, t.child, below]
+        t.cl._ancestry = [t.parent, t.child, below]
 
         with t.subTest('every parent finished: no stop'):
             ret = t.cl._stops

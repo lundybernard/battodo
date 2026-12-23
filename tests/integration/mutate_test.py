@@ -3839,11 +3839,6 @@ class CompletionLinesTests(TestCase):
             t.assertEqual(list(ret), [3])
             t.assertEqual(again, ret)
 
-    def test_root(t) -> None:
-        lines = lines_of(t.source, 'A subtask of it')
-        ret = lines.root
-        t.assertEqual(ret.title, 'A task')
-
     def test_ancestries(t) -> None:
         cases = {
             'an open sibling stops the cascade': (

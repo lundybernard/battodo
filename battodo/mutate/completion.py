@@ -201,7 +201,7 @@ class CompletionLines:
         day: date,
         scratched: bool = False,
     ) -> None:
-        self.ancestry = ancestry
+        self._ancestry = ancestry
         self._day = day
         self._scratched = scratched
 
@@ -295,13 +295,13 @@ class CompletionLines:
         the block of the named task.
         """
         if self._scratched:
-            return self.ancestry[-1].block
+            return self._ancestry[-1].block
         if self._recurrence is not None:
             return set().union(
                 *(child.block for child in self._recurrence.children)
             )
         if self._root_done:
-            return self.root.block
+            return self._ancestry[0].block
         return set()
 
     @property
@@ -350,11 +350,6 @@ class CompletionLines:
         }
 
     @property
-    def root(self) -> TaskNode:
-        """The top-level task of the block."""
-        return self.ancestry[0]
-
-    @property
     def ancestries(self) -> list[Ancestry]:
         """The ancestry of the task and of each ancestor it finishes.
 
@@ -363,15 +358,15 @@ class CompletionLines:
         so it finishes no ancestor either.
         """
         return [
-            Ancestry(self.ancestry[:size])
-            for size in range(len(self.ancestry), self._still_open, -1)
+            Ancestry(self._ancestry[:size])
+            for size in range(len(self._ancestry), self._still_open, -1)
         ]
 
     @property
     def _still_open(self) -> int:
         """How many tasks at the top of the ancestry the close leaves open."""
         if self._scratched:
-            return len(self.ancestry) - 1
+            return len(self._ancestry) - 1
         return max(self._stops, default=-1) + 1
 
     @property
@@ -379,7 +374,7 @@ class CompletionLines:
         """The depth of each parent that its child's close leaves open."""
         return [
             depth
-            for depth, (parent, child) in enumerate(pairwise(self.ancestry))
+            for depth, (parent, child) in enumerate(pairwise(self._ancestry))
                 if child.repeat
                 or not all(c.done or c is child for c in parent.children)
         ]  # fmt: skip
