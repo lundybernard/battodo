@@ -8,7 +8,6 @@ from ...tests.samples import (
     SOURCE,
     TODAY,
     child_node,
-    grandchild_node,
     named_task,
     parent_node,
 )
@@ -293,12 +292,18 @@ class UpdateTests(TestCase):
         task_edit.assert_called_once_with(sentinel.supplied, t.up)
         t.assertIs(ret, task_edit.return_value)
 
+    @patch.object(Update, '_ancestry', new_callable=PropertyMock)
     @patch.object(Update, '_supplied', new_callable=PropertyMock)
-    def test_node(t, supplied: PropertyMock) -> None:
+    def test_node(t, supplied: PropertyMock, ancestry: PropertyMock) -> None:
         supplied.return_value = MagicMock(spec=['refuse_nested'])
         refuse_nested = supplied.return_value.refuse_nested
+        child = child_node()
+        ancestry.return_value = Mock(spec=['nested', 'node'])
 
         with t.subTest('the task the selector names'):
+            ancestry.return_value.nested = False
+            ancestry.return_value.node = t.parent
+
             ret = t.up.node
 
             refuse_nested.assert_not_called()
@@ -306,13 +311,13 @@ class UpdateTests(TestCase):
 
         with t.subTest('a subtask, once its changes are checked'):
             refuse_nested.reset_mock()
-            t.task.ancestry = [t.parent, child_node()]
-            t.task.node = t.task.ancestry[-1]
+            ancestry.return_value.nested = True
+            ancestry.return_value.node = child
 
             ret = t.up.node
 
             refuse_nested.assert_called_once_with('A subtask of it')
-            t.assertIs(ret, t.task.node)
+            t.assertIs(ret, child)
 
         with t.subTest('a refused change of a subtask raises'):
             refuse_nested.reset_mock()
@@ -418,16 +423,6 @@ class UpdateTests(TestCase):
         t.assertIs(ret, task_id.return_value)
         t.assertIs(again, ret)
 
-    def test_nested(t) -> None:
-        with t.subTest('a top-level task is not nested'):
-            ret = t.up.nested
-            t.assertFalse(ret)
-
-        with t.subTest('a subtask is, at any depth'):
-            t.task.ancestry = [t.parent, child_node(), grandchild_node()]
-            ret = t.up.nested
-            t.assertTrue(ret)
-
     @patch.object(Update, 'node', new_callable=PropertyMock)
     @patch.object(Update, 'document', new_callable=PropertyMock)
     def test_entry(t, document: PropertyMock, node: PropertyMock) -> None:
@@ -440,7 +435,7 @@ class UpdateTests(TestCase):
         t.assertEqual(ret, 'the line as written')
 
     @patch(f'{SRC}.TaskEvent', autospec=True)
-    @patch.object(Update, 'ancestry', new_callable=PropertyMock)
+    @patch.object(Update, '_ancestry', new_callable=PropertyMock)
     @patch.object(Update, 'node', new_callable=PropertyMock)
     @patch.object(Update, 'delta', new_callable=PropertyMock)
     @patch.object(Update, 'path', ANOTHER_PATH)
@@ -504,7 +499,11 @@ class UpdateTests(TestCase):
             t.assertEqual(ret, {'list': ['a-list', 'another-list']})
 
     @patch(f'{SRC}.Ancestry', autospec=True)
-    def test_ancestry(t, ancestry: MagicMock) -> None:
-        ret = t.up.ancestry
-        ancestry.assert_called_once_with(t.task.ancestry)
+    def test__ancestry(t, ancestry: MagicMock) -> None:
+        child = child_node()
+        t.task.ancestry = [t.parent, child]
+
+        ret = t.up._ancestry
+
+        ancestry.assert_called_once_with([t.parent, child])
         t.assertIs(ret, ancestry.return_value)

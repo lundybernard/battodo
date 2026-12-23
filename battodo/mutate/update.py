@@ -182,10 +182,9 @@ class Update:
             A subtask is given a list or a field only the top-level
             task carries.
         """
-        node = self.task.node
-        if self.nested:
-            self._supplied.refuse_nested(node.title)
-        return node
+        if self._ancestry.nested:
+            self._supplied.refuse_nested(self._ancestry.node.title)
+        return self._ancestry.node
 
     @property
     def checked(self) -> dict[str, str | None]:
@@ -235,11 +234,6 @@ class Update:
         return TaskId(self.node)
 
     @property
-    def nested(self) -> bool:
-        """Whether the task is a subtask, at any depth."""
-        return self.ancestry.nested
-
-    @property
     def entry(self) -> str:
         """The task line as written."""
         return self.document.lines[self.node.raw_index]
@@ -257,7 +251,7 @@ class Update:
                 self.node,
                 self.task.path.stem,
                 delta=self.delta,
-                path=self.ancestry.nested_path,
+                path=self._ancestry.nested_path,
                 attrs=self.attrs,
             ).event
         ]
@@ -275,6 +269,6 @@ class Update:
         return delta
 
     @property
-    def ancestry(self) -> Ancestry:
+    def _ancestry(self) -> Ancestry:
         """The task and every task above it."""
         return Ancestry(self.task.ancestry)
