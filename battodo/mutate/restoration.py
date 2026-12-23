@@ -7,7 +7,8 @@ from typing import Any
 
 from ..history import StreamSelection, TaskStream
 from ..lists import TodoList
-from ..parser import TaskNode, TodoDocument
+from ..parser import ANCESTRY_SEPARATOR, TaskNode, TodoDocument
+from ..selector import SelectionError
 from ..task import Task
 from .recorded_task import RecordedTask
 
@@ -43,7 +44,7 @@ class Restoration:
             The list named, or else the one the task left, is not a
             discovered list.
         """
-        raise NotImplementedError
+        return self._document.text
 
     @cached_property
     def _document(self) -> TodoDocument:
@@ -53,7 +54,12 @@ class Restoration:
         Cached: a reopen reads its tasks many times, and each build parses
         the whole list and lays out the block again.
         """
-        raise NotImplementedError
+        doc = TodoDocument(self._target.text)
+        if self._holder is not None:
+            return doc
+        for line in self._recorded_task.lines:
+            doc.append_open(line)
+        return doc
 
     @property
     def _target(self) -> TodoList:
@@ -62,17 +68,30 @@ class Restoration:
         The list that holds the line of a subtask. Otherwise the list
         named, or else the one the task left. An empty name names none.
         """
-        raise NotImplementedError
+        if self._holder is not None:
+            return self._holder
+        return self._task.source.named(self._list_name or self.list_left)
 
     @property
     def _holder(self) -> TodoList | None:
         """The first list that holds the closed line of a subtask, or None."""
-        raise NotImplementedError
+        if not self.stream.nested:
+            return None
+        return next(
+            (
+                todo
+                for todo in self._task.source.lists
+                for ancestry in todo.document.ancestries
+                    if ancestry[-1].done
+                    and ancestry[-1].task_id == self.stream.task_id
+            ),
+            None,
+        )  # fmt: skip
 
     @property
     def _recorded_task(self) -> RecordedTask:
         """The record as the lines of a list."""
-        raise NotImplementedError
+        return RecordedTask({**self._snapshot, 'fields': self._fields}, 0)
 
     @property
     def list_left(self) -> str:
@@ -89,7 +108,9 @@ class Restoration:
         SelectionError
             The selector names no closed task.
         """
-        raise NotImplementedError
+        if self._holder is not None:
+            return self._holder.name
+        return self._record.list_name
 
     @cached_property
     def stream(self) -> TaskStream:
@@ -105,12 +126,16 @@ class Restoration:
         SelectionError
             The selector names no closed task.
         """
-        raise NotImplementedError
+        if not self._selection.candidates:
+            raise SelectionError(
+                f'no open task matches {self._task.selector!r}'
+            )
+        return self._selection.stream
 
     @property
     def _snapshot(self) -> dict[str, Any]:
         """The top-level task as its record holds it."""
-        raise NotImplementedError
+        return self._record.snapshot or {}
 
     @property
     def _fields(self) -> dict[str, str]:
@@ -118,7 +143,9 @@ class Restoration:
 
         A task that has no `[ID:]` takes it.
         """
-        raise NotImplementedError
+        if self._snapshot['fields'].get('ID'):
+            return self._snapshot['fields']
+        return {**self._snapshot['fields'], 'ID': self._record.task_id}
 
     @property
     def _record(self) -> TaskStream:
@@ -133,12 +160,19 @@ class Restoration:
             No record holds the line of a subtask. The refusal names the
             parent.
         """
-        raise NotImplementedError
+        if not self.stream.nested:
+            return self.stream
+        if not self._records:
+            raise ValueError(
+                f'{self.stream.title!r} is a subtask of {self._parent}, and '
+                'no list and no record of a closed task holds its line'
+            )
+        return self._records[-1]
 
     @property
     def _selection(self) -> StreamSelection:
         """The closed streams, and the selector that names one."""
-        raise NotImplementedError
+        return StreamSelection(self._closed_streams, self._task.selector)
 
     @cached_property
     def _records(self) -> list[TaskStream]:
@@ -147,32 +181,48 @@ class Restoration:
         In journal order. Cached: each search builds every stream of the
         journal, and reads each closed snapshot down to its last step.
         """
-        raise NotImplementedError
+        return [
+            record
+            for record in self._closed_streams
+                if not record.nested and record.snapshot
+                and self.stream.task_id in RecordedTask(record.snapshot, 0).ids
+        ]  # fmt: skip
 
     @property
     def _parent(self) -> str:
         """The parent of a subtask: its `[ID:]`, or else its path."""
-        raise NotImplementedError
+        if self.stream.parent_id:
+            return f'[ID:{self.stream.parent_id}]'
+        return repr(self._parent_path)
 
     @property
     def _closed_streams(self) -> list[TaskStream]:
         """Each stream whose task is closed now, in journal order."""
-        raise NotImplementedError
+        return [
+            stream
+            for stream in self._streams
+                if stream.closed
+        ]  # fmt: skip
 
     @property
     def _parent_path(self) -> str:
         """The path of the parent, as the last event of a subtask has it."""
-        raise NotImplementedError
+        return self._last_payload['ancestry'].removesuffix(
+            f'{ANCESTRY_SEPARATOR}{self._last_payload["snapshot"]["title"]}'
+        )
 
     @property
     def _streams(self) -> list[TaskStream]:
         """Every stream of the journal of the source."""
-        raise NotImplementedError
+        return [
+            TaskStream(stream_id, events, self._zone)
+            for stream_id, events in self._task.source.journal.streams.items()
+        ]
 
     @property
     def _last_payload(self) -> dict[str, Any]:
         """The payload of the last event of the task's own."""
-        raise NotImplementedError
+        return self.stream.own[-1]['payload']
 
     @property
     def path(self) -> Path:
@@ -189,7 +239,7 @@ class Restoration:
             The list named, or else the one the task left, is not a
             discovered list.
         """
-        raise NotImplementedError
+        return self._target.path
 
     @property
     def node(self) -> TaskNode:
@@ -206,7 +256,7 @@ class Restoration:
             The list named, or else the one the task left, is not a
             discovered list.
         """
-        raise NotImplementedError
+        return self.ancestry[-1]
 
     @property
     def ancestry(self) -> list[TaskNode]:
@@ -225,4 +275,8 @@ class Restoration:
             The list named, or else the one the task left, is not a
             discovered list.
         """
-        raise NotImplementedError
+        return next(
+            ancestry
+            for ancestry in sorted(self._document.ancestries, key=len)
+                if ancestry[-1].task_id == self.stream.task_id
+        )  # fmt: skip
