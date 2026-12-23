@@ -31,12 +31,14 @@ from battodo.mutate import (
     TaskCompletion,
     Update,
 )
+from battodo.mutate.changeset import Mutation
 from battodo.parser import Ancestry, TodoDocument
 from battodo.repeat import RepeatError
 from battodo.selector import SelectionError
 from battodo.supplied import SuppliedEdit
 from battodo.task import Task
 from tests.environment import TZ
+from tests.integration.lists_test import source_dir
 from tests.integration.lists_test import write as write_list
 
 TODAY = date(2026, 8, 8)
@@ -112,6 +114,31 @@ HAND_INDENTED_TASKS = (
     '    - [ ] A hand-indented subtask [ID:hi01ab]',
     '- [ ] A parent of an oddly indented subtask [P:1] [ID:op01ab]',
     '   - [ ] An oddly indented subtask [ID:oi01ab]',
+)
+# The scratch of a task whose closed subtask has an `[ID:]` that holds
+# nothing: type, stream and payload.
+EMPTY_ID_STEP = {
+    'title': 'A closed step with an empty id',
+    'done': True,
+    'fields': {'ID': ''},
+}
+SCRATCH_PAYLOAD = {
+    'delta': {'removed': [False, True]},
+    'snapshot': {
+        'title': 'A scratched chore',
+        'done': False,
+        'fields': {'P': '1', 'ID': 'sc02ab'},
+        'children': [EMPTY_ID_STEP],
+        'list': 'a-list',
+    },
+    'ancestry': 'A scratched chore',
+}
+EMPTY_ID_SCRATCH = ('TaskScratched', 'task/sc02ab', SCRATCH_PAYLOAD)
+# An open subtask with an `[ID:]` that holds nothing.
+EMPTY_ID_TASKS = (
+    '- [ ] An open chore [P:1] [ID:oc01ab]',
+    '  - [ ] A step with an empty id [ID:]',
+    '  - [ ] A step that stays open [ID:so01ab]',
 )
 # The fields the recurring task rr01ab gains at its completion on TODAY.
 RR01AB_GAINED = {'DUE': '2026-08-15', 'ADDED': '2026-08-08'}
@@ -2267,6 +2294,78 @@ class AnnotationTests(TestCase):
             )
 
 
+class WrittenIdTests(TestCase):
+    """Contract tests for the id of a task that a battodo.mutate write names."""
+
+    maxDiff = None
+
+    def setUp(t) -> None:
+        t.source = source_dir(t)
+        t.id_choice = an_id_choice(t)
+
+    def test_empty_id(t) -> None:
+        """A write gives a new id to a task whose `[ID:]` holds nothing."""
+        write_list(t.source, 'a-list', *EMPTY_ID_TASKS)
+        selector = 'A step with an empty id'
+        task = a_task(t.source, selector, TODAY)
+        updated = Update(task, {'DUE': '2026-09-01'})
+        cases: dict[str, tuple[Mutation, str, list[Any]]] = {
+            'a note records the empty id as null': (
+                annotation_of(t.source, selector),
+                '  - [ ] A step with an empty id [ID:nw01ab]',
+                [None, 'nw01ab'],
+            ),
+            'an update records the empty id as ""': (
+                updated,
+                '  - [ ] A step with an empty id [ID:nw01ab] [DUE:2026-09-01]',
+                ['', 'nw01ab'],
+            ),
+            'a completion records the empty id as null': (
+                completion_of(t.source, selector),
+                '  - [x] A step with an empty id [ID:nw01ab]',
+                [None, 'nw01ab'],
+            ),
+        }
+        for name, (mutation, line, id_delta) in cases.items():
+            with t.subTest(name):
+                t.id_choice.reset_mock()
+                t.id_choice.side_effect = 'nw01ab'
+
+                (text,) = mutation.lists.values()
+                events = mutation.events
+
+                streams = {event.stream for event in events}
+                t.assertIn(line, text.split('\n'))
+                t.assertEqual(streams, {'task/nw01ab'})
+                t.assertEqual(events[0].payload['delta']['ID'], id_delta)
+
+        with t.subTest('an add below it records the empty id as null'):
+            t.id_choice.reset_mock()
+            t.id_choice.side_effect = 'pa01abnw01ab'
+            added = subtask(t.source, selector)
+
+            stamp, _ = added.events
+
+            t.assertEqual(stamp.payload['delta'], {'ID': [None, 'pa01ab']})
+
+        with t.subTest('a reopen with subtasks records the empty id as null'):
+            t.id_choice.reset_mock()
+            t.id_choice.side_effect = 'nw01ab'
+            journal_events(t.source, EMPTY_ID_SCRATCH)
+            reopened = reopen_of(t.source, 'sc02ab', with_subtasks=True)
+
+            (text,) = reopened.lists.values()
+            _, event = reopened.events
+
+            line = '  - [ ] A closed step with an empty id [ID:nw01ab]'
+            # The journal line keeps the order of the delta.
+            delta = list(event.payload['delta'].items())
+            in_order = [('ID', [None, 'nw01ab']), ('done', [True, False])]
+            t.assertIn(line, text.split('\n'))
+            t.assertEqual(event.stream, 'task/nw01ab')
+            t.assertEqual(delta, in_order)
+
+
 class BackfillTests(TestCase):
     """Contract tests for battodo.mutate.Backfill."""
 
@@ -3054,8 +3153,14 @@ def a_closed_source(t: TestCase) -> Path:
     source = a_source(t)
     held = source / 'a-held-list.md'
     held.write_text(HELD_LIST, encoding='utf-8')
+    journal_events(source, *CLOSED_EVENTS)
+    return source
+
+
+def journal_events(source: Path, *events: tuple[str, str, Any]) -> None:
+    """Append each of `events`, a type, a stream and a payload, in order."""
     journal = Journal(source)
-    for event_type, stream_id, payload in CLOSED_EVENTS:
+    for event_type, stream_id, payload in events:
         journal.append(
             event_type,
             stream_id,
@@ -3063,7 +3168,6 @@ def a_closed_source(t: TestCase) -> Path:
             actor='agent',
             source_file='a-list.md',
         )
-    return source
 
 
 def reopen_of(
