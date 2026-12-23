@@ -40,27 +40,33 @@ class TaskEvent:
     @property
     def event(self) -> Event:
         """The event, as the journal takes it."""
-        raise NotImplementedError
+        return Event(self._event_type, self._stream, self._payload)
 
     @property
     def _stream(self) -> str:
         """The stream of the task, named by its id."""
-        raise NotImplementedError
+        return f'task/{self._task_id}'
 
     @property
     def _payload(self) -> dict[str, Any]:
         """Each part the event has, in the order the journal keeps."""
-        raise NotImplementedError
+        return {
+            **self._change,
+            'snapshot': self._snapshot,
+            **self._place,
+            **self._attributes,
+            **self._extras,
+        }
 
     @property
     def _change(self) -> dict[str, Any]:
         """The delta, under its key."""
-        raise NotImplementedError
+        return {} if self._delta is None else {'delta': self._delta}
 
     @property
     def _snapshot(self) -> dict[str, Any]:
         """The state of the task, with the list the event names."""
-        raise NotImplementedError
+        return self._node.listed_snapshot(self._list_name)
 
     @property
     def _place(self) -> dict[str, str]:
@@ -69,14 +75,14 @@ class TaskEvent:
         The path of a top-level task with no title is empty, and it still
         takes the key.
         """
-        raise NotImplementedError
+        return {} if self._path is None else {'ancestry': self._path}
 
     @property
     def _attributes(self) -> dict[str, dict[str, str]]:
         """The attributes of the write, under their key."""
-        raise NotImplementedError
+        return {'attrs': self._attrs} if self._attrs else {}
 
     @property
     def _extras(self) -> dict[str, Any]:
         """The keys that this type of event adds."""
-        raise NotImplementedError
+        return self._details or {}
