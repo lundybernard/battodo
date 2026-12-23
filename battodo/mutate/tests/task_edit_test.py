@@ -269,31 +269,54 @@ class TaskEditTests(TestCase):
         title_delta: PropertyMock,
         description_delta: PropertyMock,
     ) -> None:
-        t.node.fields = {'P': '4', 'DUE': '2026-08-01', 'ID': ''}
+        t.task.node = Mock(spec=['field_delta'])
+        field_delta = t.task.node.field_delta
+        field_delta.return_value = {'P': sentinel.values}
+        title_delta.return_value = {'title': sentinel.titles}
+        description_delta.return_value = {'description': sentinel.texts}
 
-        with t.subTest('the fields given, then the title, the description'):
-            title_delta.return_value = {'title': sentinel.titles}
-            description_delta.return_value = {'description': sentinel.texts}
+        with t.subTest('the fields, the title, the description, the list'):
+            ret = t.te.delta(sentinel.fields, ('a-list', 'another-list'))
 
-            ret = t.te.delta({'DUE': None, 'LOE': '2', 'ID': 'zz01ab'})
-
-            # The journal keeps the order, and an empty id stays empty.
+            field_delta.assert_called_once_with(sentinel.fields)
+            # The journal line keeps this order.
             in_order = [
-                ('DUE', ['2026-08-01', None]),
-                ('LOE', [None, '2']),
-                ('ID', ['', 'zz01ab']),
+                ('P', sentinel.values),
                 ('title', sentinel.titles),
                 ('description', sentinel.texts),
+                ('list', ['a-list', 'another-list']),
             ]
             t.assertEqual([*ret.items()], in_order)
 
+        with t.subTest('no list, where the task stays in its own'):
+            for mock in (field_delta, title_delta, description_delta):
+                mock.reset_mock()
+
+            ret = t.te.delta(sentinel.fields, None)
+
+            t.assertEqual([*ret], ['P', 'title', 'description'])
+
         with t.subTest('nothing, where nothing changes the task'):
+            for mock in (field_delta, title_delta, description_delta):
+                mock.reset_mock()
+            field_delta.return_value = {}
             title_delta.return_value = {}
             description_delta.return_value = {}
 
-            ret = t.te.delta({})
+            ret = t.te.delta({}, None)
 
             t.assertEqual(ret, {})
+
+        # Two files can share one name, so the names do not tell a move.
+        for joined in ('another-list', 'a-list'):
+            with t.subTest('the list alone, where a move is all', to=joined):
+                for mock in (field_delta, title_delta, description_delta):
+                    mock.reset_mock()
+                    mock.return_value = {}
+
+                ret = t.te.delta({}, ('a-list', joined))
+
+                t.assertEqual(ret, {'list': ['a-list', joined]})
 
     @patch.object(TaskEdit, '_title', new_callable=PropertyMock)
     def test__title_delta(t, title: PropertyMock) -> None:

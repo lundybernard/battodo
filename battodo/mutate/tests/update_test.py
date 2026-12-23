@@ -521,36 +521,52 @@ class UpdateTests(TestCase):
         )
         t.assertEqual(ret, [task_event.return_value.event])
 
-    @patch.object(Update, '_list_delta', new_callable=PropertyMock)
+    @patch.object(Update, '_list_change', new_callable=PropertyMock)
+    @patch.object(Update, '_written', new_callable=PropertyMock)
     @patch.object(Update, '_edit', new_callable=PropertyMock)
-    @patch.object(Update, '_written', sentinel.written)
-    def test__delta(t, edit: PropertyMock, list_delta: PropertyMock) -> None:
+    def test__delta(
+        t, edit: PropertyMock, written: PropertyMock, list_change: PropertyMock
+    ) -> None:
         edit.return_value = Mock(spec=['delta'])
-        edit.return_value.delta.return_value = {'P': ['4', '5']}
-        list_delta.return_value = {'list': ['a-list', 'another-list']}
+        written.return_value = sentinel.written
+        list_change.return_value = sentinel.list_change
 
-        ret = t.up._delta
+        with t.subTest('the fields written and the change of the list'):
+            ret = t.up._delta
 
-        edit.return_value.delta.assert_called_once_with(sentinel.written)
-        # The journal line keeps this order.
-        in_order = [
-            ('P', ['4', '5']),
-            ('list', ['a-list', 'another-list']),
-        ]
-        t.assertEqual([*ret.items()], in_order)
+            edit.return_value.delta.assert_called_once_with(
+                sentinel.written, sentinel.list_change
+            )
+            t.assertIs(ret, edit.return_value.delta.return_value)
 
+        with t.subTest('a refused field raises before the list is read'):
+            for mock in (edit, written, list_change):
+                mock.reset_mock()
+            written.side_effect = ValueError('a refused field')
+            list_change.side_effect = ValueError('an unknown list')
+
+            with t.assertRaises(ValueError) as caught:
+                _ = t.up._delta
+
+            t.assertEqual(str(caught.exception), 'a refused field')
+
+    @patch.object(Update, 'path', new_callable=PropertyMock)
     @patch.object(Update, '_moved', new_callable=PropertyMock)
-    @patch.object(Update, 'path', ANOTHER_PATH)
-    def test__list_delta(t, moved: PropertyMock) -> None:
-        with t.subTest('no move: no change'):
+    def test__list_change(t, moved: PropertyMock, path: PropertyMock) -> None:
+        with t.subTest('no move: None'):
             moved.return_value = False
-            ret = t.up._list_delta
-            t.assertEqual(ret, {})
+            ret = t.up._list_change
+            t.assertIsNone(ret)
 
-        with t.subTest('a move, from the list it leaves to the one it joins'):
-            moved.reset_mock()
-            moved.return_value = True
+        # Two files can share one name, so equal names can be a move.
+        cases = {'another-list': ANOTHER_PATH, 'a-list': LIST_PATH}
+        for joined, joined_path in cases.items():
+            with t.subTest('a move: the list left, the one joined', to=joined):
+                moved.reset_mock()
+                path.reset_mock()
+                moved.return_value = True
+                path.return_value = joined_path
 
-            ret = t.up._list_delta
+                ret = t.up._list_change
 
-            t.assertEqual(ret, {'list': ['a-list', 'another-list']})
+                t.assertEqual(ret, ('a-list', joined))

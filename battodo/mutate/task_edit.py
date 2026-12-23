@@ -123,30 +123,37 @@ class TaskEdit:
     def delta(
         self,
         fields: Mapping[str, str | None],
+        list_change: tuple[str, str] | None,
     ) -> dict[str, list[Any]]:
-        """Each value that `apply` writes, against the one it replaces.
+        """Each value that the write changes, against the one it replaces.
 
         Parameters
         ----------
         fields : Mapping[str, str | None]
             The fields set on the task line, in order.
+        list_change : tuple[str, str] | None
+            The name of the list that the task leaves and of the one that it
+            joins, or None for a task that stays. The two can be equal.
 
         Returns
         -------
         dict[str, list[Any]]
             The fields, then the title, then the description, each as the
             old value and the new one. A cleared value stands as None, and
-            an empty field of the task as `""`.
+            an empty field of the task as `""`. The list goes last, where
+            the task joins another one.
 
         Raises
         ------
         ValueError
             The title holds a line break, or a description line is refused.
         """
+        moved = {} if list_change is None else {'list': [*list_change]}
         return {
             **self._task.node.field_delta(fields),
             **self._title_delta,
             **self._description_delta,
+            **moved,
         }
 
     @property

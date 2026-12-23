@@ -3677,8 +3677,20 @@ class TaskEditTests(TestCase):
         }
         for name, (edit, written, expected) in cases.items():
             with t.subTest(name):
-                ret = edit.delta(written)
+                ret = edit.delta(written, None)
                 t.assertEqual(ret, expected)
+
+        with t.subTest('the list last, where the task joins another one'):
+            renamed = edit_of(t.task, title='A new title')
+
+            ret = renamed.delta({'P': '5'}, ('a-list', 'another-list'))
+
+            in_order = [
+                ('P', ['2', '5']),
+                ('title', ['A task with every field', 'A new title']),
+                ('list', ['a-list', 'another-list']),
+            ]
+            t.assertEqual([*ret.items()], in_order)
 
 
 class CompletionLinesTests(TestCase):

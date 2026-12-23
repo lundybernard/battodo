@@ -285,13 +285,17 @@ class Update:
         """Each value written against the one it replaced.
 
         The delta of an edit records each field as the line held it, so a
-        new id stands against the `""` of an empty `[ID:]`.
+        new id stands against the `""` of an empty `[ID:]`. The fields are
+        read before the list, so their refusals come first.
         """
-        return {**self._edit.delta(self._written), **self._list_delta}
+        return self._edit.delta(self._written, self._list_change)
 
     @property
-    def _list_delta(self) -> dict[str, list[Any]]:
-        """The list a move takes the task to, against the one it leaves."""
+    def _list_change(self) -> tuple[str, str] | None:
+        """The list a move leaves and the one it joins, by name, or None.
+
+        Two files can share one name, so equal names can be a move.
+        """
         if not self._moved:
-            return {}
-        return {'list': [self._task.path.stem, self.path.stem]}
+            return None
+        return self._task.path.stem, self.path.stem

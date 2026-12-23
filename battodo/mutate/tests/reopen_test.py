@@ -2,7 +2,6 @@ from unittest import TestCase
 from unittest.mock import MagicMock, Mock, PropertyMock, call, patch, sentinel
 
 from ...tests.samples import (
-    ANOTHER_PATH,
     LIST_PATH,
     OPEN_HEADING,
     SOURCE,
@@ -361,45 +360,52 @@ class ReopenTests(TestCase):
                 ret = t.ro._is_named(ancestry)
                 t.assertIs(ret, expected)
 
-    @patch.object(Reopen, '_list_delta', new_callable=PropertyMock)
+    @patch.object(Reopen, '_list_change', sentinel.list_change)
     @patch.object(Reopen, '_edit', new_callable=PropertyMock)
-    def test__delta(t, edit: PropertyMock, list_delta: PropertyMock) -> None:
+    def test__delta(t, edit: PropertyMock) -> None:
         edit.return_value = Mock(
             spec=['fields', 'delta'], fields=sentinel.fields
         )
-        edit.return_value.delta.return_value = {'P': ['4', '5']}
-        list_delta.return_value = {'list': ['a-list', 'another-list']}
 
         ret = t.ro._delta
 
-        edit.return_value.delta.assert_called_once_with(sentinel.fields)
-        # The journal line keeps this order.
-        in_order = [
-            ('P', ['4', '5']),
-            ('list', ['a-list', 'another-list']),
-        ]
-        t.assertEqual([*ret.items()], in_order)
+        edit.return_value.delta.assert_called_once_with(
+            sentinel.fields, sentinel.list_change
+        )
+        t.assertIs(ret, edit.return_value.delta.return_value)
 
     @patch.object(Reopen, 'path', new_callable=PropertyMock)
     @patch.object(Reopen, '_restoration', new_callable=PropertyMock)
-    def test__list_delta(
+    def test__list_change(
         t, restoration: PropertyMock, path: PropertyMock
     ) -> None:
         restoration.return_value = Mock(spec=['list_left'], list_left='a-list')
 
-        with t.subTest('the list it left: no change'):
+        with t.subTest('the list it left: None'):
             path.return_value = LIST_PATH
-            ret = t.ro._list_delta
-            t.assertEqual(ret, {})
+            ret = t.ro._list_change
+            t.assertIsNone(ret)
 
-        with t.subTest('another list, against the list it left'):
+        for joined in ('another-list', 'A-list'):
+            with t.subTest('the list it left, the one joined', to=joined):
+                path.reset_mock()
+                restoration.reset_mock()
+                path.return_value = LIST_PATH.with_name(f'{joined}.md')
+
+                ret = t.ro._list_change
+
+                t.assertEqual(ret, ('a-list', joined))
+
+        with t.subTest('another file of the name it left: None'):
             path.reset_mock()
             restoration.reset_mock()
-            path.return_value = ANOTHER_PATH
+            # The file of the list it left is `.md.md`.
+            restoration.return_value.list_left = '.md'
+            path.return_value = LIST_PATH.with_name('.md')
 
-            ret = t.ro._list_delta
+            ret = t.ro._list_change
 
-            t.assertEqual(ret, {'list': ['a-list', 'another-list']})
+            t.assertIsNone(ret)
 
 
 class OpenedTaskTests(TestCase):

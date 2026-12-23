@@ -257,14 +257,18 @@ class Reopen:
     @property
     def _delta(self) -> dict[str, list[Any]]:
         """Each value the reopen writes against the one it replaced."""
-        return {**self._edit.delta(self._edit.fields), **self._list_delta}
+        return self._edit.delta(self._edit.fields, self._list_change)
 
     @property
-    def _list_delta(self) -> dict[str, list[Any]]:
-        """The list a top-level task joins, against the one it left."""
+    def _list_change(self) -> tuple[str, str] | None:
+        """The list the task left and the one it joins, by name, or None.
+
+        The list it left is known by its name alone, so equal names are no
+        change.
+        """
         if self._restoration.list_left == self.path.stem:
-            return {}
-        return {'list': [self._restoration.list_left, self.path.stem]}
+            return None
+        return self._restoration.list_left, self.path.stem
 
 
 class OpenedTask:
