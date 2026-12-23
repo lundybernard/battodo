@@ -1,6 +1,6 @@
 from pathlib import Path
 from unittest import TestCase
-from unittest.mock import MagicMock, create_autospec, patch
+from unittest.mock import Mock, create_autospec
 
 from ..selector import (
     SelectionError,
@@ -10,24 +10,12 @@ from ..selector import (
     TodoDocument,
 )
 
-SRC = 'battodo.selector'
-
 
 class TaskSelectionTests(TestCase):
     """Unit tests for battodo.selector.TaskSelection."""
 
-    discover_lists: MagicMock
-    TodoDocument: MagicMock
-
     def setUp(t) -> None:
-        for target in ('discover_lists', 'TodoDocument'):
-            patcher = patch(f'{SRC}.{target}', autospec=True)
-            setattr(t, target, patcher.start())
-            t.addCleanup(patcher.stop)
-
-        t.path = MagicMock(spec=Path)
-        t.path.name = 'a-list.md'
-        t.dir = Path('/source-dir')
+        t.path = Path('/a-source/a-list.md')
 
         # One list holding every case the lookup distinguishes: an id, a
         # child no id is stamped on, a checked task, three titles
@@ -77,34 +65,19 @@ class TaskSelectionTests(TestCase):
             [t.quoting],
         ]
 
-        t.ts = TaskSelection(t.dir, 'b')
+        todo = Mock(spec=['path', 'document'], path=t.path, document=t.doc)
+        t.source = Mock(spec=['lists'], lists=[todo])
+        t.ts = TaskSelection(t.source, 'b')
 
     def searching(t, selector: str) -> TaskSelection:
-        """A selection over the fixture list, the read already done."""
-        selection = TaskSelection(t.dir, selector)
-        selection.lists = [(t.path, t.doc)]
-        return selection
+        """A selection over the fixture list."""
+        return TaskSelection(t.source, selector)
 
     def error(t, selection: TaskSelection) -> str:
         """The message a failed resolution carries."""
         with t.assertRaises(SelectionError) as caught:
             _ = selection.record
         return str(caught.exception)
-
-    def test_lists(t) -> None:
-        t.discover_lists.return_value = [t.path]
-
-        lists = t.ts.lists
-
-        with t.subTest('every discovered list is read'):
-            t.discover_lists.assert_called_once_with(t.dir)
-            t.path.read_text.assert_called_once_with()
-
-        with t.subTest('and parsed, beside the path it came from'):
-            t.TodoDocument.assert_called_once_with(
-                t.path.read_text.return_value
-            )
-            t.assertEqual(lists, [(t.path, t.TodoDocument.return_value)])
 
     def test__selects(t) -> None:
         cases = {
@@ -159,7 +132,7 @@ class TaskSelectionTests(TestCase):
             t.assertIs(ret, only)
 
         with t.subTest('nothing open matches'):
-            selection = TaskSelection(t.dir, 'Checked subtask')
+            selection = TaskSelection(t.source, 'Checked subtask')
             selection.records = []
 
             message = t.error(selection)
@@ -167,7 +140,7 @@ class TaskSelectionTests(TestCase):
             t.assertEqual(message, "no open task matches 'Checked subtask'")
 
         with t.subTest('more than one does'):
-            selection = TaskSelection(t.dir, 'b')
+            selection = TaskSelection(t.source, 'b')
             selection.records = [
                 TaskRecord(t.path, t.doc, [t.parent]),
                 TaskRecord(t.path, t.doc, [t.parent, t.child]),

@@ -30,7 +30,7 @@ class ReopenTests(TestCase):
     """Unit tests for battodo.mutate.Reopen."""
 
     def setUp(t) -> None:
-        t.task = Mock(spec=['source', 'selector', 'today', 'selection'])
+        t.task = Mock(spec=['source', 'selector', 'today'])
         t.task.source = Mock(spec=['path'], path=SOURCE)
         t.task.selector = 'a selector'
         t.task.today = TODAY
@@ -310,12 +310,19 @@ class ReopenTests(TestCase):
         done.done, done.fields = True, {'LOE': '2', 'ID': 'cc03ef'}
         parent = parent_node()
         parent.children = [done]
-        # The lists as the selection read them, each beside its path.
-        t.task.selection = Mock(spec=['lists'])
-        held = [[parent], [parent, done]]
-        t.task.selection.lists = [
-            (LIST_PATH, Mock(spec=['ancestries'], ancestries=[])),
-            (ANOTHER_PATH, Mock(spec=['ancestries'], ancestries=held)),
+        # The lists as the source read them.
+        listed, another = (
+            Mock(spec=['ancestries'], ancestries=ancestries)
+            for ancestries in ([], [[parent], [parent, done]])
+        )
+        t.task.source = Mock(spec=['lists'])
+        t.task.source.lists = [
+            Mock(spec=['path', 'document'], path=LIST_PATH, document=listed),
+            Mock(
+                spec=['path', 'document'],
+                path=ANOTHER_PATH,
+                document=another,
+            ),
         ]
 
         with t.subTest('the list that holds the closed line, at any depth'):
@@ -329,8 +336,8 @@ class ReopenTests(TestCase):
             t.assertIsNone(ret)
 
         with t.subTest('a top-level task is never looked for'):
-            # A selection read here would raise: it holds no lists.
-            t.task.selection = Mock(spec=[])
+            # A source read here would raise: it holds no lists.
+            t.task.source = Mock(spec=[])
             stream.return_value.nested = False
 
             ret = t.ro.held

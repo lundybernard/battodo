@@ -1,5 +1,4 @@
 from datetime import date, datetime
-from pathlib import Path
 from unittest import TestCase
 from unittest.mock import MagicMock, Mock, patch, sentinel
 
@@ -18,7 +17,7 @@ class TaskTests(TestCase):
             setattr(t, target, patcher.start())
             t.addCleanup(patcher.stop)
 
-        t.source = Mock(spec=['path'], path=Path('/a-source'))
+        t.source = sentinel.source
         t.tk = Task(t.source, 'a selector', TODAY)
         t.selection = MagicMock(spec=['record'])
         t.selection.record = MagicMock(spec=['path', 'doc', 'ancestry'])
@@ -96,16 +95,10 @@ class TaskTests(TestCase):
             ret = t.tk.selection
 
             t.assertIs(ret, t.TaskSelection.return_value)
-            t.TaskSelection.assert_called_once_with(
-                t.source.path,
-                'a selector',
-            )
+            t.TaskSelection.assert_called_once_with(t.source, 'a selector')
 
         with t.subTest('and a second read costs no second lookup'):
             ret = t.tk.selection
 
             t.assertIs(ret, t.TaskSelection.return_value)
-            t.TaskSelection.assert_called_once_with(
-                t.source.path,
-                'a selector',
-            )
+            t.TaskSelection.assert_called_once_with(t.source, 'a selector')

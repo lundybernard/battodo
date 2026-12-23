@@ -9,7 +9,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from battodo.lists import discover_lists
+from battodo.lists import TodoSource, discover_lists
 
 PARKED = '<!-- battodo:parked -->'
 # A document with a longer heading that starts with `## Open`.
@@ -80,3 +80,28 @@ class DiscoverListsTests(TestCase):
     def test_absent(t) -> None:
         ret = discover_lists(t.source / 'absent')
         t.assertEqual(ret, [])
+
+
+class TodoSourceTests(TestCase):
+    """Contract tests for battodo.lists.TodoSource."""
+
+    def test_lists(t) -> None:
+        source = source_dir(t)
+        write(source, 'work', '- [ ] A task', '- [ ] Another task')
+        write(source, 'chores', '- [ ] A chore')
+        completed = source / 'completed.md'
+        completed.write_text('# Completed Tasks\n', encoding='utf-8')
+
+        lists = TodoSource(source).lists
+
+        with t.subTest('every todo list, in path order, completed.md aside'):
+            t.assertEqual(
+                [todo.path.name for todo in lists],
+                ['chores.md', 'work.md'],
+            )
+
+        with t.subTest('each one parsed'):
+            t.assertEqual(
+                [task.title for todo in lists for task in todo.document.tasks],
+                ['A chore', 'A task', 'Another task'],
+            )

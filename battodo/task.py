@@ -94,4 +94,4 @@ class Task:
         One selection answers from one read of the source, so every
         property above reads the same document.
         """
-        return TaskSelection(self.source.path, self.selector)
+        return TaskSelection(self.source, self.selector)

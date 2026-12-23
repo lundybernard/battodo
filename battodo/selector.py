@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
 
-from .lists import discover_lists
+from .lists import TodoSource
 from .parser import TaskNode, TodoDocument
 
 
@@ -24,23 +24,14 @@ class SelectionError(Exception):
 
 
 class TaskSelection:
-    """The open tasks a selector reaches in a source directory.
+    """The open tasks a selector reaches in a source.
 
-    `lists` caches what it read, so one instance answers from one
-    snapshot. A caller that writes a list builds a new selection.
+    It answers from the snapshot that the source holds.
     """
 
-    def __init__(self, directory: Path, selector: str) -> None:
-        self._directory = directory
+    def __init__(self, source: TodoSource, selector: str) -> None:
+        self._source = source
         self._selector = selector
-
-    @cached_property
-    def lists(self) -> list[tuple[Path, TodoDocument]]:
-        """Every discovered list, parsed, beside the path it came from."""
-        return [
-            (path, TodoDocument(path.read_text()))
-            for path in discover_lists(self._directory)
-        ]
 
     @cached_property
     def records(self) -> list['TaskRecord']:
@@ -51,9 +42,9 @@ class TaskSelection:
         the tasks quoting it.
         """
         found = [
-            TaskRecord(path, doc, ancestry)
-            for path, doc in self.lists
-            for ancestry in doc.ancestries
+            TaskRecord(todo.path, todo.document, ancestry)
+            for todo in self._source.lists
+            for ancestry in todo.document.ancestries
                 if not ancestry[-1].done and self._selects(ancestry[-1])
         ]  # fmt: skip
         by_id = [

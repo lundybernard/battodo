@@ -228,16 +228,16 @@ class Reopen:
     def held(self) -> Path | None:
         """The list that holds the closed line of a subtask, or None.
 
-        The lists are the ones the selection read.
+        The lists are the ones the source holds.
         """
         stream = self.stream
         if not stream.nested:
             return None
         return next(
             (
-                path
-                for path, doc in self.task.selection.lists
-                for ancestry in doc.ancestries
+                todo.path
+                for todo in self.task.source.lists
+                for ancestry in todo.document.ancestries
                     if ancestry[-1].done
                     and ancestry[-1].task_id == stream.task_id
             ),
