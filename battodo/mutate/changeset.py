@@ -1,13 +1,12 @@
 """What a write changes: list texts, log records and events."""
 
 from collections.abc import Sequence
-from datetime import date
 from json import dumps
 from pathlib import Path
 from typing import Any, NamedTuple, Protocol
 
 from ..journal import COMPLETED_EVENT, SCRATCHED_EVENT, Journal
-from ..parser import SCHEMA_FIELDS, Ancestry
+from ..parser import SCHEMA_FIELDS
 
 COMPLETED_LOG = 'completed.md'
 # Opens the attribute block that ends a completed-log record.
@@ -140,64 +139,6 @@ class Event(NamedTuple):
     type: str
     stream: str
     payload: dict[str, Any]
-
-
-class TaskCompletion:
-    """One task a completion finishes, as its `TaskCompleted` records it.
-
-    `recurrence_fields` holds the fields that a task the completion
-    reschedules gains, and is empty for every other task. `day` is the
-    day the completion is for, and `list_name` the stem of the list that
-    holds the task. `attrs` holds the attributes of the named task, and None
-    for every other task. `scratched` marks the close of a task that is
-    not completed.
-    """
-
-    def __init__(
-        self,
-        ancestry: Ancestry,
-        recurrence_fields: dict[str, str],
-        day: date,
-        list_name: str,
-        attrs: dict[str, str] | None = None,
-        scratched: bool = False,
-    ) -> None:
-        self.ancestry = ancestry
-        self.recurrence_fields = recurrence_fields
-        self._day = day
-        self.list_name = list_name
-        self._attrs = attrs
-        self.scratched = scratched
-
-    @property
-    def payload(self) -> dict[str, Any]:
-        """The delta, the task as it was, its path, its day.
-
-        The named task also carries its attributes.
-        """
-        node = self.ancestry.node
-        payload: dict[str, Any] = {
-            'delta': self.delta,
-            'snapshot': node.listed_snapshot(self.list_name),
-            'ancestry': self.ancestry.path,
-        }
-        if self._attrs:
-            payload['attrs'] = self._attrs
-        payload['completed_on'] = self._day.isoformat()
-        return payload
-
-    @property
-    def delta(self) -> dict[str, list[Any]]:
-        """The done or the removal, and each field the task gains.
-
-        A gained field stands against the value it replaces.
-        """
-        node = self.ancestry.node
-        change = 'removed' if self.scratched else 'done'
-        delta: dict[str, list[Any]] = {change: [False, True]}
-        for name, value in self.recurrence_fields.items():
-            delta[name] = [node.fields.get(name), value]
-        return delta
 
 
 class LogEntry:

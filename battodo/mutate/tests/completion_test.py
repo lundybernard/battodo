@@ -18,6 +18,7 @@ from ..completion import (
     Completion,
     CompletionLines,
     Event,
+    TaskCompletion,
     TaskNode,
 )
 
@@ -806,3 +807,96 @@ class CompletionLinesTests(TestCase):
             ret = t.cl._stops
 
             t.assertEqual(ret, [0, 1])
+
+
+class TaskCompletionTests(TestCase):
+    """Unit tests for battodo.mutate.TaskCompletion."""
+
+    def setUp(t) -> None:
+        t.node = parent_node()
+        t.tc = TaskCompletion(
+            ancestry_of(t.node, path='a path'),
+            {},
+            GIVEN_DAY,
+            'a-list',
+        )
+
+    @patch.object(TaskNode, 'listed_snapshot', autospec=True)
+    @patch.object(TaskCompletion, 'delta', new_callable=PropertyMock)
+    def test_payload(t, delta: PropertyMock, snapshot: MagicMock) -> None:
+        delta.return_value = sentinel.delta
+        snapshot.return_value = sentinel.snapshot
+
+        with t.subTest('the delta, the task as it was, its path, its day'):
+            ret = t.tc.payload
+
+            snapshot.assert_called_once_with(t.node, 'a-list')
+            t.assertEqual(
+                ret,
+                {
+                    'delta': sentinel.delta,
+                    'snapshot': sentinel.snapshot,
+                    'ancestry': 'a path',
+                    'completed_on': '2026-08-01',
+                },
+            )
+
+        with t.subTest('the attributes of the named task'):
+            t.tc._attrs = {'cost': '45.00'}
+
+            ret = t.tc.payload
+
+            t.assertEqual(
+                ret,
+                {
+                    'delta': sentinel.delta,
+                    'snapshot': sentinel.snapshot,
+                    'ancestry': 'a path',
+                    'attrs': {'cost': '45.00'},
+                    'completed_on': '2026-08-01',
+                },
+            )
+
+    def test_delta(t) -> None:
+        with t.subTest('the done'):
+            ret = t.tc.delta
+            t.assertEqual(ret, {'done': [False, True]})
+
+        with t.subTest('each field the task gains, against its own'):
+            t.node.fields['DUE'] = '2026-08-05'
+            t.node.fields['ADDED'] = '2026-07-06'
+            t.tc.recurrence_fields = {
+                'DUE': '2026-08-15',
+                'ADDED': '2026-08-01',
+            }
+
+            ret = t.tc.delta
+
+            t.assertEqual(
+                ret,
+                {
+                    'done': [False, True],
+                    'DUE': ['2026-08-05', '2026-08-15'],
+                    'ADDED': ['2026-07-06', '2026-08-01'],
+                },
+            )
+
+        with t.subTest('a field the task does not carry stands against None'):
+            t.tc.ancestry = ancestry_of(t.node, child_node())
+            t.tc.recurrence_fields = {'DUE': '2026-08-15'}
+
+            ret = t.tc.delta
+
+            t.assertEqual(
+                ret,
+                {
+                    'done': [False, True],
+                    'DUE': [None, '2026-08-15'],
+                },
+            )
+
+        with t.subTest('a scratch records the removal instead'):
+            t.tc.recurrence_fields = {}
+            t.tc.scratched = True
+            ret = t.tc.delta
+            t.assertEqual(ret, {'removed': [False, True]})
