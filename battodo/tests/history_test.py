@@ -143,14 +143,11 @@ class StreamSelectionTests(TestCase):
 
     def setUp(t) -> None:
         t.permit = a_stream('ab12cd', 'Renew the permit', 1)
-        t.follow_up = a_stream('zz99yy', 'Follow up on ab12cd', 2)
         # The later event of a tie on 2026-09-30 is the sweep's.
         t.water = a_stream('qq11rr', 'Water the plants', 30)
         t.sweep = a_stream('dd44ee', 'Sweep the plants', 30)
         t.water.seq, t.sweep.seq = 5, 6
-        t.untitled = a_stream('ee55ff', None, 3)
-        t.streams = [t.permit, t.follow_up, t.water, t.sweep, t.untitled]
-        t.ss = StreamSelection(t.streams, 'a selector')
+        t.ss = StreamSelection(sentinel.streams, 'a selector')
 
     @patch.object(StreamSelection, 'candidates', new_callable=PropertyMock)
     def test_stream(t, candidates: PropertyMock) -> None:
@@ -183,28 +180,18 @@ class StreamSelectionTests(TestCase):
 
                 t.assertEqual(str(caught.exception), message)
 
-    def test_candidates(t) -> None:
-        cases = {
-            'an id names its stream, over the titles that quote it': (
-                'ab12cd',
-                [t.permit],
-            ),
-            'a stream with no title, by id': ('ee55ff', [t.untitled]),
-            'part of a title, in any case': ('WATER', [t.water]),
-            'part of several titles, in journal order': (
-                'plants',
-                [t.water, t.sweep],
-            ),
-            'no title holds it': ('nothing', []),
-        }
-        for name, (selector, expected) in cases.items():
-            with t.subTest(name):
-                t.ss._selector = selector
-                ret = t.ss.candidates
-                t.assertEqual(ret, expected)
+    @patch(f'{SRC}.Selector', autospec=True)
+    def test_candidates(t, selector: MagicMock) -> None:
+        matches = selector.return_value.matches
+
+        ret = t.ss.candidates
+
+        selector.assert_called_once_with('a selector')
+        matches.assert_called_once_with(sentinel.streams)
+        t.assertIs(ret, matches.return_value)
 
 
-def a_stream(task_id: str, title: str | None, day: int) -> Any:
+def a_stream(task_id: str, title: str, day: int) -> Any:
     """A stand-in for one stream whose last event falls on a September day.
 
     Its last event is the `day`-th of the journal.

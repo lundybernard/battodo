@@ -19,6 +19,7 @@ from batconf import Configuration
 
 from .journal import COMPLETED_EVENT, SCRATCHED_EVENT, Journal
 from .lists import TodoSource
+from .selector import Selector
 
 # The text form of a history indents each level by two spaces.
 INDENT = '  '
@@ -158,17 +159,7 @@ class StreamSelection:
     @property
     def candidates(self) -> list['TaskStream']:
         """Every stream the selector names, in journal order."""
-        named = [
-            stream
-            for stream in self._streams
-                if stream.task_id == self._selector
-        ]  # fmt: skip
-        part = self._selector.lower()
-        return named or [
-            stream
-            for stream in self._streams
-                if stream.title is not None and part in stream.title.lower()
-        ]  # fmt: skip
+        return Selector(self._selector).matches(self._streams)
 
 
 class TaskStream:
