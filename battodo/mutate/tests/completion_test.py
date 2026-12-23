@@ -40,7 +40,7 @@ class CompletionTests(TestCase):
         changeset.from_mutation.return_value.write.assert_called_once_with()
 
     @patch.object(Completion, 'path', new_callable=PropertyMock)
-    @patch.object(Completion, 'text', new_callable=PropertyMock)
+    @patch.object(Completion, '_text', new_callable=PropertyMock)
     def test_lists(t, text: PropertyMock, path: PropertyMock) -> None:
         text.return_value = sentinel.text
         path.return_value = LIST_PATH
@@ -67,8 +67,8 @@ class CompletionTests(TestCase):
         t.assertIs(ret, t.task.path)
 
     @patch.object(Completion, '_refuse_repeating_subtask', autospec=True)
-    @patch.object(Completion, 'document', new_callable=PropertyMock)
-    def test_text(
+    @patch.object(Completion, '_document', new_callable=PropertyMock)
+    def test__text(
         t,
         document: PropertyMock,
         refuse_repeating_subtask: MagicMock,
@@ -76,7 +76,7 @@ class CompletionTests(TestCase):
         document.return_value = MagicMock(spec=['text'])
 
         with t.subTest('the text of the document, once nothing refuses it'):
-            ret = t.co.text
+            ret = t.co._text
 
             refuse_repeating_subtask.assert_called_once_with(t.co)
             t.assertIs(ret, document.return_value.text)
@@ -86,7 +86,7 @@ class CompletionTests(TestCase):
             refuse_repeating_subtask.side_effect = ValueError('refused')
 
             with t.assertRaises(ValueError):
-                _ = t.co.text
+                _ = t.co._text
 
             document.assert_not_called()
 
@@ -168,14 +168,14 @@ class CompletionTests(TestCase):
         t.assertIs(ret, t.child)
 
     @patch(f'{SRC}.TodoDocument', autospec=True)
-    def test_document(t, todo_document: MagicMock) -> None:
+    def test__document(t, todo_document: MagicMock) -> None:
         t.co._lines = MagicMock(spec=['stamps', 'checked_off', 'dropped'])
         t.co._lines.stamps = {3: {'ID': 'zz01ab'}, 1: {'ID': '9o71lx'}}
         t.co._lines.checked_off = [3, 1]
         t.co._lines.dropped = {5}
         doc = todo_document.return_value
 
-        ret = t.co.document
+        ret = t.co._document
 
         # Stamped, then checked off, then the dropped lines go.
         todo_document.assert_called_once_with(t.task.doc.text)

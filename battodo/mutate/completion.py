@@ -38,7 +38,13 @@ class Completion:
         self._scratched = scratched
 
     def write(self) -> None:
-        """Write the list, its log records and its events."""
+        """Write the list, its log records and its events.
+
+        Raises
+        ------
+        SelectionError, ValueError, RepeatError
+            As `lists` raises them, before the first write.
+        """
         Changeset.from_mutation(self).write()
 
     @property
@@ -46,8 +52,18 @@ class Completion:
         """The text of the list, by its path.
 
         The text is read first, so its refusals come first.
+
+        Raises
+        ------
+        SelectionError
+            The selector does not name exactly one open task.
+        ValueError
+            An open subtask below a completed task repeats.
+        RepeatError
+            A completed recurring task carries a `[REPEAT:]` btodo cannot
+            read.
         """
-        text = self.text
+        text = self._text
         return {self.path: text}
 
     @property
@@ -57,25 +73,20 @@ class Completion:
 
     @property
     def path(self) -> Path:
-        """The list file that holds the task."""
-        return self._task.path
-
-    @property
-    def text(self) -> str:
-        """The list once the completion is written.
+        """The list file that holds the task.
 
         Raises
         ------
         SelectionError
             The selector does not name exactly one open task.
-        ValueError
-            An open subtask below the task repeats.
-        RepeatError
-            A completed recurring task carries a `[REPEAT:]` btodo cannot
-            read.
         """
+        return self._task.path
+
+    @property
+    def _text(self) -> str:
+        """The list once the completion is written."""
         self._refuse_repeating_subtask()
-        return self.document.text
+        return self._document.text
 
     def _refuse_repeating_subtask(self) -> None:
         """Refuse a completion that a repeating subtask holds open.
@@ -91,7 +102,7 @@ class Completion:
         )
 
     @property
-    def document(self) -> TodoDocument:
+    def _document(self) -> TodoDocument:
         """The task's list: lines stamped, checked off, or dropped."""
         doc = TodoDocument(self._task.doc.text)
         for index, fields in self._lines.stamps.items():
@@ -142,7 +153,13 @@ class Completion:
 
     @property
     def entries(self) -> list[str]:
-        """The completed-log records, deepest first."""
+        """The completed-log records, deepest first.
+
+        Raises
+        ------
+        SelectionError, RepeatError
+            As `lists` raises them.
+        """
         return [LogEntry(event).text for event in self._closes]
 
     @property
@@ -150,6 +167,11 @@ class Completion:
         """One `TaskCompleted` per completion, deepest first.
 
         A scratch records one `TaskScratched` instead.
+
+        Raises
+        ------
+        SelectionError, RepeatError
+            As `lists` raises them.
         """
         return [*self._assignments, *self._closes]
 
