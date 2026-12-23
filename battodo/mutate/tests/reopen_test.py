@@ -99,16 +99,16 @@ class ReopenTests(TestCase):
         edit.return_value = Mock(
             spec=['fields', 'apply'], fields=sentinel.fields
         )
-        t.ro._task_ids = {
-            1: Mock(spec=['new'], new=False),
-            3: Mock(spec=['new', 'value'], new=True, value='zz01ab'),
-        }
+        parent_id, child_id = Mock(spec=['stamp']), Mock(spec=['stamp'])
+        t.ro._task_ids = {1: parent_id, 3: child_id}
         restoration.return_value = Mock(spec=['text'])
         text = PropertyMock(return_value='the restored list')
         type(restoration.return_value).text = text
         doc = todo_document.return_value
-        steps = Mock(spec=['doc', 'edit'])
+        steps = Mock(spec=['doc', 'parent_id', 'child_id', 'edit'])
         steps.attach_mock(doc, 'doc')
+        steps.attach_mock(parent_id, 'parent_id')
+        steps.attach_mock(child_id, 'child_id')
         steps.attach_mock(edit.return_value, 'edit')
 
         with t.subTest('each closed task opens, then the named one changes'):
@@ -120,8 +120,9 @@ class ReopenTests(TestCase):
                 steps.mock_calls,
                 [
                     call.doc.mark_open(1),
+                    call.parent_id.stamp(doc),
                     call.doc.mark_open(3),
-                    call.doc.set_field(3, 'ID', 'zz01ab'),
+                    call.child_id.stamp(doc),
                     call.edit.apply(doc, sentinel.fields),
                 ],
             )

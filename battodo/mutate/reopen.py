@@ -134,8 +134,7 @@ class Reopen:
         doc = TodoDocument(self._restoration.text)
         for index, task_id in self._task_ids.items():
             doc.mark_open(index)
-            if task_id.new:
-                doc.set_field(index, 'ID', task_id.value)
+            task_id.stamp(doc)
         self._edit.apply(doc, fields)
         return doc
 

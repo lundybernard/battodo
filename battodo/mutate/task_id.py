@@ -4,7 +4,7 @@ from functools import cached_property
 from typing import Any
 
 from ..journal import UPDATED_EVENT, new_task_id
-from ..parser import TaskNode
+from ..parser import TaskNode, TodoDocument
 from .changeset import Event
 from .task_event import TaskEvent
 
@@ -30,6 +30,17 @@ class TaskId:
     def new(self) -> bool:
         """Whether the task takes a new id: its line carries none."""
         return not self._node.task_id
+
+    def stamp(self, doc: TodoDocument) -> None:
+        """Set a new id on the task line. An id the line carries stays.
+
+        Parameters
+        ----------
+        doc : TodoDocument
+            A list that holds the task on the line where the node reads it.
+        """
+        if self.new:
+            doc.set_field(self._node.raw_index, 'ID', self.value)
 
     def assignment(self, list_name: str) -> Event:
         """The `TaskUpdated` that records a new id, on its own stream.

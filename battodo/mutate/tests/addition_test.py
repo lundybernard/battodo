@@ -272,35 +272,24 @@ class SubtaskAdditionTests(TestCase):
         index.return_value = 4
         doc = todo_document.return_value
         path.return_value = LIST_PATH
-        t.sa._parent_id = Mock(spec=['new'], new=False)
+        t.sa._parent_id = Mock(spec=['stamp'])
+        steps = Mock(spec=['doc', 'parent_id'])
+        steps.attach_mock(doc, 'doc')
+        steps.attach_mock(t.sa._parent_id, 'parent_id')
 
-        with t.subTest('the lines of the block go in from its index'):
+        with t.subTest('the stamp of the parent, then the block at its index'):
             ret = t.sa._document
 
             todo_document.assert_called_once_with(t.task.doc.text)
             t.assertEqual(
-                doc.method_calls,
+                steps.mock_calls,
                 [
-                    call.insert(4, 'the subtask line'),
-                    call.insert(5, 'a description line'),
+                    call.parent_id.stamp(doc),
+                    call.doc.insert(4, 'the subtask line'),
+                    call.doc.insert(5, 'a description line'),
                 ],
             )
             t.assertIs(ret, doc)
-
-        with t.subTest('a parent with no id is stamped first'):
-            doc.reset_mock()
-            t.sa._parent_id = Mock(
-                spec=['new', 'value'],
-                new=True,
-                value='pp02cd',
-            )
-
-            _ = t.sa._document
-
-            t.assertEqual(
-                doc.method_calls[0],
-                call.set_field(1, 'ID', 'pp02cd'),
-            )
 
         with t.subTest('a parent in another list is refused'):
             path.return_value = ANOTHER_PATH
