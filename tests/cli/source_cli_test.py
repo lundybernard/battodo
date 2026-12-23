@@ -131,3 +131,127 @@ class ListOrderTests(TestCase):
         t.assertEqual(code, 0)
         names = [category['name'] for category in loads(out)['categories']]
         t.assertEqual(names, ['a', 'a-b', 'b'])
+
+
+class SourcePathTests(TestCase):
+    """Round-trip tests for the path of the source in an answer."""
+
+    maxDiff = None
+
+    def setUp(t) -> None:
+        # A resolved path, so that each link below is the only one.
+        t.home = source_dir(t).resolve()
+        t.source = t.home / 'todo'
+        t.source.mkdir()
+        write(t.source, 'a-list', '- [ ] A task')
+        t.empty = t.home / 'empty'
+        t.empty.mkdir()
+
+    def run_on(t, source: str, *args: str) -> tuple[str, str, object]:
+        """Run `args` on `source`, with the temporary home directory."""
+        return run_cli(list(args), {'HOME': str(t.home), SOURCE_VAR: source})
+
+    def assert_named(t, source: str, named: Path) -> None:
+        """Run each command but `view` on `source`: a path shows `named`."""
+        refusals = {
+            ('add', 'no-list', 'A new task'): (
+                f"no list named 'no-list' in {named}; available: a-list"
+            ),
+            # The completion below writes the first log.
+            ('completed',): f'completed log not found: {named}/completed.md',
+        }
+        writes = (
+            ('add', 'a-list', 'A new item'),
+            ('update', 'a task', '--priority', '1'),
+            ('note', 'a task', 'A note'),
+        )
+        # These name no path. `history` reads the events of the writes
+        # above, and `completed` reads the log that `done` writes.
+        others = (
+            ('show', 'a task'),
+            ('history', 'a task'),
+            ('done', 'a task'),
+            ('completed',),
+        )
+
+        for args, text in refusals.items():
+            with t.subTest(f'{args[0]} refuses'):
+                out, err, code = t.run_on(source, *args)
+
+                t.assertEqual(err, f'{text}\n')
+                t.assertEqual(code, 1)
+                t.assertEqual(out, '')
+
+        for args in writes:
+            with t.subTest(f'{args[0]} names the list file'):
+                out, err, code = t.run_on(source, *args)
+
+                t.assertEqual(out.splitlines()[-1], f'{named}/a-list.md')
+                t.assertEqual(code, 0)
+                t.assertEqual(err, '')
+
+        for args in others:
+            with t.subTest(f'{args[0]} reads the source'):
+                out, err, code = t.run_on(source, *args)
+
+                t.assertIn('A task', out)
+                t.assertEqual(code, 0)
+                t.assertEqual(err, '')
+
+        with t.subTest('backfill reads the source'):
+            write(t.source, 'a-list', '- [ ] An undated task')
+
+            out, err, code = t.run_on(source, 'backfill')
+
+            t.assertEqual(out, 'a-list.md: stamped 1\n')
+            t.assertEqual(code, 0)
+            t.assertEqual(err, '')
+
+    def assert_view_refuses(t, source: str, text: str) -> None:
+        """Run `view` on `source`: it refuses with `text`."""
+        out, err, code = t.run_on(source, 'view')
+
+        t.assertEqual(err, f'{text}\n')
+        t.assertEqual(code, 1)
+        t.assertEqual(out, '')
+
+    def test_home(t) -> None:
+        """Each command reads `~` as home, and a named path shows home."""
+        t.assert_named('~/todo', t.source)
+
+        with t.subTest('view names a directory with no lists'):
+            t.assert_view_refuses(
+                '~/empty',
+                'no todo lists (no file with a "## Open" heading) '
+                f'in: {t.empty}',
+            )
+
+        with t.subTest('view names a missing directory'):
+            t.assert_view_refuses(
+                '~/missing',
+                f'todo source directory not found: {t.home}/missing',
+            )
+
+    def test_symbolic_link(t) -> None:
+        """`view` names the target of a link, and other answers the link."""
+        link = t.home / 'link'
+        link.symlink_to(t.source)
+        empty_link = t.home / 'empty-link'
+        empty_link.symlink_to(t.empty)
+        dangling = t.home / 'dangling-link'
+        dangling.symlink_to(t.home / 'missing')
+
+        t.assert_named(str(link), link)
+
+        with t.subTest('view names a directory with no lists'):
+            t.assert_view_refuses(
+                str(empty_link),
+                'no todo lists (no file with a "## Open" heading) '
+                f'in: {t.empty}',
+            )
+
+        with t.subTest('view names a missing directory'):
+            t.assert_view_refuses(
+                str(dangling),
+                f'todo source directory not found: {t.home}/missing',
+            )
