@@ -1090,14 +1090,15 @@ class UpdateTests(TestCase):
 
             t.assertEqual(event.stream, f'task/{child.task_id}')
 
-    def test_payload(t) -> None:
         with t.subTest('a subtask records where it sits'):
             t.up = Update(
                 Task(t.source, 'A subtask of it', TODAY),
                 {'DUE': '2026-09-01'},
             )
-            ret = t.up.payload
-            t.assertEqual(ret['ancestry'], 'A task > A subtask of it')
+            (event,) = t.up.events
+            t.assertEqual(
+                event.payload['ancestry'], 'A task > A subtask of it'
+            )
 
         with t.subTest('the attributes, where any are given'):
             t.up = Update(
@@ -1105,13 +1106,13 @@ class UpdateTests(TestCase):
                 {'P': '5'},
                 attrs={'cost': '45.00'},
             )
-            ret = t.up.payload
-            t.assertEqual(ret['attrs'], {'cost': '45.00'})
+            (event,) = t.up.events
+            t.assertEqual(event.payload['attrs'], {'cost': '45.00'})
 
         with t.subTest('a move: the task as it was, in the list it left'):
             t.up.list_name = 'another-list'
-            ret = t.up.payload
-            t.assertEqual(ret['snapshot']['list'], 'a-list')
+            (event,) = t.up.events
+            t.assertEqual(event.payload['snapshot']['list'], 'a-list')
 
     def test_delta(t) -> None:
         unidentified = Update(
