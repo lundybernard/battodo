@@ -1101,13 +1101,39 @@ class UpdateTests(TestCase):
 
         # The list holds the text the update derives, the journal its
         # event.
-        t.assertEqual(written, t.up.text)
+        t.assertEqual(written, A_LIST.replace(A_TASK, RENAMED_TASK))
         t.assertEqual(journaled(t.source), as_journaled(t.up.events))
 
-    def test_text(t) -> None:
+    def test_lists(t) -> None:
         with t.subTest('the fields and title written, every other line kept'):
-            ret = t.up.text
-            t.assertEqual(ret, A_LIST.replace(A_TASK, RENAMED_TASK))
+            ret = t.up.lists
+            text = A_LIST.replace(A_TASK, RENAMED_TASK)
+            t.assertEqual(ret, {t.source / 'a-list.md': text})
+
+        with t.subTest('a move takes the whole block to the other list'):
+            moved = Update(
+                a_task(t.source, '9o71lx', TODAY),
+                {'P': '5'},
+                list_name='another-list',
+            )
+
+            ret = moved.lists
+
+            block = [
+                A_TASK.replace('[P:4]', '[P:5]'),
+                '      A note that stays put.',
+                A_CHILD,
+                '  - [ ] A fieldless subtask',
+            ]
+            t.assertEqual(
+                ret,
+                {
+                    t.source / 'a-list.md': without(A_LIST, 4, 5, 6, 7),
+                    t.source / 'another-list.md': '\n'.join(
+                        ['# Another list', '', '## Open', *block, '']
+                    ),
+                },
+            )
 
         with t.subTest('a task with no id is given one'):
             unidentified = Update(
@@ -1115,12 +1141,12 @@ class UpdateTests(TestCase):
                 {'P': '5'},
             )
 
-            ret = unidentified.text
+            (written,) = unidentified.lists.values()
 
             (event,) = unidentified.events
             _, task_id = event.payload['delta']['ID']
             line = f'- [ ] A task with no id [P:5] [ID:{task_id}]'
-            t.assertEqual(ret, A_LIST.replace(NO_ID_TASK, line))
+            t.assertEqual(written, A_LIST.replace(NO_ID_TASK, line))
 
         with t.subTest('a task with no id takes one after its new field'):
             t.id_choice.reset_mock()
@@ -1130,43 +1156,43 @@ class UpdateTests(TestCase):
                 {'DUE': '2026-09-01'},
             )
 
-            ret = unidentified.text
+            (written,) = unidentified.lists.values()
 
             line = f'{NO_ID_TASK} [DUE:2026-09-01] [ID:nw01ab]'
-            t.assertEqual(ret, A_LIST.replace(NO_ID_TASK, line))
+            t.assertEqual(written, A_LIST.replace(NO_ID_TASK, line))
 
         with t.subTest('a description replaces the description lines'):
             described = described_update(t.source, '9o71lx', DESCRIPTION)
 
-            ret = described.text
+            (written,) = described.lists.values()
 
             replaced = with_lines(without(A_LIST, 5), 5, DESCRIPTION_LINES)
-            t.assertEqual(ret, replaced)
+            t.assertEqual(written, replaced)
 
         with t.subTest('an empty description clears them'):
             cleared = described_update(t.source, '9o71lx', '')
-            ret = cleared.text
-            t.assertEqual(ret, without(A_LIST, 5))
+            (written,) = cleared.lists.values()
+            t.assertEqual(written, without(A_LIST, 5))
 
         with t.subTest('a task with none takes them before its children'):
             described = described_update(t.source, 'rr01ab', DESCRIPTION)
-            ret = described.text
-            t.assertEqual(ret, with_lines(A_LIST, 10, DESCRIPTION_LINES))
+            (written,) = described.lists.values()
+            t.assertEqual(written, with_lines(A_LIST, 10, DESCRIPTION_LINES))
 
         with t.subTest('a repeat of None clears it, the due date kept'):
             cleared = Update(
                 a_task(t.source, 'rr01ab', TODAY), {'REPEAT': 'None'}
             )
-            ret = cleared.text
-            t.assertEqual(ret, A_LIST.replace(' [REPEAT:7d]', ''))
+            (written,) = cleared.lists.values()
+            t.assertEqual(written, A_LIST.replace(' [REPEAT:7d]', ''))
 
         with t.subTest('a repeat on a subtask, the due date kept'):
             changed = Update(
                 a_task(a_stepped_source(t), 'ps01ab', TODAY), {'REPEAT': '1w'}
             )
-            ret = changed.text
+            (written,) = changed.lists.values()
             t.assertEqual(
-                ret,
+                written,
                 STEPPED_LIST.replace(
                     '[LOE:1] [ID:ps01ab]', '[LOE:1] [ID:ps01ab] [REPEAT:1w]'
                 ),
@@ -1177,8 +1203,8 @@ class UpdateTests(TestCase):
                 a_task(a_stepped_source(t), 'rs01ab', TODAY),
                 {'REPEAT': 'None'},
             )
-            ret = cleared.text
-            t.assertEqual(ret, STEPPED_LIST.replace(' [REPEAT:7d]', ''))
+            (written,) = cleared.lists.values()
+            t.assertEqual(written, STEPPED_LIST.replace(' [REPEAT:7d]', ''))
 
         with t.subTest('a value the task holds is not written again'):
             kept = Update(
@@ -1187,10 +1213,10 @@ class UpdateTests(TestCase):
                 description='A description line, indented by hand.',
             )
 
-            ret = kept.text
+            (written,) = kept.lists.values()
 
             t.assertEqual(
-                ret,
+                written,
                 FIELDED_LIST.replace('[TAGS:a-tag]', '[TAGS:another-tag]'),
             )
 
@@ -1350,36 +1376,6 @@ class UpdateTests(TestCase):
                 ret = titled.entry
 
                 t.assertEqual(ret, line)
-
-    def test_lists(t) -> None:
-        with t.subTest('an update in place writes the list of the task'):
-            ret = t.up.lists
-            t.assertEqual(ret, {t.source / 'a-list.md': t.up.text})
-
-        with t.subTest('a move takes the whole block to the other list'):
-            moved = Update(
-                a_task(t.source, '9o71lx', TODAY),
-                {'P': '5'},
-                list_name='another-list',
-            )
-
-            ret = moved.lists
-
-            block = [
-                A_TASK.replace('[P:4]', '[P:5]'),
-                '      A note that stays put.',
-                A_CHILD,
-                '  - [ ] A fieldless subtask',
-            ]
-            t.assertEqual(
-                ret,
-                {
-                    t.source / 'a-list.md': without(A_LIST, 4, 5, 6, 7),
-                    t.source / 'another-list.md': '\n'.join(
-                        ['# Another list', '', '## Open', *block, '']
-                    ),
-                },
-            )
 
     def test_move(t) -> None:
         """A move gives the list the task leaves, then the list it joins.
