@@ -544,11 +544,11 @@ class OpenedTask:
         delta: dict[str, list[Any]] | None = None,
         attrs: dict[str, str] | None = None,
     ) -> None:
-        self.ancestry = ancestry
+        self._ancestry = ancestry
         self._task_id = task_id
-        self.list_name = list_name
-        self.delta = delta
-        self.attrs = attrs
+        self._list_name = list_name
+        self._raw_delta = delta
+        self._attrs = attrs
 
     @property
     def event(self) -> Event:
@@ -556,17 +556,17 @@ class OpenedTask:
         return TaskEvent(
             UPDATED_EVENT,
             self._task_id.value,
-            self.ancestry.node,
-            self.list_name,
+            self._ancestry.node,
+            self._list_name,
             delta=self._opening,
-            path=self.ancestry.nested_path,
-            attrs=self.attrs,
+            path=self._ancestry.nested_path,
+            attrs=self._attrs,
         ).event
 
     @property
     def _opening(self) -> dict[str, list[Any]]:
         """The changes given, the id a task with none takes, the opening."""
-        delta = dict(self.delta or {})
+        delta = dict(self._raw_delta or {})
         if self._task_id.new:
             delta['ID'] = [None, self._task_id.value]
         delta['done'] = [True, False]

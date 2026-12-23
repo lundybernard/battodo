@@ -915,8 +915,8 @@ class OpenedTaskTests(TestCase):
     @patch.object(OpenedTask, '_opening', new_callable=PropertyMock)
     def test_event(t, opening: PropertyMock, task_event: MagicMock) -> None:
         opening.return_value = sentinel.opening
-        t.ot.ancestry = ancestry_of(parent_node(), t.node, path='a path')
-        t.ot.attrs = {'cost': '45.00'}
+        t.ot._ancestry = ancestry_of(parent_node(), t.node, path='a path')
+        t.ot._attrs = {'cost': '45.00'}
 
         ret = t.ot.event
 
@@ -937,7 +937,7 @@ class OpenedTaskTests(TestCase):
             t.assertEqual(ret, {'done': [True, False]})
 
         with t.subTest('the changes to the named task go first'):
-            t.ot.delta = {'P': ['4', '5']}
+            t.ot._raw_delta = {'P': ['4', '5']}
 
             ret = t.ot._opening
 
@@ -960,7 +960,7 @@ class OpenedTaskTests(TestCase):
                 ],
             )
             # The changes that the reopen gives stay as they were.
-            t.assertEqual(t.ot.delta, {'P': ['4', '5']})
+            t.assertEqual(t.ot._raw_delta, {'P': ['4', '5']})
 
 
 def fieldless_node() -> TaskNode:
