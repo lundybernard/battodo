@@ -2270,7 +2270,9 @@ class AnnotationTests(TestCase):
 
             ret = unidentified.text
 
-            line = f'{NO_ID_TASK} [ID:{unidentified.task_id}]'
+            stamp, _ = unidentified.events
+            _, task_id = stamp.payload['delta']['ID']
+            line = f'{NO_ID_TASK} [ID:{task_id}]'
             t.assertEqual(ret, A_LIST.replace(NO_ID_TASK, line))
 
         with t.subTest('a subtask with no field is given one too'):
@@ -2278,10 +2280,12 @@ class AnnotationTests(TestCase):
 
             ret = fieldless.text
 
+            stamp, _ = fieldless.events
+            _, task_id = stamp.payload['delta']['ID']
             line = '  - [ ] A fieldless subtask'
             t.assertEqual(
                 ret,
-                A_LIST.replace(line, f'{line} [ID:{fieldless.task_id}]'),
+                A_LIST.replace(line, f'{line} [ID:{task_id}]'),
             )
 
         refused = {
@@ -2338,7 +2342,7 @@ class AnnotationTests(TestCase):
 
             stamp, annotated = unidentified.events
 
-            task_id = unidentified.task_id
+            task_id = id_on(unidentified.entry)
             t.assertEqual(
                 stamp,
                 (

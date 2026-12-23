@@ -64,7 +64,6 @@ SOURCE = '<source>'
 # The modules that draw new ids.
 MUTATE = (
     'battodo.mutate.addition',
-    'battodo.mutate.annotation',
     'battodo.mutate.backfill',
     'battodo.mutate.completion',
     'battodo.mutate.reopen',
