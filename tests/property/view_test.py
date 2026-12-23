@@ -25,6 +25,7 @@ from unittest.mock import patch
 from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
+from battodo.lists import TodoSource
 from battodo.parser import TaskNode, TodoDocument, parse_date
 from battodo.rank import DEFAULT_DUE_CURVE, multiplier, parse_curve, rank
 from battodo.view import RANK_PLACES, TOP_N, Selection, SelectionJsonView, View
@@ -123,7 +124,7 @@ def fuzz(test: Callable[..., None]) -> Callable[..., None]:
 def published(lines: list[str]) -> dict[str, Any]:
     """The document a view of the list file `lines` publishes."""
     with source(lines) as directory:
-        selection = Selection(directory, NOW, show_all=False)
+        selection = Selection(TodoSource(directory), NOW, show_all=False)
         return loads(SelectionJsonView(selection).json)
 
 
@@ -436,7 +437,7 @@ class ViewTests(TestCase):
     @patch.dict(environ, {'COLUMNS': str(WIDTH)})
     def test_text(t, lines: list[str]) -> None:
         with source(lines) as directory:
-            selection = Selection(directory, NOW, show_all=False)
+            selection = Selection(TodoSource(directory), NOW, show_all=False)
             publication = loads(SelectionJsonView(selection).json)
 
             ret = View(selection).text
@@ -468,7 +469,7 @@ class ViewTests(TestCase):
     def test_table_cells(t, lines: list[str]) -> None:
         written = WrittenList(lines)
         with source(lines) as directory:
-            selection = Selection(directory, NOW, show_all=False)
+            selection = Selection(TodoSource(directory), NOW, show_all=False)
 
             ret = View(selection).text
 

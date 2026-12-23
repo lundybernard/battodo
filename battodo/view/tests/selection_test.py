@@ -43,22 +43,10 @@ HOURS = [
 class SelectionTests(TestCase):
     """Unit tests for battodo.view.selection.Selection."""
 
-    discover_lists: MagicMock
-
     def setUp(t) -> None:
-        patches = ['discover_lists']
-        for target in patches:
-            patcher = patch(f'{SRC}.{target}', autospec=True)
-            setattr(t, target, patcher.start())
-            t.addCleanup(patcher.stop)
-
-        t.resolved = Mock(spec=Path)
-        t.resolved.is_dir.return_value = True
-        t.directory = Mock(spec=Path)
-        t.directory.expanduser.return_value.resolve.return_value = t.resolved
-
+        t.source = Mock(spec=['path'])
         t.s = Selection(
-            t.directory,
+            t.source,
             at('2026-08-05T10:30'),
             show_all=False,
             # Default: top_n=TOP_N,
@@ -92,20 +80,39 @@ class SelectionTests(TestCase):
             ret = t.s._limit
             t.assertIsNone(ret)
 
-    def test_source(t) -> None:
-        with t.subTest('the path is expanded and resolved'):
-            ret = t.s.source
-            t.assertEqual(ret, t.resolved)
-            t.directory.expanduser.assert_called_once_with()
+    def test__refusal(t) -> None:
+        resolved = Mock(spec=['path'], path=MagicMock(spec=Path))
+        resolved.path.__str__.return_value = '/a-source'
+        t.s._resolved = resolved
 
-        with t.subTest('a directory that is not there is an error'):
-            t.s.__dict__.pop('source')
-            t.resolved.is_dir.return_value = False
+        with t.subTest('a directory that is not there'):
+            resolved.path.is_dir.return_value = False
+            ret = t.s._refusal
+            t.assertEqual(ret, 'todo source directory not found: /a-source')
 
-            with t.assertRaises(SourceError) as caught:
-                _ = t.s.source
+        with t.subTest('a directory that holds no todo list'):
+            resolved.reset_mock()
+            resolved.path.is_dir.return_value = True
 
-            t.assertIn(str(t.resolved), str(caught.exception))
+            ret = t.s._refusal
+
+            t.assertEqual(
+                ret,
+                'no todo lists (no file with a "## Open" heading) '
+                'in: /a-source',
+            )
+
+    @patch(f'{SRC}.TodoSource', autospec=True)
+    def test__resolved(t, todo_source: MagicMock) -> None:
+        t.source.path = Mock(spec=Path)
+
+        # Two reads: one source answers every reader.
+        ret = t.s._resolved
+        t.assertIs(ret, todo_source.return_value)
+
+        again = t.s._resolved
+        t.assertIs(again, ret)
+        todo_source.assert_called_once_with(t.source.path.resolve.return_value)
 
     @patch.object(Selection, '_scheduled', new_callable=PropertyMock)
     def test_active(t, scheduled: PropertyMock) -> None:
@@ -168,21 +175,22 @@ class SelectionTests(TestCase):
         parse_curve.assert_called_once_with('-30:0.5, -7:1.0, 0:2.0, 14:4.0')
 
     @patch(f'{SRC}.TodoList', autospec=True)
-    def test_lists(t, todo_list: MagicMock) -> None:
-        with t.subTest('a source holding no lists at all is an error'):
-            t.discover_lists.return_value = []
+    @patch.object(Selection, '_refusal', new_callable=PropertyMock)
+    def test__lists(t, refusal: PropertyMock, todo_list: MagicMock) -> None:
+        refusal.return_value = 'the reason'
+        t.s._resolved = Mock(spec=['lists'], lists=[])
 
+        with t.subTest('a source that yields no list is an error'):
             with t.assertRaises(SourceError) as caught:
-                _ = t.s.lists
+                _ = t.s._lists
 
-            t.assertIn(str(t.resolved), str(caught.exception))
-            t.assertIn('## Open', str(caught.exception))
+            t.assertEqual(str(caught.exception), 'the reason')
 
-        with t.subTest('every discovered list is read, in display order'):
-            # The error above left nothing cached to clear.
-            t.s.__dict__.pop('lists', None)
+        with t.subTest('every list of the source, in display order'):
             paths = [Path('later.md'), Path('earlier.md')]
-            t.discover_lists.return_value = paths
+            t.s._resolved.lists = [
+                Mock(spec=['path'], path=path) for path in paths
+            ]
             later, earlier = t.todo('study'), t.todo('work')
             later.order, earlier.order = (2, 'study'), (0, 'work')
             todo_list.side_effect = [later, earlier]
@@ -190,10 +198,9 @@ class SelectionTests(TestCase):
             # Each list ranks its tasks on the selection's day and curve.
             calls = [call(path, TODAY, sentinel.curve) for path in paths]
 
-            ret = t.s.lists
+            ret = t.s._lists
 
             t.assertEqual(ret, [earlier, later])
-            t.discover_lists.assert_called_with(t.resolved)
             t.assertEqual(todo_list.call_args_list, calls)
 
     def test__shows(t) -> None:
@@ -259,7 +266,7 @@ class SelectionTests(TestCase):
             t.todo('chores'),
             t.todo('study', rows=()),
         )
-        t.s.lists = [shown, shut, empty]
+        t.s._lists = [shown, shut, empty]
 
         categories = t.s.categories
 
@@ -282,17 +289,21 @@ class SelectionFromConfigTests(TestCase):
     The decode from configuration strings to what a selection takes.
     """
 
+    full_view: MagicMock
+    TodoSource: MagicMock
+
     def setUp(t) -> None:
-        patcher = patch(f'{SRC}.full_view', autospec=True)
-        t.full_view = patcher.start()
-        t.addCleanup(patcher.stop)
+        for target in ('full_view', 'TodoSource'):
+            patcher = patch(f'{SRC}.{target}', autospec=True)
+            setattr(t, target, patcher.start())
+            t.addCleanup(patcher.stop)
         t.full_view.return_value = False
+        t.TodoSource.from_config.return_value = sentinel.source
 
         t.now = at('2026-08-05T10:30')
         t.conf = Mock(spec=['view'])
         t.conf.view = Mock(
             spec=[
-                'source_dir',
                 'top',
                 'all',
                 'rank_due_curve',
@@ -300,7 +311,6 @@ class SelectionFromConfigTests(TestCase):
                 'always_active',
             ]
         )
-        t.conf.view.source_dir = '~/a-source-dir'
         t.conf.view.top = '2'
         t.conf.view.all = 'false'
         t.conf.view.rank_due_curve = 'a-curve'
@@ -310,8 +320,9 @@ class SelectionFromConfigTests(TestCase):
     def test_from_config(t) -> None:
         selection = Selection.from_config(t.conf, t.now, show_all=True)
 
-        with t.subTest('the source directory is left unexpanded'):
-            t.assertEqual(selection._directory, Path('~/a-source-dir'))
+        with t.subTest('the source is the one the configuration names'):
+            t.TodoSource.from_config.assert_called_once_with(t.conf)
+            t.assertIs(selection._source, sentinel.source)
 
         with t.subTest('the clock is the one it was given'):
             t.assertEqual(selection.now, t.now)
@@ -343,10 +354,7 @@ class SelectionFromConfigTests(TestCase):
             t.assertFalse(abridged.show_all)
 
         with t.subTest('a schedule field the lookup cannot find is empty'):
-            t.conf.view = Mock(
-                spec=['source_dir', 'top', 'all', 'rank_due_curve']
-            )
-            t.conf.view.source_dir = '~/a-source-dir'
+            t.conf.view = Mock(spec=['top', 'all', 'rank_due_curve'])
             t.conf.view.top = '2'
             t.conf.view.all = 'false'
             t.conf.view.rank_due_curve = 'a-curve'

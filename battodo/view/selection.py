@@ -26,8 +26,8 @@ from batconf import Configuration
 
 from ..lists import (
     PARKED_MARKER,
+    TodoSource,
     category_order,
-    discover_lists,
     full_view,
     item_count,
 )
@@ -64,11 +64,11 @@ NAME_ERROR = 'view.windows names a category twice'
 
 
 class Selection:
-    """What one view shows, for one directory read at one moment."""
+    """What one view shows, for one source read at one moment."""
 
     def __init__(
         self,
-        directory: Path,
+        source: TodoSource,
         now: datetime,
         *,
         show_all: bool,
@@ -77,7 +77,7 @@ class Selection:
         windows: str = '',
         always_active: str = '',
     ) -> None:
-        self._directory = directory
+        self._source = source
         self.now = now
         self.show_all = show_all
         self._top_n = top_n
@@ -108,7 +108,7 @@ class Selection:
             or `view.all` is not true or false.
         """
         return cls(
-            Path(conf.view.source_dir),
+            TodoSource.from_config(conf),
             now,
             # The decode runs before the flag, so --all never hides a
             # bad view.all.
@@ -129,20 +129,6 @@ class Selection:
     def _limit(self) -> int | None:
         """How many items a category may show; None for all of them."""
         return None if self.show_all else self._top_n
-
-    @cached_property
-    def source(self) -> Path:
-        """The resolved source directory.
-
-        Raises
-        ------
-        SourceError
-            The directory is not there.
-        """
-        resolved = self._directory.expanduser().resolve()
-        if not resolved.is_dir():
-            raise SourceError(f'todo source directory not found: {resolved}')
-        return resolved
 
     @cached_property
     def active(self) -> set[str]:
@@ -188,22 +174,36 @@ class Selection:
         return self.now.hour
 
     @cached_property
-    def lists(self) -> list['TodoList']:
+    def _lists(self) -> list['TodoList']:
         """Every list in the source, in display order.
 
         Raises
         ------
         SourceError
-            The directory holds no todo lists.
+            The source directory is missing, or holds no todo lists.
         """
-        paths = discover_lists(self.source)
-        if not paths:
-            raise SourceError(
-                f'no todo lists (no file with a "{OPEN_HEADING}" heading) '
-                f'in: {self.source}'
-            )
-        found = [TodoList(path, self.today, self._curve) for path in paths]
+        if not self._resolved.lists:
+            raise SourceError(self._refusal)
+        found = [
+            TodoList(todo.path, self.today, self._curve)
+            for todo in self._resolved.lists
+        ]
         return sorted(found, key=lambda todo: todo.order)
+
+    @cached_property
+    def _resolved(self) -> TodoSource:
+        """The source at its resolved path, which a view reads and names."""
+        return TodoSource(self._source.path.resolve())
+
+    @property
+    def _refusal(self) -> str:
+        """Why the source yields no list: it is missing, or holds none."""
+        if not self._resolved.path.is_dir():
+            return f'todo source directory not found: {self._resolved.path}'
+        return (
+            f'no todo lists (no file with a "{OPEN_HEADING}" heading) '
+            f'in: {self._resolved.path}'
+        )
 
     @cached_property
     def _curve(self) -> Curve:
@@ -238,7 +238,7 @@ class Selection:
         """The categories a view renders, each with its rows."""
         return [
             Category(todo.category, todo.rows, self._limit)
-            for todo in self.lists
+            for todo in self._lists
                 if self._shows(todo) and todo.rows
         ]  # fmt: skip
 
