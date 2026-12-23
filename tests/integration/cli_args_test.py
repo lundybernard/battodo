@@ -20,7 +20,8 @@ from unittest.mock import MagicMock, patch
 from batconf import TomlSource
 from batconf.types import SourceInterfaceP
 
-from battodo.cli import argparser, get_config
+from battodo.cli.main import argparser
+from battodo.conf import get_config
 from battodo.journal import Journal
 from battodo.repeat import RepeatError
 from battodo.view import TOP_N
@@ -107,7 +108,7 @@ class CliArgsResolutionTests(TestCase):
 
 
 class CommandInputTests(TestCase):
-    """Contract tests for the command inputs of battodo.cli.Commands.
+    """Contract tests for the command inputs of battodo.cli.main.Commands.
 
     A command input passes beside the configuration, so no environment
     variable and no config file reaches it. Each run reads and writes a

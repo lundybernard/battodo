@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import Mock, call, patch, sentinel
 
-from ..cli import (
+from ..main import (
     BATCLI,
     DEFAULT_PERIOD,
     MESSAGES,
@@ -15,7 +15,7 @@ from ..cli import (
     argparser,
 )
 
-SRC = 'battodo.cli'
+SRC = 'battodo.cli.main'
 
 
 def clock(t: TestCase) -> Mock:
@@ -80,7 +80,7 @@ def displayed(parser):
 
 
 class MessageCatalogTests(TestCase):
-    """Unit tests for battodo.cli.MESSAGES.
+    """Unit tests for battodo.cli.main.MESSAGES.
 
     Every string the CLI displays is an entry in the catalog.
 
@@ -110,7 +110,7 @@ class MessageCatalogTests(TestCase):
 
 
 class ArgparserTests(TestCase):
-    """Unit tests for battodo.cli.argparser."""
+    """Unit tests for battodo.cli.main.argparser."""
 
     def setUp(t):
         t.parser = argparser()
@@ -413,7 +413,7 @@ class ArgparserTests(TestCase):
 
 
 class BATCLITests(TestCase):
-    """Unit tests for battodo.cli.BATCLI."""
+    """Unit tests for battodo.cli.main.BATCLI."""
 
     def setUp(t):
         # The entry point sets a level on the real logger. Patched, so
@@ -552,7 +552,7 @@ class BATCLITests(TestCase):
 
 
 class CommandsViewTests(TestCase):
-    """Unit tests for battodo.cli.Commands.view."""
+    """Unit tests for battodo.cli.main.Commands.view."""
 
     def setUp(t):
         t.datetime = clock(t)
@@ -586,7 +586,7 @@ class CommandsViewTests(TestCase):
 
 
 class CommandsBackfillTests(TestCase):
-    """Unit tests for battodo.cli.Commands.backfill."""
+    """Unit tests for battodo.cli.main.Commands.backfill."""
 
     def setUp(t):
         t.datetime = clock(t)
@@ -619,7 +619,7 @@ class CommandsBackfillTests(TestCase):
 
 
 class CommandsAddTests(TestCase):
-    """Unit tests for battodo.cli.Commands.add."""
+    """Unit tests for battodo.cli.main.Commands.add."""
 
     def setUp(t):
         t.datetime = clock(t)
@@ -675,7 +675,7 @@ class CommandsAddTests(TestCase):
 
 
 class CommandsShowTests(TestCase):
-    """Unit tests for battodo.cli.Commands.show."""
+    """Unit tests for battodo.cli.main.Commands.show."""
 
     def setUp(t):
         t.datetime = clock(t)
@@ -709,7 +709,7 @@ class CommandsShowTests(TestCase):
 
 
 class CommandsHistoryTests(TestCase):
-    """Unit tests for battodo.cli.Commands.history."""
+    """Unit tests for battodo.cli.main.Commands.history."""
 
     def setUp(t):
         t.datetime = clock(t)
@@ -743,7 +743,7 @@ class CommandsHistoryTests(TestCase):
 
 
 class CommandsCompletedTests(TestCase):
-    """Unit tests for battodo.cli.Commands.completed."""
+    """Unit tests for battodo.cli.main.Commands.completed."""
 
     def setUp(t):
         t.datetime = clock(t)
@@ -777,7 +777,7 @@ class CommandsCompletedTests(TestCase):
 
 
 class CommandsUpdateTests(TestCase):
-    """Unit tests for battodo.cli.Commands.update."""
+    """Unit tests for battodo.cli.main.Commands.update."""
 
     def setUp(t):
         t.datetime = clock(t)
@@ -833,7 +833,7 @@ class CommandsUpdateTests(TestCase):
 
 
 class CommandsDoneTests(TestCase):
-    """Unit tests for battodo.cli.Commands.done."""
+    """Unit tests for battodo.cli.main.Commands.done."""
 
     def setUp(t):
         t.datetime = clock(t)
@@ -877,7 +877,7 @@ class CommandsDoneTests(TestCase):
 
 
 class CommandsNoteTests(TestCase):
-    """Unit tests for battodo.cli.Commands.note."""
+    """Unit tests for battodo.cli.main.Commands.note."""
 
     def setUp(t):
         t.datetime = clock(t)
@@ -917,7 +917,7 @@ class CommandsNoteTests(TestCase):
 
 
 class CommandsSkillTests(TestCase):
-    """Unit tests for battodo.cli.Commands.skill."""
+    """Unit tests for battodo.cli.main.Commands.skill."""
 
     def setUp(t):
         patcher = patch(f'{SRC}.get_manual', autospec=True)
@@ -941,7 +941,7 @@ class CommandsSkillTests(TestCase):
 
 
 class CommandsSetLogLevelTests(TestCase):
-    """Unit tests for battodo.cli.Commands.set_log_level."""
+    """Unit tests for battodo.cli.main.Commands.set_log_level."""
 
     @patch(f'{SRC}.log', autospec=True)
     def test_set_log_level(t, log):
