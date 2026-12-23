@@ -140,6 +140,14 @@ EMPTY_ID_TASKS = (
     '  - [ ] A step with an empty id [ID:]',
     '  - [ ] A step that stays open [ID:so01ab]',
 )
+# An open and a closed subtask, each with an id that a hand edit wrote in
+# upper case.
+UPPERCASE_ID_TASKS = (
+    '- [ ] A chore [P:1] [ID:oc01ab]',
+    '  - [ ] A step [LOE:1] [ID:UC01AB]',
+    '  - [ ] A step that stays open [ID:so01ab]',
+    '  - [x] A closed step [ID:UC02AB]',
+)
 # The fields the recurring task rr01ab gains at its completion on TODAY.
 RR01AB_GAINED = {'DUE': '2026-08-15', 'ADDED': '2026-08-08'}
 
@@ -2365,6 +2373,60 @@ class WrittenIdTests(TestCase):
             t.assertEqual(event.stream, 'task/nw01ab')
             t.assertEqual(delta, in_order)
 
+    def test_uppercase_id(t) -> None:
+        """A write keeps an id in upper case, on the line and in the event."""
+        write_list(t.source, 'a-list', *UPPERCASE_ID_TASKS)
+
+        with t.subTest('an add below it names it in upper case'):
+            added = subtask(t.source, 'UC01AB')
+
+            (text,) = added.lists.values()
+            (event,) = added.events
+
+            t.assertIn('  - [ ] A step [LOE:1] [ID:UC01AB]', text.split('\n'))
+            t.assertEqual(event.payload['parent'], 'UC01AB')
+
+        task = a_task(t.source, 'UC01AB', TODAY)
+        updated = Update(task, {'DUE': '2026-09-01'})
+        cases: dict[str, tuple[Mutation, str]] = {
+            'a note keeps the upper case': (
+                annotation_of(t.source, 'UC01AB'),
+                '  - [ ] A step [LOE:1] [ID:UC01AB]',
+            ),
+            'an update keeps the upper case': (
+                updated,
+                '  - [ ] A step [LOE:1] [ID:UC01AB] [DUE:2026-09-01]',
+            ),
+            'a completion keeps the upper case': (
+                completion_of(t.source, 'UC01AB'),
+                '  - [x] A step [LOE:1] [ID:UC01AB]',
+            ),
+        }
+        for name, (mutation, line) in cases.items():
+            with t.subTest(name):
+                (text,) = mutation.lists.values()
+                (event,) = mutation.events
+
+                t.assertIn(line, text.split('\n'))
+                t.assertEqual(event.stream, 'task/UC01AB')
+
+        with t.subTest('a reopen keeps the upper case'):
+            journal_events(t.source, a_step_close('UC02AB'))
+            reopened = reopen_of(t.source, 'UC02AB')
+
+            (text,) = reopened.lists.values()
+            (event,) = reopened.events
+
+            t.assertEqual(
+                text,
+                '# a-list\n\n## Open\n\n'
+                '- [ ] A chore [P:1] [ID:oc01ab]\n'
+                '  - [ ] A step [LOE:1] [ID:UC01AB]\n'
+                '  - [ ] A step that stays open [ID:so01ab]\n'
+                '  - [ ] A closed step [ID:UC02AB]\n',
+            )
+            t.assertEqual(event.stream, 'task/UC02AB')
+
 
 class BackfillTests(TestCase):
     """Contract tests for battodo.mutate.Backfill."""
@@ -3168,6 +3230,22 @@ def journal_events(source: Path, *events: tuple[str, str, Any]) -> None:
             actor='agent',
             source_file='a-list.md',
         )
+
+
+def a_step_close(step_id: str) -> tuple[str, str, Any]:
+    """The close of 'A closed step', a subtask whose id is `step_id`."""
+    snapshot = {
+        'title': 'A closed step',
+        'done': False,
+        'fields': {'ID': step_id},
+        'list': 'a-list',
+    }
+    payload = {
+        'delta': {'done': [False, True]},
+        'snapshot': snapshot,
+        'ancestry': 'A chore > A closed step',
+    }
+    return 'TaskCompleted', f'task/{step_id}', payload
 
 
 def reopen_of(
