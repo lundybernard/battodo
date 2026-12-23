@@ -4083,10 +4083,14 @@ def reopen_of(
     source: Path,
     selector: str,
     fields: dict[str, str] | None = None,
-    **named: Any,
+    attrs: dict[str, str] | None = None,
+    with_subtasks: bool = False,
+    **named: str,
 ) -> Reopen:
     """A reopen of the closed task `selector` names in `source`."""
-    return Reopen(a_task(source, selector, TODAY), TZ, fields or {}, **named)
+    task = a_task(source, selector, TODAY)
+    supplied = supplied_edit(fields or {}, **named)
+    return Reopen(task, TZ, supplied, attrs, with_subtasks)
 
 
 def restoration_of(

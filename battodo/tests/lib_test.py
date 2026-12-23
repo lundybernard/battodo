@@ -484,14 +484,18 @@ class UpdateItemTests(TestCase):
         # No open task answers: the reopen of a closed one, in the zone
         # of the clock.
         t.Update.assert_not_called()
+        t.SuppliedEdit.assert_called_once_with(
+            {'P': '4', 'DUE': '2026-09-01', 'REPEAT': '14d'},
+            'A task title',
+            'A description',
+            t.today,
+            'another-list',
+        )
         reopen.assert_called_once_with(
             t.Task.return_value,
             t.now.tzinfo,
-            {'P': '4', 'DUE': '2026-09-01', 'REPEAT': '14d'},
-            title='A task title',
-            description='A description',
+            t.SuppliedEdit.return_value,
             attrs=t.SuppliedAttributes.return_value.checked,
-            list_name='another-list',
             with_subtasks=True,
         )
         reopen.return_value.write.assert_called_once_with()

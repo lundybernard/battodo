@@ -32,20 +32,14 @@ class Reopen:
         self,
         task: Task,
         zone: tzinfo | None,
-        fields: dict[str, str],
-        title: str | None = None,
-        description: str | None = None,
+        supplied: SuppliedEdit,
         attrs: dict[str, str] | None = None,
-        list_name: str | None = None,
         with_subtasks: bool = False,
     ) -> None:
         self._task = task
         self._zone = zone
-        self._raw_fields = fields
-        self._title = title
-        self._description = description
+        self._supplied = supplied
         self._attrs = attrs
-        self._list_name = list_name
         self._with_subtasks = with_subtasks
 
     def write(self) -> None:
@@ -91,7 +85,7 @@ class Reopen:
         """The list the task opens in.
 
         The list that holds the line of a subtask. Otherwise the list
-        `list_name` names, or else the list the record names.
+        named, or else the one in the record.
 
         Raises
         ------
@@ -101,8 +95,8 @@ class Reopen:
         SelectionError
             The selector names no closed task.
         ListError
-            The name is not a discovered list.
-            That name is `list_name`, or else the one in the record.
+            The list named, or else the one in the record, is not a
+            discovered list.
         """
         return self._restoration.path
 
@@ -113,7 +107,7 @@ class Reopen:
         Cached: it holds the closed task that it found, and a new one
         searches the journal again.
         """
-        return Restoration(self._task, self._zone, self._list_name)
+        return Restoration(self._task, self._zone, self._supplied.list_name)
 
     @property
     def _text(self) -> str:
@@ -142,20 +136,6 @@ class Reopen:
     def _edit(self) -> TaskEdit:
         """The changes to the task, which the restoration looks up."""
         return TaskEdit(self._supplied, self._restoration)
-
-    @property
-    def _supplied(self) -> SuppliedEdit:
-        """The named fields, title, description and list.
-
-        The fields are read against the day of the task.
-        """
-        return SuppliedEdit(
-            self._raw_fields,
-            self._title,
-            self._description,
-            self._task.today,
-            self._list_name,
-        )
 
     def _refuse_nested_changes(self) -> None:
         """Refuse a list, or a field the top-level task owns, on a subtask."""

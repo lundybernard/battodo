@@ -411,11 +411,8 @@ def update_item(
         update = Reopen(
             task,
             now.tzinfo,
-            fields,
-            title=title,
-            description=description,
+            edit,
             attrs=checked,
-            list_name=list_name,
             with_subtasks=with_subtasks,
         )
     update.write()

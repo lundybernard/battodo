@@ -5,7 +5,6 @@ from ...tests.samples import (
     LIST_PATH,
     OPEN_HEADING,
     SOURCE,
-    TODAY,
     a_source,
     ancestry_of,
     done_child_node,
@@ -25,9 +24,9 @@ class ReopenTests(TestCase):
     def setUp(t) -> None:
         # The task has no attribute yet, so a read in the constructor raises.
         t.task = Mock(spec=[])
-        t.ro = Reopen(t.task, sentinel.zone, {'P': '5'}, title='A new title')
+        t.supplied = Mock(spec=['list_name', 'refuse_nested'], list_name=None)
+        t.ro = Reopen(t.task, sentinel.zone, t.supplied)
         t.task.source = a_source()
-        t.task.today = TODAY
 
     @patch(f'{SRC}.Changeset', autospec=True)
     def test_write(t, changeset: MagicMock) -> None:
@@ -66,15 +65,14 @@ class ReopenTests(TestCase):
 
     @patch(f'{SRC}.Restoration', autospec=True)
     def test__restoration(t, restoration: MagicMock) -> None:
-        t.ro._list_name = 'a-named-list'
+        # An empty list name goes on as given.
+        t.supplied.list_name = ''
 
         # Two reads: a second restoration would search the journal again.
         ret = t.ro._restoration
         again = t.ro._restoration
 
-        restoration.assert_called_once_with(
-            t.task, sentinel.zone, 'a-named-list'
-        )
+        restoration.assert_called_once_with(t.task, sentinel.zone, '')
         t.assertIs(ret, restoration.return_value)
         t.assertIs(again, ret)
 
@@ -148,40 +146,18 @@ class ReopenTests(TestCase):
 
     @patch(f'{SRC}.TaskEdit', autospec=True)
     @patch.object(Reopen, '_restoration', sentinel.restoration)
-    @patch.object(Reopen, '_supplied', sentinel.supplied)
     def test__edit(t, task_edit: MagicMock) -> None:
         ret = t.ro._edit
 
         # The edit looks the task up when it reads a value, not before.
-        task_edit.assert_called_once_with(
-            sentinel.supplied, sentinel.restoration
-        )
+        task_edit.assert_called_once_with(t.supplied, sentinel.restoration)
         t.assertIs(ret, task_edit.return_value)
 
-    @patch(f'{SRC}.SuppliedEdit', autospec=True)
-    def test__supplied(t, supplied_edit: MagicMock) -> None:
-        t.ro._list_name = ''
-
-        ret = t.ro._supplied
-
-        # The named values, read against the day of the task. An empty list
-        # name is a name too.
-        supplied_edit.assert_called_once_with(
-            {'P': '5'}, 'A new title', None, TODAY, ''
-        )
-        t.assertIs(ret, supplied_edit.return_value)
-
-    @patch.object(Reopen, '_supplied', new_callable=PropertyMock)
     @patch.object(Reopen, '_restoration', new_callable=PropertyMock)
-    def test__refuse_nested_changes(
-        t,
-        restoration: PropertyMock,
-        supplied: PropertyMock,
-    ) -> None:
+    def test__refuse_nested_changes(t, restoration: PropertyMock) -> None:
         stream = Mock(spec=['nested', 'title'], title='A subtask')
         restoration.return_value = Mock(spec=['stream'], stream=stream)
-        supplied.return_value = MagicMock(spec=['refuse_nested'])
-        refuse_nested = supplied.return_value.refuse_nested
+        refuse_nested = t.supplied.refuse_nested
 
         with t.subTest('a top-level task takes any change'):
             stream.nested = False
