@@ -408,13 +408,18 @@ class TaskCompletion:
 
     @property
     def _delta(self) -> dict[str, list[Any]]:
-        """The done or the removal, and each field the task gains.
+        """The done or the removal, then each field the task gains."""
+        return {**self._change, **self._gained}
 
-        A gained field stands against the value it replaces.
-        """
-        node = self._ancestry.node
-        change = 'removed' if self._scratched else 'done'
-        delta: dict[str, list[Any]] = {change: [False, True]}
-        for name, value in self._recurrence_fields.items():
-            delta[name] = [node.fields.get(name), value]
-        return delta
+    @property
+    def _change(self) -> dict[str, list[Any]]:
+        """The done, or the removal of a scratch."""
+        return {'removed' if self._scratched else 'done': [False, True]}
+
+    @property
+    def _gained(self) -> dict[str, list[Any]]:
+        """Each field the task gains, against the value it replaces."""
+        return {
+            name: [self._ancestry.node.fields.get(name), value]
+            for name, value in self._recurrence_fields.items()
+        }

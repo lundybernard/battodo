@@ -800,10 +800,34 @@ class TaskCompletionTests(TestCase):
             ret = t.tc._event_type
             t.assertEqual(ret, 'TaskScratched')
 
-    def test__delta(t) -> None:
-        with t.subTest('the done'):
-            ret = t.tc._delta
+    @patch.object(TaskCompletion, '_gained', new_callable=PropertyMock)
+    @patch.object(TaskCompletion, '_change', new_callable=PropertyMock)
+    def test__delta(t, change: PropertyMock, gained: PropertyMock) -> None:
+        change.return_value = {'a change': [False, True]}
+        gained.return_value = {'a field': [None, 'a value']}
+
+        ret = t.tc._delta
+
+        # The journal line keeps the order of the delta.
+        t.assertEqual(
+            [*ret.items()],
+            [('a change', [False, True]), ('a field', [None, 'a value'])],
+        )
+
+    def test__change(t) -> None:
+        with t.subTest('default parameters: the done'):
+            ret = t.tc._change
             t.assertEqual(ret, {'done': [False, True]})
+
+        with t.subTest('a scratch: the removal'):
+            t.tc._scratched = True
+            ret = t.tc._change
+            t.assertEqual(ret, {'removed': [False, True]})
+
+    def test__gained(t) -> None:
+        with t.subTest('a task that gains no field: nothing'):
+            ret = t.tc._gained
+            t.assertEqual(ret, {})
 
         with t.subTest('each field the task gains, against its own'):
             t.node.fields['DUE'] = '2026-08-05'
@@ -813,33 +837,21 @@ class TaskCompletionTests(TestCase):
                 'ADDED': '2026-08-01',
             }
 
-            ret = t.tc._delta
+            ret = t.tc._gained
 
+            # The delta keeps the order of the fields.
             t.assertEqual(
-                ret,
-                {
-                    'done': [False, True],
-                    'DUE': ['2026-08-05', '2026-08-15'],
-                    'ADDED': ['2026-07-06', '2026-08-01'],
-                },
+                [*ret.items()],
+                [
+                    ('DUE', ['2026-08-05', '2026-08-15']),
+                    ('ADDED', ['2026-07-06', '2026-08-01']),
+                ],
             )
 
         with t.subTest('a field the task does not carry stands against None'):
             t.tc._ancestry = ancestry_of(t.node, child_node())
             t.tc._recurrence_fields = {'DUE': '2026-08-15'}
 
-            ret = t.tc._delta
+            ret = t.tc._gained
 
-            t.assertEqual(
-                ret,
-                {
-                    'done': [False, True],
-                    'DUE': [None, '2026-08-15'],
-                },
-            )
-
-        with t.subTest('a scratch records the removal instead'):
-            t.tc._recurrence_fields = {}
-            t.tc._scratched = True
-            ret = t.tc._delta
-            t.assertEqual(ret, {'removed': [False, True]})
+            t.assertEqual(ret, {'DUE': [None, '2026-08-15']})
