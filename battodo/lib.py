@@ -28,7 +28,6 @@ from .item import Item, ItemJsonView, ItemView
 from .lists import TodoSource, item_count
 from .mutate import (
     Addition,
-    Annotation,
     Backfill,
     Reopen,
     SubtaskAddition,
@@ -507,8 +506,7 @@ def annotate_item(
     """
     checked = SuppliedAttributes(attrs, text).checked
     task = Task.from_config(conf, now, selector=selector)
-    annotation = Annotation(task, checked)
-    annotation.write()
+    annotation = task.annotate(checked)
     return f'{annotation.entry}\n{annotation.path}'
 
 

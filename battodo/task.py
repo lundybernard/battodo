@@ -19,6 +19,7 @@ from batconf import Configuration
 
 from .lists import TodoSource
 from .mutate import (
+    Annotation,
     Completion,
 )
 from .parser import TaskNode, TodoDocument, parse_date
@@ -81,6 +82,32 @@ class Task:
             _completion_day(date, now),
             now.tzinfo,
         )
+
+    def annotate(self, attrs: dict[str, str]) -> Annotation:
+        """Write a note on the task: its attributes, on their own event.
+
+        Parameters
+        ----------
+        attrs : dict[str, str]
+            The attributes of the note, by key.
+
+        Returns
+        -------
+        Annotation
+            The note as written. Its `entry` is the task line, and its
+            `path` the list file.
+
+        Raises
+        ------
+        ValueError
+            The note carries no attribute.
+        SelectionError
+            The selector does not name exactly one open task. Each
+            refusal is raised before anything is written.
+        """
+        annotation = Annotation(self, attrs)
+        annotation.write()
+        return annotation
 
     def complete(
         self,

@@ -70,6 +70,29 @@ class TaskTests(TestCase):
                 "completion date must be an ISO date, not 'yesterday'",
             )
 
+    @patch(f'{SRC}.Annotation', autospec=True)
+    def test_annotate(t, annotation: MagicMock) -> None:
+        # The write is the one member, so a read of the entry raises.
+        annotation.return_value = Mock(spec=['write'])
+
+        with t.subTest('a note: it is built on the task, then written'):
+            ret = t.tk.annotate(sentinel.attrs)
+
+            t.assertEqual(
+                annotation.mock_calls,
+                [call(t.tk, sentinel.attrs), call().write()],
+            )
+            t.assertIs(ret, annotation.return_value)
+
+        with t.subTest('a refused write: the refusal goes on'):
+            annotation.reset_mock()
+            annotation.return_value.write.side_effect = ValueError('refused')
+
+            with t.assertRaises(ValueError) as caught:
+                t.tk.annotate(sentinel.attrs)
+
+            t.assertEqual(str(caught.exception), 'refused')
+
     @patch(f'{SRC}.Completion', autospec=True)
     def test_complete(t, completion: MagicMock) -> None:
         # The write is the one member, so a read of an entry raises.

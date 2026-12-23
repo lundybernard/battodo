@@ -631,15 +631,18 @@ class AnnotateItemTests(TestCase):
     """Unit tests for battodo.lib.annotate_item."""
 
     def setUp(t):
-        patches = ['Annotation', 'Task', 'TodoSource', 'SuppliedAttributes']
+        patches = ['Task', 'SuppliedAttributes']
         for target in patches:
             patcher = patch(f'{SRC}.{target}', autospec=True)
             setattr(t, target, patcher.start())
             t.addCleanup(patcher.stop)
         t.Task.from_config.return_value = t.Task.return_value
-        t.annotation = t.Annotation.return_value
+        # The task writes the note, so a second write here raises.
+        t.annotation = Mock(spec=['path', 'entry'])
         t.annotation.path = Path('~/a-source-dir/a-list.md')
         t.annotation.entry = '- [ ] A task title [ID:ab12cd]'
+        t.annotate = t.Task.return_value.annotate
+        t.annotate.return_value = t.annotation
 
         t.now = sentinel.now
         t.conf = sentinel.conf
@@ -650,9 +653,8 @@ class AnnotateItemTests(TestCase):
         t.Task.from_config.assert_called_once_with(
             t.conf, t.now, selector='a selector'
         )
-        t.Annotation.assert_called_once_with(
-            t.Task.return_value,
-            t.SuppliedAttributes.return_value.checked,
+        t.annotate.assert_called_once_with(
+            t.SuppliedAttributes.return_value.checked
         )
 
     def test_attributes(t):
@@ -681,10 +683,6 @@ class AnnotateItemTests(TestCase):
                 annotate_item(t.conf, t.now, selector='a selector')
 
             t.Task.from_config.assert_not_called()
-
-    def test_written(t):
-        annotate_item(t.conf, t.now, selector='a selector', text='a note')
-        t.annotation.write.assert_called_once_with()
 
     def test_result(t):
         written = annotate_item(
