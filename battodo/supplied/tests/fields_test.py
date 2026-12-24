@@ -305,6 +305,18 @@ class SuppliedFieldsTests(TestCase):
             with t.assertRaisesRegex(ValueError, 'unrecognised REPEAT'):
                 _ = t.sf._repeat
 
+        with t.subTest('an empty repeat is refused'):
+            next_due.reset_mock()
+            t.sf._raw_fields = {'REPEAT': ''}
+            next_due.side_effect = ValueError("unrecognised REPEAT value: ''")
+
+            with t.assertRaises(ValueError) as caught:
+                _ = t.sf._repeat
+
+            t.assertEqual(
+                str(caught.exception), "unrecognised REPEAT value: ''"
+            )
+
     def test__raw_repeat(t) -> None:
         with t.subTest('the value as given'):
             t.sf._raw_fields = {'DUE': 'a due date', 'REPEAT': 'a recurrence'}
