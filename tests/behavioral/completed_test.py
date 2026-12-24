@@ -5,7 +5,7 @@ from unittest import TestCase
 
 from battodo.completed import CompletedError, Digest
 from battodo.present import DigestView
-from tests.integration.completed_test import NOW, a_source
+from tests.digests import NOW, a_source
 
 
 class DigestViewTests(TestCase):

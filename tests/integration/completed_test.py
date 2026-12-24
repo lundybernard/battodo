@@ -5,28 +5,13 @@ real directory holding a real `completed.md`. This layer asserts return
 values; interaction checks stay in the isolation tests beside the code.
 """
 
-from datetime import UTC, date, datetime
+from datetime import date
 from json import loads
-from pathlib import Path
 from unittest import TestCase
 
 from battodo.completed import Digest, Record
 from battodo.present import DigestJsonView
-from tests.sources import source_dir
-
-# Wednesday. The week reaches back to 2026-07-30, the month to
-# 2026-08-01.
-NOW = datetime(2026, 8, 5, 10, 30, tzinfo=UTC)
-LOG = """\
-# Completed Tasks
-
-<!-- YYYY-MM-DD | CATEGORY | DONE | TITLE [P:N] -->
-2026-07-29 | work | DONE | Land the parser rewrite [P:4]
-2026-08-05 | work | DONE | Update the log [P:25] [TAGS:worklog]
-2026-07-31 | van | DONE | Rebuild the galley shelf [LOE:2]
-2026-08-04 | work | SCRATCHED | Rewrite the formula again
-2026-08-04 | chores | DONE | Deck > Chip the brush pile [LOE:2]
-"""
+from tests.digests import NOW, a_source
 
 # Lines as btodo wrote them before a record carried attributes, with
 # titles that hold the characters an attribute syntax could claim.
@@ -43,13 +28,6 @@ ATTRIBUTED_LOG = """\
 2026-08-04 | chores | DONE | Renew it | online [P:3] \
 [attrs:{"confirmation": "A1B2C3", "place": "Main St, Suite 4"}]
 """
-
-
-def a_source(t: TestCase, log: str = LOG) -> Path:
-    """A source directory holding `log`, removed when the test ends."""
-    source = source_dir(t)
-    (source / 'completed.md').write_text(log, encoding='utf-8')
-    return source
 
 
 class DigestTests(TestCase):
