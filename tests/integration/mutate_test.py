@@ -3427,12 +3427,12 @@ class SuppliedEditTests(TestCase):
             t.assertEqual(ret, {'P': '5', 'DUE': '2026-09-01'})
 
         with t.subTest('a repeat of None clears the field'):
-            t.se.fields = {'P': '5', 'REPEAT': 'None'}
+            t.se._raw_fields = {'P': '5', 'REPEAT': 'None'}
             ret = t.se.changed
             t.assertEqual(ret, {'P': '5', 'REPEAT': None})
 
         with t.subTest('a due date and tags of None clear each field'):
-            t.se.fields = {'P': '5', 'DUE': 'None', 'TAGS': 'None'}
+            t.se._raw_fields = {'P': '5', 'DUE': 'None', 'TAGS': 'None'}
             ret = t.se.changed
             t.assertEqual(ret, {'P': '5', 'DUE': None, 'TAGS': None})
 
@@ -3460,7 +3460,7 @@ class SuppliedEditTests(TestCase):
         }
         for name, (fields, error, message) in refused.items():
             with t.subTest(name), t.assertRaisesRegex(error, message):
-                t.se.fields = fields
+                t.se._raw_fields = fields
                 _ = t.se.changed
 
     def test_checked_title(t) -> None:
@@ -3469,12 +3469,12 @@ class SuppliedEditTests(TestCase):
             t.assertEqual(ret, 'A new title')
 
         with t.subTest('none, where none is named'):
-            t.se.title = None
+            t.se._raw_title = None
             ret = t.se.checked_title
             t.assertIsNone(ret)
 
         with t.subTest('a title with a line break is refused'):
-            t.se.title = 'A new\ntitle'
+            t.se._raw_title = 'A new\ntitle'
 
             with t.assertRaisesRegex(ValueError, 'title must hold no line'):
                 _ = t.se.checked_title
@@ -3485,28 +3485,28 @@ class SuppliedEditTests(TestCase):
             t.assertEqual(ret, ['A new line.'])
 
         with t.subTest('None clears, as an empty description does'):
-            t.se.description = 'None'
+            t.se._raw_description = 'None'
             ret = t.se.checked_description
             t.assertEqual(ret, [])
 
         with t.subTest('none, where none is named'):
-            t.se.description = None
+            t.se._raw_description = None
             ret = t.se.checked_description
             t.assertIsNone(ret)
 
         with t.subTest('a line that reads as a task is refused'):
-            t.se.description = '- [ ] A task'
+            t.se._raw_description = '- [ ] A task'
 
             with t.assertRaisesRegex(ValueError, 'reads as a task line'):
                 _ = t.se.checked_description
 
     def test_refuse_nested(t) -> None:
         with t.subTest('a field a subtask carries'):
-            t.se.fields = {'DUE': '2026-09-01', 'REPEAT': '7d'}
+            t.se._raw_fields = {'DUE': '2026-09-01', 'REPEAT': '7d'}
             t.se.refuse_nested('A subtask')
 
         with t.subTest('a field only the top-level task carries'):
-            t.se.fields = {'P': '5'}
+            t.se._raw_fields = {'P': '5'}
 
             with t.assertRaisesRegex(ValueError, 'P belongs to the top-level'):
                 t.se.refuse_nested('A subtask')

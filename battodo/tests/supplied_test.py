@@ -36,7 +36,7 @@ class SuppliedEditTests(TestCase):
             t.assertEqual(ret, {'P': '5'})
 
         with t.subTest('a repeat is read as add reads it'):
-            t.se.fields = {'REPEAT': '14d'}
+            t.se._raw_fields = {'REPEAT': '14d'}
 
             ret = t.se.changed
 
@@ -45,7 +45,7 @@ class SuppliedEditTests(TestCase):
 
         with t.subTest('a repeat of None clears the field, unread'):
             next_due.reset_mock()
-            t.se.fields = {'P': '3', 'REPEAT': 'None'}
+            t.se._raw_fields = {'P': '3', 'REPEAT': 'None'}
 
             ret = t.se.changed
 
@@ -53,7 +53,7 @@ class SuppliedEditTests(TestCase):
             t.assertEqual(ret, {'P': '3', 'REPEAT': None})
 
         with t.subTest('an empty repeat is no clear: the read refuses it'):
-            t.se.fields = {'REPEAT': ''}
+            t.se._raw_fields = {'REPEAT': ''}
             next_due.side_effect = ValueError("unrecognised REPEAT value: ''")
 
             with t.assertRaises(ValueError) as caught:
@@ -65,7 +65,7 @@ class SuppliedEditTests(TestCase):
 
         with t.subTest('a due date and tags of None clear each field'):
             next_due.side_effect = None
-            t.se.fields = {'P': '3', 'DUE': 'None', 'TAGS': 'None'}
+            t.se._raw_fields = {'P': '3', 'DUE': 'None', 'TAGS': 'None'}
             ret = t.se.changed
             t.assertEqual(ret, {'P': '3', 'DUE': None, 'TAGS': None})
 
@@ -75,7 +75,7 @@ class SuppliedEditTests(TestCase):
             t.assertEqual(ret, [])
 
         with t.subTest('each due date, repeat and tags it names'):
-            t.se.fields = {
+            t.se._raw_fields = {
                 'P': '3',
                 'DUE': 'None',
                 'REPEAT': 'None',
@@ -87,29 +87,34 @@ class SuppliedEditTests(TestCase):
             t.assertEqual(ret, ['DUE', 'REPEAT', 'TAGS'])
 
         with t.subTest('not a priority, which reads the token as a value'):
-            t.se.fields = {'P': 'None'}
+            t.se._raw_fields = {'P': 'None'}
             ret = t.se._cleared
             t.assertEqual(ret, [])
 
         with t.subTest('not an empty value'):
-            t.se.fields = {'TAGS': ''}
+            t.se._raw_fields = {'TAGS': ''}
             ret = t.se._cleared
             t.assertEqual(ret, [])
 
+    @patch.object(SuppliedEdit, '_uncleared', new_callable=PropertyMock)
     @patch(f'{SRC}.SuppliedFields', autospec=True)
-    def test_supplied(t, supplied_fields: MagicMock) -> None:
-        with t.subTest('the named fields, against the day'):
-            ret = t.se._supplied
-            supplied_fields.assert_called_once_with({'P': '5'}, TODAY)
-            t.assertIs(ret, supplied_fields.return_value)
+    def test_supplied(
+        t, supplied_fields: MagicMock, uncleared: PropertyMock
+    ) -> None:
+        ret = t.se._supplied
 
-        with t.subTest('a cleared field is left out, unread'):
-            supplied_fields.reset_mock()
-            t.se.fields = {'P': '5', 'DUE': 'None', 'TAGS': 'None'}
+        supplied_fields.assert_called_once_with(uncleared.return_value, TODAY)
+        t.assertIs(ret, supplied_fields.return_value)
 
-            _ = t.se._supplied
+    def test__uncleared(t) -> None:
+        with t.subTest('no clear: the named fields'):
+            ret = t.se._uncleared
+            t.assertEqual(ret, {'P': '5'})
 
-            supplied_fields.assert_called_once_with({'P': '5'}, TODAY)
+        with t.subTest('a cleared field is left out'):
+            t.se._raw_fields = {'P': 'None', 'DUE': 'None', 'TAGS': 'a-tag'}
+            ret = t.se._uncleared
+            t.assertEqual(ret, {'P': 'None', 'TAGS': 'a-tag'})
 
     @patch(f'{SRC}.SuppliedTitle', autospec=True)
     def test_checked_title(t, supplied_title: MagicMock) -> None:
@@ -120,7 +125,7 @@ class SuppliedEditTests(TestCase):
 
         with t.subTest('none, where none is named'):
             supplied_title.reset_mock()
-            t.se.title = None
+            t.se._raw_title = None
 
             ret = t.se.checked_title
 
@@ -138,7 +143,7 @@ class SuppliedEditTests(TestCase):
 
         with t.subTest('a description of None clears, as an empty one'):
             supplied_description.reset_mock()
-            t.se.description = 'None'
+            t.se._raw_description = 'None'
 
             _ = t.se.checked_description
 
@@ -146,12 +151,24 @@ class SuppliedEditTests(TestCase):
 
         with t.subTest('none, where none is named'):
             supplied_description.reset_mock()
-            t.se.description = None
+            t.se._raw_description = None
 
             ret = t.se.checked_description
 
             supplied_description.assert_not_called()
             t.assertIsNone(ret)
+
+    def test__description_text(t) -> None:
+        cases = {
+            'a description, as given': ('A line.', 'A line.'),
+            'the clear token: an empty description': ('None', ''),
+            'none, where none is named': (None, None),
+        }
+        for name, (given, expected) in cases.items():
+            with t.subTest(name):
+                t.se._raw_description = given
+                ret = t.se._description_text
+                t.assertEqual(ret, expected)
 
     @patch.object(SuppliedEdit, '_supplied', new_callable=PropertyMock)
     def test_refuse_nested(t, supplied: PropertyMock) -> None:

@@ -45,10 +45,10 @@ class SuppliedEdit:
         today: date,
         list_name: str | None,
     ) -> None:
-        self.fields = fields
-        self.title = title
-        self.description = description
-        self.today = today
+        self._raw_fields = fields
+        self._raw_title = title
+        self._raw_description = description
+        self._today = today
         self.list_name = list_name
 
     @property
@@ -62,33 +62,30 @@ class SuppliedEdit:
         ValueError
             A supplied value is refused.
         """
-        changed: dict[str, str | None] = {**self._supplied.checked}
-        for name in self._cleared:
-            changed[name] = None
-        return changed
+        return {**self._supplied.checked, **dict.fromkeys(self._cleared)}
 
     @property
     def _cleared(self) -> list[str]:
         """The named fields that the clear token clears, in order."""
         return [
             name
-            for name, value in self.fields.items()
+            for name, value in self._raw_fields.items()
                 if value == CLEAR_TOKEN and name in CLEARABLE_FIELDS
         ]  # fmt: skip
 
     @property
     def _supplied(self) -> 'SuppliedFields':
-        """The named fields to read against `today`.
+        """The named fields to read against the day of the update."""
+        return SuppliedFields(self._uncleared, self._today)
 
-        A cleared field is not read, so it is left out.
-        """
-        cleared = self._cleared
-        read = {
+    @property
+    def _uncleared(self) -> dict[str, str]:
+        """The named fields without the cleared ones, which are not read."""
+        return {
             name: value
-            for name, value in self.fields.items()
-                if name not in cleared
+            for name, value in self._raw_fields.items()
+                if name not in self._cleared
         }  # fmt: skip
-        return SuppliedFields(read, self.today)
 
     @property
     def checked_title(self) -> str | None:
@@ -99,9 +96,9 @@ class SuppliedEdit:
         ValueError
             The title holds a line break.
         """
-        if self.title is None:
+        if self._raw_title is None:
             return None
-        return SuppliedTitle(self.title).checked
+        return SuppliedTitle(self._raw_title).checked
 
     @property
     def checked_description(self) -> list[str] | None:
@@ -115,10 +112,16 @@ class SuppliedEdit:
         ValueError
             A description line is refused.
         """
-        if self.description is None:
+        if self._description_text is None:
             return None
-        text = '' if self.description == CLEAR_TOKEN else self.description
-        return SuppliedDescription(text).lines
+        return SuppliedDescription(self._description_text).lines
+
+    @property
+    def _description_text(self) -> str | None:
+        """The named description, the clear token read as an empty one."""
+        if self._raw_description == CLEAR_TOKEN:
+            return ''
+        return self._raw_description
 
     def refuse_nested(self, title: str | None) -> None:
         """Refuse a list, or a field the top-level task owns, on a subtask.
