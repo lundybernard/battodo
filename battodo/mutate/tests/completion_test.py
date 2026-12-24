@@ -181,7 +181,7 @@ class CompletionTests(TestCase):
     @patch(f'{SRC}.TodoDocument', autospec=True)
     def test__document(t, todo_document: MagicMock) -> None:
         t.co._lines = MagicMock(spec=['stamps', 'checked_off', 'dropped'])
-        t.co._lines.stamps = {3: {'ID': 'zz01ab'}, 1: {'ID': '9o71lx'}}
+        t.co._lines.stamps = {3: {'ID': 'zz01ab'}, 1: {'ID': 'ta01ab'}}
         t.co._lines.checked_off = [3, 1]
         t.co._lines.dropped = {5}
         doc = todo_document.return_value
@@ -194,7 +194,7 @@ class CompletionTests(TestCase):
             doc.method_calls,
             [
                 call.set_fields(3, {'ID': 'zz01ab'}),
-                call.set_fields(1, {'ID': '9o71lx'}),
+                call.set_fields(1, {'ID': 'ta01ab'}),
                 call.mark_done(3),
                 call.mark_done(1),
                 call.drop({5}),
@@ -247,7 +247,7 @@ class CompletionTests(TestCase):
         below, top = ancestry_of(t.parent, t.child), ancestry_of(t.parent)
         lines = MagicMock(spec=['ancestries', 'ids', 'gained'])
         lines.ancestries = [below, top]
-        lines.ids = {3: 'zz01ab', 1: '9o71lx'}
+        lines.ids = {3: 'zz01ab', 1: 'ta01ab'}
         t.co._lines = lines
         completed_on.return_value = GIVEN_DAY
         t.co._attrs = sentinel.attrs
@@ -377,7 +377,7 @@ class CompletionLinesTests(TestCase):
         ids: PropertyMock,
         kept: PropertyMock,
     ) -> None:
-        ids.return_value = {5: 'gc05ab', 3: 'zz01ab', 1: '9o71lx'}
+        ids.return_value = {5: 'gc05ab', 3: 'zz01ab', 1: '1t01ab'}
 
         with t.subTest('each kept line: the fields it gains, then its id'):
             kept.return_value = [
@@ -397,7 +397,7 @@ class CompletionLinesTests(TestCase):
             # The line takes its new fields in this order.
             t.assertEqual(
                 [*ret[1].items()],
-                [('DUE', 'a day'), ('ADDED', 'its day'), ('ID', '9o71lx')],
+                [('DUE', 'a day'), ('ADDED', 'its day'), ('ID', '1t01ab')],
             )
 
         with t.subTest('a block that goes: nothing'):
@@ -418,7 +418,7 @@ class CompletionLinesTests(TestCase):
         root_done: PropertyMock,
         next_due: MagicMock,
     ) -> None:
-        t.parent.fields = {'P': '3', 'REPEAT': '7d', 'ID': '9o71lx'}
+        t.parent.fields = {'P': '3', 'REPEAT': '7d', 'ID': 'ta01ab'}
         t.child.fields = {'REPEAT': '3d'}
         next_due.return_value = date(2026, 8, 15)
 
@@ -656,7 +656,7 @@ class CompletionLinesTests(TestCase):
         with t.subTest('a task that keeps its id: the other id alone'):
             stamps.reset_mock()
             top.new = False
-            stamps.return_value = {3: {'ID': 'cc03ef'}, 1: {'ID': '9o71lx'}}
+            stamps.return_value = {3: {'ID': 'cc03ef'}, 1: {'ID': 'ta01ab'}}
 
             ret = t.cl.assigned
 
@@ -831,7 +831,7 @@ class TaskCompletionTests(TestCase):
         t.node = parent_node()
         t.tc = TaskCompletion(
             ancestry_of(t.node, path='a path'),
-            {3: 'zz01ab', 1: '9o71lx'},
+            {3: 'zz01ab', 1: '1t01ab'},
             {},
             GIVEN_DAY,
             'a-list',
@@ -856,7 +856,7 @@ class TaskCompletionTests(TestCase):
         own_id.return_value = 'an id'
         recorded.return_value = sentinel.recorded
         delta.return_value = sentinel.delta
-        t.tc._attrs = {'cost': '45.00'}
+        t.tc._attrs = {'a_key': 'a value'}
 
         ret = t.tc.event
 
@@ -868,7 +868,7 @@ class TaskCompletionTests(TestCase):
             'a-list',
             delta=sentinel.delta,
             path='a path',
-            attrs={'cost': '45.00'},
+            attrs={'a_key': 'a value'},
             details={'completed_on': '2026-08-01'},
         )
         t.assertIs(ret, task_event.return_value.event)
@@ -885,7 +885,7 @@ class TaskCompletionTests(TestCase):
 
     def test__own_id(t) -> None:
         ret = t.tc._own_id
-        t.assertEqual(ret, '9o71lx')
+        t.assertEqual(ret, '1t01ab')
 
     def test__recorded(t) -> None:
         named = Mock(spec=['with_subtask_ids'])
@@ -894,7 +894,7 @@ class TaskCompletionTests(TestCase):
         ret = t.tc._recorded
 
         named.with_subtask_ids.assert_called_once_with(
-            {3: 'zz01ab', 1: '9o71lx'}
+            {3: 'zz01ab', 1: '1t01ab'}
         )
         t.assertIs(ret, named.with_subtask_ids.return_value)
 

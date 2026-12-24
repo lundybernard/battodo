@@ -316,7 +316,7 @@ class ReopenTests(TestCase):
             Mock(spec=['event'], event=sentinel.top_event),
             Mock(spec=['event'], event=sentinel.named_event),
         ]
-        t.ro._attrs = {'cost': '45.00'}
+        t.ro._attrs = {'a_key': 'a value'}
 
         ret = t.ro.events
 
@@ -331,7 +331,7 @@ class ReopenTests(TestCase):
                     sentinel.named_id,
                     'the-list-left',
                     {'P': ['4', '5']},
-                    {'cost': '45.00'},
+                    {'a_key': 'a value'},
                 ),
             ],
         )
@@ -406,7 +406,7 @@ class OpenedTaskTests(TestCase):
     def test_event(t, delta: PropertyMock, task_event: MagicMock) -> None:
         delta.return_value = sentinel.delta
         t.ot._ancestry = ancestry_of(parent_node(), t.node, path='a path')
-        t.ot._attrs = {'cost': '45.00'}
+        t.ot._attrs = {'a_key': 'a value'}
 
         ret = t.ot.event
 
@@ -417,7 +417,7 @@ class OpenedTaskTests(TestCase):
             'a-list',
             delta=sentinel.delta,
             path='a path',
-            attrs={'cost': '45.00'},
+            attrs={'a_key': 'a value'},
         )
         t.assertIs(ret, task_event.return_value.event)
 

@@ -19,8 +19,8 @@ class TaskIdTests(TestCase):
     def test_value(t) -> None:
         cases: dict[str, tuple[dict[str, str], str, list[Any]]] = {
             'the id on the line, and none is drawn': (
-                {'P': '4', 'ID': '9o71lx'},
-                '9o71lx',
+                {'P': '4', 'ID': '1t01ab'},
+                '1t01ab',
                 [],
             ),
             'an id in upper case stays in upper case': (
@@ -52,7 +52,7 @@ class TaskIdTests(TestCase):
 
     def test_new(t) -> None:
         cases = {
-            'an id on the line is not new': ({'ID': '9o71lx'}, False),
+            'an id on the line is not new': ({'ID': '1t01ab'}, False),
             'an id in upper case is not new': ({'ID': 'UC01AB'}, False),
             'a line with no id takes a new one': ({'P': '2'}, True),
             'a line with an empty id takes a new one': ({'ID': ''}, True),
@@ -114,7 +114,7 @@ class TaskIdTests(TestCase):
     def test_delta(t) -> None:
         t.ti.value = 'nw01ab'
         cases: dict[str, tuple[dict[str, str], dict[str, list[Any]]]] = {
-            'an id on the line: no change': ({'ID': '9o71lx'}, {}),
+            'an id on the line: no change': ({'ID': '1t01ab'}, {}),
             'no id: the new id against null': (
                 {'P': '2'},
                 {'ID': [None, 'nw01ab']},

@@ -405,15 +405,16 @@ class LogEntryTests(TestCase):
 
         with t.subTest('a JSON object in a block of its own'):
             t.payload['attrs'] = {
-                'cost': '45.00',
-                'note': 'Paid] "cash", cost=5',
+                'a_number': '4.50',
+                'note': 'A note] "quoted", a_key=5',
             }
 
             ret = t.le._attributes
 
             t.assertEqual(
                 ret,
-                '[attrs:{"cost": "45.00", "note": "Paid] \\"cash\\", cost=5"}]',
+                '[attrs:{"a_number": "4.50", '
+                '"note": "A note] \\"quoted\\", a_key=5"}]',
             )
 
         with t.subTest('in ASCII, so no character can break the line'):

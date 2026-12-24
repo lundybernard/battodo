@@ -306,7 +306,7 @@ class RestorationTests(TestCase):
                 # The event of the journal stays as it is.
                 t.assertEqual(recorded, as_recorded)
 
-    @patch.object(Restoration, '_parent', '[ID:pf11pf]')
+    @patch.object(Restoration, '_parent', '[ID:pt01ab]')
     @patch.object(Restoration, '_records', new_callable=PropertyMock)
     @patch.object(Restoration, 'stream', new_callable=PropertyMock)
     def test__record(t, stream: PropertyMock, records: PropertyMock) -> None:
@@ -329,7 +329,7 @@ class RestorationTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                "'A subtask' is a subtask of [ID:pf11pf], and no list and "
+                "'A subtask' is a subtask of [ID:pt01ab], and no list and "
                 'no record of a closed task holds its line',
             )
 
@@ -390,7 +390,7 @@ class RestorationTests(TestCase):
     @patch.object(Restoration, 'stream', new_callable=PropertyMock)
     def test__parent(t, stream: PropertyMock) -> None:
         cases = {
-            'the id its add names': ('pf11pf', '[ID:pf11pf]'),
+            'the id its add names': ('pt01ab', '[ID:pt01ab]'),
             'or else its path': (None, "'A task > A step'"),
         }
         for name, (parent_id, expected) in cases.items():

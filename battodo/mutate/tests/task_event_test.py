@@ -46,7 +46,7 @@ class TaskEventTests(TestCase):
         with t.subTest('every part, in the order the journal keeps'):
             t.te._delta = {'done': [False, True]}
             t.te._path = 'a path'
-            t.te._attrs = {'cost': '45.00'}
+            t.te._attrs = {'a_key': 'a value'}
             t.te._details = {'completed_on': '2026-08-01'}
 
             ret = t.te._payload
@@ -55,7 +55,7 @@ class TaskEventTests(TestCase):
                 ('delta', {'done': [False, True]}),
                 ('snapshot', sentinel.snapshot),
                 ('ancestry', 'a path'),
-                ('attrs', {'cost': '45.00'}),
+                ('attrs', {'a_key': 'a value'}),
                 ('completed_on', '2026-08-01'),
             ]
             t.assertEqual([*ret.items()], in_order)
@@ -102,9 +102,9 @@ class TaskEventTests(TestCase):
             t.assertEqual(ret, {})
 
         with t.subTest('the attributes of the write'):
-            t.te._attrs = {'cost': '45.00'}
+            t.te._attrs = {'a_number': '4.50'}
             ret = t.te._attributes
-            t.assertEqual(ret, {'attrs': {'cost': '45.00'}})
+            t.assertEqual(ret, {'attrs': {'a_number': '4.50'}})
 
     def test__extras(t) -> None:
         with t.subTest('no details add no key'):
@@ -112,6 +112,6 @@ class TaskEventTests(TestCase):
             t.assertEqual(ret, {})
 
         with t.subTest('each detail is a key of its own'):
-            t.te._details = {'parent': '9o71lx'}
+            t.te._details = {'parent': 'pt01ab'}
             ret = t.te._extras
-            t.assertEqual(ret, {'parent': '9o71lx'})
+            t.assertEqual(ret, {'parent': 'pt01ab'})

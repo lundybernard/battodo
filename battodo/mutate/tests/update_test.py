@@ -572,7 +572,7 @@ class UpdateTests(TestCase):
         ancestry.return_value = MagicMock(spec=['nested_path'])
         ancestry.return_value.nested_path = 'a path'
         t.up._task_id = Mock(spec=['value'], value='pp02cd')
-        t.up._attrs = {'cost': '45.00'}
+        t.up._attrs = {'a_key': 'a value'}
 
         ret = t.up.events
 
@@ -584,7 +584,7 @@ class UpdateTests(TestCase):
             'a-list',
             delta=sentinel.delta,
             path='a path',
-            attrs={'cost': '45.00'},
+            attrs={'a_key': 'a value'},
         )
         t.assertEqual(ret, [task_event.return_value.event])
 
