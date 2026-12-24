@@ -11,7 +11,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from battodo.completed import Digest, DigestJsonView, Record
+from battodo.completed import Digest, Record
+from battodo.present import DigestJsonView
 
 # Wednesday. The week reaches back to 2026-07-30, the month to
 # 2026-08-01.
@@ -84,7 +85,7 @@ class DigestTests(TestCase):
 
 
 class DigestJsonViewTests(TestCase):
-    """Contract tests for battodo.completed.DigestJsonView.json."""
+    """Contract tests for battodo.present.DigestJsonView.json."""
 
     def setUp(t) -> None:
         t.source = source_dir(t)

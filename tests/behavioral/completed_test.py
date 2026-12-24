@@ -3,12 +3,13 @@
 from pathlib import Path
 from unittest import TestCase
 
-from battodo.completed import CompletedError, Digest, DigestView
+from battodo.completed import CompletedError, Digest
+from battodo.present import DigestView
 from tests.integration.completed_test import NOW, source_dir
 
 
 class DigestViewTests(TestCase):
-    """Behavioral tests for battodo.completed.DigestView.text."""
+    """Behavioral tests for battodo.present.DigestView.text."""
 
     def setUp(t) -> None:
         t.source = source_dir(t)

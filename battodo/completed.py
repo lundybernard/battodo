@@ -16,11 +16,8 @@ A title keeps the `Parent > Child` ancestry the log stores, and loses
 its `[FIELD:]` markup. Categories sort in the view's order, so a
 category leads in both.
 
-`Digest` decides what one digest holds. Each form reads it through its
-attributes: `DigestView` lays it out as aligned text, with the record
-attributes as `key=value` after the title, and `DigestJsonView` as
-JSON, with an `attrs` object on each entry. `lib.get_completed`
-composes them.
+`Digest` decides what one digest holds, and lays nothing out. Each form
+of a digest reads it through its attributes.
 """
 
 import re
@@ -28,16 +25,14 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from functools import cached_property
-from json import dumps, loads
+from json import loads
 from pathlib import Path
-from typing import Any
 
 from batconf import Configuration
 
 from .completed_log import ATTRIBUTES_MARK, COMPLETED_LOG, DONE_STATUS
 from .lists import category_order
 from .parser import FIELD_RE, parse_date
-from .present.table import Page, PageSection
 
 # The field separator a completion is written with. The log's name and
 # its statuses come from `completed_log`, which a write reads too.
@@ -56,10 +51,6 @@ PERIOD_STARTS: dict[str, Callable[[date], date]] = {
 }
 PERIODS = tuple(PERIOD_STARTS)
 DEFAULT_PERIOD = 'week'
-# Layout. Both columns are as wide as their widest value; the titles
-# come last, so nothing is ever clipped away from an ancestry.
-_COLUMNS = ('DATE', 'TASK')
-_ALIGN = ('<', '<')
 
 
 class Digest:
@@ -253,163 +244,3 @@ def read_attributes(block: str) -> dict[str, str] | None:
     if not all(isinstance(value, str) for value in found.values()):
         return None
     return found
-
-
-class DigestView:
-    """A digest rendered for a terminal: a header, then a table each."""
-
-    def __init__(self, digest: Digest) -> None:
-        self._digest = digest
-
-    @cached_property
-    def text(self) -> str:
-        return self._page.text
-
-    @property
-    def _page(self) -> Page:
-        return Page(self._header, _COLUMNS, _ALIGN, self._sections)
-
-    @property
-    def _header(self) -> str:
-        return (
-            f'Completed {self._digest.period}: {self._span} '
-            f'— {len(self._digest.records)} done'
-        )
-
-    @property
-    def _sections(self) -> list[PageSection]:
-        return [_GroupView(group).section for group in self._digest.groups]
-
-    @property
-    def _span(self) -> str:
-        """The days covered: the first and the last, or the one day."""
-        if self._digest.start == self._digest.end:
-            return self._digest.end.isoformat()
-        return f'{self._digest.start} to {self._digest.end}'
-
-
-class _GroupView:
-    """One category's records laid out as a section of the page."""
-
-    def __init__(self, group: Group) -> None:
-        self._group = group
-
-    @property
-    def section(self) -> PageSection:
-        return PageSection(self._group.name, self._rows)
-
-    @property
-    def _rows(self) -> list[tuple[str, ...]]:
-        """The cells of each record."""
-        return [_RecordView(record).cells for record in self._group.records]
-
-
-class _RecordView:
-    """One record of a digest laid out as the cells of a table line."""
-
-    def __init__(self, record: Record) -> None:
-        self._record = record
-
-    @property
-    def cells(self) -> tuple[str, ...]:
-        """The record's two values, in _COLUMNS order."""
-        return (self._record.day.isoformat(), self._task)
-
-    @property
-    def _task(self) -> str:
-        """The title, with the attributes after it."""
-        if not self._attributes:
-            return self._record.title
-        return f'{self._record.title} {self._attributes}'
-
-    @property
-    def _attributes(self) -> str:
-        """The attributes on one line, in the order logged."""
-        return ', '.join(self._pairs)
-
-    @property
-    def _pairs(self) -> list[str]:
-        """Each attribute as `key=value`."""
-        return [f'{key}={value}' for key, value in self._record.attrs.items()]
-
-
-class DigestJsonView:
-    """A digest laid out as JSON, for an agent to read."""
-
-    def __init__(self, digest: Digest) -> None:
-        self._digest = digest
-
-    @property
-    def json(self) -> str:
-        """`_data` as a JSON document, indented for a person to read too.
-
-        The schema is a contract for agents; see `_data` for its shape.
-        """
-        return dumps(self._data, indent=2)
-
-    @property
-    def _data(self) -> dict[str, Any]:
-        """The machine-readable form of the digest.
-
-        Shaped as::
-
-            {"period": "week", "start": "2026-07-30",
-             "end": "2026-08-05", "total": 6,
-             "categories": [{"name": "work", "entries": [
-                 {"date": "2026-08-05", "title": "Deck > Chip it",
-                  "attrs": {"cost": "45.00"}}]}]}
-
-        `total` counts every record the period holds, which is the sum
-        of the entries: a digest abridges nothing.
-        """
-        return {
-            'period': self._digest.period,
-            'start': self._digest.start.isoformat(),
-            'end': self._digest.end.isoformat(),
-            'total': len(self._digest.records),
-            'categories': [group.data for group in self._groups],
-        }
-
-    @property
-    def _groups(self) -> list['_GroupJsonView']:
-        """The digest's groups, each laid out as JSON."""
-        return [_GroupJsonView(group) for group in self._digest.groups]
-
-
-class _GroupJsonView:
-    """One category's records within a digest, laid out as JSON."""
-
-    def __init__(self, group: Group) -> None:
-        self._group = group
-
-    @property
-    def data(self) -> dict[str, Any]:
-        """The group as `DigestJsonView._data` records it."""
-        return {
-            'name': self._group.name,
-            'entries': [record.data for record in self._records],
-        }
-
-    @property
-    def _records(self) -> list['_RecordJsonView']:
-        """The group's records, each laid out as JSON."""
-        return [_RecordJsonView(record) for record in self._group.records]
-
-
-class _RecordJsonView:
-    """One record of a digest laid out as JSON."""
-
-    def __init__(self, record: Record) -> None:
-        self._record = record
-
-    @property
-    def data(self) -> dict[str, Any]:
-        """The record as `_GroupJsonView.data` records it.
-
-        `attrs` is an empty object where the record carries none.
-        """
-        return {
-            'date': self._record.day.isoformat(),
-            'title': self._record.title,
-            'attrs': self._record.attrs,
-        }

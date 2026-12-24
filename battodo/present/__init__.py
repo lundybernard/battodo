@@ -9,4 +9,5 @@ The package re-exports the names of its modules that production code
 outside it reads.
 """
 
+from .completed import DigestJsonView, DigestView
 from .selection import SelectionJsonView, View
