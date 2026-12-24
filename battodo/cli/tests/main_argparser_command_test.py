@@ -14,7 +14,7 @@ class ViewTests(TestCase):
     def setUp(t):
         t.parser = argparser()
 
-    def test_view_format(t):
+    def test_format(t):
         with t.subTest('None when the flag is not given'):
             # The schema default answers, below the environment and the
             # config file.
@@ -65,7 +65,7 @@ class ViewTests(TestCase):
                     stderr.getvalue(),
                 )
 
-    def test_view_all(t):
+    def test_all(t):
         with t.subTest('False when the flag is not given'):
             args = t.parser.parse_args(['view'])
             t.assertFalse(args.show_all)
@@ -105,7 +105,7 @@ class ShowTests(TestCase):
     def setUp(t):
         t.parser = argparser()
 
-    def test_show_format(t):
+    def test_format(t):
         with t.subTest('None when the flag is not given'):
             args = t.parser.parse_args(['task', 'brush pile', 'show'])
             t.assertIsNone(getattr(args, 'battodo.format'))
@@ -133,7 +133,7 @@ class HistoryTests(TestCase):
     def setUp(t):
         t.parser = argparser()
 
-    def test_history_format(t):
+    def test_format(t):
         with t.subTest('None when the flag is not given'):
             args = t.parser.parse_args(['task', 'brush pile', 'history'])
             t.assertIsNone(getattr(args, 'battodo.format'))
@@ -176,7 +176,7 @@ class UpdateTests(TestCase):
             args = t.parser.parse_args([*argv, '--description', ''])
             t.assertEqual(args.description, '')
 
-    def test_update_list(t):
+    def test_list(t):
         with t.subTest('None when not given'):
             args = t.parser.parse_args(['task', 'brush pile', 'update'])
             t.assertIsNone(args.list_name)
@@ -187,7 +187,7 @@ class UpdateTests(TestCase):
             )
             t.assertEqual(args.list_name, 'chores')
 
-    def test_update_repeat(t):
+    def test_repeat(t):
         with t.subTest('None when not given'):
             args = t.parser.parse_args(['task', 'brush pile', 'update'])
             t.assertIsNone(args.repeat)
@@ -198,7 +198,7 @@ class UpdateTests(TestCase):
             )
             t.assertEqual(args.repeat, 'None')
 
-    def test_update_with_subtasks(t):
+    def test_with_subtasks(t):
         with t.subTest('False when not given'):
             args = t.parser.parse_args(['task', 'brush pile', 'update'])
             t.assertFalse(args.with_subtasks)
@@ -228,7 +228,7 @@ class DoneTests(TestCase):
     def setUp(t):
         t.parser = argparser()
 
-    def test_done_date(t):
+    def test_date(t):
         with t.subTest('None when not given'):
             args = t.parser.parse_args(['task', 'brush pile', 'done'])
             t.assertIsNone(args.date)
@@ -239,7 +239,7 @@ class DoneTests(TestCase):
             )
             t.assertEqual(args.date, '2026-08-15')
 
-    def test_done_scratch(t):
+    def test_scratch(t):
         with t.subTest('False when not given'):
             args = t.parser.parse_args(['task', 'brush pile', 'done'])
             t.assertFalse(args.scratch)
@@ -269,7 +269,7 @@ class NoteTests(TestCase):
     def setUp(t):
         t.parser = argparser()
 
-    def test_note(t):
+    def test_attributes(t):
         with t.subTest('None when neither is given'):
             args = t.parser.parse_args(['task', 'brush pile', 'note'])
             t.assertEqual((args.text, args.attrs), (None, None))
@@ -309,7 +309,7 @@ class AddTests(TestCase):
     def setUp(t):
         t.parser = argparser()
 
-    def test_add_priority_spellings(t):
+    def test_priority(t):
         for flag in ('-p', '--priority'):
             with t.subTest(f'4 when given {flag} 4'):
                 args = t.parser.parse_args(
@@ -317,7 +317,7 @@ class AddTests(TestCase):
                 )
                 t.assertEqual(args.priority, '4')
 
-    def test_add_priority_help(t):
+    def test_priority_help(t):
         add_parser = subparsers(t.parser)['btodo list add']
 
         ret = dict(documented(add_parser))
@@ -361,7 +361,7 @@ class CompletedTests(TestCase):
     def setUp(t):
         t.parser = argparser()
 
-    def test_completed_format(t):
+    def test_format(t):
         with t.subTest('None when the flag is not given'):
             args = t.parser.parse_args(['completed'])
             t.assertIsNone(getattr(args, 'battodo.format'))
@@ -378,8 +378,8 @@ class CompletedTests(TestCase):
                 "error: argument --format: invalid choice: 'xml'", error
             )
 
-    def test_completed_period(t):
-        with t.subTest('the week when none is named'):
+    def test_period(t):
+        with t.subTest('week when no period is given'):
             args = t.parser.parse_args(['completed'])
             t.assertEqual(args.period, 'week')
 

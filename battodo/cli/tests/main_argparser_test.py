@@ -22,7 +22,7 @@ class MessageCatalogTests(TestCase):
     def test_every_screen_is_documented(t):
         for name, parser in t.parsers.items():
             for label, text in documented(parser):
-                with t.subTest(f'{name} {label}'):
+                with t.subTest(f'{name} {label} is a catalog entry'):
                     t.assertIn(text, MESSAGES.values())
 
     def test_no_entry_goes_unused(t):
@@ -95,7 +95,7 @@ class ArgparserTests(TestCase):
         }
         for dest, flags in spellings.items():
             for flag in flags:
-                with t.subTest(f'chosen when given {flag}'):
+                with t.subTest(f'{dest} holds the value when given {flag}'):
                     args = t.parser.parse_args([flag, 'chosen', 'view'])
                     t.assertEqual(getattr(args, dest), 'chosen')
 
