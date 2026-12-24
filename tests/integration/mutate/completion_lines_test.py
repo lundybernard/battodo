@@ -134,7 +134,7 @@ class CompletionLinesTests(TestCase):
                 {5},
             ),
             'a scratch: the block of the task, its note and children': (
-                lines_of(t.source, '9o71lx', scratched=True),
+                lines_of(t.source, 'ta01ab', scratched=True),
                 {4, 5, 6, 7},
             ),
             'a scratched subtask: its line alone': (

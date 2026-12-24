@@ -22,12 +22,12 @@ class AddSubtaskTests(TestCase):
                 "no open task matches 'nothing'",
             ),
             'a title with a line break': (
-                {'selector': '9o71lx', 'title': 'A new\nsubtask'},
+                {'selector': 'ta01ab', 'title': 'A new\nsubtask'},
                 ValueError,
                 "title must hold no line break, not 'A new\\nsubtask'",
             ),
             'a title with a field': (
-                {'selector': '9o71lx', 'title': 'A title [LOE:9] around it'},
+                {'selector': 'ta01ab', 'title': 'A title [LOE:9] around it'},
                 ValueError,
                 (
                     "title must hold no field marker '[LOE:', "
@@ -36,7 +36,7 @@ class AddSubtaskTests(TestCase):
             ),
             'a title with an id': (
                 {
-                    'selector': '9o71lx',
+                    'selector': 'ta01ab',
                     'title': 'A title [ID:tt01aa] around it',
                 },
                 ValueError,
@@ -47,7 +47,7 @@ class AddSubtaskTests(TestCase):
             ),
             'a description line that reads as a heading': (
                 {
-                    'selector': '9o71lx',
+                    'selector': 'ta01ab',
                     'title': 'A new subtask',
                     'description': '## A heading',
                 },

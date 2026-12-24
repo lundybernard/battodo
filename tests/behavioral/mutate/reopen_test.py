@@ -302,7 +302,7 @@ class ReopenTests(TestCase):
             before = Journal(source).events
 
             update_item(
-                conf, TODAY_MORNING, selector='db03ef', attrs='cost=45.00'
+                conf, TODAY_MORNING, selector='db03ef', attrs='a_number=4.50'
             )
 
             above, named = Journal(source).events[len(before) :]
@@ -315,7 +315,7 @@ class ReopenTests(TestCase):
                 'A task with a closed step > A closed step',
             )
             t.assertEqual(named['stream_id'], 'task/db03ef')
-            t.assertEqual(named['payload']['attrs'], {'cost': '45.00'})
+            t.assertEqual(named['payload']['attrs'], {'a_number': '4.50'})
             t.assertEqual(named['payload']['snapshot']['list'], 'a-held-list')
 
         with t.subTest('with its subtasks, each opens on its own stream'):

@@ -35,7 +35,7 @@ class ReopenRefusalTests(TestCase):
                     TODAY_MORNING,
                     selector='sc01ab',
                     due='x',
-                    list_name='wrk',
+                    list_name='no-list',
                 )
 
             # The text is read before the list it goes to.
@@ -91,12 +91,12 @@ class ReopenRefusalTests(TestCase):
 
             with t.assertRaises(ListError) as unlisted:
                 update_item(
-                    conf, TODAY_MORNING, selector='ft01ab', list_name='wrk'
+                    conf, TODAY_MORNING, selector='ft01ab', list_name='no-list'
                 )
 
             t.assertEqual(
                 str(unlisted.exception),
-                f"no list named 'wrk' in {source}; "
+                f"no list named 'no-list' in {source}; "
                 'available: a-held-list, a-list, another-list',
             )
             t.assertEqual(held(source), before)

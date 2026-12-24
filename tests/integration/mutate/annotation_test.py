@@ -22,7 +22,7 @@ class AnnotationTests(TestCase):
 
     def setUp(t) -> None:
         t.source = a_source(t)
-        t.an = annotation_of(t.source, '9o71lx')
+        t.an = annotation_of(t.source, 'ta01ab')
 
     def test_write(t) -> None:
         with t.subTest('the list and the journal hold its values'):
@@ -45,7 +45,7 @@ class AnnotationTests(TestCase):
             path = source / 'a-list.md'
             # A known mtime, so a rewrite shows without a wait.
             utime(path, ns=(0, 0))
-            noted = annotation_of(source, '9o71lx')
+            noted = annotation_of(source, 'ta01ab')
 
             noted.write()
 
@@ -92,7 +92,7 @@ class AnnotationTests(TestCase):
                 [
                     (
                         'TaskAnnotated',
-                        'task/9o71lx',
+                        'task/ta01ab',
                         {
                             'snapshot': {
                                 'list': 'a-list',
@@ -102,12 +102,12 @@ class AnnotationTests(TestCase):
                                     'P': '4',
                                     'LOE': '8',
                                     'ADDED': '2026-07-06',
-                                    'ID': '9o71lx',
+                                    'ID': 'ta01ab',
                                 },
                                 'description': 'A note that stays put.',
                                 'children': A_TASK_CHILDREN,
                             },
-                            'attrs': {'note': 'Waiting on the vendor'},
+                            'attrs': {'note': 'A note'},
                         },
                     )
                 ],

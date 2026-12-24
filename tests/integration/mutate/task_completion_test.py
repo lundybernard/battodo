@@ -20,7 +20,7 @@ class TaskCompletionTests(TestCase):
     def test__delta(t) -> None:
         cases = {
             'a completion: the done': (
-                record_of(t.source, '9o71lx'),
+                record_of(t.source, 'ta01ab'),
                 {'done': [False, True]},
             ),
             'a recurrence: each field it gains, against its own': (
@@ -41,7 +41,7 @@ class TaskCompletionTests(TestCase):
                 },
             ),
             'a scratch: the removal': (
-                record_of(t.source, '9o71lx', scratched=True),
+                record_of(t.source, 'ta01ab', scratched=True),
                 {'removed': [False, True]},
             ),
         }
@@ -91,9 +91,9 @@ class TaskCompletionTests(TestCase):
             )
 
         with t.subTest('the attributes it is given'):
-            record = record_of(t.source, '9o71lx', attrs={'cost': '45.00'})
+            record = record_of(t.source, 'ta01ab', attrs={'a_number': '4.50'})
             ret = record.event
-            t.assertEqual(ret.payload['attrs'], {'cost': '45.00'})
+            t.assertEqual(ret.payload['attrs'], {'a_number': '4.50'})
 
 
 def record_of(

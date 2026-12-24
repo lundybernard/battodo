@@ -101,7 +101,7 @@ class CompletionTests(TestCase):
 
         with t.subTest('a scratch: the list, the log and the journal'):
             source = a_source(t)
-            scratched = scratch_of(source, '9o71lx')
+            scratched = scratch_of(source, 'ta01ab')
 
             scratched.write()
 
@@ -288,7 +288,7 @@ class CompletionTests(TestCase):
             t.assertEqual(ret, without(STEPPED_LIST, 1, 2, 3, 4, 5))
 
         with t.subTest('a scratch drops the task, its note and its children'):
-            scratched = scratch_of(a_source(t), '9o71lx')
+            scratched = scratch_of(a_source(t), 'ta01ab')
             (ret,) = scratched.lists.values()
             t.assertEqual(ret, without(A_LIST, 4, 5, 6, 7))
 

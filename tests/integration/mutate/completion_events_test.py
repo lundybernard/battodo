@@ -113,12 +113,12 @@ class CompletionEventsTests(TestCase):
             completed = completion_of(
                 t.source,
                 'A subtask that does not',
-                attrs={'cost': '45.00'},
+                attrs={'a_number': '4.50'},
             )
 
             child, parent = completed.events
 
-            t.assertEqual(child.payload['attrs'], {'cost': '45.00'})
+            t.assertEqual(child.payload['attrs'], {'a_number': '4.50'})
             t.assertNotIn('attrs', parent.payload)
 
         with t.subTest('a fieldless subtask carries its attributes'):
@@ -133,15 +133,15 @@ class CompletionEventsTests(TestCase):
             t.assertEqual(ret.payload['attrs'], {'note': 'a note'})
 
         with t.subTest('a scratch: one TaskScratched, on its stream'):
-            scratched = scratch_of(t.source, '9o71lx', attrs={'cost': '0'})
+            scratched = scratch_of(t.source, 'ta01ab', attrs={'a_number': '0'})
 
             (ret,) = scratched.events
 
             t.assertEqual(
-                (ret.type, ret.stream), ('TaskScratched', 'task/9o71lx')
+                (ret.type, ret.stream), ('TaskScratched', 'task/ta01ab')
             )
             t.assertEqual(ret.payload['delta'], {'removed': [False, True]})
-            t.assertEqual(ret.payload['attrs'], {'cost': '0'})
+            t.assertEqual(ret.payload['attrs'], {'a_number': '0'})
 
         with t.subTest('a scratched task with no id takes no stamp'):
             # Its line goes, so no line keeps the new id.

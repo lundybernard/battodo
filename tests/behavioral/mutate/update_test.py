@@ -49,42 +49,42 @@ class UpdateItemTests(TestCase):
         # Each case: the inputs, the error and its message.
         refused: dict[str, tuple[dict[str, Any], type[ValueError], str]] = {
             'an update that names nothing': (
-                {'selector': '9o71lx'},
+                {'selector': 'ta01ab'},
                 ValueError,
                 nothing,
             ),
             'a note alone, which names nothing to change': (
-                {'selector': '9o71lx', 'note': 'A note'},
+                {'selector': 'ta01ab', 'note': 'A note'},
                 ValueError,
                 nothing,
             ),
             'a value that does not read': (
-                {'selector': '9o71lx', 'due': 'x'},
+                {'selector': 'ta01ab', 'due': 'x'},
                 ValueError,
                 "DUE must be an ISO date, not 'x'",
             ),
             'an empty due date, which is no clear': (
-                {'selector': '9o71lx', 'due': ''},
+                {'selector': 'ta01ab', 'due': ''},
                 ValueError,
                 "DUE must be an ISO date, not ''",
             ),
             'an empty repeat, which is no clear': (
-                {'selector': '9o71lx', 'repeat': ''},
+                {'selector': 'ta01ab', 'repeat': ''},
                 RepeatError,
                 "unrecognised REPEAT value: ''",
             ),
             'a priority of None, which is no clear': (
-                {'selector': '9o71lx', 'priority': 'None'},
+                {'selector': 'ta01ab', 'priority': 'None'},
                 ValueError,
                 "P must be a whole number, not 'None'",
             ),
             'a title with a line break is refused': (
-                {'selector': '9o71lx', 'title': 'A new\ntitle'},
+                {'selector': 'ta01ab', 'title': 'A new\ntitle'},
                 ValueError,
                 "title must hold no line break, not 'A new\\ntitle'",
             ),
             'a line that reads as a task is refused': (
-                {'selector': '9o71lx', 'description': '- [ ] A task'},
+                {'selector': 'ta01ab', 'description': '- [ ] A task'},
                 ValueError,
                 "description line '- [ ] A task' reads as a task line",
             ),
@@ -134,12 +134,12 @@ class UpdateItemTests(TestCase):
                 unchanged,
             ),
             'the list the task is in, and no other change': (
-                {'selector': '9o71lx', 'list_name': 'a-list'},
+                {'selector': 'ta01ab', 'list_name': 'a-list'},
                 ValueError,
                 unchanged,
             ),
             'a clear of fields the task does not carry': (
-                {'selector': '9o71lx', 'due': 'None', 'tags': 'None'},
+                {'selector': 'ta01ab', 'due': 'None', 'tags': 'None'},
                 ValueError,
                 unchanged,
             ),
@@ -149,10 +149,10 @@ class UpdateItemTests(TestCase):
                 unchanged,
             ),
             'an open task with its subtasks': (
-                {'selector': '9o71lx', 'with_subtasks': True},
+                {'selector': 'ta01ab', 'with_subtasks': True},
                 ValueError,
                 (
-                    "'9o71lx' names an open task: --with-subtasks reopens a "
+                    "'ta01ab' names an open task: --with-subtasks reopens a "
                     'closed task and its subtasks'
                 ),
             ),
@@ -190,12 +190,12 @@ class UpdateItemTests(TestCase):
 
             with t.assertRaises(ListError) as unlisted:
                 update_item(
-                    conf, TODAY_MORNING, selector='9o71lx', list_name='wrk'
+                    conf, TODAY_MORNING, selector='ta01ab', list_name='no-list'
                 )
 
             t.assertEqual(
                 str(unlisted.exception),
-                f"no list named 'wrk' in {source}; "
+                f"no list named 'no-list' in {source}; "
                 'available: a-fielded-list, a-list, another-list',
             )
             t.assertEqual(held(source), before)
@@ -246,7 +246,7 @@ class UpdateItemTests(TestCase):
             'a move takes the whole block to the other list': (
                 a_source,
                 {
-                    'selector': '9o71lx',
+                    'selector': 'ta01ab',
                     'priority': '5',
                     'list_name': 'another-list',
                 },
@@ -259,7 +259,7 @@ class UpdateItemTests(TestCase):
             ),
             'a description replaces the description lines': (
                 a_source,
-                {'selector': '9o71lx', 'description': DESCRIPTION},
+                {'selector': 'ta01ab', 'description': DESCRIPTION},
                 {
                     'a-list': with_lines(
                         without(A_LIST, 5), 5, DESCRIPTION_LINES
@@ -268,7 +268,7 @@ class UpdateItemTests(TestCase):
             ),
             'an empty description clears them': (
                 a_source,
-                {'selector': '9o71lx', 'description': ''},
+                {'selector': 'ta01ab', 'description': ''},
                 {'a-list': without(A_LIST, 5)},
             ),
             'a task with none takes them before its children': (
@@ -427,7 +427,7 @@ class UpdateItemTests(TestCase):
             ret = update_item(
                 conf,
                 TODAY_MORNING,
-                selector='9o71lx',
+                selector='ta01ab',
                 list_name='another-list',
             )
 
@@ -440,7 +440,7 @@ class UpdateItemTests(TestCase):
             update_item(
                 conf,
                 TODAY_MORNING,
-                selector='9o71lx',
+                selector='ta01ab',
                 priority='5',
                 list_name='another-list',
             )
@@ -455,7 +455,7 @@ class UpdateItemTests(TestCase):
             update_item(
                 conf,
                 TODAY_MORNING,
-                selector='9o71lx',
+                selector='ta01ab',
                 list_name='another-list',
             )
 

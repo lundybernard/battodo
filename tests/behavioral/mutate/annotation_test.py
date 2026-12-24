@@ -26,7 +26,7 @@ class AnnotateItemTests(TestCase):
                 'nothing to note: give a note or an attribute',
             ),
             'a selector that names no open task': (
-                {'selector': 'nothing', 'text': 'Waiting on the vendor'},
+                {'selector': 'nothing', 'text': 'A note'},
                 SelectionError,
                 "no open task matches 'nothing'",
             ),

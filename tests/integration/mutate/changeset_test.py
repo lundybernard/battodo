@@ -49,7 +49,7 @@ class ChangesetTests(TestCase):
     @patch.object(Completion, 'events', new_callable=PropertyMock)
     def test_from_mutation(t, completion_events: PropertyMock) -> None:
         with t.subTest('the values of the write object, as it reads each'):
-            update = update_of(a_task(t.source, '9o71lx', TODAY), {'P': '5'})
+            update = update_of(a_task(t.source, 'ta01ab', TODAY), {'P': '5'})
 
             ret = Changeset.from_mutation(update)
 
@@ -135,8 +135,8 @@ class ChangesetTests(TestCase):
         with t.subTest('an error in a log record leaves every file as it was'):
             source = a_dir_of_lists(t)
             # JSON holds no set, so the log record cannot render.
-            attrs: dict[str, Any] = {'cost': {'a set'}}
-            completion = completion_of(source, '9o71lx', attrs)
+            attrs: dict[str, Any] = {'a_key': {'a set'}}
+            completion = completion_of(source, 'ta01ab', attrs)
 
             with t.assertRaises(TypeError) as caught:
                 completion.write()

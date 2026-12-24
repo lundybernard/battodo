@@ -37,7 +37,7 @@ A_LIST = """# A list
 
 ## Open
 
-- [ ] A task [P:4] [LOE:8] [ADDED:2026-07-06] [ID:9o71lx]
+- [ ] A task [P:4] [LOE:8] [ADDED:2026-07-06] [ID:ta01ab]
       A note that stays put.
   - [ ] A subtask of it [LOE:2]
   - [ ] A fieldless subtask
@@ -49,7 +49,7 @@ A_LIST = """# A list
 
 ## Done
 """
-A_TASK = '- [ ] A task [P:4] [LOE:8] [ADDED:2026-07-06] [ID:9o71lx]'
+A_TASK = '- [ ] A task [P:4] [LOE:8] [ADDED:2026-07-06] [ID:ta01ab]'
 A_CHILD = '  - [ ] A subtask of it [LOE:2]'
 NO_ID_TASK = '- [ ] A task with no id [P:2]'
 # A description, and its lines as a top-level task carries them.
@@ -61,7 +61,7 @@ A_TASK_CHILDREN = [
     {'title': 'A fieldless subtask', 'done': False, 'fields': {}},
 ]
 # The attributes of a note.
-_A_NOTE = {'note': 'Waiting on the vendor'}
+_A_NOTE = {'note': 'A note'}
 # A second list, its open section empty.
 ANOTHER_LIST = '# Another list\n\n## Open\n'
 # A list whose task has no id and two fieldless subtasks, so a write to

@@ -68,7 +68,7 @@ class WrittenIdTests(TestCase):
         # Each case: the call, the line it writes, the delta of the id.
         cases: dict[str, tuple[Callable[..., str], str, list[Any]]] = {
             'a note records the empty id as null': (
-                partial(annotate_item, text='Waiting on the vendor'),
+                partial(annotate_item, text='A note'),
                 '  - [ ] A step with an empty id [ID:nw01ab]',
                 [None, 'nw01ab'],
             ),
@@ -148,7 +148,7 @@ class WrittenIdTests(TestCase):
         # Each case: the call, the line it writes.
         cases: dict[str, tuple[Callable[..., str], str]] = {
             'a note keeps the upper case': (
-                partial(annotate_item, text='Waiting on the vendor'),
+                partial(annotate_item, text='A note'),
                 '  - [ ] A step [LOE:1] [ID:UC01AB]',
             ),
             'an update keeps the upper case': (
@@ -200,7 +200,7 @@ class WrittenIdTests(TestCase):
                 conf,
                 TODAY_MORNING,
                 selector=selector,
-                text='Waiting on the vendor',
+                text='A note',
             )
 
             text = (source / 'a-list.md').read_text(encoding='utf-8')

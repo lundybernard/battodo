@@ -21,7 +21,7 @@ from tests.sources import source_dir
 from tests.sources import write as write_list
 
 RENAMED_TASK = (
-    '- [ ] A renamed task [P:5] [LOE:8] [ADDED:2026-07-06] [ID:9o71lx] '
+    '- [ ] A renamed task [P:5] [LOE:8] [ADDED:2026-07-06] [ID:ta01ab] '
     '[DUE:2026-09-01]'
 )
 
@@ -35,7 +35,7 @@ class UpdateTests(TestCase):
         t.source = a_source(t)
         t.id_choice = an_id_choice(t)
         t.up = update_of(
-            a_task(t.source, '9o71lx', TODAY),
+            a_task(t.source, 'ta01ab', TODAY),
             {'P': '5', 'DUE': '2026-09-01'},
             title='A renamed task',
         )
@@ -99,7 +99,7 @@ class UpdateTests(TestCase):
         is longer than the one it replaces.
         """
         moved = update_of(
-            a_task(t.source, '9o71lx', TODAY),
+            a_task(t.source, 'ta01ab', TODAY),
             {},
             description='A first line.\nA second line.\nA third line.',
             list_name='another-list',
@@ -109,7 +109,7 @@ class UpdateTests(TestCase):
 
         joined = (
             '# Another list\n\n## Open\n'
-            '- [ ] A task [P:4] [LOE:8] [ADDED:2026-07-06] [ID:9o71lx]\n'
+            '- [ ] A task [P:4] [LOE:8] [ADDED:2026-07-06] [ID:ta01ab]\n'
             '      A first line.\n'
             '      A second line.\n'
             '      A third line.\n'
@@ -145,7 +145,7 @@ class UpdateTests(TestCase):
                 [
                     (
                         'TaskUpdated',
-                        'task/9o71lx',
+                        'task/ta01ab',
                         {
                             'delta': {
                                 'P': ['4', '5'],
@@ -160,7 +160,7 @@ class UpdateTests(TestCase):
                                     'P': '4',
                                     'LOE': '8',
                                     'ADDED': '2026-07-06',
-                                    'ID': '9o71lx',
+                                    'ID': 'ta01ab',
                                 },
                                 'description': 'A note that stays put.',
                                 'children': A_TASK_CHILDREN,

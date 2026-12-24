@@ -30,7 +30,7 @@ class UpdateRecordTests(TestCase):
             update_item(
                 conf,
                 TODAY_MORNING,
-                selector='9o71lx',
+                selector='ta01ab',
                 priority='5',
                 list_name='a-list',
             )
@@ -95,10 +95,10 @@ class UpdateRecordTests(TestCase):
             update_item(
                 conf,
                 TODAY_MORNING,
-                selector='9o71lx',
+                selector='ta01ab',
                 priority='5',
-                attrs='cost=45.00',
+                attrs='a_number=4.50',
             )
 
             (event,) = Journal(source).events
-            t.assertEqual(event['payload']['attrs'], {'cost': '45.00'})
+            t.assertEqual(event['payload']['attrs'], {'a_number': '4.50'})

@@ -47,7 +47,7 @@ class AdditionTests(TestCase):
 
         with t.subTest('an id in use is drawn again, and names one task'):
             t.id_choice.reset_mock()
-            t.id_choice.side_effect = '9o71lxnw01ab'
+            t.id_choice.side_effect = 'ta01abnw01ab'
             source = a_source(t)
             title = 'A task that draws an id in use'
             added = Addition(TodoSource(source), 'a-list', title, {}, TODAY)
@@ -57,7 +57,7 @@ class AdditionTests(TestCase):
             t.assertEqual(journaled(source), [('TaskAdded', 'task/nw01ab')])
 
             # A second cycle reads the id back from the written list.
-            node = a_task(source, '9o71lx', TODAY).node
+            node = a_task(source, 'ta01ab', TODAY).node
 
             t.assertEqual(node.title, 'A task')
 
@@ -179,12 +179,12 @@ class AdditionTests(TestCase):
                 'A new task',
                 {},
                 TODAY,
-                attrs={'cost': '45.00'},
+                attrs={'a_number': '4.50'},
             )
 
             (event,) = added.events
 
-            t.assertEqual(event.payload['attrs'], {'cost': '45.00'})
+            t.assertEqual(event.payload['attrs'], {'a_number': '4.50'})
 
         with t.subTest('no field given: the delta holds the stamps in order'):
             added = Addition(

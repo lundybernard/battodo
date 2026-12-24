@@ -43,7 +43,7 @@ class SubtaskAdditionTests(TestCase):
         t.source = a_source(t)
         t.id_choice = an_id_choice(t)
         t.sa = SubtaskAddition(
-            a_task(t.source, '9o71lx', TODAY),
+            a_task(t.source, 'ta01ab', TODAY),
             'A new subtask',
             {'LOE': '2'},
         )
@@ -99,7 +99,7 @@ class SubtaskAdditionTests(TestCase):
             t.assertEqual(text, with_line(expected, 9, unidentified.entry))
 
         with t.subTest('a description goes under the subtask line'):
-            described = subtask(t.source, '9o71lx', description=DESCRIPTION)
+            described = subtask(t.source, 'ta01ab', description=DESCRIPTION)
 
             (text,) = described.lists.values()
 
@@ -111,7 +111,7 @@ class SubtaskAdditionTests(TestCase):
             t.assertEqual(text, with_lines(A_LIST, 8, lines))
 
         with t.subTest('a subtask takes a repeat of its own'):
-            repeating = subtask(t.source, '9o71lx', fields={'REPEAT': '7d'})
+            repeating = subtask(t.source, 'ta01ab', fields={'REPEAT': '7d'})
             line = repeating.entry
             t.assertRegex(
                 line,
@@ -155,7 +155,7 @@ class SubtaskAdditionTests(TestCase):
         with t.subTest('a description of one line, in the whole list'):
             t.id_choice.reset_mock()
             t.id_choice.side_effect = 'nw01ab'
-            described = subtask(t.source, '9o71lx', description='A line.')
+            described = subtask(t.source, 'ta01ab', description='A line.')
 
             (text,) = described.lists.values()
 
@@ -165,7 +165,7 @@ class SubtaskAdditionTests(TestCase):
 
 ## Open
 
-- [ ] A task [P:4] [LOE:8] [ADDED:2026-07-06] [ID:9o71lx]
+- [ ] A task [P:4] [LOE:8] [ADDED:2026-07-06] [ID:ta01ab]
       A note that stays put.
   - [ ] A subtask of it [LOE:2]
   - [ ] A fieldless subtask
@@ -192,7 +192,7 @@ class SubtaskAdditionTests(TestCase):
         write_list(t.source, 'a-hand-indented-list', *HAND_INDENTED_TASKS)
         cases = {
             'the outer spaces of a title go': (
-                subtask(t.source, '9o71lx', title=' A spaced title  '),
+                subtask(t.source, 'ta01ab', title=' A spaced title  '),
                 '  - [ ] A spaced title [ID:nw01ab]',
             ),
             'two spaces deeper than a parent that a hand indented by four': (
@@ -232,13 +232,13 @@ class SubtaskAdditionTests(TestCase):
                             'done': False,
                             'fields': {'LOE': '2', 'ID': child_id},
                         },
-                        'parent': '9o71lx',
+                        'parent': 'ta01ab',
                     },
                 ),
             )
 
         with t.subTest('the snapshot carries the description'):
-            described = subtask(t.source, '9o71lx', description=DESCRIPTION)
+            described = subtask(t.source, 'ta01ab', description=DESCRIPTION)
 
             (event,) = described.events
 
@@ -278,13 +278,13 @@ class SubtaskAdditionTests(TestCase):
                 a_task(t.source, 'A task with no id', TODAY),
                 'A new subtask',
                 {},
-                attrs={'cost': '45.00'},
+                attrs={'a_number': '4.50'},
             )
 
             stamp, added = unidentified.events
 
             t.assertNotIn('attrs', stamp.payload)
-            t.assertEqual(added.payload['attrs'], {'cost': '45.00'})
+            t.assertEqual(added.payload['attrs'], {'a_number': '4.50'})
 
         with t.subTest('a parent whose id is empty is stamped first too'):
             unrecorded = under_an_empty_id(t.source)
