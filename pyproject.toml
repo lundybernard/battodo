@@ -194,7 +194,9 @@ _typecheck = "mypy battodo tests"
 pytest = "*"
 
 [tool.pixi.feature.mutation.pypi-dependencies]
-mutmut = ">=3.6"
+# scripts/mutmut_properties.py replaces two functions of mutmut 3.8.
+# `pixi update` obeys this bound: check for mutmut 3.9 by hand.
+mutmut = ">=3.8,<3.9"
 
 [tool.pixi.feature.mutation.tasks]
 # Files mutmut does NOT mutate get re-copied unconditionally every run,

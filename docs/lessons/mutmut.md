@@ -28,7 +28,9 @@ read 2026-10-19 at mutmut 3.8.0 (`HISTORY.rst`). battodo locks 3.8.0
     2026-12-14 (#387, closed) and is not released. `@cached_property`
     stays skipped. After the release, remove the `@property` part of the
     script, keep the `@cached_property` part, and move the version check
-    and the bound in `pyproject.toml` to that release.
+    and the bound in `pyproject.toml` to that release. The weekly run
+    with the newest dependencies obeys the bound, so it never meets
+    mutmut 3.9: a maintainer checks for the release by hand.
   - Do not use `mutmut apply` on a property. The mutated copy has no
     decorator, so the command writes the property back as a method.
   - A control run checks the script. Replace
