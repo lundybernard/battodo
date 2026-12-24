@@ -287,3 +287,291 @@ def files(source: Path) -> dict[str, str]:
     return {
         name: (source / f'{name}.md').read_text() for name in ('alpha', 'beta')
     }
+
+
+def a_list(*lines: str) -> str:
+    """The text of a list that holds `lines` between header and footer."""
+    return '\n'.join(['## Open', '', *lines, '', '## Done', ''])
+
+
+def a_record(kind: str, stream: str, **payload: Any) -> dict[str, Any]:
+    """One record on the stream of a task, one day after the import."""
+    return {
+        'event_id': f'{kind}-{stream}',
+        'stream_id': f'task/{stream}',
+        'type': kind,
+        'occurred_at': '2026-10-02T08:30:00.000001+00:00',
+        'payload': payload,
+    }
+
+
+PARENT = '- [ ] A parent [DUE:2026-10-02] [REPEAT:7d] [ID:parent]'
+CHILD = '  - [ ] A child [ID:child1]'
+TASK = '- [ ] A task [P:3] [ID:atask1]'
+# The state of `A task` in an old snapshot: no description, no children.
+TASK_SNAPSHOT = {
+    'title': 'A task',
+    'done': False,
+    'fields': {'P': '3', 'ID': 'atask1'},
+    'list': 'a-list',
+}
+
+
+class OldRecordTests(TestCase):
+    """Integration tests for battodo.projection.Projection.lists.
+
+    Each case replays one shape of record that an older btodo wrote.
+    """
+
+    def test_lists(t) -> None:
+        imported = an_import('a-list', a_list(PARENT, CHILD, TASK))
+        closed = {**TASK_SNAPSHOT, 'done': True}
+        cases: dict[str, tuple[dict[str, Any], str]] = {
+            'a close without its day and its ancestry': (
+                a_record(
+                    'TaskCompleted',
+                    'atask1',
+                    delta={'done': [False, True]},
+                    snapshot=TASK_SNAPSHOT,
+                ),
+                a_list(PARENT, CHILD),
+            ),
+            'a record with a place and with empty hash keys': (
+                {
+                    **a_record(
+                        'TaskUpdated',
+                        'atask1',
+                        delta={'P': ['3', '1']},
+                        snapshot=TASK_SNAPSHOT,
+                    ),
+                    'seq': 1,
+                    'stream_seq': 9,
+                    'prev_hash': None,
+                    'hash': None,
+                },
+                a_list(PARENT, CHILD, '- [ ] A task [P:1] [ID:atask1]'),
+            ),
+            'a completion with a new due date keeps the task open': (
+                a_record(
+                    'TaskCompleted',
+                    'parent',
+                    delta={
+                        'done': [False, True],
+                        'DUE': ['2026-10-02', '2026-10-09'],
+                        'ADDED': [None, '2026-10-02'],
+                    },
+                ),
+                a_list(
+                    '- [ ] A parent [DUE:2026-10-09] [REPEAT:7d] [ID:parent] '
+                    '[ADDED:2026-10-02]',
+                    TASK,
+                ),
+            ),
+            'a scratch': (
+                a_record(
+                    'TaskScratched', 'atask1', delta={'removed': [False, True]}
+                ),
+                a_list(PARENT, CHILD),
+            ),
+            'the close of a child on the stream of its parent': (
+                a_record(
+                    'TaskCompleted',
+                    'parent',
+                    delta={'done': [False, True]},
+                    checklist_item=True,
+                ),
+                a_list(PARENT, CHILD, TASK),
+            ),
+            'a note': (
+                a_record('TaskAnnotated', 'atask1', snapshot=TASK_SNAPSHOT),
+                a_list(PARENT, CHILD, TASK),
+            ),
+            'a bump': (
+                a_record(
+                    'TaskBumped',
+                    'atask1',
+                    delta={'BUMPED': [None, '2026-10-02']},
+                    snapshot=TASK_SNAPSHOT,
+                ),
+                a_list(PARENT, CHILD, TASK),
+            ),
+            'a backfill of a task that the import holds': (
+                a_record(
+                    'TaskAdded',
+                    'atask1',
+                    delta={'ADDED': [None, '2026-10-02']},
+                    snapshot=TASK_SNAPSHOT,
+                    backfilled=True,
+                ),
+                a_list(PARENT, CHILD, f'{TASK} [ADDED:2026-10-02]'),
+            ),
+            'a backfill of a task that had no id': (
+                a_record(
+                    'TaskAdded',
+                    'newid1',
+                    delta={'ADDED': [None, '2026-10-02']},
+                    snapshot={
+                        'title': 'A late task',
+                        'done': False,
+                        'fields': {'P': '1'},
+                        'list': 'a-list',
+                    },
+                    backfilled=True,
+                ),
+                a_list(
+                    PARENT,
+                    CHILD,
+                    TASK,
+                    '- [ ] A late task [P:1] [ADDED:2026-10-02] [ID:newid1]',
+                ),
+            ),
+            'an id for a task that had an empty one': (
+                a_record(
+                    'TaskUpdated',
+                    'newid1',
+                    delta={'ID': ['', 'newid1']},
+                    snapshot={
+                        'title': 'A late task',
+                        'done': False,
+                        'fields': {'ID': '', 'P': '1'},
+                        'list': 'a-list',
+                    },
+                ),
+                a_list(
+                    PARENT, CHILD, TASK, '- [ ] A late task [ID:newid1] [P:1]'
+                ),
+            ),
+            'the reopen of a task that closed before the import': (
+                a_record(
+                    'TaskUpdated',
+                    'oldid1',
+                    delta={'done': [True, False]},
+                    snapshot={
+                        **closed,
+                        'title': 'An old task',
+                        'fields': {'BUMPED': '2026-08-13', 'ID': 'oldid1'},
+                    },
+                ),
+                a_list(
+                    PARENT,
+                    CHILD,
+                    TASK,
+                    '- [ ] An old task [BUMPED:2026-08-13] [ID:oldid1]',
+                ),
+            ),
+            'a change of a task that closed before the import': (
+                a_record(
+                    'TaskUpdated',
+                    'oldid1',
+                    delta={'P': ['3', '1']},
+                    snapshot=closed,
+                ),
+                a_list(PARENT, CHILD, TASK),
+            ),
+            'a snapshot without a list': (
+                a_record(
+                    'TaskUpdated',
+                    'oldid1',
+                    delta={'done': [True, False]},
+                    snapshot={'title': 'Old', 'done': True, 'fields': {}},
+                ),
+                a_list(PARENT, CHILD, TASK),
+            ),
+            'a new due date of a task that no add holds': (
+                a_record(
+                    'TaskCompleted',
+                    'lostid',
+                    delta={
+                        'done': [False, True],
+                        'DUE': ['2026-10-02', '2026-10-09'],
+                    },
+                    snapshot={
+                        'title': 'A lost task',
+                        'done': False,
+                        'fields': {'DUE': '2026-10-02', 'ID': 'lostid'},
+                        'list': 'a-list',
+                    },
+                ),
+                a_list(
+                    PARENT,
+                    CHILD,
+                    TASK,
+                    '- [ ] A lost task [DUE:2026-10-09] [ID:lostid]',
+                ),
+            ),
+            'an event from before the import': (
+                {
+                    **a_record(
+                        'TaskCompleted',
+                        'atask1',
+                        delta={'done': [False, True]},
+                        snapshot=TASK_SNAPSHOT,
+                    ),
+                    'occurred_at': '2026-09-30T23:59:59.999999+00:00',
+                },
+                a_list(PARENT, CHILD, TASK),
+            ),
+            'a second import of the list': (
+                an_import(
+                    'a-list',
+                    a_list(TASK),
+                    occurred_at='2026-10-02T00:00:00+00:00',
+                ),
+                a_list(TASK),
+            ),
+        }
+        for name, (record, expected) in cases.items():
+            with t.subTest(
+                f'the replay gives the expected list after: {name}'
+            ):
+                ret = replayed([imported, record])
+                t.assertEqual(ret, {'a-list': expected})
+
+
+class UnidentifiedSubtaskTests(TestCase):
+    """Integration tests for battodo.projection.Projection.lists.
+
+    A reopen shows a subtask twice where its parent closed while the
+    subtask had no id. The snapshot of the parent then holds no id for it,
+    so the record of the subtask does not find it.
+    """
+
+    def test_lists(t) -> None:
+        child = {'title': 'A step', 'done': True, 'fields': {}}
+        parent = {
+            'title': 'An old task',
+            'done': True,
+            'fields': {'ID': 'oldid1'},
+            'children': [child],
+            'list': 'a-list',
+        }
+        events = [
+            an_import('a-list', a_list(TASK)),
+            a_record(
+                'TaskUpdated',
+                'oldid1',
+                delta={'done': [True, False]},
+                snapshot=parent,
+            ),
+            a_record(
+                'TaskUpdated',
+                'stepid',
+                delta={'ID': [None, 'stepid'], 'done': [True, False]},
+                snapshot={**child, 'list': 'a-list'},
+                ancestry='An old task > A step',
+            ),
+        ]
+
+        ret = replayed(events)
+
+        t.assertEqual(
+            ret,
+            {
+                'a-list': a_list(
+                    TASK,
+                    '- [ ] An old task [ID:oldid1]',
+                    '  - [x] A step',
+                    '- [ ] A step [ID:stepid]',
+                )
+            },
+        )
