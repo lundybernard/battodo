@@ -86,6 +86,26 @@ class TodoSourceTests(TestCase):
         ret = t.ts.path
         t.assertIs(ret, t.path)
 
+    def test_initialized(t) -> None:
+        path = Mock(spec=Path)
+        t.ts.journal = Mock(spec=['path'], path=path)
+
+        ret = t.ts.initialized
+
+        t.assertIs(ret, path.exists.return_value)
+
+    def test_initialize(t) -> None:
+        path = MagicMock(spec=Path)
+        t.ts.journal = Mock(spec=['path'], path=path)
+
+        t.ts.initialize()
+
+        # The touch keeps the text of a file that is there.
+        t.assertEqual(
+            path.mock_calls,
+            [call.parent.mkdir(parents=True, exist_ok=True), call.touch()],
+        )
+
     @patch.object(TodoSource, '_files', new_callable=PropertyMock)
     def test_lists(t, files: PropertyMock) -> None:
         listed, prose, another = (

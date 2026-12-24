@@ -1,0 +1,6 @@
+usage: btodo init [-h]
+
+make the source directory ready for btodo: create it when it is missing, and start its history. its lists stay as they are
+
+options:
+  -h, --help  show this help message and exit

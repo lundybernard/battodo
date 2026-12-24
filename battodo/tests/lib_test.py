@@ -16,6 +16,7 @@ from ..lib import (
     get_journal_warning,
     get_manual,
     get_view,
+    init_source,
     update_item,
 )
 
@@ -863,6 +864,37 @@ def stamped(name: str, count: int) -> Mock:
     backfill.path = Path(name)
     backfill.tasks = [sentinel.task] * count
     return backfill
+
+
+class InitSourceTests(TestCase):
+    """Unit tests for battodo.lib.init_source."""
+
+    def setUp(t):
+        patcher = patch(f'{SRC}.TodoSource', autospec=True)
+        t.TodoSource = patcher.start()
+        t.addCleanup(patcher.stop)
+        t.source = Mock(
+            spec=['path', 'initialized', 'initialize'], path=Mock(spec=Path)
+        )
+        t.source.path.resolve.return_value = Path('/a-source')
+        t.TodoSource.from_config.return_value = t.source
+
+    def test_new_source(t):
+        t.source.initialized = False
+
+        ret = init_source(sentinel.conf)
+
+        t.assertEqual(ret, 'initialized /a-source')
+        t.source.initialize.assert_called_once_with()
+        t.TodoSource.from_config.assert_called_once_with(sentinel.conf)
+
+    def test_initialized_source(t):
+        t.source.initialized = True
+
+        ret = init_source(sentinel.conf)
+
+        t.assertEqual(ret, '/a-source is already initialized')
+        t.source.initialize.assert_not_called()
 
 
 class GetManualTests(TestCase):

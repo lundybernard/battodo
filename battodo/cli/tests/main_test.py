@@ -208,6 +208,7 @@ class ArgparserTests(TestCase):
             (['history', 'brush pile'], 'history'),
             (['backfill'], 'backfill'),
             (['completed'], 'completed'),
+            (['init'], 'init'),
             (['skill'], 'skill'),
         ]
         for argv, name in cases:

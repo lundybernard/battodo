@@ -28,6 +28,7 @@ COMMANDS = (
     'note',
     'backfill',
     'completed',
+    'init',
     'skill',
 )
 

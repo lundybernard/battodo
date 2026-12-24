@@ -180,6 +180,17 @@ class CommandLibraryTests(TestCase):
                 )
 
         with (
+            t.subTest('init takes the configuration alone'),
+            patch('battodo.cli.program.init_source', autospec=True) as called,
+        ):
+            args = argparser().parse_args(['init'])
+
+            ret = args.command.output(t.conf, _command_inputs(args))
+
+            t.assertIs(ret, called.return_value)
+            called.assert_called_once_with(t.conf)
+
+        with (
             t.subTest('skill takes no argument'),
             patch('battodo.cli.program.get_manual', autospec=True) as called,
         ):

@@ -14,7 +14,7 @@ options:
 commands:
   for additional details on each command use: "btodo {command name} --help"
 
-  {view,add,show,history,update,done,note,backfill,completed,skill}
+  {view,add,show,history,update,done,note,backfill,completed,init,skill}
     view                for details use view --help
     add                 for details use add --help
     show                for details use show --help
@@ -24,4 +24,5 @@ commands:
     note                for details use note --help
     backfill            for details use backfill --help
     completed           for details use completed --help
+    init                for details use init --help
     skill               for details use skill --help

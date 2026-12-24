@@ -48,6 +48,15 @@ class TodoSource:
         """The source directory, `~` expanded."""
         return self._directory.expanduser()
 
+    @property
+    def initialized(self) -> bool:
+        """Whether the directory holds a history file, the mark of a source."""
+        raise NotImplementedError
+
+    def initialize(self) -> None:
+        """Create the directory and an empty history file, where missing."""
+        raise NotImplementedError
+
     @cached_property
     def lists(self) -> list['TodoList']:
         """Every todo list, by file path.

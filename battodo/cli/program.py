@@ -16,6 +16,7 @@ from ..lib import (
     get_completed,
     get_manual,
     get_view,
+    init_source,  # noqa: F401
     item_count,
 )
 from ..messages import MESSAGES
@@ -82,6 +83,17 @@ def _completed_arguments() -> ArgumentParser:
         help=MESSAGES['completed.period.help'],
     )
     return parser
+
+
+def init() -> Command:
+    raise NotImplementedError
+
+
+class _ConfigCommand(Command):
+    """A command that reads the configuration, and no clock."""
+
+    def output(self, conf: Configuration, inputs: dict[str, Any]) -> str:
+        raise NotImplementedError
 
 
 def skill() -> Command:

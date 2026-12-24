@@ -61,6 +61,7 @@ __all__ = [
     'get_journal_warning',
     'get_manual',
     'get_view',
+    'init_source',
     'item_count',
     'update_item',
 ]
@@ -595,6 +596,28 @@ def backfill_items(conf: Configuration, now: datetime) -> str:
         f'{listed.path.name}: stamped {len(listed.tasks)}'
         for listed in stamped
     )
+
+
+def init_source(conf: Configuration) -> str:
+    """Make the configured directory a source, and leave its lists as they are.
+
+    Parameters
+    ----------
+    conf : Configuration
+        The resolved configuration. Only the source directory is read.
+
+    Returns
+    -------
+    str
+        One line that names the directory. On an initialized source it
+        says so, and nothing changes.
+
+    Raises
+    ------
+    OSError
+        The directory or its history file cannot be created.
+    """
+    raise NotImplementedError
 
 
 def get_manual() -> str:
