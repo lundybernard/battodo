@@ -10,7 +10,7 @@ from ..table import (
     _table_width,
 )
 
-SRC = 'battodo.table'
+SRC = 'battodo.present.table'
 COLUMNS = ('NUM', 'TEXT')
 ALIGN = ('>', '<')
 # Two columns wide enough to lay a short row out without a cut.
@@ -20,7 +20,7 @@ CELLS = ('4.2', 'A cell')
 
 
 class PageTests(TestCase):
-    """Unit tests for battodo.table.Page."""
+    """Unit tests for battodo.present.table.Page."""
 
     def setUp(t) -> None:
         rows: list[tuple[str, ...]] = [('1', 'A cell'), ('12345', 'A')]
@@ -117,7 +117,7 @@ class PageTests(TestCase):
 
 
 class ElasticColumnTests(TestCase):
-    """Unit tests for battodo.table.ElasticColumn."""
+    """Unit tests for battodo.present.table.ElasticColumn."""
 
     def test_fit(t) -> None:
         # The indent, the gap and the other column take 9 of each line.
@@ -145,7 +145,7 @@ class ElasticColumnTests(TestCase):
 
 
 class TableTests(TestCase):
-    """Unit tests for battodo.table._Table."""
+    """Unit tests for battodo.present.table._Table."""
 
     def setUp(t) -> None:
         t.section = PageSection('another-list', [CELLS])
@@ -235,7 +235,7 @@ class TableTests(TestCase):
 
 
 class TableWidthTests(TestCase):
-    """Unit tests for battodo.table._table_width."""
+    """Unit tests for battodo.present.table._table_width."""
 
     def test_columns(t) -> None:
         ret = _table_width([1, 1, 1, 1, 1])
@@ -252,7 +252,7 @@ class TableWidthTests(TestCase):
 
 
 class ClipTests(TestCase):
-    """Unit tests for battodo.table._clip."""
+    """Unit tests for battodo.present.table._clip."""
 
     def test_fits(t) -> None:
         ret = _clip('abc', 3)

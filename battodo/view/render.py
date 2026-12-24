@@ -17,7 +17,7 @@ derive a task apart.
 from functools import cached_property
 from shutil import get_terminal_size
 
-from ..table import ElasticColumn, Page, PageSection
+from ..present.table import ElasticColumn, Page, PageSection
 from .selection import Category, Row, Selection
 
 _COLUMNS = ('RANK', 'P', 'LOE', 'TASK', 'DUE')

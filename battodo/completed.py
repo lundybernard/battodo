@@ -37,7 +37,7 @@ from batconf import Configuration
 from .completed_log import ATTRIBUTES_MARK, COMPLETED_LOG, DONE_STATUS
 from .lists import category_order
 from .parser import FIELD_RE, parse_date
-from .table import Page, PageSection
+from .present.table import Page, PageSection
 
 # The field separator a completion is written with. The log's name and
 # its statuses come from `completed_log`, which a write reads too.
