@@ -19,13 +19,13 @@ _WORK = """# Work
 
 ## Open
 
-- [ ] Deck rebuild [P:4] [LOE:8] [DUE:2026-08-12] [TAGS:yard,summer] \
-[ADDED:2026-07-06] [ID:9o71lx]
-      A description of the deck.
+- [ ] A parent task [P:4] [LOE:8] [DUE:2026-08-12] [TAGS:yard,summer] \
+[ADDED:2026-07-06] [ID:pt01ab]
+      A description of the task.
       Its second line.
-  - [ ] Chip the brush [LOE:2]
-  - [ ] Sweep
-  - [x] Buy the lumber [LOE:1]
+  - [ ] An open subtask [LOE:2]
+  - [ ] The fieldless subtask
+  - [x] A closed subtask [LOE:1]
 - [ ] Undated task [P:2]
 - [ ] Soon task [P:1] [DUE:2026-08-09] [ADDED:2026-07-25]
 

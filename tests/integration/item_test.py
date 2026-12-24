@@ -11,21 +11,21 @@ from unittest import TestCase
 from battodo.present import ItemJsonView, ItemView
 from tests.items import a_three_task_source, read
 
-DECK_TEXT = """Deck rebuild
+DECK_TEXT = """A parent task
   list         work
-  id           9o71lx
+  id           pt01ab
   rank         8.0
   P            4.0
   LOE          8
   DUE          2026-08-12
   TAGS         yard, summer
   ADDED        2026-07-06
-  description  A description of the deck.
+  description  A description of the task.
                Its second line.
   subtasks
-    [ ] Chip the brush [LOE:2]
-    [ ] Sweep
-    [x] Buy the lumber [LOE:1]"""
+    [ ] An open subtask [LOE:2]
+    [ ] The fieldless subtask
+    [x] A closed subtask [LOE:1]"""
 
 
 class ItemJsonViewTests(TestCase):
@@ -38,13 +38,13 @@ class ItemJsonViewTests(TestCase):
 
     def test_json(t) -> None:
         with t.subTest('the item, its fields, and its children'):
-            ret = ItemJsonView(read(t.source, '9o71lx')).json
+            ret = ItemJsonView(read(t.source, 'pt01ab')).json
             t.assertEqual(
                 loads(ret),
                 {
                     'list': 'work',
-                    'id': '9o71lx',
-                    'title': 'Deck rebuild',
+                    'id': 'pt01ab',
+                    'title': 'A parent task',
                     'done': False,
                     'rank': 8.0,
                     'priority': 4.0,
@@ -54,11 +54,13 @@ class ItemJsonViewTests(TestCase):
                     'added': '2026-07-06',
                     'repeat': None,
                     'tags': ['yard', 'summer'],
-                    'description': 'A description of the deck.\nIts second line.',
+                    'description': (
+                        'A description of the task.\nIts second line.'
+                    ),
                     'subtasks': [
                         {
                             'id': None,
-                            'title': 'Chip the brush',
+                            'title': 'An open subtask',
                             'done': False,
                             'loe': 2,
                             'due': None,
@@ -70,7 +72,7 @@ class ItemJsonViewTests(TestCase):
                         },
                         {
                             'id': None,
-                            'title': 'Sweep',
+                            'title': 'The fieldless subtask',
                             'done': False,
                             'loe': None,
                             'due': None,
@@ -82,7 +84,7 @@ class ItemJsonViewTests(TestCase):
                         },
                         {
                             'id': None,
-                            'title': 'Buy the lumber',
+                            'title': 'A closed subtask',
                             'done': True,
                             'loe': 1,
                             'due': None,
@@ -107,9 +109,9 @@ class ItemViewTests(TestCase):
 
     def test_text(t) -> None:
         with t.subTest('every stored field, the description, the children'):
-            ret = ItemView(read(t.source, '9o71lx')).text
+            ret = ItemView(read(t.source, 'pt01ab')).text
             t.assertEqual(ret, DECK_TEXT)
 
         with t.subTest('part of a title selects the same task'):
-            ret = ItemView(read(t.source, 'deck')).text
+            ret = ItemView(read(t.source, 'a parent')).text
             t.assertEqual(ret, DECK_TEXT)
