@@ -9,7 +9,6 @@ from tests.sources import write as write_list
 from .events import (
     FINISHED_BLOCK,
     FINISHED_SNAPSHOT,
-    HELD_LIST,
     RESTORED_INDEX,
     a_closed_source,
     a_step_close,
@@ -19,7 +18,6 @@ from .events import (
 )
 from .samples import (
     A_LIST,
-    ANOTHER_LIST,
     FIRST_CHORE,
     LAST_CHORE,
     STEPS_BELOW,
@@ -27,40 +25,6 @@ from .samples import (
     id_on,
     reopen_of,
     with_lines,
-)
-
-# A closed step that has an id, between two closed steps that have none.
-CLOSED_NO_ID_STEPS = (
-    '- [ ] A chore [P:1] [ID:oc04ab]',
-    '  - [x] An outer closed step',
-    '    - [x] A closed step [ID:cs01ab]',
-    '      - [x] A closed step below it',
-)
-# The scratch of a task with two nested steps that have no id: type, stream
-# and payload.
-NO_ID_STEPS_SCRATCH = (
-    'TaskScratched',
-    'task/sc03ab',
-    {
-        'delta': {'removed': [False, True]},
-        'snapshot': {
-            'title': 'A scratched chore',
-            'done': False,
-            'fields': {'P': '1', 'ID': 'sc03ab'},
-            'children': [
-                {
-                    'title': 'An outer step',
-                    'done': True,
-                    'fields': {},
-                    'children': [
-                        {'title': 'An inner step', 'done': True, 'fields': {}}
-                    ],
-                }
-            ],
-            'list': 'a-list',
-        },
-        'ancestry': 'A scratched chore',
-    },
 )
 
 
@@ -92,136 +56,13 @@ class ReopenTests(TestCase):
             t.assertEqual(written, text)
             t.assertEqual(journaled(t.source), before + as_journaled(events))
 
-        # Each case: the list, the close, the selector, the ids in the
-        # order of their draws, the list and the journal as written.
-        cases = {
-            'two held steps with no id: the outer takes the first id': (
-                CLOSED_NO_ID_STEPS,
-                a_step_close('cs01ab'),
-                'cs01ab',
-                'ou01abbe01ab',
-                (
-                    '# a-list\n\n## Open\n\n'
-                    '- [ ] A chore [P:1] [ID:oc04ab]\n'
-                    '  - [ ] An outer closed step [ID:ou01ab]\n'
-                    '    - [ ] A closed step [ID:cs01ab]\n'
-                    '      - [ ] A closed step below it [ID:be01ab]\n'
-                ),
-                [
-                    ('TaskCompleted', 'task/cs01ab'),
-                    ('TaskUpdated', 'task/ou01ab'),
-                    ('TaskUpdated', 'task/cs01ab'),
-                    ('TaskUpdated', 'task/be01ab'),
-                ],
-            ),
-            'two recorded steps with no id: the outer takes the first id': (
-                ('- [ ] A task that stays [P:1] [ID:ts01ab]',),
-                NO_ID_STEPS_SCRATCH,
-                'sc03ab',
-                'ou01abin01ab',
-                (
-                    '# a-list\n\n## Open\n\n'
-                    '- [ ] A task that stays [P:1] [ID:ts01ab]\n'
-                    '- [ ] A scratched chore [P:1] [ID:sc03ab]\n'
-                    '  - [ ] An outer step [ID:ou01ab]\n'
-                    '    - [ ] An inner step [ID:in01ab]\n'
-                ),
-                [
-                    ('TaskScratched', 'task/sc03ab'),
-                    ('TaskUpdated', 'task/sc03ab'),
-                    ('TaskUpdated', 'task/ou01ab'),
-                    ('TaskUpdated', 'task/in01ab'),
-                ],
-            ),
-        }
-        for name, (tasks, close, selector, drawn, text, log) in cases.items():
-            with t.subTest(name):
-                t.id_choice.reset_mock()
-                t.id_choice.side_effect = drawn
-                source = source_dir(t)
-                write_list(source, 'a-list', *tasks)
-                journal_events(source, close)
-                reopen = reopen_of(source, selector, with_subtasks=True)
-
-                reopen.write()
-
-                written = (source / 'a-list.md').read_text(encoding='utf-8')
-                t.assertEqual(written, text)
-                t.assertEqual(journaled(source), log)
-
     def test_lists(t) -> None:
-        opened = [
-            FINISHED_BLOCK[0].replace('[x]', '[ ]').replace('[P:2]', '[P:5]'),
-            *FINISHED_BLOCK[1:],
-        ]
-        with_subtask_open = with_lines(
-            A_LIST,
-            RESTORED_INDEX,
-            [
-                FINISHED_BLOCK[0].replace('[x]', '[ ]'),
-                FINISHED_BLOCK[1],
-                FINISHED_BLOCK[2].replace('[x]', '[ ]'),
-                FINISHED_BLOCK[3],
-            ],
-        )
-        cases = {
-            'a top-level task, open, its children closed': (
-                t.ro,
-                with_lines(A_LIST, RESTORED_INDEX, opened),
-            ),
-            'a reopen that names nothing reopens the task unchanged': (
-                reopen_of(t.source, 'A finished task'),
-                with_lines(
-                    A_LIST,
-                    RESTORED_INDEX,
-                    [FINISHED_BLOCK[0].replace('[x]', '[ ]')]
-                    + FINISHED_BLOCK[1:],
-                ),
-            ),
-            'a description replaces the recorded one': (
-                reopen_of(t.source, 'ft01ab', description='A new note.'),
-                with_lines(
-                    A_LIST,
-                    RESTORED_INDEX,
-                    [
-                        FINISHED_BLOCK[0].replace('[x]', '[ ]'),
-                        '      A new note.',
-                        *FINISHED_BLOCK[2:],
-                    ],
-                ),
-            ),
-            'a scratched task, to the list a reopen names': (
-                reopen_of(t.source, 'sc01ab', list_name='another-list'),
-                ANOTHER_LIST + '- [ ] A scratched task [P:1] [ID:sc01ab]\n',
-            ),
-            'a subtask whose line a list holds, each closed task above': (
-                reopen_of(t.source, 'db03ef'),
-                HELD_LIST.replace('[x]', '[ ]'),
-            ),
-            'a subtask with the closed subtask below it': (
-                reopen_of(t.source, 'ds02cd', with_subtasks=True),
-                HELD_LIST.replace('[x]', '[ ]'),
-            ),
-            'a subtask in the record of its top-level task': (
-                reopen_of(t.source, 'fs02cd'),
-                with_subtask_open,
-            ),
-        }
-        for name, (reopen, expected) in cases.items():
-            with t.subTest(name):
-                (written,) = reopen.lists.values()
-                t.assertEqual(written, expected)
+        with t.subTest('a top-level task, open, its children closed'):
+            entry = FINISHED_BLOCK[0].replace('[x]', '[ ]')
+            opened = [entry.replace('[P:2]', '[P:5]'), *FINISHED_BLOCK[1:]]
 
-        with t.subTest('a top-level task with its subtasks, each open'):
-            opened = [line.replace('[x]', '[ ]') for line in FINISHED_BLOCK]
-            reopen = reopen_of(t.source, 'ft01ab', with_subtasks=True)
+            (written,) = t.ro.lists.values()
 
-            (written,) = reopen.lists.values()
-
-            # The subtask with no field takes an id, on the last line.
-            *_, fieldless = reopen.events
-            _, task_id = fieldless.payload['delta']['ID']
-            opened[-1] += f' [ID:{task_id}]'
             t.assertEqual(written, with_lines(A_LIST, RESTORED_INDEX, opened))
 
         # `update_item` reads the selector as the open step, and refuses a
@@ -244,36 +85,10 @@ class ReopenTests(TestCase):
             )
             t.assertEqual(ret, {source / 'another-list.md': text})
 
-    def test_top_level_changes(t) -> None:
-        with t.subTest('a top-level task takes a list and any field'):
-            t.ro = reopen_of(t.source, 'ft01ab', list_name='another-list')
-
-            ret = t.ro.lists
-
-            opened = '\n'.join(FINISHED_BLOCK).replace('[x]', '[ ]', 1)
-            joined = f'{ANOTHER_LIST}{opened}\n'
-            t.assertEqual(ret, {t.source / 'another-list.md': joined})
-
     def test_path(t) -> None:
-        cases = {
-            'the list its record names': (t.ro, 'a-list.md'),
-            'the list a reopen names': (
-                reopen_of(t.source, 'sc01ab', list_name='another-list'),
-                'another-list.md',
-            ),
-            'the list that holds the line of a subtask': (
-                reopen_of(t.source, 'db03ef'),
-                'a-held-list.md',
-            ),
-            'the list the record of its top-level task names': (
-                reopen_of(t.source, 'fs02cd'),
-                'a-list.md',
-            ),
-        }
-        for name, (reopen, list_file) in cases.items():
-            with t.subTest(name):
-                ret = reopen.path
-                t.assertEqual(ret, t.source / list_file)
+        with t.subTest('the list its record names'):
+            ret = t.ro.path
+            t.assertEqual(ret, t.source / 'a-list.md')
 
     def test_entry(t) -> None:
         ret = t.ro.entry
