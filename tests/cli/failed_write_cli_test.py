@@ -99,6 +99,24 @@ class FailedWriteTests(TestCase):
         t.assertEqual(file_texts(source), SOURCE_FILES)
         t.assertEqual(ret, ('', message, 1))
 
+    def test_no_room_for_list(t) -> None:
+        """A list with no room takes the journal and the log back."""
+        source = a_two_list_source(t)
+        listed = source / 'a-list.md'
+        # The list alone is longer than the room.
+        description = '      A line of a long description.\n' * 100
+        listed.write_text(
+            SOURCE_FILES['a-list.md'] + description, encoding='utf-8'
+        )
+        before = file_texts(source)
+
+        with no_room(2000):
+            ret = run_on(source, 'task', 'ts01ab', 'done')
+
+        message = f"[Errno 27] File too large: '{listed}'\n"
+        t.assertEqual(ret, ('', message, 1))
+        t.assertEqual(file_texts(source), before | {'completed.md': ''})
+
 
 def run_on(source: Path, *args: str) -> tuple[str, str, Any]:
     """The stdout, the stderr and the exit code of `btodo` on `source`."""
