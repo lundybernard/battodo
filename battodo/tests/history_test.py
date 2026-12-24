@@ -387,15 +387,15 @@ class TaskStreamTests(TestCase):
             t.assertIsNone(ret)
 
     @patch.object(TaskStream, 'own_events', new_callable=PropertyMock)
-    def test_own(t, own_events: PropertyMock) -> None:
+    def test_parent_path(t, own_events: PropertyMock) -> None:
         own_events.return_value = [
-            Mock(spec=['raw'], raw=sentinel.first_raw),
-            Mock(spec=['raw'], raw=sentinel.last_raw),
+            Mock(spec=['parent_path'], parent_path='A first task'),
+            Mock(spec=['parent_path'], parent_path='A last task'),
         ]
 
-        ret = t.ts.own
+        ret = t.ts.parent_path
 
-        t.assertEqual(ret, [sentinel.first_raw, sentinel.last_raw])
+        t.assertEqual(ret, 'A last task')
 
 
 def an_entry(kind: str, day: date, attrs: dict[str, str]) -> Mock:
@@ -667,6 +667,24 @@ class JournalEventTests(TestCase):
             t.payload['parent'] = 'pf11pf'
             ret = t.je.parent_id
             t.assertEqual(ret, 'pf11pf')
+
+    def test_parent_path(t) -> None:
+        t.payload['snapshot'] = {'title': 'A subtask'}
+        cases = {
+            'the path without the title of the subtask': (
+                'A task > A step > A subtask',
+                'A task > A step',
+            ),
+            'a parent with the same title stays in it': (
+                'A task > A subtask > A subtask',
+                'A task > A subtask',
+            ),
+        }
+        for name, (ancestry, expected) in cases.items():
+            with t.subTest(name):
+                t.payload['ancestry'] = ancestry
+                ret = t.je.parent_path
+                t.assertEqual(ret, expected)
 
 
 class HistoryViewTests(TestCase):

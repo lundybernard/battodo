@@ -20,6 +20,7 @@ from batconf import Configuration
 
 from .journal import COMPLETED_EVENT, SCRATCHED_EVENT, Journal
 from .lists import TodoSource
+from .parser import ANCESTRY_SEPARATOR
 from .selector import Selector
 
 # The text form of a history indents each level by two spaces.
@@ -294,9 +295,9 @@ class TaskStream:
         )  # fmt: skip
 
     @property
-    def own(self) -> list[dict[str, Any]]:
-        """The raw record of each event of the task's own, in order."""
-        return [event.raw for event in self.own_events]
+    def parent_path(self) -> str:
+        """The path of the parent, as the last event of a subtask has it."""
+        return self.own_events[-1].parent_path
 
 
 class HistoryEntry:
@@ -462,6 +463,13 @@ class JournalEvent:
     def parent_id(self) -> str | None:
         """The id of the parent the record names, or None."""
         return self._payload.get('parent')
+
+    @property
+    def parent_path(self) -> str:
+        """The path of titles to the parent. Only a nested event has one."""
+        return self._payload['ancestry'].removesuffix(
+            f'{ANCESTRY_SEPARATOR}{self._snapshot_title}'
+        )
 
 
 class HistoryView:

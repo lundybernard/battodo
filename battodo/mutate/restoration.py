@@ -7,7 +7,7 @@ from typing import Any
 from ..history import StreamSelection, TaskStream
 from ..journal import Journal
 from ..lists import TodoList
-from ..parser import ANCESTRY_SEPARATOR, TaskNode, TodoDocument
+from ..parser import TaskNode, TodoDocument
 from ..selector import SelectionError
 from .recorded_task import RecordedTask
 from .task_reference import TaskReference
@@ -193,7 +193,7 @@ class Restoration:
         """The parent of a subtask: its `[ID:]`, or else its path."""
         if self.stream.parent_id:
             return f'[ID:{self.stream.parent_id}]'
-        return repr(self._parent_path)
+        return repr(self.stream.parent_path)
 
     @property
     def _closed_streams(self) -> list[TaskStream]:
@@ -203,13 +203,6 @@ class Restoration:
             for stream in self._streams
                 if stream.closed
         ]  # fmt: skip
-
-    @property
-    def _parent_path(self) -> str:
-        """The path of the parent, as the last event of a subtask has it."""
-        return self._last_payload['ancestry'].removesuffix(
-            f'{ANCESTRY_SEPARATOR}{self._last_payload["snapshot"]["title"]}'
-        )
 
     @property
     def _streams(self) -> list[TaskStream]:
@@ -240,11 +233,6 @@ class Restoration:
     def _journal(self) -> Journal:
         """The journal of the source."""
         return self._task.source.journal
-
-    @property
-    def _last_payload(self) -> dict[str, Any]:
-        """The payload of the last event of the task's own."""
-        return self.stream.own[-1]['payload']
 
     @property
     def path(self) -> Path:

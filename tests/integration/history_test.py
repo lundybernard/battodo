@@ -521,11 +521,16 @@ class TaskStreamTests(TestCase):
             ret = t.fence.parent_id
             t.assertIsNone(ret)
 
-    def test_own(t) -> None:
-        ret = t.permit.own
-        # The close of a child that an old journal keeps on the stream.
+    def test_parent_path(t) -> None:
+        ret = t.paint.parent_path
+        t.assertEqual(ret, 'Paint a fence')
+
+    def test_own_events(t) -> None:
+        ret = t.permit.own_events
+        # Without the close of a child that an old journal keeps on the
+        # stream.
         t.assertEqual(
-            [event['type'] for event in ret],
+            [event.kind for event in ret],
             ['TaskAdded', 'TaskUpdated', 'TaskCompleted', 'TaskAnnotated'],
         )
 

@@ -380,7 +380,6 @@ class RestorationTests(TestCase):
             ],
         )
 
-    @patch.object(Restoration, '_parent_path', 'A task > A step')
     @patch.object(Restoration, 'stream', new_callable=PropertyMock)
     def test__parent(t, stream: PropertyMock) -> None:
         cases = {
@@ -390,7 +389,9 @@ class RestorationTests(TestCase):
         for name, (parent_id, expected) in cases.items():
             with t.subTest(name):
                 stream.return_value = Mock(
-                    spec=['parent_id'], parent_id=parent_id
+                    spec=['parent_id', 'parent_path'],
+                    parent_id=parent_id,
+                    parent_path='A task > A step',
                 )
 
                 ret = t.rs._parent
@@ -408,29 +409,6 @@ class RestorationTests(TestCase):
         ret = t.rs._closed_streams
 
         t.assertEqual(ret, [first, last])
-
-    @patch.object(Restoration, '_last_payload', new_callable=PropertyMock)
-    def test__parent_path(t, last_payload: PropertyMock) -> None:
-        cases = {
-            'the path without the title of the subtask': (
-                'A task > A step > A subtask',
-                'A task > A step',
-            ),
-            'a parent with the same title stays in it': (
-                'A task > A subtask > A subtask',
-                'A task > A subtask',
-            ),
-        }
-        for name, (ancestry, expected) in cases.items():
-            with t.subTest(name):
-                last_payload.return_value = {
-                    'snapshot': {'title': 'A subtask'},
-                    'ancestry': ancestry,
-                }
-
-                ret = t.rs._parent_path
-
-                t.assertEqual(ret, expected)
 
     @patch.object(Restoration, '_refuse_unreadable_lines', autospec=True)
     @patch(f'{SRC}.TaskStream', autospec=True)
@@ -479,17 +457,6 @@ class RestorationTests(TestCase):
                 "no open task matches 'a selector'; a reopen reads the "
                 'journal, and these lines of a-journal are unreadable: 2, 5',
             )
-
-    @patch.object(Restoration, 'stream', new_callable=PropertyMock)
-    def test__last_payload(t, stream: PropertyMock) -> None:
-        stream.return_value = Mock(
-            spec=['own'],
-            own=[{'payload': sentinel.first}, {'payload': sentinel.last}],
-        )
-
-        ret = t.rs._last_payload
-
-        t.assertIs(ret, sentinel.last)
 
     @patch.object(Restoration, '_target', new_callable=PropertyMock)
     def test_path(t, target: PropertyMock) -> None:
