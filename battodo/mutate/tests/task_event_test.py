@@ -51,16 +51,14 @@ class TaskEventTests(TestCase):
 
             ret = t.te._payload
 
-            t.assertEqual(
-                list(ret.items()),
-                [
-                    ('delta', {'done': [False, True]}),
-                    ('snapshot', sentinel.snapshot),
-                    ('ancestry', 'a path'),
-                    ('attrs', {'cost': '45.00'}),
-                    ('completed_on', '2026-08-01'),
-                ],
-            )
+            in_order = [
+                ('delta', {'done': [False, True]}),
+                ('snapshot', sentinel.snapshot),
+                ('ancestry', 'a path'),
+                ('attrs', {'cost': '45.00'}),
+                ('completed_on', '2026-08-01'),
+            ]
+            t.assertEqual([*ret.items()], in_order)
 
     def test__change(t) -> None:
         with t.subTest('no delta takes no key'):

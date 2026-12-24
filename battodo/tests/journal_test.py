@@ -185,19 +185,17 @@ class JournalTests(TestCase):
         ret = t.journal.streams
 
         # In the order of its first event, each in journal order.
-        t.assertEqual(
-            list(ret.items()),
-            [
-                (
-                    'task/bb',
-                    [
-                        {'seq': 1, 'stream_id': 'task/bb'},
-                        {'seq': 3, 'stream_id': 'task/bb'},
-                    ],
-                ),
-                ('task/aa', [{'seq': 2, 'stream_id': 'task/aa'}]),
-            ],
-        )
+        in_order = [
+            (
+                'task/bb',
+                [
+                    {'seq': 1, 'stream_id': 'task/bb'},
+                    {'seq': 3, 'stream_id': 'task/bb'},
+                ],
+            ),
+            ('task/aa', [{'seq': 2, 'stream_id': 'task/aa'}]),
+        ]
+        t.assertEqual([*ret.items()], in_order)
 
     @patch.object(Journal, 'streams', new_callable=PropertyMock)
     def test_task_ids(t, streams: PropertyMock) -> None:

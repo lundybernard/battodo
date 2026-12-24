@@ -89,7 +89,8 @@ class MessageCatalogTests(TestCase):
             if text is not None
         }
 
-        t.assertEqual(set(MESSAGES.values()) - shown, set())
+        unused = set(MESSAGES.values()) - shown
+        t.assertEqual(unused, set())
 
 
 class ArgparserTests(TestCase):
@@ -259,7 +260,10 @@ class ArgparserTests(TestCase):
                 t.assertEqual(args.priority, '4')
 
     def test_add_priority_help(t):
-        ret = dict(documented(subparsers(t.parser)['btodo list add']))
+        add_parser = subparsers(t.parser)['btodo list add']
+
+        ret = dict(documented(add_parser))
+
         t.assertEqual(
             ret['priority'],
             'priority multiplier, 0 and up; absent reads as the neutral 1',

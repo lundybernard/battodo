@@ -431,24 +431,20 @@ class OpenedTaskTests(TestCase):
 
             ret = t.ot._delta
 
-            t.assertEqual(
-                list(ret.items()),
-                [('P', ['4', '5']), ('done', [True, False])],
-            )
+            in_order = [('P', ['4', '5']), ('done', [True, False])]
+            t.assertEqual([*ret.items()], in_order)
 
         with t.subTest('a task with no id takes one before the opening'):
             t.task_id.delta = {'ID': [None, 'pp02cd']}
 
             ret = t.ot._delta
 
-            t.assertEqual(
-                list(ret.items()),
-                [
-                    ('P', ['4', '5']),
-                    ('ID', [None, 'pp02cd']),
-                    ('done', [True, False]),
-                ],
-            )
+            in_order = [
+                ('P', ['4', '5']),
+                ('ID', [None, 'pp02cd']),
+                ('done', [True, False]),
+            ]
+            t.assertEqual([*ret.items()], in_order)
             # The changes that the reopen gives stay as they were.
             t.assertEqual(t.ot._raw_delta, {'P': ['4', '5']})
 

@@ -513,8 +513,11 @@ class JournalEventTests(TestCase):
 
         with t.subTest('the attributes in recorded order'):
             t.payload['attrs'] = {'k': 'v', 'a': 'b'}
+
             ret = t.je.attrs
-            t.assertEqual(list(ret.items()), [('k', 'v'), ('a', 'b')])
+
+            in_order = [('k', 'v'), ('a', 'b')]
+            t.assertEqual([*ret.items()], in_order)
 
     def test_reopen(t) -> None:
         cases: dict[str, tuple[dict[str, Any], bool]] = {

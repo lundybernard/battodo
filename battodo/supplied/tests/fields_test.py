@@ -27,16 +27,14 @@ class SuppliedFieldsTests(TestCase):
         ret = t.sf.ordered
 
         # The fields as read, in SCHEMA.md order.
-        t.assertEqual(
-            list(ret.items()),
-            [
-                ('P', '3'),
-                ('LOE', '2'),
-                ('DUE', '2026-09-01'),
-                ('REPEAT', '7d'),
-                ('TAGS', 'a-tag'),
-            ],
-        )
+        in_order = [
+            ('P', '3'),
+            ('LOE', '2'),
+            ('DUE', '2026-09-01'),
+            ('REPEAT', '7d'),
+            ('TAGS', 'a-tag'),
+        ]
+        t.assertEqual([*ret.items()], in_order)
 
     @patch.object(SuppliedFields, '_given', new_callable=PropertyMock)
     def test_checked(t, given: PropertyMock) -> None:
@@ -52,10 +50,8 @@ class SuppliedFieldsTests(TestCase):
 
             ret = t.sf.checked
 
-            t.assertEqual(
-                list(ret.items()),
-                [('DUE', '2026-09-01'), ('TAGS', 'a-tag')],
-            )
+            in_order = [('DUE', '2026-09-01'), ('TAGS', 'a-tag')]
+            t.assertEqual([*ret.items()], in_order)
 
     @patch.object(SuppliedFields, '_read', new_callable=PropertyMock)
     def test_given(t, read: PropertyMock) -> None:
@@ -90,16 +86,14 @@ class SuppliedFieldsTests(TestCase):
             ret = t.sf._read
 
             plain_text.assert_called_with('TAGS', 'a-tag')
-            t.assertEqual(
-                list(ret.items()),
-                [
-                    ('P', '3'),
-                    ('LOE', None),
-                    ('DUE', None),
-                    ('REPEAT', None),
-                    ('TAGS', 'the read tags'),
-                ],
-            )
+            in_order = [
+                ('P', '3'),
+                ('LOE', None),
+                ('DUE', None),
+                ('REPEAT', None),
+                ('TAGS', 'the read tags'),
+            ]
+            t.assertEqual([*ret.items()], in_order)
 
         with t.subTest('a due date as the parser reads it'):
             plain_text.reset_mock()

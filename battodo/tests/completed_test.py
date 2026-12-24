@@ -214,12 +214,9 @@ class ReadRecordTests(TestCase):
     """Unit tests for battodo.completed.read_record."""
 
     def test_record(t) -> None:
+        expected = Record(date(2026, 8, 4), 'chores', 'A completed task')
         ret = read_record('2026-08-04 | chores | DONE | A completed task')
-
-        t.assertEqual(
-            ret,
-            Record(date(2026, 8, 4), 'chores', 'A completed task'),
-        )
+        t.assertEqual(ret, expected)
 
     def test_title(t) -> None:
         titles = {
@@ -239,12 +236,9 @@ class ReadRecordTests(TestCase):
 
         for name, (line, title) in titles.items():
             with t.subTest(name):
+                expected = Record(date(2026, 8, 4), 'work', title)
                 ret = read_record(line)
-
-                t.assertEqual(
-                    ret,
-                    Record(date(2026, 8, 4), 'work', title),
-                )
+                t.assertEqual(ret, expected)
 
     def test_skipped(t) -> None:
         skipped = {
@@ -269,13 +263,13 @@ class ReadRecordTests(TestCase):
             '2026-08-04 | work | DONE | Deck > Chip [LOE:2] '
             '[attrs:{"cost": "45.00"}]'
         )
+        expected = Record(
+            date(2026, 8, 4), 'work', 'Deck > Chip', {'cost': '45.00'}
+        )
 
         ret = read_record(line)
 
-        t.assertEqual(
-            ret,
-            Record(date(2026, 8, 4), 'work', 'Deck > Chip', {'cost': '45.00'}),
-        )
+        t.assertEqual(ret, expected)
 
 
 class SplitAttributesTests(TestCase):

@@ -39,13 +39,11 @@ class SuppliedAttributesTests(TestCase):
                 attribute_pair.mock_calls,
                 [call('a_key', 'a value'), call('other_key', 'other value')],
             )
-            t.assertEqual(
-                list(ret.items()),
-                [
-                    ('a_read_key', 'a read value'),
-                    ('other_read_key', 'other read value'),
-                ],
-            )
+            in_order = [
+                ('a_read_key', 'a read value'),
+                ('other_read_key', 'other read value'),
+            ]
+            t.assertEqual([*ret.items()], in_order)
 
         with t.subTest('no pair: no attribute'):
             attribute_pair.reset_mock()

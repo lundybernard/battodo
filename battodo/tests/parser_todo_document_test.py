@@ -126,8 +126,9 @@ class TodoDocumentTests(TestCase):
 
     def test_open_sections(t) -> None:
         with t.subTest('the line indices under the Open heading'):
+            open_indices = list(range(5, APPEND_INDEX + 1))
             ret = t.td._open_sections
-            t.assertEqual(ret, [list(range(5, APPEND_INDEX + 1))])
+            t.assertEqual(ret, [open_indices])
 
         with t.subTest('one list per Open section, each up to the next one'):
             t.td.lines = [

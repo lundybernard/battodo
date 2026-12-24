@@ -68,7 +68,8 @@ class MultiplierTests(TestCase):
             t.assertEqual(folded, sorted(folded))
 
         with t.subTest('and no two legacy values fold on to one'):
-            t.assertEqual(len(set(folded)), len(folded))
+            distinct = set(folded)
+            t.assertEqual(len(distinct), len(folded))
 
 
 class AgeScoreTests(TestCase):
