@@ -7,11 +7,14 @@ command reads its lists and before it writes one, or between two writes.
 
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from errno import ESTALE
+from os import strerror
 from pathlib import Path
 from typing import Any
 from unittest import TestCase
 from unittest.mock import patch
 
+from battodo.journal import Journal
 from battodo.mutate.changeset import Changeset
 from battodo.mutate.replacement import Replacement
 from tests.events import a_task_close, journal_events
@@ -111,6 +114,29 @@ class ChangedListTests(TestCase):
                 remaining = sorted(path.name for path in source.glob('*.md'))
                 t.assertEqual(remaining, names)
 
+    def test_replaced_journal(t) -> None:
+        """Another program replaces the journal file: no file changes."""
+        source = a_closed_two_list_source(t)
+        journal = source / '.journal' / 'log.jsonl'
+        before = file_texts(source)
+        args = ['task', 'ts01ab', 'update', '-p', '2']
+
+        with t.subTest('the write is refused'):
+            # The journal is open and locked at this step.
+            with another_writer(replace_file, journal, (Journal, '_take')):
+                ret = run_on(source, *args)
+
+            # The number and its text differ by operating system.
+            message = f"[Errno {ESTALE}] {strerror(ESTALE)}: '{journal}'\n"
+            t.assertEqual(ret, ('', message, 1))
+            t.assertEqual(file_texts(source), before)
+
+        with t.subTest('the same command works later'):
+            _, err, code = run_on(source, *args)
+
+            t.assertEqual((err, code), ('', 0))
+            t.assertIn('TaskUpdated', journal.read_text(encoding='utf-8'))
+
     def test_other_list(t) -> None:
         """A change to a list that the command does not write is no refusal."""
         source = a_two_list_source(t)
@@ -170,6 +196,13 @@ def add_line(path: Path) -> None:
     """Append a task of the other writer to the list at `path`."""
     with path.open('a', encoding='utf-8') as handle:
         handle.write(OTHER_LINE)
+
+
+def replace_file(path: Path) -> None:
+    """Rename a copy of the file at `path` over it, as file sync does."""
+    copy = path.with_name('a-copy')
+    copy.write_bytes(path.read_bytes())
+    copy.replace(path)
 
 
 def refusal(path: Path) -> str:

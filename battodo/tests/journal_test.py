@@ -1,6 +1,8 @@
 import json
 from datetime import UTC, datetime
+from errno import ESTALE
 from io import FileIO
+from os import strerror
 from pathlib import Path
 from unittest import TestCase
 from unittest.mock import (
@@ -535,7 +537,9 @@ class JournalTests(TestCase):
             t.assertEqual(t.journal.events, [{'seq': 1}, {'seq': 3}])
             t.assertEqual(t.journal.next_seq, 4)
 
-    def test__write_records(t) -> None:
+    @patch(f'{SRC}.samestat', autospec=True)
+    @patch(f'{SRC}.fstat', autospec=True)
+    def test__write_records(t, fstat: MagicMock, samestat: MagicMock) -> None:
         t.journal.text = '{"seq": 1}'
 
         t.journal._write_records(t.handle, [{'seq': 2}, {'seq': 3}])
@@ -547,6 +551,24 @@ class JournalTests(TestCase):
 
         with t.subTest('and synced to the disk it claims to be on'):
             t.fsync.assert_called_once_with(t.handle.fileno.return_value)
+
+        with t.subTest('the file at the path is the file it wrote'):
+            fstat.assert_called_once_with(t.handle.fileno.return_value)
+            samestat.assert_called_once_with(
+                fstat.return_value, t.file.stat.return_value
+            )
+
+        with t.subTest('another file at the path: an error names the path'):
+            samestat.return_value = False
+
+            with t.assertRaises(OSError) as caught:
+                t.journal._write_records(t.handle, [{'seq': 2}])
+
+            t.assertEqual(
+                str(caught.exception),
+                # The number and its text differ by operating system.
+                f'[Errno {ESTALE}] {strerror(ESTALE)}: {str(t.file)!r}',
+            )
 
     def test__lead(t) -> None:
         cases = {
