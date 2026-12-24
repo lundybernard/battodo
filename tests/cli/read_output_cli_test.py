@@ -431,14 +431,19 @@ def annotate(
     time: str = '19:00',
 ) -> None:
     """Record a note on a task in the journal, at `time` UTC on 2026-08-04."""
-    Journal(source).append(
+    journal = Journal(source)
+    event = journal.append(
         kind,
         f'task/{task_id}',
         {'snapshot': {'title': title}, 'attrs': {'note': note}},
         actor='agent',
         source_file='chores.md',
-        occurred_at=f'2026-08-04T{time}:00+00:00',
     )
+    # `append` raises a time that goes back, so the file takes `time` here.
+    records = journal.text.replace(
+        event['occurred_at'], f'2026-08-04T{time}:00+00:00'
+    )
+    journal.path.write_text(records)
 
 
 def refusal(t: TestCase, source: Path, *args: str) -> str:

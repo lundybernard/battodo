@@ -203,6 +203,18 @@ class Journal:
         """The `stream_seq` of the next event of `stream_id`."""
         return len(self.streams.get(stream_id, [])) + 1
 
+    def _ordered_time(self, instant: str) -> str:
+        """The later of `instant` and a microsecond after the latest event.
+
+        A replay sorts the events by time, so a new event sorts last.
+        """
+        raise NotImplementedError
+
+    @property
+    def _latest(self) -> datetime | None:
+        """The latest time of an event, or None without an event."""
+        raise NotImplementedError
+
     def _write(self, handle: TextIO, event: dict[str, Any]) -> None:
         """Write `event` as one JSON line, and sync it to the disk."""
         handle.write(self._lead + dumps(event) + '\n')

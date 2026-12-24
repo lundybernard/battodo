@@ -23,6 +23,7 @@ from battodo.history import (
 )
 from battodo.journal import Journal
 from tests.environment import TZ
+from tests.integration.journal_test import ENVELOPE, write_journal
 
 NOW = datetime(2026, 10, 5, 10, 30, tzinfo=TZ)
 # Each event of the history fixture: type, stream, payload, occurred_at.
@@ -585,20 +586,28 @@ class HistoryJsonViewTests(TestCase):
 
 
 def history_source(t: TestCase) -> Path:
-    """A source whose journal holds HISTORY, removed when the test ends."""
+    """A source whose journal holds HISTORY, removed when the test ends.
+
+    The records are written as they are, because `Journal.append` raises
+    a time that is not later than the time before it.
+    """
     tmp = TemporaryDirectory()
     t.addCleanup(tmp.cleanup)
     source = Path(tmp.name)
-    journal = Journal(source)
-    for event_type, stream_id, payload, occurred_at in HISTORY:
-        journal.append(
-            event_type,
-            stream_id,
-            payload,
-            actor='agent',
-            source_file='a-list.md',
-            occurred_at=occurred_at,
+    records = [
+        ENVELOPE
+        | {
+            'seq': seq,
+            'type': event_type,
+            'stream_id': stream_id,
+            'payload': payload,
+            'occurred_at': occurred_at,
+        }
+        for seq, (event_type, stream_id, payload, occurred_at) in enumerate(
+            HISTORY, start=1
         )
+    ]
+    write_journal(source, records)
     return source
 
 

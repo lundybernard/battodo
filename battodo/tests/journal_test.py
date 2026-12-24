@@ -1,4 +1,5 @@
 import json
+from datetime import UTC, datetime
 from io import TextIOWrapper
 from pathlib import Path
 from unittest import TestCase
@@ -86,6 +87,7 @@ class JournalTests(TestCase):
             t.addCleanup(patcher.stop)
         t.uuid4.return_value = 'ffff-1'
         t.datetime.now.return_value.isoformat.return_value = STAMP
+        t.datetime.fromisoformat.side_effect = datetime.fromisoformat
 
         t.file = MagicMock(spec=Path)
         t.source = t.Path.return_value.expanduser.return_value
@@ -211,7 +213,7 @@ class JournalTests(TestCase):
             {'delta': {}},
             actor='agent',
             source_file='a-list.md',
-            occurred_at='2026-08-05T09:00:00+00:00',
+            occurred_at='2026-08-05T18:00:00+00:00',
         )
 
         with t.subTest('the journal directory is made before the write'):
@@ -233,7 +235,7 @@ class JournalTests(TestCase):
             t.assertEqual(ret['stream_seq'], 2)
 
         with t.subTest('the change time is given, the record time is now'):
-            t.assertEqual(ret['occurred_at'], '2026-08-05T09:00:00+00:00')
+            t.assertEqual(ret['occurred_at'], '2026-08-05T18:00:00+00:00')
             t.assertEqual(ret['recorded_at'], STAMP)
 
         with t.subTest('the event returned is the one written'):
@@ -244,7 +246,9 @@ class JournalTests(TestCase):
             t.assertNotIn('events', t.journal.__dict__)
             t.assertNotIn('_records', t.journal.__dict__)
 
-    def test_next_event(t) -> None:
+    @patch.object(Journal, '_ordered_time', autospec=True)
+    def test_next_event(t, _ordered_time: MagicMock) -> None:
+        _ordered_time.return_value = '2026-08-05T18:00:00+00:00'
         t.journal._records = [
             (1, {'stream_id': 'task/aa'}),
             (2, {'stream_id': 'task/bb'}),
@@ -270,7 +274,7 @@ class JournalTests(TestCase):
                     'stream_seq': 2,
                     'type': 'TaskUpdated',
                     'schema_version': SCHEMA_VERSION,
-                    'occurred_at': STAMP,
+                    'occurred_at': '2026-08-05T18:00:00+00:00',
                     'recorded_at': STAMP,
                     'metadata': {
                         'actor': 'agent',
@@ -279,8 +283,11 @@ class JournalTests(TestCase):
                     'payload': {'delta': {}},
                 },
             )
+            _ordered_time.assert_called_once_with(t.journal, STAMP)
 
-        with t.subTest('a given time is when the change happened'):
+        with t.subTest('a given time is the one that is ordered'):
+            _ordered_time.reset_mock()
+
             ret = t.journal.next_event(
                 'TaskUpdated',
                 'task/aa',
@@ -291,8 +298,11 @@ class JournalTests(TestCase):
                 recorded_at=STAMP,
             )
 
-            t.assertEqual(ret['occurred_at'], '2026-08-05T09:00:00+00:00')
+            t.assertEqual(ret['occurred_at'], '2026-08-05T18:00:00+00:00')
             t.assertEqual(ret['recorded_at'], STAMP)
+            _ordered_time.assert_called_once_with(
+                t.journal, '2026-08-05T09:00:00+00:00'
+            )
 
     def test_next_seq(t) -> None:
         with t.subTest('the first event is one'):
@@ -321,6 +331,46 @@ class JournalTests(TestCase):
         with t.subTest('a stream with no events starts at one'):
             ret = t.journal.next_stream_seq('task/cc')
             t.assertEqual(ret, 1)
+
+    def test__ordered_time(t) -> None:
+        raised = '2026-08-05T17:30:00.000001+00:00'
+        # Each case: the instant, and the time that the event takes.
+        cases = {
+            'a later instant stays': (
+                '2026-08-05T18:00:00+00:00',
+                '2026-08-05T18:00:00+00:00',
+            ),
+            'the latest instant is raised': (STAMP, raised),
+            'an earlier instant is raised past the latest': (
+                '2026-08-05T09:00:00+00:00',
+                raised,
+            ),
+        }
+        t.journal.events = [EVENT]
+        for name, (instant, expected) in cases.items():
+            with t.subTest(name):
+                ret = t.journal._ordered_time(instant)
+                t.assertEqual(ret, expected)
+
+        with t.subTest('an instant with no event before it stays'):
+            t.journal.events = []
+            ret = t.journal._ordered_time(STAMP)
+            t.assertEqual(ret, STAMP)
+
+    def test__latest(t) -> None:
+        with t.subTest('none without an event'):
+            t.journal.events = []
+            ret = t.journal._latest
+            t.assertIsNone(ret)
+
+        with t.subTest('the latest instant, by time and not by place'):
+            # The text of this earlier instant sorts last.
+            earlier = EVENT | {'occurred_at': '2026-08-05T19:00:00+02:00'}
+            t.journal.events = [earlier, EVENT, earlier]
+
+            ret = t.journal._latest
+
+            t.assertEqual(ret, datetime(2026, 8, 5, 17, 30, tzinfo=UTC))
 
     def test__write(t) -> None:
         t.journal.text = '{"seq": 1}'

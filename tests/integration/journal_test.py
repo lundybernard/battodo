@@ -73,9 +73,9 @@ class JournalTests(TestCase):
             t.assertTrue(event['recorded_at'].endswith('+00:00'))
             t.assertEqual(event['occurred_at'], event['recorded_at'])
 
-        with t.subTest('explicit occurred_at is preserved'):
-            other = t.append(occurred_at='2020-01-01T00:00:00+00:00')
-            t.assertEqual(other['occurred_at'], '2020-01-01T00:00:00+00:00')
+        with t.subTest('explicit later occurred_at is preserved'):
+            other = t.append(occurred_at='2100-01-01T00:00:00+00:00')
+            t.assertEqual(other['occurred_at'], '2100-01-01T00:00:00+00:00')
             t.assertNotEqual(other['recorded_at'], other['occurred_at'])
 
         with t.subTest('one json object per line'):

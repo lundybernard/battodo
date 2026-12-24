@@ -20,9 +20,9 @@ from unittest.mock import Mock
 from hypothesis import given
 from hypothesis import strategies as st
 
-from battodo.journal import Journal
 from battodo.lib import get_history
 from tests.environment import TZ
+from tests.integration.journal_test import ENVELOPE, write_journal
 
 from .mutate_test import refusal
 
@@ -313,19 +313,25 @@ def day_of(event: Recorded) -> date:
 
 @contextmanager
 def journaled(events: list[Recorded]) -> Iterator[Path]:
-    """A source directory whose journal holds `events`, in order."""
+    """A source directory whose journal holds `events`, in order.
+
+    The records are written as they are, because an old journal can hold
+    times that go back, and `Journal.append` raises such a time.
+    """
+    records = [
+        ENVELOPE
+        | {
+            'seq': seq,
+            'type': event.type,
+            'stream_id': f'task/{event.task_id}',
+            'payload': event.payload,
+            'occurred_at': event.occurred_at.isoformat(),
+        }
+        for seq, event in enumerate(events, start=1)
+    ]
     with TemporaryDirectory() as tmp:
         directory = Path(tmp)
-        journal = Journal(directory)
-        for event in events:
-            journal.append(
-                event.type,
-                f'task/{event.task_id}',
-                event.payload,
-                actor='agent',
-                source_file='a-list.md',
-                occurred_at=event.occurred_at.isoformat(),
-            )
+        write_journal(directory, records)
         yield directory
 
 
