@@ -353,11 +353,8 @@ class TaskNode:
     @property
     def loe(self) -> int | None:
         """The level of effort, or None when the value is unreadable."""
-        value = self.fields.get('LOE')
-        if not value:
-            return None
         try:
-            return int(value)
+            return int(self.fields.get('LOE', ''))
         except ValueError:
             return None
 
@@ -384,12 +381,9 @@ class TaskNode:
 
     @property
     def tags(self) -> list[str]:
-        raw = self.fields.get('TAGS')
-        if not raw:
-            return []
         return [
             tag
-            for tag in raw.split(',')
+            for tag in self.fields.get('TAGS', '').split(',')
                 if tag
         ]  # fmt: skip
 
@@ -443,9 +437,8 @@ class TaskNode:
             'done': self.done,
             'fields': dict(self.fields),
         }
-        description = self.description
-        if description is not None:
-            snapshot['description'] = description
+        if self.description is not None:
+            snapshot['description'] = self.description
         if self.children:
             snapshot['children'] = [child.snapshot for child in self.children]
         return snapshot
