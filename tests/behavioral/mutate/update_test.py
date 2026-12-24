@@ -1,5 +1,7 @@
 """Behavioral tests for an update, on real files."""
 
+from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 from unittest import TestCase
 
@@ -8,11 +10,23 @@ from battodo.lib import update_item
 from battodo.lists import ListError
 from battodo.repeat import RepeatError
 from tests.environment import configured
+from tests.import_script import files
 from tests.integration.mutate.samples import (
+    A_CHILD,
+    A_LIST,
+    A_TASK,
+    DESCRIPTION,
+    DESCRIPTION_LINES,
+    FIELDED_LIST,
+    NO_ID_TASK,
     NOW,
+    STEPPED_LIST,
     a_fielded_source,
     a_source,
+    a_stepped_source,
     an_id_choice,
+    with_lines,
+    without,
 )
 from tests.sources import held
 from tests.sources import write as write_list
@@ -20,6 +34,8 @@ from tests.sources import write as write_list
 
 class UpdateItemTests(TestCase):
     """Behavioral tests for battodo.lib.update_item, on an open task."""
+
+    maxDiff = None
 
     def test_refusals(t) -> None:
         """An update that does not read or fit, or is no change, raises."""
@@ -189,6 +205,140 @@ class UpdateItemTests(TestCase):
 
             line = '- [ ] New [P:1] [ID:ta01ab]'
             t.assertEqual(ret, f'{line}\n{source}/a-list.md')
+
+    def test_written_lists(t) -> None:
+        """An update writes what it names, and keeps every other line."""
+        moved_block = [
+            A_TASK.replace('[P:4]', '[P:5]'),
+            '      A note that stays put.',
+            A_CHILD,
+            '  - [ ] A fieldless subtask',
+        ]
+        # Each case: the source, the inputs, the text of each list written.
+        cases: dict[
+            str,
+            tuple[Callable[[TestCase], Path], dict[str, Any], dict[str, str]],
+        ] = {
+            'a move takes the whole block to the other list': (
+                a_source,
+                {
+                    'selector': '9o71lx',
+                    'priority': '5',
+                    'list_name': 'another-list',
+                },
+                {
+                    'a-list': without(A_LIST, 4, 5, 6, 7),
+                    'another-list': '\n'.join(
+                        ['# Another list', '', '## Open', *moved_block, '']
+                    ),
+                },
+            ),
+            'a description replaces the description lines': (
+                a_source,
+                {'selector': '9o71lx', 'description': DESCRIPTION},
+                {
+                    'a-list': with_lines(
+                        without(A_LIST, 5), 5, DESCRIPTION_LINES
+                    ),
+                },
+            ),
+            'an empty description clears them': (
+                a_source,
+                {'selector': '9o71lx', 'description': ''},
+                {'a-list': without(A_LIST, 5)},
+            ),
+            'a task with none takes them before its children': (
+                a_source,
+                {'selector': 'rr01ab', 'description': DESCRIPTION},
+                {'a-list': with_lines(A_LIST, 10, DESCRIPTION_LINES)},
+            ),
+            'a repeat of None clears it, the due date kept': (
+                a_source,
+                {'selector': 'rr01ab', 'repeat': 'None'},
+                {'a-list': A_LIST.replace(' [REPEAT:7d]', '')},
+            ),
+            'a repeat on a subtask, the due date kept': (
+                a_stepped_source,
+                {'selector': 'ps01ab', 'repeat': '1w'},
+                {
+                    'a-stepped-list': STEPPED_LIST.replace(
+                        '[LOE:1] [ID:ps01ab]',
+                        '[LOE:1] [ID:ps01ab] [REPEAT:1w]',
+                    ),
+                },
+            ),
+            'and None clears the repeat of a subtask': (
+                a_stepped_source,
+                {'selector': 'rs01ab', 'repeat': 'None'},
+                {'a-stepped-list': STEPPED_LIST.replace(' [REPEAT:7d]', '')},
+            ),
+            'a value the task holds is not written again': (
+                a_fielded_source,
+                {
+                    'selector': 'ef01ab',
+                    'priority': '2',
+                    'tags': 'another-tag',
+                    'description': 'A description line, indented by hand.',
+                },
+                {
+                    'a-fielded-list': FIELDED_LIST.replace(
+                        '[TAGS:a-tag]', '[TAGS:another-tag]'
+                    ),
+                },
+            ),
+        }
+        for name, (make_source, inputs, written) in cases.items():
+            with t.subTest(name):
+                source = make_source(t)
+                conf: Any = configured({'source_dir': str(source)})
+                before = files(source)
+
+                update_item(conf, NOW, **inputs)
+
+                t.assertEqual(files(source), {**before, **written})
+
+    def test_new_id(t) -> None:
+        """A task with no id takes a new one, last on its line."""
+        with t.subTest('a task with no id is given one'):
+            source = a_source(t)
+            conf: Any = configured({'source_dir': str(source)})
+            before = files(source)
+
+            update_item(conf, NOW, selector='A task with no id', priority='5')
+
+            (event,) = Journal(source).events
+            _, task_id = event['payload']['delta']['ID']
+            line = f'- [ ] A task with no id [P:5] [ID:{task_id}]'
+            text = A_LIST.replace(NO_ID_TASK, line)
+            t.assertEqual(files(source), {**before, 'a-list': text})
+
+        id_choice = an_id_choice(t)
+
+        with t.subTest('a task with no id takes one after its new field'):
+            id_choice.side_effect = 'nw01ab'
+            source = a_source(t)
+            conf = configured({'source_dir': str(source)})
+            before = files(source)
+
+            update_item(
+                conf, NOW, selector='A task with no id', due='2026-09-01'
+            )
+
+            line = f'{NO_ID_TASK} [DUE:2026-09-01] [ID:nw01ab]'
+            text = A_LIST.replace(NO_ID_TASK, line)
+            t.assertEqual(files(source), {**before, 'a-list': text})
+
+    def test_moved_task(t) -> None:
+        """A move takes the task from its list to the list that it names."""
+        with t.subTest('the list a move names'):
+            source = a_source(t)
+            conf: Any = configured({'source_dir': str(source)})
+
+            ret = update_item(
+                conf, NOW, selector='9o71lx', list_name='another-list'
+            )
+
+            t.assertEqual(ret, f'{A_TASK}\n{source}/another-list.md')
 
     def test_recorded_changes(t) -> None:
         """The event of an update records only what changed."""

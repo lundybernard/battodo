@@ -1,10 +1,8 @@
 """Contract tests for Update, against real files."""
 
-from pathlib import Path
 from secrets import choice
 from unittest import TestCase
 
-from battodo.mutate import Update
 from battodo.mutate.changeset import Changeset
 from battodo.selector import SelectionError
 from tests.sources import source_dir
@@ -12,25 +10,17 @@ from tests.sources import write as write_list
 
 from .events import as_journaled, journaled
 from .samples import (
-    A_CHILD,
     A_LIST,
     A_TASK,
     A_TASK_CHILDREN,
-    DESCRIPTION,
-    DESCRIPTION_LINES,
-    FIELDED_LIST,
-    NO_ID_TASK,
-    STEPPED_LIST,
     TODAY,
     TWO_ID_TASKS,
     a_fielded_source,
     a_source,
-    a_stepped_source,
     a_task,
     an_id_choice,
     id_on,
     update_of,
-    with_lines,
     without,
 )
 
@@ -70,116 +60,6 @@ class UpdateTests(TestCase):
             text = A_LIST.replace(A_TASK, RENAMED_TASK)
             t.assertEqual(ret, {t.source / 'a-list.md': text})
 
-        with t.subTest('a move takes the whole block to the other list'):
-            moved = update_of(
-                a_task(t.source, '9o71lx', TODAY),
-                {'P': '5'},
-                list_name='another-list',
-            )
-
-            ret = moved.lists
-
-            block = [
-                A_TASK.replace('[P:4]', '[P:5]'),
-                '      A note that stays put.',
-                A_CHILD,
-                '  - [ ] A fieldless subtask',
-            ]
-            t.assertEqual(
-                ret,
-                {
-                    t.source / 'a-list.md': without(A_LIST, 4, 5, 6, 7),
-                    t.source / 'another-list.md': '\n'.join(
-                        ['# Another list', '', '## Open', *block, '']
-                    ),
-                },
-            )
-
-        with t.subTest('a task with no id is given one'):
-            unidentified = update_of(
-                a_task(t.source, 'A task with no id', TODAY),
-                {'P': '5'},
-            )
-
-            (written,) = unidentified.lists.values()
-
-            (event,) = unidentified.events
-            _, task_id = event.payload['delta']['ID']
-            line = f'- [ ] A task with no id [P:5] [ID:{task_id}]'
-            t.assertEqual(written, A_LIST.replace(NO_ID_TASK, line))
-
-        with t.subTest('a task with no id takes one after its new field'):
-            t.id_choice.reset_mock()
-            t.id_choice.side_effect = 'nw01ab'
-            unidentified = update_of(
-                a_task(t.source, 'A task with no id', TODAY),
-                {'DUE': '2026-09-01'},
-            )
-
-            (written,) = unidentified.lists.values()
-
-            line = f'{NO_ID_TASK} [DUE:2026-09-01] [ID:nw01ab]'
-            t.assertEqual(written, A_LIST.replace(NO_ID_TASK, line))
-
-        with t.subTest('a description replaces the description lines'):
-            described = described_update(t.source, '9o71lx', DESCRIPTION)
-
-            (written,) = described.lists.values()
-
-            replaced = with_lines(without(A_LIST, 5), 5, DESCRIPTION_LINES)
-            t.assertEqual(written, replaced)
-
-        with t.subTest('an empty description clears them'):
-            cleared = described_update(t.source, '9o71lx', '')
-            (written,) = cleared.lists.values()
-            t.assertEqual(written, without(A_LIST, 5))
-
-        with t.subTest('a task with none takes them before its children'):
-            described = described_update(t.source, 'rr01ab', DESCRIPTION)
-            (written,) = described.lists.values()
-            t.assertEqual(written, with_lines(A_LIST, 10, DESCRIPTION_LINES))
-
-        with t.subTest('a repeat of None clears it, the due date kept'):
-            cleared = update_of(
-                a_task(t.source, 'rr01ab', TODAY), {'REPEAT': 'None'}
-            )
-            (written,) = cleared.lists.values()
-            t.assertEqual(written, A_LIST.replace(' [REPEAT:7d]', ''))
-
-        with t.subTest('a repeat on a subtask, the due date kept'):
-            changed = update_of(
-                a_task(a_stepped_source(t), 'ps01ab', TODAY), {'REPEAT': '1w'}
-            )
-            (written,) = changed.lists.values()
-            t.assertEqual(
-                written,
-                STEPPED_LIST.replace(
-                    '[LOE:1] [ID:ps01ab]', '[LOE:1] [ID:ps01ab] [REPEAT:1w]'
-                ),
-            )
-
-        with t.subTest('and None clears the repeat of a subtask'):
-            cleared = update_of(
-                a_task(a_stepped_source(t), 'rs01ab', TODAY),
-                {'REPEAT': 'None'},
-            )
-            (written,) = cleared.lists.values()
-            t.assertEqual(written, STEPPED_LIST.replace(' [REPEAT:7d]', ''))
-
-        with t.subTest('a value the task holds is not written again'):
-            kept = update_of(
-                a_task(a_fielded_source(t), 'ef01ab', TODAY),
-                {'P': '2', 'TAGS': 'another-tag'},
-                description='A description line, indented by hand.',
-            )
-
-            (written,) = kept.lists.values()
-
-            t.assertEqual(
-                written,
-                FIELDED_LIST.replace('[TAGS:a-tag]', '[TAGS:another-tag]'),
-            )
-
     def test_node(t) -> None:
         with t.subTest('the task the selector names'):
             ret = t.up.node
@@ -196,6 +76,7 @@ class UpdateTests(TestCase):
 
             t.assertEqual(ret.raw, '  - [ ] A fieldless subtask')
 
+        # `update_item` gives the same refusal, but from a `Reopen`.
         with t.subTest('a selector that names no task'):
             missing = update_of(a_task(t.source, 'nothing', TODAY), {'P': '5'})
             message = "no open task matches 'nothing'"
@@ -207,15 +88,6 @@ class UpdateTests(TestCase):
         with t.subTest('the list of the task, where no list is named'):
             ret = t.up.path
             t.assertEqual(ret, t.source / 'a-list.md')
-
-        with t.subTest('the list a move names'):
-            t.up = update_of(
-                a_task(t.source, '9o71lx', TODAY),
-                {},
-                list_name='another-list',
-            )
-            ret = t.up.path
-            t.assertEqual(ret, t.source / 'another-list.md')
 
     def test_entry(t) -> None:
         ret = t.up.entry
@@ -437,10 +309,3 @@ class UpdateTests(TestCase):
             with t.subTest(name):
                 (event,) = update.events
                 t.assertEqual(event.payload['delta'], expected)
-
-
-def described_update(source: Path, selector: str, description: str) -> Update:
-    """An update that names only a description."""
-    return update_of(
-        a_task(source, selector, TODAY), {}, description=description
-    )
