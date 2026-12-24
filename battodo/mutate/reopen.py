@@ -61,8 +61,7 @@ class Reopen:
             A supplied value is refused, the selector names several
             closed tasks, a subtask is given a list or a field only the
             top-level task carries, no list and no record holds the line
-            of a subtask, the title holds a line break, or a description
-            line is refused.
+            of a subtask, or the title or a description line is refused.
         SelectionError
             The selector names no closed task.
         ListError
@@ -208,8 +207,7 @@ class Reopen:
         ValueError
             The selector names several closed tasks, no list and no record
             holds the line of a subtask, a supplied value is refused,
-            the title holds a line break, or a description line is
-            refused.
+            or the title or a description line is refused.
         SelectionError
             The selector names no closed task.
         ListError

@@ -25,7 +25,8 @@ FIELD_NAMES: tuple[str, ...] = (
     'TAGS',
     'ID',
 )
-FIELD_RE = re.compile(rf'\[({"|".join(FIELD_NAMES)}):([^\]]*)\]')
+FIELD_START_RE = re.compile(rf'\[({"|".join(FIELD_NAMES)}):')
+FIELD_RE = re.compile(rf'{FIELD_START_RE.pattern}([^\]]*)\]')
 CHECKBOX_RE = re.compile(r'^(\s*)- \[([ xX])\]\s?(.*)$')
 OPEN_HEADING = '## Open'
 FENCE_RE = re.compile(r'`{3,}|~{3,}')

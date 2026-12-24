@@ -10,7 +10,7 @@ the source as it was.
 import re
 from datetime import date
 
-from .parser import CHECKBOX_RE, SCHEMA_FIELDS, parse_date
+from .parser import CHECKBOX_RE, FIELD_START_RE, SCHEMA_FIELDS, parse_date
 from .repeat import next_due
 
 # The fields a top-level task owns. SCHEMA.md gives a subtask no `P` of
@@ -94,7 +94,7 @@ class SuppliedEdit:
         Raises
         ------
         ValueError
-            The title holds a line break.
+            The title is refused.
         """
         if self._raw_title is None:
             return None
@@ -157,9 +157,9 @@ class SuppliedTitle:
         Raises
         ------
         ValueError
-            The title is refused as a `LineText`.
+            The title is refused as a `PlainText`.
         """
-        return LineText('title', self._raw_text).checked
+        return PlainText('title', self._raw_text).checked
 
 
 class PlainText:
@@ -183,7 +183,22 @@ class PlainText:
             known field, checked in that order. The parser reads a field
             wherever one starts on a task line.
         """
-        raise NotImplementedError
+        if self._marker is not None:
+            raise ValueError(
+                f'{self._name} must hold no field marker '
+                f'{self._marker.group()!r}, not {self._raw_text!r}'
+            )
+        return self._line
+
+    @property
+    def _marker(self) -> re.Match[str] | None:
+        """The first start of a field in the text, or None without one."""
+        return FIELD_START_RE.search(self._line)
+
+    @property
+    def _line(self) -> str:
+        """The text, on one line."""
+        return LineText(self._name, self._raw_text).checked
 
 
 class LineText:
@@ -296,8 +311,8 @@ class DescriptionLine:
 class SuppliedFields:
     """The fields a caller supplies to a write, read before any write.
 
-    A `TAGS` string is free-form, so it is refused only where it breaks
-    its task line.
+    A `TAGS` string is free-form, so it is refused only where its task
+    line does not read it back whole.
     """
 
     def __init__(self, fields: dict[str, str], today: date) -> None:
@@ -456,11 +471,11 @@ class SuppliedFields:
         Raises
         ------
         ValueError
-            The value is refused as a `LineText`.
+            The value is refused as a `PlainText`.
         """
         if self._raw_tags is None:
             return None
-        return LineText('TAGS', self._raw_tags).checked
+        return PlainText('TAGS', self._raw_tags).checked
 
     @property
     def _raw_tags(self) -> str | None:

@@ -134,8 +134,17 @@ btodo note <selector> [TEXT] [--attrs ATTRS]
   journal delta records only them.
   With no change left, `update` on an open task exits 1 with "nothing
   to update" and writes nothing; a closed task still reopens.
-- Give the title without `[FIELD:]` markup. Fields go in through their
-  own options.
+- Give a title and a `--tags` value without `[FIELD:]` markup. Give a
+  field through its own option. Leave out a field that the command has
+  no option for, such as `LOE` in `update`. btodo refuses a title or a
+  `--tags` value that holds the start of a field, closed or not: the
+  command exits 1, writes nothing and prints
+  `<name> must hold no field marker '<marker>', not '<value>'`.
+  `<name>` is `title` or `TAGS`, and `<marker>` is the first start of a
+  field, such as `[P:`. The fields are `P`, `LOE`, `DUE`, `BUMPED`,
+  `ADDED`, `REPEAT`, `TAGS` and `ID`, in upper case with no space, so
+  `[WIP]` and `[p:5]` stay text. btodo also refuses a text that the task
+  already holds. To keep that text, leave its option off.
 - Give a title, a `--repeat` value and a `--tags` value on one line.
   btodo refuses each that holds a line break, a trailing one included:
   the command exits 1, writes nothing and prints

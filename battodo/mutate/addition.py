@@ -60,9 +60,9 @@ class Addition:
             `list_name` names no discovered list.
         ValueError
             A supplied `P`, `LOE`, `DUE`, `REPEAT` or `TAGS` is refused,
-            the title holds a line break, or a description line is
-            refused. `RepeatError`, a ValueError, covers a `REPEAT` that
-            gives no next date.
+            or the title or a description line is refused.
+            `RepeatError`, a ValueError, covers a `REPEAT` that gives no
+            next date.
         """
         text = self._text
         return {self.path: text}
@@ -196,8 +196,8 @@ class SubtaskAddition:
         SelectionError
             The parent's selector does not name exactly one open task.
         ValueError
-            The parent is a task in another list, the title holds a line
-            break, or a description line is refused.
+            The parent is a task in another list, or the title or a
+            description line is refused.
         """
         text = self._text
         return {self.path: text}

@@ -135,9 +135,9 @@ class Task:
             The selector does not name exactly one open task.
         ValueError
             A field is one that only a top-level task carries, or is
-            refused, the task is in another list, the title holds a line
-            break, or a description line is refused. Each refusal is
-            raised before anything is written.
+            refused, the task is in another list, or the title or a
+            description line is refused. Each refusal is raised before
+            anything is written.
         """
         addition = SubtaskAddition(
             self,
@@ -244,9 +244,9 @@ class Task:
             The edit names a list that does not exist.
         ValueError
             `with_subtasks` is set, the edit changes nothing, a field
-            is refused, the title holds a line break, a description
-            line is refused, or the task cannot take the edit. Each
-            refusal is raised before anything is written.
+            is refused, the title or a description line is refused, or
+            the task cannot take the edit. Each refusal is raised before
+            anything is written.
         """
         update = Update(self, edit, attrs, with_subtasks)
         update.write()
@@ -289,10 +289,10 @@ class Task:
             the list that the task left does not exist.
         ValueError
             The selector names several closed tasks, a field is
-            refused, the title holds a line break, a description line is
-            refused, the task cannot take the edit, or no list and no
-            record holds the line of a subtask. Each refusal is raised
-            before anything is written.
+            refused, the title or a description line is refused, the task
+            cannot take the edit, or no list and no record holds the line
+            of a subtask. Each refusal is raised before anything is
+            written.
         """
         reopen = Reopen(self, edit, attrs, with_subtasks)
         reopen.write()

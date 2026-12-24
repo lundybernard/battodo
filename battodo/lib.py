@@ -280,8 +280,8 @@ def add_item(
         The parent does not name exactly one open task.
     ValueError
         The attributes do not read, a supplied field is refused, the
-        title holds a line break, a description line is refused, or the
-        parent cannot hold a subtask. Raised before anything is written.
+        title or a description line is refused, or the parent cannot hold
+        a subtask. Raised before anything is written.
     """
     checked = SuppliedAttributes(attrs, note).checked
     fields = _supplied(
@@ -384,8 +384,7 @@ def update_item(
     ValueError
         The attributes do not read, nothing named changes an open
         task, the task cannot carry a field, a supplied value is
-        refused, the title holds a line break, or a description line
-        is refused.
+        refused, or the title or a description line is refused.
         A reopen also refuses several closed tasks, and a subtask line
         that no list and no record holds. Raised before anything is
         written.

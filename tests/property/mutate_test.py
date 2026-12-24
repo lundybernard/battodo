@@ -125,6 +125,17 @@ REFUSED_LINES = (
 )
 # What a supplied text holds where it breaks its task line.
 LINE_BREAKERS = ('\n', '\r', '\r\n')
+# How each known field starts. The name keeps each apart from `NEW_ID`.
+FIELD_MARKERS = (
+    '[P:',
+    '[LOE:',
+    '[DUE:',
+    '[BUMPED:',
+    '[ADDED:',
+    '[REPEAT:',
+    '[TAGS:',
+    '[ID:',
+)
 # An attribute key, and the comma-then-key that ends a segment.
 ATTRIBUTE_KEY = r'[a-z][a-z0-9_]*'
 SEPARATOR_RE = re.compile(rf',[ \t]*{ATTRIBUTE_KEY}=')
@@ -538,14 +549,22 @@ def list_names() -> st.SearchStrategy[str]:
 def supplied_titles() -> st.SearchStrategy[str]:
     """A title a caller supplies.
 
-    One draw in four holds one of `LINE_BREAKERS`.
+    One draw in four holds one of `breakers`.
     """
     broken = st.tuples(
         grammar.titles,
-        st.sampled_from(LINE_BREAKERS),
+        breakers(),
         grammar.titles,
     ).map(''.join)
     return either(grammar.titles, either(grammar.titles, broken))
+
+
+def breakers() -> st.SearchStrategy[str]:
+    """Text that changes how a task line reads back."""
+    return st.one_of(
+        st.sampled_from(LINE_BREAKERS),
+        st.sampled_from(FIELD_MARKERS),
+    )
 
 
 def attribute_maps() -> st.SearchStrategy[dict[str, str]]:
@@ -865,7 +884,7 @@ def added(
     attrs = attributes(given)
     name = list_file(before, list_name)
     values = checked(supplied(options, ADD_OPTIONS))
-    refuse_broken_line('title', title)
+    refuse_field('title', title)
     lines = description_lines(description or '')
     fields = {
         **ordered(values),
@@ -986,7 +1005,7 @@ def added_below(
     if name != file:
         raise ValueError(f'{parent!r} names a task in {file}, not {name}')
     node = ancestry[-1]
-    refuse_broken_line('title', title)
+    refuse_field('title', title)
     lines = description_lines(description or '')
     new = new_ids()
     stamped = not node.task_id
@@ -1071,7 +1090,7 @@ def updated(
         *_, ancestry = reached_task(found, list_name, fields)
         values = unheld(values, ancestry[-1])
     if title is not None:
-        refuse_broken_line('title', title)
+        refuse_field('title', title)
         *_, ancestry = reached_task(found, list_name, fields)
         title = None if title.strip() == ancestry[-1].title else title
     lines = updated_lines(description)
@@ -1329,7 +1348,7 @@ def reopened(
         refuse_root_fields(fields)
     left, file, doc = restored(before, closed, list_name)
     if title is not None:
-        refuse_broken_line('title', title)
+        refuse_field('title', title)
     lines = updated_lines(description)
     chains = descend(TodoDocument(doc.text).tasks, [])
     task_id = closed_id(closed)
@@ -1769,10 +1788,10 @@ def option_values(field: str) -> st.SearchStrategy[str]:
     """A value given for `field`.
 
     Three draws in four read as the field; the rest are any field value
-    of the grammar, or a readable one that ends in one of
-    `LINE_BREAKERS`. Half the readable `DUE`, `REPEAT` and `TAGS` draws
-    are `None`, which an update reads as a clear. An add refuses it as a
-    `DUE` or a `REPEAT`, and writes it as tags.
+    of the grammar, or a readable one that ends in one of `breakers`.
+    Half the readable `DUE`, `REPEAT` and `TAGS` draws are `None`, which
+    an update reads as a clear. An add refuses it as a `DUE` or a
+    `REPEAT`, and writes it as tags.
     """
     readable = {
         'P': st.integers(min_value=0, max_value=130).map(str),
@@ -1782,7 +1801,7 @@ def option_values(field: str) -> st.SearchStrategy[str]:
         'TAGS': either(grammar.field_values, st.just('None')),
     }
     reads = readable[field]
-    broken = st.tuples(reads, st.sampled_from(LINE_BREAKERS)).map(''.join)
+    broken = st.tuples(reads, breakers()).map(''.join)
     odd = either(grammar.field_values, broken)
     return either(reads, either(reads, odd))
 
@@ -1970,7 +1989,7 @@ def checked(fields: dict[str, str]) -> dict[str, str]:
         next_due(fields['REPEAT'], TODAY)
         refuse_broken_line('REPEAT', fields['REPEAT'])
     if 'TAGS' in fields:
-        refuse_broken_line('TAGS', fields['TAGS'])
+        refuse_field('TAGS', fields['TAGS'])
     return values
 
 
@@ -2020,6 +2039,26 @@ def refuse_broken_line(name: str, text: str) -> None:
     """
     if '\n' in text or '\r' in text:
         raise ValueError(f'{name} must hold no line break, not {text!r}')
+
+
+def refuse_field(name: str, text: str) -> None:
+    """Refuse a text that would add a field to its task line.
+
+    `name` names the text in the refusal.
+
+    Raises
+    ------
+    ValueError
+        `text` breaks its task line, or holds one of `FIELD_MARKERS`,
+        checked in that order. The refusal names the first marker.
+    """
+    refuse_broken_line(name, text)
+    held = [marker for marker in FIELD_MARKERS if marker in text]
+    if held:
+        first = min(held, key=text.index)
+        raise ValueError(
+            f'{name} must hold no field marker {first!r}, not {text!r}'
+        )
 
 
 def updated_lines(description: str | None) -> list[str] | None:

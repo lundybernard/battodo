@@ -63,8 +63,7 @@ class Update:
             The selector does not name exactly one open task.
         ValueError
             A subtask is given a field only the top-level task carries
-            or a list, the title holds a line break, or a description
-            line is refused.
+            or a list, or the title or a description line is refused.
         ListError
             The list named is not a discovered list.
         """

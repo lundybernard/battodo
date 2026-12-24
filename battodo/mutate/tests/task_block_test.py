@@ -120,8 +120,3 @@ class TaskBlockTests(TestCase):
                 items,
                 [('P', [None, '3']), ('ID', [None, 'zz01ab'])],
             )
-
-        with t.subTest('a field in the title is not in the delta'):
-            t.tb._raw_title = 'A title [LOE:5] around it'
-            ret = t.tb.delta
-            t.assertEqual(ret, {'P': [None, '3'], 'ID': [None, 'zz01ab']})

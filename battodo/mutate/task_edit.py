@@ -57,8 +57,8 @@ class TaskEdit:
         Raises
         ------
         ValueError
-            A field is refused, the title holds a line break, or a
-            description line is refused, checked in that order.
+            A field is refused, the title is refused, or a description
+            line is refused, checked in that order.
         """
         # All three are read. An `or` stops at the first change, and leaves
         # a refused value after it unread.
@@ -110,10 +110,10 @@ class TaskEdit:
         Raises
         ------
         ValueError
-            The title holds a line break, or a description line is refused.
+            The title or a description line is refused.
         """
-        # A title can hold a field, and a field set after the title
-        # replaces that one.
+        # The fields go first: `set_title` replaces the text before the
+        # first field, and a clear can remove that field.
         doc.set_fields(self._task.node.raw_index, fields)
         if self._title is not None:
             doc.set_title(self._task.node.raw_index, self._title)
@@ -146,7 +146,7 @@ class TaskEdit:
         Raises
         ------
         ValueError
-            The title holds a line break, or a description line is refused.
+            The title or a description line is refused.
         """
         moved = {} if list_change is None else {'list': [*list_change]}
         return {
