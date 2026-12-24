@@ -187,7 +187,8 @@ class DamagedJournalTests(TestCase):
                 t.list.write_text(f'# Chores\n\n## Open\n\n{tasks}')
                 for args in writes:
                     run_cli(args, t.env)
-                t.log.write_text(damage(*t.log.read_text().splitlines()))
+                records = t.log.read_text().splitlines()
+                t.log.write_text(damage(*records))
                 before = files(t.source)
 
                 out, err, code = run_cli(['task', selector, 'update'], t.env)

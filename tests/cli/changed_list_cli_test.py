@@ -105,9 +105,8 @@ class ChangedListTests(TestCase):
                     ret = run_on(source, 'task', 'ts01ab', 'done')
 
                 t.assertEqual(ret, ('', refusal(changed), 1))
-                t.assertEqual(
-                    sorted(path.name for path in source.glob('*.md')), names
-                )
+                remaining = sorted(path.name for path in source.glob('*.md'))
+                t.assertEqual(remaining, names)
 
     def test_other_list(t) -> None:
         """A change to a list that the command does not write is no refusal."""

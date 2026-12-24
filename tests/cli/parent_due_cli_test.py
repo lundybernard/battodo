@@ -195,9 +195,10 @@ class ShowJsonTests(TestCase):
 
         ret = output(t, t.source, 'task', 'pt01ab', 'show', '--format', 'json')
 
+        record = loads(ret)
         # A subtask that is a parent takes the earliest date of its block.
         t.assertEqual(
-            dates(loads(ret)),
+            dates(record),
             [
                 ('A parent task', '2026-08-12', '2026-08-04'),
                 ('A parent step', '2026-08-20', '2026-08-04'),

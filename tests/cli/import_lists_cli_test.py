@@ -700,7 +700,8 @@ class WriteTests(TestCase):
         t.assertEqual(files(t.source), WRITTEN)
         t.assertEqual(journal_texts(t.source), WRITTEN)
         copies = [t.backup, *t.backup.rglob('*')]
-        t.assertFalse(any(path.is_symlink() for path in copies))
+        holds_link = any(path.is_symlink() for path in copies)
+        t.assertFalse(holds_link)
         t.assertEqual(tree(t.backup), t.before)
 
     def test_change_during_the_run(t) -> None:

@@ -352,11 +352,10 @@ class CommandInputTests(TestCase):
                 f'[test.battodo]\ndate = "{STRAY_DATE}"\n',
                 encoding='utf-8',
             )
+            dated_config = TomlSource(str(config_file), config_env='test')
 
             ret = t.run_command(
-                ['task', 'Sweep deck', 'done'],
-                {},
-                TomlSource(str(config_file), config_env='test'),
+                ['task', 'Sweep deck', 'done'], {}, dated_config
             )
 
             t.assertEqual(ret, '2026-08-05 | yard | DONE | Sweep deck [P:2]\n')
