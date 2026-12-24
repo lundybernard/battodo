@@ -187,11 +187,12 @@ class RefusalOrderTests(TestCase):
         (t.fixture / 'a-list.md').write_text(A_LIST, encoding='utf-8')
         (t.fixture / 'b-list.md').write_text(B_LIST, encoding='utf-8')
         # Three more sources: one of a parked list alone, one of a list with
-        # no open task, and one of no list.
+        # no open task, and a new one. The last directory is no source.
         parked = make_source(t.fixture / 'parked')
         write_list(parked, 'parked-list', '- [ ] A parked task', parked=True)
         no_open_task = make_source(t.fixture / 'no-open-task')
         write_list(no_open_task, 'empty-list')
+        make_source(t.fixture / 'new-source')
         (t.fixture / 'no-lists').mkdir()
         close(t.fixture, 'cl01aa', 'A finished task', '2026-08-01')
         close(t.fixture, 'ct01aa', 'A closed twin', '2026-08-01')
@@ -274,6 +275,10 @@ class RefusalOrderTests(TestCase):
         with t.subTest(case='no list holds an open task'):
             no_open_task = str(t.source / 'no-open-task')
             t.assert_order(read, [CURVE], source_dir=no_open_task)
+
+        with t.subTest(case='a new source'):
+            new_source = str(t.source / 'new-source')
+            t.assert_order(read, [CURVE], source_dir=new_source)
 
     def test_get_item(t) -> None:
         read = partial(get_item, selector='ta01aa')

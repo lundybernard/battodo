@@ -58,6 +58,11 @@ class TodoSource:
         self.journal.path.parent.mkdir(parents=True, exist_ok=True)
         self.journal.path.touch()
 
+    @property
+    def unused(self) -> bool:
+        """Whether the directory is initialized, and its history is empty."""
+        raise NotImplementedError
+
     @cached_property
     def lists(self) -> list['TodoList']:
         """Every todo list, by file path.

@@ -195,10 +195,10 @@ class ViewCommandTests(TestCase):
                 '   3.0  3.0       A task\n',
             )
 
-        with t.subTest('a list with no open item leaves the header alone'):
+        with t.subTest('a list with no open item shows no items'):
             a_list.write_text('# A list\n\n## Open\n', encoding='utf-8')
             out = t.render(env={SOURCE_VAR: str(source)})
-            t.assertEqual(out, f'{header}\n')
+            t.assertEqual(out, f'{header}\n\nno items\n')
 
     def test_view_fenced_example(t) -> None:
         source = source_dir(t, TODO_DIR)

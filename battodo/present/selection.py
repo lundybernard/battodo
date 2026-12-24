@@ -51,6 +51,11 @@ class View:
         )
 
     @property
+    def _note(self) -> str:
+        """`no items`, where no list has an open top-level item."""
+        raise NotImplementedError
+
+    @property
     def _header(self) -> str:
         if not self._selection.active:
             return self._stamp

@@ -243,6 +243,14 @@ class WrittenList:
         """The top-level tasks of the list file."""
         return TodoDocument(self.text).tasks
 
+    @cached_property
+    def note(self) -> list[str]:
+        """The lines that close a view of a list file with no open task.
+
+        A parked list file counts its open tasks here.
+        """
+        return [] if self.open_tasks else ['', 'no items']
+
 
 def open_children(task: TaskNode) -> int:
     """How many children of `task` are still open, at the next depth."""
@@ -446,6 +454,7 @@ class ViewTests(TestCase):
     @fuzz
     @patch.dict(environ, {'COLUMNS': str(WIDTH)})
     def test_text(t, lines: list[str]) -> None:
+        written = WrittenList(lines)
         with source(lines) as directory:
             selection = Selection(TodoSource(directory), NOW, show_all=False)
             publication = loads(SelectionJsonView(selection).json)
@@ -460,18 +469,19 @@ class ViewTests(TestCase):
         t.assertEqual(out[0], header)
 
         categories = publication['categories']
-
-        t.assertEqual(
-            [heading.strip(f'{RULE} ') for heading in headings(out)],
-            [CATEGORY.capitalize()] * len(categories),
-        )
         # A table is a blank line, a heading, the column names, a line
         # per task shown, and one more where it holds tasks back.
         spent = sum(
             3 + len(category['tasks']) + bool(category['hidden'])
             for category in categories
         )
-        t.assertEqual(len(out), 1 + spent)
+        tables, rest = out[: 1 + spent], out[1 + spent :]
+
+        t.assertEqual(
+            [heading.strip(f'{RULE} ') for heading in headings(tables)],
+            [CATEGORY.capitalize()] * len(categories),
+        )
+        t.assertEqual(rest, written.note)
         t.assertEqual([line for line in out if len(line) > WIDTH], [])
 
     @fuzz

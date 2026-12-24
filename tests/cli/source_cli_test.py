@@ -7,12 +7,15 @@ directory, and compares what the command answers.
 from json import loads
 from pathlib import Path
 from unittest import TestCase
+from unittest.mock import MagicMock, patch
 
-from tests.environment import SOURCE_VAR
+from tests.environment import CLOCK, SOURCE_VAR
 from tests.integration.lists_test import write
 from tests.sources import empty_dir, make_source, source_dir
 
 from .cli_runner import run_cli
+from .damaged_journal_cli_test import RECORD
+from .view_cli_test import FROZEN
 
 
 class NoListsTests(TestCase):
@@ -76,6 +79,46 @@ class NoListsTests(TestCase):
 
             written = list(t.source.iterdir())
             t.assertEqual(written, [])
+
+    @patch(CLOCK, autospec=True)
+    def test_new_source(t, clock: MagicMock) -> None:
+        """`view` shows no items until the history holds an event."""
+        clock.now.return_value = FROZEN
+        no_items = ('Wednesday 2026-08-05 10:30\n\nno items\n', '', 0)
+        env = {SOURCE_VAR: str(t.source)}
+        run_cli(['init'], env)
+
+        with t.subTest('the text form'):
+            ret = run_cli(['view'], env)
+            t.assertEqual(ret, no_items)
+
+        with t.subTest('a file without the heading is no list'):
+            path = t.source / 'a-list.md'
+            path.write_text('## open\n\n- [ ] A task\n', encoding='utf-8')
+
+            ret = run_cli(['view'], env)
+            path.unlink()
+
+            t.assertEqual(ret, no_items)
+
+        with t.subTest('the JSON form'):
+            out, err, code = run_cli(['view', '--format', 'json'], env)
+
+            t.assertEqual(loads(out)['categories'], [])
+            t.assertEqual(err, '')
+            t.assertEqual(code, 0)
+
+        with t.subTest('events and no list: the lists are gone'):
+            history = t.source / '.journal' / 'log.jsonl'
+            history.write_text(RECORD, encoding='utf-8')
+
+            ret = run_cli(['view'], env)
+
+            refusal = (
+                'no todo lists (no file with a "## Open" heading) '
+                f'in: {t.source}\n'
+            )
+            t.assertEqual(ret, ('', refusal, 1))
 
 
 class ListOrderTests(TestCase):

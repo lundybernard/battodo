@@ -187,6 +187,14 @@ class Selection:
         ]  # fmt: skip
 
     @property
+    def empty(self) -> bool:
+        """Whether no list has an open top-level item.
+
+        A list that the view does not show counts too.
+        """
+        raise NotImplementedError
+
+    @property
     def _every_category(self) -> list['Category']:
         """A category per list, in display order, shown or not.
 

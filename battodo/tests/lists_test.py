@@ -106,6 +106,23 @@ class TodoSourceTests(TestCase):
             [call.parent.mkdir(parents=True, exist_ok=True), call.touch()],
         )
 
+    @patch.object(TodoSource, 'initialized', new_callable=PropertyMock)
+    def test_unused(t, initialized: PropertyMock) -> None:
+        cases = {
+            'an empty history': (True, '', True),
+            'a history that holds text': (True, 'an event', False),
+            'no history file': (False, '', False),
+        }
+        for name, (marked, text, expected) in cases.items():
+            with t.subTest(name):
+                initialized.reset_mock()
+                initialized.return_value = marked
+                t.ts.journal = Mock(spec=['text'], text=text)
+
+                ret = t.ts.unused
+
+                t.assertEqual(ret, expected)
+
     @patch.object(TodoSource, '_files', new_callable=PropertyMock)
     def test_lists(t, files: PropertyMock) -> None:
         listed, prose, another = (

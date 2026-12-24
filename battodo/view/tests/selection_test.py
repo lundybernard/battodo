@@ -127,7 +127,7 @@ class SelectionTests(TestCase):
     @patch.object(Selection, '_refusal', new_callable=PropertyMock)
     def test__lists(t, refusal: PropertyMock) -> None:
         refusal.return_value = 'the reason'
-        t.s._resolved = Mock(spec=['lists'], lists=[])
+        t.s._resolved = Mock(spec=['lists', 'unused'], lists=[], unused=False)
 
         with t.subTest('a source that yields no list is an error'):
             with t.assertRaises(SourceError) as caught:
@@ -143,6 +143,18 @@ class SelectionTests(TestCase):
             ret = t.s._lists
 
             t.assertEqual(ret, [earlier, later])
+
+        with t.subTest(
+            'a source with an empty history and no list is no error'
+        ):
+            refusal.reset_mock()
+            t.s.__dict__.pop('_lists', None)
+            t.s._resolved.lists = []
+            t.s._resolved.unused = True
+
+            ret = t.s._lists
+
+            t.assertEqual(ret, [])
 
     def test__shows(t) -> None:
         t.s._schedule = Mock(spec=['shuts'])
@@ -209,6 +221,24 @@ class SelectionTests(TestCase):
 
         # Neither a list the view does not show, nor one with no open task.
         t.assertEqual(ret, [shown])
+
+    @patch.object(Selection, '_every_category', new_callable=PropertyMock)
+    def test_empty(t, every_category: PropertyMock) -> None:
+        cases = {
+            'no list': ([], True),
+            'lists with no open item': ([[], []], True),
+            'one list with an open item': ([[], [sentinel.row]], False),
+        }
+        for name, (every_rows, expected) in cases.items():
+            with t.subTest(name):
+                every_category.reset_mock()
+                every_category.return_value = [
+                    Mock(spec=['rows'], rows=rows) for rows in every_rows
+                ]
+
+                ret = t.s.empty
+
+                t.assertEqual(ret, expected)
 
     @patch(f'{SRC}.Category', autospec=True)
     def test__every_category(t, category: MagicMock) -> None:

@@ -43,7 +43,9 @@ class ViewTests(TestCase):
 
         t.get_terminal_size.return_value.columns = 80
 
-        t.selection = Mock(spec=['now', 'active', 'categories'])
+        t.selection = Mock(
+            spec=['now', 'active', 'categories', 'empty'], empty=False
+        )
         t.selection.now = datetime(2026, 8, 5, 10, 30, tzinfo=UTC)
         t.selection.active = {'work', 'study'}
         t.selection.categories = [category('work')]
@@ -86,10 +88,25 @@ class ViewTests(TestCase):
         t.assertEqual(ret, 80)
         t.get_terminal_size.assert_called_once_with()
 
+    @patch.object(View, '_note', new_callable=PropertyMock)
     @patch.object(View, '_page', new_callable=PropertyMock)
-    def test_text(t, page: PropertyMock) -> None:
+    def test_text(t, page: PropertyMock, note: PropertyMock) -> None:
+        page.return_value.text = 'a-page'
+        note.return_value = ', a-note'
+
         ret = t.v.text
-        t.assertIs(ret, page.return_value.text)
+
+        t.assertEqual(ret, 'a-page, a-note')
+
+    def test_note(t) -> None:
+        with t.subTest('nothing, where a list has an open item'):
+            ret = t.v._note
+            t.assertEqual(ret, '')
+
+        with t.subTest('no items, where none has'):
+            t.selection.empty = True
+            ret = t.v._note
+            t.assertEqual(ret, '\n\nno items')
 
     @patch(f'{SRC}.Page', autospec=True)
     @patch.object(View, '_task_column', new_callable=PropertyMock)
