@@ -158,6 +158,8 @@ neither reason can go stale, and nothing reports it.
   kind, call parentheses included. A deeper inner value becomes its own
   `@property`, or a local name in the cases that the named-intermediate
   rule above keeps.
+- A module or test file targets 500 lines and stays under 1000. Past the
+  target, split it along class seams, and split its tests with it.
 - Docstrings use the numpydoc sections `Parameters`, `Returns`, and
   `Raises` with underline headers, as `battodo/lib.py` does.
 - A code comment states the one constraint that the code cannot show, in
