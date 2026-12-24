@@ -41,11 +41,11 @@ class ReopenLineTests(TestCase):
                 [],
                 '- [ ] A closed task [ID:cl01ab] [P:2]',
             ),
-            'an empty recorded title: both spaces stay': (
+            'an empty recorded title: it leaves one space': (
                 '',
                 {'P': '2'},
                 [],
-                '- [ ]  [P:2] [ID:cl01ab]',
+                '- [ ] [P:2] [ID:cl01ab]',
             ),
             'a field in the recorded title: it stays': (
                 'A closed [P:3] task',

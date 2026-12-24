@@ -17,6 +17,7 @@ from tests.environment import SOURCE_VAR
 from tests.integration.lists_test import write
 from tests.integration.projection_test import an_import, replayed
 from tests.integration.refusal_order_test import held
+from tests.sources import source_dir
 
 from .cli_runner import run_cli
 from .empty_input_cli_test import (
@@ -169,6 +170,22 @@ class LineTextTests(TestCase):
                 t.assertIn('- [ ] A new title [', text)
                 t.assertIn('"A new title"', dumps(events))
                 t.assertEqual(replay, {'a-list': text})
+
+    def test_reopen_of_an_empty_title(t) -> None:
+        """The list and the replay of its journal hold the same line."""
+        source = source_dir(t)
+        env = {SOURCE_VAR: str(source)}
+        line = '- [ ] [P:1] [ID:ta01ab]'
+        path = write(source, 'a-list', line)
+        imported = an_import('a-list', path.read_text(encoding='utf-8'))
+        run_cli(['done', 'ta01ab', '--date', '2026-08-05'], env)
+
+        ret = run_cli(['update', 'ta01ab'], env)
+        text = path.read_text(encoding='utf-8')
+        replay = replayed([imported, *Journal(source).events])
+
+        t.assertEqual(replay, {'a-list': text})
+        t.assertEqual(ret, (f'{line}\n{path}\n', '', 0))
 
 
 def writes(

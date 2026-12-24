@@ -52,10 +52,10 @@ class RecordedTaskTests(TestCase):
             ret = t.rt._line
             t.assertEqual(ret, '  - [x] A task [P:4] [ID:9o71lx]')
 
-        with t.subTest('an empty title keeps both spaces around it'):
+        with t.subTest('an empty title leaves one space'):
             t.snapshot['title'] = ''
             ret = t.rt._line
-            t.assertEqual(ret, '  - [x]  [P:4] [ID:9o71lx]')
+            t.assertEqual(ret, '  - [x] [P:4] [ID:9o71lx]')
 
     def test__indent(t) -> None:
         for depth, indent in {0: '', 1: '  ', 2: '    '}.items():
