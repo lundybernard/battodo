@@ -312,9 +312,8 @@ class SubtaskAddition:
         SelectionError
             The parent's selector does not name exactly one open task.
         ValueError
-            The parent is a task in another list or a checklist item,
-            the title holds a line break, or a description line is
-            refused.
+            The parent is a task in another list, the title holds a line
+            break, or a description line is refused.
         """
         return self.document.text
 
@@ -377,17 +376,8 @@ class SubtaskAddition:
 
     @property
     def node(self) -> TaskNode:
-        """The parent as the parser reads it.
-
-        Raises
-        ------
-        ValueError
-            The parent is a checklist item. Any field written to one, an
-            `[ID:]` included, promotes it to a subtask (SCHEMA.md).
-        """
-        node = self.parent.node
-        node.refuse_checklist_item()
-        return node
+        """The parent as the parser reads it."""
+        return self.parent.node
 
     @cached_property
     def parent_id(self) -> str:
@@ -540,9 +530,9 @@ class Update:
         SelectionError
             The selector does not name exactly one open task.
         ValueError
-            The task is a checklist item, a subtask is given a field
-            only the top-level task carries or a list, the title holds
-            a line break, or a description line is refused.
+            A subtask is given a field only the top-level task carries
+            or a list, the title holds a line break, or a description
+            line is refused.
         ListError
             `list_name` names no discovered list.
         """
@@ -617,11 +607,10 @@ class Update:
         Raises
         ------
         ValueError
-            The task is a checklist item, or a subtask is given a list
-            or a field only the top-level task carries.
+            A subtask is given a list or a field only the top-level
+            task carries.
         """
         node = self.task.node
-        node.refuse_checklist_item()
         if self.nested:
             if self.list_name is not None:
                 raise ValueError(
@@ -843,10 +832,10 @@ class Reopen:
         ------
         ValueError
             A supplied value does not read, the selector names several
-            closed tasks or a checklist item, a subtask is given a list
-            or a field only the top-level task carries, no list or record
-            holds the line of a subtask, the title holds a line break, or
-            a description line is refused.
+            closed tasks, a subtask is given a list or a field only the
+            top-level task carries, no list or record holds the line of
+            a subtask, the title holds a line break, or a description
+            line is refused.
         SelectionError
             The selector names no open task and no closed task.
         ListError
@@ -915,8 +904,7 @@ class Reopen:
         Raises
         ------
         ValueError
-            The selector names several closed tasks, or a checklist
-            item.
+            The selector names several closed tasks.
         SelectionError
             The selector names no closed task either.
         """
@@ -927,7 +915,6 @@ class Reopen:
         ]  # fmt: skip
         selection = StreamSelection(closed, self.task.selector)
         if not selection.candidates:
-            self.refuse_checklist_item()
             raise SelectionError(
                 f'no open task matches {self.task.selector!r}'
             )
@@ -949,28 +936,6 @@ class Reopen:
         write.
         """
         return Journal(self.source)
-
-    def refuse_checklist_item(self) -> None:
-        """Refuse a selector that names a checklist item in the journal.
-
-        Raises
-        ------
-        ValueError
-            A checklist item's title holds the selector. The refusal
-            names the id of each task that owns one.
-        """
-        part = self.task.selector.lower()
-        owners = [
-            f'[ID:{stream.task_id}]'
-            for stream in self.streams
-                if any(part in title.lower() for title in stream.checklist_titles)
-        ]  # fmt: skip
-        if owners:
-            raise ValueError(
-                f'{self.task.selector!r} names a checklist item of '
-                f'{", ".join(owners)}: a checklist item opens with its '
-                'task, not on its own'
-            )
 
     def refuse_nested_changes(self) -> None:
         """Refuse a list, or a field the top-level task owns, on a subtask.
@@ -1136,10 +1101,7 @@ class Reopen:
 
     @property
     def subtasks(self) -> list[TaskNode]:
-        """Each closed subtask below the task, in file order.
-
-        A checklist item is not a subtask.
-        """
+        """Each closed subtask below the task, in file order."""
         named = self.node.raw_index
         chains = sorted(self.chains.items())
         return [
@@ -1147,7 +1109,6 @@ class Reopen:
             for _, chain in chains
                 if any(task.raw_index == named for task in chain[:-1])
                 and chain[-1].done
-                and not chain[-1].is_checklist_item
         ]  # fmt: skip
 
     @cached_property
@@ -1373,28 +1334,18 @@ class Completion:
 
     @property
     def entries(self) -> list[str]:
-        """The completed-log records, deepest first.
-
-        SCHEMA.md logs no checklist item.
-        """
+        """The completed-log records, deepest first."""
         return [
             LogEntry(self.path, completion).text
             for completion in self.completions
-                if not completion.ancestry.node.is_checklist_item
-        ]  # fmt: skip
+        ]
 
     @property
     def events(self) -> list['Event']:
         """One `TaskCompleted` per completion, deepest first.
 
         A scratch records one `TaskScratched` instead.
-
-        Raises
-        ------
-        ValueError
-            The named task is a checklist item and attributes are given.
         """
-        self.task.node.refuse_attributes(self.attrs)
         return [*self.assignments, *self._closes]
 
     @property
@@ -1414,7 +1365,7 @@ class Completion:
     def _streams(self) -> list[str]:
         """The stream of each completion, deepest first."""
         return [
-            f'task/{self.lines.ids[completion.ancestry.stream.raw_index]}'
+            f'task/{self.lines.ids[completion.ancestry.node.raw_index]}'
             for completion in self.completions
         ]
 
@@ -1443,20 +1394,21 @@ class Completion:
 
     @property
     def assignments(self) -> list['Event']:
-        """The `TaskUpdated` of each stream task given a new id.
+        """The `TaskUpdated` of each closed task given a new id.
 
         A block that goes keeps no line to carry an id, so it records
         none.
         """
-        lines = self.lines
-        streams = {
-            ancestry.stream.raw_index: ancestry.stream
-            for ancestry in lines.ancestries
-        }
+        stamps = self.lines.stamps
         return [
-            IdAssignment(streams[index], fields['ID'], self.path.stem).event
-            for index, fields in lines.stamps.items()
-                if not streams[index].task_id
+            IdAssignment(
+                ancestry.node,
+                stamps[ancestry.node.raw_index]['ID'],
+                self.path.stem,
+            ).event
+            for ancestry in self.lines.ancestries
+                if ancestry.node.raw_index in stamps
+                and not ancestry.node.task_id
         ]  # fmt: skip
 
 
@@ -1501,8 +1453,7 @@ class Annotation:
         Raises
         ------
         ValueError
-            The note carries no attribute, or the task is a checklist
-            item, which takes no attributes.
+            The note carries no attribute.
         SelectionError
             The selector does not name exactly one open task.
         """
@@ -1542,17 +1493,8 @@ class Annotation:
 
     @property
     def node(self) -> TaskNode:
-        """The task as the parser reads it.
-
-        Raises
-        ------
-        ValueError
-            The task is a checklist item, which takes no attributes. An
-            `[ID:]` stamped on one would promote it to a subtask.
-        """
-        node = self.task.node
-        node.refuse_attributes(self.attrs)
-        return node
+        """The task as the parser reads it."""
+        return self.task.node
 
     @cached_property
     def task_id(self) -> str:
@@ -1945,17 +1887,15 @@ class CompletionLines:
 
     @cached_property
     def ids(self) -> dict[int, str]:
-        """The id of each stream the closes land on, by its line.
+        """The id of each task the close finishes, by its line.
 
-        A stream task with no id takes a new one. Cached: a new id is
-        drawn at random, so every read names one.
+        A task with no id takes a new one. Cached: a new id is drawn at
+        random, so every read names one.
         """
-        ids: dict[int, str] = {}
-        for ancestry in self.ancestries:
-            stream = ancestry.stream
-            if stream.raw_index not in ids:
-                ids[stream.raw_index] = stream.task_id or new_task_id()
-        return ids
+        return {
+            ancestry.node.raw_index: ancestry.node.task_id or new_task_id()
+            for ancestry in self.ancestries
+        }
 
     @property
     def rescheduled(self) -> date | None:
@@ -2024,9 +1964,8 @@ class TaskCompletion:
     reschedules gains, and is empty for every other task. `day` is the
     day the completion is for, and `list_name` the stem of the list that
     holds the task. `attrs` holds the attributes of the named task, and None
-    for every other task. The event of a checklist item lands on the
-    stream of an ancestor, so its payload marks it as a checklist item.
-    `scratched` marks the close of a task that is not completed.
+    for every other task. `scratched` marks the close of a task that is
+    not completed.
     """
 
     def __init__(
@@ -2049,8 +1988,7 @@ class TaskCompletion:
     def payload(self) -> dict[str, Any]:
         """The delta, the task as it was, its path, its day.
 
-        A checklist item also carries its mark, and the named task its
-        attributes.
+        The named task also carries its attributes.
         """
         node = self.ancestry.node
         payload: dict[str, Any] = {
@@ -2058,8 +1996,6 @@ class TaskCompletion:
             'snapshot': node.listed_snapshot(self.list_name),
             'ancestry': self.ancestry.path,
         }
-        if node.is_checklist_item:
-            payload['checklist_item'] = True
         if self.attrs:
             payload['attrs'] = self.attrs
         payload['completed_on'] = self.day.isoformat()

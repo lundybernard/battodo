@@ -14,8 +14,8 @@ OPEN_DOC = """# Work
 - [ ] Alpha [P:95] [BUMPED:2026-08-08] [ADDED:2026-07-01] [LOE:8] [TAGS:a,b]
       A note line, six-space indented.
   - [ ] Sub one [LOE:3]
-    - [ ] Checklist item
-  - [ ] Plain checklist child
+    - [ ] Fieldless subtask
+  - [ ] Plain fieldless child
 
 - [x] Beta [P:3] [DUE:2026-01-01] [REPEAT:14d]
 
@@ -25,7 +25,8 @@ OPEN_DOC = """# Work
 # Line indices into OPEN_DOC.
 ALPHA_INDEX = 8
 NOTE_INDEX = 9
-# Alpha's children: the subtask, its checklist item, the checklist child.
+# Alpha's subtasks: the one with a field, the one below it, and the
+# fieldless one beside it.
 SUB_INDICES = (10, 11, 12)
 BETA_INDEX = 14
 APPEND_INDEX = 15
@@ -83,12 +84,12 @@ class TodoDocumentTests(TestCase):
             t.assertEqual(ret[0].raw, t.td.lines[ALPHA_INDEX])
 
         with t.subTest('children nest by indent, at any depth'):
-            sub, checklist = ret[0].children
+            sub, fieldless = ret[0].children
             titles = [task.title for task in sub.children]
 
-            t.assertTrue(sub.is_subtask)
-            t.assertFalse(checklist.is_subtask)
-            t.assertEqual(titles, ['Checklist item'])
+            t.assertEqual(sub.fields, {'LOE': '3'})
+            t.assertEqual(fieldless.fields, {})
+            t.assertEqual(titles, ['Fieldless subtask'])
 
         with t.subTest('a note line is an index on its task, not a child'):
             t.assertEqual(ret[0].note_indices, [NOTE_INDEX])

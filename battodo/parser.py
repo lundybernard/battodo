@@ -394,25 +394,6 @@ class TaskNode:
         ]  # fmt: skip
 
     @property
-    def is_subtask(self) -> bool:
-        """A child carrying at least one field, per SCHEMA.md.
-
-        Children with no fields are checklist items.
-        """
-        return bool(self.indent) and bool(self.fields)
-
-    @property
-    def is_checklist_item(self) -> bool:
-        """A child carrying no fields: plain text, not an entity of its own.
-
-        SCHEMA.md keeps these out of `completed.md`, and they must never
-        be given an `[ID:]` -- carrying a field is exactly what
-        distinguishes a subtask from a checklist item, so injecting one
-        would silently promote the line.
-        """
-        return bool(self.indent) and not self.fields
-
-    @property
     def block(self) -> set[int]:
         """Every line the task owns: its own, its notes, its children's."""
         owned = {self.raw_index, *self.note_indices}
@@ -501,33 +482,6 @@ class TaskNode:
             for name in DATE_FIELDS
                 if name in self.fields
         )  # fmt: skip
-
-    def refuse_checklist_item(self) -> None:
-        """Refuse a field written to the task if it is a checklist item.
-
-        Raises
-        ------
-        ValueError
-            The task is a checklist item. Any field written to one, an
-            `[ID:]` included, promotes it to a subtask (SCHEMA.md).
-        """
-        if self.is_checklist_item:
-            raise ValueError(
-                f'{self.title!r} is a checklist item: a field written to it '
-                'would promote it to a subtask'
-            )
-
-    def refuse_attributes(self, attrs: dict[str, str] | None) -> None:
-        """Refuse attributes given to the task if it is a checklist item.
-
-        Raises
-        ------
-        ValueError
-            The task is a checklist item and `attrs` holds any. A
-            checklist item takes no attributes (ADR 0020).
-        """
-        if attrs and self.is_checklist_item:
-            raise ValueError('a checklist item takes no attributes')
 
 
 def join_description(lines: list[str]) -> str | None:
@@ -742,17 +696,3 @@ class Ancestry:
     def path(self) -> str:
         """The `Parent > Child` path SCHEMA.md logs a nested task under."""
         return ANCESTRY_SEPARATOR.join(task.title for task in self.tasks)
-
-    @property
-    def stream(self) -> TaskNode:
-        """The task whose event stream owns a write to the last task.
-
-        Usually that task itself. A checklist item cannot hold an
-        `[ID:]`, so its events are recorded against the nearest ancestor
-        that can -- at worst the top-level task, which never is one.
-        """
-        return next(
-            task
-            for task in reversed(self.tasks)
-                if not task.is_checklist_item
-        )  # fmt: skip

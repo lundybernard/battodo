@@ -89,3 +89,8 @@ different file.
   it unchanged across every cycle.
 - After the flip, btodo does not read back a hand edit to a description line,
   as for every other line of the projection (ADR 0009).
+
+## Amendment — 2026-12-22
+
+[ADR 0030](../0030-every-child-is-a-subtask.md) drops the checklist item.
+A subtask may carry a description, with or without fields.

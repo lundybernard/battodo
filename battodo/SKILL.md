@@ -57,11 +57,11 @@ completion and a scratch each close the task, with or without
 attributes. Its JSON holds `id`, `title` and `entries`. Each entry
 holds `kind` (the event type: `TaskCompleted`, `TaskScratched`,
 `TaskAnnotated`, or `TaskUpdated` for a reopen and an update with
-attributes), `checklist_item` (true for the close of a checklist item
-under the task), `day` and `attrs`. `day` is the day that a close is
-for, as `done --date` sets it, or the local day of the record for any
-other event. Within one day, the later event in the journal comes
-first.
+attributes), `day` and `attrs`. `day` is the day that a close is for,
+as `done --date` sets it, or the local day of the record for any other
+event. Within one day, the later event in the journal comes first. An
+old journal can hold the close of a child with no fields on the stream
+of a task above it; `history` does not list that close.
 
 `completed` reads the completed log for one period, DONE records only.
 `today` is the local day, `week` is seven days ending today, and
@@ -81,8 +81,7 @@ item of the category. Each task holds `id`, `title`, `rank`,
 - `rank` has two decimal places.
 - `priority` is the multiplier on a 0-5 scale. A stored `P` above 5
   maps into that scale, and a task with no `P` reads 1.
-- `subtasks` is the number of open children: subtasks and checklist
-  items.
+- `subtasks` is the number of open children.
 - `due` holds the stored date, with no `OVERDUE` or `TODAY` label.
 - `id`, `loe`, `due`, `added` and `repeat` are `null` when the task
   does not carry them. `tags` is then `[]`.
@@ -189,8 +188,9 @@ reopens it under the same id.
   call apply on top. A call with no option reopens it unchanged.
 - Its subtasks come back checked off. `--with-subtasks` opens each of
   them too. A closed subtask reopens with each closed task above it;
-  its siblings keep their state. A checklist item reopens only with
-  its task: naming one exits 1 and names the `[ID:]` of its task.
+  its siblings keep their state. A subtask with no `[ID:]` whose close
+  also finishes its top-level task does not reopen by name: reopen that
+  task with `--with-subtasks`.
 - `--list <list>` reopens a top-level task into that list.
 - `--list <list>` on an open top-level task moves it, its description
   and subtasks with it, to the end of that list. A subtask refuses
@@ -222,8 +222,7 @@ task the command names. `note` records them with no other change.
   of these before it writes anything: a key given twice (`note=` in
   `--attrs` beside `--note`, or beside the `TEXT` of `note`, counts),
   an empty value (`--attrs ''` and `--note ''` count), a line break, a
-  segment with no `=`, a key outside the grammar, and any attribute on
-  a checklist item.
+  segment with no `=`, and a key outside the grammar.
 - Attributes ride on a change. On an open task, `update` with `--attrs`
   or `--note` and no other change refuses with "nothing to update".
   Record a note alone with `note`.
@@ -257,9 +256,10 @@ journal when no open task matches.
 - `update`, `done` and `show` reach a task at any depth.
 - `-p` is refused on a child: only a top-level task carries a rank.
   `--repeat` works on a child as on a top-level task.
-- A checklist item is a child line with no fields. It cannot be a
-  parent and it cannot be updated: writing a field to it would promote
-  it to a subtask.
+- Every indented child line is a subtask, with or without fields. The
+  first write that touches a child with no `[ID:]`, such as a `note` on
+  it or an `add --parent` below it, adds one to its line, unless the
+  write removes the line.
 
 ## Configuration
 

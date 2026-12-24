@@ -187,16 +187,60 @@ class DoneCommandTests(TestCase):
         with t.subTest('and the task leaves its list'):
             t.assertNotIn('Overdue task', t.read('work.md'))
 
+    def test_done_fieldless_subtask(t) -> None:
+        """A subtask with no field is stamped, logged and journaled."""
+        title = 'Open fieldless subtask'
+
+        logged = t.run_ok('done', title)
+
+        stamp, completed = Journal(t.source).events
+        (line,) = [
+            line
+            for line in t.read('work.md').splitlines()
+                if title in line
+        ]  # fmt: skip
+        task_id = line.partition('[ID:')[2].rstrip(']')
+        with t.subTest('the log records its close'):
+            entry = (
+                f'2026-08-05 | work | DONE | Legacy priority task > {title}'
+            )
+            t.assertEqual(logged, f'{entry}\n')
+            t.assertIn(f'{entry}\n', t.read('completed.md'))
+
+        with t.subTest('its line takes an id, as an added subtask does'):
+            t.assertIn(f'  - [x] {title} [ID:{task_id}]\n', t.read('work.md'))
+
+        with t.subTest('the stamp and the close go on its own stream'):
+            t.assertEqual(
+                [
+                    (event['type'], event['stream_id'])
+                    for event in (stamp, completed)
+                ],
+                [
+                    ('TaskUpdated', f'task/{task_id}'),
+                    ('TaskCompleted', f'task/{task_id}'),
+                ],
+            )
+
+    def test_done_fieldless_subtask_with_a_note(t) -> None:
+        logged = t.run_ok(
+            'done', 'Open fieldless subtask', '--note', 'Renewed online'
+        )
+
+        event = Journal(t.source).events[-1]
+        t.assertEqual(
+            logged,
+            '2026-08-05 | work | DONE | Legacy priority task > '
+            'Open fieldless subtask [attrs:{"note": "Renewed online"}]\n',
+        )
+        t.assertEqual(event['payload']['attrs'], {'note': 'Renewed online'})
+
     def test_done_with_refused_attributes(t) -> None:
         """A refused attribute reports on stderr and writes nothing."""
         cases = {
             'a key outside the grammar': (
                 ['Overdue task', '--attrs', 'Place=Main St'],
                 "attribute key must be a lowercase identifier, not 'Place'\n",
-            ),
-            'a checklist item takes no attributes': (
-                ['Open checklist item', '--note', 'Renewed online'],
-                'a checklist item takes no attributes\n',
             ),
             'a line break after a comma': (
                 ['Overdue task', '--attrs', 'place=Main St,\ncost=45.00'],

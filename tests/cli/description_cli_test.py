@@ -156,18 +156,21 @@ class DescriptionCommandTests(TestCase):
                         original,
                     )
 
-        with t.subTest('a checklist item takes no description'):
-            out, err, code = run_cli(
-                ['update', 'Open checklist', '--description', CHANGED],
-                t.env,
-            )
-
-            t.assertEqual(code, 1)
-            t.assertIn('is a checklist item', err)
-            t.assertEqual(
-                (t.source / 'work.md').read_text(encoding='utf-8'),
-                original,
-            )
-
         with t.subTest('no refusal reaches the journal'):
             t.assertEqual(Journal(t.source).events, [])
+
+    def test_update_fieldless_subtask(t) -> None:
+        """The first update of a subtask with no field stamps it."""
+        title = 'Open fieldless subtask'
+
+        out, err, code = run_cli(
+            ['update', title, '--description', 'A line.'], t.env
+        )
+
+        t.assertEqual((err, code), ('', 0))
+        (event,) = Journal(t.source).events
+        task_id = event['stream_id'].removeprefix('task/')
+        line = f'  - [ ] {title} [ID:{task_id}]'
+        work = (t.source / 'work.md').read_text(encoding='utf-8')
+        t.assertEqual(out, f'{line}\n{t.source / "work.md"}\n')
+        t.assertIn(f'{line}\n        A line.\n', work)

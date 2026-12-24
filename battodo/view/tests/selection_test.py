@@ -576,8 +576,7 @@ class RowTests(TestCase):
 
         ret = t.r.children
 
-        # Subtasks and checklist items both count; a finished child
-        # does not.
+        # A finished child does not count.
         t.assertEqual(ret, [open_child])
 
     def test_parsed_due(t) -> None:

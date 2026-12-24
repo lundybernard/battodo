@@ -92,3 +92,9 @@ close, and a rename would touch every caller with no change in
 behaviour. `Completion` composes `CompletionLines`, which holds the
 lines a close stamps, checks off and drops. The branches on a scratch
 in the line plan sit there, in one object.
+
+## Amendment — 2026-12-22
+
+[ADR 0030](0030-every-child-is-a-subtask.md) drops the checklist item,
+so the last point of the scratch semantics no longer holds. The scratch
+of a subtask with no field writes a log record and takes attributes.

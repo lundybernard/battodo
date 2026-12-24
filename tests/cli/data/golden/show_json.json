@@ -14,7 +14,7 @@
   "subtasks": [
     {
       "id": null,
-      "title": "Open checklist item",
+      "title": "Open fieldless subtask",
       "done": false,
       "loe": null,
       "due": null,
@@ -36,7 +36,7 @@
     },
     {
       "id": null,
-      "title": "Completed checklist item",
+      "title": "Completed fieldless subtask",
       "done": true,
       "loe": null,
       "due": null,

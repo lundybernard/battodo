@@ -51,6 +51,10 @@ signals. Reconciling them would be a bug:
 | note / continuation line **vs** subtask | a `- [ ]` / `- [x]` checkbox |
 | subtask **vs** checklist item | at least one `[FIELD:…]` |
 
+> Amended 2026-12-22 by [ADR 0030](../0030-every-child-is-a-subtask.md):
+> the second distinction is gone. A child line with a checkbox is a
+> subtask, with or without fields. The first distinction stands.
+
 Indent width is *not* the first discriminator, though it correlates:
 notes and continuation lines are indented 6 spaces and subtasks 2. A
 6-space-indented line carrying a checkbox is still a subtask.
@@ -80,6 +84,10 @@ nothing but a run of the same character, at least as long, closes it.
 names. Checklist items stay hand-edited, and cannot be a parent
 either: they carry no field, so the `[ID:]` a command would stamp
 promotes them to subtasks.
+
+> Amended 2026-12-22 by [ADR 0030](../0030-every-child-is-a-subtask.md):
+> a child with no field is a subtask and can be a parent. `add --parent`
+> stamps its `[ID:]`.
 
 **Which file.** `<list>` is a filename stem resolved against
 `discover_lists`, so parked lists are valid targets: parking opts a file
@@ -166,6 +174,8 @@ are on `add --parent`.
 
 > Amended 2026-10-13 by [ADR 0029](../0029-subtask-repeat.md): a child
 > takes `REPEAT`. Only `P` is refused on a child.
+> Amended 2026-12-22 by [ADR 0030](../0030-every-child-is-a-subtask.md):
+> `update` accepts a child with no field and stamps its `[ID:]`.
 
 ## Digesting the completed log
 

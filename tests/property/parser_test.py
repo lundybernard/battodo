@@ -40,7 +40,6 @@ def shape(tasks: list[TaskNode], lines: list[str]) -> list[Node]:
             task.raw,
             [lines[index] for index in task.note_indices],
             shape(task.children, lines),
-            task.is_subtask,
         )
         for task in tasks
     ]

@@ -479,17 +479,9 @@ class SubtaskAdditionTests(TestCase):
             ret = t.sa.stamped
             t.assertTrue(ret)
 
-    @patch.object(TaskNode, 'refuse_checklist_item', autospec=True)
-    def test_node(t, refuse_checklist_item: MagicMock) -> None:
-        with t.subTest('the parent the selector names'):
-            ret = t.sa.node
-            refuse_checklist_item.assert_called_once_with(t.parent)
-            t.assertIs(ret, t.parent)
-
-        with t.subTest('a parent that is a checklist item is refused'):
-            refuse_checklist_item.side_effect = ValueError('a checklist item')
-            with t.assertRaisesRegex(ValueError, 'a checklist item'):
-                _ = t.sa.node
+    def test_node(t) -> None:
+        ret = t.sa.node
+        t.assertIs(ret, t.parent)
 
     @patch(f'{SRC}.new_task_id', autospec=True)
     @patch.object(SubtaskAddition, 'node', new_callable=PropertyMock)
@@ -903,20 +895,14 @@ class UpdateTests(TestCase):
             ret = t.up.written
             t.assertEqual(ret, {'P': '5', 'ID': 'zz01ab'})
 
-    @patch.object(TaskNode, 'refuse_checklist_item', autospec=True)
     @patch.object(Update, 'edit', new_callable=PropertyMock)
-    def test_node(
-        t,
-        edit: PropertyMock,
-        refuse_checklist_item: MagicMock,
-    ) -> None:
+    def test_node(t, edit: PropertyMock) -> None:
         edit.return_value = MagicMock(spec=['refuse_root_fields'])
         refuse_root_fields = edit.return_value.refuse_root_fields
 
         with t.subTest('the task the selector names'):
             ret = t.up.node
 
-            refuse_checklist_item.assert_called_once_with(t.parent)
             refuse_root_fields.assert_not_called()
             t.assertIs(ret, t.parent)
 
@@ -940,16 +926,6 @@ class UpdateTests(TestCase):
                 "'A subtask of it' is a subtask: --list moves a top-level "
                 'task, and its subtasks with it',
             )
-
-        with t.subTest('a checklist item is refused before its fields'):
-            t.up.list_name = None
-            refuse_root_fields.reset_mock()
-            refuse_checklist_item.side_effect = ValueError('a checklist item')
-
-            with t.assertRaisesRegex(ValueError, 'a checklist item'):
-                _ = t.up.node
-
-            refuse_root_fields.assert_not_called()
 
     @patch.object(Update, 'node', new_callable=PropertyMock)
     @patch.object(Update, 'edit', new_callable=PropertyMock)
@@ -1416,12 +1392,10 @@ class ReopenTests(TestCase):
         t.assertIs(ret, supplied_edit.return_value)
 
     @patch(f'{SRC}.StreamSelection', autospec=True)
-    @patch.object(Reopen, 'refuse_checklist_item', autospec=True)
     @patch.object(Reopen, 'streams', new_callable=PropertyMock)
     def test_stream(
         t,
         streams: PropertyMock,
-        refuse_checklist_item: MagicMock,
         stream_selection: MagicMock,
     ) -> None:
         closed = Mock(spec=['closed'], closed=True)
@@ -1435,16 +1409,14 @@ class ReopenTests(TestCase):
             ret = t.ro.stream
 
             stream_selection.assert_called_once_with([closed], 'a selector')
-            refuse_checklist_item.assert_not_called()
             t.assertIs(ret, selection.stream)
 
-        with t.subTest('none: a checklist item, then no task at all'):
+        with t.subTest('none: no task at all'):
             selection.candidates = []
 
             with t.assertRaises(Exception) as caught:
                 _ = t.ro.stream
 
-            refuse_checklist_item.assert_called_once_with(t.ro)
             t.assertEqual(
                 str(caught.exception),
                 "no open task matches 'a selector'",
@@ -1480,41 +1452,6 @@ class ReopenTests(TestCase):
         again = t.ro.journal
         t.assertIs(again, ret)
         journal.assert_called_once_with(SOURCE)
-
-    @patch.object(Reopen, 'streams', new_callable=PropertyMock)
-    def test_refuse_checklist_item(t, streams: PropertyMock) -> None:
-        streams.return_value = [
-            Mock(
-                spec=['task_id', 'checklist_titles'],
-                task_id='ab12cd',
-                checklist_titles=['Print A Selector'],
-            ),
-            Mock(
-                spec=['task_id', 'checklist_titles'],
-                task_id='zz99yy',
-                checklist_titles=['Water'],
-            ),
-            Mock(
-                spec=['task_id', 'checklist_titles'],
-                task_id='cc03ef',
-                checklist_titles=['Find a selector'],
-            ),
-        ]
-
-        with t.subTest('the owner of each item whose title holds it'):
-            with t.assertRaises(ValueError) as caught:
-                t.ro.refuse_checklist_item()
-
-            t.assertEqual(
-                str(caught.exception),
-                "'a selector' names a checklist item of [ID:ab12cd], "
-                '[ID:cc03ef]: a checklist item opens with its task, not on '
-                'its own',
-            )
-
-        with t.subTest('no item holds it: no refusal'):
-            t.task.selector = 'nothing'
-            t.ro.refuse_checklist_item()
 
     @patch.object(Reopen, 'edit', new_callable=PropertyMock)
     @patch.object(Reopen, 'stream', new_callable=PropertyMock)
@@ -1847,8 +1784,8 @@ class ReopenTests(TestCase):
         parent = parent_node()
         parent.done = True
         closed, still_open = done_child_node(), child_node()
-        item = checklist_node()
-        item.raw_index, item.done = 6, True
+        fieldless = fieldless_node()
+        fieldless.raw_index, fieldless.done = 6, True
         below = grandchild_node()
         below.done = True
         elsewhere = done_child_node()
@@ -1861,7 +1798,7 @@ class ReopenTests(TestCase):
             8: [other],
             5: [parent, closed, below],
             3: [parent, still_open],
-            6: [parent, item],
+            6: [parent, fieldless],
             4: [parent, closed],
             9: [other, elsewhere],
         }
@@ -1869,9 +1806,9 @@ class ReopenTests(TestCase):
 
         ret = t.ro.subtasks
 
-        # Closed, below the task, at any depth, in file order; neither
-        # an open subtask nor a checklist item.
-        t.assertEqual(ret, [closed, below])
+        # Closed, below the task, at any depth, in file order, with or
+        # without fields.
+        t.assertEqual(ret, [closed, below, fieldless])
 
     @patch(f'{SRC}.new_task_id', autospec=True)
     @patch.object(Reopen, 'opened', new_callable=PropertyMock)
@@ -2267,15 +2204,6 @@ class CompletionTests(TestCase):
             )
             t.assertEqual(ret, ['a record', 'a record'])
 
-        with t.subTest('a checklist item is not logged'):
-            log_entry.reset_mock()
-            below.ancestry = ancestry_of(t.parent, checklist_node())
-
-            ret = t.co.entries
-
-            t.assertEqual(log_entry.call_args_list, [call(LIST_PATH, top)])
-            t.assertEqual(ret, ['a record'])
-
     @patch(f'{SRC}.TaskCompletion', autospec=True)
     @patch.object(Completion, 'completed_on', new_callable=PropertyMock)
     def test_completions(
@@ -2366,35 +2294,20 @@ class CompletionTests(TestCase):
                 below, {}, GIVEN_DAY, 'a-list', sentinel.attrs, True
             )
 
-    @patch.object(TaskNode, 'refuse_attributes', autospec=True)
     @patch.object(Completion, '_closes', new_callable=PropertyMock)
     @patch.object(Completion, 'assignments', new_callable=PropertyMock)
     def test_events(
         t,
         assignments: PropertyMock,
         closes: PropertyMock,
-        refuse_attributes: MagicMock,
     ) -> None:
         assignments.return_value = [sentinel.stamp]
         closes.return_value = [sentinel.close]
-        t.co.attrs = sentinel.attrs
 
-        with t.subTest('each id stamp, then each close'):
-            ret = t.co.events
+        ret = t.co.events
 
-            refuse_attributes.assert_called_once_with(t.child, sentinel.attrs)
-            t.assertEqual(ret, [sentinel.stamp, sentinel.close])
-
-        with t.subTest('a refused attribute: nothing else is read'):
-            assignments.reset_mock()
-            closes.reset_mock()
-            refuse_attributes.side_effect = ValueError('refused')
-
-            with t.assertRaises(ValueError):
-                _ = t.co.events
-
-            assignments.assert_not_called()
-            closes.assert_not_called()
+        # Each id stamp, then each close.
+        t.assertEqual(ret, [sentinel.stamp, sentinel.close])
 
     @patch.object(Completion, '_streams', new_callable=PropertyMock)
     @patch.object(Completion, 'completions', new_callable=PropertyMock)
@@ -2455,7 +2368,7 @@ class CompletionTests(TestCase):
 
         ret = t.co._streams
 
-        # The stream of each completion, by the id of its stream task.
+        # The stream of each completion, by the id of its task.
         t.assertEqual(ret, ['task/zz01ab', 'task/9o71lx'])
 
     @patch(f'{SRC}.IdAssignment', autospec=True)
@@ -2465,11 +2378,8 @@ class CompletionTests(TestCase):
         lines = MagicMock(spec=['ancestries', 'stamps'])
         t.co.lines = lines
 
-        with t.subTest('a stream with no id: its new id, on its own event'):
-            # A checklist item lands on the stream of its parent.
-            lines.ancestries = [
-                ancestry_of(bare, checklist_node(), stream=bare),
-            ]
+        with t.subTest('a task with no id: its new id, on its own event'):
+            lines.ancestries = [ancestry_of(bare)]
             lines.stamps = {1: {'ID': 'zz01ab'}}
 
             ret = t.co.assignments
@@ -2477,13 +2387,11 @@ class CompletionTests(TestCase):
             id_assignment.assert_called_once_with(bare, 'zz01ab', 'a-list')
             t.assertEqual(ret, [event])
 
-        with t.subTest('a stream whose id is empty counts as none'):
+        with t.subTest('a task whose id is empty counts as none'):
             id_assignment.reset_mock()
             empty = bare_node()
             empty.fields = {'P': '2', 'ID': ''}
-            lines.ancestries = [
-                ancestry_of(empty, checklist_node(), stream=empty),
-            ]
+            lines.ancestries = [ancestry_of(empty)]
             lines.stamps = {1: {'ID': 'ee04gh'}}
 
             ret = t.co.assignments
@@ -2491,11 +2399,9 @@ class CompletionTests(TestCase):
             id_assignment.assert_called_once_with(empty, 'ee04gh', 'a-list')
             t.assertEqual(ret, [event])
 
-        with t.subTest('a stream that keeps its id: none'):
+        with t.subTest('a task that keeps its id: none'):
             id_assignment.reset_mock()
-            lines.ancestries = [
-                ancestry_of(t.parent, checklist_node(), stream=t.parent),
-            ]
+            lines.ancestries = [ancestry_of(t.parent)]
             lines.stamps = {1: {'ID': '9o71lx'}}
 
             ret = t.co.assignments
@@ -2522,7 +2428,7 @@ class CompletionTests(TestCase):
             id_assignment.assert_not_called()
             t.assertEqual(ret, [])
 
-        with t.subTest('each stream given an id, deepest first'):
+        with t.subTest('each task given an id, deepest first'):
             id_assignment.reset_mock()
             lines.ancestries = [
                 ancestry_of(bare, t.child),
@@ -2666,21 +2572,9 @@ class AnnotationTests(TestCase):
             ret = t.an.stamped
             t.assertTrue(ret)
 
-    @patch.object(TaskNode, 'refuse_attributes', autospec=True)
-    def test_node(t, refuse_attributes: MagicMock) -> None:
-        with t.subTest('the task the selector names'):
-            ret = t.an.node
-
-            refuse_attributes.assert_called_once_with(
-                t.parent,
-                {'note': 'a note'},
-            )
-            t.assertIs(ret, t.parent)
-
-        with t.subTest('a checklist item is refused'):
-            refuse_attributes.side_effect = ValueError('a checklist item')
-            with t.assertRaisesRegex(ValueError, 'a checklist item'):
-                _ = t.an.node
+    def test_node(t) -> None:
+        ret = t.an.node
+        t.assertIs(ret, t.parent)
 
     @patch(f'{SRC}.new_task_id', autospec=True)
     @patch.object(Annotation, 'node', new_callable=PropertyMock)
@@ -3157,12 +3051,12 @@ class CompletionLinesTests(TestCase):
         t.cl.ids = {3: 'zz01ab', 1: '9o71lx'}
         dropped.return_value = set()
 
-        with t.subTest('a block that stays: each stream gains its id'):
+        with t.subTest('a block that stays: each task gains its id'):
             recurrence.return_value = None
             ret = t.cl.stamps
             t.assertEqual(ret, {3: {'ID': 'zz01ab'}, 1: {'ID': '9o71lx'}})
 
-        with t.subTest('a stream whose line goes: no id'):
+        with t.subTest('a task whose line goes: no id'):
             dropped.return_value = {3}
             ret = t.cl.stamps
             t.assertEqual(ret, {1: {'ID': '9o71lx'}})
@@ -3330,26 +3224,21 @@ class CompletionLinesTests(TestCase):
     def test_ids(t, ancestries: PropertyMock, new_task_id: MagicMock) -> None:
         new_task_id.return_value = 'zz01ab'
 
-        with t.subTest('a stream keeps its id; one with none is given one'):
-            # A checklist item lands on its parent's stream.
+        with t.subTest('a task keeps its id; one with none is given one'):
             ancestries.return_value = [
-                ancestry_of(t.parent, checklist_node(), stream=t.parent),
                 ancestry_of(t.parent, t.child),
+                ancestry_of(t.parent),
             ]
 
             ret = t.cl.ids
 
-            t.assertEqual(ret, {1: '9o71lx', 3: 'zz01ab'})
+            t.assertEqual(ret, {3: 'zz01ab', 1: '9o71lx'})
 
         with t.subTest('a new id is drawn once, however often it is read'):
             # Two reads: an id drawn at random must name one task.
             new_task_id.reset_mock()
             t.cl = CompletionLines([t.parent, t.child], GIVEN_DAY)
-            bare = bare_node()
-            ancestries.return_value = [
-                ancestry_of(bare, checklist_node(), stream=bare),
-                ancestry_of(bare),
-            ]
+            ancestries.return_value = [ancestry_of(bare_node())]
 
             ret = t.cl.ids
             t.assertEqual(ret, {1: 'zz01ab'})
@@ -3540,20 +3429,7 @@ class TaskCompletionTests(TestCase):
                 },
             )
 
-        with t.subTest('a checklist item is marked as one'):
-            t.tc.ancestry = ancestry_of(
-                t.node,
-                checklist_node(),
-                stream=t.node,
-                path='a path',
-            )
-
-            ret = t.tc.payload
-
-            t.assertIs(ret['checklist_item'], True)
-
         with t.subTest('the attributes of the named task'):
-            t.tc.ancestry = ancestry_of(t.node, path='a path')
             t.tc.attrs = {'cost': '45.00'}
 
             ret = t.tc.payload
@@ -4065,21 +3941,13 @@ def named_task(*ancestry: TaskNode) -> Mock:
     return task
 
 
-def ancestry_of(
-    *tasks: TaskNode,
-    stream: TaskNode | None = None,
-    path: str = 'a path',
-) -> MagicMock:
-    """The ancestry of the last of `tasks`, outermost first.
-
-    Its events land on `stream`, the last task unless one is named.
-    """
-    ancestry = MagicMock(spec=['tasks', 'node', 'nested', 'path', 'stream'])
+def ancestry_of(*tasks: TaskNode, path: str = 'a path') -> MagicMock:
+    """The ancestry of the last of `tasks`, outermost first."""
+    ancestry = MagicMock(spec=['tasks', 'node', 'nested', 'path'])
     ancestry.tasks = list(tasks)
     ancestry.node = tasks[-1]
     ancestry.nested = len(tasks) > 1
     ancestry.path = path
-    ancestry.stream = tasks[-1] if stream is None else stream
     return ancestry
 
 
@@ -4129,13 +3997,13 @@ def grandchild_node() -> TaskNode:
     )
 
 
-def checklist_node() -> TaskNode:
+def fieldless_node() -> TaskNode:
     """A child that carries no field."""
     return TaskNode(
         raw_index=3,
         indent=2,
         done=False,
-        title='A checklist item',
+        title='A fieldless subtask',
         fields={},
     )
 

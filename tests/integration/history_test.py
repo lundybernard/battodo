@@ -185,7 +185,6 @@ HISTORY = (
 PERMIT_TEXT = """Renew the parking permit [ID:ab12cd]
   2026-10-01  TaskAnnotated
     note=Sticker on the car
-  2026-10-01  TaskCompleted (checklist item)
   2026-09-30  TaskCompleted
     cost=45.00
     note=Renewed online
@@ -197,25 +196,16 @@ PERMIT_DATA = {
     'entries': [
         {
             'kind': 'TaskAnnotated',
-            'checklist_item': False,
             'day': '2026-10-01',
             'attrs': {'note': 'Sticker on the car'},
         },
         {
             'kind': 'TaskCompleted',
-            'checklist_item': True,
-            'day': '2026-10-01',
-            'attrs': {},
-        },
-        {
-            'kind': 'TaskCompleted',
-            'checklist_item': False,
             'day': '2026-09-30',
             'attrs': {'cost': '45.00', 'note': 'Renewed online'},
         },
         {
             'kind': 'TaskUpdated',
-            'checklist_item': False,
             'day': '2026-09-02',
             'attrs': {'note': 'Renamed'},
         },
@@ -261,7 +251,7 @@ class TaskHistoryTests(TestCase):
                 'Renew the permit',
                 "no task in the journal matches 'Renew the permit'",
             ),
-            'the title of a checklist item': (
+            'the title of a child whose close an old journal holds': (
                 'Buy nails',
                 "no task in the journal matches 'Buy nails'",
             ),
@@ -307,20 +297,16 @@ class TaskHistoryTests(TestCase):
                 [
                     (
                         'TaskAnnotated',
-                        False,
                         date(2026, 10, 1),
                         {'note': 'Sticker on the car'},
                     ),
-                    ('TaskCompleted', True, date(2026, 10, 1), {}),
                     (
                         'TaskCompleted',
-                        False,
                         date(2026, 9, 30),
                         {'cost': '45.00', 'note': 'Renewed online'},
                     ),
                     (
                         'TaskUpdated',
-                        False,
                         date(2026, 9, 2),
                         {'note': 'Renamed'},
                     ),
@@ -328,18 +314,18 @@ class TaskHistoryTests(TestCase):
             ),
             'a completion with no completed_on, on its local day': (
                 'zz99yy',
-                [('TaskCompleted', False, date(2026, 7, 31), {})],
+                [('TaskCompleted', date(2026, 7, 31), {})],
             ),
             'a stream with no entries': ('qq11rr', []),
             'a scratch with no attributes': (
                 'pf11pf',
-                [('TaskScratched', False, date(2026, 8, 7), {})],
+                [('TaskScratched', date(2026, 8, 7), {})],
             ),
             'a reopen, beside its completion; a plain update is no entry': (
                 'rx33rx',
                 [
-                    ('TaskUpdated', False, date(2026, 8, 9), {}),
-                    ('TaskCompleted', False, date(2026, 8, 8), {}),
+                    ('TaskUpdated', date(2026, 8, 9), {}),
+                    ('TaskCompleted', date(2026, 8, 8), {}),
                 ],
             ),
         }
@@ -370,7 +356,7 @@ class StreamSelectionTests(TestCase):
                 t.assertEqual(ret.task_id, expected)
 
         refused = {
-            'the title of a checklist item': (
+            'the title of a child whose close an old journal holds': (
                 'Buy nails',
                 "no task in the journal matches 'Buy nails'",
             ),
@@ -462,13 +448,9 @@ class TaskStreamTests(TestCase):
             ret = t.fence.parent_id
             t.assertIsNone(ret)
 
-    def test_checklist_titles(t) -> None:
-        ret = t.permit.checklist_titles
-        t.assertEqual(ret, ['Print the receipt'])
-
     def test_own(t) -> None:
         ret = t.permit.own
-        # The checklist item's completion is not the task's own.
+        # The close of a child that an old journal keeps on the stream.
         t.assertEqual(
             [event['type'] for event in ret],
             ['TaskAdded', 'TaskUpdated', 'TaskCompleted', 'TaskAnnotated'],
@@ -495,7 +477,7 @@ class HistoryViewTests(TestCase):
             ),
             'no title recorded: the id alone heads it': (
                 'dd44ee',
-                '[ID:dd44ee]\n  2026-08-04  TaskScratched (checklist item)',
+                '[ID:dd44ee]',
             ),
         }
         for name, (selector, expected) in cases.items():
@@ -520,14 +502,7 @@ class HistoryJsonViewTests(TestCase):
                 {
                     'id': 'dd44ee',
                     'title': None,
-                    'entries': [
-                        {
-                            'kind': 'TaskScratched',
-                            'checklist_item': True,
-                            'day': '2026-08-04',
-                            'attrs': {},
-                        },
-                    ],
+                    'entries': [],
                 },
             ),
         }
@@ -569,6 +544,6 @@ def selection_of(source: Path, selector: str) -> StreamSelection:
     return StreamSelection(streams, selector)
 
 
-def described(entry: HistoryEntry) -> tuple[str, bool, date, dict[str, Any]]:
-    """The kind, the checklist mark, the day and the attributes."""
-    return (entry.kind, entry.checklist_item, entry.day, entry.attrs)
+def described(entry: HistoryEntry) -> tuple[str, date, dict[str, Any]]:
+    """The kind, the day and the attributes."""
+    return (entry.kind, entry.day, entry.attrs)

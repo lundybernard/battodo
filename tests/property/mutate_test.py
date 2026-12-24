@@ -873,7 +873,6 @@ def added_below(
     if name != LIST_FILE:
         raise ValueError(f'{parent!r} names a task in {LIST_FILE}, not {name}')
     node = ancestry[-1]
-    refuse_checklist_item(node)
     refuse_line_break(title)
     lines = description_lines(description or '')
     new = new_ids()
@@ -1039,12 +1038,11 @@ def reached_task(
     SelectionError
         The selector reached no open task, or several.
     ValueError
-        The task is a checklist item, or a subtask is given a list or a
-        field only the top-level task carries.
+        A subtask is given a list or a field only the top-level task
+        carries.
     """
     text, ancestry = reached(found)
     node = ancestry[-1]
-    refuse_checklist_item(node)
     if len(ancestry) > 1:
         if list_name is not None:
             raise ValueError(
@@ -1209,13 +1207,12 @@ def reopened(
 def subtasks_below(chain: list[TaskNode]) -> list[list[TaskNode]]:
     """Each subtask below the last of `chain`, with every task above it.
 
-    In file order, at any depth. A checklist item is not a subtask.
+    In file order, at any depth.
     """
     found = []
     for child in chain[-1].children:
         below = [*chain, child]
-        if not is_checklist_item(child):
-            found.append(below)
+        found.append(below)
         found.extend(subtasks_below(below))
     return found
 
@@ -1261,9 +1258,9 @@ def completed(
     children go; a top-level one also takes the completion day as its
     `[ADDED:]`. A finished top-level task that does not repeat loses its
     block. A task with an open repeating subtask is refused. The
-    attributes go on the event of the named task, which is not a
-    checklist item. Each stream task that keeps its line and gains an id
-    is stamped first, on an event of its own.
+    attributes go on the event of the named task. Each closed task that
+    keeps its line and gains an id is stamped first, on an event of its
+    own.
     """
     attrs = attributes(given)
     text, ancestry = reached(found)
@@ -1274,12 +1271,8 @@ def completed(
     last = ancestries[-1][-1]
     recurrence = last if last.repeat else None
     rescheduled = next_due(last.repeat or '', TODAY) if recurrence else None
-    if attrs:
-        refuse_checklist_attributes(ancestry[-1])
     ids = stream_ids(ancestries)
-    streams = {
-        stream_task(each).raw_index: stream_task(each) for each in ancestries
-    }
+    closed = {each[-1].raw_index: each[-1] for each in ancestries}
     stamped: list[int] = []
     doc = TodoDocument(text)
     if recurrence is not None and rescheduled is not None:
@@ -1301,12 +1294,11 @@ def completed(
     entries = [
         log_entry(each, 'DONE', attrs if each is ancestry else None)
         for each in ancestries
-            if not is_checklist_item(each[-1])
-    ]  # fmt: skip
+    ]
     events = [
-        id_stamp(streams[index], ids[index])
+        id_stamp(closed[index], ids[index])
         for index in stamped
-            if not streams[index].task_id
+            if not closed[index].task_id
     ]  # fmt: skip
     for each in ancestries:
         node = each[-1]
@@ -1321,18 +1313,16 @@ def completed(
             'ancestry': path_of(each),
             'completed_on': TODAY.isoformat(),
         }
-        if is_checklist_item(node):
-            payload['checklist_item'] = True
         if attrs and each is ancestry:
             payload['attrs'] = attrs
-        stream = ids[stream_task(each).raw_index]
+        stream = ids[node.raw_index]
         events.append(
             Appended('TaskCompleted', f'task/{stream}', payload, LIST_FILE)
         )
     lists = {**before.lists, LIST_FILE: doc.text}
     log = appended(before.log, entries)
     after = Source(lists, log, journal(events))
-    return Outcome('\n'.join(entries) or 'checked off', after)
+    return Outcome('\n'.join(entries), after)
 
 
 def scratched(
@@ -1342,48 +1332,29 @@ def scratched(
 ) -> 'Outcome':
     """The task's whole block dropped, logged and journaled.
 
-    Nothing cascades. A checklist item is not logged, and its event
-    lands on the stream of the nearest ancestor that can carry an id.
-    That ancestor, if it has no id, is stamped first, on an event of
-    its own. The event carries the attributes, which a checklist item
-    does not take, and the day of the scratch.
+    Nothing cascades. The event lands on the stream of the task, and a
+    task with no id takes a new one there. The event carries the
+    attributes and the day of the scratch.
     """
     attrs = attributes(given)
     text, ancestry = reached(found)
     node = ancestry[-1]
-    if attrs:
-        refuse_checklist_attributes(node)
-    stream = stream_task(ancestry)
-    stream_id = stream.task_id or next(new_ids())
+    task_id = node.task_id or next(new_ids())
     doc = TodoDocument(text)
-    if stream is not node:
-        doc.set_field(stream.raw_index, 'ID', stream_id)
     doc.drop(node.block)
-    entries = (
-        []
-        if is_checklist_item(node)
-        else [log_entry(ancestry, 'SCRATCHED', attrs)]
-    )
+    entry = log_entry(ancestry, 'SCRATCHED', attrs)
     payload: dict[str, Any] = {
         'delta': {'removed': [False, True]},
         'snapshot': snapshot(node, LIST_FILE),
         'ancestry': path_of(ancestry),
     }
-    if is_checklist_item(node):
-        payload['checklist_item'] = True
     if attrs:
         payload['attrs'] = attrs
     payload['completed_on'] = TODAY.isoformat()
-    events = []
-    if stream is not node and not stream.task_id:
-        events.append(id_stamp(stream, stream_id))
-    events.append(
-        Appended('TaskScratched', f'task/{stream_id}', payload, LIST_FILE)
-    )
+    event = Appended('TaskScratched', f'task/{task_id}', payload, LIST_FILE)
     lists = {**before.lists, LIST_FILE: doc.text}
-    log = appended(before.log, entries)
-    after = Source(lists, log, journal(events))
-    return Outcome('\n'.join(entries) or 'dropped', after)
+    log = appended(before.log, [entry])
+    return Outcome(entry, Source(lists, log, journal([event])))
 
 
 def annotated(
@@ -1393,16 +1364,14 @@ def annotated(
 ) -> 'Outcome':
     """The note on the stream of the task, which changes nothing in it.
 
-    A note that carries nothing is refused before the task is read, and
-    a checklist item takes no note. A task with no id is stamped first,
-    on an event of its own.
+    A note that carries nothing is refused before the task is read. A
+    task with no id is stamped first, on an event of its own.
     """
     attrs = attributes(given)
     if not attrs:
         raise ValueError('nothing to note: give a note or an attribute')
     text, ancestry = reached(found)
     node = ancestry[-1]
-    refuse_checklist_attributes(node)
     task_id = node.task_id or next(new_ids())
     doc = TodoDocument(text)
     events = []
@@ -1557,18 +1526,6 @@ def attributes(given: Attributes) -> dict[str, str]:
             raise ValueError(f'attribute {key!r} is given twice')
         found[key] = value
     return found
-
-
-def refuse_checklist_attributes(task: TaskNode) -> None:
-    """Refuse attributes on a checklist item.
-
-    Raises
-    ------
-    ValueError
-        `task` is a checklist item.
-    """
-    if is_checklist_item(task):
-        raise ValueError('a checklist item takes no attributes')
 
 
 def refuse_repeating_subtask(task: TaskNode) -> None:
@@ -1896,21 +1853,6 @@ def reached(found: Answer) -> tuple[str, list[TaskNode]]:
     return text, ancestry
 
 
-def refuse_checklist_item(task: TaskNode) -> None:
-    """Refuse a checklist item, which a field would promote.
-
-    Raises
-    ------
-    ValueError
-        `task` is a checklist item.
-    """
-    if is_checklist_item(task):
-        raise ValueError(
-            f'{task.title!r} is a checklist item: a field written to it '
-            'would promote it to a subtask'
-        )
-
-
 def snapshot(task: TaskNode, file: str) -> dict[str, Any]:
     """The task as `file` states it before the write, and its list.
 
@@ -1965,17 +1907,15 @@ def cascade(ancestry: list[TaskNode]) -> list[list[TaskNode]]:
 
 
 def stream_ids(ancestries: list[list[TaskNode]]) -> dict[int, str]:
-    """The id of each stream the ancestries land on, by its line.
+    """The id of the last task of each ancestry, by its line.
 
-    A stream task with no id takes a new one, once.
+    A task with no id takes a new one.
     """
-    ids: dict[int, str] = {}
     new = new_ids()
-    for ancestry in ancestries:
-        stream = stream_task(ancestry)
-        if stream.raw_index not in ids:
-            ids[stream.raw_index] = stream.task_id or next(new)
-    return ids
+    return {
+        ancestry[-1].raw_index: ancestry[-1].task_id or next(new)
+        for ancestry in ancestries
+    }
 
 
 def log_entry(
@@ -1997,23 +1937,6 @@ def log_entry(
     category = Path(LIST_FILE).stem
     path = path_of(ancestry)
     return f'{TODAY} | {category} | {status} | {path}{fields}{block}'
-
-
-def is_checklist_item(task: TaskNode) -> bool:
-    """A child that carries no field."""
-    return bool(task.indent) and not task.fields
-
-
-def stream_task(ancestry: list[TaskNode]) -> TaskNode:
-    """The nearest task in `ancestry`, from the target up, with fields.
-
-    A top-level task always qualifies.
-    """
-    return next(
-        task
-        for task in reversed(ancestry)
-            if not is_checklist_item(task)
-    )  # fmt: skip
 
 
 def appended(log: str | None, entries: list[str]) -> str | None:

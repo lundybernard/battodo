@@ -393,9 +393,9 @@ def update_item(
         task, the task cannot carry a field, a supplied value is
         unreadable, the title holds a line break, or a description line
         is refused.
-        A reopen also refuses several closed tasks, a checklist item,
-        and a subtask line that no list and no record holds. Raised
-        before anything is written.
+        A reopen also refuses several closed tasks, and a subtask line
+        that no list and no record holds. Raised before anything is
+        written.
     """
     checked = SuppliedAttributes(attrs, note).checked
     task = Task(_source(conf), selector, now.date())
@@ -461,8 +461,7 @@ def complete_item(
     Returns
     -------
     str
-        The logged entries, one per line. A checklist item is checked
-        off or dropped without a log entry, and says so instead.
+        The logged entries, one per line.
 
     Raises
     ------
@@ -472,18 +471,15 @@ def complete_item(
         A completed recurring task carries a `[REPEAT:]` btodo cannot
         read. Raised before anything is written.
     ValueError
-        The attributes do not read, a checklist item is given
-        attributes, `date` is not an ISO date, or an open subtask below
-        the task repeats. Raised before anything is written.
+        The attributes do not read, `date` is not an ISO date, or an
+        open subtask below the task repeats. Raised before anything is
+        written.
     """
     checked = SuppliedAttributes(attrs, note).checked
     task = Task.from_config(conf, now, selector=selector, date=date)
     completion = Completion(task, attrs=checked, scratched=scratch)
     completion.write()
-    entries = completion.entries
-    if entries:
-        return '\n'.join(entries)
-    return 'dropped' if scratch else 'checked off'
+    return '\n'.join(completion.entries)
 
 
 def annotate_item(
@@ -520,8 +516,8 @@ def annotate_item(
     SelectionError
         The selector does not name exactly one open task.
     ValueError
-        The attributes do not read, the note carries nothing, or the
-        task is a checklist item. Raised before anything is written.
+        The attributes do not read, or the note carries nothing. Raised
+        before anything is written.
     """
     checked = SuppliedAttributes(attrs, text).checked
     task = Task(_source(conf), selector, now.date())

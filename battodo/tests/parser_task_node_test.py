@@ -97,41 +97,6 @@ class TaskNodeTests(TestCase):
             ret = t.tk.tags
             t.assertEqual(ret, [])
 
-    def test_is_subtask(t) -> None:
-        with t.subTest('a top-level task is not a subtask'):
-            ret = t.tk.is_subtask
-            t.assertFalse(ret)
-
-        with t.subTest('an indented task carrying a field is'):
-            t.tk.indent = 2
-            ret = t.tk.is_subtask
-            t.assertTrue(ret)
-
-        with t.subTest('one carrying none is a checklist item'):
-            t.tk.fields = {}
-            ret = t.tk.is_subtask
-            t.assertFalse(ret)
-
-    def test_is_checklist_item(t) -> None:
-        with t.subTest('a top-level task is not one'):
-            ret = t.tk.is_checklist_item
-            t.assertFalse(ret)
-
-        with t.subTest('nor is a top-level task that carries no field'):
-            t.tk.fields = {}
-            ret = t.tk.is_checklist_item
-            t.assertFalse(ret)
-
-        with t.subTest('an indented task carrying no field is one'):
-            t.tk.indent = 2
-            ret = t.tk.is_checklist_item
-            t.assertTrue(ret)
-
-        with t.subTest('one carrying a field is a subtask'):
-            t.tk.fields = {'LOE': '1'}
-            ret = t.tk.is_checklist_item
-            t.assertFalse(ret)
-
     def test_repeating_subtasks(t) -> None:
         step = TaskNode(
             raw_index=3,
@@ -192,7 +157,7 @@ class TaskNodeTests(TestCase):
                             raw_index=6,
                             indent=4,
                             done=False,
-                            title='A checklist item',
+                            title='A fieldless subtask',
                             fields={},
                         ),
                     ],
@@ -209,7 +174,7 @@ class TaskNodeTests(TestCase):
             raw_index=4,
             indent=4,
             done=False,
-            title='A checklist item',
+            title='A fieldless subtask',
             fields={},
         )
         child = TaskNode(
@@ -359,46 +324,6 @@ class TaskNodeTests(TestCase):
             ret = t.tk.needs_added
 
             t.assertFalse(ret)
-
-    def test_refuse_checklist_item(t) -> None:
-        with t.subTest('a task that carries a field takes another'):
-            # Nothing to refuse: the call returns.
-            t.tk.refuse_checklist_item()
-
-        with t.subTest('a checklist item is refused'):
-            t.tk.indent = 2
-            t.tk.fields = {}
-
-            with t.assertRaises(ValueError) as caught:
-                t.tk.refuse_checklist_item()
-
-            t.assertEqual(
-                str(caught.exception),
-                "'A task' is a checklist item: a field written to it "
-                'would promote it to a subtask',
-            )
-
-    def test_refuse_attributes(t) -> None:
-        with t.subTest('a task that carries a field takes attributes'):
-            # Nothing to refuse: the call returns.
-            t.tk.refuse_attributes({'cost': '45.00'})
-
-        with t.subTest('a checklist item with none'):
-            t.tk.indent = 2
-            t.tk.fields = {}
-
-            # Nothing to refuse, for no attributes and for an empty map.
-            t.tk.refuse_attributes(None)
-            t.tk.refuse_attributes({})
-
-        with t.subTest('a checklist item with attributes is refused'):
-            with t.assertRaises(ValueError) as caught:
-                t.tk.refuse_attributes({'note': 'a note'})
-
-            t.assertEqual(
-                str(caught.exception),
-                'a checklist item takes no attributes',
-            )
 
     def test_raw_index(t) -> None:
         ret = t.tk.raw_index

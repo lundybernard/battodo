@@ -21,18 +21,18 @@ class AncestryTests(TestCase):
             title='A subtask',
             fields={'LOE': '1'},
         )
-        t.item = TaskNode(
+        t.leaf = TaskNode(
             raw_index=3,
             indent=4,
             done=False,
-            title='A checklist item',
+            title='A fieldless subtask',
             fields={},
         )
-        t.an = Ancestry([t.task, t.subtask, t.item])
+        t.an = Ancestry([t.task, t.subtask, t.leaf])
 
     def test_node(t) -> None:
         ret = t.an.node
-        t.assertIs(ret, t.item)
+        t.assertIs(ret, t.leaf)
 
     def test_nested(t) -> None:
         with t.subTest('a task below another is nested'):
@@ -46,19 +46,4 @@ class AncestryTests(TestCase):
 
     def test_path(t) -> None:
         ret = t.an.path
-        t.assertEqual(ret, 'A task > A subtask > A checklist item')
-
-    def test_stream(t) -> None:
-        with t.subTest('a checklist item: the nearest task that can'):
-            ret = t.an.stream
-            t.assertIs(ret, t.subtask)
-
-        with t.subTest('a task that carries a field: the task itself'):
-            t.an.tasks = [t.task, t.subtask]
-            ret = t.an.stream
-            t.assertIs(ret, t.subtask)
-
-        with t.subTest('a top-level task, which always can'):
-            t.an.tasks = [t.task]
-            ret = t.an.stream
-            t.assertIs(ret, t.task)
+        t.assertEqual(ret, 'A task > A subtask > A fieldless subtask')

@@ -413,7 +413,7 @@ class Row:
 
     @cached_property
     def children(self) -> list[TaskNode]:
-        """The task's incomplete children: subtasks and checklist items."""
+        """The task's incomplete children."""
         return [
             child
             for child in self.task.children

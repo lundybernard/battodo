@@ -131,6 +131,12 @@ removes keeps no id, so the completion writes no stamp for it. A
 checklist item takes no attributes. Its events carry a checklist marker,
 so a reader tells them apart from the ancestor's own events.
 
+> Amended 2026-12-22 by [ADR 0030](../0030-every-child-is-a-subtask.md):
+> a child with no field is a subtask. It takes attributes, and its
+> events go on its own stream with no marker. A completion records the
+> id that it stamps on each task that it closes or reschedules. Only an
+> old record carries the marker.
+
 **Completed log.** Completion attributes appear in the completed log.
 The log is a render of the journal: its records derive from journal
 events, and btodo never rebuilds journal state from the log. The record
@@ -195,6 +201,9 @@ when one of its lines:
 
 **Scope.** A subtask may carry a description. A checklist item may not.
 
+> Amended 2026-12-22 by [ADR 0030](../0030-every-child-is-a-subtask.md):
+> a subtask may carry a description, with or without fields.
+
 **Render.** The renderer writes the description lines directly under
 the task line and before its children, at the task's indent plus the
 field indent, in the form the parser already reads
@@ -229,6 +238,10 @@ day, the later event in journal order
 comes first. A stream with no entries gives the header and an empty
 list.
 
+> Amended 2026-12-22 by [ADR 0030](../0030-every-child-is-a-subtask.md):
+> no label marks the close of a subtask. `history` leaves out an old
+> close that carries the checklist marker.
+
 **JSON output.** `--format json` serializes the document that the text
 format lays out, as `show --format json` does.
 
@@ -260,6 +273,10 @@ several candidates the same way. When nothing answers, the refusal of
 the open selection stands, unless a checklist item in the journal holds
 the selector: then the refusal names the id of the task that owns it.
 
+> Amended 2026-12-22 by [ADR 0030](../0030-every-child-is-a-subtask.md):
+> when nothing answers, the refusal of the open selection stands, with no
+> exception.
+
 **Restore.** A closed top-level task comes back last in the open
 section of the list that `--list` names, or else the list its last
 snapshot names. Its record is that snapshot: the title, the fields in
@@ -272,6 +289,9 @@ the closed top-level stream whose snapshot holds the id of the subtask.
 Each closed task between the top-level task and the subtask opens with
 it, and the other children stay closed. `--with-subtasks` opens each
 closed subtask below the task too; a checklist item stays closed.
+
+> Amended 2026-12-22 by [ADR 0030](../0030-every-child-is-a-subtask.md):
+> `--with-subtasks` opens a closed subtask with no field too.
 
 **Events.** Each task that opens gets one `TaskUpdated` on its own
 stream. Its delta carries `done: [true, false]`, and `ID: [null, id]`

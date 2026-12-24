@@ -34,8 +34,8 @@ STREAM_IDS = ('aa11aa', 'bb22bb', 'cc33cc')
 TITLE_ALPHABET = 'abAB '
 COMPLETED = 'TaskCompleted'
 SCRATCHED = 'TaskScratched'
-# The writes that close a task. Each records a checklist item on its
-# ancestor's stream.
+# The writes that close a task. In an old journal, each records a child
+# with no field on the stream of a task above it.
 CLOSES = (COMPLETED, SCRATCHED)
 WRITES = ('TaskAdded', 'TaskUpdated', 'TaskAnnotated', *CLOSES)
 # Any character a JSON journal holds, a line break excluded.
@@ -94,8 +94,9 @@ def recorded_events(draw: st.DrawFn) -> Recorded:
     """One event in the shape a write records it.
 
     An update may rename the task, and may reopen it. A completion or a
-    scratch may be a checklist item's, which carries no attributes, and
-    may predate `completed_on`. A note always carries attributes.
+    scratch may be a child's in an old journal, which carries no
+    attributes. A close may predate `completed_on`. A note always
+    carries attributes.
     """
     kind = draw(st.sampled_from(WRITES))
     title = draw(titles())
@@ -107,13 +108,13 @@ def recorded_events(draw: st.DrawFn) -> Recorded:
         if draw(st.booleans()):
             delta['done'] = [True, False]
         payload['delta'] = delta
-    checklist = kind in CLOSES and draw(st.booleans())
-    if checklist:
+    child = kind in CLOSES and draw(st.booleans())
+    if child:
         payload['checklist_item'] = True
     if kind in CLOSES and draw(st.booleans()):
         payload['completed_on'] = draw(st.dates(EARLIEST, LATEST)).isoformat()
     noted = 1 if kind == 'TaskAnnotated' else 0
-    attrs = {} if checklist else draw(attribute_maps(noted))
+    attrs = {} if child else draw(attribute_maps(noted))
     if attrs:
         payload['attrs'] = attrs
     instants = st.datetimes(
@@ -189,7 +190,6 @@ def published(events: list[Recorded], selector: str) -> dict[str, Any]:
         'entries': [
             {
                 'kind': event.type,
-                'checklist_item': 'checklist_item' in event.payload,
                 'day': day_of(event).isoformat(),
                 'attrs': event.payload.get('attrs', {}),
             }
@@ -205,10 +205,8 @@ def rendered(events: list[Recorded], selector: str) -> str:
     header = f'[ID:{task_id}]'
     lines = [f'{title} {header}' if title else header]
     for event in entries_of(events, task_id):
-        label = event.type
-        if 'checklist_item' in event.payload:
-            label += ' (checklist item)'
-        lines.append(f'{INDENT}{day_of(event).isoformat()}{INDENT}{label}')
+        day = day_of(event).isoformat()
+        lines.append(f'{INDENT}{day}{INDENT}{event.type}')
         attrs = event.payload.get('attrs', {})
         lines.extend(
             f'{INDENT * 2}{key}={value}' for key, value in attrs.items()
@@ -290,6 +288,7 @@ def entries_of(events: list[Recorded], task_id: str) -> list[Recorded]:
         (position, event)
         for position, event in enumerate(events)
             if event.task_id == task_id
+                and 'checklist_item' not in event.payload
             if event.type in CLOSES
                 or event.payload.get('delta', {}).get('done') == [True, False]
                 or event.payload.get('attrs')

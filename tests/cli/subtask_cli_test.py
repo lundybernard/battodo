@@ -95,14 +95,25 @@ class SubtaskCommandTests(TestCase):
             shown = t.show(child['id'])
             t.assertEqual(shown['title'], 'Sand the rails')
 
+    def test_add_below_a_fieldless_subtask(t) -> None:
+        """A parent with no field takes an id, as any other parent."""
+        title = 'Open fieldless subtask'
+
+        t.run_ok('add', 'work', 'Sand the rails', '--parent', title)
+
+        parent = t.show(title)
+        (child,) = parent['subtasks']
+        work = (t.source / 'work.md').read_text(encoding='utf-8')
+        t.assertIn(
+            f'  - [ ] {title} [ID:{parent["id"]}]\n'
+            f'    - [ ] Sand the rails [ID:{child["id"]}]\n',
+            work,
+        )
+
     def test_add_subtask_rejected(t) -> None:
         """A rejected add reports on stderr and writes nothing."""
         cases = {
             'no task carries that id': ('zz01ab', 'Sand the rails'),
-            'a checklist item cannot be a parent': (
-                'Open checklist item',
-                'Sand the rails',
-            ),
             'a title with a line break never reaches the file': (
                 PARENT,
                 'Sand the\rrails',
