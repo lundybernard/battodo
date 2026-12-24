@@ -18,6 +18,12 @@ ANOTHER_LIST = (
     '# Another list\n\n## Open\n\n- [ ] Another task [P:1] [ID:ta02ab]\n'
 )
 BY_HAND = '# By hand\n\n## Open\n\n- [ ] A task by hand [ID:ta03ab]\n'
+# What a command prints on stderr after an edit of the title in `A_LIST`.
+EDIT_WARNING = (
+    "warning: a-list.md:5: '- [ ] An edited task [P:3] [ID:ta01ab]', "
+    "but the journal has '- [ ] A task [P:3] [ID:ta01ab]'; "
+    'btodo reads the journal\n'
+)
 
 
 class JournalReadTests(TestCase):
@@ -88,12 +94,91 @@ class JournalReadTests(TestCase):
                 out, err, code = run_cli(args, t.env)
 
                 t.assertEqual(
-                    err.splitlines()[-1],
-                    f"'{t.list}' changed after btodo read it: read the list "
-                    'again, then repeat the change',
+                    err,
+                    f"{EDIT_WARNING}'{t.list}' changed after btodo read it: "
+                    'read the list again, then repeat the change\n',
                 )
                 t.assertEqual((out, code), ('', 1))
                 t.assertEqual(file_texts(t.source), before)
+
+    def test_unreadable_journal_line(t) -> None:
+        log = t.source / '.journal' / 'log.jsonl'
+        log.write_text(f'{log.read_text()}{{"seq": 3, "event\n')
+        warning = f'warning: {log}: skipped each unreadable line: 3\n'
+        show = ['task', 'ta01ab', 'show']
+
+        t.list.write_text(A_LIST.replace('A task', 'An edited task'))
+        for args in (t.view, show):
+            with t.subTest(f'{" ".join(args)}: above the warning on a list'):
+                _, err, code = run_cli(args, t.env)
+                t.assertEqual((err, code), (warning + EDIT_WARNING, 0))
+
+        t.list.write_text(A_LIST)
+        for args in (t.view, show, ['task', 'ta01ab', 'note', 'A note']):
+            with t.subTest(f'{" ".join(args)}: one time, on its own'):
+                _, err, code = run_cli(args, t.env)
+                t.assertEqual((err, code), (warning, 0))
+
+    def test_completed_log(t) -> None:
+        (t.source / 'completed.md').write_bytes(b'\xff')
+        _, err, code = run_cli(t.view, t.env)
+        t.assertEqual((err, code), ('', 0))
+
+    def test_warnings(t) -> None:
+        (t.source / 'completed.md').write_text('')
+        no_file = (
+            'warning: a-list.md: no file that btodo can read, '
+            'but the journal has the list; btodo reads the journal\n'
+        )
+        # Each case: the bytes of the list file, or None to remove it.
+        cases = {
+            'an edited line': (
+                A_LIST.replace('P:3', 'P:1').encode(),
+                (
+                    "warning: a-list.md:5: '- [ ] A task [P:1] [ID:ta01ab]', "
+                    "but the journal has '- [ ] A task [P:3] [ID:ta01ab]'; "
+                    'btodo reads the journal\n'
+                ),
+            ),
+            'a file that is not UTF-8': (b'\xff', no_file),
+            'no file': (None, no_file),
+        }
+        by_hand = (
+            'warning: by-hand.md is not in the journal; '
+            'btodo does not read it\n'
+        )
+        reads = (t.view, ['task', 'ta01ab', 'show'])
+        expected = [run_cli(args, t.env) for args in reads]
+        write_files(t.source, **{'by-hand': BY_HAND})
+        for name, (data, warning) in cases.items():
+            t.list.unlink()
+            if data is not None:
+                t.list.write_bytes(data)
+            for args, (out, _, code) in zip(reads, expected):
+                with t.subTest(f'{name}: {args[0]} warns, and goes on'):
+                    ret = run_cli(args, t.env)
+                    t.assertEqual(ret, (out, warning + by_hand, code))
+
+        with t.subTest('completed reads no list, so it is silent'):
+            _, err, code = run_cli(['completed'], t.env)
+            t.assertEqual((err, code), ('', 0))
+
+    def test_silent(t) -> None:
+        # The last read compares the lists that each write left.
+        commands = (
+            ['backfill'],
+            ['list', 'a-list', 'add', 'A new task', '--due', '2026-08-05'],
+            ['task', 'ta01ab', 'add', 'A subtask'],
+            ['task', 'ta01ab', 'update', '-p', '4', '--list', 'another-list'],
+            ['task', 'ta02ab', 'note', 'A note'],
+            ['task', 'ta01ab', 'done'],
+            ['task', 'ta01ab', 'update'],
+            t.view,
+        )
+        for args in commands:
+            with t.subTest(' '.join(args)):
+                _, err, code = run_cli(args, t.env)
+                t.assertEqual((err, code), ('', 0))
 
 
 def an_imported_source(t: TestCase) -> Path:

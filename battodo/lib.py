@@ -103,6 +103,30 @@ def get_journal_warning(conf: Configuration) -> str | None:
     )
 
 
+def get_list_warnings(
+    conf: Configuration, *, with_journal: bool = False
+) -> list[str]:
+    """The warning on each list file that btodo does not read as it stands.
+
+    Parameters
+    ----------
+    conf : Configuration
+        The resolved configuration. Only the source directory is read.
+    with_journal : bool, default False
+        Put the warning of `get_journal_warning` first, for a command that
+        prints no journal warning of its own.
+
+    Returns
+    -------
+    list[str]
+        One line for each list file that differs from the journal, or that
+        the journal does not know. With `with_journal`, the journal warning
+        comes first, where the journal has an unreadable line. Empty for a
+        source with no import.
+    """
+    raise NotImplementedError
+
+
 def _is_json(conf: Configuration) -> bool:
     """Whether the configuration asks for the machine-readable form.
 

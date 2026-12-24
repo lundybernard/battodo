@@ -15,6 +15,7 @@ from ..lib import (
     get_history,
     get_item,
     get_journal_warning,
+    get_list_warnings,
     get_manual,
     get_view,
     init_source,
@@ -64,6 +65,52 @@ class GetJournalWarningTests(TestCase):
         t.journal.unreadable = ''
         ret = get_journal_warning(sentinel.conf)
         t.assertIsNone(ret)
+
+
+class GetListWarningsTests(TestCase):
+    """Unit tests for battodo.lib.get_list_warnings."""
+
+    def setUp(t):
+        for target in ('SourceReplay', 'TodoSource', '_journal_warning'):
+            patcher = patch(f'{SRC}.{target}', autospec=True)
+            setattr(t, target, patcher.start())
+            t.addCleanup(patcher.stop)
+        t.source = Mock(
+            spec=['journal', 'states'],
+            journal=sentinel.journal,
+            states={'a-list': sentinel.a_state},
+        )
+        t.TodoSource.from_config.return_value = t.source
+        t.SourceReplay.return_value.warnings = ['a list warning']
+        t._journal_warning.return_value = 'a journal warning'
+
+    def test_lists_alone(t):
+        ret = get_list_warnings(sentinel.conf)
+
+        t.assertEqual(ret, ['a list warning'])
+        t.TodoSource.from_config.assert_called_once_with(sentinel.conf)
+        t.SourceReplay.assert_called_once_with(t.source)
+
+    def test_unreadable_lines(t):
+        ret = get_list_warnings(sentinel.conf, with_journal=True)
+
+        t.assertEqual(ret, ['a journal warning', 'a list warning'])
+        # One source: both kinds of warning come from the same read.
+        t.TodoSource.from_config.assert_called_once_with(sentinel.conf)
+        t._journal_warning.assert_called_once_with(sentinel.journal)
+
+    def test_whole_journal(t):
+        t._journal_warning.return_value = None
+        ret = get_list_warnings(sentinel.conf, with_journal=True)
+        t.assertEqual(ret, ['a list warning'])
+
+    def test_no_import(t):
+        t.source.states = {}
+        t.SourceReplay.return_value.warnings = []
+
+        ret = get_list_warnings(sentinel.conf, with_journal=True)
+
+        t.assertEqual(ret, [])
 
 
 class GetViewTests(TestCase):
