@@ -239,6 +239,15 @@ neither reason can go stale, and nothing reports it.
   `battodo/cli/tests/main_test.py` patches `_set_log_level` and
   `Command.output` this way.
 - Assert the full text of a message with `assertEqual`.
+- Build each expected OS error text from `errno` and `os.strerror`, as
+  `JournalTests.test__write_records` in `battodo/tests/journal_test.py`
+  does. The number and the text can differ between Linux and macOS, as
+  they do for `ESTALE`, and a literal then passes on one system only.
+- Before a branch goes to review, run `TMPDIR=<link> pixi run tests` one
+  time, where `<link>` is the absolute path of a symbolic link to a
+  directory. CI also runs on macOS, where the temporary directory stands
+  behind a link. A message that prints a resolved path then differs from
+  the path that the test made.
 - Name a test after the function or behaviour under test
   (`test_command_error`). The `subTest` labels carry the expected outcome.
 - A test has three phases: setup, execute, assert. From four statements
