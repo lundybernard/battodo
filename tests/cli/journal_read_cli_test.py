@@ -20,7 +20,7 @@ ANOTHER_LIST = (
 BY_HAND = '# By hand\n\n## Open\n\n- [ ] A task by hand [ID:ta03ab]\n'
 # What a command prints on stderr after an edit of the title in `A_LIST`.
 EDIT_WARNING = (
-    "warning: a-list.md:5: '- [ ] An edited task [P:3] [ID:ta01ab]', "
+    "warning: 'a-list.md':5: '- [ ] An edited task [P:3] [ID:ta01ab]', "
     "but the journal has '- [ ] A task [P:3] [ID:ta01ab]'; "
     'btodo reads the journal\n'
 )
@@ -77,29 +77,6 @@ class JournalReadTests(TestCase):
             )
             t.assertEqual((out, code), ('', 1))
             t.assertEqual(file_texts(t.source), before)
-
-    def test_write_over_an_edit(t) -> None:
-        t.list.write_text(A_LIST.replace('A task', 'An edited task'))
-        before = file_texts(t.source)
-        writes = (
-            ['list', 'a-list', 'add', 'A new task'],
-            ['task', 'ta01ab', 'add', 'A subtask'],
-            ['task', 'ta01ab', 'update', '-p', '4'],
-            ['task', 'ta01ab', 'done'],
-            ['task', 'ta01ab', 'note', 'A note'],
-            ['backfill'],
-        )
-        for args in writes:
-            with t.subTest(f'{" ".join(args)}: refused, no file changes'):
-                out, err, code = run_cli(args, t.env)
-
-                t.assertEqual(
-                    err,
-                    f"{EDIT_WARNING}'{t.list}' changed after btodo read it: "
-                    'read the list again, then repeat the change\n',
-                )
-                t.assertEqual((out, code), ('', 1))
-                t.assertEqual(file_texts(t.source), before)
 
     def test_unreadable_journal_line(t) -> None:
         log = t.source / '.journal' / 'log.jsonl'
@@ -160,18 +137,14 @@ class JournalReadTests(TestCase):
     def test_warnings(t) -> None:
         (t.source / 'completed.md').write_text('')
         no_file = (
-            'warning: a-list.md: no file that btodo can read, '
+            "warning: 'a-list.md': no file that btodo can read, "
             'but the journal has the list; btodo reads the journal\n'
         )
         # Each case: the bytes of the list file, or None to remove it.
         cases = {
             'an edited line': (
-                A_LIST.replace('P:3', 'P:1').encode(),
-                (
-                    "warning: a-list.md:5: '- [ ] A task [P:1] [ID:ta01ab]', "
-                    "but the journal has '- [ ] A task [P:3] [ID:ta01ab]'; "
-                    'btodo reads the journal\n'
-                ),
+                A_LIST.replace('A task', 'An edited task').encode(),
+                EDIT_WARNING,
             ),
             'a file that is not UTF-8': (b'\xff', no_file),
             'no file': (None, no_file),

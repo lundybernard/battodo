@@ -12,26 +12,73 @@ class BackfillTests(TestCase):
     """Unit tests for battodo.mutate.Backfill."""
 
     def setUp(t) -> None:
-        t.source = Mock(spec=['lists'])
+        t.source = Mock(spec=['lists', 'imported', 'path'], imported=False)
         t.bf = Backfill(t.source, TODAY)
 
-    def test_write(t) -> None:
+    @patch.object(Backfill, '_changeset', new_callable=PropertyMock)
+    def test_write(t, changeset: PropertyMock) -> None:
+        write = MagicMock(spec=[])
+        changeset.return_value = Mock(spec=['write'], write=write)
         lists = MagicMock(spec=['first', 'second'])
         lists.first = MagicMock(spec=['refuse_changed', 'write'])
         lists.second = MagicMock(spec=['refuse_changed', 'write'])
         t.bf.lists = [lists.first, lists.second]
 
-        t.bf.write()
+        with t.subTest('no import: each list is a write of its own'):
+            t.bf.write()
 
-        # Every list is checked before the first one writes itself.
-        t.assertEqual(
-            lists.mock_calls,
-            [
-                call.first.refuse_changed(),
-                call.second.refuse_changed(),
-                call.first.write(),
-                call.second.write(),
-            ],
+            # Every list is checked before the first one writes itself.
+            t.assertEqual(
+                lists.mock_calls,
+                [
+                    call.first.refuse_changed(),
+                    call.second.refuse_changed(),
+                    call.first.write(),
+                    call.second.write(),
+                ],
+            )
+            write.assert_not_called()
+
+        with t.subTest('an import: one write for every list'):
+            lists.reset_mock()
+            t.source.imported = True
+
+            t.bf.write()
+
+            write.assert_called_once_with()
+            t.assertEqual(lists.mock_calls, [])
+
+        with t.subTest('an import, and no task to stamp: no write'):
+            write.reset_mock()
+            t.bf.lists = []
+
+            t.bf.write()
+
+            write.assert_not_called()
+
+    @patch(f'{SRC}.Changeset', autospec=True)
+    def test__changeset(t, changeset: MagicMock) -> None:
+        paths = [Path('/a-source/a-list.md'), Path('/a-source/b-list.md')]
+        t.bf.lists = [
+            Mock(
+                spec=['path', 'text', 'lists_read', 'events'],
+                path=path,
+                text=f'{path.stem} as written',
+                lists_read={path: f'{path.stem} as read'},
+                events=[f'an event of {path.stem}'],
+            )
+            for path in paths
+        ]
+
+        ret = t.bf._changeset
+
+        t.assertIs(ret, changeset.return_value)
+        changeset.assert_called_once_with(
+            {paths[0]: 'a-list as written', paths[1]: 'b-list as written'},
+            ['an event of a-list', 'an event of b-list'],
+            paths[0],
+            t.source.path,
+            {paths[0]: 'a-list as read', paths[1]: 'b-list as read'},
         )
 
     @patch(f'{SRC}.ListBackfill', autospec=True)
@@ -177,6 +224,7 @@ class ListBackfillTests(TestCase):
     def test_events(t, streams: PropertyMock, snapshots: PropertyMock) -> None:
         streams.return_value = ['task/zz01ab']
         snapshots.return_value = [sentinel.snapshot]
+        t.path.name = 'a-list.md'
 
         ret = t.lb.events
 
@@ -193,6 +241,7 @@ class ListBackfillTests(TestCase):
                         'snapshot': sentinel.snapshot,
                         'backfilled': True,
                     },
+                    'a-list.md',
                 )
             ],
         )

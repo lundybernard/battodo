@@ -1,7 +1,6 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
 from unittest import TestCase
 from unittest.mock import (
     MagicMock,
@@ -97,8 +96,27 @@ class ChangesetTests(TestCase):
                 t.assertEqual(reads.mock_calls, every_read[:count])
                 refusal.side_effect = None
 
+    @patch.object(Changeset, '_list_files', new_callable=PropertyMock)
     @patch(f'{SRC}._text_of', autospec=True)
-    def test_refuse_changed(t, text_of: MagicMock) -> None:
+    def test_refuse_changed(
+        t, text_of: MagicMock, list_files: PropertyMock
+    ) -> None:
+        with t.subTest('after an import: each edit of a list file'):
+            t.cs._imported = True
+            refusal = ValueError('an edit of a list file')
+            list_files.return_value = Mock(spec=['refuse_edits'])
+            refuse_edits = list_files.return_value.refuse_edits
+            refuse_edits.side_effect = [None, refusal]
+
+            # Two calls: the first one finds no edit.
+            t.cs.refuse_changed()
+
+            with t.assertRaises(ValueError) as refused:
+                t.cs.refuse_changed()
+
+            t.assertIs(refused.exception, refusal)
+            t.cs._imported = False
+
         with t.subTest('each file holds the text read: no refusal'):
             text_of.side_effect = t.cs._lists_read.get
 
@@ -128,29 +146,26 @@ class ChangesetTests(TestCase):
 
     @patch(f'{SRC}.Journal', autospec=True)
     @patch(f'{SRC}.CompletedLog', autospec=True)
-    @patch(f'{SRC}.Replacement', autospec=True)
-    @patch.object(Changeset, '_changed', new_callable=PropertyMock)
+    @patch.object(Changeset, '_list_files', new_callable=PropertyMock)
+    @patch.object(Changeset, '_write_lists', autospec=True)
+    @patch.object(Changeset, '_refuse_unencodable', autospec=True)
     @patch.object(Changeset, 'refuse_changed', autospec=True)
     @patch.object(Changeset, '_entries', new_callable=PropertyMock)
     def test_write(
         t,
         entries: PropertyMock,
         refuse_changed: MagicMock,
-        changed: PropertyMock,
-        replacement: MagicMock,
+        refuse_unencodable: MagicMock,
+        write_lists: MagicMock,
+        list_files: PropertyMock,
         completed_log: MagicMock,
         journal: MagicMock,
     ) -> None:
         steps: list[str] = []
-        listed = {
-            t.path: Mock(spec=['write']),
-            t.other: Mock(spec=['write']),
-        }
-        replacement.side_effect = lambda path, text: listed[path]
 
-        def read(step: str, value: Any) -> Any:
-            steps.append(step)
-            return value
+        def read_entries() -> list[str]:
+            steps.append('records')
+            return ['a record']
 
         @contextmanager
         def appended(step: str) -> Iterator[None]:
@@ -160,40 +175,27 @@ class ChangesetTests(TestCase):
             except OSError:
                 steps.append(f'no {step}')
                 raise
+            steps.append(f'{step} kept')
 
-        entries.side_effect = lambda: read('records', ['a record'])
+        entries.side_effect = read_entries
         refuse_changed.side_effect = lambda changeset: steps.append('check')
-        changed.side_effect = lambda: read('comparison', t.cs._lists)
-        listed[t.path].write.side_effect = lambda: steps.append('list')
-        listed[t.other].write.side_effect = lambda: steps.append('other')
+        refuse_unencodable.side_effect = lambda changeset: steps.append('text')
+        write_lists.side_effect = lambda changeset: steps.append('lists')
+        list_files.return_value = Mock(spec=['generate'])
+        generate = list_files.return_value.generate
+        generate.side_effect = lambda: steps.append('files')
         log = completed_log.return_value
         log.appended.side_effect = lambda entries: appended('log')
         extended = journal.return_value.extended
         extended.side_effect = lambda *args, **kwargs: appended('events')
+        appends = ['records', 'check', 'text', 'events', 'log']
+        t.cs._imported = False
 
         t.cs.write()
 
-        with t.subTest('each check, the events, the log, then each list'):
+        with t.subTest('no import: the lists go inside both appends'):
             t.assertEqual(
-                steps,
-                [
-                    'records',
-                    'check',
-                    'events',
-                    'log',
-                    'comparison',
-                    'list',
-                    'other',
-                ],
-            )
-
-        with t.subTest('each text replaces its list file'):
-            t.assertEqual(
-                replacement.call_args_list,
-                [
-                    call(t.path, 'the list as written'),
-                    call(t.other, 'the other list as written'),
-                ],
+                steps, [*appends, 'lists', 'log kept', 'events kept']
             )
 
         with t.subTest('the log of the source takes the records'):
@@ -206,49 +208,101 @@ class ChangesetTests(TestCase):
                 t.events, actor='agent', source_file='a-list.md'
             )
 
-        with t.subTest('a list that does not change is left alone'):
-            changed.reset_mock()
-            steps.clear()
-            changed.side_effect = None
-            changed.return_value = {t.other: 'the other list as written'}
-
-            t.cs.write()
-
-            t.assertEqual(
-                steps, ['records', 'check', 'events', 'log', 'other']
-            )
-
         with t.subTest('a failed list: the log and the events go again'):
-            changed.reset_mock()
-            listed[t.other].write.reset_mock()
             steps.clear()
-            changed.return_value = {
-                t.other: 'the other list as written',
-                t.path: 'the list as written',
-            }
             failure = OSError(28, 'No space left on device')
-            listed[t.other].write.side_effect = failure
+            write_lists.side_effect = failure
 
             with t.assertRaises(OSError) as caught:
                 t.cs.write()
 
             t.assertIs(caught.exception, failure)
+            t.assertEqual(steps, [*appends, 'no log', 'no events'])
+
+        with t.subTest('an import: the files follow, once both are kept'):
+            steps.clear()
+            t.cs._imported = True
+
+            t.cs.write()
+
             t.assertEqual(
-                steps,
-                ['records', 'check', 'events', 'log', 'no log', 'no events'],
+                steps, [*appends, 'log kept', 'events kept', 'files']
             )
 
-        with t.subTest('a changed list: nothing follows'):
-            refuse_changed.reset_mock()
-            steps.clear()
-            refusal = ValueError('a refused list')
-            refuse_changed.side_effect = refusal
+        refusals = {
+            'a text that no file can hold': (refuse_unencodable, 2),
+            'a changed list': (refuse_changed, 1),
+        }
+        for name, (check, count) in refusals.items():
+            with t.subTest(f'{name}: nothing follows'):
+                steps.clear()
+                refusal = ValueError(name)
+                check.side_effect = refusal
 
-            with t.assertRaises(ValueError) as refused:
-                t.cs.write()
+                with t.assertRaises(ValueError) as refused:
+                    t.cs.write()
 
-            t.assertIs(refused.exception, refusal)
-            t.assertEqual(steps, ['records'])
+                t.assertIs(refused.exception, refusal)
+                t.assertEqual(steps, appends[:count])
+
+    @patch(f'{SRC}.TodoSource', autospec=True)
+    def test__imported(t, todo_source: MagicMock) -> None:
+        # Two reads: one read of the journal answers both.
+        ret = t.cs._imported
+        again = t.cs._imported
+
+        t.assertIs(ret, todo_source.return_value.imported)
+        t.assertIs(again, ret)
+        todo_source.assert_called_once_with(SOURCE)
+
+    @patch(f'{SRC}.TodoSource', autospec=True)
+    @patch(f'{SRC}.ListFiles', autospec=True)
+    def test__list_files(
+        t, list_files: MagicMock, todo_source: MagicMock
+    ) -> None:
+        ret = t.cs._list_files
+
+        t.assertIs(ret, list_files.return_value)
+        list_files.assert_called_once_with(todo_source.return_value)
+        todo_source.assert_called_once_with(SOURCE)
+
+    @patch(f'{SRC}.Replacement', autospec=True)
+    @patch.object(Changeset, '_changed', new_callable=PropertyMock)
+    def test__refuse_unencodable(
+        t, changed: PropertyMock, replacement: MagicMock
+    ) -> None:
+        changed.return_value = t.cs._lists
+
+        t.cs._refuse_unencodable()
+
+        t.assertEqual(
+            replacement.mock_calls,
+            [
+                call(t.path, 'the list as written'),
+                call().refuse_unencodable(),
+                call(t.other, 'the other list as written'),
+                call().refuse_unencodable(),
+            ],
+        )
+
+    @patch(f'{SRC}.Replacement', autospec=True)
+    @patch.object(Changeset, '_changed', new_callable=PropertyMock)
+    def test__write_lists(
+        t, changed: PropertyMock, replacement: MagicMock
+    ) -> None:
+        changed.return_value = t.cs._lists
+
+        t.cs._write_lists()
+
+        t.assertEqual(
+            replacement.mock_calls,
+            [
+                call(t.path, 'the list as written'),
+                call().write(),
+                call(t.other, 'the other list as written'),
+                call().write(),
+            ],
+        )
 
     @patch.object(Changeset, '_ordered', new_callable=PropertyMock)
     def test__changed(t, ordered: PropertyMock) -> None:
@@ -322,6 +376,7 @@ class TextOfTests(TestCase):
         ret = _text_of(path)
 
         t.assertEqual(ret, 'the list on the disk')
+        path.read_text.assert_called_once_with(encoding='utf-8')
 
     def test_no_text(t) -> None:
         cases = {

@@ -334,6 +334,8 @@ class TodoSourceTests(TestCase):
                 call(paths.return_value[1], 'another-list text'),
             ],
         )
+        for path in paths.return_value:
+            path.read_text.assert_called_once_with(encoding='utf-8')
 
     def test_paths(t) -> None:
         dashed, plain = Path('/a-source/a-b.md'), Path('/a-source/a.md')

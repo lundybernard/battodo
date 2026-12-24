@@ -219,7 +219,7 @@ class JournalTests(TestCase):
 
         with t.subTest('default parameters'):
             ret = t.journal.append(
-                *event,
+                *event[:3],
                 actor='agent',
                 source_file='a-list.md',
                 # Default: occurred_at=None,
@@ -238,7 +238,7 @@ class JournalTests(TestCase):
             extend.reset_mock()
 
             t.journal.append(
-                *event,
+                *event[:3],
                 actor='agent',
                 source_file='a-list.md',
                 occurred_at='2026-08-05T18:00:00+00:00',
@@ -273,9 +273,10 @@ class JournalTests(TestCase):
         next_event.side_effect = records
         events = [
             Event('TaskUpdated', 'task/aa', {'delta': {}}),
-            Event('TaskAdded', 'task/bb', {'snapshot': {}}),
+            Event('TaskAdded', 'task/bb', {'snapshot': {}}, 'b-list.md'),
         ]
-        stamp, added = events
+        # An event can name a list file of its own.
+        (*stamp, _), (*added, _) = events
 
         with t.subTest('default parameters'):
             with t.journal.extended(
@@ -300,7 +301,11 @@ class JournalTests(TestCase):
                     call.forget(t.journal),
                     call.next_event(t.journal, *stamp, **shared),
                     call.take(t.journal, sentinel.stamp),
-                    call.next_event(t.journal, *added, **shared),
+                    call.next_event(
+                        t.journal,
+                        *added,
+                        **shared | {'source_file': 'b-list.md'},
+                    ),
                     call.take(t.journal, sentinel.added),
                     call.write_records(t.journal, t.handle, records),
                     call.forget(t.journal),
@@ -333,7 +338,7 @@ class JournalTests(TestCase):
 
             next_event.assert_called_once_with(
                 t.journal,
-                *events[0],
+                *stamp,
                 **shared | {'occurred_at': '2026-08-05T18:00:00+00:00'},
             )
 
