@@ -9,7 +9,7 @@ from unittest.mock import (
     sentinel,
 )
 
-from ..replay import ListReplay, SourceReplay, _quoted, _read
+from ..replay import ListReplay, SourceReplay, _quoted
 
 SRC = 'battodo.replay'
 
@@ -120,17 +120,17 @@ class SourceReplayTests(TestCase):
             [f'warning: by-hand.md {reason}', f'warning: no-text.md {reason}'],
         )
 
-    @patch(f'{SRC}._read', autospec=True)
-    def test__files(t, read: MagicMock) -> None:
+    @patch(f'{SRC}.read_list', autospec=True)
+    def test__files(t, read_list: MagicMock) -> None:
         t.source.paths = [Path('/a-source/a-list.md')]
 
         # Two reads: one snapshot answers both kinds of warning.
         ret = t.sr._files
         again = t.sr._files
 
-        t.assertEqual(ret, {'a-list': read.return_value})
+        t.assertEqual(ret, {'a-list': read_list.return_value})
         t.assertIs(again, ret)
-        read.assert_called_once_with(Path('/a-source/a-list.md'))
+        read_list.assert_called_once_with(Path('/a-source/a-list.md'))
 
 
 class ListReplayTests(TestCase):
@@ -212,32 +212,3 @@ class QuotedTests(TestCase):
     def test_no_line(t) -> None:
         ret = _quoted(None)
         t.assertEqual(ret, 'no line')
-
-
-class ReadTests(TestCase):
-    """Unit tests for battodo.replay._read."""
-
-    def setUp(t) -> None:
-        t.path = MagicMock(spec=Path)
-
-    @patch(f'{SRC}.TodoList', autospec=True)
-    def test_list(t, todo_list: MagicMock) -> None:
-        ret = _read(t.path)
-
-        t.assertIs(ret, todo_list.return_value)
-        text = t.path.read_text.return_value
-        todo_list.assert_called_once_with(t.path, text)
-        t.path.read_text.assert_called_once_with(encoding='utf-8')
-
-    def test_no_text(t) -> None:
-        errors = {
-            'a file that does not open': PermissionError(),
-            'a file that is not UTF-8': UnicodeDecodeError(
-                'utf-8', b'\xff', 0, 1, 'invalid start byte'
-            ),
-        }
-        for name, error in errors.items():
-            with t.subTest(name):
-                t.path.read_text.side_effect = error
-                ret = _read(t.path)
-                t.assertIsNone(ret)

@@ -19,6 +19,7 @@ from ..lists import (
     category_order,
     full_view,
     item_count,
+    read_list,
     source_path,
 )
 
@@ -520,6 +521,35 @@ class SourcePathTests(TestCase):
             'view.source_dir is now source_dir, and BATTODO_VIEW_SOURCE_DIR '
             'is now BATTODO_SOURCE_DIR: rename it',
         )
+
+
+class ReadListTests(TestCase):
+    """Unit tests for battodo.lists.read_list."""
+
+    def setUp(t) -> None:
+        t.path = MagicMock(spec=Path)
+
+    @patch(f'{SRC}.TodoList', autospec=True)
+    def test_list(t, todo_list: MagicMock) -> None:
+        ret = read_list(t.path)
+
+        t.assertIs(ret, todo_list.return_value)
+        text = t.path.read_text.return_value
+        todo_list.assert_called_once_with(t.path, text)
+        t.path.read_text.assert_called_once_with(encoding='utf-8')
+
+    def test_no_text(t) -> None:
+        errors = {
+            'a file that does not open': PermissionError(),
+            'a file that is not UTF-8': UnicodeDecodeError(
+                'utf-8', b'\xff', 0, 1, 'invalid start byte'
+            ),
+        }
+        for name, error in errors.items():
+            with t.subTest(name):
+                t.path.read_text.side_effect = error
+                ret = read_list(t.path)
+                t.assertIsNone(ret)
 
 
 class TodoListTests(TestCase):

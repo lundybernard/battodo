@@ -299,6 +299,14 @@ def source_path(conf: Configuration) -> Path:
     return Path(conf.source_dir)
 
 
+def read_list(path: Path) -> 'TodoList | None':
+    """The list file, or None where btodo cannot read it."""
+    try:
+        return TodoList(path, path.read_text(encoding='utf-8'))
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
 class TodoList:
     """One todo list of a source: the path of its file, and its text.
 
