@@ -18,8 +18,8 @@ from .cli_runner import run_cli
 
 FROZEN = datetime(2026, 8, 5, 10, 30, tzinfo=TZ)
 
-# The due date of the fence is empty: its row is the label, then blanks.
-FENCE_TEXT = (
+# The due date of the task is empty: its row is the label, then blanks.
+ZEROED_TEXT = (
     'A zeroed task\n'
     '  list  chores\n'
     '  id    zt01ab\n'
@@ -31,7 +31,7 @@ FENCE_TEXT = (
     '    [ ] A zeroed subtask, undated [LOE:0] [DUE:] [ID:zs01ab]\n'
     '    [ ] The fieldless subtask\n'
 )
-FENCE_JSON = """\
+ZEROED_JSON = """\
 {
   "list": "chores",
   "id": "zt01ab",
@@ -248,13 +248,13 @@ class EmptyFieldTests(TestCase):
 
         with t.subTest('the text shows both, on the task and on its step'):
             ret = output(t, t.source, 'task', 'zt01ab', 'show')
-            t.assertEqual(ret, FENCE_TEXT)
+            t.assertEqual(ret, ZEROED_TEXT)
 
         with t.subTest('the document holds 0 and an empty text, not null'):
             ret = output(
                 t, t.source, 'task', 'zt01ab', 'show', '--format', 'json'
             )
-            t.assertEqual(ret, FENCE_JSON)
+            t.assertEqual(ret, ZEROED_JSON)
 
     def test_view(t) -> None:
         write(

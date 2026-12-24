@@ -31,7 +31,7 @@ FROZEN = datetime(2026, 8, 5, 10, 30, tzinfo=TZ)
 STRAY_DATE = '2020-01-01'
 # No category window shuts this list: the display order does not name
 # it.
-YARD = (
+A_LIST = (
     '# A list\n'
     '\n'
     '## Open\n'
@@ -40,7 +40,7 @@ YARD = (
     '- [ ] A task with no id [P:2]\n'
 )
 # A chore whose one open step repeats.
-STEPPED_YARD = (
+A_STEPPED_LIST = (
     '## Open\n'
     '- [ ] A chore [P:3] [ID:ch01ab]\n'
     '  - [ ] A repeating step [DUE:2026-08-01] [REPEAT:7d] [ID:rs01ab]\n'
@@ -222,7 +222,7 @@ class CommandInputTests(TestCase):
         t.addCleanup(tmp.cleanup)
         t.root = Path(tmp.name)
         t.source = make_source(t.root / 'todo')
-        (t.source / 'a-list.md').write_text(YARD, encoding='utf-8')
+        (t.source / 'a-list.md').write_text(A_LIST, encoding='utf-8')
 
         patcher = patch(CLOCK, autospec=True)
         t.datetime = patcher.start()
@@ -342,7 +342,7 @@ class CommandInputTests(TestCase):
         listed = t.source / 'a-list.md'
 
         with t.subTest('BATTODO_DATE does not reach done'):
-            listed.write_text(YARD, encoding='utf-8')
+            listed.write_text(A_LIST, encoding='utf-8')
 
             ret = t.run_command(
                 ['task', 'ta01ab', 'done'],
@@ -352,7 +352,7 @@ class CommandInputTests(TestCase):
             t.assertEqual(ret, '2026-08-05 | a-list | DONE | A task [P:3]\n')
 
         with t.subTest('a date in the config file does not reach done'):
-            listed.write_text(YARD, encoding='utf-8')
+            listed.write_text(A_LIST, encoding='utf-8')
             config_file = t.root / 'battodo.toml'
             config_file.write_text(
                 f'[test.battodo]\ndate = "{STRAY_DATE}"\n',
@@ -369,7 +369,7 @@ class CommandInputTests(TestCase):
             )
 
         with t.subTest('--date reschedules a repeating subtask from that day'):
-            listed.write_text(STEPPED_YARD, encoding='utf-8')
+            listed.write_text(A_STEPPED_LIST, encoding='utf-8')
 
             ret = t.run_command(
                 ['task', 'rs01ab', 'done', '--date', '2026-08-03'], {}
@@ -382,11 +382,11 @@ class CommandInputTests(TestCase):
             )
             t.assertEqual(
                 listed.read_text(encoding='utf-8'),
-                STEPPED_YARD.replace('2026-08-01', '2026-08-10'),
+                A_STEPPED_LIST.replace('2026-08-01', '2026-08-10'),
             )
 
         with t.subTest('a task that a repeating subtask holds open'):
-            listed.write_text(STEPPED_YARD, encoding='utf-8')
+            listed.write_text(A_STEPPED_LIST, encoding='utf-8')
 
             with t.assertRaises(ValueError) as caught:
                 t.run_command(['task', 'ch01ab', 'done'], {})
@@ -397,10 +397,10 @@ class CommandInputTests(TestCase):
                 '[ID:rs01ab]: remove its repeat first with task rs01ab '
                 'update --repeat None',
             )
-            t.assertEqual(listed.read_text(encoding='utf-8'), STEPPED_YARD)
+            t.assertEqual(listed.read_text(encoding='utf-8'), A_STEPPED_LIST)
 
         with t.subTest('--scratch, --attrs and --note reach the event'):
-            listed.write_text(YARD, encoding='utf-8')
+            listed.write_text(A_LIST, encoding='utf-8')
 
             t.run_command(
                 [
@@ -460,25 +460,25 @@ class CommandInputTests(TestCase):
 
     def test_update(t):
         listed = t.source / 'a-list.md'
-        repeating = YARD.replace('[ID:ta01ab]', '[ID:ta01ab] [REPEAT:7d]')
-        described = YARD.replace(
+        repeating = A_LIST.replace('[ID:ta01ab]', '[ID:ta01ab] [REPEAT:7d]')
+        described = A_LIST.replace(
             '[ID:ta01ab]\n', '[ID:ta01ab]\n      A description.\n'
         )
         cases = {
             'BATTODO_TITLE does not reach update': (
-                YARD,
+                A_LIST,
                 ['task', 'ta01ab', 'update', '-p', '4'],
                 {'BATTODO_TITLE': 'Renamed'},
                 '- [ ] A task [P:4] [ID:ta01ab]',
             ),
             'BATTODO_DUE does not reach update': (
-                YARD,
+                A_LIST,
                 ['task', 'ta01ab', 'update', '-p', '5'],
                 {'BATTODO_DUE': STRAY_DATE},
                 '- [ ] A task [P:5] [ID:ta01ab]',
             ),
             '--repeat sets a repeat on a task with none': (
-                YARD,
+                A_LIST,
                 ['task', 'ta01ab', 'update', '--repeat', '7d'],
                 {},
                 '- [ ] A task [P:3] [ID:ta01ab] [REPEAT:7d]',
@@ -496,7 +496,7 @@ class CommandInputTests(TestCase):
                 '- [ ] A task [P:3] [ID:ta01ab]',
             ),
             '--repeat reaches a subtask': (
-                STEPPED_YARD,
+                A_STEPPED_LIST,
                 ['task', 'rs01ab', 'update', '--repeat', '14d'],
                 {},
                 (
@@ -512,7 +512,7 @@ class CommandInputTests(TestCase):
                 t.assertEqual(ret, f'{line}\n{listed}\n')
 
         with t.subTest('an empty repeat is refused, and nothing written'):
-            listed.write_text(YARD, encoding='utf-8')
+            listed.write_text(A_LIST, encoding='utf-8')
 
             with t.assertRaises(RepeatError) as caught:
                 t.run_command(['task', 'ta01ab', 'update', '--repeat', ''], {})
@@ -520,7 +520,7 @@ class CommandInputTests(TestCase):
             t.assertEqual(
                 str(caught.exception), "unrecognised REPEAT value: ''"
             )
-            t.assertEqual(listed.read_text(encoding='utf-8'), YARD)
+            t.assertEqual(listed.read_text(encoding='utf-8'), A_LIST)
 
         with t.subTest('--description None clears the description'):
             listed.write_text(described, encoding='utf-8')
@@ -530,4 +530,4 @@ class CommandInputTests(TestCase):
             )
 
             ret = listed.read_text(encoding='utf-8')
-            t.assertEqual(ret, YARD)
+            t.assertEqual(ret, A_LIST)

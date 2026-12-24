@@ -164,52 +164,52 @@ class ReopenCommandTests(TestCase):
     def test_reopen_subtask_in_its_list(t) -> None:
         """Rule 1: a closed subtask under an open parent opens in place."""
         parent_id = t.added('list', 'chores', 'add', 'The parent task')
-        paint_id = t.added('task', parent_id, 'add', 'Its subtask')
-        brush_id = t.added('task', parent_id, 'add', 'Its other subtask')
-        t.run_ok('task', paint_id, 'done')
+        subtask_id = t.added('task', parent_id, 'add', 'Its subtask')
+        other_id = t.added('task', parent_id, 'add', 'Its other subtask')
+        t.run_ok('task', subtask_id, 'done')
 
-        t.run_ok('task', paint_id, 'update')
+        t.run_ok('task', subtask_id, 'update')
 
         events = Journal(t.source).events
         t.assertIn(
             f'- [ ] The parent task [ADDED:2026-08-05] [ID:{parent_id}]\n'
-            f'  - [ ] Its subtask [ID:{paint_id}]\n'
-            f'  - [ ] Its other subtask [ID:{brush_id}]\n',
+            f'  - [ ] Its subtask [ID:{subtask_id}]\n'
+            f'  - [ ] Its other subtask [ID:{other_id}]\n',
             t.chores(),
         )
         t.assertEqual(
             (events[-1]['stream_id'], events[-1]['payload']['delta']),
-            (f'task/{paint_id}', {'done': [True, False]}),
+            (f'task/{subtask_id}', {'done': [True, False]}),
         )
 
     def test_reopen_subtask_of_a_closed_parent(t) -> None:
         """Rule 1: a closed parent opens with it; its sibling stays closed."""
         parent_id = t.added('list', 'chores', 'add', 'The parent task')
-        paint_id = t.added('task', parent_id, 'add', 'Its subtask')
-        brush_id = t.added('task', parent_id, 'add', 'Its other subtask')
-        t.run_ok('task', paint_id, 'done')
-        t.run_ok('task', brush_id, 'done')
+        subtask_id = t.added('task', parent_id, 'add', 'Its subtask')
+        other_id = t.added('task', parent_id, 'add', 'Its other subtask')
+        t.run_ok('task', subtask_id, 'done')
+        t.run_ok('task', other_id, 'done')
 
-        t.run_ok('task', paint_id, 'update')
+        t.run_ok('task', subtask_id, 'update')
 
-        *_, parent, paint = Journal(t.source).events
+        *_, parent, subtask = Journal(t.source).events
         t.assertIn(
             f'- [ ] The parent task [ADDED:2026-08-05] [ID:{parent_id}]\n'
-            f'  - [ ] Its subtask [ID:{paint_id}]\n'
-            f'  - [x] Its other subtask [ID:{brush_id}]\n',
+            f'  - [ ] Its subtask [ID:{subtask_id}]\n'
+            f'  - [x] Its other subtask [ID:{other_id}]\n',
             t.chores(),
         )
         t.assertEqual(
-            [parent['stream_id'], paint['stream_id']],
-            [f'task/{parent_id}', f'task/{paint_id}'],
+            [parent['stream_id'], subtask['stream_id']],
+            [f'task/{parent_id}', f'task/{subtask_id}'],
         )
 
     def test_reopen_with_subtasks(t) -> None:
         """Rule 3: the parent opens, and each subtask below it."""
         parent_id = t.added('list', 'chores', 'add', 'The parent task')
-        paint_id = t.added('task', parent_id, 'add', 'Its subtask')
-        brush_id = t.added('task', parent_id, 'add', 'Its other subtask')
-        t.run_ok('task', paint_id, 'done')
+        subtask_id = t.added('task', parent_id, 'add', 'Its subtask')
+        other_id = t.added('task', parent_id, 'add', 'Its other subtask')
+        t.run_ok('task', subtask_id, 'done')
         t.run_ok('task', parent_id, 'done')
 
         t.run_ok('task', parent_id, 'update', '--with-subtasks')
@@ -217,13 +217,13 @@ class ReopenCommandTests(TestCase):
         events = Journal(t.source).events[-3:]
         t.assertIn(
             f'- [ ] The parent task [ADDED:2026-08-05] [ID:{parent_id}]\n'
-            f'  - [ ] Its subtask [ID:{paint_id}]\n'
-            f'  - [ ] Its other subtask [ID:{brush_id}]\n',
+            f'  - [ ] Its subtask [ID:{subtask_id}]\n'
+            f'  - [ ] Its other subtask [ID:{other_id}]\n',
             t.chores(),
         )
         t.assertEqual(
             [event['stream_id'] for event in events],
-            [f'task/{parent_id}', f'task/{paint_id}', f'task/{brush_id}'],
+            [f'task/{parent_id}', f'task/{subtask_id}', f'task/{other_id}'],
         )
 
     def test_reopen_with_fieldless_subtasks(t) -> None:
