@@ -21,6 +21,7 @@ from battodo.lists import TodoSource
 from battodo.parser import TaskNode, TodoDocument
 from battodo.selector import SelectionError
 from battodo.task import Task
+from tests.environment import TZ
 
 from .strategies import Node, grammar
 
@@ -47,10 +48,15 @@ class TaskTests(TestCase):
         expected = outcome(text, ancestries, selector)
 
         with source(text) as directory:
-            task = Task(TodoSource(directory), selector, TODAY)
+            task = a_task(directory, selector, TODAY)
             ret = answer(task)
 
         t.assertEqual(ret, expected)
+
+
+def a_task(directory: Path, selector: str, today: date) -> Task:
+    """The task `selector` names in `directory`, on the day `today`."""
+    return Task(TodoSource(directory), selector, today, TZ)
 
 
 def descend(

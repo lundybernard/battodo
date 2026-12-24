@@ -1,6 +1,6 @@
 from datetime import date, datetime
 from unittest import TestCase
-from unittest.mock import MagicMock, Mock, patch, sentinel
+from unittest.mock import MagicMock, Mock, call, patch, sentinel
 
 from ..task import Task
 
@@ -18,7 +18,7 @@ class TaskTests(TestCase):
             t.addCleanup(patcher.stop)
 
         t.source = sentinel.source
-        t.tk = Task(t.source, 'a selector', TODAY)
+        t.tk = Task(t.source, 'a selector', TODAY, sentinel.zone)
         t.selection = MagicMock(spec=['record'])
         t.selection.record = MagicMock(spec=['path', 'doc', 'ancestry'])
 
@@ -39,6 +39,9 @@ class TaskTests(TestCase):
 
         with t.subTest('and the clock gives the day it is logged under'):
             t.assertEqual(task.today, t.now.date.return_value)
+
+        with t.subTest('and the zone'):
+            t.assertIs(task.zone, t.now.tzinfo)
 
         with t.subTest('a given date is that day instead'):
             task = Task.from_config(
@@ -66,6 +69,222 @@ class TaskTests(TestCase):
                 str(caught.exception),
                 "completion date must be an ISO date, not 'yesterday'",
             )
+
+    @patch(f'{SRC}.SubtaskAddition', autospec=True)
+    def test_add_subtask(t, addition: MagicMock) -> None:
+        # The write is the one member, so a read of the entry raises.
+        addition.return_value = Mock(spec=['write'])
+
+        with t.subTest('default parameters: no description, no attributes'):
+            ret = t.tk.add_subtask('a-list', 'A title', sentinel.fields)
+
+            t.assertEqual(
+                addition.mock_calls,
+                [
+                    call(
+                        t.tk, 'a-list', 'A title', sentinel.fields, None, None
+                    ),
+                    call().write(),
+                ],
+            )
+            t.assertIs(ret, addition.return_value)
+
+        with t.subTest('a description and attributes: both reach the add'):
+            addition.reset_mock()
+
+            ret = t.tk.add_subtask(
+                'a-list',
+                'A title',
+                sentinel.fields,
+                sentinel.description,
+                sentinel.attrs,
+            )
+
+            t.assertEqual(
+                addition.mock_calls,
+                [
+                    call(
+                        t.tk,
+                        'a-list',
+                        'A title',
+                        sentinel.fields,
+                        sentinel.description,
+                        sentinel.attrs,
+                    ),
+                    call().write(),
+                ],
+            )
+            t.assertIs(ret, addition.return_value)
+
+        with t.subTest('a refused write: the refusal goes on'):
+            addition.reset_mock()
+            addition.return_value.write.side_effect = ValueError('refused')
+
+            with t.assertRaises(ValueError) as caught:
+                t.tk.add_subtask('a-list', 'A title', sentinel.fields)
+
+            t.assertEqual(str(caught.exception), 'refused')
+
+    @patch(f'{SRC}.Annotation', autospec=True)
+    def test_annotate(t, annotation: MagicMock) -> None:
+        # The write is the one member, so a read of the entry raises.
+        annotation.return_value = Mock(spec=['write'])
+
+        with t.subTest('a note: it is built on the task, then written'):
+            ret = t.tk.annotate(sentinel.attrs)
+
+            t.assertEqual(
+                annotation.mock_calls,
+                [call(t.tk, sentinel.attrs), call().write()],
+            )
+            t.assertIs(ret, annotation.return_value)
+
+        with t.subTest('a refused write: the refusal goes on'):
+            annotation.reset_mock()
+            annotation.return_value.write.side_effect = ValueError('refused')
+
+            with t.assertRaises(ValueError) as caught:
+                t.tk.annotate(sentinel.attrs)
+
+            t.assertEqual(str(caught.exception), 'refused')
+
+    @patch(f'{SRC}.Completion', autospec=True)
+    def test_complete(t, completion: MagicMock) -> None:
+        # The write is the one member, so a read of an entry raises.
+        completion.return_value = Mock(spec=['write'])
+
+        with t.subTest('default parameters: a completion, no attributes'):
+            ret = t.tk.complete()
+
+            t.assertEqual(
+                completion.mock_calls,
+                [call(t.tk, None, False), call().write()],
+            )
+            t.assertIs(ret, completion.return_value)
+
+        with t.subTest('a scratch with attributes: both reach the close'):
+            completion.reset_mock()
+
+            ret = t.tk.complete(sentinel.attrs, sentinel.scratched)
+
+            t.assertEqual(
+                completion.mock_calls,
+                [
+                    call(t.tk, sentinel.attrs, sentinel.scratched),
+                    call().write(),
+                ],
+            )
+            t.assertIs(ret, completion.return_value)
+
+        with t.subTest('a refused write: the refusal goes on'):
+            completion.reset_mock()
+            completion.return_value.write.side_effect = ValueError('refused')
+
+            with t.assertRaises(ValueError) as caught:
+                t.tk.complete()
+
+            t.assertEqual(str(caught.exception), 'refused')
+
+    @patch(f'{SRC}.Update', autospec=True)
+    def test_update(t, update: MagicMock) -> None:
+        # The write is the one member, so a read of the entry raises.
+        update.return_value = Mock(spec=['write'])
+
+        with t.subTest('default parameters: no attributes, no subtasks'):
+            ret = t.tk.update(sentinel.edit)
+
+            t.assertEqual(
+                update.mock_calls,
+                [call(t.tk, sentinel.edit, None, False), call().write()],
+            )
+            t.assertIs(ret, update.return_value)
+
+        with t.subTest('attributes and the subtasks: both reach the update'):
+            update.reset_mock()
+
+            ret = t.tk.update(
+                sentinel.edit, sentinel.attrs, sentinel.with_subtasks
+            )
+
+            t.assertEqual(
+                update.mock_calls,
+                [
+                    call(
+                        t.tk,
+                        sentinel.edit,
+                        sentinel.attrs,
+                        sentinel.with_subtasks,
+                    ),
+                    call().write(),
+                ],
+            )
+            t.assertIs(ret, update.return_value)
+
+        with t.subTest('a closed task: an update still, and no reopen'):
+            update.reset_mock()
+            # The caller picks the verb, so `update` never reopens.
+            t.tk.selection = Mock(spec=['records'], records=[])
+
+            ret = t.tk.update(sentinel.edit)
+
+            t.assertEqual(
+                update.mock_calls,
+                [call(t.tk, sentinel.edit, None, False), call().write()],
+            )
+            t.assertIs(ret, update.return_value)
+
+        with t.subTest('a refused write: the refusal goes on'):
+            update.reset_mock()
+            update.return_value.write.side_effect = ValueError('refused')
+
+            with t.assertRaises(ValueError) as caught:
+                t.tk.update(sentinel.edit)
+
+            t.assertEqual(str(caught.exception), 'refused')
+
+    @patch(f'{SRC}.Reopen', autospec=True)
+    def test_reopen(t, reopen: MagicMock) -> None:
+        # The write is the one member, so a read of the entry raises.
+        reopen.return_value = Mock(spec=['write'])
+
+        with t.subTest('default parameters: no attributes, no subtasks'):
+            ret = t.tk.reopen(sentinel.edit)
+
+            t.assertEqual(
+                reopen.mock_calls,
+                [call(t.tk, sentinel.edit, None, False), call().write()],
+            )
+            t.assertIs(ret, reopen.return_value)
+
+        with t.subTest('attributes and the subtasks: both reach the reopen'):
+            reopen.reset_mock()
+
+            ret = t.tk.reopen(
+                sentinel.edit, sentinel.attrs, sentinel.with_subtasks
+            )
+
+            t.assertEqual(
+                reopen.mock_calls,
+                [
+                    call(
+                        t.tk,
+                        sentinel.edit,
+                        sentinel.attrs,
+                        sentinel.with_subtasks,
+                    ),
+                    call().write(),
+                ],
+            )
+            t.assertIs(ret, reopen.return_value)
+
+        with t.subTest('a refused write: the refusal goes on'):
+            reopen.reset_mock()
+            reopen.return_value.write.side_effect = ValueError('refused')
+
+            with t.assertRaises(ValueError) as caught:
+                t.tk.reopen(sentinel.edit)
+
+            t.assertEqual(str(caught.exception), 'refused')
 
     def test_path(t):
         t.tk.selection = t.selection

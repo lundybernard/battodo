@@ -1,6 +1,5 @@
 """The write that opens a closed task again."""
 
-from datetime import tzinfo
 from functools import cached_property
 from pathlib import Path
 from typing import Any
@@ -8,12 +7,12 @@ from typing import Any
 from ..journal import UPDATED_EVENT
 from ..parser import Ancestry, TodoDocument
 from ..supplied import SuppliedEdit
-from ..task import Task
 from .changeset import Changeset, Event
 from .restoration import Restoration
 from .task_edit import TaskEdit
 from .task_event import TaskEvent
 from .task_id import TaskId
+from .task_reference import TaskReference
 
 
 class Reopen:
@@ -30,14 +29,12 @@ class Reopen:
 
     def __init__(
         self,
-        task: Task,
-        zone: tzinfo | None,
+        task: TaskReference,
         supplied: SuppliedEdit,
         attrs: dict[str, str] | None = None,
         with_subtasks: bool = False,
     ) -> None:
         self._task = task
-        self._zone = zone
         self._supplied = supplied
         self._attrs = attrs
         self._with_subtasks = with_subtasks
@@ -107,7 +104,7 @@ class Reopen:
         Cached: it holds the closed task that it found, and a new one
         searches the journal again.
         """
-        return Restoration(self._task, self._zone, self._supplied.list_name)
+        return Restoration(self._task, self._supplied.list_name)
 
     @property
     def _text(self) -> str:

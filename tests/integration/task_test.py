@@ -11,6 +11,7 @@ from unittest import TestCase
 
 from battodo.lists import TodoSource
 from battodo.task import Task
+from tests.environment import TZ
 
 TODAY = date(2026, 8, 8)
 WORK = """# Work
@@ -35,7 +36,7 @@ class TaskTests(TestCase):
         t.source = Path(tmp.name)
         t.path = t.source / 'work.md'
         t.path.write_text(WORK, encoding='utf-8')
-        t.tk = Task(TodoSource(t.source), '9o71lx', TODAY)
+        t.tk = Task(TodoSource(t.source), '9o71lx', TODAY, TZ)
 
     def test_path(t) -> None:
         ret = t.tk.path

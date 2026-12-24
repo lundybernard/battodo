@@ -28,9 +28,7 @@ from .item import Item, ItemJsonView, ItemView
 from .lists import TodoSource, item_count
 from .mutate import (
     Addition,
-    Annotation,
     Backfill,
-    Completion,
     Reopen,
     SubtaskAddition,
     Update,
@@ -293,11 +291,10 @@ def add_item(
             'TAGS': tags,
         }
     )
-    source = TodoSource.from_config(conf)
     addition: Addition | SubtaskAddition
     if parent is None:
         addition = Addition(
-            source,
+            TodoSource.from_config(conf),
             list_name,
             title,
             fields,
@@ -305,17 +302,16 @@ def add_item(
             description=description,
             attrs=checked,
         )
+        addition.write()
     else:
-        parent_task = Task(source, parent, now.date())
-        addition = SubtaskAddition(
-            parent_task,
+        parent_task = Task.from_config(conf, now, selector=parent)
+        addition = parent_task.add_subtask(
             list_name,
             title,
             fields,
             description=description,
             attrs=checked,
         )
-    addition.write()
     return f'{addition.entry}\n{addition.path}'
 
 
@@ -393,29 +389,24 @@ def update_item(
         written.
     """
     checked = SuppliedAttributes(attrs, note).checked
-    source = TodoSource.from_config(conf)
-    task = Task(source, selector, now.date())
+    task = Task.from_config(conf, now, selector=selector)
     fields = _supplied(
         {'P': priority, 'DUE': due, 'REPEAT': repeat, 'TAGS': tags}
     )
     edit = SuppliedEdit(fields, title, description, now.date(), list_name)
     update: Update | Reopen
     if task.selection.records:
-        update = Update(
-            task,
+        update = task.update(
             edit,
             attrs=checked,
             with_subtasks=with_subtasks,
         )
     else:
-        update = Reopen(
-            task,
-            now.tzinfo,
+        update = task.reopen(
             edit,
             attrs=checked,
             with_subtasks=with_subtasks,
         )
-    update.write()
     return f'{update.entry}\n{update.path}'
 
 
@@ -468,8 +459,7 @@ def complete_item(
     """
     checked = SuppliedAttributes(attrs, note).checked
     task = Task.from_config(conf, now, selector=selector, date=date)
-    completion = Completion(task, attrs=checked, scratched=scratch)
-    completion.write()
+    completion = task.complete(attrs=checked, scratched=scratch)
     return '\n'.join(completion.entries)
 
 
@@ -511,10 +501,8 @@ def annotate_item(
         before anything is written.
     """
     checked = SuppliedAttributes(attrs, text).checked
-    source = TodoSource.from_config(conf)
-    task = Task(source, selector, now.date())
-    annotation = Annotation(task, checked)
-    annotation.write()
+    task = Task.from_config(conf, now, selector=selector)
+    annotation = task.annotate(checked)
     return f'{annotation.entry}\n{annotation.path}'
 
 

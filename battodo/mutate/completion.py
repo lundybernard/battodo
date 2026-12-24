@@ -9,10 +9,10 @@ from typing import Any
 from ..journal import COMPLETED_EVENT, SCRATCHED_EVENT
 from ..parser import Ancestry, TaskNode, TodoDocument
 from ..repeat import next_due
-from ..task import Task
 from .changeset import Changeset, Event, LogEntry
 from .task_event import TaskEvent
 from .task_id import TaskId
+from .task_reference import TaskReference
 
 
 class Completion:
@@ -29,7 +29,7 @@ class Completion:
 
     def __init__(
         self,
-        task: Task,
+        task: TaskReference,
         attrs: dict[str, str] | None = None,
         scratched: bool = False,
     ) -> None:

@@ -8,11 +8,11 @@ from ..journal import ADDED_EVENT, new_task_id
 from ..lists import TodoList, TodoSource
 from ..parser import TaskNode, TodoDocument
 from ..supplied import SuppliedFields
-from ..task import Task
 from .changeset import Changeset, Event
 from .task_block import TaskBlock
 from .task_event import TaskEvent
 from .task_id import TaskId
+from .task_reference import TaskReference
 
 # SCHEMA.md indents every level by two spaces.
 SUBTASK_INDENT = 2
@@ -161,7 +161,7 @@ class SubtaskAddition:
 
     def __init__(
         self,
-        parent: Task,
+        parent: TaskReference,
         list_name: str,
         title: str,
         fields: dict[str, str],

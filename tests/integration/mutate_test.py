@@ -3968,7 +3968,7 @@ class TaskCompletionTests(TestCase):
 
 def a_task(source: Path, selector: str, today: date) -> Task:
     """The task `selector` names in `source`, on the day `today`."""
-    return Task(TodoSource(source), selector, today)
+    return Task(TodoSource(source), selector, today, TZ)
 
 
 def a_source(t: TestCase) -> Path:
@@ -4090,14 +4090,14 @@ def reopen_of(
     """A reopen of the closed task `selector` names in `source`."""
     task = a_task(source, selector, TODAY)
     supplied = supplied_edit(fields or {}, **named)
-    return Reopen(task, TZ, supplied, attrs, with_subtasks)
+    return Reopen(task, supplied, attrs, with_subtasks)
 
 
 def restoration_of(
     source: Path, selector: str, list_name: str | None = None
 ) -> Restoration:
     """The closed task `selector` names in `source`, in its list."""
-    return Restoration(a_task(source, selector, TODAY), TZ, list_name)
+    return Restoration(a_task(source, selector, TODAY), list_name)
 
 
 def edit_of(

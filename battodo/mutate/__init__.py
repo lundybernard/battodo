@@ -27,8 +27,8 @@ journal. `Annotation` records a note on a task and changes nothing in it.
 leaves a list with nothing to stamp unwritten, so file sync sees no
 change.
 
-A write to an existing task is built on the `Task` its caller built,
-so the write edits the document that selection read.
+A write to an existing task is built on a `TaskReference`, such as a
+`battodo.task.Task`, so it edits the lists as that object read them.
 
 The package re-exports the names of its modules that outside code reads.
 A write to a list that no file carries raises the `ListError` of

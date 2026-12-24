@@ -5,10 +5,10 @@ from pathlib import Path
 
 from ..journal import ANNOTATED_EVENT
 from ..parser import Ancestry, TaskNode, TodoDocument
-from ..task import Task
 from .changeset import Changeset, Event
 from .task_event import TaskEvent
 from .task_id import TaskId
+from .task_reference import TaskReference
 
 
 class Annotation:
@@ -18,7 +18,7 @@ class Annotation:
     first, on an event of its own, so the note has a stream to land on.
     """
 
-    def __init__(self, task: Task, attrs: dict[str, str]) -> None:
+    def __init__(self, task: TaskReference, attrs: dict[str, str]) -> None:
         self._task = task
         self._attrs = attrs
 

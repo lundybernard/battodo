@@ -17,15 +17,13 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from battodo.item import Item, ItemJsonView, ItemView
-from battodo.lists import TodoSource
 from battodo.parser import TaskNode, TodoDocument
 from battodo.rank import DEFAULT_DUE_CURVE, multiplier, parse_curve, rank
 from battodo.selector import SelectionError
-from battodo.task import Task
 from battodo.view import RANK_PLACES
 
 from .strategies import TODAY, Node, grammar
-from .task_test import Answer, descend, outcome, selectors, source
+from .task_test import Answer, a_task, descend, outcome, selectors, source
 
 # The indent the text form lays each level out with.
 INDENT = '  '
@@ -145,11 +143,7 @@ def child_record(task: TaskNode) -> dict[str, Any]:
 def document(directory: Path, selector: str) -> str:
     """The document the item publishes, or the error text."""
     try:
-        task = Task(
-            TodoSource(directory),
-            selector,
-            TODAY,
-        )
+        task = a_task(directory, selector, TODAY)
         return ItemJsonView(Item(task)).json
     except SelectionError as error:
         return str(error)
@@ -229,11 +223,7 @@ def outline(tasks: list[TaskNode], depth: int) -> list[str]:
 def rendering(directory: Path, selector: str) -> str:
     """The item as its view renders it, or the error text."""
     try:
-        task = Task(
-            TodoSource(directory),
-            selector,
-            TODAY,
-        )
+        task = a_task(directory, selector, TODAY)
         return ItemView(Item(task)).text
     except SelectionError as error:
         return str(error)
