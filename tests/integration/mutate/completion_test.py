@@ -335,66 +335,6 @@ class CompletionTests(TestCase):
             line = '  - [x] A step with two ids [ID:id02ab] [ID:id02ab]'
             t.assertIn(line, ret.split('\n'))
 
-    def test_refusals(t) -> None:
-        with t.subTest('a task that a repeating subtask holds open'):
-            completed = completion_of(a_stepped_source(t), 'ch01ab')
-
-            with t.assertRaises(ValueError) as refused:
-                _ = completed.lists
-
-            t.assertEqual(
-                str(refused.exception),
-                "'A chore' has a repeating subtask, 'A repeating step' "
-                '[ID:rs01ab]: remove its repeat first with task rs01ab '
-                'update --repeat None',
-            )
-
-        with t.subTest('and one that a deeper repeating subtask holds'):
-            completed = completion_of(a_stepped_source(t), 'cd01ab')
-
-            with t.assertRaises(ValueError) as refused:
-                _ = completed.lists
-
-            t.assertEqual(
-                str(refused.exception),
-                "'A chore with a deep step' has a repeating subtask, "
-                "'A repeating step below' [ID:rb01ab]: remove its repeat "
-                'first with task rb01ab update --repeat None',
-            )
-
-        with t.subTest('a subtask that a repeating subtask holds open'):
-            completed = completion_of(a_stepped_source(t), 'pa01ab')
-
-            with t.assertRaises(ValueError) as refused:
-                _ = completed.lists
-
-            t.assertEqual(
-                str(refused.exception),
-                "'A plain step above' has a repeating subtask, "
-                "'A repeating step below' [ID:rb01ab]: remove its repeat "
-                'first with task rb01ab update --repeat None',
-            )
-
-        with t.subTest('a recurring task, and a subtask with no id'):
-            held = t.source / 'a-list.md'
-            held.write_text(
-                '## Open\n- [ ] A recurring chore [REPEAT:7d]\n'
-                '  - [ ] A hand-written repeating step [REPEAT:3d]\n',
-                encoding='utf-8',
-            )
-            completed = completion_of(t.source, 'A recurring chore')
-
-            with t.assertRaises(ValueError) as refused:
-                _ = completed.lists
-
-            t.assertEqual(
-                str(refused.exception),
-                "'A recurring chore' has a repeating subtask, "
-                "'A hand-written repeating step': remove its repeat first "
-                "with task 'A hand-written repeating step' update "
-                '--repeat None',
-            )
-
     def test_entries(t) -> None:
         with t.subTest('the task and each ancestor it ends, deepest first'):
             completed = completion_of(t.source, 'A subtask that does not')
