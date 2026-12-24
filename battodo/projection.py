@@ -21,6 +21,8 @@ from .parser import FIELD_NAMES, OPEN_HEADING
 
 # The type of the event that records the full state of one list.
 IMPORTED_EVENT = 'ListImported'
+# The type of the event that changes the title or the mark of one list.
+LIST_UPDATED_EVENT = 'ListUpdated'
 
 
 class Projection:
@@ -109,6 +111,10 @@ class SourceState:
             for task_id, task in self._tasks.items()
                 if task.home_list.name != list_name
         }  # fmt: skip
+
+    def _update_list(self, change: 'TaskChange') -> None:
+        """Write the change into its list. No effect without an import."""
+        raise NotImplementedError
 
     def _update(self, change: 'TaskChange') -> None:
         """Write the change into its task."""
@@ -245,6 +251,19 @@ class ListState:
             for child in snapshot['children']
         ]
         return state
+
+    @property
+    def title(self) -> str | None:
+        """The title that the header holds, or None without one."""
+        raise NotImplementedError
+
+    def edit(self, delta: dict[str, Any]) -> None:
+        """Write the title and the parked mark that `delta` changes.
+
+        The edit replaces `header` and `footer`, so a shallow copy of the
+        state can take it.
+        """
+        raise NotImplementedError
 
     def take(self, task: 'TaskState') -> None:
         """Put `task` last in the list.

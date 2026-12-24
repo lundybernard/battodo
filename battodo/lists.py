@@ -15,6 +15,7 @@ from batconf import Configuration
 
 from .completed_log import COMPLETED_LOG
 from .journal import Journal, new_task_id
+from .list_header import PARKED_MARKER
 from .list_text import ListText
 from .parser import TodoDocument
 from .projection import IMPORTED_EVENT, ListState, Projection
@@ -24,9 +25,6 @@ CATEGORY_ORDER = ['work', 'chores', 'study', 'career', 'events']
 COUNT_ERROR = 'the item count must be a whole number of 1 or more'
 # The values `view.all` takes: off, then on.
 SWITCHES = ('false', 'true')
-# A list that carries this marker anywhere is parked. Mutations reach it,
-# and a view never shows it (ADR 0006).
-PARKED_MARKER = 'battodo:parked'
 
 
 class TodoSource:
