@@ -109,6 +109,7 @@ class AnnotationTests(TestCase):
                             },
                             'attrs': {'note': 'A note'},
                         },
+                        None,
                     )
                 ],
             )
@@ -133,6 +134,7 @@ class AnnotationTests(TestCase):
                             'fields': {'P': '2'},
                         },
                     },
+                    None,
                 ),
             )
             t.assertEqual(annotated.stream, f'task/{task_id}')

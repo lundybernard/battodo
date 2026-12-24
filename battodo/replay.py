@@ -73,6 +73,16 @@ class SourceReplay:
         """
         return {path.stem: _read(path) for path in self._source.paths}
 
+    @property
+    def edits(self) -> list[str]:
+        """Where each file that btodo can read differs, by list name."""
+        return [replay.edit for replay in self._replays if replay.edit]
+
+    @property
+    def outdated(self) -> list[str]:
+        """The name of each list whose file does not hold its text."""
+        return [replay.name for replay in self._replays if replay.difference]
+
 
 class ListReplay:
     """One list of the journal beside its file.
@@ -85,25 +95,42 @@ class ListReplay:
         self._todo = todo
 
     @property
+    def name(self) -> str:
+        """The name of the list."""
+        return self._state.name
+
+    @property
     def difference(self) -> str | None:
-        """Where the file first differs from the journal, or None.
+        """How the file differs from the journal, or None."""
+        if self._todo is None:
+            return (
+                f'{self._file}: no file that btodo can read, '
+                'but the journal has the list'
+            )
+        return self.edit
+
+    @property
+    def edit(self) -> str | None:
+        """Where a file that btodo can read first differs, or None.
 
         The text names the file. It quotes the line of the file, then the
         line of the journal.
         """
         if self._todo is None:
-            return (
-                f'{self._state.name}.md: no file that btodo can read, '
-                'but the journal has the list'
-            )
+            return None
         pairs = zip_longest(self._todo.text.split('\n'), self._journal_lines)
         for number, (found, expected) in enumerate(pairs, start=1):
             if found != expected:
                 return (
-                    f'{self._state.name}.md:{number}: {_quoted(found)}, '
+                    f'{self._file}:{number}: {_quoted(found)}, '
                     f'but the journal has {_quoted(expected)}'
                 )
         return None
+
+    @property
+    def _file(self) -> str:
+        """The quoted name of the file. The journal gives any name."""
+        return repr(f'{self.name}.md')
 
     @property
     def _journal_lines(self) -> list[str]:
@@ -119,6 +146,6 @@ def _quoted(line: str | None) -> str:
 def _read(path: Path) -> TodoList | None:
     """The list file, or None where btodo cannot read it."""
     try:
-        return TodoList(path, path.read_text())
+        return TodoList(path, path.read_text(encoding='utf-8'))
     except (OSError, UnicodeDecodeError):
         return None

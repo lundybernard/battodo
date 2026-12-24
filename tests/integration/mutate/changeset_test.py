@@ -90,7 +90,7 @@ class ChangesetTests(TestCase):
             for event, expected in zip((stamp, close), t.events):
                 t.assertEqual(
                     (event['type'], event['stream_id'], event['payload']),
-                    expected,
+                    expected[:3],
                 )
                 t.assertEqual(
                     event['metadata'],

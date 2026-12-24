@@ -36,28 +36,44 @@ description: Operate the btodo todo-list CLI — read ranked views, add, update,
   A reopen is the exception: it refuses, and exits 1; see
   [Reopen and move](#reopen-and-move).
 - Once the journal holds an import of the lists, btodo reads the lists
-  from the journal, and an edit of a list file does not count. `view`,
-  `show` and each write command then check every list file, and print one
-  line on stderr for each file that btodo does not read as it stands. The
-  exit code and stdout stay the same.
-  - `warning: <list>.md:<line>: '<line of the file>', but the journal has
-    '<line of the journal>'; btodo reads the journal`. A missing or
-    unreadable file prints `warning: <list>.md: no file that btodo can
-    read, but the journal has the list; btodo reads the journal`. Run the
-    command again: a write of another btodo can cause the first form for a
-    moment. When the warning stays, tell the user, who undoes the edit or
-    waits for the file sync. Until then a write to that list refuses with
-    `changed after btodo read it`, and a repeat does not help. When a
-    warning about an unreadable line of the journal stands above it, the
-    file can hold the only copy of a change: the user undoes nothing, and
-    repairs the journal.
+  from the journal, and an edit of a list file does not count. Each write
+  goes to the journal first, and btodo then generates every list file from
+  the journal. `view`, `show` and each write command check every list file,
+  and print one line on stderr for each file that btodo does not read as
+  it stands. The exit code and stdout of a read stay the same.
+  - `warning: '<list>.md':<line>: '<line of the file>', but the journal
+    has '<line of the journal>'; btodo reads the journal`. Run the command
+    again: a write of another btodo can cause it for a moment. While the
+    file differs, every write to any list exits 1, changes no file, and
+    ends its message with `undo the edit, or remove the file, then look at
+    the task: repeat the command only if the journal lacks the change`. Do
+    neither on your own decision: tell the user, who can also wait for the
+    file sync. When a warning about an unreadable line of the journal
+    stands above it, the file can hold the only copy of a change: the user
+    undoes nothing, and repairs the journal.
+  - `warning: '<list>.md': no file that btodo can read, but the journal
+    has the list; btodo reads the journal`. The next write generates the
+    file. Where the file is a symbolic link, every write to any list exits
+    1, changes no file, and prints `'<list>.md' is a symbolic link to no
+    file that btodo can read, and btodo does not write through it: correct
+    or remove the link`. Tell the user.
+  - `warning: <error>; the journal holds the change: do not repeat the
+    command`. The write is done and exits 0, but btodo cannot write the
+    list file that the error names. A file with the old text refuses the
+    next write, as above. Tell the user, who corrects the cause and
+    removes the file.
   - `warning: <list>.md is not in the journal; btodo does not read it`. No
     view shows the tasks of that file, and a command that names it as
     `<list>` exits 1 with `no list named`. Tell the user.
   - `warning: the journal holds a list named '<name>', and no list file
     can have that name; btodo skips the list`. The name is blank, starts
-    with a dot, or holds a `/`. No command shows the tasks of that list or
-    writes a file for it. Tell the user.
+    with a dot, holds a `/` or a control character, is `completed` in
+    upper or lower case, is not UTF-8, or is too long for a file name. No
+    command shows the tasks of that list or writes a file for it. Tell the
+    user.
+  - When the unreadable line is the import itself, btodo still takes no
+    list from a file: `view` exits 1 with `no todo lists`, and a write
+    finds no list. Tell the user, who repairs the journal.
 - A command on one task or one list names it first: `btodo task
   <selector> <command>`, `btodo list <list> add`. Keep that order. `btodo
   task done permit` exits 2 and writes nothing, but `btodo task update
@@ -186,11 +202,16 @@ btodo task <selector> note [TEXT] [--attrs ATTRS]
 
 - `<list>` is a filename stem: `chores` for `chores.md`.
 - A command writes the journal, then the completed log for a close, then
-  the list. When one of them fails, btodo exits 1, prints the error, and
-  leaves each file as it was, so the same command works once the cause is
-  gone. A move between two lists can differ; see
-  [Reopen and move](#reopen-and-move). `backfill` keeps the stamps of the
-  lists that it wrote before the failure.
+  the list. When the journal or the log fails, btodo exits 1, prints the
+  error, and leaves each file as it was, so the same command works once
+  the cause is gone. Before an import, a list that fails does the same,
+  except in a move between two lists; see
+  [Reopen and move](#reopen-and-move). `backfill` then keeps the stamps of
+  the lists that it wrote before the failure. After an import, a list that
+  fails is a warning and exit code 0; see [Rules](#rules).
+- An error that holds `the file can keep the failed write` names a journal
+  or a log that btodo could not cut back. Do not repeat the command: tell
+  the user.
 - One write command at a time works on a source directory. Another one
   waits up to 5 seconds for it. Then it exits 1, writes nothing, and
   says `'<source>' is in use by another btodo: run the command again`.
@@ -200,20 +221,20 @@ btodo task <selector> note [TEXT] [--attrs ATTRS]
   missing, btodo exits 1 and writes nothing: `[Errno 13] Permission
   denied: '<source>'`, or `[Errno 95] Operation not supported`. Tell the
   user.
-- A write refuses a list that another program changed, or removed, after
-  btodo read it: `'<source>/<list>.md' changed after btodo read it: read
-  the list again, then repeat the change`. It exits 1 and writes
-  nothing. Look at the task with `btodo task <selector> show`, or at a
-  closed task with `btodo task <selector> history`, and repeat the command if it
-  still applies. `backfill` alone can stop part way: when a later list
-  changes during its writes, it stops at that list, and the earlier
-  lists keep their stamps. Run `btodo backfill` again.
-- A write of a list needs write permission on the source directory too.
-  Without it, btodo refuses with
+- Before an import, a write refuses a list that another program changed,
+  or removed, after btodo read it: `'<source>/<list>.md' changed after
+  btodo read it: read the list again, then repeat the change`. It exits 1
+  and writes nothing. Look at the task with `btodo task <selector> show`,
+  or at a closed task with `btodo task <selector> history`, and repeat the
+  command if it still applies. `backfill` alone can stop part way: when a
+  later list changes during its writes, it stops at that list, and the
+  earlier lists keep their stamps. Run `btodo backfill` again.
+- Before an import, a write of a list needs write permission on the source
+  directory too. Without it, btodo refuses with
   `[Errno 13] Permission denied: '<source>/<list>.md'`, also when the
   list file itself is writable.
-- The new file keeps the group and the mode of the old one. When btodo
-  cannot keep the group, it refuses with
+- The new file keeps the group and the mode of the old one. Before an
+  import, when btodo cannot keep the group, it refuses with
   `[Errno 1] Operation not permitted: '<source>/<list>.md'`. Tell the
   user, who changes the group of the file or your groups.
 - `-p` is the priority multiplier, 0 and up. `--loe` is the level of
@@ -342,10 +363,11 @@ task reopens it under the same id.
   writes nothing and prints
   `nothing to update: the task already holds each given value`.
 - A move writes the list that the task joins, then the list that it
-  leaves. When btodo cannot write the second one, `update` exits 1,
-  names that file, and records no event. The task then stands in both
-  lists: tell the user, who removes one copy by hand. After an import,
-  the user removes the copy in the list that the task joins.
+  leaves. Before an import, when btodo cannot write the second one,
+  `update` exits 1, names that file, and records no event. The task then
+  stands in both lists: tell the user, who removes one copy by hand.
+  After an import, the journal holds the move, and a list file that fails
+  is a warning; see [Rules](#rules).
 - `--with-subtasks` on an open task exits 1.
 - Several closed tasks that match exit 1 and print one per line,
   `<id>  <last event day>  <title>`, as `history` does.
@@ -488,8 +510,10 @@ the journal then holds the lists, and a hand edit of a list file does not
 count.
 
 A file whose name starts with a dot, such as `.hidden.md` or `.md`, or
-is only white space before `.md`, is never a list. No command shows it,
-reads it, or writes it. A command that names it as `<list>` exits 1 with
+is only white space before `.md`, is never a list. Neither is
+`completed.md`, in upper or lower case, nor a file whose name holds a
+control character or is not UTF-8. No command shows it as a list, reads
+it as one, or writes it as one. A command that names it as `<list>` exits 1 with
 `no list named '.hidden' in <source>; available: <names>` and writes
 nothing. `completed` and `history` still show the past records of its
 tasks. A closed top-level task of such a file reopens only into another

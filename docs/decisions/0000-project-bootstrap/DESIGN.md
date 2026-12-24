@@ -343,12 +343,15 @@ not need a `schema_version` bump.
 
 - Appended with `O_APPEND` under an advisory `flock`, `fsync` on write
   (OFK's durability rules 1–2).
-- A command writes its events last, after the lists and the completed
-  log, in one write with one `fsync`. The events share one
-  `recorded_at`, and their `occurred_at` values rise. `backfill` makes
-  one such write for each list.
-- One write is not all or nothing. A crash or a full disk can leave some
-  whole lines and one cut line.
+- A command writes its events first, in one write with one `fsync`, then
+  the completed log, then the lists. The events share one `recorded_at`,
+  and their `occurred_at` values rise. Before an import of the lists,
+  `backfill` makes one such write for each list.
+- After an import, btodo generates each list file from the journal
+  (ADR 0009). A list file that fails is a warning, because the journal
+  holds the change.
+- A write that fails cuts the journal and the log back to their old size.
+  A crash can leave some whole lines and one cut line.
 - Syncthing conflict files are accepted as manual cleanup. No merge
   logic.
 - Per-device log splitting is retired

@@ -95,6 +95,7 @@ class CompletionEventsTests(TestCase):
                             'delta': {'ID': [None, 'fs01ab']},
                             'snapshot': snapshot,
                         },
+                        None,
                     ),
                     (
                         'TaskCompleted',
@@ -105,6 +106,7 @@ class CompletionEventsTests(TestCase):
                             'ancestry': 'A task > A fieldless subtask',
                             'completed_on': '2026-08-08',
                         },
+                        None,
                     ),
                 ],
             )

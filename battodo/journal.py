@@ -5,10 +5,11 @@ events -- a completion cascade, or a parent stamp beside the child that
 names it -- and nothing marks them as one commit, so a partial write is
 not detectable.
 
-While markdown remains authoritative the journal is a *partial* record:
-hand-edits bypass btodo and so bypass this log. Every payload carries a
-full task snapshot, so a later authority flip replays state without
-having observed each change.
+Once the journal holds an import of the lists, it gives the lists, and
+btodo generates each list file from it (ADR 0009). Before that, the list
+files give them, and the journal is a *partial* record: a hand edit
+bypasses it. Every payload carries a full task snapshot, so a replay does
+not need each change.
 """
 
 from collections.abc import Iterator, Sequence
@@ -209,7 +210,7 @@ class Journal:
                         event.stream,
                         event.payload,
                         actor=actor,
-                        source_file=source_file,
+                        source_file=event.source_file or source_file,
                         occurred_at=occurred_at,
                         recorded_at=recorded_at,
                     )
@@ -340,8 +341,13 @@ def _event(line: str) -> dict[str, Any] | None:
 
 
 class Event(NamedTuple):
-    """One journal event a write records."""
+    """One journal event a write records.
+
+    `source_file` is the list file that its record names, or None for the
+    one of the write.
+    """
 
     type: str
     stream: str
     payload: dict[str, Any]
+    source_file: str | None = None

@@ -183,6 +183,7 @@ class ReopenTests(TestCase):
                             },
                             'snapshot': restored,
                         },
+                        None,
                     ),
                 ],
             )

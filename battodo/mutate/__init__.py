@@ -2,9 +2,9 @@
 
 A write object derives the new text of one list and the journal events
 that record it. Its `write` method reads every value first, then writes
-the list, the completed-log records and the events, so the markdown
-stays authoritative while the journal accumulates history. The document
-performs every line edit.
+the events, the completed-log records and the list. After an import of the
+lists, btodo generates each list file from the journal (ADR 0009). The
+document performs every line edit.
 
 `Addition` and `SubtaskAddition` create a task. A top-level task
 lands last in the `## Open` section of a named list and carries only

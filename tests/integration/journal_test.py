@@ -169,7 +169,7 @@ class JournalTests(TestCase):
                 for record in ret
             ]
 
-            t.assertEqual(held, events)
+            t.assertEqual(held, [event[:3] for event in events])
             t.assertEqual(
                 [record['metadata'] for record in ret],
                 [{'actor': 'agent', 'source_file': 'a-list.md'}] * 3,

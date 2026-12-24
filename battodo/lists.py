@@ -166,7 +166,10 @@ class TodoSource:
     @property
     def _files(self) -> list['TodoList']:
         """Every file that can be a list by its name, read."""
-        return [TodoList(path, path.read_text()) for path in self.paths]
+        return [
+            TodoList(path, path.read_text(encoding='utf-8'))
+            for path in self.paths
+        ]
 
     @property
     def paths(self) -> list[Path]:

@@ -1,5 +1,6 @@
 """The write that stamps `[ADDED:]` on tasks that lack it."""
 
+from collections import ChainMap
 from datetime import date
 from functools import cached_property
 from pathlib import Path
@@ -25,16 +26,36 @@ class Backfill:
     def write(self) -> None:
         """Write each list that holds a task to stamp.
 
+        After an import, the lists are one write: a list file that fails is
+        then no edit that refuses the next list. Before an import, each list
+        is a write of its own, so a list that fails takes back no event of
+        the lists before it.
+
         Raises
         ------
         ValueError
             A list changed since the read. When it changed during the
             writes, the lists written before it keep their stamps.
         """
+        if self._source.imported:
+            if self.lists:
+                self._changeset.write()
+            return
         for listed in self.lists:
             listed.refuse_changed()
         for listed in self.lists:
             listed.write()
+
+    @property
+    def _changeset(self) -> Changeset:
+        """The changes of every list. Each event names its own list file."""
+        return Changeset(
+            {listed.path: listed.text for listed in self.lists},
+            [event for listed in self.lists for event in listed.events],
+            self.lists[0].path,
+            self._source.path,
+            dict(ChainMap(*(listed.lists_read for listed in self.lists))),
+        )
 
     @cached_property
     def lists(self) -> list['ListBackfill']:
@@ -171,6 +192,7 @@ class ListBackfill:
                     'snapshot': snapshot,
                     'backfilled': True,
                 },
+                self.path.name,
             )
             for stream, snapshot in zip(self._streams, self._snapshots)
         ]
