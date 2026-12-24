@@ -12,9 +12,9 @@ options:
                         specify the remote environment to use from the config file
 
 commands:
-  for additional details on each command use: "btodo {command name} --help"
+  for details on a command, write --help after it
 
-  {view,add,show,history,update,done,note,backfill,completed,init,skill}
+  <command>
     view                for details use view --help
     add                 for details use add --help
     show                for details use show --help

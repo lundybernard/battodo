@@ -21,7 +21,12 @@ _JOURNAL_COMMANDS = frozenset(
 )
 
 
-def register(parser: ArgumentParser, commands: Iterable['Command']) -> None:
+def register(
+    parser: ArgumentParser,
+    commands: Iterable['Command | Noun'],
+    *,
+    required: bool = False,
+) -> None:
     """Add the commands to a parser as its sub-commands, in the given order.
 
     The parsed line holds the command that it names as `command`.
@@ -81,6 +86,10 @@ class Command:
             parents=self._arguments,
         )
 
+    def attach(self, parser: ArgumentParser) -> None:
+        """Name this command on each line that `parser` reads."""
+        raise NotImplementedError
+
     def output(self, conf: Configuration, inputs: dict[str, Any]) -> str:
         """Run the command, and return the text to print."""
         self._warn(conf)
@@ -93,3 +102,34 @@ class Command:
         warning = get_journal_warning(conf)
         if warning:
             print(warning, file=sys.stderr)
+
+
+class Noun:
+    """A word that names one object, and the commands that act on it.
+
+    Parameters
+    ----------
+    name : str
+        The word for the object on the command line, and its id in
+        `MESSAGES`.
+    argument : ArgumentParser
+        The parser that holds the argument that names the object.
+    *commands : Command
+        The commands, whose names start with the name of the noun.
+    """
+
+    def __init__(
+        self, name: str, argument: ArgumentParser, *commands: Command
+    ) -> None:
+        self.name = name
+        self._argument = argument
+        self._commands = commands
+
+    @property
+    def parser(self) -> ArgumentParser:
+        """The parser of the noun, without its commands."""
+        raise NotImplementedError
+
+    def attach(self, parser: ArgumentParser) -> None:
+        """Add the commands to `parser`, which needs one on each line."""
+        raise NotImplementedError

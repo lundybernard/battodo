@@ -56,6 +56,7 @@ def displayed(parser):
     if group is not None:
         yield group.title
         yield group.description
+        yield from (action.metavar for action in group._group_actions)
     for _, text in documented(parser):
         yield text
 
