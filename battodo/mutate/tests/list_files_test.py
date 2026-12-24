@@ -1,6 +1,5 @@
 from contextlib import redirect_stderr
 from io import StringIO
-from pathlib import Path
 from unittest import TestCase
 from unittest.mock import (
     MagicMock,
@@ -29,32 +28,11 @@ class ListFilesTests(TestCase):
         t.source = Mock(spec=['lists'])
         t.lf = ListFiles(t.source)
 
-    @patch.object(ListFiles, '_outdated', new_callable=PropertyMock)
-    def test_refuse_edits(t, outdated: PropertyMock) -> None:
-        file, link, another_link = (
-            Mock(spec=['path'], path=Mock(spec=Path)) for _ in range(3)
-        )
-        file.path.is_symlink.return_value = False
-        link.path.name = 'a-link.md'
-
-        with t.subTest('no edit, and no link: no refusal'):
+    def test_refuse_edits(t) -> None:
+        with t.subTest('no edit: no refusal'):
             t.replay.edits = []
-            outdated.return_value = [file]
             t.lf.refuse_edits()
             t.source_replay.assert_called_once_with(t.source)
-
-        with t.subTest('the first link without a file that btodo can read'):
-            outdated.return_value = [file, link, another_link]
-
-            with t.assertRaises(ValueError) as caught:
-                t.lf.refuse_edits()
-
-            t.assertEqual(
-                str(caught.exception),
-                "'a-link.md' is a symbolic link to no file that btodo can "
-                'read, and btodo does not write through it: correct or '
-                'remove the link',
-            )
 
         with t.subTest('the first edit, and what works'):
             t.replay.edits = ['an edit of a file', 'an edit of another file']

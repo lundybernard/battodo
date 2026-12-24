@@ -70,12 +70,15 @@ class Changeset:
 
         Without an import, a list that went away, or that no longer decodes,
         is refused too. After an import, `ListFiles.refuse_edits` decides.
+        A link that took the place of a file since the read is refused first.
 
         Raises
         ------
         ValueError
-            A list changed. The error names its file.
+            A list changed, or a path of btodo is a link. The error names
+            the file.
         """
+        TodoSource(self._source).refuse_links()
         if self._imported:
             self._list_files.refuse_edits()
             return

@@ -8,7 +8,8 @@ the input was not given. A script imports the same functions.
 Each function but `init_source` that takes the configuration raises
 UninitializedError where the configured directory is no source. Each one,
 `init_source` included, raises ValueError where the configuration names
-the source by an old name.
+the source by an old name, and where a path of btodo inside the source is
+a symbolic link.
 
 Every code path a UI executes runs through this module. The names its
 own input handling needs are re-exported here: the periods, the
@@ -791,11 +792,13 @@ def init_source(conf: Configuration) -> str:
     Raises
     ------
     ValueError
-        The configuration names the source by an old name.
+        The configuration names the source by an old name, or a path of
+        btodo in the directory is a symbolic link.
     OSError
         The directory or its history file cannot be created.
     """
     source = TodoSource(source_path(conf))
+    source.refuse_links()
     if source.initialized:
         return f'{source.path.resolve()} is already initialized'
     source.initialize()

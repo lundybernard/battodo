@@ -147,9 +147,11 @@ class SourceImport:
         ValueError
             The journal has a line that holds no record, a file is not
             UTF-8 or holds a carriage return, two tasks have one id, an
-            import fails its `check`, or a list that the journal holds
-            changed outside the journal or has no file.
+            import fails its `check`, a list that the journal holds
+            changed outside the journal or has no file, or a path of btodo
+            in the source is a symbolic link.
         """
+        self._source.refuse_links()
         if self._journal.unreadable:
             raise ValueError(
                 '.journal/log.jsonl: lines that hold no record: '
@@ -172,7 +174,7 @@ class SourceImport:
         The text that was read has no carriage return. The source reads
         each file that can be a list by its name, so each one must be UTF-8.
         """
-        for path in self._source.paths:
+        for path in self._source.unlinked_paths:
             _file_text(path)
         for todo in self._source.file_lists:
             _check_lines(
