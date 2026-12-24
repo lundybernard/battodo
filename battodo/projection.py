@@ -118,6 +118,8 @@ class SourceState:
         task.edit(change.delta)
         if change.moves:
             task.move(self._list(change.list_name))
+        if change.event.reopen:
+            task.reopen()
 
     def _task(self, change: 'TaskChange') -> 'TaskState | None':
         """The task of the event. None in a list with no import.
@@ -405,3 +407,9 @@ class TaskState:
         if self._held and self.fields.get('DUE') == delta['DUE'][0]:
             self.edit(delta)
             self.children = []
+
+    def reopen(self) -> None:
+        """Clear the box. A task that left its home goes last in it."""
+        self.done = False
+        if not self._held:
+            self.home.take(self)

@@ -188,6 +188,17 @@ class SourceStateTests(TestCase):
 
             t.task.move.assert_called_once_with(t.a_list)
 
+        with t.subTest('a task that opens goes to its new list first'):
+            t.task.reset_mock()
+            change.event.reopen = True
+
+            t.ss._update(change)
+
+            t.assertEqual(
+                t.task.mock_calls[-2:],
+                [call.move(t.a_list), call.reopen()],
+            )
+
     @patch(f'{SRC}.TaskState', autospec=True)
     @patch.object(SourceState, '_home', autospec=True)
     def test__start(t, home: MagicMock, task_state: MagicMock) -> None:
@@ -725,3 +736,19 @@ class TaskStateTests(TestCase):
             t.assertEqual(t.task.fields, {'DUE': '2026-10-09', 'ID': 'ab12cd'})
             t.assertEqual(t.task.children, [])
             t.assertIs(t.task.done, False)
+
+    def test_reopen(t) -> None:
+        t.task.done = True
+
+        with t.subTest('a task that its home holds opens where it stands'):
+            t.task.reopen()
+            t.assertIs(t.task.done, False)
+            t.home.take.assert_not_called()
+
+        with t.subTest('a task that left its home goes last in it'):
+            t.home.children, t.task.done = [], True
+
+            t.task.reopen()
+
+            t.assertIs(t.task.done, False)
+            t.home.take.assert_called_once_with(t.task)
