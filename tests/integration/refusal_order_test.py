@@ -548,7 +548,7 @@ class RefusalOrderTests(TestCase):
 
         for selector in (MISSING, EMPTY):
             t.assert_order(write, [ATTRS, text, NO_HOME, selector])
-            t.assert_order(write, [nothing, NO_HOME, selector])
+            t.assert_order(write, [NO_HOME, nothing, selector])
 
 
 # What a call of battodo.lib raises to refuse. An unknown home directory is

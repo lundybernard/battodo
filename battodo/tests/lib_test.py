@@ -1,7 +1,9 @@
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 from unittest import TestCase
-from unittest.mock import Mock, patch, sentinel
+from unittest.mock import DEFAULT, Mock, patch, sentinel
 
 from ..lib import (
     add_item,
@@ -275,6 +277,7 @@ class AddItemTests(TestCase):
     def setUp(t):
         patches = [
             'Addition',
+            'SourceLock',
             'SuppliedAttributes',
             'Task',
             'TodoSource',
@@ -352,6 +355,16 @@ class AddItemTests(TestCase):
                 add_item(t.conf, t.now, **t.inputs)
 
             t.Addition.assert_not_called()
+
+    def test_locked(t):
+        steps = locked_steps(
+            t.SourceLock, t.TodoSource.from_config, t.addition.write
+        )
+
+        add_item(t.conf, t.now, **t.inputs)
+
+        t.SourceLock.from_config.assert_called_once_with(t.conf)
+        t.assertEqual(steps, ['lock', 'source', 'write', 'free'])
 
     def test_written(t):
         add_item(t.conf, t.now, **t.inputs)
@@ -433,6 +446,7 @@ class UpdateItemTests(TestCase):
     def setUp(t):
         patches = [
             'Task',
+            'SourceLock',
             'SuppliedAttributes',
             'SuppliedEdit',
         ]
@@ -514,6 +528,14 @@ class UpdateItemTests(TestCase):
 
             t.Task.from_config.assert_not_called()
 
+    def test_locked(t):
+        steps = locked_steps(t.SourceLock, t.Task.from_config, t.task.update)
+
+        update_item(t.conf, t.now, **t.inputs)
+
+        t.SourceLock.from_config.assert_called_once_with(t.conf)
+        t.assertEqual(steps, ['source', 'lock', 'write', 'free'])
+
     def test_result(t):
         written = update_item(t.conf, t.now, **t.inputs)
         t.assertEqual(written, f'{t.update.entry}\n{t.update.path}')
@@ -572,7 +594,7 @@ class CompleteItemTests(TestCase):
     """Unit tests for battodo.lib.complete_item."""
 
     def setUp(t):
-        patches = ['Task', 'SuppliedAttributes']
+        patches = ['Task', 'SourceLock', 'SuppliedAttributes']
         for target in patches:
             patcher = patch(f'{SRC}.{target}', autospec=True)
             setattr(t, target, patcher.start())
@@ -606,6 +628,14 @@ class CompleteItemTests(TestCase):
             '2026-08-08 | a-list | DONE | A parent > A child\n'
             '2026-08-08 | a-list | DONE | A parent',
         )
+
+    def test_locked(t):
+        steps = locked_steps(t.SourceLock, t.Task.from_config, t.task.complete)
+
+        complete_item(t.conf, t.now, selector='a selector')
+
+        t.SourceLock.from_config.assert_called_once_with(t.conf)
+        t.assertEqual(steps, ['source', 'lock', 'write', 'free'])
 
     def test_task(t):
         complete_item(t.conf, t.now, selector='a selector', date='a date')
@@ -680,7 +710,7 @@ class AnnotateItemTests(TestCase):
     """Unit tests for battodo.lib.annotate_item."""
 
     def setUp(t):
-        patches = ['Task', 'SuppliedAttributes']
+        patches = ['Task', 'SourceLock', 'SuppliedAttributes']
         for target in patches:
             patcher = patch(f'{SRC}.{target}', autospec=True)
             setattr(t, target, patcher.start())
@@ -695,6 +725,14 @@ class AnnotateItemTests(TestCase):
 
         t.now = sentinel.now
         t.conf = sentinel.conf
+
+    def test_locked(t):
+        steps = locked_steps(t.SourceLock, t.Task.from_config, t.annotate)
+
+        annotate_item(t.conf, t.now, selector='a selector', text='a note')
+
+        t.SourceLock.from_config.assert_called_once_with(t.conf)
+        t.assertEqual(steps, ['source', 'lock', 'write', 'free'])
 
     def test_forwarded(t):
         annotate_item(t.conf, t.now, selector='a selector', text='a note')
@@ -748,7 +786,7 @@ class BackfillItemsTests(TestCase):
     """Unit tests for battodo.lib.backfill_items."""
 
     def setUp(t):
-        patches = ['Backfill', 'TodoSource']
+        patches = ['Backfill', 'SourceLock', 'TodoSource']
         for target in patches:
             patcher = patch(f'{SRC}.{target}', autospec=True)
             setattr(t, target, patcher.start())
@@ -778,6 +816,16 @@ class BackfillItemsTests(TestCase):
         t.TodoSource.from_config.assert_called_once_with(t.conf)
         t.Backfill.assert_called_once_with(t.source, t.today)
 
+    def test_locked(t):
+        steps = locked_steps(
+            t.SourceLock, t.TodoSource.from_config, t.backfill.write
+        )
+
+        backfill_items(t.conf, t.now)
+
+        t.SourceLock.from_config.assert_called_once_with(t.conf)
+        t.assertEqual(steps, ['source', 'lock', 'write', 'free'])
+
     def test_written(t):
         backfill_items(t.conf, t.now)
         t.backfill.write.assert_called_once_with()
@@ -785,6 +833,28 @@ class BackfillItemsTests(TestCase):
     def test_nothing_stamped(t):
         ret = backfill_items(t.conf, t.now)
         t.assertEqual(ret, 'nothing to backfill')
+
+
+def locked_steps(source_lock: Mock, build: Mock, write: Mock) -> list[str]:
+    """The steps of a write command, each added as its mock is called.
+
+    `build` makes the source or the task, which reads the lists later.
+    """
+    steps: list[str] = []
+
+    def step(name: str) -> Callable[..., Any]:
+        def record(*_args: object, **_kwargs: object) -> Any:
+            steps.append(name)
+            return DEFAULT
+
+        return record
+
+    lock = source_lock.from_config.return_value = source_lock.return_value
+    lock.__enter__.side_effect = step('lock')
+    build.side_effect = step('source')
+    write.side_effect = step('write')
+    lock.__exit__.side_effect = step('free')
+    return steps
 
 
 def stamped(name: str, count: int) -> Mock:

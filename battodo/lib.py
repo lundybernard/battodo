@@ -26,6 +26,7 @@ from .completed import (
 from .history import HistoryJsonView, HistoryView, TaskHistory
 from .item import Item, ItemJsonView, ItemView
 from .lists import TodoSource, item_count
+from .lock import SourceLock  # noqa: F401
 from .mutate import (
     Addition,
     Backfill,
