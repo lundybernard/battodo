@@ -11,6 +11,7 @@ Each form is a view that reads the history through its attributes:
 """
 
 from datetime import date, datetime, tzinfo
+from functools import cached_property
 from json import dumps
 from operator import attrgetter
 from typing import Any
@@ -147,26 +148,23 @@ class StreamSelection:
         SelectionError
             The selector is empty.
         """
-        found = self.candidates
-        if not found:
+        if not self.candidates:
             raise ValueError(
                 f'no task in the journal matches {self._selector!r}'
             )
-        if len(found) > 1:
-            newest = sorted(found, key=attrgetter('day', 'seq'), reverse=True)
-            lines = '\n'.join(
-                f'{stream.task_id}{INDENT}{stream.day}{INDENT}{stream.title}'
-                for stream in newest
-            )
+        if len(self.candidates) > 1:
             raise ValueError(
-                f'{self._selector!r} matches {len(found)} tasks in the '
-                f'journal:\n{lines}'
+                f'{self._selector!r} matches {len(self.candidates)} tasks in '
+                f'the journal:\n{self._choices}'
             )
-        return found[0]
+        return self.candidates[0]
 
-    @property
+    @cached_property
     def candidates(self) -> list['TaskStream']:
         """Every stream the selector names, in journal order.
+
+        Cached: `stream` reads it several times, and each search reads the
+        title of every stream.
 
         Raises
         ------
@@ -174,6 +172,21 @@ class StreamSelection:
             The selector is empty.
         """
         return Selector(self._selector).matches(self._streams)
+
+    @property
+    def _choices(self) -> str:
+        """Each candidate on a line: its id, its day and its title."""
+        return '\n'.join(
+            f'{stream.task_id}{INDENT}{stream.day}{INDENT}{stream.title}'
+            for stream in self._newest
+        )
+
+    @property
+    def _newest(self) -> list['TaskStream']:
+        """The candidates, the one with the newest last event first."""
+        return sorted(
+            self.candidates, key=attrgetter('day', 'seq'), reverse=True
+        )
 
 
 class TaskStream:

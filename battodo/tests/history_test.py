@@ -157,6 +157,7 @@ class StreamSelectionTests(TestCase):
         t.water.seq, t.sweep.seq = 5, 6
         t.ss = StreamSelection(sentinel.streams, 'a selector')
 
+    @patch.object(StreamSelection, '_choices', 'the choices')
     @patch.object(StreamSelection, 'candidates', new_callable=PropertyMock)
     def test_stream(t, candidates: PropertyMock) -> None:
         with t.subTest('the one stream the selector names'):
@@ -169,14 +170,9 @@ class StreamSelectionTests(TestCase):
                 [],
                 "no task in the journal matches 'a selector'",
             ),
-            'several streams, each on a line, newest first': (
+            'several streams, then the choices': (
                 [t.permit, t.water, t.sweep],
-                (
-                    "'a selector' matches 3 tasks in the journal:\n"
-                    'dd44ee  2026-09-30  Sweep the plants\n'
-                    'qq11rr  2026-09-30  Water the plants\n'
-                    'ab12cd  2026-09-01  Renew the permit'
-                ),
+                "'a selector' matches 3 tasks in the journal:\nthe choices",
             ),
         }
         for name, (found, message) in refused.items():
@@ -192,11 +188,32 @@ class StreamSelectionTests(TestCase):
     def test_candidates(t, selector: MagicMock) -> None:
         matches = selector.return_value.matches
 
+        # Two reads: the streams are searched once.
         ret = t.ss.candidates
+        again = t.ss.candidates
 
         selector.assert_called_once_with('a selector')
         matches.assert_called_once_with(sentinel.streams)
         t.assertIs(ret, matches.return_value)
+        t.assertIs(again, ret)
+
+    @patch.object(StreamSelection, '_newest', new_callable=PropertyMock)
+    def test__choices(t, newest: PropertyMock) -> None:
+        newest.return_value = [t.water, t.permit]
+
+        ret = t.ss._choices
+
+        t.assertEqual(
+            ret,
+            'qq11rr  2026-09-30  Water the plants\n'
+            'ab12cd  2026-09-01  Renew the permit',
+        )
+
+    @patch.object(StreamSelection, 'candidates', new_callable=PropertyMock)
+    def test__newest(t, candidates: PropertyMock) -> None:
+        candidates.return_value = [t.permit, t.water, t.sweep]
+        ret = t.ss._newest
+        t.assertEqual(ret, [t.sweep, t.water, t.permit])
 
 
 def a_stream(task_id: str, title: str, day: int) -> Any:
