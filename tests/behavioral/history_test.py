@@ -22,28 +22,28 @@ class GetHistoryTests(TestCase):
         # Each case: the selector, the message.
         refused = {
             'a title the task no longer carries': (
-                'Renew the permit',
-                "no task in the journal matches 'Renew the permit'",
+                'A task of three',
+                "no task in the journal matches 'A task of three'",
             ),
             'the title of a child whose close an old journal holds': (
-                'Buy nails',
-                "no task in the journal matches 'Buy nails'",
+                'A scratched item',
+                "no task in the journal matches 'A scratched item'",
             ),
             'a task with no stream': (
                 'Legacy priority',
                 "no task in the journal matches 'Legacy priority'",
             ),
             'an id in another case': (
-                'QQ11RR',
-                "no task in the journal matches 'QQ11RR'",
+                'AO01AB',
+                "no task in the journal matches 'AO01AB'",
             ),
             'a part of several titles, each named': (
-                'the',
+                'one of',
                 (
-                    "'the' matches 3 tasks in the journal:\n"
-                    'ab12cd  2026-10-01  Renew the parking permit\n'
-                    'qq11rr  2026-08-03  Sweep the deck\n'
-                    'zz99yy  2026-08-02  Water the plants'
+                    "'one of' matches 3 tasks in the journal:\n"
+                    'tr01ab  2026-10-01  A task renamed, one of three\n'
+                    'ao01ab  2026-08-03  An added one of three\n'
+                    'do01ab  2026-08-02  A delta one of three'
                 ),
             ),
         }

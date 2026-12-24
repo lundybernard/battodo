@@ -15,12 +15,12 @@ class HistoryViewTests(TestCase):
         t.dir = history_source(t)
 
     def test_stream_with_no_entries_is_its_header(t) -> None:
-        ret = HistoryView(history_of(t.dir, 'qq11rr')).text
-        t.assertEqual(ret, 'Sweep the deck [ID:qq11rr]')
+        ret = HistoryView(history_of(t.dir, 'ao01ab')).text
+        t.assertEqual(ret, 'An added one of three [ID:ao01ab]')
 
     def test_history_with_no_title_is_headed_by_its_id(t) -> None:
-        ret = HistoryView(history_of(t.dir, 'dd44ee')).text
-        t.assertEqual(ret, '[ID:dd44ee]')
+        ret = HistoryView(history_of(t.dir, 'no01ab')).text
+        t.assertEqual(ret, '[ID:no01ab]')
 
 
 class HistoryJsonViewTests(TestCase):
@@ -31,11 +31,11 @@ class HistoryJsonViewTests(TestCase):
 
     def test_absent_title_is_null(t) -> None:
         expected: dict[str, Any] = {
-            'id': 'dd44ee',
+            'id': 'no01ab',
             'title': None,
             'entries': [],
         }
 
-        ret = HistoryJsonView(history_of(t.dir, 'dd44ee')).json
+        ret = HistoryJsonView(history_of(t.dir, 'no01ab')).json
 
         t.assertEqual(ret, dumps(expected, indent=2))
