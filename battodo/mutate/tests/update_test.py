@@ -120,20 +120,14 @@ class UpdateTests(TestCase):
 
                 t.assertIs(ret, True)
 
-        cases = {
-            'a name in another case: moved': ('a-list.md', 'A-list.md'),
-            'another file of the same name: moved': ('.md.md', '.md'),
-        }
-        for name, (left, joined) in cases.items():
-            with t.subTest(name):
-                path.reset_mock()
-                t.supplied.list_name = 'the-list-named'
-                t.task.path = LIST_PATH.with_name(left)
-                path.return_value = LIST_PATH.with_name(joined)
+        with t.subTest('a name in another case: moved'):
+            path.reset_mock()
+            t.supplied.list_name = 'the-list-named'
+            path.return_value = LIST_PATH.with_name('A-list.md')
 
-                ret = t.up._moved
+            ret = t.up._moved
 
-                t.assertIs(ret, True)
+            t.assertIs(ret, True)
 
         with t.subTest('an unknown list is refused'):
             path.reset_mock()
@@ -555,15 +549,12 @@ class UpdateTests(TestCase):
             ret = t.up._list_change
             t.assertIsNone(ret)
 
-        # Two files can share one name, so equal names can be a move.
-        cases = {'another-list': ANOTHER_PATH, 'a-list': LIST_PATH}
-        for joined, joined_path in cases.items():
-            with t.subTest('a move: the list left, the one joined', to=joined):
-                moved.reset_mock()
-                path.reset_mock()
-                moved.return_value = True
-                path.return_value = joined_path
+        with t.subTest('a move: the list left, the one joined'):
+            moved.reset_mock()
+            path.reset_mock()
+            moved.return_value = True
+            path.return_value = ANOTHER_PATH
 
-                ret = t.up._list_change
+            ret = t.up._list_change
 
-                t.assertEqual(ret, ('a-list', joined))
+            t.assertEqual(ret, ('a-list', 'another-list'))

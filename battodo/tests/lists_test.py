@@ -133,6 +133,36 @@ class TodoSourceTests(TestCase):
             t.assertEqual(ret, [dashed, plain])
             t.path.glob.assert_called_once_with('*.md')
 
+        listed = {
+            'a space and a dot inside the name': 'a list.old.md',
+            'white space before the name': ' a.md',
+            'white space before a dot': ' .a.md',
+        }
+        for name, file in listed.items():
+            with t.subTest(f'{name}: listed'):
+                t.path.reset_mock()
+                path = Path('/a-source', file)
+                t.path.glob.return_value = [path]
+
+                ret = t.ts._paths
+
+                t.assertEqual(ret, [path])
+
+        skipped = {
+            'a name that starts with a dot': '.hidden.md',
+            'a name of ASCII white space alone': ' \t.md',
+            # U+00A0, the no-break space.
+            'a name of other white space alone': '\xa0.md',
+        }
+        for name, file in skipped.items():
+            with t.subTest(f'{name}: skipped'):
+                t.path.reset_mock()
+                t.path.glob.return_value = [plain, Path('/a-source', file)]
+
+                ret = t.ts._paths
+
+                t.assertEqual(ret, [plain])
+
         with t.subTest('none, where the directory is missing'):
             t.path.reset_mock()
             t.path.is_dir.return_value = False

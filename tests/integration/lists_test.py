@@ -77,6 +77,24 @@ class DiscoverListsTests(TestCase):
         with t.subTest('nor is one whose open heading is a fenced example'):
             t.assertNotIn(guide, ret)
 
+    def test_names(t) -> None:
+        listed = write(t.source, 'a-list', '- [ ] A task')
+        unnamed = {
+            'a file that is the extension alone': '',
+            'a file that is blank before the extension': ' ',
+            'a file whose name starts with a dot': '.hidden',
+            'a file whose name is the extension twice': '.md',
+        }
+        for name in unnamed.values():
+            write(t.source, name, '- [ ] An odd task')
+
+        ret = discover_lists(t.source)
+
+        t.assertIn(listed, ret)
+        for case, name in unnamed.items():
+            with t.subTest(f'{case} is not a list'):
+                t.assertNotIn(t.source / f'{name}.md', ret)
+
     def test_absent(t) -> None:
         ret = discover_lists(t.source / 'absent')
         t.assertEqual(ret, [])

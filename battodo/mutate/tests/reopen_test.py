@@ -372,17 +372,6 @@ class ReopenTests(TestCase):
 
                 t.assertEqual(ret, ('a-list', joined))
 
-        with t.subTest('another file of the name it left: None'):
-            path.reset_mock()
-            restoration.reset_mock()
-            # The file of the list it left is `.md.md`.
-            restoration.return_value.list_left = '.md'
-            path.return_value = LIST_PATH.with_name('.md')
-
-            ret = t.ro._list_change
-
-            t.assertIsNone(ret)
-
 
 class OpenedTaskTests(TestCase):
     """Unit tests for battodo.mutate.reopen.OpenedTask."""

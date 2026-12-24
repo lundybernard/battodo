@@ -307,16 +307,14 @@ class TaskEditTests(TestCase):
 
             t.assertEqual(ret, {})
 
-        # Two files can share one name, so the names do not tell a move.
-        for joined in ('another-list', 'a-list'):
-            with t.subTest('the list alone, where a move is all', to=joined):
-                for mock in (field_delta, title_delta, description_delta):
-                    mock.reset_mock()
-                    mock.return_value = {}
+        with t.subTest('the list alone, where a move is all'):
+            for mock in (field_delta, title_delta, description_delta):
+                mock.reset_mock()
+                mock.return_value = {}
 
-                ret = t.te.delta({}, ('a-list', joined))
+            ret = t.te.delta({}, ('a-list', 'another-list'))
 
-                t.assertEqual(ret, {'list': ['a-list', joined]})
+            t.assertEqual(ret, {'list': ['a-list', 'another-list']})
 
     @patch.object(TaskEdit, '_title', new_callable=PropertyMock)
     def test__title_delta(t, title: PropertyMock) -> None:

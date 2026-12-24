@@ -7,11 +7,7 @@ the whole output, the text of each list and each event of the journal.
 from unittest import TestCase
 
 from tests.integration.lists_test import source_dir, write
-from tests.integration.mutate_test import (
-    a_task_close,
-    an_id_choice,
-    journal_events,
-)
+from tests.integration.mutate_test import an_id_choice
 
 from .close_record_cli_test import records
 from .reopen_line_cli_test import a_closed_source, cli_update
@@ -59,35 +55,6 @@ class MoveRecordTests(TestCase):
             f'# b-list\n\n## Open\n\n{other}\n{line}\n',
         )
         t.assertEqual(records(source), [('TaskUpdated', 'task/ni01ab', move)])
-
-    def test_lists_of_one_name(t) -> None:
-        """A move between two files of one name records the name twice.
-
-        `.md` and `.md.md` are both the list `.md`.
-        """
-        source = source_dir(t)
-        stays = '- [ ] A task that stays [P:1] [ID:ts01ab]'
-        line = '- [ ] A task that moves [ID:tm01ab]'
-        left = write(source, '.md', stays, line)
-        other = '- [ ] A task of the other list [ID:ol01ab]'
-        joined = write(source, '', other)
-
-        ret = cli_update(source, 'tm01ab', '--list', '.md')
-
-        move = (
-            '{"delta": {"list": [".md", ".md"]}, '
-            '"snapshot": {"title": "A task that moves", "done": false, '
-            '"fields": {"ID": "tm01ab"}, "list": ".md"}}'
-        )
-        t.assertEqual(ret, (f'{line}\n{joined}\n', '', 0))
-        t.assertEqual(
-            left.read_text(encoding='utf-8'), f'# .md\n\n## Open\n\n{stays}\n'
-        )
-        t.assertEqual(
-            joined.read_text(encoding='utf-8'),
-            f'# \n\n## Open\n\n{other}\n{line}\n',
-        )
-        t.assertEqual(records(source), [('TaskUpdated', 'task/tm01ab', move)])
 
     def test_names_that_differ_in_case(t) -> None:
         """A move from `a-list` to `A-list` records both names."""
@@ -149,50 +116,6 @@ class MoveRecordTests(TestCase):
         t.assertEqual(
             joined.read_text(encoding='utf-8'),
             f'# b-list\n\n## Open\n\n{other}\n{line}\n',
-        )
-        t.assertEqual(
-            records(source),
-            [
-                ('TaskCompleted', 'task/cl01ab', close),
-                ('TaskUpdated', 'task/cl01ab', opening),
-            ],
-        )
-
-    def test_closed_task_in_lists_of_one_name(t) -> None:
-        """A reopen in another file of the same name records no list.
-
-        `.md` and `.md.md` are both the list `.md`.
-        """
-        source = source_dir(t)
-        stays = '- [ ] A task that stays [P:1] [ID:ts01ab]'
-        left = write(source, '.md', stays)
-        other = '- [ ] A task of the other list [ID:ol01ab]'
-        joined = write(source, '', other)
-        closed = a_task_close('cl01ab', 'A closed task', {'ID': 'cl01ab'})
-        closed[2]['snapshot']['list'] = '.md'
-        journal_events(source, closed)
-
-        ret = cli_update(source, 'cl01ab', '--list', '.md')
-
-        line = '- [ ] A closed task [ID:cl01ab]'
-        close = (
-            '{"delta": {"done": [false, true]}, '
-            '"snapshot": {"title": "A closed task", "done": false, '
-            '"fields": {"ID": "cl01ab"}, "list": ".md"}, '
-            '"ancestry": "A closed task"}'
-        )
-        opening = (
-            '{"delta": {"done": [true, false]}, '
-            '"snapshot": {"title": "A closed task", "done": true, '
-            '"fields": {"ID": "cl01ab"}, "list": ".md"}}'
-        )
-        t.assertEqual(ret, (f'{line}\n{joined}\n', '', 0))
-        t.assertEqual(
-            left.read_text(encoding='utf-8'), f'# .md\n\n## Open\n\n{stays}\n'
-        )
-        t.assertEqual(
-            joined.read_text(encoding='utf-8'),
-            f'# \n\n## Open\n\n{other}\n{line}\n',
         )
         t.assertEqual(
             records(source),
