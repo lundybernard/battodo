@@ -1,7 +1,14 @@
 from pathlib import Path
 from typing import Any
 from unittest import TestCase
-from unittest.mock import MagicMock, PropertyMock, call, patch, sentinel
+from unittest.mock import (
+    MagicMock,
+    Mock,
+    PropertyMock,
+    call,
+    patch,
+    sentinel,
+)
 
 from ...tests.samples import LIST_PATH, SOURCE
 from ..changeset import (
@@ -20,8 +27,7 @@ class ChangesetTests(TestCase):
         t.path = MagicMock(spec=Path)
         t.path.name = 'a-list.md'
         t.path.read_text.return_value = 'the list as read'
-        named = {'__str__.return_value': 'another-list.md'}
-        t.other = MagicMock(spec=Path, **named)
+        t.other = MagicMock(spec=Path)
         t.other.read_text.return_value = 'the other list as read'
         t.events = [
             Event('TaskUpdated', 'task/pp02cd', sentinel.stamp),
@@ -76,16 +82,23 @@ class ChangesetTests(TestCase):
 
     @patch(f'{SRC}.Journal', autospec=True)
     @patch(f'{SRC}.CompletedLog', autospec=True)
+    @patch(f'{SRC}.Replacement', autospec=True)
     @patch.object(Changeset, '_changed', new_callable=PropertyMock)
     @patch.object(Changeset, '_entries', new_callable=PropertyMock)
     def test_write(
         t,
         entries: PropertyMock,
         changed: PropertyMock,
+        replacement: MagicMock,
         completed_log: MagicMock,
         journal: MagicMock,
     ) -> None:
         steps: list[str] = []
+        listed = {
+            t.path: Mock(spec=['write']),
+            t.other: Mock(spec=['write']),
+        }
+        replacement.side_effect = lambda path, text: listed[path]
 
         def read(step: str, value: Any) -> Any:
             steps.append(step)
@@ -93,8 +106,8 @@ class ChangesetTests(TestCase):
 
         entries.side_effect = lambda: read('records', ['a record'])
         changed.side_effect = lambda: read('comparison', t.cs.lists)
-        t.path.write_text.side_effect = lambda text: steps.append('list')
-        t.other.write_text.side_effect = lambda text: steps.append('other')
+        listed[t.path].write.side_effect = lambda: steps.append('list')
+        listed[t.other].write.side_effect = lambda: steps.append('other')
         log = completed_log.return_value
         log.append.side_effect = lambda entries: steps.append('log')
         appended = journal.return_value.append
@@ -116,10 +129,13 @@ class ChangesetTests(TestCase):
                 ],
             )
 
-        with t.subTest('each text goes to its list file'):
-            t.path.write_text.assert_called_once_with('the list as written')
-            t.other.write_text.assert_called_once_with(
-                'the other list as written'
+        with t.subTest('each text replaces its list file'):
+            t.assertEqual(
+                replacement.call_args_list,
+                [
+                    call(t.path, 'the list as written'),
+                    call(t.other, 'the other list as written'),
+                ],
             )
 
         with t.subTest('the log of the source takes the records'):
@@ -157,24 +173,19 @@ class ChangesetTests(TestCase):
 
             t.assertEqual(steps, ['records', 'other', 'log', 'event', 'event'])
 
-        with t.subTest('a failed write names its file, and nothing follows'):
-            t.other.write_text.reset_mock()
+        with t.subTest('a failed write: nothing follows'):
             steps.clear()
             changed.return_value = {
                 t.other: 'the other list as written',
                 t.path: 'the list as written',
             }
             failure = OSError(28, 'No space left on device')
-            t.other.write_text.side_effect = failure
+            listed[t.other].write.side_effect = failure
 
             with t.assertRaises(OSError) as caught:
                 t.cs.write()
 
             t.assertIs(caught.exception, failure)
-            t.assertEqual(
-                str(caught.exception),
-                "[Errno 28] No space left on device: 'another-list.md'",
-            )
             t.assertEqual(steps, ['records'])
 
     @patch.object(Changeset, '_ordered', new_callable=PropertyMock)

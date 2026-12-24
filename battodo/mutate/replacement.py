@@ -1,0 +1,84 @@
+"""The write of a whole file: the old file stays until the new one is done."""
+
+from functools import cached_property
+from os import stat_result
+from pathlib import Path
+from typing import TextIO
+
+
+class Replacement:
+    """The new text of a whole file.
+
+    A reader of the file finds the old text or the new text, never a part.
+    """
+
+    def __init__(self, path: Path, text: str) -> None:
+        self._path = path
+        self._text = text
+
+    def write(self) -> None:
+        """Write a temporary file beside the file, then rename it over it.
+
+        An error leaves the file as it was, and no temporary file.
+
+        Raises
+        ------
+        OSError
+            The file cannot be replaced. The error names it.
+        ValueError
+            The text cannot be encoded. The error names the file.
+        """
+        raise NotImplementedError
+
+    def _create(self) -> TextIO:
+        """Create the temporary file, and open it.
+
+        One that replaces a file starts private, because its mode and its
+        group are set after the create.
+        """
+        raise NotImplementedError
+
+    def _complete(self, handle: TextIO) -> None:
+        """Fill the temporary file and rename it, or remove it."""
+        raise NotImplementedError
+
+    def _fill(self, handle: TextIO) -> None:
+        """Write the text to the temporary file, and sync it to the disk.
+
+        The temporary file takes the group and the permission bits of the
+        file that it replaces. For a new file, it keeps those of a plain
+        create.
+        """
+        raise NotImplementedError
+
+    @cached_property
+    def _temporary(self) -> Path:
+        """A new hidden name beside the target.
+
+        Its suffix is not `.md`, because every `*.md` file can be a list. It
+        holds only the start of the target name, to stay within the length
+        limit of a name. Cached: `token_hex` draws a new value on each call.
+        """
+        raise NotImplementedError
+
+    @cached_property
+    def _target(self) -> Path:
+        """The file itself, where `path` is a symbolic link to it.
+
+        Cached: the temporary file must stand in the directory of the file.
+        """
+        raise NotImplementedError
+
+    @cached_property
+    def _old_status(self) -> stat_result | None:
+        """The status of the file to replace, or None where there is none.
+
+        The open refuses a file that the process cannot write, because a
+        rename does not check that. Cached: one read gives group and mode.
+        """
+        raise NotImplementedError
+
+
+def _open_private(path: str, flags: int) -> int:
+    """Open `path` with access for its owner alone, as an `opener` does."""
+    raise NotImplementedError
