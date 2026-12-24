@@ -4,6 +4,7 @@ A crash or a file sync can leave the last line of the journal cut, or
 without its line end.
 """
 
+from collections.abc import Callable
 from datetime import datetime
 from json import dumps, loads
 from pathlib import Path
@@ -14,6 +15,7 @@ from unittest.mock import patch
 from tests.environment import CLOCK, TZ
 
 from .cli_runner import run_cli
+from .move_failure_cli_test import files
 
 FROZEN = datetime(2026, 8, 5, 10, 30, tzinfo=TZ)
 SOURCE_VAR = 'BATTODO_VIEW_SOURCE_DIR'
@@ -141,6 +143,65 @@ class DamagedJournalTests(TestCase):
                 t.assertEqual(old, [RECORD, CUT_LINE, CLOSE])
                 t.assertEqual((loads(new)['seq'], end), (4, ''))
 
+    def test_reopen(t) -> None:
+        # Each case: the tasks, the writes, the damage to line 2 of the
+        # journal, and the selector of the reopen.
+        cases: dict[
+            str, tuple[str, list[list[str]], Callable[..., str], str]
+        ] = {
+            'the reopen of the parent is cut': (
+                '- [ ] Clean [ID:aa11aa]\n  - [ ] Dust [ID:bb22bb]\n',
+                [
+                    ['done', 'aa11aa'],
+                    ['update', 'aa11aa', '--with-subtasks'],
+                    ['done', 'bb22bb', '--scratch'],
+                ],
+                cut,
+                'bb22bb',
+            ),
+            'a reopen is joined with the next close': (
+                '- [ ] An old title [ID:aa11aa]\n',
+                [
+                    ['done', 'aa11aa'],
+                    ['update', 'aa11aa', '--title', 'A new title'],
+                    ['done', 'aa11aa'],
+                ],
+                join,
+                'aa11aa',
+            ),
+            'the close of a task with the same title is cut': (
+                '- [ ] Mow [ID:aa11aa]\n- [ ] Mow [ID:bb22bb]\n',
+                [['done', 'aa11aa'], ['done', 'bb22bb']],
+                cut,
+                'Mow',
+            ),
+            'the record of another task is cut': (
+                '- [ ] Mow [ID:aa11aa]\n- [ ] Sweep [ID:bb22bb]\n',
+                [['done', 'aa11aa'], ['note', 'bb22bb', 'Dusty']],
+                cut,
+                'aa11aa',
+            ),
+        }
+        for name, (tasks, writes, damage, selector) in cases.items():
+            with t.subTest(f'{name}: refused, and no file changes'):
+                t.log.write_text('')
+                t.list.write_text(f'# Chores\n\n## Open\n\n{tasks}')
+                for args in writes:
+                    run_cli(args, t.env)
+                t.log.write_text(damage(*t.log.read_text().splitlines()))
+                before = files(t.source)
+
+                out, err, code = run_cli(['update', selector], t.env)
+
+                t.assertEqual(
+                    err,
+                    f'{WARNING.format(t.log)}no open task matches '
+                    f'{selector!r}; a reopen reads the journal, and these '
+                    f'lines of {t.log} are unreadable: 2\n',
+                )
+                t.assertEqual((out, code), ('', 1))
+                t.assertEqual(files(t.source), before)
+
     def test_history(t) -> None:
         t.log.write_text(f'{RECORD}\n{CUT_LINE}\n{CLOSE}\n{CUT_LINE}\n')
         warning = f'warning: {t.log}: skipped each unreadable line: 2, 4\n'
@@ -214,3 +275,13 @@ class DamagedJournalTests(TestCase):
             with t.subTest(f'{args[0]} reads no journal, so it is silent'):
                 _, err, code = run_cli(args, t.env)
                 t.assertEqual((err, code), ('', 0))
+
+
+def cut(first: str, second: str, *rest: str) -> str:
+    """The journal with its second line cut."""
+    return '\n'.join([first, second[:60], *rest, ''])
+
+
+def join(first: str, second: str, third: str) -> str:
+    """The journal with its second and its third record on one line."""
+    return f'{first}\n{second}{third}\n'
