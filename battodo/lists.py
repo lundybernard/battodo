@@ -52,7 +52,7 @@ class TodoSource:
     def lists(self) -> list['TodoList']:
         """Every todo list, by file path.
 
-        A file is a list if `_paths` does not skip its name, and it holds
+        A file is a list if `paths` does not skip its name, and it holds
         a `## Open` heading outside fenced code. Parked lists are
         included: a write must still reach them.
         """
@@ -65,10 +65,10 @@ class TodoSource:
     @property
     def _files(self) -> list['TodoList']:
         """Every file that can be a list by its name, read."""
-        return [TodoList(path, path.read_text()) for path in self._paths]
+        return [TodoList(path, path.read_text()) for path in self.paths]
 
     @property
-    def _paths(self) -> list[Path]:
+    def paths(self) -> list[Path]:
         """Every markdown file that can be a list by its name.
 
         A name that starts with a dot, or is blank before `.md`, is

@@ -104,7 +104,7 @@ class TodoSourceTests(TestCase):
             files.assert_called_once_with()
 
     @patch(f'{SRC}.TodoList', autospec=True)
-    @patch.object(TodoSource, '_paths', new_callable=PropertyMock)
+    @patch.object(TodoSource, 'paths', new_callable=PropertyMock)
     def test__files(t, paths: PropertyMock, todo_list: MagicMock) -> None:
         paths.return_value = [md('a-list text'), md('another-list text')]
         todo_list.side_effect = [sentinel.a_list, sentinel.another_list]
@@ -120,14 +120,14 @@ class TodoSourceTests(TestCase):
             ],
         )
 
-    def test__paths(t) -> None:
+    def test_paths(t) -> None:
         dashed, plain = Path('/a-source/a-b.md'), Path('/a-source/a.md')
         t.path.glob.return_value = [plain, dashed]
 
         with t.subTest('each markdown file, sorted by its path'):
             t.path.is_dir.return_value = True
 
-            ret = t.ts._paths
+            ret = t.ts.paths
 
             # By path, `a-b.md` leads. By name, `a` would.
             t.assertEqual(ret, [dashed, plain])
@@ -144,7 +144,7 @@ class TodoSourceTests(TestCase):
                 path = Path('/a-source', file)
                 t.path.glob.return_value = [path]
 
-                ret = t.ts._paths
+                ret = t.ts.paths
 
                 t.assertEqual(ret, [path])
 
@@ -159,7 +159,7 @@ class TodoSourceTests(TestCase):
                 t.path.reset_mock()
                 t.path.glob.return_value = [plain, Path('/a-source', file)]
 
-                ret = t.ts._paths
+                ret = t.ts.paths
 
                 t.assertEqual(ret, [plain])
 
@@ -167,7 +167,7 @@ class TodoSourceTests(TestCase):
             t.path.reset_mock()
             t.path.is_dir.return_value = False
 
-            ret = t.ts._paths
+            ret = t.ts.paths
 
             t.assertEqual(ret, [])
 
