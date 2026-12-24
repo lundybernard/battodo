@@ -564,6 +564,8 @@ def breakers() -> st.SearchStrategy[str]:
     return st.one_of(
         st.sampled_from(LINE_BREAKERS),
         st.sampled_from(FIELD_MARKERS),
+        # A title that holds one reads back whole.
+        st.just(']'),
     )
 
 
@@ -1990,6 +1992,8 @@ def checked(fields: dict[str, str]) -> dict[str, str]:
         refuse_broken_line('REPEAT', fields['REPEAT'])
     if 'TAGS' in fields:
         refuse_field('TAGS', fields['TAGS'])
+        if ']' in fields['TAGS']:
+            raise ValueError(f"TAGS must hold no ']', not {fields['TAGS']!r}")
     return values
 
 

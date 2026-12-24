@@ -145,6 +145,9 @@ btodo note <selector> [TEXT] [--attrs ATTRS]
   `ADDED`, `REPEAT`, `TAGS` and `ID`, in upper case with no space, so
   `[WIP]` and `[p:5]` stay text. btodo also refuses a text that the task
   already holds. To keep that text, leave its option off.
+- Give a `--tags` value without a `]`, which ends the field. btodo
+  refuses one in the same way and prints
+  `TAGS must hold no ']', not '<value>'`. A title may hold a `]`.
 - Give a title, a `--repeat` value and a `--tags` value on one line.
   btodo refuses each that holds a line break, a trailing one included:
   the command exits 1, writes nothing and prints

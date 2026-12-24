@@ -471,16 +471,21 @@ class SuppliedFields:
         Raises
         ------
         ValueError
-            The value is refused as a `PlainText`.
+            The value is refused as a `PlainText`, or holds a `]`,
+            checked in that order. The parser ends a field at a `]`.
         """
-        if self._raw_tags is None:
-            return None
-        return PlainText('TAGS', self._raw_tags).checked
+        if self._plain_tags is not None and ']' in self._plain_tags:
+            raise ValueError(
+                f"TAGS must hold no ']', not {self._plain_tags!r}"
+            )
+        return self._plain_tags
 
     @property
     def _plain_tags(self) -> str | None:
         """The `TAGS` value as a plain text, or None without one."""
-        raise NotImplementedError
+        if self._raw_tags is None:
+            return None
+        return PlainText('TAGS', self._raw_tags).checked
 
     @property
     def _raw_tags(self) -> str | None:
