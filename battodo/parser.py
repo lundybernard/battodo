@@ -371,6 +371,18 @@ class TaskNode:
         return self.fields.get('DUE')
 
     @property
+    def _open_subtasks(self) -> list['TaskNode']:
+        """The open tasks below this one, at any depth, in file order.
+
+        An open task below a closed one counts.
+        """
+        return [
+            ancestry[-1]
+            for ancestry in self.ancestries[1:]
+                if not ancestry[-1].done
+        ]  # fmt: skip
+
+    @property
     def added(self) -> str | None:
         """The task's entry day, rewritten on a reschedule (ADR 0026).
 
@@ -420,12 +432,7 @@ class TaskNode:
 
         In file order. A `[REPEAT:]` with nothing in it is no repeat.
         """
-        found = []
-        for child in self.children:
-            if child.repeat and not child.done:
-                found.append(child)
-            found.extend(child.repeating_subtasks)
-        return found
+        return [task for task in self._open_subtasks if task.repeat]
 
     @property
     def description(self) -> str | None:

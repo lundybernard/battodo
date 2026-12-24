@@ -148,6 +148,39 @@ class TaskNodeTests(TestCase):
 
             t.assertEqual(ret, [])
 
+    def test__open_subtasks(t) -> None:
+        below = TaskNode(
+            raw_index=4,
+            indent=4,
+            done=False,
+            title='An open step below a closed one',
+            fields={},
+        )
+        closed = TaskNode(
+            raw_index=3,
+            indent=2,
+            done=True,
+            title='A closed step',
+            fields={},
+            children=[below],
+        )
+        last = TaskNode(
+            raw_index=5,
+            indent=2,
+            done=False,
+            title='A last step',
+            fields={},
+        )
+
+        with t.subTest('a task with no subtask has none'):
+            ret = t.tk._open_subtasks
+            t.assertEqual(ret, [])
+
+        with t.subTest('each open one, at any depth, in file order'):
+            t.tk.children = [closed, last]
+            ret = t.tk._open_subtasks
+            t.assertEqual(ret, [below, last])
+
     def test_block(t) -> None:
         with t.subTest('a task alone owns its own line'):
             ret = t.tk.block
