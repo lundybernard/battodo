@@ -5,38 +5,11 @@ directories that hold real todo lists. This layer asserts return
 values; interaction checks stay in the isolation tests beside the code.
 """
 
-from datetime import datetime
 from json import loads
-from pathlib import Path
 from unittest import TestCase
 
-from battodo.item import Item
-from battodo.lists import TodoSource
 from battodo.present import ItemJsonView, ItemView
-from battodo.task import Task
-from tests.environment import TZ
-from tests.sources import source_dir
-
-# Chosen so the rank comes out whole: the task is one month old and one
-# week from due, so the rank is 4 x 1.0 for the due date x 2.0 for age.
-NOW = datetime(2026, 8, 5, 10, 30, tzinfo=TZ)
-
-WORK = """# Work
-
-## Open
-
-- [ ] Deck rebuild [P:4] [LOE:8] [DUE:2026-08-12] [TAGS:yard,summer] \
-[ADDED:2026-07-06] [ID:9o71lx]
-      A description of the deck.
-      Its second line.
-  - [ ] Chip the brush [LOE:2]
-  - [ ] Sweep
-  - [x] Buy the lumber [LOE:1]
-- [ ] Undated task [P:2]
-- [ ] Soon task [P:1] [DUE:2026-08-09] [ADDED:2026-07-25]
-
-## Done
-"""
+from tests.items import a_source, read
 
 # A list whose one subtask repeats.
 REPEATING_CHORES = (
@@ -219,21 +192,3 @@ class ItemViewTests(TestCase):
             ret = ItemView(read(t.source, 'ch01ab')).text
 
             t.assertEqual(ret, CHORE_TEXT)
-
-
-def a_source(t: TestCase) -> Path:
-    """A source directory holding the list, removed when the test ends."""
-    source = source_dir(t)
-    (source / 'work.md').write_text(WORK, encoding='utf-8')
-    return source
-
-
-def read(source: Path, selector: str) -> Item:
-    """The item `selector` names in `source`, ranked on the day of NOW."""
-    task = Task(
-        TodoSource(source),
-        selector,
-        NOW.date(),
-        NOW.tzinfo,
-    )
-    return Item(task)
