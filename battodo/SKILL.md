@@ -269,8 +269,10 @@ reopens it under the same id.
   repairs the line, also of a task that the line does not concern. An
   `update` of an open task still works.
 - Ask the user to repair the unreadable line: to split a joined line
-  into its two records, or to restore a cut line from another copy of
-  the journal. Ask for a repair, not for a removal: a removal ends the
+  into its two records, to restore a cut line from another copy of
+  the journal, or, in a whole record whose `occurred_at` is missing,
+  is not a time, or has no UTC offset, to write a time with an offset.
+  Ask for a repair, not for a removal: a removal ends the
   refusal and the warning, but the event stays lost. A reopen can then
   write a second copy of an open task, restore an older state, or open
   another task with the same title. After a removal, name the task by

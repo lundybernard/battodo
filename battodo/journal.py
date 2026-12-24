@@ -216,12 +216,17 @@ class Journal:
 
 
 def _event(line: str) -> dict[str, Any] | None:
-    """The event that a line of the journal holds, or None without one."""
+    """The event that a line of the journal holds, or None without one.
+
+    An event is an object with a stream and a time that has an offset.
+    """
     try:
         # The strict encoding refuses a byte that is not UTF-8.
         event = loads(line.encode())
-    except ValueError:
+        # Only an object gives a value by its name.
+        occurred_at = datetime.fromisoformat(event['occurred_at'])
+    except (KeyError, TypeError, ValueError):
         return None
-    if isinstance(event, dict) and 'stream_id' in event:
+    if occurred_at.tzinfo and 'stream_id' in event:
         return event
     return None
