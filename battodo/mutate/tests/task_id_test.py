@@ -1,6 +1,6 @@
 from typing import Any
 from unittest import TestCase
-from unittest.mock import MagicMock, call, patch, sentinel
+from unittest.mock import MagicMock, Mock, PropertyMock, call, patch, sentinel
 
 from ...tests.samples import bare_node
 from ..task_id import TaskId
@@ -70,6 +70,30 @@ class TaskIdTests(TestCase):
             ret = t.ti.new
 
             t.assertIs(ret, True)
+
+    @patch.object(TaskId, 'new', new_callable=PropertyMock)
+    def test_stamp(t, new: PropertyMock) -> None:
+        t.ti.value = 'nw01ab'
+        t.node.raw_index, t.node.indent = 7, 2
+        doc = Mock(spec=['set_field'])
+
+        with t.subTest('a new id goes on the line of the task'):
+            new.return_value = True
+
+            t.ti.stamp(doc)
+
+            t.assertEqual(
+                doc.method_calls, [call.set_field(7, 'ID', 'nw01ab')]
+            )
+
+        with t.subTest('an id that the line carries is not written'):
+            doc.reset_mock()
+            new.reset_mock()
+            new.return_value = False
+
+            t.ti.stamp(doc)
+
+            t.assertEqual(doc.method_calls, [])
 
     @patch(f'{SRC}.TaskEvent', autospec=True)
     @patch.object(TaskId, 'delta', sentinel.delta)

@@ -35,7 +35,7 @@ from .mutate import (
     SubtaskAddition,
     Update,
 )
-from .supplied import SuppliedAttributes
+from .supplied import SuppliedAttributes, SuppliedEdit
 from .task import Task
 from .view import Selection, SelectionJsonView, View
 
@@ -398,26 +398,21 @@ def update_item(
     fields = _supplied(
         {'P': priority, 'DUE': due, 'REPEAT': repeat, 'TAGS': tags}
     )
+    edit = SuppliedEdit(fields, title, description, now.date(), list_name)
     update: Update | Reopen
     if task.selection.records:
         update = Update(
             task,
-            fields,
-            title=title,
-            description=description,
+            edit,
             attrs=checked,
-            list_name=list_name,
             with_subtasks=with_subtasks,
         )
     else:
         update = Reopen(
             task,
             now.tzinfo,
-            fields,
-            title=title,
-            description=description,
+            edit,
             attrs=checked,
-            list_name=list_name,
             with_subtasks=with_subtasks,
         )
     update.write()

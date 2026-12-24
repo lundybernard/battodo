@@ -2,11 +2,9 @@ from unittest import TestCase
 from unittest.mock import MagicMock, Mock, PropertyMock, call, patch, sentinel
 
 from ...tests.samples import (
-    ANOTHER_PATH,
     LIST_PATH,
     OPEN_HEADING,
     SOURCE,
-    TODAY,
     a_source,
     ancestry_of,
     done_child_node,
@@ -26,9 +24,9 @@ class ReopenTests(TestCase):
     def setUp(t) -> None:
         # The task has no attribute yet, so a read in the constructor raises.
         t.task = Mock(spec=[])
-        t.ro = Reopen(t.task, sentinel.zone, {'P': '5'}, title='A new title')
+        t.supplied = Mock(spec=['list_name', 'refuse_nested'], list_name=None)
+        t.ro = Reopen(t.task, sentinel.zone, t.supplied)
         t.task.source = a_source()
-        t.task.today = TODAY
 
     @patch(f'{SRC}.Changeset', autospec=True)
     def test_write(t, changeset: MagicMock) -> None:
@@ -67,15 +65,14 @@ class ReopenTests(TestCase):
 
     @patch(f'{SRC}.Restoration', autospec=True)
     def test__restoration(t, restoration: MagicMock) -> None:
-        t.ro._list_name = 'a-named-list'
+        # An empty list name goes on as given.
+        t.supplied.list_name = ''
 
         # Two reads: a second restoration would search the journal again.
         ret = t.ro._restoration
         again = t.ro._restoration
 
-        restoration.assert_called_once_with(
-            t.task, sentinel.zone, 'a-named-list'
-        )
+        restoration.assert_called_once_with(t.task, sentinel.zone, '')
         t.assertIs(ret, restoration.return_value)
         t.assertIs(again, ret)
 
@@ -99,16 +96,16 @@ class ReopenTests(TestCase):
         edit.return_value = Mock(
             spec=['fields', 'apply'], fields=sentinel.fields
         )
-        t.ro._task_ids = {
-            1: Mock(spec=['new'], new=False),
-            3: Mock(spec=['new', 'value'], new=True, value='zz01ab'),
-        }
+        parent_id, child_id = Mock(spec=['stamp']), Mock(spec=['stamp'])
+        t.ro._task_ids = {1: parent_id, 3: child_id}
         restoration.return_value = Mock(spec=['text'])
         text = PropertyMock(return_value='the restored list')
         type(restoration.return_value).text = text
         doc = todo_document.return_value
-        steps = Mock(spec=['doc', 'edit'])
+        steps = Mock(spec=['doc', 'parent_id', 'child_id', 'edit'])
         steps.attach_mock(doc, 'doc')
+        steps.attach_mock(parent_id, 'parent_id')
+        steps.attach_mock(child_id, 'child_id')
         steps.attach_mock(edit.return_value, 'edit')
 
         with t.subTest('each closed task opens, then the named one changes'):
@@ -120,8 +117,9 @@ class ReopenTests(TestCase):
                 steps.mock_calls,
                 [
                     call.doc.mark_open(1),
+                    call.parent_id.stamp(doc),
                     call.doc.mark_open(3),
-                    call.doc.set_field(3, 'ID', 'zz01ab'),
+                    call.child_id.stamp(doc),
                     call.edit.apply(doc, sentinel.fields),
                 ],
             )
@@ -148,40 +146,18 @@ class ReopenTests(TestCase):
 
     @patch(f'{SRC}.TaskEdit', autospec=True)
     @patch.object(Reopen, '_restoration', sentinel.restoration)
-    @patch.object(Reopen, '_supplied', sentinel.supplied)
     def test__edit(t, task_edit: MagicMock) -> None:
         ret = t.ro._edit
 
         # The edit looks the task up when it reads a value, not before.
-        task_edit.assert_called_once_with(
-            sentinel.supplied, sentinel.restoration
-        )
+        task_edit.assert_called_once_with(t.supplied, sentinel.restoration)
         t.assertIs(ret, task_edit.return_value)
 
-    @patch(f'{SRC}.SuppliedEdit', autospec=True)
-    def test__supplied(t, supplied_edit: MagicMock) -> None:
-        t.ro._list_name = ''
-
-        ret = t.ro._supplied
-
-        # The named values, read against the day of the task. An empty list
-        # name is a name too.
-        supplied_edit.assert_called_once_with(
-            {'P': '5'}, 'A new title', None, TODAY, ''
-        )
-        t.assertIs(ret, supplied_edit.return_value)
-
-    @patch.object(Reopen, '_supplied', new_callable=PropertyMock)
     @patch.object(Reopen, '_restoration', new_callable=PropertyMock)
-    def test__refuse_nested_changes(
-        t,
-        restoration: PropertyMock,
-        supplied: PropertyMock,
-    ) -> None:
+    def test__refuse_nested_changes(t, restoration: PropertyMock) -> None:
         stream = Mock(spec=['nested', 'title'], title='A subtask')
         restoration.return_value = Mock(spec=['stream'], stream=stream)
-        supplied.return_value = MagicMock(spec=['refuse_nested'])
-        refuse_nested = supplied.return_value.refuse_nested
+        refuse_nested = t.supplied.refuse_nested
 
         with t.subTest('a top-level task takes any change'):
             stream.nested = False
@@ -360,45 +336,52 @@ class ReopenTests(TestCase):
                 ret = t.ro._is_named(ancestry)
                 t.assertIs(ret, expected)
 
-    @patch.object(Reopen, '_list_delta', new_callable=PropertyMock)
+    @patch.object(Reopen, '_list_change', sentinel.list_change)
     @patch.object(Reopen, '_edit', new_callable=PropertyMock)
-    def test__delta(t, edit: PropertyMock, list_delta: PropertyMock) -> None:
+    def test__delta(t, edit: PropertyMock) -> None:
         edit.return_value = Mock(
             spec=['fields', 'delta'], fields=sentinel.fields
         )
-        edit.return_value.delta.return_value = {'P': ['4', '5']}
-        list_delta.return_value = {'list': ['a-list', 'another-list']}
 
         ret = t.ro._delta
 
-        edit.return_value.delta.assert_called_once_with(sentinel.fields)
-        # The journal line keeps this order.
-        in_order = [
-            ('P', ['4', '5']),
-            ('list', ['a-list', 'another-list']),
-        ]
-        t.assertEqual([*ret.items()], in_order)
+        edit.return_value.delta.assert_called_once_with(
+            sentinel.fields, sentinel.list_change
+        )
+        t.assertIs(ret, edit.return_value.delta.return_value)
 
     @patch.object(Reopen, 'path', new_callable=PropertyMock)
     @patch.object(Reopen, '_restoration', new_callable=PropertyMock)
-    def test__list_delta(
+    def test__list_change(
         t, restoration: PropertyMock, path: PropertyMock
     ) -> None:
         restoration.return_value = Mock(spec=['list_left'], list_left='a-list')
 
-        with t.subTest('the list it left: no change'):
+        with t.subTest('the list it left: None'):
             path.return_value = LIST_PATH
-            ret = t.ro._list_delta
-            t.assertEqual(ret, {})
+            ret = t.ro._list_change
+            t.assertIsNone(ret)
 
-        with t.subTest('another list, against the list it left'):
+        for joined in ('another-list', 'A-list'):
+            with t.subTest('the list it left, the one joined', to=joined):
+                path.reset_mock()
+                restoration.reset_mock()
+                path.return_value = LIST_PATH.with_name(f'{joined}.md')
+
+                ret = t.ro._list_change
+
+                t.assertEqual(ret, ('a-list', joined))
+
+        with t.subTest('another file of the name it left: None'):
             path.reset_mock()
             restoration.reset_mock()
-            path.return_value = ANOTHER_PATH
+            # The file of the list it left is `.md.md`.
+            restoration.return_value.list_left = '.md'
+            path.return_value = LIST_PATH.with_name('.md')
 
-            ret = t.ro._list_delta
+            ret = t.ro._list_change
 
-            t.assertEqual(ret, {'list': ['a-list', 'another-list']})
+            t.assertIsNone(ret)
 
 
 class OpenedTaskTests(TestCase):

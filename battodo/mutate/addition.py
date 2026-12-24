@@ -240,12 +240,7 @@ class SubtaskAddition:
                 f'{self._parent.path.name}, not {path.name}'
             )
         doc = TodoDocument(self._parent.doc.text)
-        if self._parent_id.new:
-            doc.set_field(
-                self._parent_node.raw_index,
-                'ID',
-                self._parent_id.value,
-            )
+        self._parent_id.stamp(doc)
         for index, line in enumerate(block.lines, start=self._index):
             doc.insert(index, line)
         return doc

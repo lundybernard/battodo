@@ -1,5 +1,5 @@
 from unittest import TestCase
-from unittest.mock import MagicMock, Mock, PropertyMock, call, patch, sentinel
+from unittest.mock import MagicMock, Mock, PropertyMock, patch, sentinel
 
 from ...tests.samples import (
     LIST_PATH,
@@ -69,30 +69,16 @@ class AnnotationTests(TestCase):
         task_id: PropertyMock,
         todo_document: MagicMock,
     ) -> None:
-        task_id.return_value = Mock(spec=['new'], new=False)
+        task_id.return_value = Mock(spec=['stamp'])
         doc = todo_document.return_value
 
-        with t.subTest('a task with an id: the list as read'):
+        with t.subTest('the list as read, stamped with the id of the task'):
             ret = t.an._document
 
             refuse_empty.assert_called_once_with(t.an)
             todo_document.assert_called_once_with(t.task.doc.text)
-            t.assertEqual(doc.method_calls, [])
+            task_id.return_value.stamp.assert_called_once_with(doc)
             t.assertIs(ret, doc)
-
-        with t.subTest('a task with no id is stamped'):
-            doc.reset_mock()
-            task_id.return_value = Mock(
-                spec=['new', 'value'],
-                new=True,
-                value='pp02cd',
-            )
-
-            _ = t.an._document
-
-            t.assertEqual(
-                doc.method_calls, [call.set_field(1, 'ID', 'pp02cd')]
-            )
 
         with t.subTest('an empty note is refused before the task is read'):
             todo_document.reset_mock()

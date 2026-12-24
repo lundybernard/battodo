@@ -66,8 +66,7 @@ class Annotation:
         """
         self._refuse_empty()
         doc = TodoDocument(self._task.doc.text)
-        if self._task_id.new:
-            doc.set_field(self._node.raw_index, 'ID', self._task_id.value)
+        self._task_id.stamp(doc)
         return doc
 
     def _refuse_empty(self) -> None:

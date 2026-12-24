@@ -383,7 +383,13 @@ class UpdateItemTests(TestCase):
     """Unit tests for battodo.lib.update_item."""
 
     def setUp(t):
-        patches = ['Update', 'Task', 'TodoSource', 'SuppliedAttributes']
+        patches = [
+            'Update',
+            'Task',
+            'TodoSource',
+            'SuppliedAttributes',
+            'SuppliedEdit',
+        ]
         for target in patches:
             patcher = patch(f'{SRC}.{target}', autospec=True)
             setattr(t, target, patcher.start())
@@ -416,13 +422,17 @@ class UpdateItemTests(TestCase):
 
         t.TodoSource.from_config.assert_called_once_with(t.conf)
         t.Task.assert_called_once_with(t.source, 'a selector', t.today)
+        t.SuppliedEdit.assert_called_once_with(
+            {'P': '4', 'DUE': '2026-09-01', 'REPEAT': '14d'},
+            'A task title',
+            'A description',
+            t.today,
+            'another-list',
+        )
         t.Update.assert_called_once_with(
             t.Task.return_value,
-            {'P': '4', 'DUE': '2026-09-01', 'REPEAT': '14d'},
-            title='A task title',
-            description='A description',
+            t.SuppliedEdit.return_value,
             attrs=t.SuppliedAttributes.return_value.checked,
-            list_name='another-list',
             with_subtasks=True,
         )
 
@@ -474,14 +484,18 @@ class UpdateItemTests(TestCase):
         # No open task answers: the reopen of a closed one, in the zone
         # of the clock.
         t.Update.assert_not_called()
+        t.SuppliedEdit.assert_called_once_with(
+            {'P': '4', 'DUE': '2026-09-01', 'REPEAT': '14d'},
+            'A task title',
+            'A description',
+            t.today,
+            'another-list',
+        )
         reopen.assert_called_once_with(
             t.Task.return_value,
             t.now.tzinfo,
-            {'P': '4', 'DUE': '2026-09-01', 'REPEAT': '14d'},
-            title='A task title',
-            description='A description',
+            t.SuppliedEdit.return_value,
             attrs=t.SuppliedAttributes.return_value.checked,
-            list_name='another-list',
             with_subtasks=True,
         )
         reopen.return_value.write.assert_called_once_with()
@@ -499,12 +513,10 @@ class UpdateItemTests(TestCase):
         )
 
         # An option left off names no change to that field.
-        args, kwargs = t.Update.call_args
-        t.assertEqual(args[1], {'TAGS': 'a-tag,another-tag'})
-        t.assertIsNone(kwargs['title'])
-        t.assertIsNone(kwargs['description'])
-        t.assertIsNone(kwargs['list_name'])
-        t.assertFalse(kwargs['with_subtasks'])
+        t.SuppliedEdit.assert_called_once_with(
+            {'TAGS': 'a-tag,another-tag'}, None, None, t.today, None
+        )
+        t.assertIs(t.Update.call_args.kwargs['with_subtasks'], False)
 
 
 class CompleteItemTests(TestCase):
