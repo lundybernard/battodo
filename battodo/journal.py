@@ -14,10 +14,12 @@ having observed each change.
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
+from errno import ESTALE
 from functools import cached_property
 from io import FileIO
 from json import dumps, loads
-from os import fsync
+from os import fstat, fsync, strerror
+from os.path import samestat
 from pathlib import Path
 from secrets import choice
 from typing import Any, NamedTuple
@@ -302,10 +304,17 @@ class Journal:
     def _write_records(
         self, handle: FileIO, records: list[dict[str, Any]]
     ) -> None:
-        """Write each record as one JSON line, and sync them to the disk."""
+        """Write each record as one JSON line, and sync them to the disk.
+
+        Another program can rename a new file over the journal after the
+        open. The records are then in a file that has no name, so the write
+        is an error that names the path.
+        """
         lines = ''.join(f'{dumps(record)}\n' for record in records)
         write_all(handle, self._lead + lines)
         fsync(handle.fileno())
+        if not samestat(fstat(handle.fileno()), self.path.stat()):
+            raise OSError(ESTALE, strerror(ESTALE), str(self.path))
 
     @property
     def _lead(self) -> str:
