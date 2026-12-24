@@ -170,7 +170,11 @@ class TodoDocument:
     @property
     def task_ids(self) -> set[str]:
         """The id of each open task and of each subtask at any depth."""
-        raise NotImplementedError
+        return {
+            task.task_id
+            for *_, task in self.ancestries
+                if task.task_id
+        }  # fmt: skip
 
     @property
     def text(self) -> str:

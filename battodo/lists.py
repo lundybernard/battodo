@@ -115,13 +115,20 @@ class TodoSource:
         return ', '.join(todo.name for todo in self.lists)
 
     def draw_task_id(self) -> str:
-        """Draw a new id for a task of the source."""
-        return new_task_id()
+        """Draw a new id for a task of the source. No task there holds it."""
+        task_id = new_task_id()
+        while task_id in self._taken_ids:
+            task_id = new_task_id()
+        self._drawn_ids.add(task_id)
+        return task_id
 
     @property
     def _taken_ids(self) -> set[str]:
         """Each id that the lists or the journal hold, or this source drew."""
-        raise NotImplementedError
+        return self.journal.task_ids.union(
+            self._drawn_ids,
+            *(todo.document.task_ids for todo in self.lists),
+        )
 
 
 class TodoList:

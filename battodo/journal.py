@@ -88,7 +88,7 @@ class Journal:
     @property
     def task_ids(self) -> set[str]:
         """The id of each task that has a stream, a closed one included."""
-        raise NotImplementedError
+        return {stream_id.removeprefix('task/') for stream_id in self.streams}
 
     def append(
         self,
