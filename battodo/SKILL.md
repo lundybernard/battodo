@@ -54,6 +54,10 @@ description: Operate the btodo todo-list CLI — read ranked views, add, update,
   - `warning: <list>.md is not in the journal; btodo does not read it`. No
     view shows the tasks of that file, and a command that names it as
     `<list>` exits 1 with `no list named`. Tell the user.
+  - `warning: the journal holds a list named '<name>', and no list file
+    can have that name; btodo skips the list`. The name is blank, starts
+    with a dot, or holds a `/`. No command shows the tasks of that list or
+    writes a file for it. Tell the user.
 - A command on one task or one list names it first: `btodo task
   <selector> <command>`, `btodo list <list> add`. Keep that order. `btodo
   task done permit` exits 2 and writes nothing, but `btodo task update

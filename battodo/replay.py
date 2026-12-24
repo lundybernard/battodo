@@ -4,7 +4,6 @@ from functools import cached_property
 from itertools import zip_longest
 from pathlib import Path
 
-from .completed_log import COMPLETED_LOG
 from .list_text import ListText
 from .lists import TodoList, TodoSource
 from .projection import ListState
@@ -18,13 +17,22 @@ class SourceReplay:
 
     @property
     def warnings(self) -> list[str]:
-        """One line for each list file that btodo does not read.
+        """One line for each list or list file that btodo does not read.
 
-        Empty where the journal holds no import: then btodo reads the files.
+        Where the journal holds no import, btodo reads the files.
         """
         if not self._source.states:
-            return []
-        return [*self._differences, *self._unknown]
+            return self._skipped
+        return [*self._skipped, *self._differences, *self._unknown]
+
+    @property
+    def _skipped(self) -> list[str]:
+        """The warning on each list whose name no list file can have."""
+        return [
+            f'warning: the journal holds a list named {name!r}, and no list '
+            'file can have that name; btodo skips the list'
+            for name in self._source.skipped_names
+        ]
 
     @property
     def _differences(self) -> list[str]:
@@ -47,14 +55,12 @@ class SourceReplay:
     def _unknown(self) -> list[str]:
         """The warning on each list file that the journal does not know.
 
-        A file that btodo cannot read counts, because it can be a list. The
-        completed log does not count, because btodo reads it as the log.
+        A file that btodo cannot read counts, because it can be a list.
         """
         return [
             f'warning: {name}.md is not in the journal; btodo does not read it'
             for name, todo in self._files.items()
                 if name not in self._source.states
-                and f'{name}.md' != COMPLETED_LOG
                 and (todo is None or todo.document.open_headings)
         ]  # fmt: skip
 

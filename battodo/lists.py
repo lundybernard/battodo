@@ -2,16 +2,18 @@
 
 Once the journal holds an import, it gives the lists (ADR 0009). Before
 that, a file is a todo list if it holds an `## Open` heading (ADR 0004),
-and its name is not blank and does not start with a dot.
+and its name can name a list.
 Every reader of a source directory finds its lists here.
 """
 
 from functools import cached_property
 from operator import attrgetter
 from pathlib import Path
+from unicodedata import category
 
 from batconf import Configuration
 
+from .completed_log import COMPLETED_LOG
 from .journal import Journal, new_task_id
 from .list_text import ListText
 from .parser import TodoDocument
@@ -99,9 +101,27 @@ class TodoSource:
         """The list of `state`, at the path of its file."""
         return TodoList(self.path / f'{state.name}.md', ListText(state).text)
 
-    @cached_property
+    @property
     def states(self) -> dict[str, ListState]:
-        """The state of each imported list, by its name.
+        """The state of each imported list that a file can hold, by name."""
+        return {
+            name: state
+            for name, state in self._replayed.items()
+                if _names_a_list(name)
+        }  # fmt: skip
+
+    @property
+    def skipped_names(self) -> list[str]:
+        """Each name in the journal that cannot name a list file, sorted."""
+        return sorted(
+            name
+            for name in self._replayed
+                if not _names_a_list(name)
+        )  # fmt: skip
+
+    @cached_property
+    def _replayed(self) -> dict[str, ListState]:
+        """The state of each list that the journal holds, by its name.
 
         Empty without an import. Then no event is replayed, so an odd
         record cannot stop a command that reads the files.
@@ -109,16 +129,6 @@ class TodoSource:
         if not self._imported:
             return {}
         return Projection(self.journal.events).lists
-
-    @property
-    def skipped_names(self) -> list[str]:
-        """Each name in the journal that cannot name a list file, sorted."""
-        raise NotImplementedError
-
-    @cached_property
-    def _replayed(self) -> dict[str, ListState]:
-        """The state of each list that the journal holds, by its name."""
-        raise NotImplementedError
 
     @property
     def _imported(self) -> bool:
@@ -150,16 +160,14 @@ class TodoSource:
     def paths(self) -> list[Path]:
         """Every markdown file that can be a list by its name.
 
-        A name that starts with a dot, or is blank before `.md`, is
-        skipped. The result is empty where the source is missing.
+        The result is empty where the source is missing.
         """
         if not self.path.is_dir():
             return []
         return sorted(
             path
             for path in self.path.glob('*.md')
-                if path.stem.strip()
-                and not path.stem.startswith('.')
+                if _names_a_list(path.stem)
         )  # fmt: skip
 
     @cached_property
@@ -208,6 +216,31 @@ class TodoSource:
             self._drawn_ids,
             *(todo.document.task_ids for todo in self.lists),
         )
+
+
+def _names_a_list(name: str) -> bool:
+    """Whether a list file of a source can have the name.
+
+    A name from the journal can hold a separator, and its path then leaves
+    the source. A control character can break the line of a message.
+    """
+    return (
+        bool(name.strip())
+        and name[0] != '.'
+        and '/' not in name
+        # Some file systems ignore the case of a name.
+        and f'{name.casefold()}.md' != COMPLETED_LOG
+        and 'Cc' not in map(category, name)
+        and _fits_a_file(name)
+    )
+
+
+def _fits_a_file(name: str) -> bool:
+    """Whether its file name is UTF-8, and is no longer than 255 bytes."""
+    try:
+        return len(f'{name}.md'.encode()) <= 255
+    except UnicodeEncodeError:
+        return False
 
 
 class UninitializedError(Exception):

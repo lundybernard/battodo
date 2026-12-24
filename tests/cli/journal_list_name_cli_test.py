@@ -62,6 +62,24 @@ class JournalListNameTests(TestCase):
                     t.assertEqual(ret, ('', warning + refusal, 1))
                     t.assertEqual(held(root), before)
 
+    def test_file_outside(t) -> None:
+        """A file outside the source stays, also with the text of the list."""
+        root = empty_dir(t)
+        outside = root / 'outside.md'
+        source = a_source_with(root, str(outside.with_suffix('')))
+        outside.write_text(
+            '# A bad list\n\n## Open\n\n'
+            '- [ ] A task of the bad list [ID:tb01ab]\n',
+            encoding='utf-8',
+        )
+        before = held(root)
+
+        args = ['task', 'tb01ab', 'update', '-p', '4']
+        out, _, code = run_cli(args, {SOURCE_VAR: str(source)})
+
+        t.assertEqual((out, code), ('', 1))
+        t.assertEqual(held(root), before)
+
 
 def a_source_with(root: Path, name: str) -> Path:
     """A source below `root` that imports `a-list`, and a list `name`."""

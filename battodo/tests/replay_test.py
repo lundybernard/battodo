@@ -83,7 +83,6 @@ class SourceReplayTests(TestCase):
         t.sr._files = {
             'a-list': listed,
             'by-hand': listed,
-            'completed': None,
             'no-heading': prose,
             'no-text': None,
         }

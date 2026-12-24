@@ -336,6 +336,7 @@ class TodoSourceTests(TestCase):
             'a name of ASCII white space alone': ' \t.md',
             # U+00A0, the no-break space.
             'a name of other white space alone': '\xa0.md',
+            'the completed log': 'completed.md',
         }
         for name, file in skipped.items():
             with t.subTest(f'{name}: skipped'):
