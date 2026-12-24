@@ -15,6 +15,8 @@ project template, so its design rules are stricter than its size suggests.
 - `docs/lessons/`: the informal findings log.
 - `battodo/cli/`: the argparse parsers and the `BATCLI` boundary.
 - `battodo/lib.py`: the boundary layer that every UI imports.
+- `battodo/present/`: the presenters, one text form and one JSON form per
+  domain object. A presenter imports no UI module.
 - `battodo/logconf.py`: the logging wiring that `cli/main.py` applies at
   import.
 - `battodo/conf.py`: the batconf configuration dataclasses and `get_config`.
