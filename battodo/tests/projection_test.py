@@ -103,6 +103,7 @@ class SourceStateTests(TestCase):
         methods = {
             'ListImported': '_import_list',
             'TaskAdded': '_update',
+            'TaskUpdated': '_update',
         }
         for kind, name in methods.items():
             with (
@@ -176,6 +177,15 @@ class SourceStateTests(TestCase):
                 ],
             )
 
+        with t.subTest('a task that moves goes to the list of the event'):
+            t.task.reset_mock()
+            t.ss.lists = {'a-list': t.a_list}
+            change.moves = True
+
+            t.ss._update(change)
+
+            t.task.move.assert_called_once_with(t.a_list)
+
     @patch(f'{SRC}.TaskState', autospec=True)
     @patch.object(SourceState, '_home', autospec=True)
     def test__start(t, home: MagicMock, task_state: MagicMock) -> None:
@@ -219,6 +229,20 @@ class SourceStateTests(TestCase):
 
             t.assertIs(ret, t.task)
             start.assert_not_called()
+
+    def test__list(t) -> None:
+        with t.subTest('the imported list'):
+            t.ss.lists = {'a-list': t.a_list}
+            ret = t.ss._list('a-list')
+            t.assertIs(ret, t.a_list)
+
+        with t.subTest('a list with no import stands outside the lists'):
+            ret = t.ss._list('other')
+
+            t.assertEqual(ret.name, 'other')
+            t.assertEqual(ret.header, ['## Open'])
+            t.assertEqual(ret.footer, [])
+            t.assertEqual(t.ss.lists, {'a-list': t.a_list})
 
     def test__home(t) -> None:
         change = a_change()
@@ -270,6 +294,8 @@ class TaskChangeTests(TestCase):
         t.assertEqual(ret, 'ab12cd')
 
     def test_list_name(t) -> None:
+        t.event.raw = {'payload': {}}
+
         with t.subTest('the list that the snapshot names'):
             t.event.snapshot = {'title': 'A title', 'list': 'a-list'}
             ret = t.tc.list_name
@@ -279,6 +305,25 @@ class TaskChangeTests(TestCase):
             t.event.snapshot = {'title': 'A title'}
             ret = t.tc.list_name
             t.assertEqual(ret, '')
+
+        with t.subTest('the list that a move names'):
+            t.event.snapshot = {'title': 'A title', 'list': 'a-list'}
+            t.event.raw = {'payload': {'delta': {'list': ['a-list', 'other']}}}
+
+            ret = t.tc.list_name
+
+            t.assertEqual(ret, 'other')
+
+    def test_moves(t) -> None:
+        with t.subTest('an event that names a new list'):
+            t.event.raw = {'payload': {'delta': {'list': ['a-list', 'other']}}}
+            ret = t.tc.moves
+            t.assertIs(ret, True)
+
+        with t.subTest('an event that names none'):
+            t.event.raw = {'payload': {'delta': {'P': ['3', '1']}}}
+            ret = t.tc.moves
+            t.assertIs(ret, False)
 
     def test_delta(t) -> None:
         with t.subTest('the changes that the record holds'):
@@ -297,6 +342,50 @@ class ListStateTests(TestCase):
 
     def setUp(t) -> None:
         t.a_list = ListState('a-list', ['# A list', '## Open'], [''])
+
+    def test_drop(t) -> None:
+        t.a_list.header = ['## Open', '']
+        t.a_list.children = [sentinel.first, sentinel.last]
+
+        with t.subTest('no blank line goes while a task stays'):
+            t.a_list.footer = ['', '## Done']
+
+            t.a_list.drop(sentinel.first)
+
+            t.assertEqual(t.a_list.children, [sentinel.last])
+            t.assertEqual(t.a_list.footer, ['', '## Done'])
+
+        with t.subTest('one of the two blank lines goes with the last task'):
+            t.a_list.drop(sentinel.last)
+
+            t.assertEqual(t.a_list.children, [])
+            t.assertEqual(t.a_list.header, ['## Open', ''])
+            t.assertEqual(t.a_list.footer, ['## Done'])
+
+        with t.subTest('a line of spaces counts as a blank line'):
+            t.a_list.children = [sentinel.last]
+            t.a_list.header = ['## Open', ' ']
+            t.a_list.footer = ['  ', '## Done']
+
+            t.a_list.drop(sentinel.last)
+
+            t.assertEqual(t.a_list.header, ['## Open', ' '])
+            t.assertEqual(t.a_list.footer, ['## Done'])
+
+        single = {
+            'text above the task': (['## Open'], ['', '## Done']),
+            'text below the task': (['## Open', ''], ['## Done']),
+            'the end of the file below the task': (['## Open', ''], []),
+        }
+        for name, (header, footer) in single.items():
+            with t.subTest(f'no blank line goes with {name}'):
+                t.a_list.children = [sentinel.last]
+                t.a_list.header, t.a_list.footer = [*header], [*footer]
+
+                t.a_list.drop(sentinel.last)
+
+                t.assertEqual(t.a_list.header, header)
+                t.assertEqual(t.a_list.footer, footer)
 
     @patch(f'{SRC}.TaskState', autospec=True)
     def test_from_snapshot(t, task_state: MagicMock) -> None:
@@ -358,6 +447,7 @@ class TaskStateTests(TestCase):
             home=t.home,
             # Default: children=[],
         )
+        t.home.children = [t.task]
 
     def test_from_snapshot(t) -> None:
         with t.subTest('an old snapshot, without description or children'):
@@ -420,6 +510,11 @@ class TaskStateTests(TestCase):
         t.task.take(sentinel.last)
         t.assertEqual(t.task.children, [sentinel.first, sentinel.last])
 
+    def test_drop(t) -> None:
+        t.task.children = [sentinel.first, sentinel.last]
+        t.task.drop(sentinel.first)
+        t.assertEqual(t.task.children, [sentinel.last])
+
     def test_edit(t) -> None:
         with t.subTest('the title, without its outer spaces'):
             t.task.edit({'title': ['A title', ' A new title ']})
@@ -462,3 +557,39 @@ class TaskStateTests(TestCase):
 
             t.assertIs(t.task.done, False)
             t.assertEqual([*t.task.fields], ['ID', 'DUE', 'P'])
+
+    def test_move(t) -> None:
+        other = Mock(spec=ListState)
+
+        with t.subTest('a move to its own home changes nothing'):
+            t.task.move(t.home)
+            t.assertEqual(t.home.mock_calls, [])
+
+        with t.subTest('a task leaves its home and goes last in the other'):
+            t.task.move(other)
+
+            t.home.drop.assert_called_once_with(t.task)
+            other.take.assert_called_once_with(t.task)
+            t.assertIs(t.task.home, other)
+
+        with t.subTest('a task that left its home only changes the home'):
+            t.home.reset_mock()
+            other.children = []
+
+            t.task.move(t.home)
+
+            t.assertEqual(t.home.mock_calls, [])
+            other.drop.assert_not_called()
+            t.assertIs(t.task.home, t.home)
+
+    def test__held(t) -> None:
+        with t.subTest('the home holds the task'):
+            ret = t.task._held
+            t.assertIs(ret, True)
+
+        with t.subTest('the home holds only an equal task'):
+            t.home.children = [
+                TaskState('A title', t.task.fields, 'a line', False, t.home)
+            ]
+            ret = t.task._held
+            t.assertIs(ret, False)

@@ -13,8 +13,9 @@ from typing import Any
 from .history import JournalEvent
 from .journal import (
     ADDED_EVENT,
+    UPDATED_EVENT,
 )
-from .parser import FIELD_NAMES
+from .parser import FIELD_NAMES, OPEN_HEADING
 
 # The type of the event that records the full state of one list.
 IMPORTED_EVENT = 'ListImported'
@@ -86,6 +87,7 @@ class SourceState:
         return {
             IMPORTED_EVENT: self._import_list,
             ADDED_EVENT: self._update,
+            UPDATED_EVENT: self._update,
         }
 
     def _import_list(self, change: 'TaskChange') -> None:
@@ -110,6 +112,8 @@ class SourceState:
         if task is None:
             return
         task.edit(change.delta)
+        if change.moves:
+            task.move(self._list(change.list_name))
 
     def _task(self, change: 'TaskChange') -> 'TaskState | None':
         """The task of the event. None in a list with no import.
@@ -143,6 +147,13 @@ class SourceState:
             return self._tasks[change.event.parent_id]
         return self.lists.get(change.list_name)
 
+    def _list(self, name: str) -> 'ListState':
+        """The imported list of that name, or a new one outside `lists`.
+
+        A task that moves to a list with no import leaves the lists.
+        """
+        return self.lists.get(name) or ListState(name, [OPEN_HEADING], [])
+
 
 class TaskChange:
     """One event, as the change that it makes to a source."""
@@ -166,7 +177,14 @@ class TaskChange:
 
         Empty for an old snapshot that names no list.
         """
+        if self.moves:
+            return self.delta['list'][1]
         return self.event.snapshot.get('list', '')
+
+    @property
+    def moves(self) -> bool:
+        """Whether the event names a new list for the task."""
+        return 'list' in self.delta
 
     @property
     def delta(self) -> dict[str, Any]:
@@ -210,6 +228,26 @@ class ListState:
         while not self.children and not self.header[-1].strip():
             self.footer.insert(0, self.header.pop())
         self.children.append(task)
+
+    def drop(self, task: 'TaskState') -> None:
+        """Take `task` out of the list.
+
+        An emptied list keeps one of the two blank lines that then meet,
+        as it does when btodo removes the lines of a task.
+        """
+        self.children.remove(task)
+        if not self.children and self._blank_pair:
+            del self.footer[0]
+
+    @property
+    def _blank_pair(self) -> bool:
+        """Whether a blank line ends the header and one starts the footer."""
+        return [line.strip() for line in self._edge_lines] == ['', '']
+
+    @property
+    def _edge_lines(self) -> list[str]:
+        """The last line of the header, and the first one of the footer."""
+        return [*self.header[-1:], *self.footer[:1]]
 
 
 @dataclass(eq=False)
@@ -267,6 +305,10 @@ class TaskState:
         """Put `task` last below this task."""
         self.children.append(task)
 
+    def drop(self, task: 'TaskState') -> None:
+        """Take `task`, one of the subtasks, from below this task."""
+        self.children.remove(task)
+
     def edit(self, delta: dict[str, Any]) -> None:
         """Write each title, description and field that `delta` changes.
 
@@ -286,3 +328,22 @@ class TaskState:
             self.fields.pop(name, None)
         else:
             self.fields[name] = value
+
+    def move(self, home: ListState) -> None:
+        """Make `home` the list of the task, and put the task last in it.
+
+        A task that left its list stays out of the new one.
+        """
+        if home is self.home:
+            return
+        held = self._held
+        if held:
+            self.home.drop(self)
+        self.home = home
+        if held:
+            home.take(self)
+
+    @property
+    def _held(self) -> bool:
+        """Whether the home holds the task: it has not left."""
+        return self in self.home.children
