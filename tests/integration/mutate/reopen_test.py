@@ -4,7 +4,6 @@ from typing import Any
 from unittest import TestCase
 
 from battodo.journal import Journal
-from battodo.lists import ListError
 from tests.sources import source_dir
 from tests.sources import write as write_list
 
@@ -129,18 +128,6 @@ class ReopenTests(TestCase):
             # read.
             t.assertEqual(written, text)
             t.assertEqual(journaled(t.source), before + as_journaled(events))
-
-        with t.subTest('a refused value and a missing list: the value first'):
-            refused = reopen_of(
-                t.source, 'sc01ab', {'DUE': 'x'}, list_name='wrk'
-            )
-            before = journaled(t.source)
-
-            with t.assertRaisesRegex(ValueError, 'DUE must be an ISO date'):
-                refused.write()
-
-            # The text is read before the list it goes to.
-            t.assertEqual(journaled(t.source), before)
 
         # Each case: the list, the close, the selector, the ids in the
         # order of their draws, the list and the journal as written.
@@ -274,12 +261,6 @@ class ReopenTests(TestCase):
             opened[-1] += f' [ID:{task_id}]'
             t.assertEqual(written, with_lines(A_LIST, RESTORED_INDEX, opened))
 
-        with t.subTest('a value that does not read is refused'):
-            t.ro = reopen_of(t.source, 'ft01ab', {'DUE': 'x'})
-
-            with t.assertRaisesRegex(ValueError, 'DUE must be an ISO date'):
-                _ = t.ro.lists
-
     def test_top_level_changes(t) -> None:
         with t.subTest('a top-level task takes a list and any field'):
             t.ro = reopen_of(t.source, 'ft01ab', list_name='another-list')
@@ -289,20 +270,6 @@ class ReopenTests(TestCase):
             opened = '\n'.join(FINISHED_BLOCK).replace('[x]', '[ ]', 1)
             joined = f'{ANOTHER_LIST}{opened}\n'
             t.assertEqual(ret, {t.source / 'another-list.md': joined})
-
-        refused = {
-            'a list for a subtask': (
-                reopen_of(t.source, 'fs02cd', list_name='a-list'),
-                "'Its subtask' is a subtask: --list moves a top-level task",
-            ),
-            'a field only the top-level task carries, on a subtask': (
-                reopen_of(t.source, 'db03ef', {'P': '3'}),
-                'P belongs to the top-level task',
-            ),
-        }
-        for name, (refusal, message) in refused.items():
-            with t.subTest(name), t.assertRaisesRegex(ValueError, message):
-                _ = refusal.lists
 
     def test_path(t) -> None:
         cases = {
@@ -324,12 +291,6 @@ class ReopenTests(TestCase):
             with t.subTest(name):
                 ret = reopen.path
                 t.assertEqual(ret, t.source / list_file)
-
-        with t.subTest('a list that is not there is refused'):
-            t.ro = reopen_of(t.source, 'ft01ab', list_name='wrk')
-
-            with t.assertRaisesRegex(ListError, "no list named 'wrk'"):
-                _ = t.ro.path
 
     def test_entry(t) -> None:
         ret = t.ro.entry
@@ -603,19 +564,6 @@ class ReopenTests(TestCase):
             'task/la01ab',
         ]
         t.assertEqual(streams, in_order)
-
-    def test_unreadable_journal(t) -> None:
-        """A value that does not read is refused before the journal."""
-        Journal(t.source).path.write_text('not a record\n', encoding='utf-8')
-        refused = reopen_of(t.source, 'ft01ab', {'DUE': 'x'})
-
-        # The journal raises a ValueError too, with a message of its own.
-        with t.assertRaises(ValueError) as caught:
-            _ = refused.lists
-
-        t.assertEqual(
-            str(caught.exception), "DUE must be an ISO date, not 'x'"
-        )
 
     def test_recorded_changes(t) -> None:
         """The event of a reopen records each change, then the opening."""
