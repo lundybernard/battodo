@@ -1,8 +1,14 @@
 """The lock that a write command holds on its source directory."""
 
+from fcntl import LOCK_EX, LOCK_NB, flock
+from os import O_RDONLY, close
+from os import open as os_open
 from pathlib import Path
+from time import monotonic, sleep
 
 from batconf import Configuration
+
+from .lists import TodoSource
 
 # How long a command waits for the lock, in seconds.
 WAIT = 5.0
@@ -25,7 +31,7 @@ class SourceLock:
     @classmethod
     def from_config(cls, conf: Configuration) -> 'SourceLock':
         """Build the lock of the source that a resolved configuration names."""
-        raise NotImplementedError
+        return cls(TodoSource.from_config(conf).path)
 
     def __enter__(self) -> None:
         """Take the lock, or wait until it is free.
@@ -37,21 +43,41 @@ class SourceLock:
         OSError
             The directory cannot be read, or its file system has no lock.
         """
-        raise NotImplementedError
+        if not self._directory.is_dir():
+            return
+        self._descriptor = os_open(self._directory, O_RDONLY)
+        try:
+            self._wait_until(monotonic() + WAIT, self._descriptor)
+        except BaseException:
+            # `__exit__` does not run after an error here.
+            self._release()
+            raise
 
     def __exit__(self, *_error: object) -> None:
         """Free the lock, also after an error in the block."""
-        raise NotImplementedError
+        self._release()
 
     def _wait_until(self, deadline: float, descriptor: int) -> None:
         """Try to take the lock until it is free, or until `deadline`."""
-        raise NotImplementedError
+        while not _take(descriptor):
+            if monotonic() >= deadline:
+                raise TimeoutError(
+                    f"'{self._directory}' is in use by another btodo: "
+                    'run the command again'
+                )
+            sleep(PAUSE)
 
     def _release(self) -> None:
         """Close the directory, which frees its lock."""
-        raise NotImplementedError
+        if self._descriptor is not None:
+            close(self._descriptor)
+            self._descriptor = None
 
 
 def _take(descriptor: int) -> bool:
     """Take the lock on an open directory, and tell whether it was free."""
-    raise NotImplementedError
+    try:
+        flock(descriptor, LOCK_EX | LOCK_NB)
+    except BlockingIOError:
+        return False
+    return True

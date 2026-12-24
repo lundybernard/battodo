@@ -9,6 +9,11 @@ Every code path a UI executes runs through this module. The names its
 own input handling needs are re-exported here: the periods, the
 formats, and the count check. Startup wiring stays out: a UI reads its
 logging configuration from `logconf`.
+
+Each function that writes holds the lock of the source from its first
+read to its last write, and raises TimeoutError where another process
+keeps the lock. A `Task` or a `Backfill` built before the lock reads no
+list until it writes.
 """
 
 from datetime import datetime
@@ -26,7 +31,7 @@ from .completed import (
 from .history import HistoryJsonView, HistoryView, TaskHistory
 from .item import Item, ItemJsonView, ItemView
 from .lists import TodoSource, item_count
-from .lock import SourceLock  # noqa: F401
+from .lock import SourceLock
 from .mutate import (
     Addition,
     Backfill,
@@ -308,6 +313,9 @@ def add_item(
         title or a description line is refused, the parent cannot hold a
         subtask, or the list changed since the read. Raised before
         anything is written.
+    TimeoutError
+        Another process keeps the lock of the source. Raised before
+        anything is written.
     """
     checked = SuppliedAttributes(attrs, note).checked
     fields = _supplied(
@@ -320,26 +328,27 @@ def add_item(
         }
     )
     addition: Addition | SubtaskAddition
-    if parent is None:
-        addition = Addition(
-            TodoSource.from_config(conf),
-            list_name,
-            title,
-            fields,
-            now.date(),
-            description=description,
-            attrs=checked,
-        )
-        addition.write()
-    else:
-        parent_task = Task.from_config(conf, now, selector=parent)
-        addition = parent_task.add_subtask(
-            list_name,
-            title,
-            fields,
-            description=description,
-            attrs=checked,
-        )
+    with SourceLock.from_config(conf):
+        if parent is None:
+            addition = Addition(
+                TodoSource.from_config(conf),
+                list_name,
+                title,
+                fields,
+                now.date(),
+                description=description,
+                attrs=checked,
+            )
+            addition.write()
+        else:
+            parent_task = Task.from_config(conf, now, selector=parent)
+            addition = parent_task.add_subtask(
+                list_name,
+                title,
+                fields,
+                description=description,
+                attrs=checked,
+            )
     return f'{addition.entry}\n{addition.path}'
 
 
@@ -415,6 +424,9 @@ def update_item(
         A reopen also refuses a journal with an unreadable line, several
         closed tasks, and a subtask line that no list and no record
         holds. Raised before anything is written.
+    TimeoutError
+        Another process keeps the lock of the source. Raised before
+        anything is written.
     """
     checked = SuppliedAttributes(attrs, note).checked
     task = Task.from_config(conf, now, selector=selector)
@@ -423,18 +435,19 @@ def update_item(
     )
     edit = SuppliedEdit(fields, title, description, now.date(), list_name)
     update: Update | Reopen
-    if task.selection.records:
-        update = task.update(
-            edit,
-            attrs=checked,
-            with_subtasks=with_subtasks,
-        )
-    else:
-        update = task.reopen(
-            edit,
-            attrs=checked,
-            with_subtasks=with_subtasks,
-        )
+    with SourceLock.from_config(conf):
+        if task.selection.records:
+            update = task.update(
+                edit,
+                attrs=checked,
+                with_subtasks=with_subtasks,
+            )
+        else:
+            update = task.reopen(
+                edit,
+                attrs=checked,
+                with_subtasks=with_subtasks,
+            )
     return f'{update.entry}\n{update.path}'
 
 
@@ -485,10 +498,14 @@ def complete_item(
         The attributes do not read, `date` is not an ISO date, an open
         subtask below the task repeats, or the list changed since the
         read. Raised before anything is written.
+    TimeoutError
+        Another process keeps the lock of the source. Raised before
+        anything is written.
     """
     checked = SuppliedAttributes(attrs, note).checked
     task = Task.from_config(conf, now, selector=selector, date=date)
-    completion = task.complete(attrs=checked, scratched=scratch)
+    with SourceLock.from_config(conf):
+        completion = task.complete(attrs=checked, scratched=scratch)
     return '\n'.join(completion.entries)
 
 
@@ -528,10 +545,14 @@ def annotate_item(
     ValueError
         The attributes do not read, the note carries nothing, or the
         list changed since the read. Raised before anything is written.
+    TimeoutError
+        Another process keeps the lock of the source. Raised before
+        anything is written.
     """
     checked = SuppliedAttributes(attrs, text).checked
     task = Task.from_config(conf, now, selector=selector)
-    annotation = task.annotate(checked)
+    with SourceLock.from_config(conf):
+        annotation = task.annotate(checked)
     return f'{annotation.entry}\n{annotation.path}'
 
 
@@ -556,9 +577,13 @@ def backfill_items(conf: Configuration, now: datetime) -> str:
     ValueError
         A list changed since the read. When it changed during the
         writes, the lists written before it keep their stamps.
+    TimeoutError
+        Another process keeps the lock of the source. Raised before
+        anything is written.
     """
     backfill = Backfill(TodoSource.from_config(conf), now.date())
-    backfill.write()
+    with SourceLock.from_config(conf):
+        backfill.write()
     stamped = backfill.lists
     if not stamped:
         return 'nothing to backfill'

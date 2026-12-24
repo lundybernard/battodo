@@ -143,6 +143,15 @@ btodo note <selector> [TEXT] [--attrs ATTRS]
 - A write replaces a list file as a whole. When the write of a list
   fails, btodo exits 1, names the list file, and leaves its old text as
   it was.
+- One write command at a time works on a source directory. Another one
+  waits up to 5 seconds for it. Then it exits 1, writes nothing, and
+  says `'<source>' is in use by another btodo: run the command again`.
+  Run the same command again. The read commands do not wait.
+- Every write command, `backfill` included, needs read permission on the
+  source directory, and a file system that can lock it. When one is
+  missing, btodo exits 1 and writes nothing: `[Errno 13] Permission
+  denied: '<source>'`, or `[Errno 95] Operation not supported`. Tell the
+  user.
 - A write refuses a list that another program changed, or removed, after
   btodo read it: `'<source>/<list>.md' changed after btodo read it: read
   the list again, then repeat the change`. It exits 1 and writes
