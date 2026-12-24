@@ -212,7 +212,8 @@ neither reason can go stale, and nothing reports it.
   - `tests/behavioral/`: the BDD suite. It covers the behaviour of the
     public API, its edge cases, its error handling, and its refusals. A
     solo class, which exposes one public property such as `.text`, gets
-    one test method per behaviour here.
+    one test method per behaviour here. The presenter tests live in
+    `tests/behavioral/present/`.
   - `tests/integration/`: the happy path where the parts meet. One test
     method per property, with a `subTest` per code path. An integration
     test may read a private attribute whose value depends on an
