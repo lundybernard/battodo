@@ -6,15 +6,6 @@ read 2026-10-19 at mutmut 3.8.0 (`HISTORY.rst`). battodo locks 3.8.0
 
 ## Open
 
-- Decorated members have no mutant. mutmut skips every decorated
-  function except one whose lone decorator is `@staticmethod` or
-  `@classmethod`, so `@property`, `@cached_property` and
-  `@contextmanager` bodies are not targets. Before you trust a
-  zero-survivor line for a module, count its decorated members. When a
-  refactor is itself the catch for a survivor, keep the caught line in a
-  plain method. Why: a property-heavy style shrinks the mutation surface
-  with no report. Home: upstream #387 (open); battodo's data point is
-  not posted.
 - The copy step fails on a destination file that another user owns.
   `shutil.copy` runs `copystat`, which raises `PermissionError` even
   with group write on the directory. battodo works around it in the
@@ -23,6 +14,28 @@ read 2026-10-19 at mutmut 3.8.0 (`HISTORY.rst`). battodo locks 3.8.0
   the copies, and a delete of `mutmut-stats.json` alone remaps only the
   new test ids. Why: a stale survivor list reads as a real result.
   Re-check on 3.8.0, which drops obsolete test ids (#564).
+
+## Worked around in battodo
+
+- mutmut 3.8.0 makes no mutant for a decorated function, except one whose
+  lone decorator is `@staticmethod` or `@classmethod`. On 2026-12-23, this
+  rule skips 465 of the 667 functions of `battodo/`, and nothing reports
+  it (#235). `scripts/mutmut_properties.py`, which the `mutate` task runs,
+  adds the bodies of `@property` and `@cached_property`. A function with
+  another decorator, such as `@contextmanager`, or with two decorators
+  still has no mutant.
+  - Upstream state, read 2026-12-23: support for `@property` merged on
+    2026-12-14 (#387, closed) and is not released. `@cached_property`
+    stays skipped. After the release, remove the `@property` part of the
+    script, keep the `@cached_property` part, and move the version check
+    and the bound in `pyproject.toml` to that release.
+  - Do not use `mutmut apply` on a property. The mutated copy has no
+    decorator, so the command writes the property back as a method.
+  - A control run checks the script. Replace
+    `file_mutation.mutation_operators` with one operator that returns an
+    equal copy of each `return` statement, and start without `mutants/`.
+    Every mutant must then survive, because none changes the code. Remove
+    `mutants/` after the run.
 
 ## Resolved upstream
 

@@ -147,6 +147,11 @@ neither reason can go stale, and nothing reports it.
   `mutants/` before the run, because it still maps the tests to the old
   name. Then read `pixi run -e mutation mutmut results`, because exit
   code 0 does not prove that no mutant survives.
+- The `mutate` task runs mutmut through `scripts/mutmut_properties.py`,
+  so the gate covers the body of a `@property` and of a
+  `@cached_property`. Start each run through the task, and remove a
+  `mutants/` that plain mutmut wrote: mutmut reuses its files, which hold
+  no mutant for a property.
 - A statement holds at most two nested calls, whether it fits one line
   or wraps. An expression holds at most three levels of brackets of any
   kind, call parentheses included. A deeper inner value becomes its own
