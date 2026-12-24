@@ -23,8 +23,9 @@ description: Operate the btodo todo-list CLI — read ranked views, add, update,
   argument, a choice outside the list) prints the usage text and the error to
   stderr and exits 2. stdout carries the command output and nothing
   else. Branch on the exit code.
-- `history` and each write command skip a line of the journal that btodo
-  cannot read, such as one that a crash cut. They first print
+- `history` and each write command, and after an import of the lists
+  `view` and `show` too, skip a line of the journal that btodo cannot
+  read, such as one that a crash cut. They first print
   `warning: <path>: skipped each unreadable line: <line numbers>` as one
   line on stderr, before the line of a refusal. The exit code stays the
   same. btodo never changes the unreadable line, so tell the user about
@@ -34,6 +35,25 @@ description: Operate the btodo todo-list CLI — read ranked views, add, update,
   the warning before you add a task that `history` did not find.
   A reopen is the exception: it refuses, and exits 1; see
   [Reopen and move](#reopen-and-move).
+- Once the journal holds an import of the lists, btodo reads the lists
+  from the journal, and an edit of a list file does not count. `view`,
+  `show` and each write command then check every list file, and print one
+  line on stderr for each file that btodo does not read as it stands. The
+  exit code and stdout stay the same.
+  - `warning: <list>.md:<line>: '<line of the file>', but the journal has
+    '<line of the journal>'; btodo reads the journal`. A missing or
+    unreadable file prints `warning: <list>.md: no file that btodo can
+    read, but the journal has the list; btodo reads the journal`. Run the
+    command again: a write of another btodo can cause the first form for a
+    moment. When the warning stays, tell the user, who undoes the edit or
+    waits for the file sync. Until then a write to that list refuses with
+    `changed after btodo read it`, and a repeat does not help. When a
+    warning about an unreadable line of the journal stands above it, the
+    file can hold the only copy of a change: the user undoes nothing, and
+    repairs the journal.
+  - `warning: <list>.md is not in the journal; btodo does not read it`. No
+    view shows the tasks of that file, and a command that names it as
+    `<list>` exits 1 with `no list named`. Tell the user.
 - A command on one task or one list names it first: `btodo task
   <selector> <command>`, `btodo list <list> add`. Keep that order. `btodo
   task done permit` exits 2 and writes nothing, but `btodo task update

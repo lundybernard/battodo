@@ -12,10 +12,24 @@ from typing import Any
 from batconf import Configuration
 
 from ..conf import current_time
-from ..lib import get_journal_warning
+from ..lib import get_journal_warning, get_list_warnings
 from ..messages import MESSAGES
 
-# The commands that read the journal: the history, and each write.
+# The commands that read the lists: the views, and each write.
+_LIST_COMMANDS = frozenset(
+    {
+        'backfill',
+        'list.add',
+        'task.add',
+        'task.done',
+        'task.note',
+        'task.show',
+        'task.update',
+        'view',
+    }
+)
+
+# The commands that print the journal warning on every source.
 _JOURNAL_COMMANDS = frozenset(
     {
         'backfill',
@@ -99,14 +113,30 @@ class Command:
     def output(self, conf: Configuration, inputs: dict[str, Any]) -> str:
         """Run the command, and return the text to print."""
         self._warn(conf)
-        return self._function(conf, current_time(conf), **inputs)
+        now = current_time(conf)
+        self._warn_lists(conf)
+        return self._function(conf, now, **inputs)
 
     def _warn(self, conf: Configuration) -> None:
-        """Print the journal warning on stderr, if the command reads one."""
+        """Print the journal warning on stderr, for `_JOURNAL_COMMANDS`."""
         if self.name not in _JOURNAL_COMMANDS:
             return
         warning = get_journal_warning(conf)
         if warning:
+            print(warning, file=sys.stderr)
+
+    def _warn_lists(self, conf: Configuration) -> None:
+        """Print each list warning on stderr, if the command reads lists.
+
+        After an import, the journal warning comes first for a command
+        that `_warn` skips.
+        """
+        if self.name not in _LIST_COMMANDS:
+            return
+        warnings = get_list_warnings(
+            conf, with_journal=self.name not in _JOURNAL_COMMANDS
+        )
+        for warning in warnings:
             print(warning, file=sys.stderr)
 
 

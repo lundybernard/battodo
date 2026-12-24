@@ -29,6 +29,7 @@ from batconf import Configuration
 from .completed import DEFAULT_PERIOD, PERIODS, Digest
 from .history import TaskHistory
 from .item import Item
+from .journal import Journal
 from .lists import TodoSource, item_count, source_path
 from .lock import SourceLock
 from .mutate import (
@@ -47,6 +48,7 @@ from .present import (
     SelectionJsonView,
     View,
 )
+from .replay import SourceReplay
 from .supplied import SuppliedAttributes, SuppliedEdit
 from .task import Task
 from .view import Selection
@@ -64,6 +66,7 @@ __all__ = [
     'get_history',
     'get_item',
     'get_journal_warning',
+    'get_list_warnings',
     'get_manual',
     'get_view',
     'init_source',
@@ -94,13 +97,7 @@ def get_journal_warning(conf: Configuration) -> str | None:
         One line with the path of the journal and the number of each
         line, or None when every line holds an event.
     """
-    journal = TodoSource.from_config(conf).journal
-    if not journal.unreadable:
-        return None
-    return (
-        f'warning: {journal.path}: skipped each unreadable line: '
-        f'{journal.unreadable}'
-    )
+    return _journal_warning(TodoSource.from_config(conf).journal)
 
 
 def get_list_warnings(
@@ -124,7 +121,22 @@ def get_list_warnings(
         comes first, where the journal has an unreadable line. Empty for a
         source with no import.
     """
-    raise NotImplementedError
+    source = TodoSource.from_config(conf)
+    found = SourceReplay(source).warnings
+    if not (with_journal and source.states):
+        return found
+    skipped = _journal_warning(source.journal)
+    return [skipped, *found] if skipped else found
+
+
+def _journal_warning(journal: Journal) -> str | None:
+    """The warning on each unreadable line of `journal`, or None."""
+    if not journal.unreadable:
+        return None
+    return (
+        f'warning: {journal.path}: skipped each unreadable line: '
+        f'{journal.unreadable}'
+    )
 
 
 def _is_json(conf: Configuration) -> bool:

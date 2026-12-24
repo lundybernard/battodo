@@ -1,8 +1,11 @@
 """Compare the list files of a source with the lists that its journal gives."""
 
 from functools import cached_property
+from itertools import zip_longest
 from pathlib import Path
 
+from .completed_log import COMPLETED_LOG
+from .list_text import ListText
 from .lists import TodoList, TodoSource
 from .projection import ListState
 
@@ -15,32 +18,61 @@ class SourceReplay:
 
     @property
     def warnings(self) -> list[str]:
-        """One line for each list file that btodo does not read."""
-        raise NotImplementedError
+        """One line for each list file that btodo does not read.
+
+        Empty where the journal holds no import: then btodo reads the files.
+        """
+        if not self._source.states:
+            return []
+        return [*self._differences, *self._unknown]
 
     @property
     def _differences(self) -> list[str]:
         """The warning on each list whose file has another text."""
-        raise NotImplementedError
+        return [
+            f'warning: {replay.difference}; btodo reads the journal'
+            for replay in self._replays
+                if replay.difference
+        ]  # fmt: skip
 
     @property
     def _replays(self) -> list['ListReplay']:
         """Each list of the journal beside its file, by name."""
-        raise NotImplementedError
+        return [
+            ListReplay(state, self._files.get(name))
+            for name, state in sorted(self._source.states.items())
+        ]
 
     @property
     def _unknown(self) -> list[str]:
-        """The warning on each list file that the journal does not know."""
-        raise NotImplementedError
+        """The warning on each list file that the journal does not know.
+
+        A file that btodo cannot read counts, because it can be a list. The
+        completed log does not count, because btodo reads it as the log.
+        """
+        return [
+            f'warning: {name}.md is not in the journal; btodo does not read it'
+            for name, todo in self._files.items()
+                if name not in self._source.states
+                and f'{name}.md' != COMPLETED_LOG
+                and (todo is None or todo.document.open_headings)
+        ]  # fmt: skip
 
     @cached_property
     def _files(self) -> dict[str, TodoList | None]:
-        """Each file that can be a list by its name, by that name."""
-        raise NotImplementedError
+        """Each file that can be a list by its name, by that name.
+
+        None for a file that btodo cannot read. Cached: one read of each
+        file answers every property.
+        """
+        return {path.stem: _read(path) for path in self._source.paths}
 
 
 class ListReplay:
-    """One list of the journal beside its file."""
+    """One list of the journal beside its file.
+
+    `todo` is None where btodo cannot read a file for the list.
+    """
 
     def __init__(self, state: ListState, todo: TodoList | None) -> None:
         self._state = state
@@ -48,25 +80,44 @@ class ListReplay:
 
     @property
     def difference(self) -> str | None:
-        """Where the file first differs from the journal, or None."""
-        raise NotImplementedError
+        """Where the file first differs from the journal, or None.
+
+        The text names the file. It quotes the line of the file, then the
+        line of the journal.
+        """
+        if self._todo is None:
+            return (
+                f'{self._state.name}.md: no file that btodo can read, '
+                'but the journal has the list'
+            )
+        pairs = zip_longest(self._file_lines, self._journal_lines)
+        for number, (found, expected) in enumerate(pairs, start=1):
+            if found != expected:
+                return (
+                    f'{self._state.name}.md:{number}: {_quoted(found)}, '
+                    f'but the journal has {_quoted(expected)}'
+                )
+        return None
 
     @property
     def _file_lines(self) -> list[str]:
-        """The lines of the file."""
-        raise NotImplementedError
+        """The lines of the file. None without a file."""
+        return self._todo.text.split('\n') if self._todo else []
 
     @property
     def _journal_lines(self) -> list[str]:
         """The lines that the journal gives."""
-        raise NotImplementedError
+        return ListText(self._state).text.split('\n')
 
 
 def _quoted(line: str | None) -> str:
-    """The line as a message shows it."""
-    raise NotImplementedError
+    """The line as a message shows it. None is a line that is not there."""
+    return 'no line' if line is None else repr(line)
 
 
 def _read(path: Path) -> TodoList | None:
     """The list file, or None where btodo cannot read it."""
-    raise NotImplementedError
+    try:
+        return TodoList(path, path.read_text())
+    except (OSError, UnicodeDecodeError):
+        return None

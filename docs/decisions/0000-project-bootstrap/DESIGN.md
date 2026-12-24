@@ -77,6 +77,14 @@ on a run of three or more backticks or tildes. Only a line that holds
 nothing but a run of the same character, at least as long, closes it.
 `TodoDocument.open_headings` applies this rule.
 
+> Amended 2026-12-24 by
+> [ADR 0009](../0008-journal-authority/0009-journal-becomes-authoritative.md):
+> once the journal holds a `ListImported` event, `TodoSource.lists` gives
+> each list from the replay of the journal, and no file makes a list.
+> `TodoSource.file_lists` applies the rule above. It serves a source with
+> no import, and the import script. `SourceReplay` compares each file with
+> the replay, and each command that reads lists prints its warnings.
+
 ## Adding a task
 
 `btodo add <list> <title>` files one new top-level task, and
