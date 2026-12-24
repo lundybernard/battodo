@@ -16,8 +16,11 @@ HEADER = 'Wednesday 2026-08-05 10:30'
 LONG_TITLE = 'A very long task title that has to be clipped to fit'
 
 
-class EmptyViewTests(TestCase):
-    """Behavioral tests for battodo.present.View.text with no table."""
+class ViewTests(TestCase):
+    """Behavioral tests for battodo.present.View.text.
+
+    The layout reads the terminal width from COLUMNS first.
+    """
 
     def setUp(t) -> None:
         t.source = source_dir(t)
@@ -40,27 +43,6 @@ class EmptyViewTests(TestCase):
         write(t.source, 'a-list', '- [ ] A task', parked=True)
         ret = view_text(t.source)
         t.assertEqual(ret, HEADER)
-
-
-def view_text(source: Path) -> str:
-    """The view of `source` at NOW, with the window of shut-list shut."""
-    selection = Selection(
-        TodoSource(source),
-        NOW,
-        show_all=False,
-        windows='shut-list=sun 1-2',
-    )
-    return View(selection).text
-
-
-class RenderedViewTests(TestCase):
-    """Behavioral tests for battodo.present.View.text with a table.
-
-    The layout reads the terminal width from COLUMNS first.
-    """
-
-    def setUp(t) -> None:
-        t.source = source_dir(t)
 
     @patch.dict(environ, {'COLUMNS': '80'})
     def test_header_without_a_schedule_is_the_clock_alone(t) -> None:
@@ -95,6 +77,17 @@ class RenderedViewTests(TestCase):
         write(t.source, 'career', f'- [ ] {LONG_TITLE} [P:3]')
         ret = unscheduled_text(t.source)
         t.assertIn(LONG_TITLE, ret)
+
+
+def view_text(source: Path) -> str:
+    """The view of `source` at NOW, with the window of shut-list shut."""
+    selection = Selection(
+        TodoSource(source),
+        NOW,
+        show_all=False,
+        windows='shut-list=sun 1-2',
+    )
+    return View(selection).text
 
 
 def unscheduled_text(source: Path) -> str:
