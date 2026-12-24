@@ -13,6 +13,8 @@ from typing import Any
 from .history import JournalEvent
 from .journal import (
     ADDED_EVENT,
+    COMPLETED_EVENT,
+    SCRATCHED_EVENT,
     UPDATED_EVENT,
 )
 from .parser import FIELD_NAMES, OPEN_HEADING
@@ -88,6 +90,8 @@ class SourceState:
             IMPORTED_EVENT: self._import_list,
             ADDED_EVENT: self._update,
             UPDATED_EVENT: self._update,
+            COMPLETED_EVENT: self._complete,
+            SCRATCHED_EVENT: self._scratch,
         }
 
     def _import_list(self, change: 'TaskChange') -> None:
@@ -153,6 +157,19 @@ class SourceState:
         A task that moves to a list with no import leaves the lists.
         """
         return self.lists.get(name) or ListState(name, [OPEN_HEADING], [])
+
+    def _complete(self, change: 'TaskChange') -> None:
+        """Write a completion into its task."""
+        task = self._task(change)
+        if task is None:
+            return
+        task.complete()
+
+    def _scratch(self, change: 'TaskChange') -> None:
+        """Write a scratch into its task."""
+        task = self._task(change)
+        if task is not None:
+            task.scratch()
 
 
 class TaskChange:
@@ -347,3 +364,29 @@ class TaskState:
     def _held(self) -> bool:
         """Whether the home holds the task: it has not left."""
         return self in self.home.children
+
+    def complete(self) -> None:
+        """Check the box. A top-level task also leaves its list.
+
+        A subtask leaves the tasks below it as they are.
+        """
+        self.done = True
+        if isinstance(self.home, ListState):
+            self._leave()
+
+    def _leave(self) -> None:
+        """Go out of the home, with each task of the block closed."""
+        if self._held:
+            self.home.drop(self)
+            self.close()
+
+    def close(self) -> None:
+        """Check the box of the task and of each task below it."""
+        self.done = True
+        for child in self.children:
+            child.close()
+
+    def scratch(self) -> None:
+        """Go out of the home, closed. The first close of a task counts."""
+        if not self.done:
+            self._leave()

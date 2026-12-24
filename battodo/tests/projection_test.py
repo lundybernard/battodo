@@ -104,6 +104,8 @@ class SourceStateTests(TestCase):
             'ListImported': '_import_list',
             'TaskAdded': '_update',
             'TaskUpdated': '_update',
+            'TaskCompleted': '_complete',
+            'TaskScratched': '_scratch',
         }
         for kind, name in methods.items():
             with (
@@ -243,6 +245,40 @@ class SourceStateTests(TestCase):
             t.assertEqual(ret.header, ['## Open'])
             t.assertEqual(ret.footer, [])
             t.assertEqual(t.ss.lists, {'a-list': t.a_list})
+
+    @patch.object(SourceState, '_task', autospec=True)
+    def test__complete(t, task: MagicMock) -> None:
+        change = a_change('TaskCompleted')
+
+        with t.subTest('no effect in a list with no import'):
+            task.return_value = None
+            t.ss._complete(change)
+            t.assertEqual(t.ss.lists, {})
+
+        with t.subTest('the task is complete'):
+            task.return_value = t.task
+
+            t.ss._complete(change)
+
+            task.assert_called_with(t.ss, change)
+            t.assertEqual(t.task.mock_calls, [call.complete()])
+
+    @patch.object(SourceState, '_task', autospec=True)
+    def test__scratch(t, task: MagicMock) -> None:
+        change = a_change('TaskScratched')
+
+        with t.subTest('no effect in a list with no import'):
+            task.return_value = None
+            t.ss._scratch(change)
+            t.assertEqual(t.ss.lists, {})
+
+        with t.subTest('the task is scratched'):
+            task.return_value = t.task
+
+            t.ss._scratch(change)
+
+            task.assert_called_with(t.ss, change)
+            t.assertEqual(t.task.mock_calls, [call.scratch()])
 
     def test__home(t) -> None:
         change = a_change()
@@ -593,3 +629,61 @@ class TaskStateTests(TestCase):
             ]
             ret = t.task._held
             t.assertIs(ret, False)
+
+    @patch.object(TaskState, '_leave', autospec=True)
+    def test_complete(t, leave: MagicMock) -> None:
+        with t.subTest('a top-level task leaves its list'):
+            t.task.complete()
+            leave.assert_called_once_with(t.task)
+
+        with t.subTest('a subtask stays, checked, and closes none below it'):
+            leave.reset_mock()
+            child = Mock(spec=TaskState)
+            t.task.home, t.task.children = Mock(spec=TaskState), [child]
+            t.task.done = False
+
+            t.task.complete()
+
+            t.assertIs(t.task.done, True)
+            t.assertEqual(child.mock_calls, [])
+            leave.assert_not_called()
+
+    @patch.object(TaskState, '_leave', autospec=True)
+    def test_scratch(t, leave: MagicMock) -> None:
+        with t.subTest('an open task leaves its home'):
+            t.task.scratch()
+            leave.assert_called_once_with(t.task)
+
+        with t.subTest('a closed task stays: the first close counts'):
+            leave.reset_mock()
+            t.task.done = True
+
+            t.task.scratch()
+
+            leave.assert_not_called()
+
+    @patch.object(TaskState, 'close', autospec=True)
+    def test__leave(t, close: MagicMock) -> None:
+        with t.subTest('the home drops the task, and the block closes'):
+            t.task._leave()
+            t.home.drop.assert_called_once_with(t.task)
+            close.assert_called_once_with(t.task)
+
+        with t.subTest('no effect on a task that left already'):
+            t.home.reset_mock()
+            close.reset_mock()
+            t.home.children = []
+
+            t.task._leave()
+
+            t.home.drop.assert_not_called()
+            close.assert_not_called()
+
+    def test_close(t) -> None:
+        child = Mock(spec=TaskState)
+        t.task.children = [child]
+
+        t.task.close()
+
+        t.assertIs(t.task.done, True)
+        child.close.assert_called_once_with()
