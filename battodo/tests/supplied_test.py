@@ -218,7 +218,7 @@ class SuppliedTitleTests(TestCase):
         }
         for name, (text, message) in broken.items():
             with t.subTest(name):
-                t.st.text = text
+                t.st._raw_text = text
 
                 with t.assertRaises(ValueError) as caught:
                     _ = t.st.checked
@@ -238,7 +238,7 @@ class SuppliedDescriptionTests(TestCase):
             t.assertEqual(ret, ['A line.', 'An indented line.'])
 
         with t.subTest('an empty text is no description'):
-            t.sd.text = ''
+            t.sd._raw_text = ''
             ret = t.sd.lines
             t.assertEqual(ret, [])
 
@@ -274,7 +274,7 @@ class SuppliedDescriptionTests(TestCase):
         }
         for name, (text, message) in refused.items():
             with t.subTest(name):
-                t.sd.text = text
+                t.sd._raw_text = text
 
                 with t.assertRaises(ValueError) as caught:
                     _ = t.sd.lines
@@ -747,14 +747,14 @@ class SuppliedAttributesTests(TestCase):
             t.assertEqual(ret, [('a_key', 'a value'), ('note', 'a note')])
 
         with t.subTest('the note enters whole, never split'):
-            t.sa.note = 'a note, cost=45.00'
+            t.sa._raw_note = 'a note, cost=45.00'
             ret = t.sa._pairs
             t.assertEqual(
                 ret, [('a_key', 'a value'), ('note', 'a note, cost=45.00')]
             )
 
         with t.subTest('no note: the segment pairs alone'):
-            t.sa.note = None
+            t.sa._raw_note = None
             ret = t.sa._pairs
             t.assertEqual(ret, [('a_key', 'a value')])
 
@@ -790,7 +790,7 @@ class SuppliedAttributesTests(TestCase):
             t.assertEqual(ret, ['a_key=a value'])
 
         with t.subTest('no text: no segment'):
-            t.sa.text = None
+            t.sa._raw_text = None
             ret = t.sa._segments
             t.assertEqual(ret, [])
 
@@ -828,7 +828,7 @@ class SuppliedAttributesTests(TestCase):
         }
         for name, (text, expected) in split.items():
             with t.subTest(name):
-                t.sa.text = text
+                t.sa._raw_text = text
                 ret = t.sa._segments
                 t.assertEqual(ret, expected)
 
@@ -868,7 +868,7 @@ class AttributePairTests(TestCase):
         }
         for name, ((key, value), message) in refused.items():
             with t.subTest(name):
-                t.ap.key, t.ap.value = key, value
+                t.ap._raw_key, t.ap._raw_value = key, value
 
                 with t.assertRaises(ValueError) as caught:
                     _ = t.ap.checked
@@ -893,12 +893,12 @@ class AttributeSegmentTests(TestCase):
         }
         for name, (text, expected) in split.items():
             with t.subTest(name):
-                t.as_.text = text
+                t.as_._raw_text = text
                 ret = t.as_.pair
                 t.assertEqual(ret, expected)
 
         with t.subTest('a segment with no = is refused'):
-            t.as_.text = 'a value'
+            t.as_._raw_text = 'a value'
 
             with t.assertRaises(ValueError) as caught:
                 _ = t.as_.pair

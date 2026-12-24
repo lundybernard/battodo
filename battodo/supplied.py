@@ -148,7 +148,7 @@ class SuppliedTitle:
     """A title a caller supplies to a write, read before any write."""
 
     def __init__(self, text: str) -> None:
-        self.text = text
+        self._raw_text = text
 
     @property
     def checked(self) -> str:
@@ -160,11 +160,11 @@ class SuppliedTitle:
             The title holds a line feed or a carriage return. Either
             ends the task line when the list is read again.
         """
-        if '\n' in self.text or '\r' in self.text:
+        if '\n' in self._raw_text or '\r' in self._raw_text:
             raise ValueError(
-                f'title must hold no line break, not {self.text!r}'
+                f'title must hold no line break, not {self._raw_text!r}'
             )
-        return self.text
+        return self._raw_text
 
 
 class SuppliedDescription:
@@ -175,7 +175,7 @@ class SuppliedDescription:
     """
 
     def __init__(self, text: str) -> None:
-        self.text = text
+        self._raw_text = text
 
     @property
     def lines(self) -> list[str]:
@@ -188,9 +188,11 @@ class SuppliedDescription:
             comment, or holds a carriage return. The parser reads such
             a line back as something other than a description line.
         """
-        if not self.text:
+        if not self._raw_text:
             return []
-        return [DescriptionLine(line).text for line in self.text.split('\n')]
+        return [
+            DescriptionLine(line).text for line in self._raw_text.split('\n')
+        ]
 
 
 class DescriptionLine:
@@ -419,8 +421,8 @@ class SuppliedAttributes:
     """
 
     def __init__(self, text: str | None, note: str | None) -> None:
-        self.text = text
-        self.note = note
+        self._raw_text = text
+        self._raw_note = note
 
     @property
     def checked(self) -> dict[str, str]:
@@ -449,9 +451,9 @@ class SuppliedAttributes:
         ValueError
             A segment holds no `=`.
         """
-        if self.note is None:
+        if self._raw_note is None:
             return self._segment_pairs
-        return [*self._segment_pairs, (NOTE_KEY, self.note)]
+        return [*self._segment_pairs, (NOTE_KEY, self._raw_note)]
 
     @property
     def _segment_pairs(self) -> list[tuple[str, str]]:
@@ -461,17 +463,17 @@ class SuppliedAttributes:
     @property
     def _segments(self) -> list[str]:
         """The `key=value` segments of `text`, or none without it."""
-        if self.text is None:
+        if self._raw_text is None:
             return []
-        return ATTRIBUTE_SEPARATOR.split(self.text)
+        return ATTRIBUTE_SEPARATOR.split(self._raw_text)
 
 
 class AttributePair:
     """One key against its value, as the caller gave them."""
 
     def __init__(self, key: str, value: str) -> None:
-        self.key = key
-        self.value = value
+        self._raw_key = key
+        self._raw_value = value
 
     @property
     def checked(self) -> tuple[str, str]:
@@ -483,26 +485,26 @@ class AttributePair:
             The key is outside the grammar, or the value is empty or
             holds a line break, checked in that order.
         """
-        if not ATTRIBUTE_KEY.fullmatch(self.key):
+        if not ATTRIBUTE_KEY.fullmatch(self._raw_key):
             raise ValueError(
                 'attribute key must be a lowercase identifier, '
-                f'not {self.key!r}'
+                f'not {self._raw_key!r}'
             )
-        if not self.value:
-            raise ValueError(f'attribute {self.key!r} must hold a value')
-        if '\n' in self.value or '\r' in self.value:
+        if not self._raw_value:
+            raise ValueError(f'attribute {self._raw_key!r} must hold a value')
+        if '\n' in self._raw_value or '\r' in self._raw_value:
             raise ValueError(
-                f'attribute {self.key!r} must hold no line break, '
-                f'not {self.value!r}'
+                f'attribute {self._raw_key!r} must hold no line break, '
+                f'not {self._raw_value!r}'
             )
-        return self.key, self.value
+        return self._raw_key, self._raw_value
 
 
 class AttributeSegment:
     """One `key=value` segment of the attributes a caller supplies."""
 
     def __init__(self, text: str) -> None:
-        self.text = text
+        self._raw_text = text
 
     @property
     def pair(self) -> tuple[str, str]:
@@ -513,9 +515,9 @@ class AttributeSegment:
         ValueError
             The segment holds no `=`.
         """
-        key, sign, value = self.text.partition('=')
+        key, sign, value = self._raw_text.partition('=')
         if not sign:
             raise ValueError(
-                f'attribute must read key=value, not {self.text!r}'
+                f'attribute must read key=value, not {self._raw_text!r}'
             )
         return key, value
