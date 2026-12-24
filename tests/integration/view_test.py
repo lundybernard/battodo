@@ -18,7 +18,12 @@ from battodo.present import SelectionJsonView, View
 from battodo.rank import DEFAULT_DUE_CURVE, parse_curve
 from battodo.view import Row, Selection
 from tests.environment import NOW
-from tests.sources import source_dir, temporary_source, write
+from tests.sources import (
+    source_dir,
+    temporary_source,
+    write,
+    write_seven_items,
+)
 
 # The width the layout probes, through the variable the terminal size
 # reads first.
@@ -165,11 +170,7 @@ class SelectionJsonViewTests(TestCase):
         t.source = source_dir(t)
 
     def test_json(t) -> None:
-        write(
-            t.source,
-            'career',
-            *(f'- [ ] Item {n} [P:3]' for n in range(1, 8)),
-        )
+        write_seven_items(t.source)
         selection = Selection(TodoSource(t.source), NOW, show_all=False)
 
         ret = loads(SelectionJsonView(selection).json)

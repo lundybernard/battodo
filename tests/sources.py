@@ -48,6 +48,11 @@ def empty_dir(t: TestCase) -> Path:
     return Path(t.enterContext(TemporaryDirectory()))
 
 
+def write_seven_items(source: Path) -> None:
+    """Write a list of seven open items, Item 1 to Item 7."""
+    write(source, 'career', *(f'- [ ] Item {n} [P:3]' for n in range(1, 8)))
+
+
 def write(source: Path, name: str, *items: str, parked: bool = False) -> Path:
     """Write the list `name`, holding `items` in its open section."""
     marker = f'{PARKED}\n\n' if parked else ''

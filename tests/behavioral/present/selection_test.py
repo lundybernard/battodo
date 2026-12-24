@@ -10,7 +10,7 @@ from battodo.lists import TodoSource
 from battodo.present import SelectionJsonView, View
 from battodo.view import Selection
 from tests.environment import NOW
-from tests.sources import source_dir, write
+from tests.sources import source_dir, write, write_seven_items
 
 HEADER = 'Wednesday 2026-08-05 10:30'
 LONG_TITLE = 'A very long task title that has to be clipped to fit'
@@ -173,11 +173,6 @@ class SelectionJsonViewTests(TestCase):
         t.assertGreater(len(lines), 1)
         t.assertTrue(lines[1].startswith('  "'))
         t.assertFalse(lines[1].startswith('   '))
-
-
-def write_seven_items(source: Path) -> None:
-    """Write a list of seven open items, Item 1 to Item 7."""
-    write(source, 'career', *(f'- [ ] Item {n} [P:3]' for n in range(1, 8)))
 
 
 def selection_json(source: Path, *, show_all: bool = False) -> str:
