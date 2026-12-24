@@ -148,6 +148,19 @@ class TodoSource:
             and f'"type": "{IMPORTED_EVENT}"' in self.journal.text
         )
 
+    def refuse_unimported(self) -> None:
+        """Refuse list files that wait for the import into the journal.
+
+        The first list record makes the journal the authority, and it then
+        hides each list file.
+
+        Raises
+        ------
+        ValueError
+            The source has a list file, and the journal holds no import.
+        """
+        raise NotImplementedError
+
     @cached_property
     def file_lists(self) -> list['TodoList']:
         """Every list file, by file path, whatever the journal holds.

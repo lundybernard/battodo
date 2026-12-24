@@ -23,6 +23,25 @@ class SuppliedTitle:
         return PlainText('title', self._raw_text).checked.strip()
 
 
+class SuppliedListTitle:
+    """A title a caller supplies for a list, read before any write."""
+
+    def __init__(self, text: str) -> None:
+        self._raw_text = text
+
+    @property
+    def checked(self) -> str:
+        """The title, without its outer spaces.
+
+        Raises
+        ------
+        ValueError
+            The title is refused as a `SuppliedTitle`, or holds the parked
+            marker, which parks the list wherever it stands.
+        """
+        raise NotImplementedError
+
+
 class PlainText:
     """A supplied text on one line that must hold no field.
 

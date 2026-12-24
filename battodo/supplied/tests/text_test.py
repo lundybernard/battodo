@@ -1,7 +1,7 @@
 from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
-from ..text import LineText, PlainText, SuppliedTitle
+from ..text import LineText, PlainText, SuppliedListTitle, SuppliedTitle
 
 SRC = 'battodo.supplied.text'
 
@@ -20,6 +20,36 @@ class SuppliedTitleTests(TestCase):
 
         plain_text.assert_called_once_with('title', ' A title as given\n')
         t.assertEqual(ret, 'A plain title')
+
+
+class SuppliedListTitleTests(TestCase):
+    """Unit tests for battodo.supplied.SuppliedListTitle."""
+
+    def setUp(t) -> None:
+        t.slt = SuppliedListTitle(' A title as given\n')
+
+    @patch(f'{SRC}.SuppliedTitle', autospec=True)
+    def test_checked(t, supplied_title: MagicMock) -> None:
+        with t.subTest('the checked title'):
+            supplied_title.return_value.checked = 'A checked title'
+
+            ret = t.slt.checked
+
+            supplied_title.assert_called_with(' A title as given\n')
+            t.assertEqual(ret, 'A checked title')
+
+        with t.subTest('a title with the parked marker'):
+            supplied_title.reset_mock()
+            supplied_title.return_value.checked = 'A battodo:parked title'
+
+            with t.assertRaises(ValueError) as caught:
+                _ = t.slt.checked
+
+            t.assertEqual(
+                str(caught.exception),
+                "title must hold no parked marker 'battodo:parked', not "
+                "'A battodo:parked title'",
+            )
 
 
 class PlainTextTests(TestCase):

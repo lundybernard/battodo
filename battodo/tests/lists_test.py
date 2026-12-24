@@ -301,6 +301,35 @@ class TodoSourceTests(TestCase):
                 ret = t.ts.imported
                 t.assertIs(ret, expected)
 
+    @patch.object(TodoSource, 'imported', new_callable=PropertyMock)
+    @patch.object(TodoSource, 'path', new_callable=PropertyMock)
+    def test_refuse_unimported(
+        t, path: PropertyMock, imported: PropertyMock
+    ) -> None:
+        path.return_value = Path('/a-source')
+        cases = {
+            'an import, with a list file': (True, [sentinel.a_list]),
+            'neither an import nor a list file': (False, []),
+        }
+        for name, (is_imported, file_lists) in cases.items():
+            with t.subTest(f'{name}: no refusal'):
+                imported.return_value = is_imported
+                t.ts.file_lists = file_lists
+                t.ts.refuse_unimported()
+
+        with t.subTest('a list file, and no import'):
+            t.ts.file_lists = [sentinel.a_list]
+
+            with t.assertRaises(ValueError) as caught:
+                t.ts.refuse_unimported()
+
+            t.assertEqual(
+                str(caught.exception),
+                'the lists in /a-source are not in the journal yet: run '
+                'scripts/import_lists.py from the btodo repository, then '
+                'repeat the command',
+            )
+
     @patch.object(TodoSource, '_files', new_callable=PropertyMock)
     def test_file_lists(t, files: PropertyMock) -> None:
         listed, prose, another = (

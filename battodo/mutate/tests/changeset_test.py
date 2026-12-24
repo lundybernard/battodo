@@ -247,13 +247,24 @@ class ChangesetTests(TestCase):
 
     @patch(f'{SRC}.TodoSource', autospec=True)
     def test__imported(t, todo_source: MagicMock) -> None:
-        # Two reads: one read of the journal answers both.
-        ret = t.cs._imported
-        again = t.cs._imported
+        with t.subTest('as the journal says, from one read'):
+            ret = t.cs._imported
+            again = t.cs._imported
 
-        t.assertIs(ret, todo_source.return_value.imported)
-        t.assertIs(again, ret)
-        todo_source.assert_called_once_with(SOURCE)
+            t.assertIs(ret, todo_source.return_value.imported)
+            t.assertIs(again, ret)
+            todo_source.assert_called_once_with(SOURCE)
+
+        with t.subTest('the write brings the first import'):
+            todo_source.return_value.imported = False
+            t.cs._events = [
+                Event('ListImported', 'list/li01ab', sentinel.payload)
+            ]
+            del t.cs._imported
+
+            ret = t.cs._imported
+
+            t.assertIs(ret, True)
 
     @patch(f'{SRC}.TodoSource', autospec=True)
     @patch(f'{SRC}.ListFiles', autospec=True)
