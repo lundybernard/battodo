@@ -51,18 +51,11 @@ class ViewTests(TestCase):
             with t.subTest(
                 f'exit code 2 and the error on stderr when given {value}'
             ):
-                stderr = StringIO()
+                code, error = usage_error(t, ['view', '--top', value])
 
-                with (
-                    redirect_stderr(stderr),
-                    t.assertRaises(SystemExit) as caught,
-                ):
-                    t.parser.parse_args(['view', '--top', value])
-
-                t.assertEqual(caught.exception.code, 2)
+                t.assertEqual(code, 2)
                 t.assertIn(
-                    f'error: argument --top: {count_error}: {value}',
-                    stderr.getvalue(),
+                    f'error: argument --top: {count_error}: {value}', error
                 )
 
     def test_all(t):
@@ -289,18 +282,12 @@ class NoteTests(TestCase):
         with t.subTest(
             'exit code 2 and the error on stderr when given --note'
         ):
-            stderr = StringIO()
-
-            with redirect_stderr(stderr), t.assertRaises(SystemExit) as caught:
-                t.parser.parse_args(
-                    ['task', 'brush pile', 'note', '--note', 'Wet']
-                )
-
-            t.assertEqual(caught.exception.code, 2)
-            t.assertIn(
-                'error: unrecognized arguments: --note',
-                stderr.getvalue(),
+            code, error = usage_error(
+                t, ['task', 'brush pile', 'note', '--note', 'Wet']
             )
+
+            t.assertEqual(code, 2)
+            t.assertIn('error: unrecognized arguments: --note', error)
 
 
 class AddTests(TestCase):
@@ -391,13 +378,9 @@ class CompletedTests(TestCase):
         with t.subTest(
             'exit code 2 and the error on stderr when given fortnight'
         ):
-            stderr = StringIO()
+            code, error = usage_error(t, ['completed', 'fortnight'])
 
-            with redirect_stderr(stderr), t.assertRaises(SystemExit) as caught:
-                t.parser.parse_args(['completed', 'fortnight'])
-
-            t.assertEqual(caught.exception.code, 2)
+            t.assertEqual(code, 2)
             t.assertIn(
-                "error: argument period: invalid choice: 'fortnight'",
-                stderr.getvalue(),
+                "error: argument period: invalid choice: 'fortnight'", error
             )
