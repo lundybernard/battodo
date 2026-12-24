@@ -2,7 +2,7 @@ import json
 from io import TextIOWrapper
 from pathlib import Path
 from unittest import TestCase
-from unittest.mock import MagicMock, PropertyMock, patch, sentinel
+from unittest.mock import MagicMock, PropertyMock, call, patch, sentinel
 
 from ..journal import (
     JOURNAL_DIRNAME,
@@ -11,6 +11,7 @@ from ..journal import (
     LOCK_UN,
     SCHEMA_VERSION,
     Journal,
+    _event,
     new_task_id,
 )
 
@@ -35,6 +36,28 @@ class NewTaskIdTests(TestCase):
         ids = {new_task_id() for _ in range(20)}
         another = {new_task_id()}
         t.assertNotEqual(ids, another)
+
+
+class EventTests(TestCase):
+    """Unit tests for battodo.journal._event."""
+
+    def test_object(t) -> None:
+        ret = _event('{"stream_id": "task/aa"}')
+        t.assertEqual(ret, {'stream_id': 'task/aa'})
+
+    def test_unreadable_line(t) -> None:
+        cases = {
+            'a cut line': '{"seq": 1, "event',
+            'two records on one line': '{"seq": 1}{"seq": 2}',
+            'a value that is no object': '5',
+            'an object with no stream': '{"seq": 1}',
+            # A byte that is not UTF-8, as `Journal.text` holds it.
+            'a byte that is not UTF-8': '{"stream_id": "\udcff"}',
+        }
+        for name, line in cases.items():
+            with t.subTest(f'{name}: none'):
+                ret = _event(line)
+                t.assertIsNone(ret)
 
 
 class JournalTests(TestCase):
@@ -98,19 +121,40 @@ class JournalTests(TestCase):
             ret = t.journal.text
 
             t.assertEqual(ret, sentinel.text)
-            t.file.read_text.assert_called_once_with(encoding='utf-8')
+            t.file.read_text.assert_called_once_with(
+                encoding='utf-8', errors='surrogateescape'
+            )
 
     def test_events(t) -> None:
-        with t.subTest('every non-blank line is one event, in order'):
-            t.journal.text = '{"seq": 1}\n\n{"seq": 2}\n'
-            ret = t.journal.events
-            t.assertEqual(ret, [{'seq': 1}, {'seq': 2}])
+        t.journal._records = [(1, {'seq': 1}), (2, None), (4, {'seq': 3})]
+        ret = t.journal.events
+        t.assertEqual(ret, [{'seq': 1}, {'seq': 3}])
 
-        with t.subTest('empty text holds no events'):
-            t.journal.__dict__.pop('events', None)
+    def test_unreadable(t) -> None:
+        t.journal._records = [(1, None), (2, {'seq': 2}), (4, None)]
+        ret = t.journal.unreadable
+        t.assertEqual(ret, '1, 4')
+
+    @patch(f'{SRC}._event', autospec=True)
+    def test__records(t, _event: MagicMock) -> None:
+        _event.side_effect = [{'seq': 1}, None]
+
+        with t.subTest('each line that is not blank, by its number'):
+            t.journal.text = 'a record\n\na cut record'
+
+            ret = t.journal._records
+
+            t.assertEqual(ret, [(1, {'seq': 1}), (3, None)])
+            t.assertEqual(
+                _event.mock_calls, [call('a record'), call('a cut record')]
+            )
+
+        with t.subTest('empty text holds no records'):
+            _event.reset_mock()
+            t.journal.__dict__.pop('_records', None)
             t.journal.text = ''
 
-            ret = t.journal.events
+            ret = t.journal._records
 
             t.assertEqual(ret, [])
 
@@ -147,6 +191,7 @@ class JournalTests(TestCase):
     def test_append(t) -> None:
         # A stale read: the file has gained an event since.
         t.journal.events = [{'stream_id': 'task/aa'}]
+        t.journal._records = [(1, {'stream_id': 'task/aa'})]
         t.file.exists.return_value = True
         t.file.read_text.return_value = (
             '{"stream_id": "task/aa"}\n{"stream_id": "task/bb"}\n'
@@ -189,11 +234,12 @@ class JournalTests(TestCase):
         with t.subTest('and the write drops the read it invalidates'):
             t.assertNotIn('text', t.journal.__dict__)
             t.assertNotIn('events', t.journal.__dict__)
+            t.assertNotIn('_records', t.journal.__dict__)
 
     def test_next_event(t) -> None:
-        t.journal.events = [
-            {'stream_id': 'task/aa'},
-            {'stream_id': 'task/bb'},
+        t.journal._records = [
+            (1, {'stream_id': 'task/aa'}),
+            (2, {'stream_id': 'task/bb'}),
         ]
 
         with t.subTest('the envelope carries the event and its metadata'):
@@ -242,15 +288,12 @@ class JournalTests(TestCase):
 
     def test_next_seq(t) -> None:
         with t.subTest('the first event is one'):
-            t.journal.events = []
+            t.journal._records = []
             ret = t.journal.next_seq
             t.assertEqual(ret, 1)
 
-        with t.subTest('one past the events of the text'):
-            t.journal.events = [
-                {'stream_id': 'task/aa'},
-                {'stream_id': 'task/bb'},
-            ]
+        with t.subTest('one past the lines, an unreadable one included'):
+            t.journal._records = [(1, None), (2, {'stream_id': 'task/bb'})]
 
             ret = t.journal.next_seq
 

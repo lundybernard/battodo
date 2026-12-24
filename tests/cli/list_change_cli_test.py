@@ -28,8 +28,10 @@ def read_then(
     """
     read_text = Path.read_text
 
-    def read(path: Path, encoding: str | None = None) -> str:
-        text = read_text(path, encoding=encoding)
+    def read(
+        path: Path, encoding: str | None = None, errors: str | None = None
+    ) -> str:
+        text = read_text(path, encoding=encoding, errors=errors)
         if path in unread:
             unread.remove(path)
             change(path)

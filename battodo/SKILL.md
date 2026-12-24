@@ -22,6 +22,15 @@ description: Operate the btodo todo-list CLI — read ranked views, add, update,
   choice outside the list) prints the usage text and the error to
   stderr and exits 2. stdout carries the command output and nothing
   else. Branch on the exit code.
+- `history` and each write command skip a line of the journal that btodo
+  cannot read, such as one that a crash cut. They first print
+  `warning: <path>: skipped each unreadable line: <line numbers>` as one
+  line on stderr, before the line of a refusal. The exit code stays the
+  same. btodo never changes the unreadable line, so tell the user about
+  the warning, on every command that prints it. After this warning, the
+  answer of `history` can miss events: it can show an old title, leave
+  out a close, or not find a task. Tell the user about
+  the warning before you add a task that `history` did not find.
 - Rank is computed at read time from priority, age and due date.
   Nothing is written to keep a rank current, and there is no `bump`
   command. A due date scales the priority: a task a month or more from

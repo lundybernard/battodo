@@ -11,6 +11,7 @@ from ..lib import (
     get_completed,
     get_history,
     get_item,
+    get_journal_warning,
     get_manual,
     get_view,
     update_item,
@@ -31,6 +32,34 @@ MANUAL_FILE = (
     '\n'
     'The last line.\n'
 )
+
+
+class GetJournalWarningTests(TestCase):
+    """Unit tests for battodo.lib.get_journal_warning."""
+
+    def setUp(t):
+        patcher = patch(f'{SRC}.TodoSource', autospec=True)
+        t.TodoSource = patcher.start()
+        t.addCleanup(patcher.stop)
+        t.journal = Mock(spec=['path', 'unreadable'], path=Path('a-journal'))
+        t.TodoSource.from_config.return_value = Mock(
+            spec=['journal'], journal=t.journal
+        )
+
+    def test_unreadable_lines(t):
+        t.journal.unreadable = '2, 5'
+
+        ret = get_journal_warning(sentinel.conf)
+
+        t.assertEqual(
+            ret, 'warning: a-journal: skipped each unreadable line: 2, 5'
+        )
+        t.TodoSource.from_config.assert_called_once_with(sentinel.conf)
+
+    def test_whole_journal(t):
+        t.journal.unreadable = ''
+        ret = get_journal_warning(sentinel.conf)
+        t.assertIsNone(ret)
 
 
 class GetViewTests(TestCase):

@@ -1,8 +1,8 @@
 from argparse import ArgumentParser, Namespace
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from unittest import TestCase
-from unittest.mock import MagicMock, Mock, patch, sentinel
+from unittest.mock import MagicMock, Mock, call, patch, sentinel
 
 from ..command import Command, register
 
@@ -76,8 +76,9 @@ class CommandTests(TestCase):
         # argparse refuses a parent that has its own `--help`.
         t.assertIs(parser.add_help, False)
 
+    @patch(f'{SRC}.Command._warn', autospec=True)
     @patch(f'{SRC}.current_time', autospec=True)
-    def test_output(t, current_time: MagicMock) -> None:
+    def test_output(t, current_time: MagicMock, _warn: MagicMock) -> None:
         ret = t.command.output(sentinel.conf, {'an_input': 'a value'})
 
         t.assertIs(ret, t.function.return_value)
@@ -85,3 +86,35 @@ class CommandTests(TestCase):
             sentinel.conf, current_time.return_value, an_input='a value'
         )
         current_time.assert_called_once_with(sentinel.conf)
+        _warn.assert_called_once_with(t.command, sentinel.conf)
+
+    @patch(f'{SRC}.get_journal_warning', autospec=True)
+    def test__warn(t, get_journal_warning: MagicMock) -> None:
+        read = [call(sentinel.conf)]
+        cases = {
+            'a command that reads no journal: silent': (
+                'a-command',
+                'a warning',
+                [],
+                '',
+            ),
+            'a whole journal: silent': ('history', None, read, ''),
+            'a warning goes to stderr': (
+                'history',
+                'a warning',
+                read,
+                'a warning\n',
+            ),
+        }
+        for name, (command, warning, calls, expected) in cases.items():
+            with t.subTest(name):
+                get_journal_warning.reset_mock()
+                get_journal_warning.return_value = warning
+                t.command.name = command
+                err = StringIO()
+
+                with redirect_stderr(err):
+                    t.command._warn(sentinel.conf)
+
+                t.assertEqual(err.getvalue(), expected)
+                t.assertEqual(get_journal_warning.mock_calls, calls)

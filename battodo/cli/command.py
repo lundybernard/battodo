@@ -4,6 +4,7 @@ argparse has no call that attaches an existing parser. So `register`
 names the parser of a command as a parent of the parser that it adds.
 """
 
+import sys
 from argparse import ArgumentParser
 from collections.abc import Callable, Iterable
 from typing import Any
@@ -11,7 +12,13 @@ from typing import Any
 from batconf import Configuration
 
 from ..conf import current_time
+from ..lib import get_journal_warning
 from ..messages import MESSAGES
+
+# The commands that read the journal: `history`, and each write.
+_JOURNAL_COMMANDS = frozenset(
+    {'add', 'backfill', 'done', 'history', 'note', 'update'}
+)
 
 
 def register(parser: ArgumentParser, commands: Iterable['Command']) -> None:
@@ -76,4 +83,13 @@ class Command:
 
     def output(self, conf: Configuration, inputs: dict[str, Any]) -> str:
         """Run the command, and return the text to print."""
+        self._warn(conf)
         return self._function(conf, current_time(conf), **inputs)
+
+    def _warn(self, conf: Configuration) -> None:
+        """Print the journal warning on stderr, if the command reads one."""
+        if self.name not in _JOURNAL_COMMANDS:
+            return
+        warning = get_journal_warning(conf)
+        if warning:
+            print(warning, file=sys.stderr)

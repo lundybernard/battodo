@@ -172,10 +172,13 @@ class JournalTests(TestCase):
         with t.subTest('a blank line is not an event'):
             with t.journal.path.open('a') as handle:
                 handle.write('\n')
+            journal = Journal(t.dir)
 
-            ret = Journal(t.dir).events
+            ret = journal.events
+            unreadable = journal.unreadable
 
             t.assertEqual(len(ret), 2)
+            t.assertEqual(unreadable, '')
 
         with t.subTest('a write from elsewhere does not reach a read object'):
             Journal(t.dir).append(

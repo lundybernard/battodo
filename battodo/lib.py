@@ -48,6 +48,7 @@ __all__ = [
     'get_completed',
     'get_history',
     'get_item',
+    'get_journal_warning',
     'get_manual',
     'get_view',
     'item_count',
@@ -61,6 +62,29 @@ _MANUAL = 'SKILL.md'
 # The line that closes the YAML frontmatter at the head of the manual.
 # No newline precedes the opening line, so the first match is the close.
 _FRONTMATTER_END = '\n---\n'
+
+
+def get_journal_warning(conf: Configuration) -> str | None:
+    """The warning on each line of the journal that holds no event.
+
+    Parameters
+    ----------
+    conf : Configuration
+        The resolved configuration. Only the source directory is read.
+
+    Returns
+    -------
+    str or None
+        One line with the path of the journal and the number of each
+        line, or None when every line holds an event.
+    """
+    journal = TodoSource.from_config(conf).journal
+    if not journal.unreadable:
+        return None
+    return (
+        f'warning: {journal.path}: skipped each unreadable line: '
+        f'{journal.unreadable}'
+    )
 
 
 def _is_json(conf: Configuration) -> bool:

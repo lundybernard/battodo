@@ -63,15 +63,39 @@ class Journal:
 
     @cached_property
     def text(self) -> str:
-        """The journal file. A journal that is not there is empty text."""
-        return (
-            self.path.read_text(encoding='utf-8') if self.path.exists() else ''
-        )
+        """The journal file. A journal that is not there is empty text.
+
+        A byte that is not UTF-8 becomes a lone surrogate.
+        """
+        if not self.path.exists():
+            return ''
+        return self.path.read_text(encoding='utf-8', errors='surrogateescape')
 
     @cached_property
     def events(self) -> list[dict[str, Any]]:
-        """Every event the text holds, in order."""
-        return [loads(line) for line in self.text.splitlines() if line.strip()]
+        """Every event the text holds, in order. Skips an unreadable line."""
+        return [event for _, event in self._records if event is not None]
+
+    @cached_property
+    def _records(self) -> list[tuple[int, dict[str, Any] | None]]:
+        """The number and the event of each line that is not blank."""
+        return [
+            (number, _event(line))
+            for number, line in enumerate(self.text.splitlines(), start=1)
+                if line.strip()
+        ]  # fmt: skip
+
+    @property
+    def unreadable(self) -> str:
+        """The number of each line that holds no event, such as `2, 5`.
+
+        Counted from 1. Empty when each line holds an event.
+        """
+        return ', '.join(
+            str(number)
+            for number, event in self._records
+                if event is None
+        )  # fmt: skip
 
     @property
     def streams(self) -> dict[str, list[dict[str, Any]]]:
@@ -132,6 +156,7 @@ class Journal:
     def _forget(self) -> None:
         """Drop the cached text and the events parsed from it."""
         self.__dict__.pop('text', None)
+        self.__dict__.pop('_records', None)
         self.__dict__.pop('events', None)
 
     def next_event(
@@ -167,8 +192,12 @@ class Journal:
 
     @property
     def next_seq(self) -> int:
-        """The `seq` of the next event: one past the events of the text."""
-        return len(self.events) + 1
+        """The `seq` of the next event: one past the lines of the text.
+
+        An unreadable line counts as one, and a blank line does not
+        count.
+        """
+        return len(self._records) + 1
 
     def next_stream_seq(self, stream_id: str) -> int:
         """The `stream_seq` of the next event of `stream_id`."""
@@ -184,3 +213,15 @@ class Journal:
     def _lead(self) -> str:
         """What precedes a new line: a line end if the text lacks its last."""
         return '\n' if self.text and not self.text.endswith('\n') else ''
+
+
+def _event(line: str) -> dict[str, Any] | None:
+    """The event that a line of the journal holds, or None without one."""
+    try:
+        # The strict encoding refuses a byte that is not UTF-8.
+        event = loads(line.encode())
+    except ValueError:
+        return None
+    if isinstance(event, dict) and 'stream_id' in event:
+        return event
+    return None
