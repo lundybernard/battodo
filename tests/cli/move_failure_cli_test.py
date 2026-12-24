@@ -124,19 +124,17 @@ class MoveFailureTests(TestCase):
                 )
 
     def test_no_room(t) -> None:
-        """A write that runs out of room names the file that it writes."""
+        """The list the task joins runs out of room: no file changes."""
         source = a_source(t)
         joined = source / 'b-list.md'
 
         with no_room():
             ret = cli_update(source, 'tm01ab', '--list', 'b-list')
 
-        written = files(source)
         t.assertEqual(ret, ('', f"[Errno 27] File too large: '{joined}'\n", 1))
-        t.assertEqual(written['a-list.md'], A_LIST)
-        # The write empties the list the task joins before it fails, so the
-        # test does not compare its text.
-        t.assertEqual(sorted(written), ['a-list.md', 'b-list.md'])
+        t.assertEqual(
+            files(source), {'a-list.md': A_LIST, 'b-list.md': B_LIST}
+        )
 
     def test_closed_task(t) -> None:
         """A reopen in another list writes that list alone."""
@@ -193,10 +191,11 @@ def files(source: Path) -> dict[str, str]:
 def make_read_only(t: TestCase, path: Path) -> None:
     """Take the write permission of `path` until the test ends.
 
-    The test skips where the process can still write the file, as root can.
+    The test skips where the process can still write there, as root can.
     """
-    t.addCleanup(path.chmod, path.stat().st_mode)
-    path.chmod(0o400)
+    mode = path.stat().st_mode
+    t.addCleanup(path.chmod, mode)
+    path.chmod(mode & ~0o222)
     if access(path, W_OK):
         t.skipTest('this process can write a read-only file')
 
