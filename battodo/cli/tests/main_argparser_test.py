@@ -6,18 +6,6 @@ from ..main import MESSAGES, argparser
 from .parsers import documented, subparsers
 
 
-def displayed(parser):
-    """Every user-facing string one parser holds, `None`s included."""
-    yield parser.usage
-    group = parser._subparsers
-    if group is not None:
-        yield group.title
-        yield group.description
-        yield from (action.metavar for action in group._group_actions)
-    for _, text in documented(parser):
-        yield text
-
-
 class MessageCatalogTests(TestCase):
     """Unit tests for battodo.cli.main.MESSAGES.
 
@@ -47,6 +35,18 @@ class MessageCatalogTests(TestCase):
 
         unused = set(MESSAGES.values()) - shown
         t.assertEqual(unused, set())
+
+
+def displayed(parser):
+    """Every user-facing string one parser holds, `None`s included."""
+    yield parser.usage
+    group = parser._subparsers
+    if group is not None:
+        yield group.title
+        yield group.description
+        yield from (action.metavar for action in group._group_actions)
+    for _, text in documented(parser):
+        yield text
 
 
 class ArgparserTests(TestCase):
