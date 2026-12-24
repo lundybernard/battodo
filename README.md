@@ -394,10 +394,11 @@ A config file sets the same value; see
 Tasks run through pixi, in isolated environments.
 
 ```bash
-pixi run tests        # the full gate: lint, typecheck, unit, integration, cli
-pixi run matrix       # unit, integration, cli on each supported Python
+pixi run tests        # the full gate: lint, typecheck, and the four suites below
+pixi run matrix       # the four suites on each supported Python
 pixi run unit         # unit suite under coverage, gated at 100%
 pixi run integration  # integration suite only
+pixi run behavioral   # behavioral suite only
 pixi run cli          # CLI suite only
 pixi run test         # unit suite only, no coverage, no gate
 pixi run typecheck    # mypy

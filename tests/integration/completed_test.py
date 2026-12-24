@@ -11,13 +11,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from battodo.completed import (
-    CompletedError,
-    Digest,
-    DigestJsonView,
-    DigestView,
-    Record,
-)
+from battodo.completed import Digest, DigestJsonView, Record
 
 # Wednesday. The week reaches back to 2026-07-30, the month to
 # 2026-08-01.
@@ -87,77 +81,6 @@ class DigestTests(TestCase):
                 Record(date(2026, 8, 5), 'van', 'Keep [attrs:x] as text'),
             ],
         )
-
-
-class RenderedDigestTests(TestCase):
-    """Contract tests for battodo.completed.DigestView.text."""
-
-    def setUp(t) -> None:
-        t.source = source_dir(t)
-
-    def rendered(t, source: Path, period: str) -> str:
-        """The digest `source` renders for `period`, at the pinned hour."""
-        return DigestView(Digest(source, NOW, period=period)).text
-
-    def test_text(t) -> None:
-        digest = t.rendered(t.source, 'week')
-
-        with t.subTest('the period, its span, and how much it holds'):
-            t.assertIn(
-                'Completed week: 2026-07-30 to 2026-08-05 — 3 done',
-                digest,
-            )
-
-        with t.subTest('each category heads its own table'):
-            t.assertIn('── Chores ', digest)
-
-        with t.subTest('a record shows its date and its ancestry'):
-            t.assertIn('  2026-08-04  Deck > Chip the brush pile', digest)
-
-        with t.subTest('a record outside the period is left out'):
-            t.assertNotIn('Land the parser rewrite', digest)
-
-        with t.subTest('and so is an abandoned one'):
-            t.assertNotIn('Rewrite the formula again', digest)
-
-        with t.subTest('a record shows its attributes after its title'):
-            attributed = t.rendered(source_dir(t, ATTRIBUTED_LOG), 'week')
-            t.assertIn(
-                '  2026-08-04  Renew it | online '
-                'confirmation=A1B2C3, place=Main St, Suite 4',
-                attributed,
-            )
-
-        with t.subTest('a shorter period reads as one day'):
-            today = t.rendered(t.source, 'today')
-            t.assertIn('Completed today: 2026-08-05 — 1 done', today)
-
-        with t.subTest('and the month reaches back to its first day'):
-            month = t.rendered(t.source, 'month')
-
-            t.assertIn(
-                'Completed month: 2026-08-01 to 2026-08-05 — 2 done',
-                month,
-            )
-
-        with (
-            t.subTest('a source with no log is an error'),
-            TemporaryDirectory() as bare,
-        ):
-            with t.assertRaises(CompletedError) as caught:
-                t.rendered(Path(bare), 'week')
-            t.assertEqual(
-                str(caught.exception),
-                f'completed log not found: {bare}/completed.md',
-            )
-
-        with t.subTest('so is a period with no definition'):
-            with t.assertRaises(ValueError) as unknown:
-                t.rendered(t.source, 'fortnight')
-            t.assertEqual(
-                str(unknown.exception),
-                "unknown period 'fortnight'; choose one of today, week, month",
-            )
 
 
 class DigestJsonViewTests(TestCase):

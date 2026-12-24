@@ -80,6 +80,7 @@ tests = { depends-on = [
     { task = "_typecheck", environment = "typecheck" },
     { task = "_unit", environment = "test" },
     { task = "_integration", environment = "test" },
+    { task = "_behavioral", environment = "test" },
     { task = "_cli", environment = "test" },
 ] }
 test = { depends-on = [{ task = "_test", environment = "test" }] }
@@ -87,10 +88,13 @@ unit = { depends-on = [{ task = "_unit", environment = "test" }] }
 integration = { depends-on = [
     { task = "_integration", environment = "test" },
 ] }
+behavioral = { depends-on = [
+    { task = "_behavioral", environment = "test" },
+] }
 cli = { depends-on = [{ task = "_cli", environment = "test" }] }
 # Per supported interpreter: unit-pyNNN runs the unit suite, and
-# tests-pyNNN runs the unit, integration, and CLI suites in that order.
-# matrix runs each tests-pyNNN in turn, oldest first. CI runs
+# tests-pyNNN runs the unit, integration, behavioral, and CLI suites in
+# that order. matrix runs each tests-pyNNN in turn, oldest first. CI runs
 # tests-pyNNN; locally these tasks check a requires-python claim.
 unit-py311 = { depends-on = [{ task = "_unit", environment = "test-py311" }] }
 unit-py312 = { depends-on = [{ task = "_unit", environment = "test-py312" }] }
@@ -100,26 +104,31 @@ unit-py315 = { depends-on = [{ task = "_unit", environment = "test-py315" }] }
 tests-py311 = { depends-on = [
     { task = "_unit", environment = "test-py311" },
     { task = "_integration", environment = "test-py311" },
+    { task = "_behavioral", environment = "test-py311" },
     { task = "_cli", environment = "test-py311" },
 ] }
 tests-py312 = { depends-on = [
     { task = "_unit", environment = "test-py312" },
     { task = "_integration", environment = "test-py312" },
+    { task = "_behavioral", environment = "test-py312" },
     { task = "_cli", environment = "test-py312" },
 ] }
 tests-py313 = { depends-on = [
     { task = "_unit", environment = "test-py313" },
     { task = "_integration", environment = "test-py313" },
+    { task = "_behavioral", environment = "test-py313" },
     { task = "_cli", environment = "test-py313" },
 ] }
 tests-py314 = { depends-on = [
     { task = "_unit", environment = "test-py314" },
     { task = "_integration", environment = "test-py314" },
+    { task = "_behavioral", environment = "test-py314" },
     { task = "_cli", environment = "test-py314" },
 ] }
 tests-py315 = { depends-on = [
     { task = "_unit", environment = "test-py315" },
     { task = "_integration", environment = "test-py315" },
+    { task = "_behavioral", environment = "test-py315" },
     { task = "_cli", environment = "test-py315" },
 ] }
 matrix = { depends-on = [
@@ -160,6 +169,7 @@ hypothesis = ">=6.167.1,<7"
 _test = "python -m unittest discover --top-level-directory . --start-directory battodo --pattern '*_test.py'"
 _unit = "coverage run --source=battodo -m unittest discover --top-level-directory . --start-directory battodo --pattern '*_test.py' && coverage report --fail-under=100"
 _integration = "python -m unittest discover --top-level-directory tests --start-directory tests/integration --pattern '*_test.py'"
+_behavioral = "python -m unittest discover --top-level-directory tests --start-directory tests/behavioral --pattern '*_test.py'"
 _cli = "python -m unittest discover --top-level-directory tests --start-directory tests/cli --pattern '*_test.py'"
 _property = "python -m unittest discover --top-level-directory tests --start-directory tests/property --pattern '*_test.py'"
 _oracle = "python -m unittest discover --top-level-directory tests --start-directory tests/oracle --pattern '*_test.py'"
