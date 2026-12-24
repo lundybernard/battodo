@@ -59,13 +59,13 @@ class ChangesetTests(TestCase):
             t.assertEqual(ret._lists_read, {t.path: A_LIST})
 
         with t.subTest('an error in the events leaves every file as it was'):
-            completion_events.side_effect = ValueError('refused')
+            completion_events.side_effect = ValueError('a refused event')
             completion = completion_of(t.source, 'A subtask that does not')
 
             with t.assertRaises(ValueError) as caught:
                 completion.write()
 
-            t.assertEqual(str(caught.exception), 'refused')
+            t.assertEqual(str(caught.exception), 'a refused event')
             t.assertEqual(t.path.read_text(encoding='utf-8'), A_LIST)
             t.assertFalse((t.source / 'completed.md').exists())
             t.assertFalse((t.source / '.journal').exists())
