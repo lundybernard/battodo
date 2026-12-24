@@ -12,6 +12,7 @@ from ..completed_log import (
 )
 from ..journal import COMPLETED_EVENT, SCRATCHED_EVENT, Journal
 from ..parser import SCHEMA_FIELDS
+from .replacement import Replacement
 
 # The status of each event the log records. It records no other event.
 LOG_STATUSES = {
@@ -68,20 +69,15 @@ class Changeset:
         OSError
             A file cannot be read or written. The error of a list write
             names its file.
-        UnicodeError
-            A text cannot be encoded or decoded. The error names no file.
+        ValueError
+            A text cannot be encoded or decoded. The error of a list write
+            names its file.
         """
         # Read before the first write, so an error in one changes no file.
         entries = self._entries
         changed = self._changed
         for path, text in changed.items():
-            try:
-                path.write_text(text)
-            except OSError as error:
-                # An error after the file opens, as on a full disk, names
-                # no file.
-                error.filename = str(path)
-                raise
+            Replacement(path, text).write()
         CompletedLog(self.source).append(entries)
         journal = Journal(self.source)
         for event in self.events:

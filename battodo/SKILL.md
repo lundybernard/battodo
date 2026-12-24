@@ -140,6 +140,17 @@ btodo note <selector> [TEXT] [--attrs ATTRS]
 ```
 
 - `<list>` is a filename stem: `chores` for `chores.md`.
+- A write replaces a list file as a whole. When the write of a list
+  fails, btodo exits 1, names the list file, and leaves its old text as
+  it was.
+- A write of a list needs write permission on the source directory too.
+  Without it, btodo refuses with
+  `[Errno 13] Permission denied: '<source>/<list>.md'`, also when the
+  list file itself is writable.
+- The new file keeps the group and the mode of the old one. When btodo
+  cannot keep the group, it refuses with
+  `[Errno 1] Operation not permitted: '<source>/<list>.md'`. Tell the
+  user, who changes the group of the file or your groups.
 - `-p` is the priority multiplier, 0 and up. `--loe` is the level of
   effort, a whole number of 1 or more. `--repeat` is `Nd`, `Nw`,
   `weekly:DAY` or `monthly:N`. In a month with fewer than N days,
@@ -258,9 +269,9 @@ reopens it under the same id.
   task's own list is no change: with no other option, `update` exits 1
   with "nothing to update" and writes nothing.
 - A move writes the list that the task joins, then the list that it
-  leaves. When btodo cannot open the second one to write it, `update`
-  exits 1, names that file, and records no event. The task then stands
-  in both lists: tell the user, who removes one copy by hand.
+  leaves. When btodo cannot write the second one, `update` exits 1,
+  names that file, and records no event. The task then stands in both
+  lists: tell the user, who removes one copy by hand.
 - `--with-subtasks` on an open task exits 1.
 - Several closed tasks that match exit 1 and print one per line,
   `<id>  <last event day>  <title>`, as `history` does.
