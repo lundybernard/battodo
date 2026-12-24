@@ -68,7 +68,13 @@ class ChangesetTests(TestCase):
 
             t.assertEqual(reads.mock_calls, every_read)
             t.assertEqual(
-                [ret.lists, ret.events, ret.path, ret.source, ret.lists_read],
+                [
+                    ret._lists,
+                    ret._events,
+                    ret._path,
+                    ret._source,
+                    ret._lists_read,
+                ],
                 values,
             )
 
@@ -91,7 +97,7 @@ class ChangesetTests(TestCase):
     @patch(f'{SRC}._text_of', autospec=True)
     def test_refuse_changed(t, text_of: MagicMock) -> None:
         with t.subTest('each file holds the text read: no refusal'):
-            text_of.side_effect = t.cs.lists_read.get
+            text_of.side_effect = t.cs._lists_read.get
 
             t.cs.refuse_changed()
 
@@ -145,7 +151,7 @@ class ChangesetTests(TestCase):
 
         entries.side_effect = lambda: read('records', ['a record'])
         refuse_changed.side_effect = lambda changeset: steps.append('check')
-        changed.side_effect = lambda: read('comparison', t.cs.lists)
+        changed.side_effect = lambda: read('comparison', t.cs._lists)
         listed[t.path].write.side_effect = lambda: steps.append('list')
         listed[t.other].write.side_effect = lambda: steps.append('other')
         log = completed_log.return_value
@@ -239,7 +245,7 @@ class ChangesetTests(TestCase):
 
         with t.subTest('no list that was read with its text'):
             ordered.reset_mock()
-            t.cs.lists_read[t.path] = 'the list as written'
+            t.cs._lists_read[t.path] = 'the list as written'
 
             ret = t.cs._changed
 
@@ -251,7 +257,7 @@ class ChangesetTests(TestCase):
             (t.other, 'the other list'),
             (sentinel.third, 'the third list'),
         ]
-        t.cs.lists = dict([*others, at_path])
+        t.cs._lists = dict([*others, at_path])
 
         ret = t.cs._ordered
 
@@ -265,7 +271,7 @@ class ChangesetTests(TestCase):
         with t.subTest('a record of each close, in the order of the events'):
             done = Event('TaskCompleted', 'task/cc03ef', sentinel.done)
             scratched = Event('TaskScratched', 'task/pp02cd', sentinel.gone)
-            t.cs.events = [t.events[0], done, scratched]
+            t.cs._events = [t.events[0], done, scratched]
 
             ret = t.cs._entries
 
@@ -278,7 +284,9 @@ class ChangesetTests(TestCase):
         with t.subTest('no other event takes a record'):
             log_entry.reset_mock()
             others = ['TaskAdded', 'TaskUpdated', 'TaskAnnotated']
-            t.cs.events = [Event(other, 'task/pp02cd', {}) for other in others]
+            t.cs._events = [
+                Event(other, 'task/pp02cd', {}) for other in others
+            ]
 
             ret = t.cs._entries
 

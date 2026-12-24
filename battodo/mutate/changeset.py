@@ -40,11 +40,11 @@ class Changeset:
         source: Path,
         lists_read: dict[Path, str],
     ) -> None:
-        self.lists = lists
-        self.events = events
-        self.path = path
-        self.source = source
-        self.lists_read = lists_read
+        self._lists = lists
+        self._events = events
+        self._path = path
+        self._source = source
+        self._lists_read = lists_read
 
     @classmethod
     def from_mutation(cls, mutation: 'Mutation') -> 'Changeset':
@@ -71,7 +71,7 @@ class Changeset:
         ValueError
             A list changed. The error names its file.
         """
-        for path, text in self.lists_read.items():
+        for path, text in self._lists_read.items():
             if _text_of(path) != text:
                 raise ValueError(
                     f"'{path}' changed after btodo read it: read the list "
@@ -99,9 +99,9 @@ class Changeset:
         self.refuse_changed()
         for path, text in self._changed.items():
             Replacement(path, text).write()
-        CompletedLog(self.source).append(entries)
-        Journal(self.source).extend(
-            self.events, actor=ACTOR, source_file=self.path.name
+        CompletedLog(self._source).append(entries)
+        Journal(self._source).extend(
+            self._events, actor=ACTOR, source_file=self._path.name
         )
 
     @property
@@ -109,7 +109,7 @@ class Changeset:
         """The completed-log record of each close among the events."""
         return [
             LogEntry(event).text
-            for event in self.events
+            for event in self._events
                 if event.type in LOG_STATUSES
         ]  # fmt: skip
 
@@ -122,7 +122,7 @@ class Changeset:
         return {
             path: text
             for path, text in self._ordered
-                if self.lists_read[path] != text
+                if self._lists_read[path] != text
         }  # fmt: skip
 
     @property
@@ -133,8 +133,8 @@ class Changeset:
         write then leaves the task in both lists, never in none.
         """
         return sorted(
-            self.lists.items(),
-            key=lambda listed: listed[0] != self.path,
+            self._lists.items(),
+            key=lambda listed: listed[0] != self._path,
         )
 
 

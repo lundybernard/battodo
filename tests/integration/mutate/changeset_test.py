@@ -54,10 +54,10 @@ class ChangesetTests(TestCase):
 
             ret = Changeset.from_mutation(update)
 
-            t.assertEqual(ret.lists, update.lists)
-            t.assertEqual(ret.events, update.events)
-            t.assertEqual((ret.path, ret.source), (t.path, t.source))
-            t.assertEqual(ret.lists_read, {t.path: A_LIST})
+            t.assertEqual(ret._lists, update.lists)
+            t.assertEqual(ret._events, update.events)
+            t.assertEqual((ret._path, ret._source), (t.path, t.source))
+            t.assertEqual(ret._lists_read, {t.path: A_LIST})
 
         with t.subTest('an error in the events leaves every file as it was'):
             completion_events.side_effect = ValueError('refused')
