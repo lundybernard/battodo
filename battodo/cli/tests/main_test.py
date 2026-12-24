@@ -195,13 +195,15 @@ class ArgparserTests(TestCase):
             args = t.parser.parse_args(['view'])
             t.assertIsNone(getattr(args, 'battodo.view.top'))
 
-        with t.subTest('the string as typed when it is'):
+        with t.subTest('the string as typed when the flag is given'):
             args = t.parser.parse_args(['view', '--top', '2'])
             t.assertEqual(getattr(args, 'battodo.view.top'), '2')
 
         count_error = 'the item count must be a whole number of 1 or more'
         for value in ('0', '-1', 'five'):
-            with t.subTest(f'a top of {value} exits with a usage error'):
+            with t.subTest(
+                f'exit code 2 and the error on stderr when given {value}'
+            ):
                 stderr = StringIO()
 
                 with (
@@ -217,11 +219,11 @@ class ArgparserTests(TestCase):
                 )
 
     def test_view_all(t):
-        with t.subTest('Default: False'):
+        with t.subTest('False when the flag is not given'):
             args = t.parser.parse_args(['view'])
             t.assertFalse(args.show_all)
 
-        with t.subTest('view --all asks for every item'):
+        with t.subTest('True when the flag is given'):
             args = t.parser.parse_args(['view', '--all'])
             t.assertTrue(args.show_all)
 
@@ -241,7 +243,7 @@ class ArgparserTests(TestCase):
             (['skill'], 'skill'),
         ]
         for argv, name in cases:
-            with t.subTest(name):
+            with t.subTest(f'{name} when given {" ".join(argv)}'):
                 args = t.parser.parse_args(argv)
                 t.assertEqual(args.command.name, name)
 
@@ -254,13 +256,13 @@ class ArgparserTests(TestCase):
         }
 
         for argv, expected in cases.items():
-            with t.subTest(' '.join(argv)):
+            with t.subTest(f'{expected} when given {" ".join(argv)}'):
                 args = t.parser.parse_args(list(argv))
                 t.assertEqual(getattr(args, 'battodo.loglevel'), expected)
 
     def test_add_priority_spellings(t):
         for flag in ('-p', '--priority'):
-            with t.subTest(flag):
+            with t.subTest(f'4 when given {flag} 4'):
                 args = t.parser.parse_args(
                     ['list', 'chores', 'add', 'X', flag, '4']
                 )
@@ -276,7 +278,7 @@ class ArgparserTests(TestCase):
     def test_selector(t):
         commands = ('show', 'update', 'done', 'note', 'history')
         for command in commands:
-            with t.subTest(command):
+            with t.subTest(f'the selector as typed when given {command}'):
                 args = t.parser.parse_args(['task', 'brush pile', command])
                 t.assertEqual(args.selector, 'brush pile')
 
@@ -289,11 +291,11 @@ class ArgparserTests(TestCase):
                 args = t.parser.parse_args(argv)
                 t.assertIsNone(args.description)
 
-            with t.subTest(f'{argv[2]} --description holds its text'):
+            with t.subTest(f'{argv[2]} holds the typed text when given one'):
                 args = t.parser.parse_args([*argv, '--description', 'A\nB'])
                 t.assertEqual(args.description, 'A\nB')
 
-            with t.subTest(f'{argv[2]} --description takes an empty text'):
+            with t.subTest(f'{argv[2]} holds an empty text when given one'):
                 args = t.parser.parse_args([*argv, '--description', ''])
                 t.assertEqual(args.description, '')
 
@@ -302,7 +304,7 @@ class ArgparserTests(TestCase):
             args = t.parser.parse_args(['task', 'brush pile', 'update'])
             t.assertIsNone(args.list_name)
 
-        with t.subTest('--list holds the name of a list'):
+        with t.subTest('the name as typed when given'):
             args = t.parser.parse_args(
                 ['task', 'brush pile', 'update', '--list', 'chores'],
             )
@@ -313,40 +315,40 @@ class ArgparserTests(TestCase):
             args = t.parser.parse_args(['task', 'brush pile', 'update'])
             t.assertIsNone(args.repeat)
 
-        with t.subTest('--repeat holds its text, None as a word'):
+        with t.subTest('the string None when given None'):
             args = t.parser.parse_args(
                 ['task', 'brush pile', 'update', '--repeat', 'None'],
             )
             t.assertEqual(args.repeat, 'None')
 
     def test_update_with_subtasks(t):
-        with t.subTest('off when not given'):
+        with t.subTest('False when not given'):
             args = t.parser.parse_args(['task', 'brush pile', 'update'])
             t.assertFalse(args.with_subtasks)
 
-        with t.subTest('on when given'):
+        with t.subTest('True when given'):
             args = t.parser.parse_args(
                 ['task', 'brush pile', 'update', '--with-subtasks'],
             )
             t.assertTrue(args.with_subtasks)
 
     def test_done_date(t):
-        with t.subTest('Default: None'):
+        with t.subTest('None when not given'):
             args = t.parser.parse_args(['task', 'brush pile', 'done'])
             t.assertIsNone(args.date)
 
-        with t.subTest('done --date accepts an ISO date string'):
+        with t.subTest('the date as typed when given'):
             args = t.parser.parse_args(
                 ['task', 'brush pile', 'done', '--date', '2026-08-15'],
             )
             t.assertEqual(args.date, '2026-08-15')
 
     def test_done_scratch(t):
-        with t.subTest('off when not given'):
+        with t.subTest('False when not given'):
             args = t.parser.parse_args(['task', 'brush pile', 'done'])
             t.assertFalse(args.scratch)
 
-        with t.subTest('on when given'):
+        with t.subTest('True when given'):
             args = t.parser.parse_args(
                 ['task', 'brush pile', 'done', '--scratch']
             )
@@ -362,7 +364,7 @@ class ArgparserTests(TestCase):
                 args = t.parser.parse_args(argv)
                 t.assertEqual((args.attrs, args.note), (None, None))
 
-            with t.subTest(f'{argv[2]} takes both'):
+            with t.subTest(f'{argv[2]}: both texts when both are given'):
                 given = [*argv, '--attrs', 'cost=45.00', '--note', 'a note']
                 args = t.parser.parse_args(given)
                 t.assertEqual(
@@ -374,7 +376,7 @@ class ArgparserTests(TestCase):
             args = t.parser.parse_args(['task', 'brush pile', 'note'])
             t.assertEqual((args.text, args.attrs), (None, None))
 
-        with t.subTest('the text and the attributes'):
+        with t.subTest('the text and the attributes when both are given'):
             given = [
                 'task',
                 'brush pile',
@@ -386,7 +388,9 @@ class ArgparserTests(TestCase):
             args = t.parser.parse_args(given)
             t.assertEqual((args.text, args.attrs), ('Too wet', 'cost=0'))
 
-        with t.subTest('note takes no --note'):
+        with t.subTest(
+            'exit code 2 and the error on stderr when given --note'
+        ):
             stderr = StringIO()
 
             with redirect_stderr(stderr), t.assertRaises(SystemExit) as caught:
@@ -406,11 +410,13 @@ class ArgparserTests(TestCase):
             t.assertEqual(args.period, 'week')
 
         for period in ('today', 'week', 'month'):
-            with t.subTest(period):
+            with t.subTest(f'{period} when given {period}'):
                 args = t.parser.parse_args(['completed', period])
                 t.assertEqual(args.period, period)
 
-        with t.subTest('a period with no definition is a usage error'):
+        with t.subTest(
+            'exit code 2 and the error on stderr when given fortnight'
+        ):
             stderr = StringIO()
 
             with redirect_stderr(stderr), t.assertRaises(SystemExit) as caught:
@@ -429,11 +435,11 @@ class ArgparserTests(TestCase):
         }
         for dest, flags in spellings.items():
             for flag in flags:
-                with t.subTest(flag):
+                with t.subTest(f'chosen when given {flag}'):
                     args = t.parser.parse_args([flag, 'chosen', 'view'])
                     t.assertEqual(getattr(args, dest), 'chosen')
 
-        with t.subTest('neither is required'):
+        with t.subTest('None for both when neither is given'):
             args = t.parser.parse_args(['view'])
             t.assertIsNone(args.config_file)
             t.assertIsNone(args.config_env)
