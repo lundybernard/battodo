@@ -9,7 +9,7 @@ from hypothesis import event, given
 from hypothesis import strategies as st
 
 from battodo.parser import OPEN_HEADING
-from tests.cli.import_lists_cli_test import (
+from tests.import_script import (
     REFUSED,
     files,
     replayed,

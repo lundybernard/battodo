@@ -5,7 +5,6 @@ The round-trip tests run the script as a user runs it. `ListImportTests` and
 """
 
 import sys
-from contextlib import redirect_stderr, redirect_stdout
 from fcntl import LOCK_EX, LOCK_NB, flock
 from io import StringIO
 from json import loads
@@ -19,15 +18,21 @@ from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
 from battodo.journal import Journal
-from battodo.list_text import ListText
 from battodo.lists import TodoSource
 from battodo.mutate.replacement import Replacement
-from battodo.projection import Projection
+from tests.import_script import (
+    REFUSED,
+    SCRIPT,
+    files,
+    replayed,
+    run_script,
+    tree,
+    write_files,
+)
 from tests.sources import empty_dir
 
 from .source_lock_cli_test import SHORT, held
 
-SCRIPT = Path(__file__).parents[2] / 'scripts' / 'import_lists.py'
 # A list with each line that the import changes, and each that it keeps.
 ALPHA = """# Alpha
 
@@ -118,7 +123,6 @@ RECORD = (
     ' {"title": "One", "done": false, "fields": {"ID": "one111"},'
     ' "list": "alpha"}}}\n'
 )
-REFUSED = 'refused, no list or journal is written'
 CANNOT_REBUILD = 'the journal cannot rebuild the line'
 NO_GAMMA = "the journal holds the list 'gamma', but it has no list file"
 ANOTHER_LINE = 'the new text has another line than'
@@ -825,19 +829,6 @@ class AcceptedShapeTests(TestCase):
                 t.assertEqual(replayed(source), {'a-list': text})
 
 
-def files(source: Path) -> dict[str, str]:
-    """The text of each list file, by the name of the list."""
-    return {
-        path.stem: path.read_bytes().decode() for path in source.glob('*.md')
-    }
-
-
-def replayed(source: Path) -> dict[str, str]:
-    """The text that the journal gives for each list."""
-    lists = Projection(Journal(source).events).lists
-    return {name: ListText(state).text for name, state in lists.items()}
-
-
 def written(count: int, backup: Path) -> str:
     """The last three lines of a run that imported `count` lists."""
     done = f'imported {count} lists; the backup is {backup}\n'
@@ -889,40 +880,6 @@ def a_source(t: TestCase) -> Path:
     source = empty_dir(t).resolve() / 'source'
     source.mkdir()
     return source
-
-
-def write_files(source: Path, **texts: str) -> None:
-    """Write each text to the file of the list that carries its name."""
-    for name, text in texts.items():
-        (source / f'{name}.md').write_bytes(text.encode())
-
-
-def tree(directory: Path) -> dict[str, bytes]:
-    """The bytes of each file below the directory, by its relative path."""
-    return {
-        str(path.relative_to(directory)): path.read_bytes()
-        for path in directory.rglob('*')
-            if path.is_file()
-    }  # fmt: skip
-
-
-def run_script(*args: str) -> tuple[str, str, Any]:
-    """Run the script. Returns stdout, stderr and the exit code.
-
-    The code of a refusal is its message, which Python prints on stderr,
-    with exit code 1. The code is None when the script ends by itself.
-    """
-    out, err = StringIO(), StringIO()
-    with (
-        patch.object(sys, 'argv', [str(SCRIPT), *args]),
-        redirect_stdout(out),
-        redirect_stderr(err),
-    ):
-        try:
-            run_path(str(SCRIPT), run_name='__main__')
-        except SystemExit as exit:
-            return out.getvalue(), err.getvalue(), exit.code
-    return out.getvalue(), err.getvalue(), None
 
 
 def last_line(err: str) -> str:
