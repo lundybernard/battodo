@@ -17,6 +17,7 @@ from .journal import (
     UPDATED_EVENT,
 )
 from .journal_event import JournalEvent
+from .list_header import ListHeader
 from .parser import FIELD_NAMES, OPEN_HEADING
 
 # The type of the event that records the full state of one list.
@@ -90,6 +91,7 @@ class SourceState:
         """The method that writes a change, by the type of its event."""
         return {
             IMPORTED_EVENT: self._import_list,
+            LIST_UPDATED_EVENT: self._update_list,
             ADDED_EVENT: self._update,
             UPDATED_EVENT: self._update,
             COMPLETED_EVENT: self._complete,
@@ -114,7 +116,9 @@ class SourceState:
 
     def _update_list(self, change: 'TaskChange') -> None:
         """Write the change into its list. No effect without an import."""
-        raise NotImplementedError
+        name = change.event.snapshot['name']
+        if name in self.lists:
+            self.lists[name].edit(change.delta)
 
     def _update(self, change: 'TaskChange') -> None:
         """Write the change into its task."""
@@ -255,7 +259,7 @@ class ListState:
     @property
     def title(self) -> str | None:
         """The title that the header holds, or None without one."""
-        raise NotImplementedError
+        return ListHeader(self.header).title
 
     def edit(self, delta: dict[str, Any]) -> None:
         """Write the title and the parked mark that `delta` changes.
@@ -263,7 +267,18 @@ class ListState:
         The edit replaces `header` and `footer`, so a shallow copy of the
         state can take it.
         """
-        raise NotImplementedError
+        if 'title' in delta:
+            self.header = ListHeader(self.header).titled(delta['title'][1])
+        if 'parked' in delta:
+            self._park(delta['parked'][1])
+
+    def _park(self, parked: bool) -> None:
+        """Put the parked mark in the header, or take out each mark."""
+        if parked:
+            self.header = ListHeader(self.header).parked
+            return
+        self.header = ListHeader(self.header).unparked
+        self.footer = ListHeader(self.footer).unparked
 
     def take(self, task: 'TaskState') -> None:
         """Put `task` last in the list.
