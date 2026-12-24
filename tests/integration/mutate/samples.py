@@ -156,12 +156,11 @@ def update_of(
     task: Task,
     fields: dict[str, str],
     attrs: dict[str, str] | None = None,
-    with_subtasks: bool = False,
     **named: str,
 ) -> Update:
     """The update of `task` that names `fields` and the values in `named`."""
     supplied = supplied_edit(fields, **named)
-    return Update(task, supplied, attrs, with_subtasks)
+    return Update(task, supplied, attrs)
 
 
 def supplied_edit(

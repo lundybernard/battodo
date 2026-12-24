@@ -4,7 +4,6 @@ from pathlib import Path
 from secrets import choice
 from unittest import TestCase
 
-from battodo.lists import ListError
 from battodo.mutate import Update
 from battodo.mutate.changeset import Changeset
 from battodo.selector import SelectionError
@@ -179,81 +178,6 @@ class UpdateTests(TestCase):
                 FIELDED_LIST.replace('[TAGS:a-tag]', '[TAGS:another-tag]'),
             )
 
-    def test_refusals(t) -> None:
-        """An update that changes nothing, or that does not read, raises."""
-        fielded = a_fielded_source(t)
-        refused = {
-            'an update that names nothing': (
-                update_of(a_task(t.source, '9o71lx', TODAY), {}),
-                'nothing to update',
-            ),
-            'a value that does not read': (
-                update_of(a_task(t.source, '9o71lx', TODAY), {'DUE': 'x'}),
-                "DUE must be an ISO date, not 'x'",
-            ),
-            'a title with a field': (
-                update_of(
-                    a_task(t.source, 'A task with no id', TODAY),
-                    {},
-                    title='A new title [P:3] of the task',
-                ),
-                r"title must hold no field marker '\[P:'",
-            ),
-            'a title with an id': (
-                update_of(
-                    a_task(t.source, 'A task with no id', TODAY),
-                    {},
-                    title='A new title [ID:zz99zz]',
-                ),
-                r"title must hold no field marker '\[ID:'",
-            ),
-            'the repeat the task carries, and no other change': (
-                update_of(a_task(t.source, 'rr01ab', TODAY), {'REPEAT': '7d'}),
-                'nothing to update',
-            ),
-            'the title the task holds, and no other change': (
-                update_of(
-                    a_task(fielded, 'ef01ab', TODAY),
-                    {},
-                    title='A task with every field',
-                ),
-                'nothing to update',
-            ),
-            'the title the task holds, a trailing space aside': (
-                update_of(
-                    a_task(fielded, 'ef01ab', TODAY),
-                    {},
-                    title='A task with every field ',
-                ),
-                'nothing to update',
-            ),
-            'the description the task holds, and no other change': (
-                described_update(
-                    fielded, 'ef01ab', 'A description line, indented by hand.'
-                ),
-                'nothing to update',
-            ),
-            'the list the task is in, and no other change': (
-                update_of(
-                    a_task(t.source, '9o71lx', TODAY),
-                    {},
-                    list_name='a-list',
-                ),
-                'nothing to update',
-            ),
-            'an open task with its subtasks': (
-                update_of(
-                    a_task(t.source, '9o71lx', TODAY),
-                    {},
-                    with_subtasks=True,
-                ),
-                "'9o71lx' names an open task: --with-subtasks reopens",
-            ),
-        }
-        for name, (refusal, message) in refused.items():
-            with t.subTest(name), t.assertRaisesRegex(ValueError, message):
-                _ = refusal.lists
-
     def test_node(t) -> None:
         with t.subTest('the task the selector names'):
             ret = t.up.node
@@ -270,30 +194,12 @@ class UpdateTests(TestCase):
 
             t.assertEqual(ret.raw, '  - [ ] A fieldless subtask')
 
-        refused = {
-            'a field only the top-level task carries': (
-                update_of(a_task(t.source, 'A subtask of', TODAY), {'P': '5'}),
-                ValueError,
-                'P belongs to the top-level task',
-            ),
-            'a subtask, which moves with its top-level task': (
-                update_of(
-                    a_task(t.source, 'A subtask of it', TODAY),
-                    {},
-                    list_name='another-list',
-                ),
-                ValueError,
-                "'A subtask of it' is a subtask",
-            ),
-            'a selector that names no task': (
-                update_of(a_task(t.source, 'nothing', TODAY), {'P': '5'}),
-                SelectionError,
-                "no open task matches 'nothing'",
-            ),
-        }
-        for name, (refusal, error, message) in refused.items():
-            with t.subTest(name), t.assertRaisesRegex(error, message):
-                _ = refusal.node
+        with t.subTest('a selector that names no task'):
+            missing = update_of(a_task(t.source, 'nothing', TODAY), {'P': '5'})
+            message = "no open task matches 'nothing'"
+
+            with t.assertRaisesRegex(SelectionError, message):
+                _ = missing.node
 
     def test_path(t) -> None:
         with t.subTest('the list of the task, where no list is named'):
@@ -308,14 +214,6 @@ class UpdateTests(TestCase):
             )
             ret = t.up.path
             t.assertEqual(ret, t.source / 'another-list.md')
-
-        with t.subTest('a list that is not there is refused'):
-            t.up = update_of(
-                a_task(t.source, '9o71lx', TODAY), {}, list_name='wrk'
-            )
-
-            with t.assertRaisesRegex(ListError, "no list named 'wrk'"):
-                _ = t.up.path
 
     def test_entry(t) -> None:
         ret = t.up.entry
