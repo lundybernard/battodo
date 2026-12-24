@@ -51,12 +51,12 @@ class TodoDocument:
     """
 
     def __init__(self, source: str) -> None:
-        self.source = source
+        self._raw_source = source
 
     @cached_property
     def lines(self) -> list[str]:
         """The source text, split into verbatim lines."""
-        return self.source.split('\n')
+        return self._raw_source.split('\n')
 
     @cached_property
     def tasks(self) -> list['TaskNode']:
@@ -639,7 +639,7 @@ class TaskLine:
     raw: str
 
     @property
-    def checkbox(self) -> re.Match[str]:
+    def _checkbox(self) -> re.Match[str]:
         """The `CHECKBOX_RE` match of the line.
 
         Raises
@@ -652,17 +652,17 @@ class TaskLine:
     @property
     def indent(self) -> int:
         """The width of the indent before the checkbox."""
-        return len(self.checkbox.group(1))
+        return len(self._checkbox.group(1))
 
     @property
     def done(self) -> bool:
         """Whether the box carries an x, in either case."""
-        return self.checkbox.group(2) in 'xX'
+        return self._checkbox.group(2) in 'xX'
 
     @property
     def _body(self) -> str:
         """The text after the checkbox: the title and the fields."""
-        return self.checkbox.group(3)
+        return self._checkbox.group(3)
 
     @property
     def title(self) -> str:
