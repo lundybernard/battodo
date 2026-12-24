@@ -17,11 +17,11 @@ _LOG = """\
 # Completed Tasks
 
 <!-- YYYY-MM-DD | CATEGORY | DONE | TITLE [P:N] -->
-2026-07-29 | work | DONE | Land the parser rewrite [P:4]
-2026-08-05 | work | DONE | Update the log [P:25] [TAGS:worklog]
-2026-07-31 | van | DONE | Rebuild the galley shelf [LOE:2]
-2026-08-04 | work | SCRATCHED | Rewrite the formula again
-2026-08-04 | chores | DONE | Deck > Chip the brush pile [LOE:2]
+2026-07-29 | work | DONE | A record before the week [P:4]
+2026-08-05 | work | DONE | A record of today [P:25] [TAGS:worklog]
+2026-07-31 | van | DONE | A record before the month [LOE:2]
+2026-08-04 | work | SCRATCHED | A scratched record
+2026-08-04 | chores | DONE | A parent > A record [LOE:2]
 """
 
 

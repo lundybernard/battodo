@@ -11,7 +11,7 @@ from tests.digests import UTC_MORNING, a_log_source
 
 # One record with attributes, its title holding a separator.
 ATTRIBUTED_LOG = """\
-2026-08-04 | chores | DONE | Renew it | online [P:3] \
+2026-08-04 | chores | DONE | A title | its rest [P:3] \
 [attrs:{"confirmation": "A1B2C3", "place": "Main St, Suite 4"}]
 """
 
@@ -41,11 +41,11 @@ class DigestViewTests(TestCase):
 
     def test_record_shows_its_date_and_ancestry(t) -> None:
         ret = digest_text(t.source, 'week')
-        t.assertIn('  2026-08-04  Deck > Chip the brush pile', ret)
+        t.assertIn('  2026-08-04  A parent > A record', ret)
 
     def test_record_shows_its_attributes_after_its_title(t) -> None:
         t.log.write_text(
-            '2026-08-04 | chores | DONE | Renew it | online [P:3] '
+            '2026-08-04 | chores | DONE | A title | its rest [P:3] '
             '[attrs:{"confirmation": "A1B2C3", "place": "Main St, Suite 4"}]',
             encoding='utf-8',
         )
@@ -53,18 +53,18 @@ class DigestViewTests(TestCase):
         ret = digest_text(t.source, 'week')
 
         t.assertIn(
-            '  2026-08-04  Renew it | online '
+            '  2026-08-04  A title | its rest '
             'confirmation=A1B2C3, place=Main St, Suite 4',
             ret,
         )
 
     def test_record_outside_the_period_is_left_out(t) -> None:
         ret = digest_text(t.source, 'week')
-        t.assertNotIn('Land the parser rewrite', ret)
+        t.assertNotIn('A record before the week', ret)
 
     def test_scratched_record_is_left_out(t) -> None:
         ret = digest_text(t.source, 'week')
-        t.assertNotIn('Rewrite the formula again', ret)
+        t.assertNotIn('A scratched record', ret)
 
     def test_source_without_a_log_is_refused(t) -> None:
         t.log.unlink()
