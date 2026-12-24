@@ -55,6 +55,17 @@ def _arguments() -> Namespace:
     """The arguments of the command line."""
     parser = ArgumentParser(description='Import each list into the journal.')
     parser.add_argument('source', type=Path, help='the source directory')
+    parser.add_argument(
+        '--write',
+        action='store_true',
+        help='write the lists and the journal; the default is a dry run',
+    )
+    parser.add_argument(
+        '--backup',
+        type=Path,
+        metavar='DIR',
+        help='a new directory for a copy of the source; --write needs it',
+    )
     args = parser.parse_args()
     if not args.source.is_dir():
         parser.error(f'{args.source} is not a directory')
@@ -63,6 +74,8 @@ def _arguments() -> Namespace:
 
 def _run(args: Namespace) -> None:
     """Check the source, and show the change of each list."""
+    if args.write or args.backup:
+        raise NotImplementedError
     source = SourceImport(args.source)
     try:
         source.check()

@@ -6,15 +6,24 @@ The round-trip tests run the script as a user runs it. `ListImportTests` and
 
 import sys
 from contextlib import redirect_stderr, redirect_stdout
+from fcntl import LOCK_EX, LOCK_NB, flock
 from io import StringIO
+from json import loads
+from os import O_RDONLY, close, fsync, utime
+from os import open as os_open
 from pathlib import Path
 from runpy import run_path
+from shutil import copytree, rmtree
 from tempfile import TemporaryDirectory
-from typing import Any
+from typing import Any, cast
 from unittest import TestCase
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
+from battodo.journal import Journal
+from battodo.list_text import ListText
 from battodo.lists import TodoSource
+from battodo.mutate.replacement import Replacement
+from battodo.projection import Projection
 
 from .source_lock_cli_test import SHORT, held
 
@@ -47,6 +56,32 @@ free text
 # A list with no line end at the end.
 BETA = '# Beta\n\n## Open\n\n- [x] Three'
 GAMMA = '# Gamma\n\n## Open\n\n## Done\n'
+# The text of each list after the import.
+WRITTEN = {
+    'alpha': """# Alpha
+
+<!-- battodo:parked -->
+Active: some words
+Blocked by: some words
+
+## Open
+
+
+- [ ] One [P:3] [ID:one111]
+      its description
+  - [ ] One a [ID:51rx89]
+    - [ ] One a deep [LOE:2] [ID:0tzqr5]
+  - [x] One b [ID:oneb11]
+- [ ] Two [P:1] [ID:rgbv3b]
+- [ ] Two [P:1] [ID:hp1sbm]
+
+## Notes
+
+free text
+""",
+    'beta': '# Beta\n\n## Open\n\n- [x] Three [ID:m6kf0n]',
+    'gamma': GAMMA,
+}
 CHANGES = """alpha.md: 4 new ids, 3 lines go
 --- alpha.md
 +++ alpha.md
@@ -85,6 +120,7 @@ RECORD = (
 )
 REFUSED = 'refused, no list or journal is written'
 CANNOT_REBUILD = 'the journal cannot rebuild the line'
+NO_GAMMA = "the journal holds the list 'gamma', but it has no list file"
 ANOTHER_LINE = 'the new text has another line than'
 # A list with each kind of line that `Revision` tells apart.
 REVISED = """# A
@@ -173,10 +209,34 @@ class ArgumentTests(TestCase):
         write_files(source, alpha=ALPHA)
         before = tree(source)
         missing = source / 'missing'
+        inside, above = source / 'backup', source.parent
+        link = above / 'link'
+        link.symlink_to(source)
+        write = [str(source), '--write', '--backup']
         cases = {
             'a missing source': (
                 [str(missing)],
                 f'{missing} is not a directory',
+            ),
+            'a write without a backup': (
+                [str(source), '--write'],
+                '--write needs --backup',
+            ),
+            'a backup in the source': (
+                [*write, str(inside)],
+                f'{inside} is in the source directory',
+            ),
+            'a backup in the source, through a link': (
+                [*write, str(link / 'backup')],
+                f'{link / "backup"} is in the source directory',
+            ),
+            'a backup in the source that a link names': (
+                [str(link), *write[1:], str(inside)],
+                f'{inside} is in the source directory',
+            ),
+            'a backup directory that exists': (
+                [*write, str(above)],
+                f'{above} exists',
             ),
         }
         for name, (args, refusal) in cases.items():
@@ -424,6 +484,404 @@ class RefusalTests(TestCase):
         refusal = '.journal/log.jsonl: lines that hold no record: 2'
         t.assertEqual(ret, ('', '', f'{REFUSED}: {refusal}'))
         t.assertEqual(tree(source), before)
+
+
+class WriteTests(TestCase):
+    """Round-trip tests for a run with `--write`."""
+
+    maxDiff = None
+
+    def setUp(t) -> None:
+        t.source = a_source(t)
+        write_files(t.source, alpha=ALPHA, beta=BETA, gamma=GAMMA)
+        (t.source / '.journal').mkdir()
+        t.log = t.source / '.journal' / 'log.jsonl'
+        t.log.write_text(RECORD)
+        t.before = tree(t.source)
+        t.backup = t.source.parent / 'backup'
+        t.args = [str(t.source), '--write', '--backup', str(t.backup)]
+
+    def test_write(t) -> None:
+        out, err, code = run_script(*t.args)
+
+        t.assertEqual(out, f'{CHANGES}{written(3, t.backup)}')
+        t.assertEqual(err, '')
+        t.assertIsNone(code)
+        t.assertEqual(files(t.source), WRITTEN)
+        t.assertEqual(replayed(t.source), WRITTEN)
+        t.assertEqual(tree(t.backup), t.before)
+
+    def test_record(t) -> None:
+        run_script(*t.args)
+
+        ret = t.log.read_text()
+
+        t.assertTrue(ret.startswith(RECORD))
+        _, _, beta, _ = map(loads, ret.splitlines())
+        t.assertEqual(beta['type'], 'ListImported')
+        t.assertEqual(beta['stream_id'], 'list/zog84a')
+        t.assertEqual(
+            beta['metadata'], {'actor': 'import', 'source_file': 'beta.md'}
+        )
+        t.assertEqual(
+            beta['payload'],
+            {
+                'snapshot': {
+                    'name': 'beta',
+                    'header': ['# Beta', '', '## Open', ''],
+                    'footer': [],
+                    'children': [
+                        {
+                            'title': 'Three',
+                            'done': True,
+                            'fields': {'ID': 'm6kf0n'},
+                        }
+                    ],
+                }
+            },
+        )
+
+    def test_second_run(t) -> None:
+        run_script(*t.args)
+        after = tree(t.source)
+        second = t.source.parent / 'second'
+        runs = {
+            'a dry run': [str(t.source)],
+            'a write': [*t.args[:-1], str(second)],
+        }
+        for name, args in runs.items():
+            with t.subTest(f'{name} has nothing to import'):
+                ret = run_script(*args)
+
+                t.assertEqual(ret, ('nothing to import\n', '', None))
+                t.assertEqual(tree(t.source), after)
+                t.assertFalse(second.exists())
+
+    def test_new_list(t) -> None:
+        run_script(*t.args)
+        write_files(t.source, delta='# Delta\n\n## Open\n')
+
+        ret = run_script(*t.args[:-1], str(t.source.parent / 'second'))
+
+        change = 'delta.md: 0 new ids, 0 lines go\n'
+        done = written(1, t.source.parent / 'second')
+        t.assertEqual(ret, (f'{change}{done}', '', None))
+        t.assertEqual(replayed(t.source), files(t.source))
+
+    def test_crash(t) -> None:
+        append = Journal.append
+        for count in (0, 1):
+            with t.subTest(f'a run after a crash past record {count}'):
+                source, backup = t.source.parent / f'{count}', t.backup
+                copytree(t.source, source)
+                args = [str(source), '--write', '--backup']
+                effects = [append] * count + [crash]
+                with patch.object(
+                    Journal,
+                    'append',
+                    autospec=True,
+                    side_effect=in_turn(effects),
+                ):
+                    t.assertRaises(
+                        InterruptedError,
+                        run_script,
+                        *args,
+                        str(backup / f'{count}'),
+                    )
+
+                _, err, code = run_script(
+                    *args, str(backup / f'{count}-again')
+                )
+
+                t.assertEqual(err, '')
+                t.assertIsNone(code)
+                t.assertEqual(files(source), WRITTEN)
+                t.assertEqual(replayed(source), WRITTEN)
+                t.assertEqual(
+                    [event['type'] for event in Journal(source).events],
+                    ['TaskAdded', *['ListImported'] * 3],
+                )
+
+    def test_crash_in_a_list_file(t) -> None:
+        printed: list[str] = []
+
+        def stop(descriptor: int) -> None:
+            printed.append(cast(StringIO, sys.stdout).getvalue())
+            raise KeyboardInterrupt
+
+        # The stop comes in the second list, after its text is written.
+        with patch('battodo.mutate.replacement.fsync', autospec=True) as sync:
+            sync.side_effect = in_turn([fsync, stop])
+            t.assertRaises(KeyboardInterrupt, run_script, *t.args)
+        stopped = tree(t.source)
+
+        _, _, code = run_script(*t.args[:-1], str(t.source.parent / 'second'))
+
+        t.assertEqual(printed, [f'{CHANGES}{writing(3, t.backup)}'])
+        alpha = {'alpha.md': WRITTEN['alpha'].encode()}
+        t.assertEqual(stopped, {**t.before, **alpha})
+        t.assertIsNone(code)
+        t.assertEqual(files(t.source), WRITTEN)
+        t.assertEqual(replayed(t.source), WRITTEN)
+
+    def test_crash_in_a_journal_line(t) -> None:
+        def cut(*args: Any, **kwargs: Any) -> None:
+            t.log.write_text(RECORD + RECORD[:60])
+            raise InterruptedError
+
+        with patch.object(Journal, 'append', autospec=True, side_effect=cut):
+            t.assertRaises(InterruptedError, run_script, *t.args)
+        again = [*t.args[:-1], str(t.source.parent / 'second')]
+        refusal = '.journal/log.jsonl: lines that hold no record: 2'
+
+        # Two cycles: the refusal is what sends the owner to the backup.
+        _, _, refused = run_script(*again)
+        t.assertEqual(refused, f'{REFUSED}: {refusal}')
+
+        rmtree(t.source)
+        copytree(t.backup, t.source)
+
+        _, _, code = run_script(*again)
+
+        t.assertIsNone(code)
+        t.assertEqual(files(t.source), WRITTEN)
+        t.assertEqual(replayed(t.source), WRITTEN)
+
+    def test_lock_for_the_whole_run(t) -> None:
+        steps: list[tuple[str, bool]] = []
+
+        def watched(step: Any) -> Any:
+            def call(*args: Any, **kwargs: Any) -> Any:
+                steps.append((step.__qualname__, is_locked(t.source)))
+                return step(*args, **kwargs)
+
+            return call
+
+        with (
+            patch.object(TodoSource, '__init__', watched(TodoSource.__init__)),
+            patch.object(Replacement, 'write', watched(Replacement.write)),
+            patch.object(Journal, 'append', watched(Journal.append)),
+        ):
+            _, _, code = run_script(*t.args)
+
+        t.assertIsNone(code)
+        t.assertEqual(
+            steps,
+            [
+                ('TodoSource.__init__', True),
+                *[('Replacement.write', True)] * 2,
+                *[('Journal.append', True)] * 3,
+                # The last check reads the source again.
+                ('TodoSource.__init__', True),
+            ],
+        )
+
+    def test_list_with_no_change(t) -> None:
+        gamma = t.source / 'gamma.md'
+        utime(gamma, (0, 0))
+
+        run_script(*t.args)
+
+        t.assertEqual(gamma.stat().st_mtime, 0)
+
+    def test_linked_source(t) -> None:
+        link = t.source.parent / 'link'
+        link.symlink_to(t.source)
+
+        _, err, code = run_script(str(link), *t.args[1:])
+
+        t.assertEqual(err, '')
+        t.assertIsNone(code)
+        t.assertTrue(link.is_symlink())
+        t.assertEqual(files(t.source), WRITTEN)
+        t.assertEqual(replayed(t.source), WRITTEN)
+        copies = [t.backup, *t.backup.rglob('*')]
+        t.assertFalse(any(path.is_symlink() for path in copies))
+        t.assertEqual(tree(t.backup), t.before)
+
+    def test_change_during_the_run(t) -> None:
+        def copy_and_edit(source: Path, backup: Path) -> None:
+            write_files(source, beta=f'{BETA}\n- [ ] Late')
+
+        with patch('shutil.copytree', autospec=True) as copy:
+            copy.side_effect = copy_and_edit
+            _, _, code = run_script(*t.args)
+
+        t.assertEqual(
+            code,
+            f'{REFUSED}: beta.md:6: the file holds another line than: None',
+        )
+        late = {'beta.md': f'{BETA}\n- [ ] Late'.encode()}
+        t.assertEqual(tree(t.source), {**t.before, **late})
+
+    def test_change_after_the_import(t) -> None:
+        run_script(*t.args)
+        cases = {
+            'another line': (
+                '# Gamma\n\n## Open\n\n## Doing\n',
+                "gamma.md:5: the journal gives another line than: '## Doing'",
+            ),
+            'carriage returns': (
+                GAMMA.replace('\n', '\r\n'),
+                "gamma.md:1: the file holds another line than: '# Gamma'",
+            ),
+            'no open section': ('# Gamma\n', NO_GAMMA),
+        }
+        for name, (text, refusal) in cases.items():
+            with t.subTest(f'refuses {name}'):
+                write_files(t.source, gamma=text)
+                edited = tree(t.source)
+
+                ret = run_script(str(t.source))
+
+                t.assertEqual(ret, ('', '', f'{REFUSED}: {refusal}'))
+                t.assertEqual(tree(t.source), edited)
+
+    def test_missing_list_file(t) -> None:
+        run_script(*t.args)
+        (t.source / 'gamma.md').unlink()
+        write_files(t.source, delta='# Delta\n\n## Open\n- [ ] Four\n')
+        edited = tree(t.source)
+        second = t.source.parent / 'second'
+
+        ret = run_script(*t.args[:-1], str(second))
+
+        t.assertEqual(ret, ('', '', f'{REFUSED}: {NO_GAMMA}'))
+        t.assertEqual(tree(t.source), edited)
+        t.assertFalse(second.exists())
+
+    def test_other_text_in_the_write(t) -> None:
+        write = Replacement.write
+
+        # An editor, which takes no lock, changes the list after each write.
+        def write_other(replacement: Replacement) -> None:
+            write(replacement)
+            text = files(t.source)['alpha']
+            write_files(
+                t.source, alpha=text.replace('free text', 'other text')
+            )
+
+        with patch.object(
+            Replacement, 'write', autospec=True, side_effect=write_other
+        ):
+            _, _, code = run_script(*t.args)
+
+        t.assertEqual(
+            code,
+            'the import is not complete: alpha.md:20: '
+            "the journal gives another line than: 'other text'\n"
+            f'{advice(t.backup)}',
+        )
+
+    @patch.object(Journal, 'append', autospec=True)
+    def test_check_after_the_write(t, append: MagicMock) -> None:
+        _, _, code = run_script(*t.args)
+
+        append.assert_called()
+        t.assertEqual(
+            code,
+            'the import is not complete: the journal does not hold alpha.md\n'
+            f'{advice(t.backup)}',
+        )
+
+
+class AcceptedShapeTests(TestCase):
+    """Round-trip tests for the shapes of a list that the script imports."""
+
+    def test_list(t) -> None:
+        cases = {
+            'a hint after the last task': (
+                '- [ ] a\n\n<!-- Add items here -->\n\n## Done\n',
+                '- [ ] a [ID:i50m0s]\n\n\n## Done\n',
+            ),
+            'no line end at the end': ('- [ ] a', '- [ ] a [ID:i50m0s]'),
+            'a closed top-level task': (
+                '- [x] a\n- [ ] b\n',
+                '- [x] a [ID:i50m0s]\n- [ ] b [ID:2lbroc]\n',
+            ),
+            'a hint between two tasks': (
+                '- [ ] a\n\n<!-- Add items here -->\n\n- [ ] b\n',
+                '- [ ] a [ID:i50m0s]\n- [ ] b [ID:2lbroc]\n',
+            ),
+            'blank lines around the tasks': (
+                '\n\n- [ ] a\n\n\n## Done\n',
+                '\n\n- [ ] a [ID:i50m0s]\n\n\n## Done\n',
+            ),
+            'no task': ('\n## Done\n', '\n## Done\n'),
+        }
+        for name, (body, expected) in cases.items():
+            with t.subTest(f'imports {name}'):
+                source = a_source(t)
+                write_files(source, **{'a-list': f'# A\n\n## Open\n{body}'})
+                backup = source.parent / 'backup'
+
+                _, _, code = run_script(
+                    str(source), '--write', '--backup', str(backup)
+                )
+
+                t.assertIsNone(code)
+                text = f'# A\n\n## Open\n{expected}'
+                t.assertEqual(files(source), {'a-list': text})
+                t.assertEqual(replayed(source), {'a-list': text})
+
+
+def files(source: Path) -> dict[str, str]:
+    """The text of each list file, by the name of the list."""
+    return {
+        path.stem: path.read_bytes().decode() for path in source.glob('*.md')
+    }
+
+
+def replayed(source: Path) -> dict[str, str]:
+    """The text that the journal gives for each list."""
+    lists = Projection(Journal(source).events).lists
+    return {name: ListText(state).text for name, state in lists.items()}
+
+
+def written(count: int, backup: Path) -> str:
+    """The last three lines of a run that imported `count` lists."""
+    done = f'imported {count} lists; the backup is {backup}\n'
+    return f'{writing(count, backup)}{done}'
+
+
+def writing(count: int, backup: Path) -> str:
+    """The two lines that a run prints before it writes `count` lists."""
+    return (
+        f'writing {count} lists; '
+        'if the run stops, run again with a new backup directory\n'
+        f'if that run refuses the journal, restore the backup {backup} first\n'
+    )
+
+
+def advice(backup: Path) -> str:
+    """What a run says to do after an import that is not complete."""
+    return (
+        f'restore the backup {backup}, '
+        'then run again with a new backup directory'
+    )
+
+
+def is_locked(source: Path) -> bool:
+    """Whether a program holds the lock on the source."""
+    descriptor = os_open(source, O_RDONLY)
+    try:
+        flock(descriptor, LOCK_EX | LOCK_NB)
+    except BlockingIOError:
+        return True
+    finally:
+        close(descriptor)
+    return False
+
+
+def crash(*args: Any, **kwargs: Any) -> None:
+    """Stop the run, as the end of its process does."""
+    raise InterruptedError
+
+
+def in_turn(functions: list[Any]) -> Any:
+    """A function that calls the next of `functions` at each call."""
+    rest = iter(functions)
+    return lambda *args, **kwargs: next(rest)(*args, **kwargs)
 
 
 def a_source(t: TestCase) -> Path:
