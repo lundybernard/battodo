@@ -113,26 +113,25 @@ class ListReplayTests(TestCase):
         t.lr = ListReplay(t.state, t.todo)
 
     @patch.object(ListReplay, '_journal_lines', ['a line', 'another line'])
-    @patch.object(ListReplay, '_file_lines', new_callable=PropertyMock)
-    def test_difference(t, file_lines: PropertyMock) -> None:
+    def test_difference(t) -> None:
         cases = {
-            'none for equal lines': (['a line', 'another line'], None),
+            'none for equal lines': ('a line\nanother line', None),
             'the first line that differs': (
-                ['a line', 'an edit', 'a third line'],
+                'a line\nan edit\na third line',
                 "a-list.md:2: 'an edit', but the journal has 'another line'",
             ),
             'a line that the file lacks': (
-                ['a line'],
+                'a line',
                 "a-list.md:2: no line, but the journal has 'another line'",
             ),
             'a line that the journal lacks': (
-                ['a line', 'another line', 'a third line'],
+                'a line\nanother line\na third line',
                 "a-list.md:3: 'a third line', but the journal has no line",
             ),
         }
-        for name, (lines, expected) in cases.items():
+        for name, (text, expected) in cases.items():
             with t.subTest(name):
-                file_lines.return_value = lines
+                t.todo.text = text
                 ret = t.lr.difference
                 t.assertEqual(ret, expected)
 
@@ -144,16 +143,6 @@ class ListReplayTests(TestCase):
                 'a-list.md: no file that btodo can read, '
                 'but the journal has the list',
             )
-
-    def test__file_lines(t) -> None:
-        with t.subTest('each line of the file'):
-            ret = t.lr._file_lines
-            t.assertEqual(ret, ['a line', 'another line'])
-
-        with t.subTest('none without a file'):
-            t.lr._todo = None
-            ret = t.lr._file_lines
-            t.assertEqual(ret, [])
 
     @patch(f'{SRC}.ListText', autospec=True)
     def test__journal_lines(t, list_text: MagicMock) -> None:

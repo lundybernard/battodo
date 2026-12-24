@@ -90,7 +90,7 @@ class ListReplay:
                 f'{self._state.name}.md: no file that btodo can read, '
                 'but the journal has the list'
             )
-        pairs = zip_longest(self._file_lines, self._journal_lines)
+        pairs = zip_longest(self._todo.text.split('\n'), self._journal_lines)
         for number, (found, expected) in enumerate(pairs, start=1):
             if found != expected:
                 return (
@@ -98,11 +98,6 @@ class ListReplay:
                     f'but the journal has {_quoted(expected)}'
                 )
         return None
-
-    @property
-    def _file_lines(self) -> list[str]:
-        """The lines of the file. None without a file."""
-        return self._todo.text.split('\n') if self._todo else []
 
     @property
     def _journal_lines(self) -> list[str]:
