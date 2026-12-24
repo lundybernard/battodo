@@ -5,8 +5,7 @@ from unittest import TestCase
 
 from battodo.mutate.task_edit import TaskEdit
 from battodo.task import Task
-
-from .samples import TODAY, a_fielded_source, a_task, supplied_edit
+from tests.samples import TODAY, a_fielded_source, a_task, supplied_edit
 
 
 class TaskEditTests(TestCase):

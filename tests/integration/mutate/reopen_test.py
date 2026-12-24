@@ -3,6 +3,15 @@
 from unittest import TestCase
 
 from battodo.journal import Journal
+from tests.samples import (
+    A_LIST,
+    FIRST_CHORE,
+    LAST_CHORE,
+    STEPS_BELOW,
+    an_id_choice,
+    reopen_of,
+    with_lines,
+)
 from tests.sources import source_dir
 from tests.sources import write as write_list
 
@@ -15,15 +24,6 @@ from .events import (
     as_journaled,
     journal_events,
     journaled,
-)
-from .samples import (
-    A_LIST,
-    FIRST_CHORE,
-    LAST_CHORE,
-    STEPS_BELOW,
-    an_id_choice,
-    reopen_of,
-    with_lines,
 )
 
 

@@ -6,7 +6,7 @@ Each test compares the whole output and the exit code.
 from unittest import TestCase
 
 from tests.environment import SOURCE_VAR
-from tests.integration.mutate.samples import an_id_choice
+from tests.samples import an_id_choice
 from tests.sources import held, source_dir, write
 
 from .cli_runner import run_cli

@@ -11,7 +11,7 @@ from battodo.lists import ListError
 from battodo.repeat import RepeatError
 from tests.environment import configured
 from tests.import_script import files
-from tests.integration.mutate.samples import (
+from tests.samples import (
     A_CHILD,
     A_LIST,
     A_TASK,

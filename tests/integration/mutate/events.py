@@ -5,8 +5,7 @@ from typing import Any
 from unittest import TestCase
 
 from battodo.journal import Event, Journal
-
-from .samples import a_source
+from tests.samples import a_source
 
 # A list whose top-level task keeps a closed subtask, and a closed
 # subtask below that. The titles name the role each line plays.

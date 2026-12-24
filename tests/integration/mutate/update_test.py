@@ -4,11 +4,7 @@ from unittest import TestCase
 
 from battodo.mutate.changeset import Changeset
 from battodo.selector import SelectionError
-from tests.sources import source_dir
-from tests.sources import write as write_list
-
-from .events import as_journaled, journaled
-from .samples import (
+from tests.samples import (
     A_LIST,
     A_TASK,
     A_TASK_CHILDREN,
@@ -20,6 +16,10 @@ from .samples import (
     update_of,
     without,
 )
+from tests.sources import source_dir
+from tests.sources import write as write_list
+
+from .events import as_journaled, journaled
 
 RENAMED_TASK = (
     '- [ ] A renamed task [P:5] [LOE:8] [ADDED:2026-07-06] [ID:9o71lx] '

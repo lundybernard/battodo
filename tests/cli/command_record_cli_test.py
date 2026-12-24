@@ -7,7 +7,7 @@ of the list and the record in the journal.
 from unittest import TestCase
 
 from tests.environment import SOURCE_VAR
-from tests.integration.mutate.samples import an_id_choice
+from tests.samples import an_id_choice
 from tests.sources import source_dir, write
 
 from .cli_runner import run_cli

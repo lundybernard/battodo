@@ -6,7 +6,7 @@ from unittest import TestCase
 from battodo.lib import complete_item
 from battodo.repeat import RepeatError
 from tests.environment import configured
-from tests.integration.mutate.samples import NOW, a_source, a_stepped_source
+from tests.samples import NOW, a_source, a_stepped_source
 from tests.sources import held
 
 

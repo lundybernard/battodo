@@ -2,10 +2,7 @@
 
 from unittest import TestCase
 
-from tests.sources import write as write_list
-
-from .events import as_journaled
-from .samples import (
+from tests.samples import (
     TWO_ID_TASKS,
     a_no_id_parent_source,
     a_source,
@@ -15,6 +12,9 @@ from .samples import (
     next_id,
     scratch_of,
 )
+from tests.sources import write as write_list
+
+from .events import as_journaled
 
 # Two nested subtasks with no id, where the close of the inner one closes
 # the outer one.

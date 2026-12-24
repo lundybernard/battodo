@@ -6,7 +6,7 @@ from unittest import TestCase
 from battodo.lib import add_subtask
 from battodo.selector import SelectionError
 from tests.environment import configured
-from tests.integration.mutate.samples import NOW, a_source
+from tests.samples import NOW, a_source
 from tests.sources import held
 
 

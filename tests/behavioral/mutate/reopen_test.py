@@ -16,7 +16,7 @@ from tests.integration.mutate.events import (
     journal_events,
     journaled,
 )
-from tests.integration.mutate.samples import (
+from tests.samples import (
     A_LIST,
     ANOTHER_LIST,
     NOW,

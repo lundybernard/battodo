@@ -6,7 +6,7 @@ from unittest import TestCase
 from battodo.journal import Journal
 from battodo.lib import update_item
 from tests.environment import configured
-from tests.integration.mutate.samples import (
+from tests.samples import (
     NOW,
     a_fielded_source,
     a_source,

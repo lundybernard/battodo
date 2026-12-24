@@ -3,8 +3,7 @@
 from unittest import TestCase
 
 from battodo.supplied import SuppliedEdit
-
-from .mutate.samples import TODAY
+from tests.samples import TODAY
 
 
 class SuppliedEditTests(TestCase):

@@ -4,9 +4,9 @@ from unittest import TestCase
 
 from battodo.lists import TodoSource
 from battodo.mutate import Backfill
+from tests.samples import A_LIST, NO_ID_TASK, TODAY, a_source
 
 from .events import as_journaled, journaled
-from .samples import A_LIST, NO_ID_TASK, TODAY, a_source
 
 
 class BackfillTests(TestCase):

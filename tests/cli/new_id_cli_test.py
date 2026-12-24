@@ -17,7 +17,7 @@ from tests.integration.mutate.events import (
     journal_events,
     journaled,
 )
-from tests.integration.mutate.samples import an_id_choice
+from tests.samples import an_id_choice
 from tests.sources import source_dir, write
 
 from .cli_runner import run_cli

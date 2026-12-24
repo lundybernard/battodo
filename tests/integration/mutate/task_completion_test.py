@@ -5,8 +5,7 @@ from unittest import TestCase
 
 from battodo.mutate.completion import TaskCompletion
 from battodo.parser import Ancestry
-
-from .samples import TODAY, a_source, a_stepped_source, a_task
+from tests.samples import TODAY, a_source, a_stepped_source, a_task
 
 # The fields the recurring task rr01ab gains at its completion on TODAY.
 RR01AB_GAINED = {'DUE': '2026-08-15', 'ADDED': '2026-08-08'}

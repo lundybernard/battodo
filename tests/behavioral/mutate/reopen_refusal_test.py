@@ -9,7 +9,7 @@ from battodo.lists import ListError
 from battodo.selector import SelectionError
 from tests.environment import configured
 from tests.integration.mutate.events import a_closed_source, journal_events
-from tests.integration.mutate.samples import NOW
+from tests.samples import NOW
 from tests.sources import held
 
 

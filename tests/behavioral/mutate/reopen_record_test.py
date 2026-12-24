@@ -12,7 +12,7 @@ from tests.integration.mutate.events import (
     a_step_close,
     journal_events,
 )
-from tests.integration.mutate.samples import (
+from tests.samples import (
     A_TASK,
     FIRST_CHORE,
     LAST_CHORE,

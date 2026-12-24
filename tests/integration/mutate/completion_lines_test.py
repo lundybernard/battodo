@@ -5,8 +5,7 @@ from pathlib import Path
 from unittest import TestCase
 
 from battodo.mutate.completion import CompletionLines
-
-from .samples import (
+from tests.samples import (
     GIVEN_DAY,
     TODAY,
     a_no_id_parent_source,

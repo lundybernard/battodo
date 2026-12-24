@@ -4,9 +4,9 @@ from pathlib import Path
 from unittest import TestCase
 
 from battodo.mutate.restoration import Restoration
+from tests.samples import TODAY, a_task
 
 from .events import a_closed_source
-from .samples import TODAY, a_task
 
 # A list whose open subtask carries the id of the scratched task sc01ab,
 # so the list restored from its record holds that id twice. The titles

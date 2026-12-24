@@ -4,11 +4,7 @@ from unittest import TestCase
 
 from battodo.journal import Journal
 from battodo.mutate import Completion
-from tests.sources import source_dir
-from tests.sources import write as write_list
-
-from .events import as_journaled, journaled
-from .samples import (
+from tests.samples import (
     A_CHILD,
     A_LIST,
     GIVEN_DAY,
@@ -24,6 +20,10 @@ from .samples import (
     scratch_of,
     without,
 )
+from tests.sources import source_dir
+from tests.sources import write as write_list
+
+from .events import as_journaled, journaled
 
 # A recurring task with a description line and a child, before and
 # after its completion on TODAY.

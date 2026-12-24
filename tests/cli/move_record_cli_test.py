@@ -6,7 +6,7 @@ the whole output, the text of each list and each event of the journal.
 
 from unittest import TestCase
 
-from tests.integration.mutate.samples import an_id_choice
+from tests.samples import an_id_choice
 from tests.sources import source_dir, write
 
 from .close_record_cli_test import records
