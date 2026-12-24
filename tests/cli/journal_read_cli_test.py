@@ -119,6 +119,39 @@ class JournalReadTests(TestCase):
                 _, err, code = run_cli(args, t.env)
                 t.assertEqual((err, code), (warning, 0))
 
+    def test_unreadable_import(t) -> None:
+        """An unreadable import does not give the lists back to the files."""
+        log = t.source / '.journal' / 'log.jsonl'
+        # Each line loses its last bracket, as a cut line does.
+        log.write_text(log.read_text().replace('}\n', '\n'))
+        before = file_texts(t.source)
+        warnings = [
+            f'warning: {log}: skipped each unreadable line: 1, 2',
+            *(
+                f'warning: {name}.md is not in the journal; '
+                'btodo does not read it'
+                for name in ('a-list', 'another-list')
+            ),
+        ]
+        no_lists = (
+            'no todo lists (no file with a "## Open" heading) '
+            f'in: {t.source.resolve()}'
+        )
+        cases = {
+            'view finds no list': (t.view, no_lists),
+            'a write is refused': (
+                ['list', 'a-list', 'add', 'A new task'],
+                f"no list named 'a-list' in {t.source}; available: ",
+            ),
+        }
+        for name, (args, refusal) in cases.items():
+            with t.subTest(name):
+                out, err, code = run_cli(args, t.env)
+
+                t.assertEqual(err.splitlines(), [*warnings, refusal])
+                t.assertEqual((out, code), ('', 1))
+                t.assertEqual(file_texts(t.source), before)
+
     def test_completed_log(t) -> None:
         (t.source / 'completed.md').write_bytes(b'\xff')
         _, err, code = run_cli(t.view, t.env)

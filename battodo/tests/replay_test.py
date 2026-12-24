@@ -18,8 +18,11 @@ class SourceReplayTests(TestCase):
     """Unit tests for battodo.replay.SourceReplay."""
 
     def setUp(t) -> None:
-        t.source = Mock(spec=['states', 'skipped_names', 'paths'])
-        t.source.states = {'a-list': sentinel.a_state}
+        t.source = Mock(
+            spec=['imported', 'states', 'skipped_names', 'paths'],
+            imported=True,
+            states={'a-list': sentinel.a_state},
+        )
         t.sr = SourceReplay(t.source)
 
     @patch.object(SourceReplay, '_unknown', ['an unknown file'])
@@ -35,10 +38,10 @@ class SourceReplayTests(TestCase):
             ret = t.sr.warnings
             t.assertEqual(ret, [skipped, 'a difference', 'an unknown file'])
 
-        with t.subTest('no file is compared where the journal holds no list'):
-            t.source.states = {}
+        with t.subTest('none where the journal holds no import'):
+            t.source.imported = False
             ret = t.sr.warnings
-            t.assertEqual(ret, [skipped])
+            t.assertEqual(ret, [])
 
     @patch.object(SourceReplay, '_replays', new_callable=PropertyMock)
     def test__differences(t, replays: PropertyMock) -> None:

@@ -76,9 +76,9 @@ class GetListWarningsTests(TestCase):
             setattr(t, target, patcher.start())
             t.addCleanup(patcher.stop)
         t.source = Mock(
-            spec=['journal', 'states'],
+            spec=['journal', 'imported'],
             journal=sentinel.journal,
-            states={'a-list': sentinel.a_state},
+            imported=True,
         )
         t.TodoSource.from_config.return_value = t.source
         t.SourceReplay.return_value.warnings = ['a list warning']
@@ -105,7 +105,7 @@ class GetListWarningsTests(TestCase):
         t.assertEqual(ret, ['a list warning'])
 
     def test_no_import(t):
-        t.source.states = {}
+        t.source.imported = False
         t.SourceReplay.return_value.warnings = []
 
         ret = get_list_warnings(sentinel.conf, with_journal=True)

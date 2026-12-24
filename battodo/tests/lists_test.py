@@ -130,13 +130,18 @@ class TodoSourceTests(TestCase):
 
     @patch.object(TodoSource, 'file_lists', new_callable=PropertyMock)
     @patch.object(TodoSource, '_journal_lists', new_callable=PropertyMock)
+    @patch.object(TodoSource, 'imported', new_callable=PropertyMock)
     def test_lists(
-        t, journal_lists: PropertyMock, file_lists: PropertyMock
+        t,
+        imported: PropertyMock,
+        journal_lists: PropertyMock,
+        file_lists: PropertyMock,
     ) -> None:
+        imported.return_value = True
+        journal_lists.return_value = [sentinel.journal_list]
         file_lists.return_value = [sentinel.file_list]
 
         with t.subTest('each list that the journal holds'):
-            journal_lists.return_value = [sentinel.journal_list]
             ret = t.ts.lists
             t.assertEqual(ret, [sentinel.journal_list])
 
@@ -145,9 +150,17 @@ class TodoSourceTests(TestCase):
             t.assertIs(again, ret)
             journal_lists.assert_called_once_with()
 
-        with t.subTest('each list file, where the journal holds no list'):
+        with t.subTest('none, where no name can name a file'):
             del t.ts.lists
             journal_lists.return_value = []
+
+            ret = t.ts.lists
+
+            t.assertEqual(ret, [])
+
+        with t.subTest('each list file, where the journal holds no import'):
+            del t.ts.lists
+            imported.return_value = False
 
             ret = t.ts.lists
 
@@ -197,7 +210,7 @@ class TodoSourceTests(TestCase):
         list_text.assert_called_once_with(state)
 
     @patch(f'{SRC}.Projection', autospec=True)
-    @patch.object(TodoSource, '_imported', new_callable=PropertyMock)
+    @patch.object(TodoSource, 'imported', new_callable=PropertyMock)
     def test__replayed(
         t, imported: PropertyMock, projection: MagicMock
     ) -> None:
@@ -253,7 +266,7 @@ class TodoSourceTests(TestCase):
         ret = t.ts.skipped_names
         t.assertEqual(ret, ['../outside', '.hidden'])
 
-    def test__imported(t) -> None:
+    def test_imported(t) -> None:
         cases: dict[str, tuple[list[dict[str, str]], bool]] = {
             'an empty journal': ([], False),
             'the event of a task': ([{'type': 'TaskAdded'}], False),
@@ -265,8 +278,27 @@ class TodoSourceTests(TestCase):
         }
         for name, (events, expected) in cases.items():
             with t.subTest(name):
-                t.ts.journal = Mock(spec=['events'], events=events)
-                ret = t.ts._imported
+                t.ts.journal = Mock(
+                    spec=['events', 'unreadable'], events=events, unreadable=''
+                )
+                ret = t.ts.imported
+                t.assertIs(ret, expected)
+
+        an_import = '{"seq": 1, "type": "ListImported", "payl'
+        lines = {
+            'an unreadable import': (an_import, '1', True),
+            'another unreadable line': ('{"type": "TaskAdded"', '1', False),
+            'no unreadable line': (an_import, '', False),
+        }
+        for name, (text, unreadable, expected) in lines.items():
+            with t.subTest(name):
+                t.ts.journal = Mock(
+                    spec=['events', 'unreadable', 'text'],
+                    events=[],
+                    unreadable=unreadable,
+                    text=text,
+                )
+                ret = t.ts.imported
                 t.assertIs(ret, expected)
 
     @patch.object(TodoSource, '_files', new_callable=PropertyMock)
