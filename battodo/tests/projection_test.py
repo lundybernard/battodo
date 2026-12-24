@@ -176,6 +176,7 @@ class SourceStateTests(TestCase):
                 t.task.mock_calls,
                 [
                     call.edit(sentinel.delta),
+                    call.identify('ab12cd'),
                 ],
             )
 
@@ -224,6 +225,30 @@ class SourceStateTests(TestCase):
             t.assertEqual(
                 t.ss._tasks, {'bb': sentinel.child, 'ab12cd': t.task}
             )
+
+        with t.subTest('a task adopts the known tasks, before its own count'):
+            t.task.reset_mock()
+            t.a_list.reset_mock()
+            seen: list[dict[str, Any]] = []
+            t.task.adopt.side_effect = lambda known: seen.append({**known})
+            t.ss._tasks = {'bb': sentinel.known}
+
+            t.ss._start(change)
+
+            t.assertEqual(seen, [{'bb': sentinel.known}])
+
+        with t.subTest(
+            'a closed task is known, and its home does not hold it'
+        ):
+            t.a_list.reset_mock()
+            t.ss._tasks, t.task.done = {}, True
+
+            t.ss._start(change)
+
+            t.assertEqual(
+                t.ss._tasks, {'bb': sentinel.child, 'ab12cd': t.task}
+            )
+            t.a_list.take.assert_not_called()
 
     @patch.object(SourceState, '_start', autospec=True)
     def test__task(t, start: MagicMock) -> None:
@@ -561,6 +586,55 @@ class TaskStateTests(TestCase):
             ret = t.task.home_list
             t.assertIs(ret, sentinel.a_list)
 
+    def test_adopt(t) -> None:
+        copy = Mock(spec=TaskState, fields={'ID': 'cc'})
+        new = Mock(spec=TaskState, fields={'ID': 'dd'})
+        bare = Mock(spec=TaskState, fields={})
+        task = Mock(spec=TaskState)
+        t.task.children = [copy, new, bare]
+        order = Mock(spec=['task', 'new', 'bare'])
+        order.attach_mock(task, 'task')
+        order.attach_mock(new, 'new')
+        order.attach_mock(bare, 'bare')
+        known = {'cc': task, 'ee': sentinel.other}
+
+        t.task.adopt(known)
+
+        # The copy goes. Each other subtask can hold a known one below it.
+        t.assertEqual(t.task.children, [])
+        t.assertEqual(copy.mock_calls, [])
+        t.assertEqual(
+            order.mock_calls,
+            [
+                call.task.join(t.task),
+                call.new.join(t.task),
+                call.new.adopt(known),
+                call.bare.join(t.task),
+                call.bare.adopt(known),
+            ],
+        )
+
+    def test_join(t) -> None:
+        parent = Mock(spec=TaskState)
+
+        with t.subTest('a task leaves its home and goes last below the other'):
+            t.task.join(parent)
+
+            t.home.drop.assert_called_once_with(t.task)
+            parent.take.assert_called_once_with(t.task)
+            t.assertIs(t.task.home, parent)
+
+        with t.subTest('a task that left its home goes below the other too'):
+            parent.reset_mock()
+            t.home.reset_mock()
+            t.task.home, t.home.children = t.home, []
+
+            t.task.join(parent)
+
+            t.home.drop.assert_not_called()
+            parent.take.assert_called_once_with(t.task)
+            t.assertIs(t.task.home, parent)
+
     def test_take(t) -> None:
         t.task.children = [sentinel.first]
         t.task.take(sentinel.last)
@@ -752,3 +826,26 @@ class TaskStateTests(TestCase):
 
             t.assertIs(t.task.done, False)
             t.home.take.assert_called_once_with(t.task)
+
+    def test_identify(t) -> None:
+        with t.subTest('a task with an id keeps it'):
+            t.task.identify('zz99yy')
+            t.assertEqual(t.task.fields, {'P': '3', 'ID': 'ab12cd'})
+
+        with t.subTest('an empty id takes the new one where it stands'):
+            t.task.fields = {'ID': '', 'P': '3'}
+
+            t.task.identify('zz99yy')
+
+            t.assertEqual(
+                [*t.task.fields.items()], [('ID', 'zz99yy'), ('P', '3')]
+            )
+
+        with t.subTest('a task without one takes it as its last field'):
+            t.task.fields = {'P': '3'}
+
+            t.task.identify('zz99yy')
+
+            t.assertEqual(
+                [*t.task.fields.items()], [('P', '3'), ('ID', 'zz99yy')]
+            )

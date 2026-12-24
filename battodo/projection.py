@@ -116,6 +116,7 @@ class SourceState:
         if task is None:
             return
         task.edit(change.delta)
+        task.identify(change.task_id)
         if change.moves:
             task.move(self._list(change.list_name))
         if change.event.reopen:
@@ -139,8 +140,12 @@ class SourceState:
         if home is None:
             return
         task = TaskState.from_snapshot(change.event.snapshot, home)
+        task.adopt(self._tasks)
         self._tasks.update(task.by_id)
         self._tasks[change.task_id] = task
+        # A closed task stays out of its list until a reopen.
+        if task.done:
+            return
         home.take(task)
 
     def _home(self, change: 'TaskChange') -> 'ListState | TaskState | None':
@@ -323,6 +328,27 @@ class TaskState:
             return self.home
         return self.home.home_list
 
+    def adopt(self, known: dict[str, 'TaskState']) -> None:
+        """Put each known task in the place of its copy below this task.
+
+        A known task keeps its own state and its own subtasks: its events
+        changed them. A subtask that only the copy holds is lost.
+        """
+        copies, self.children = self.children, []
+        for copy in copies:
+            if copy.fields.get('ID') in known:
+                known[copy.fields['ID']].join(self)
+            else:
+                copy.join(self)
+                copy.adopt(known)
+
+    def join(self, parent: 'TaskState') -> None:
+        """Go last below `parent`, and out of the old home."""
+        if self._held:
+            self.home.drop(self)
+        self.home = parent
+        parent.take(self)
+
     def take(self, task: 'TaskState') -> None:
         """Put `task` last below this task."""
         self.children.append(task)
@@ -413,3 +439,8 @@ class TaskState:
         self.done = False
         if not self._held:
             self.home.take(self)
+
+    def identify(self, task_id: str) -> None:
+        """Give the task its id, where it carries none."""
+        if not self.fields.get('ID'):
+            self.fields['ID'] = task_id
