@@ -125,9 +125,9 @@ def written(before: Source) -> Iterator[Path]:
 
 def configuration(directory: Path) -> Mock:
     """A resolved configuration that names `directory` as the source."""
-    conf = Mock(spec=['view'])
-    conf.view = Mock(spec=['source_dir'])
-    conf.view.source_dir = str(directory)
+    conf = Mock(spec=['view', 'source_dir'])
+    conf.view = Mock(spec=[])
+    conf.source_dir = str(directory)
     return conf
 
 

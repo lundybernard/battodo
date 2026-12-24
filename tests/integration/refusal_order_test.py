@@ -568,9 +568,11 @@ REFUSED = (
 
 def configured(settings: dict[str, str]) -> GlobalConfig:
     """The configured values of a run: `settings`, over the defaults."""
-    view = dict(settings)
-    form = view.pop('format', 'text')
-    return GlobalConfig(ViewConfig(**view), format=form)
+    top = {'source_dir', 'format'} & settings.keys()
+    view = {name: settings[name] for name in settings.keys() - top}
+    return GlobalConfig(
+        ViewConfig(**view), **{name: settings[name] for name in top}
+    )
 
 
 def add_below(source: Path, task_id: str, title: str, parent_id: str) -> None:

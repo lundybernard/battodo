@@ -41,7 +41,7 @@ class TodoSource:
     @classmethod
     def from_config(cls, conf: Configuration) -> 'TodoSource':
         """Build the source that a resolved configuration names."""
-        return cls(Path(conf.view.source_dir))
+        return cls(source_path(conf))
 
     @property
     def path(self) -> Path:
@@ -155,7 +155,12 @@ def source_path(conf: Configuration) -> Path:
         The configuration names the source by an old name. Without the
         refusal, the run reads the default directory.
     """
-    raise NotImplementedError
+    if hasattr(conf.view, 'source_dir'):
+        raise ValueError(
+            'view.source_dir is now source_dir, and BATTODO_VIEW_SOURCE_DIR '
+            'is now BATTODO_SOURCE_DIR: rename it'
+        )
+    return Path(conf.source_dir)
 
 
 class TodoList:

@@ -397,8 +397,15 @@ journal when no open task matches.
 ## Configuration
 
 The source directory holds the lists. It defaults to `~/todo`.
-Override it with `BATTODO_VIEW_SOURCE_DIR`, or set `view.source_dir` in
-a config file.
+Override it with `BATTODO_SOURCE_DIR`, or set `source_dir` in a config
+file, in the table `[<env>.battodo]`.
+
+btodo refuses the old names of this item, `view.source_dir` and
+`BATTODO_VIEW_SOURCE_DIR`. Each command that reads a source, and `init`,
+exits 1 and writes nothing: `view.source_dir is now source_dir, and
+BATTODO_VIEW_SOURCE_DIR is now BATTODO_SOURCE_DIR: rename it`. Tell the
+user which name to change. The key in the config file moves from the
+table `[<env>.battodo.view]` to `[<env>.battodo]`.
 
 `btodo init` starts a source in that directory. It takes no argument.
 It creates the directory when it is missing, and an empty history,
@@ -500,10 +507,10 @@ Each environment of the config file can name its own source directory:
 [batconf]
 default_env = "dev"
 
-[dev.battodo.view]
+[dev.battodo]
 source_dir = "~/todo-dev"
 
-[staging.battodo.view]
+[staging.battodo]
 source_dir = "~/todo-staging"
 ```
 
@@ -511,7 +518,7 @@ source_dir = "~/todo-staging"
 command: `btodo --env staging view`. The source directory is the first
 of these that is set:
 
-1. `BATTODO_VIEW_SOURCE_DIR`, which outranks `--env`,
+1. `BATTODO_SOURCE_DIR`, which outranks `--env`,
 2. `source_dir` of the selected environment: the one that `--env` names,
    or the one that `default_env` names in a run with no `--env`,
 3. the default, `~/todo`.
@@ -520,7 +527,11 @@ of these that is set:
 the command reads the default source and prints no warning:
 
 - no config file exists,
-- the table of the environment holds no `source_dir`, or an empty one.
+- the table `[<env>.battodo]` holds no `source_dir`, or an empty one.
+
+In an environment that holds no battodo table, btodo runs on the
+defaults, exits 0, and prints one log line of the configuration library
+to stderr, which does not name the source.
 
 A name that the config file does not hold exits 1 and prints
 `Config Environment "<name>" not found in <file>` to stderr.

@@ -336,9 +336,9 @@ def journaled(events: list[Recorded]) -> Iterator[Path]:
 
 def observed(directory: Path, selector: str, form: str) -> Any:
     """What `get_history` answers in `form`: JSON read back, or text."""
-    conf = Mock(spec=['view', 'format'])
-    conf.view = Mock(spec=['source_dir'])
-    conf.view.source_dir = str(directory)
+    conf = Mock(spec=['view', 'source_dir', 'format'])
+    conf.view = Mock(spec=[])
+    conf.source_dir = str(directory)
     conf.format = form
     try:
         answer = get_history(conf, NOW, selector=selector)

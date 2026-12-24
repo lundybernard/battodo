@@ -259,9 +259,8 @@ class TaskHistoryTests(TestCase):
         t.dir = history_source(t)
 
     def test_from_config(t) -> None:
-        conf = Mock(spec=['view'])
-        conf.view = Mock(spec=['source_dir'])
-        conf.view.source_dir = str(t.dir)
+        conf = Mock(spec=['view', 'source_dir'], source_dir=str(t.dir))
+        conf.view = Mock(spec=[])
 
         ret = TaskHistory.from_config(conf, NOW, selector='parking')
 

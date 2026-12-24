@@ -266,7 +266,7 @@ A command input, such as a selector or `--date`, is not configuration:
 it comes from the command line only
 ([ADR 0024](docs/decisions/0024-cli-inputs-config-and-command.md)).
 
-- `view.source_dir` — the directory the lists are read from. `~/todo`.
+- `source_dir` — the directory the lists are read from. `~/todo`.
 - `view.top` — how many items a category shows. `5`, and `--top` on the
   command line overrides it.
 - `view.all` — whether `view` shows every open item and every category,
@@ -333,8 +333,10 @@ A config file names an environment, then holds the same paths under it:
 [batconf]
 default_env = "personal"
 
-[personal.battodo.view]
+[personal.battodo]
 source_dir = "~/todo"
+
+[personal.battodo.view]
 top = "10"
 ```
 
@@ -363,10 +365,10 @@ giving each its own table:
 [batconf]
 default_env = "dev"
 
-[dev.battodo.view]
+[dev.battodo]
 source_dir = "/path/to/dev/todo"
 
-[staging.battodo.view]
+[staging.battodo]
 source_dir = "/path/to/staging/todo"
 ```
 
@@ -375,11 +377,18 @@ btodo view                # default_env: the dev lists
 btodo --env staging view  # the staging lists
 ```
 
-`BATTODO_VIEW_SOURCE_DIR` wins over both, so unset it before you rely on
+`BATTODO_SOURCE_DIR` wins over both, so unset it before you rely on
 `--env`. Two setups fall back to `~/todo` without a word: `--env` when
-btodo finds no config file, and an environment whose table leaves
-`source_dir` out or empty. With a config file, a misspelled environment stops with
-exit 1.
+btodo finds no config file, and an environment whose battodo table leaves
+`source_dir` out or empty. In an environment that holds no battodo table,
+btodo runs on the defaults, exits 0, and prints one log line of the
+configuration library that does not name the source. With a config file, a
+misspelled environment stops with exit 1.
+
+The item was `view.source_dir`, and the variable
+`BATTODO_VIEW_SOURCE_DIR`. btodo refuses both old names, because a run
+that ignores one reads `~/todo`
+([ADR 0033](docs/decisions/0033-source-dir-at-the-top-level.md)).
 
 ## Development
 
@@ -389,7 +398,7 @@ The source directory defaults to `~/todo`. Override it through batconf's
 environment source — the variable is the config path in caps:
 
 ```bash
-export BATTODO_VIEW_SOURCE_DIR=/path/to/battodo/sandbox/todo
+export BATTODO_SOURCE_DIR=/path/to/battodo/sandbox/todo
 btodo view
 ```
 

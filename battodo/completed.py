@@ -31,7 +31,7 @@ from pathlib import Path
 from batconf import Configuration
 
 from .completed_log import ATTRIBUTES_MARK, COMPLETED_LOG, DONE_STATUS
-from .lists import category_order
+from .lists import TodoSource, category_order
 from .parser import FIELD_RE, parse_date
 
 # The field separator a completion is written with. The log's name and
@@ -70,7 +70,8 @@ class Digest:
         period: str,
     ) -> 'Digest':
         """Build the digest of `period` from a resolved configuration."""
-        return cls(Path(conf.view.source_dir), now, period=period)
+        source = TodoSource.from_config(conf)
+        return cls(source.path, now, period=period)
 
     @cached_property
     def start(self) -> date:

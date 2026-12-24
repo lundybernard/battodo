@@ -23,7 +23,7 @@ CLOCK = 'battodo.conf.datetime'
 
 # The variable that names the source directory of a run. It outranks any
 # config file in the checkout.
-SOURCE_VAR = 'BATTODO_VIEW_SOURCE_DIR'
+SOURCE_VAR = 'BATTODO_SOURCE_DIR'
 
 # The variables a run reads its configuration from: the environment
 # source of the configuration, and the user config directory.

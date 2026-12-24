@@ -7,8 +7,10 @@
 default_env = "default"
 
 # Every value is addressed by its config path, under the environment.
-[default.battodo.view]
+[default.battodo]
 source_dir = "~/todo"
+
+[default.battodo.view]
 # Every open item and every category, as `view --all` shows them.
 # all = "true"
 # The due-date curve, as `days:factor` points (ADR 0026).
@@ -21,5 +23,5 @@ source_dir = "~/todo"
 # always_active = "study, career, events"
 
 # A second environment: `btodo --env sandbox view` reads this one.
-[sandbox.battodo.view]
+[sandbox.battodo]
 source_dir = "~/todo-sandbox"
