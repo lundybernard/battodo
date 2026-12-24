@@ -6,13 +6,13 @@ from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
-from ..journal import COMPLETED_EVENT, SCRATCHED_EVENT, new_task_id
+from ..journal import COMPLETED_EVENT, SCRATCHED_EVENT
 from ..parser import Ancestry, TaskNode, TodoDocument
 from ..repeat import next_due
 from ..task import Task
 from .changeset import Changeset, Event, LogEntry
-from .id_assignment import IdAssignment
 from .task_event import TaskEvent
+from .task_id import TaskId
 
 
 class Completion:
@@ -181,14 +181,10 @@ class Completion:
         """
         stamps = self.lines.stamps
         return [
-            IdAssignment(
-                ancestry.node,
-                stamps[ancestry.node.raw_index]['ID'],
-                self.path.stem,
-            ).event
-            for ancestry in self.lines.ancestries
-                if ancestry.node.raw_index in stamps
-                and not ancestry.node.task_id
+            task_id.assignment(self.path.stem)
+            for index, task_id in self.lines.task_ids.items()
+                if index in stamps
+                and task_id.new
         ]  # fmt: skip
 
 
@@ -275,15 +271,25 @@ class CompletionLines:
         """Whether the close finishes the top-level task."""
         return not self.ancestries[-1].nested
 
-    @cached_property
+    @property
     def ids(self) -> dict[int, str]:
         """The id of each task the close finishes, by its line.
 
-        A task with no id takes a new one. Cached: a new id is drawn at
-        random, so every read names one.
+        A task with no id takes a new one. The first read draws every new
+        id, deepest first, also where the reader looks up one line.
         """
         return {
-            ancestry.node.raw_index: ancestry.node.task_id or new_task_id()
+            index: task_id.value for index, task_id in self.task_ids.items()
+        }
+
+    @cached_property
+    def task_ids(self) -> dict[int, TaskId]:
+        """The `TaskId` of each task the close finishes, by its line.
+
+        Deepest first. Cached: each one holds the id that it draws.
+        """
+        return {
+            ancestry.node.raw_index: TaskId(ancestry.node)
             for ancestry in self.ancestries
         }
 

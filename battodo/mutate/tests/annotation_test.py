@@ -1,13 +1,7 @@
 from unittest import TestCase
-from unittest.mock import MagicMock, PropertyMock, call, patch, sentinel
+from unittest.mock import MagicMock, Mock, PropertyMock, call, patch, sentinel
 
-from ...tests.samples import (
-    LIST_PATH,
-    OPEN_HEADING,
-    bare_node,
-    named_task,
-    parent_node,
-)
+from ...tests.samples import LIST_PATH, OPEN_HEADING, named_task, parent_node
 from ..annotation import Annotation
 
 SRC = 'battodo.mutate.annotation'
@@ -61,15 +55,15 @@ class AnnotationTests(TestCase):
         t.assertIs(ret, document.return_value.text)
 
     @patch(f'{SRC}.TodoDocument', autospec=True)
-    @patch.object(Annotation, 'stamped', new_callable=PropertyMock)
+    @patch.object(Annotation, '_task_id', new_callable=PropertyMock)
     @patch.object(Annotation, 'refuse_empty', autospec=True)
     def test_document(
         t,
         refuse_empty: MagicMock,
-        stamped: PropertyMock,
+        task_id: PropertyMock,
         todo_document: MagicMock,
     ) -> None:
-        stamped.return_value = False
+        task_id.return_value = Mock(spec=['new'], new=False)
         doc = todo_document.return_value
 
         with t.subTest('a task with an id: the list as read'):
@@ -81,8 +75,12 @@ class AnnotationTests(TestCase):
             t.assertIs(ret, doc)
 
         with t.subTest('a task with no id is stamped'):
-            stamped.return_value = True
-            t.an.task_id = 'pp02cd'
+            doc.reset_mock()
+            task_id.return_value = Mock(
+                spec=['new', 'value'],
+                new=True,
+                value='pp02cd',
+            )
 
             _ = t.an.document
 
@@ -92,13 +90,13 @@ class AnnotationTests(TestCase):
 
         with t.subTest('an empty note is refused before the task is read'):
             todo_document.reset_mock()
-            stamped.reset_mock()
+            task_id.reset_mock()
             refuse_empty.side_effect = ValueError('nothing to note')
 
             with t.assertRaisesRegex(ValueError, 'nothing to note'):
                 _ = t.an.document
 
-            stamped.assert_not_called()
+            task_id.assert_not_called()
             todo_document.assert_not_called()
 
     def test_refuse_empty(t) -> None:
@@ -117,46 +115,22 @@ class AnnotationTests(TestCase):
                 'nothing to note: give a note or an attribute',
             )
 
-    @patch.object(Annotation, 'node', new_callable=PropertyMock)
-    def test_stamped(t, node: PropertyMock) -> None:
-        with t.subTest('a task with an id is not stamped'):
-            node.return_value = t.parent
-            ret = t.an.stamped
-            t.assertFalse(ret)
-
-        with t.subTest('a task with no id is'):
-            node.return_value = bare_node()
-            ret = t.an.stamped
-            t.assertTrue(ret)
-
-        with t.subTest('a task whose id is empty is too'):
-            node.return_value.fields = {'P': '2', 'ID': ''}
-            ret = t.an.stamped
-            t.assertTrue(ret)
-
     def test_node(t) -> None:
         ret = t.an.node
         t.assertIs(ret, t.parent)
 
-    @patch(f'{SRC}.new_task_id', autospec=True)
+    @patch(f'{SRC}.TaskId', autospec=True)
     @patch.object(Annotation, 'node', new_callable=PropertyMock)
-    def test_task_id(t, node: PropertyMock, new_task_id: MagicMock) -> None:
-        with t.subTest('the id the task carries'):
-            node.return_value = t.parent
-            ret = t.an.task_id
-            t.assertEqual(ret, '9o71lx')
+    def test__task_id(t, node: PropertyMock, task_id: MagicMock) -> None:
+        node.return_value = sentinel.node
 
-        with t.subTest('a new one, drawn once, where it carries none'):
-            # Two reads: an id drawn at random must name one task.
-            t.an = Annotation(t.task, {'note': 'a note'})
-            node.return_value = bare_node()
+        # Two reads: a new id must name one task.
+        ret = t.an._task_id
+        again = t.an._task_id
 
-            ret = t.an.task_id
-            t.assertIs(ret, new_task_id.return_value)
-
-            again = t.an.task_id
-            t.assertIs(again, ret)
-            new_task_id.assert_called_once_with()
+        task_id.assert_called_once_with(sentinel.node)
+        t.assertIs(ret, task_id.return_value)
+        t.assertIs(again, ret)
 
     @patch.object(Annotation, 'document', new_callable=PropertyMock)
     def test_entry(t, document: PropertyMock) -> None:
@@ -168,49 +142,46 @@ class AnnotationTests(TestCase):
         t.assertEqual(ret, 'the line as written')
 
     @patch.object(Annotation, '_note', new_callable=PropertyMock)
-    @patch.object(Annotation, 'stamp', new_callable=PropertyMock)
-    @patch.object(Annotation, 'stamped', new_callable=PropertyMock)
-    def test_events(
-        t,
-        stamped: PropertyMock,
-        stamp: PropertyMock,
-        note: PropertyMock,
-    ) -> None:
-        stamped.return_value = False
+    @patch.object(Annotation, '_stamp', new_callable=PropertyMock)
+    def test_events(t, stamp: PropertyMock, note: PropertyMock) -> None:
         stamp.return_value = sentinel.stamp
         note.return_value = sentinel.note
 
         with t.subTest('the note alone, for a task with an id'):
+            t.an._task_id = Mock(spec=['new'], new=False)
             ret = t.an.events
             t.assertEqual(ret, [sentinel.note])
 
         with t.subTest('the stamp of a task with no id goes first'):
-            stamped.return_value = True
+            stamp.reset_mock()
+            note.reset_mock()
+            t.an._task_id = Mock(spec=['new'], new=True)
+
             ret = t.an.events
+
             t.assertEqual(ret, [sentinel.stamp, sentinel.note])
 
-    @patch(f'{SRC}.IdAssignment', autospec=True)
-    def test_stamp(t, id_assignment: MagicMock) -> None:
-        t.an.task_id = 'pp02cd'
+    def test__stamp(t) -> None:
+        t.an._task_id = Mock(spec=['assignment'])
 
-        ret = t.an.stamp
+        ret = t.an._stamp
 
-        id_assignment.assert_called_once_with(t.parent, 'pp02cd', 'a-list')
-        t.assertIs(ret, id_assignment.return_value.event)
+        t.an._task_id.assignment.assert_called_once_with('a-list')
+        t.assertIs(ret, t.an._task_id.assignment.return_value)
 
     @patch(f'{SRC}.TaskEvent', autospec=True)
     @patch.object(Annotation, 'ancestry', new_callable=PropertyMock)
     def test__note(t, ancestry: PropertyMock, task_event: MagicMock) -> None:
         ancestry.return_value = MagicMock(spec=['nested_path'])
         ancestry.return_value.nested_path = 'a path'
-        t.an.task_id = '9o71lx'
+        t.an._task_id = Mock(spec=['value'], value='pp02cd')
 
         ret = t.an._note
 
         # The state of the task and the attributes, and no delta.
         task_event.assert_called_once_with(
             'TaskAnnotated',
-            '9o71lx',
+            'pp02cd',
             t.parent,
             'a-list',
             path='a path',

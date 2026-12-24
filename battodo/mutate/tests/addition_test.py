@@ -7,7 +7,6 @@ from ...tests.samples import (
     SOURCE,
     TODAY,
     a_source,
-    bare_node,
     child_node,
     named_task,
     parent_node,
@@ -255,14 +254,12 @@ class SubtaskAdditionTests(TestCase):
     @patch(f'{SRC}.TodoDocument', autospec=True)
     @patch.object(SubtaskAddition, 'index', new_callable=PropertyMock)
     @patch.object(SubtaskAddition, 'node', new_callable=PropertyMock)
-    @patch.object(SubtaskAddition, 'stamped', new_callable=PropertyMock)
     @patch.object(SubtaskAddition, '_block', new_callable=PropertyMock)
     @patch.object(SubtaskAddition, 'path', new_callable=PropertyMock)
     def test_document(
         t,
         path: PropertyMock,
         block: PropertyMock,
-        stamped: PropertyMock,
         node: PropertyMock,
         index: PropertyMock,
         todo_document: MagicMock,
@@ -271,12 +268,11 @@ class SubtaskAdditionTests(TestCase):
             spec=['lines'],
             lines=['the subtask line', 'a description line'],
         )
-        stamped.return_value = False
         node.return_value = t.parent
         index.return_value = 4
         doc = todo_document.return_value
         path.return_value = LIST_PATH
-        t.sa.parent_id = 'pp02cd'
+        t.sa._parent_id = Mock(spec=['new'], new=False)
 
         with t.subTest('the lines of the block go in from its index'):
             ret = t.sa.document
@@ -293,7 +289,11 @@ class SubtaskAdditionTests(TestCase):
 
         with t.subTest('a parent with no id is stamped first'):
             doc.reset_mock()
-            stamped.return_value = True
+            t.sa._parent_id = Mock(
+                spec=['new', 'value'],
+                new=True,
+                value='pp02cd',
+            )
 
             _ = t.sa.document
 
@@ -387,50 +387,22 @@ class SubtaskAdditionTests(TestCase):
         supplied_fields.assert_called_once_with({'LOE': '2'}, TODAY)
         t.assertIs(ret, supplied_fields.return_value)
 
-    @patch.object(SubtaskAddition, 'node', new_callable=PropertyMock)
-    def test_stamped(t, node: PropertyMock) -> None:
-        with t.subTest('a parent with an id is not stamped'):
-            node.return_value = t.parent
-            ret = t.sa.stamped
-            t.assertFalse(ret)
-
-        with t.subTest('a parent with no id is'):
-            node.return_value = bare_node()
-            ret = t.sa.stamped
-            t.assertTrue(ret)
-
-        with t.subTest('a parent whose id is empty is too'):
-            node.return_value.fields = {'P': '2', 'ID': ''}
-            ret = t.sa.stamped
-            t.assertTrue(ret)
-
     def test_node(t) -> None:
         ret = t.sa.node
         t.assertIs(ret, t.parent)
 
-    @patch(f'{SRC}.new_task_id', autospec=True)
+    @patch(f'{SRC}.TaskId', autospec=True)
     @patch.object(SubtaskAddition, 'node', new_callable=PropertyMock)
-    def test_parent_id(
-        t,
-        node: PropertyMock,
-        new_task_id: MagicMock,
-    ) -> None:
-        with t.subTest('the id the parent carries'):
-            node.return_value = t.parent
-            ret = t.sa.parent_id
-            t.assertEqual(ret, '9o71lx')
+    def test__parent_id(t, node: PropertyMock, task_id: MagicMock) -> None:
+        node.return_value = sentinel.node
 
-        with t.subTest('a new one, drawn once, where it carries none'):
-            # Two reads: an id drawn at random must name one task.
-            t.sa = SubtaskAddition(t.task, 'a-list', 'X', {})
-            node.return_value = bare_node()
+        # Two reads: a new id must name one task.
+        ret = t.sa._parent_id
+        again = t.sa._parent_id
 
-            ret = t.sa.parent_id
-            t.assertIs(ret, new_task_id.return_value)
-
-            again = t.sa.parent_id
-            t.assertIs(again, ret)
-            new_task_id.assert_called_once_with()
+        task_id.assert_called_once_with(sentinel.node)
+        t.assertIs(ret, task_id.return_value)
+        t.assertIs(again, ret)
 
     @patch.object(SubtaskAddition, 'node', new_callable=PropertyMock)
     def test_index(t, node: PropertyMock) -> None:
@@ -479,27 +451,20 @@ class SubtaskAdditionTests(TestCase):
             t.assertEqual(ret, 'the subtask line')
 
     @patch.object(SubtaskAddition, '_added', new_callable=PropertyMock)
-    @patch.object(SubtaskAddition, 'stamp', new_callable=PropertyMock)
-    @patch.object(SubtaskAddition, 'stamped', new_callable=PropertyMock)
-    def test_events(
-        t,
-        stamped: PropertyMock,
-        stamp: PropertyMock,
-        added: PropertyMock,
-    ) -> None:
+    @patch.object(SubtaskAddition, '_stamp', new_callable=PropertyMock)
+    def test_events(t, stamp: PropertyMock, added: PropertyMock) -> None:
         stamp.return_value = sentinel.stamp
         added.return_value = sentinel.added
 
         with t.subTest('a parent with an id: the TaskAdded alone'):
-            stamped.return_value = False
+            t.sa._parent_id = Mock(spec=['new'], new=False)
             ret = t.sa.events
             t.assertEqual(ret, [sentinel.added])
 
         with t.subTest('the stamp of a parent with no id goes first'):
-            stamped.reset_mock()
             stamp.reset_mock()
             added.reset_mock()
-            stamped.return_value = True
+            t.sa._parent_id = Mock(spec=['new'], new=True)
 
             ret = t.sa.events
 
@@ -515,7 +480,7 @@ class SubtaskAdditionTests(TestCase):
             delta=sentinel.delta,
         )
         t.sa.task_id = 'cc03ef'
-        t.sa.parent_id = '9o71lx'
+        t.sa._parent_id = Mock(spec=['value'], value='pp02cd')
         t.sa.attrs = sentinel.attrs
 
         ret = t.sa._added
@@ -528,20 +493,15 @@ class SubtaskAdditionTests(TestCase):
             'a-list',
             delta=sentinel.delta,
             attrs=sentinel.attrs,
-            details={'parent': '9o71lx'},
+            details={'parent': 'pp02cd'},
         )
         t.assertIs(ret, task_event.return_value.event)
 
-    @patch(f'{SRC}.IdAssignment', autospec=True)
-    @patch.object(SubtaskAddition, 'node', new_callable=PropertyMock)
     @patch.object(SubtaskAddition, 'path', LIST_PATH)
-    def test_stamp(t, node: PropertyMock, id_assignment: MagicMock) -> None:
-        node.return_value = bare_node()
-        t.sa.parent_id = 'pp02cd'
+    def test__stamp(t) -> None:
+        t.sa._parent_id = Mock(spec=['assignment'])
 
-        ret = t.sa.stamp
+        ret = t.sa._stamp
 
-        id_assignment.assert_called_once_with(
-            node.return_value, 'pp02cd', 'a-list'
-        )
-        t.assertIs(ret, id_assignment.return_value.event)
+        t.sa._parent_id.assignment.assert_called_once_with('a-list')
+        t.assertIs(ret, t.sa._parent_id.assignment.return_value)

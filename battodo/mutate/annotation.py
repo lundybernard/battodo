@@ -3,12 +3,12 @@
 from functools import cached_property
 from pathlib import Path
 
-from ..journal import ANNOTATED_EVENT, new_task_id
+from ..journal import ANNOTATED_EVENT
 from ..parser import Ancestry, TaskNode, TodoDocument
 from ..task import Task
 from .changeset import Changeset, Event
-from .id_assignment import IdAssignment
 from .task_event import TaskEvent
+from .task_id import TaskId
 
 
 class Annotation:
@@ -66,8 +66,8 @@ class Annotation:
         """
         self.refuse_empty()
         doc = TodoDocument(self.task.doc.text)
-        if self.stamped:
-            doc.set_field(self.node.raw_index, 'ID', self.task_id)
+        if self._task_id.new:
+            doc.set_field(self.node.raw_index, 'ID', self._task_id.value)
         return doc
 
     def refuse_empty(self) -> None:
@@ -81,27 +81,18 @@ class Annotation:
         if not self.attrs:
             raise ValueError('nothing to note: give a note or an attribute')
 
-    @property
-    def stamped(self) -> bool:
-        """Whether the task is given an id: it carries none.
+    @cached_property
+    def _task_id(self) -> TaskId:
+        """The task's id, or a new one.
 
-        An `[ID:]` with nothing in it names no stream, so it counts as
-        none.
+        Cached: a new id is drawn at random, so every read names one.
         """
-        return not self.node.task_id
+        return TaskId(self.node)
 
     @property
     def node(self) -> TaskNode:
         """The task as the parser reads it."""
         return self.task.node
-
-    @cached_property
-    def task_id(self) -> str:
-        """The task's id, or a new one.
-
-        Cached: a new id is drawn at random, so every read names one.
-        """
-        return self.node.task_id or new_task_id()
 
     @property
     def entry(self) -> str:
@@ -111,12 +102,14 @@ class Annotation:
     @property
     def events(self) -> list['Event']:
         """The task's stamp if it has no id, then one `TaskAnnotated`."""
-        return [self.stamp, self._note] if self.stamped else [self._note]
+        if self._task_id.new:
+            return [self._stamp, self._note]
+        return [self._note]
 
     @property
-    def stamp(self) -> 'Event':
+    def _stamp(self) -> 'Event':
         """The `TaskUpdated` that records the task's new id."""
-        return IdAssignment(self.node, self.task_id, self.path.stem).event
+        return self._task_id.assignment(self.path.stem)
 
     @property
     def _note(self) -> 'Event':
@@ -126,7 +119,7 @@ class Annotation:
         """
         return TaskEvent(
             ANNOTATED_EVENT,
-            self.task_id,
+            self._task_id.value,
             self.node,
             self.path.stem,
             path=self.ancestry.nested_path,
