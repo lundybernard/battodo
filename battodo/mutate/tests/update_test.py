@@ -102,7 +102,7 @@ class UpdateTests(TestCase):
             ret = t.up.moved
             t.assertTrue(ret)
 
-    @patch.object(Update, 'rewritten', new_callable=PropertyMock)
+    @patch.object(Update, '_rewritten', new_callable=PropertyMock)
     @patch.object(Update, 'moved', new_callable=PropertyMock)
     @patch.object(Update, 'document', new_callable=PropertyMock)
     def test_text(
@@ -190,7 +190,7 @@ class UpdateTests(TestCase):
     @patch(f'{SRC}.TodoDocument', autospec=True)
     @patch.object(Update, 'node', new_callable=PropertyMock)
     @patch.object(Update, 'document', new_callable=PropertyMock)
-    def test_rewritten(
+    def test__rewritten(
         t,
         document: PropertyMock,
         node: PropertyMock,
@@ -202,13 +202,25 @@ class UpdateTests(TestCase):
         rewritten = MagicMock(spec=['raw_index'], raw_index=1)
         todo_document.return_value.tasks = [other, rewritten]
 
-        ret = t.up.rewritten
+        with t.subTest('the task that keeps the line of the named task'):
+            ret = t.up._rewritten
+            todo_document.assert_called_once_with(sentinel.text)
+            t.assertIs(ret, rewritten)
 
-        # The task that keeps the line of the task the update names.
-        todo_document.assert_called_once_with(sentinel.text)
-        t.assertIs(ret, rewritten)
+        with t.subTest('each read parses the list again: the same task'):
+            todo_document.reset_mock()
 
-    @patch.object(Update, 'rewritten', new_callable=PropertyMock)
+            ret = t.up._rewritten
+            again = t.up._rewritten
+
+            t.assertEqual(
+                todo_document.call_args_list,
+                [call(sentinel.text), call(sentinel.text)],
+            )
+            t.assertIs(ret, rewritten)
+            t.assertIs(again, ret)
+
+    @patch.object(Update, '_rewritten', new_callable=PropertyMock)
     @patch.object(Update, 'document', new_callable=PropertyMock)
     def test_block(t, document: PropertyMock, rewritten: PropertyMock) -> None:
         document.return_value = MagicMock(spec=['lines'])

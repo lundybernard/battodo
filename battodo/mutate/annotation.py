@@ -19,8 +19,8 @@ class Annotation:
     """
 
     def __init__(self, task: Task, attrs: dict[str, str]) -> None:
-        self.task = task
-        self.attrs = attrs
+        self._task = task
+        self._attrs = attrs
 
     def write(self) -> None:
         """Write the list, its log records and its events."""
@@ -30,24 +30,8 @@ class Annotation:
     def lists(self) -> dict[Path, str]:
         """The text of the list, by its path.
 
-        The text is read first, so its refusals come first.
-        """
-        text = self.text
-        return {self.path: text}
-
-    @property
-    def source(self) -> Path:
-        """The source directory of the task."""
-        return self.task.source.path
-
-    @property
-    def path(self) -> Path:
-        """The list file that holds the task."""
-        return self.task.path
-
-    @property
-    def text(self) -> str:
-        """The list with the task given an id where it carries none.
+        A task with no id is given one. The text is read first, so its
+        refusals come first.
 
         Raises
         ------
@@ -56,29 +40,39 @@ class Annotation:
         SelectionError
             The selector does not name exactly one open task.
         """
-        return self.document.text
+        text = self._text
+        return {self.path: text}
 
     @property
-    def document(self) -> TodoDocument:
+    def source(self) -> Path:
+        """The source directory of the task."""
+        return self._task.source.path
+
+    @property
+    def path(self) -> Path:
+        """The list file that holds the task."""
+        return self._task.path
+
+    @property
+    def _text(self) -> str:
+        """The list with the task given an id where it carries none."""
+        return self._document.text
+
+    @property
+    def _document(self) -> TodoDocument:
         """The task's list, its line stamped with an id where it has none.
 
         The note is checked before the selector is read.
         """
-        self.refuse_empty()
-        doc = TodoDocument(self.task.doc.text)
+        self._refuse_empty()
+        doc = TodoDocument(self._task.doc.text)
         if self._task_id.new:
-            doc.set_field(self.node.raw_index, 'ID', self._task_id.value)
+            doc.set_field(self._node.raw_index, 'ID', self._task_id.value)
         return doc
 
-    def refuse_empty(self) -> None:
-        """Refuse a note that carries nothing.
-
-        Raises
-        ------
-        ValueError
-            The note holds no attribute, the key `note` included.
-        """
-        if not self.attrs:
+    def _refuse_empty(self) -> None:
+        """Refuse a note with no attribute, the key `note` included."""
+        if not self._attrs:
             raise ValueError('nothing to note: give a note or an attribute')
 
     @cached_property
@@ -87,17 +81,17 @@ class Annotation:
 
         Cached: a new id is drawn at random, so every read names one.
         """
-        return TaskId(self.node)
+        return TaskId(self._node)
 
     @property
-    def node(self) -> TaskNode:
+    def _node(self) -> TaskNode:
         """The task as the parser reads it."""
-        return self.task.node
+        return self._task.node
 
     @property
     def entry(self) -> str:
         """The task line as written."""
-        return self.document.lines[self.node.raw_index]
+        return self._document.lines[self._node.raw_index]
 
     @property
     def events(self) -> list['Event']:
@@ -120,13 +114,13 @@ class Annotation:
         return TaskEvent(
             ANNOTATED_EVENT,
             self._task_id.value,
-            self.node,
+            self._node,
             self.path.stem,
-            path=self.ancestry.nested_path,
-            attrs=self.attrs,
+            path=self._ancestry.nested_path,
+            attrs=self._attrs,
         ).event
 
     @property
-    def ancestry(self) -> Ancestry:
+    def _ancestry(self) -> Ancestry:
         """The task and every task above it."""
-        return Ancestry(self.task.ancestry)
+        return Ancestry(self._task.ancestry)

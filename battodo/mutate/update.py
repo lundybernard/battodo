@@ -112,7 +112,7 @@ class Update:
         """
         document = self.document
         if self.moved:
-            document.drop(self.rewritten.block)
+            document.drop(self._rewritten.block)
         return document.text
 
     @property
@@ -132,25 +132,20 @@ class Update:
             doc.set_description(self.node, new_description)
         return doc
 
-    @cached_property
-    def rewritten(self) -> TaskNode:
-        """The task as the rewritten list reads it.
-
-        Cached: the list is rewritten the same way on every read.
-        """
-        index = self.node.raw_index
-        rewritten = TodoDocument(self.document.text)
+    @property
+    def _rewritten(self) -> TaskNode:
+        """The task as the rewritten list reads it."""
         return next(
             task
-            for task in rewritten.tasks
-                if task.raw_index == index
+            for task in TodoDocument(self.document.text).tasks
+                if task.raw_index == self.node.raw_index
         )  # fmt: skip
 
     @property
     def block(self) -> list[str]:
         """Every line the rewritten task owns, in file order."""
         lines = self.document.lines
-        return [lines[index] for index in sorted(self.rewritten.block)]
+        return [lines[index] for index in sorted(self._rewritten.block)]
 
     @property
     def joined(self) -> TodoDocument:

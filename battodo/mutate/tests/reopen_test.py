@@ -270,7 +270,7 @@ class ReopenTests(TestCase):
         t.assertIs(ret, LIST_PATH)
 
     @patch.object(Reopen, 'record', new_callable=PropertyMock)
-    @patch.object(Reopen, 'held', new_callable=PropertyMock)
+    @patch.object(Reopen, '_held', new_callable=PropertyMock)
     def test__target(t, held: PropertyMock, record: PropertyMock) -> None:
         record.return_value = Mock(spec=['list_name'], list_name='a-list')
 
@@ -299,7 +299,7 @@ class ReopenTests(TestCase):
                 t.assertIs(again, ret)
 
     @patch.object(Reopen, 'stream', new_callable=PropertyMock)
-    def test_held(t, stream: PropertyMock) -> None:
+    def test__held(t, stream: PropertyMock) -> None:
         stream.return_value = Mock(spec=['nested', 'task_id'])
         stream.return_value.task_id = 'cc03ef'
         done = child_node()
@@ -320,12 +320,12 @@ class ReopenTests(TestCase):
 
         with t.subTest('the list that holds the closed line, at any depth'):
             stream.return_value.nested = True
-            ret = t.ro.held
+            ret = t.ro._held
             t.assertIs(ret, holder)
 
         with t.subTest('an open line with the id is not a closed one'):
             done.done = False
-            ret = t.ro.held
+            ret = t.ro._held
             t.assertIsNone(ret)
 
         with t.subTest('a top-level task is never looked for'):
@@ -333,7 +333,7 @@ class ReopenTests(TestCase):
             t.task.source = Mock(spec=[])
             stream.return_value.nested = False
 
-            ret = t.ro.held
+            ret = t.ro._held
 
             t.assertIsNone(ret)
 
@@ -408,7 +408,7 @@ class ReopenTests(TestCase):
 
     @patch(f'{SRC}.TodoDocument', autospec=True)
     @patch.object(Reopen, 'recorded', new_callable=PropertyMock)
-    @patch.object(Reopen, 'held', new_callable=PropertyMock)
+    @patch.object(Reopen, '_held', new_callable=PropertyMock)
     @patch.object(Reopen, '_target', new_callable=PropertyMock)
     def test_restored(
         t,
@@ -783,7 +783,7 @@ class ReopenTests(TestCase):
             t.assertEqual(ret, {'list': ['a-list', 'another-list']})
 
     @patch.object(Reopen, 'record', new_callable=PropertyMock)
-    @patch.object(Reopen, 'held', new_callable=PropertyMock)
+    @patch.object(Reopen, '_held', new_callable=PropertyMock)
     def test_list_left(t, held: PropertyMock, record: PropertyMock) -> None:
         record.return_value = Mock(spec=['list_name'], list_name='a-list')
 
@@ -915,8 +915,8 @@ class OpenedTaskTests(TestCase):
     @patch.object(OpenedTask, '_opening', new_callable=PropertyMock)
     def test_event(t, opening: PropertyMock, task_event: MagicMock) -> None:
         opening.return_value = sentinel.opening
-        t.ot.ancestry = ancestry_of(parent_node(), t.node, path='a path')
-        t.ot.attrs = {'cost': '45.00'}
+        t.ot._ancestry = ancestry_of(parent_node(), t.node, path='a path')
+        t.ot._attrs = {'cost': '45.00'}
 
         ret = t.ot.event
 
@@ -937,7 +937,7 @@ class OpenedTaskTests(TestCase):
             t.assertEqual(ret, {'done': [True, False]})
 
         with t.subTest('the changes to the named task go first'):
-            t.ot.delta = {'P': ['4', '5']}
+            t.ot._raw_delta = {'P': ['4', '5']}
 
             ret = t.ot._opening
 
@@ -960,7 +960,7 @@ class OpenedTaskTests(TestCase):
                 ],
             )
             # The changes that the reopen gives stay as they were.
-            t.assertEqual(t.ot.delta, {'P': ['4', '5']})
+            t.assertEqual(t.ot._raw_delta, {'P': ['4', '5']})
 
 
 def fieldless_node() -> TaskNode:

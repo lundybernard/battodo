@@ -219,16 +219,16 @@ class Reopen:
     def _target(self) -> TodoList:
         """The list the task opens in, as the source read it.
 
-        Cached: `held` builds every stream of the journal again.
+        Cached: `_held` builds every stream of the journal again.
         """
-        held = self.held
+        held = self._held
         if held is not None:
             return held
         name = self.list_name or self.record.list_name
         return self.task.source.named(name)
 
     @property
-    def held(self) -> TodoList | None:
+    def _held(self) -> TodoList | None:
         """The list that holds the closed line of a subtask, or None.
 
         The lists are the ones the source holds.
@@ -291,11 +291,11 @@ class Reopen:
     def restored(self) -> TodoDocument:
         """The list as read, the recorded block last in its open section.
 
-        Cached: `held` and `recorded` build every stream of the journal
+        Cached: `_held` and `recorded` build every stream of the journal
         again. The document edits a copy.
         """
         doc = TodoDocument(self._target.text)
-        if self.held is not None:
+        if self._held is not None:
             return doc
         for line in self.recorded.lines:
             doc.append_open(line)
@@ -456,7 +456,7 @@ class Reopen:
     @property
     def list_left(self) -> str:
         """The list the task was in before the reopen, by its name."""
-        held = self.held
+        held = self._held
         if held is not None:
             return held.name
         return self.record.list_name
@@ -544,11 +544,11 @@ class OpenedTask:
         delta: dict[str, list[Any]] | None = None,
         attrs: dict[str, str] | None = None,
     ) -> None:
-        self.ancestry = ancestry
+        self._ancestry = ancestry
         self._task_id = task_id
-        self.list_name = list_name
-        self.delta = delta
-        self.attrs = attrs
+        self._list_name = list_name
+        self._raw_delta = delta
+        self._attrs = attrs
 
     @property
     def event(self) -> Event:
@@ -556,17 +556,17 @@ class OpenedTask:
         return TaskEvent(
             UPDATED_EVENT,
             self._task_id.value,
-            self.ancestry.node,
-            self.list_name,
+            self._ancestry.node,
+            self._list_name,
             delta=self._opening,
-            path=self.ancestry.nested_path,
-            attrs=self.attrs,
+            path=self._ancestry.nested_path,
+            attrs=self._attrs,
         ).event
 
     @property
     def _opening(self) -> dict[str, list[Any]]:
         """The changes given, the id a task with none takes, the opening."""
-        delta = dict(self.delta or {})
+        delta = dict(self._raw_delta or {})
         if self._task_id.new:
             delta['ID'] = [None, self._task_id.value]
         delta['done'] = [True, False]
