@@ -194,7 +194,7 @@ class Grammar:
         return st.builds(
             note_line,
             st.integers(min_value=2, max_value=6),
-            self._note_texts,
+            self.note_texts,
         )
 
     @cached_property
@@ -203,7 +203,7 @@ class Grammar:
         return st.tuples(st.sampled_from(FIELD_NAMES), self.field_values)
 
     @cached_property
-    def _note_texts(self) -> st.SearchStrategy[str]:
+    def note_texts(self) -> st.SearchStrategy[str]:
         """A title that does not read as a heading, comment, or task."""
         return self.titles.filter(
             lambda text: not text.strip().startswith(OTHER_MARKS)

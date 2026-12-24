@@ -6,7 +6,7 @@ from typing import Any, NamedTuple
 
 from hypothesis import strategies as st
 
-from ..strategies import NEARBY, OTHER_MARKS, TODAY, grammar
+from ..strategies import NEARBY, TODAY, grammar
 
 # Description lines the parser reads back as something else.
 REFUSED_LINES = (
@@ -190,13 +190,10 @@ def supplied_descriptions() -> st.SearchStrategy[str | None]:
 
 def description_texts() -> st.SearchStrategy[str]:
     """One description line as a caller types it, indent and all."""
-    texts = grammar.titles.filter(
-        lambda text: not text.strip().startswith(OTHER_MARKS)
-    )
     return st.builds(
         str.__add__,
         st.sampled_from(['', ' ', '    ']),
-        texts,
+        grammar.note_texts,
     )
 
 
