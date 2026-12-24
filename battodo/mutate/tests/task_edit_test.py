@@ -161,16 +161,9 @@ class TaskEditTests(TestCase):
 
     def test__title(t) -> None:
         cases = {
-            'a title that changes the task, its outer spaces kept': (
-                ' A new title ',
-                ' A new title ',
-            ),
+            'a title that changes the task': ('A new title', 'A new title'),
             'an empty title is a change': ('', ''),
             'none, where the task holds that title': ('A task', None),
-            'none, where it holds it, the outer spaces aside': (
-                ' A task ',
-                None,
-            ),
         }
         for name, (title, expected) in cases.items():
             with t.subTest(name):

@@ -70,14 +70,10 @@ class TaskEdit:
 
     @property
     def _title(self) -> str | None:
-        """The named title where it changes the task, or None.
-
-        The list reads a title back without its outer spaces, so they are
-        no change.
-        """
+        """The named title where it changes the task, or None."""
         if self._supplied.checked_title is None:
             return None
-        if self._supplied.checked_title.strip() == self._task.node.title:
+        if self._supplied.checked_title == self._task.node.title:
             return None
         return self._supplied.checked_title
 

@@ -152,14 +152,14 @@ class SuppliedTitle:
 
     @property
     def checked(self) -> str:
-        """The title, whole on its task line.
+        """The title, without its outer spaces.
 
         Raises
         ------
         ValueError
-            The title is refused as a `PlainText`.
+            The title as given is refused as a `PlainText`.
         """
-        return PlainText('title', self._raw_text).checked
+        return PlainText('title', self._raw_text).checked.strip()
 
 
 class PlainText:

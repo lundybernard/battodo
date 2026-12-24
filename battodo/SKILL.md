@@ -228,6 +228,7 @@ btodo note <selector> [TEXT] [--attrs ATTRS]
   the command exits 1, writes nothing and prints
   `<name> must hold no line break, not '<value>'`. `<name>` is `title`,
   `REPEAT` or `TAGS`. A line break is a line feed or a carriage return.
+- `add` and `update --title` write a title without its outer spaces.
 - `--description` sets the description of a task: each line of `TEXT`
   becomes one description line under the task. `update --description
   None` clears it, as `update --description ''` does. A subtask takes a
