@@ -144,6 +144,37 @@ class RepeatCommandTests(TestCase):
             )
             t.assertEqual(listed, '# Chores\n\n## Open\n')
 
+    def test_next_date_at_the_end_of_a_short_month(t) -> None:
+        cases = {
+            # The last day of a month shorter than the day number.
+            ('monthly:29', '2027-02-28'): '2027-03-29',
+            ('monthly:30', '2027-02-28'): '2027-03-30',
+            ('monthly:31', '2027-02-28'): '2027-03-31',
+            ('monthly:30', '2028-02-29'): '2028-03-30',
+            ('monthly:31', '2028-02-29'): '2028-03-31',
+            ('monthly:31', '2027-04-30'): '2027-05-31',
+            # The end of the short month is still ahead.
+            ('monthly:31', '2027-02-27'): '2027-02-28',
+            ('monthly:31', '2027-01-31'): '2027-02-28',
+        }
+
+        for (repeat, day), expected in cases.items():
+            with t.subTest(f'{repeat} done on {day}'):
+                (t.source / 'monthly.md').write_text(
+                    '# Monthly\n\n## Open\n\n'
+                    f'- [ ] Monthly [DUE:{day}] [REPEAT:{repeat}] '
+                    '[ID:mo01ab]\n',
+                    encoding='utf-8',
+                )
+                t.datetime.now.return_value = datetime.fromisoformat(
+                    f'{day}T10:30'
+                ).replace(tzinfo=TZ)
+
+                t.run_ok('done', 'mo01ab')
+                ret = t.show('mo01ab')['due']
+
+                t.assertEqual(ret, expected)
+
     def test_next_date_on_the_last_date(t) -> None:
         (t.source / 'range.md').write_text(RANGE, encoding='utf-8')
         eve = '9999-12-30'
