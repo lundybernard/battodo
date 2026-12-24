@@ -107,6 +107,17 @@ MESSAGES = {
     'list.help': 'for details use list --help',
     'list.name.metavar': '<list>',
     'list.name.help': "the list's filename stem, e.g. chores for chores.md",
+    # list create
+    'list.create.description': 'make a new list with no task',
+    'list.create.help': 'for details use list <list> create --help',
+    'list.create.title.help': 'the title of the list; default the list name',
+    # list update
+    'list.update.description': 'change the title or the parked mark of the'
+    ' list',
+    'list.update.help': 'for details use list <list> update --help',
+    'list.update.title.help': 'the new title of the list',
+    'list.update.parked.help': 'yes takes the list out of every view; no puts'
+    ' it back',
     # list add
     'list.add.description': 'add a task to the list',
     'list.add.help': 'for details use list <list> add --help',

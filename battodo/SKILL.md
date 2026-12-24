@@ -12,10 +12,9 @@ description: Operate the btodo todo-list CLI — read ranked views, add, update,
 
 - Never hand-edit the markdown lists. Every change goes through
   `btodo`, so the journal records it. A hand edit produces no event and
-  does not survive the next render of the list. The two exceptions are
-  the first list of a new source, which the user writes (see
-  [Configuration](#configuration)), and the user's repair of a failed
-  move; see [Reopen and move](#reopen-and-move).
+  does not survive the next render of the list. The one exception is
+  the user's repair of a failed move; see
+  [Reopen and move](#reopen-and-move).
 - Parse `--format json`. Never scrape the text table: it is laid out
   for a human terminal and its columns move with the content.
 - A refusal or a config error prints one line to stderr and exits 1.
@@ -198,9 +197,39 @@ btodo task <selector> update [-p N] [--due YYYY-MM-DD] [--repeat R]
 btodo task <selector> done [--date YYYY-MM-DD] [--scratch]
                            [--attrs ATTRS] [--note TEXT]
 btodo task <selector> note [TEXT] [--attrs ATTRS]
+btodo list <list> create [--title TITLE]
+btodo list <list> update [--title TITLE] [--parked yes|no]
 ```
 
 - `<list>` is a filename stem: `chores` for `chores.md`.
+- `list <list> create` makes a list with no task, and prints `created
+  <source>/<list>.md`. Without `--title`, the title is the list name.
+  The first list of a source is its import, so the rules for a write after
+  an import hold: a list file that fails is a warning and exit code 0.
+- `list <list> update` changes the title line or the parked mark, and
+  prints `updated <source>/<list>.md`. `--parked yes` takes the list out
+  of every view, and `--parked no` puts it back. It keeps every task.
+- After an import, a hand edit does not make, retitle or park a list: use
+  these two commands. No command renames or removes a list.
+- Both exit 1 and write nothing when they refuse:
+  - `the lists in <source> are not in the journal yet: run
+    scripts/import_lists.py from the btodo repository, then repeat the
+    command`: the source has list files and no import. Tell the user, who
+    runs the import.
+  - `the list '<list>' exists already`, or `'<source>/<list>.md' exists:
+    btodo does not overwrite it`: ask the user for another name.
+  - `no list file can be named '<list>'`: the name is blank, starts with a
+    dot, holds a `/` or a control character, is `completed` in upper or
+    lower case, is not UTF-8, or is too long for a file name. Ask the user
+    for another name.
+  - `title must hold no parked marker 'battodo:parked', not '<title>'`:
+    leave the marker out, and use `update --parked yes` to park the list.
+    `create` without `--title` checks the list name as the title.
+  - `nothing to update: name a title or a parked mark`, or `nothing to
+    update: the list already holds each given value`.
+  - `'<list>' stays parked: btodo takes out only '<!-- battodo:parked
+    -->', and the line '<line>' holds the mark too`: change the task that
+    holds the mark. When the line is not a task, tell the user.
 - A command writes the journal, then the completed log for a close, then
   the list. When the journal or the log fails, btodo exits 1, prints the
   error, and leaves each file as it was, so the same command works once
@@ -497,10 +526,10 @@ Every other command that reads the source refuses a directory with no
 not a btodo source: run btodo init, or correct source_dir`. Show the user
 the path, and ask which of the two applies.
 
-`btodo init` creates no list. The user then writes the first list by
-hand: a file `<list>.md` with an `## Open` heading.
-Until the history holds an event, a file without that heading reads as
-`no items`.
+`btodo init` creates no list. `btodo list <list> create` makes the first
+one, and the journal then holds the lists of the source.
+Until the history holds an event, a source whose files hold no `## Open`
+heading reads as `no items`.
 
 A markdown file there is a list only when it holds an `## Open`
 heading outside fenced code. A format guide that shows a list in a

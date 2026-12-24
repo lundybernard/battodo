@@ -1,0 +1,8 @@
+usage: btodo list <list> update [-h] [--title TITLE] [--parked yes|no]
+
+change the title or the parked mark of the list
+
+options:
+  -h, --help       show this help message and exit
+  --title TITLE    the new title of the list
+  --parked yes|no  yes takes the list out of every view; no puts it back

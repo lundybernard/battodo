@@ -1,0 +1,7 @@
+usage: btodo list <list> create [-h] [--title TITLE]
+
+make a new list with no task
+
+options:
+  -h, --help     show this help message and exit
+  --title TITLE  the title of the list; default the list name

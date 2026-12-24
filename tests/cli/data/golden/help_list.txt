@@ -12,4 +12,6 @@ commands:
   for details on a command, write --help after it
 
   <command>
+    create    for details use list <list> create --help
+    update    for details use list <list> update --help
     add       for details use list <list> add --help

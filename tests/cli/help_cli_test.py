@@ -28,7 +28,7 @@ COMMANDS = (
 # The commands of each noun.
 NOUNS = {
     'task': ('show', 'history', 'update', 'done', 'note', 'add'),
-    'list': ('add',),
+    'list': ('create', 'update', 'add'),
 }
 
 

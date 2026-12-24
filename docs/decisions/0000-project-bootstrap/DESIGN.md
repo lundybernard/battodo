@@ -258,6 +258,13 @@ Event types: `TaskAdded`, `TaskUpdated`, `TaskCompleted`,
 was emitted by the retired `bump` command; readers must still tolerate
 the type — see ADR 0005.)
 
+Two types belong to a list, on the stream `list/<id>`. `ListImported`
+holds the full state of one list: its name, its header and footer lines,
+and its tasks. A new list is such a record with no task. `ListUpdated`
+holds the name of the list in `snapshot`, and a `delta` with the old and
+the new value of `title`, `parked`, or both. The replay writes them into
+the header of the list and keeps each task.
+
 The delta contract: `delta` lists every field the mutation wrote to the
 markdown, each as `[before, after]` — bookkeeping stamps (`ID`, `ADDED`)
 included, so a reverse-applier can undo any event by restoring the

@@ -1,18 +1,25 @@
-"""The noun `list`, and the command that acts on one list.
+"""The noun `list`, and the commands that act on one list.
 
 Each public function builds one of them.
 """
 
-from argparse import ArgumentParser
+from argparse import ArgumentParser, ArgumentTypeError
+from typing import Any
 
-from ..lib import add_item
+from batconf import Configuration
+
+from ..lib import add_item, create_list, update_list
 from ..messages import MESSAGES
 from .command import Command, Noun
 from .options import new_task
 
+# The values that `--parked` takes.
+_PARKED_VALUES = {'yes': True, 'no': False}
+
 
 def todo_list() -> Noun:
-    return Noun('list', _list_name(), add())
+    # The help lists the commands in this order.
+    return Noun('list', _list_name(), create(), update(), add())
 
 
 def _list_name() -> ArgumentParser:
@@ -24,6 +31,57 @@ def _list_name() -> ArgumentParser:
         help=MESSAGES['list.name.help'],
     )
     return parser
+
+
+def create() -> Command:
+    return _HeaderCommand('list.create', create_list, _create_arguments())
+
+
+def _create_arguments() -> ArgumentParser:
+    parser = ArgumentParser(add_help=False)
+    parser.add_argument('--title', help=MESSAGES['list.create.title.help'])
+    return parser
+
+
+def update() -> Command:
+    return _HeaderCommand('list.update', update_list, _update_arguments())
+
+
+def _update_arguments() -> ArgumentParser:
+    parser = ArgumentParser(add_help=False)
+    parser.add_argument('--title', help=MESSAGES['list.update.title.help'])
+    parser.add_argument(
+        '--parked',
+        type=_parked,
+        metavar='|'.join(_PARKED_VALUES),
+        help=MESSAGES['list.update.parked.help'],
+    )
+    return parser
+
+
+def _parked(value: str) -> bool:
+    """Decode the value of `--parked`.
+
+    Raises
+    ------
+    ArgumentTypeError
+        The value is not one of `_PARKED_VALUES`.
+    """
+    if value not in _PARKED_VALUES:
+        raise ArgumentTypeError(
+            f'unknown value {value!r}; '
+            f'choose one of {", ".join(_PARKED_VALUES)}'
+        )
+    return _PARKED_VALUES[value]
+
+
+class _HeaderCommand(Command):
+    """A command that writes the header of a list, and reads no clock."""
+
+    def output(self, conf: Configuration, inputs: dict[str, Any]) -> str:
+        self._warn(conf)
+        self._warn_lists(conf)
+        return self._function(conf, **inputs)
 
 
 def add() -> Command:

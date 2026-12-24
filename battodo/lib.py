@@ -35,6 +35,8 @@ from .lock import SourceLock
 from .mutate import (
     Addition,
     Backfill,
+    ListCreation,
+    ListUpdate,
     Reopen,
     Update,
 )
@@ -62,6 +64,7 @@ __all__ = [
     'annotate_item',
     'backfill_items',
     'complete_item',
+    'create_list',
     'get_completed',
     'get_history',
     'get_item',
@@ -72,6 +75,7 @@ __all__ = [
     'init_source',
     'item_count',
     'update_item',
+    'update_list',
 ]
 
 # The output forms a command that prints can take.
@@ -652,6 +656,85 @@ def annotate_item(
     with SourceLock.from_config(conf):
         annotation = task.annotate(checked)
     return f'{annotation.entry}\n{annotation.path}'
+
+
+def create_list(
+    conf: Configuration, *, list_name: str, title: str | None = None
+) -> str:
+    """Make a new list with no task.
+
+    Parameters
+    ----------
+    conf : Configuration
+        The resolved configuration. Only the source directory is read.
+    list_name : str
+        The name of the new list.
+    title : str or None
+        The title of the list. None takes the name.
+
+    Returns
+    -------
+    str
+        One line that names the file of the list.
+
+    Raises
+    ------
+    ValueError
+        No list file can have the name, a list or a file has it already,
+        the title is refused, or the source has list files that are not in
+        the journal yet. Raised before anything is written.
+    TimeoutError
+        Another process keeps the lock of the source. Raised before
+        anything is written.
+    """
+    with SourceLock.from_config(conf):
+        creation = ListCreation(TodoSource.from_config(conf), list_name, title)
+        creation.write()
+    return f'created {creation.path}'
+
+
+def update_list(
+    conf: Configuration,
+    *,
+    list_name: str,
+    title: str | None = None,
+    parked: bool | None = None,
+) -> str:
+    """Change the title or the parked mark of a list.
+
+    Parameters
+    ----------
+    conf : Configuration
+        The resolved configuration. Only the source directory is read.
+    list_name : str
+        Names the list.
+    title : str or None
+        The new title.
+    parked : bool or None
+        Whether the list opts out of views.
+
+    Returns
+    -------
+    str
+        One line that names the file of the list.
+
+    Raises
+    ------
+    ListError
+        `list_name` names no list.
+    ValueError
+        Nothing named changes the list, the title is refused, btodo cannot
+        take the parked mark out, or the source has list files that are not
+        in the journal yet. Raised before anything is written.
+    TimeoutError
+        Another process keeps the lock of the source. Raised before
+        anything is written.
+    """
+    with SourceLock.from_config(conf):
+        source = TodoSource.from_config(conf)
+        update = ListUpdate(source, list_name, title, parked)
+        update.write()
+    return f'updated {update.path}'
 
 
 def backfill_items(conf: Configuration, now: datetime) -> str:

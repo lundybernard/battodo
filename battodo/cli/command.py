@@ -20,6 +20,8 @@ _LIST_COMMANDS = frozenset(
     {
         'backfill',
         'list.add',
+        'list.create',
+        'list.update',
         'task.add',
         'task.done',
         'task.note',
@@ -34,6 +36,8 @@ _JOURNAL_COMMANDS = frozenset(
     {
         'backfill',
         'list.add',
+        'list.create',
+        'list.update',
         'task.add',
         'task.done',
         'task.history',
