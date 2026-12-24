@@ -16,7 +16,7 @@ from battodo.lists import TodoSource
 from battodo.parser import TodoDocument
 from battodo.present import SelectionJsonView, View
 from battodo.rank import DEFAULT_DUE_CURVE, parse_curve
-from battodo.view import Row, Selection
+from battodo.view import Category, Row, Selection
 from tests.environment import NOW
 from tests.sources import (
     source_dir,
@@ -38,107 +38,53 @@ class RenderedViewTests(TestCase):
 
     @patch.dict(environ, {'COLUMNS': str(WIDTH)})
     def test_text(t) -> None:
-        # The parked list sorts first. The scan must step over it,
-        # not stop at it.
-        write(t.source, 'study', '- [ ] A parked task [P:5]', parked=True)
-        write(t.source, 'career', '- [ ] A task after the parked list [P:2]')
-        write(t.source, 'home-repair', '- [ ] The last task of all [P:2]')
+        write_seven_items(t.source)
 
-        out = View(a_selection(t.source)).text
-
-        with t.subTest('the parked list contributes nothing'):
-            t.assertNotIn('A parked task', out)
-
-        with t.subTest('the list after it is still rendered'):
-            t.assertIn('A task after the parked list', out)
-
-        with t.subTest('and so is the last one'):
-            t.assertIn('The last task of all', out)
-
-        # A list gets a table only when it has open items.
-        with temporary_source() as source:
-            write(source, 'career')
-            write(source, 'events', '- [x] A completed task [P:3]')
-            write(source, 'backlog', '- [ ] A visible task [P:2]')
-
-            out = View(a_selection(source)).text
-
-            with t.subTest('a list with no items has no table'):
-                t.assertNotIn('Career', out)
-
-            with t.subTest('nor has one whose every item is finished'):
-                t.assertNotIn('Events', out)
-
-            with t.subTest('a list with something to show still renders'):
-                t.assertIn('Backlog', out)
-
-        with temporary_source() as source:
-            write(
-                source,
-                'career',
-                *(f'- [ ] Item {n} [P:3]' for n in range(1, 8)),
+        with t.subTest('a count of what is held back ends the table'):
+            ret = View(a_selection(t.source)).text
+            t.assertEqual(
+                ret,
+                'Wednesday 2026-08-05 10:30\n'
+                '\n'
+                '── Career ─────────────────────────────────\n'
+                '  RANK    P  LOE  TASK                  DUE\n'
+                '   3.0  3.0       Item 1\n'
+                '   3.0  3.0       Item 2\n'
+                '   3.0  3.0       Item 3\n'
+                '   3.0  3.0       Item 4\n'
+                '   3.0  3.0       Item 5\n'
+                '  … and 2 more',
             )
 
-            with t.subTest('five items, and a count of what is held back'):
-                out = View(a_selection(source)).text
+        with t.subTest('the count follows an explicit top_n'):
+            selection = Selection(
+                TodoSource(t.source), NOW, show_all=False, top_n=2
+            )
 
-                t.assertIn('Item 5', out)
-                t.assertNotIn('Item 6', out)
-                t.assertIn('… and 2 more', out)
+            ret = View(selection).text
 
-            with t.subTest('an explicit top_n replaces the default'):
-                selection = Selection(
-                    TodoSource(source), NOW, show_all=False, top_n=2
-                )
+            t.assertEqual(ret.split('\n')[-1], '  … and 5 more')
 
-                out = View(selection).text
-
-                t.assertIn('Item 2', out)
-                t.assertNotIn('Item 3', out)
-                t.assertIn('… and 5 more', out)
-
-            with t.subTest('show_all keeps every item and holds back none'):
-                out = View(a_selection(source, show_all=True)).text
-                t.assertIn('Item 7', out)
-                t.assertNotIn('… and', out)
+        with t.subTest('with nothing held back, the last item ends the table'):
+            ret = View(a_selection(t.source, show_all=True)).text
+            t.assertEqual(ret.split('\n')[-1], '   3.0  3.0       Item 7')
 
         with temporary_source() as source:
             write(source, 'another-list', '- [ ] A shut category task [P:3]')
             write(source, 'a-list', '- [ ] An open category task [P:2]')
+            write(
+                source,
+                'a-parked-list',
+                '- [ ] A parked task [P:4]',
+                parked=True,
+            )
 
-            with t.subTest('with no schedule, every list shows'):
-                out = View(a_selection(source)).text
-                t.assertIn('A shut category task', out)
-                t.assertIn('An open category task', out)
-
-            with t.subTest('a shut window keeps its category out of view'):
-                out = View(scheduled(source, show_all=False)).text
-                t.assertNotIn('A shut category task', out)
-                t.assertIn('An open category task', out)
-
-            with t.subTest('asking for everything reaches past the windows'):
-                out = View(scheduled(source, show_all=True)).text
-                t.assertIn('A shut category task', out)
-                t.assertIn('An open category task', out)
-
-            with t.subTest('though a list that opted out stays out even then'):
-                write(
-                    source,
-                    'a-parked-list',
-                    '- [ ] A parked task [P:4]',
-                    parked=True,
-                )
-
-                out = View(scheduled(source, show_all=True)).text
-
-                t.assertNotIn('A parked task', out)
-
-            with t.subTest('and the header names only what is open now'):
+            with t.subTest('the header names only what is open now'):
                 # Which categories are active is a fact about the clock.
                 # Asking to see everything does not reopen their windows.
-                out = View(scheduled(source, show_all=True)).text
+                ret = View(scheduled(source, show_all=True)).text
                 t.assertEqual(
-                    out.split('\n')[0],
+                    ret.split('\n')[0],
                     'Wednesday 2026-08-05 10:30 — active: a-list, a-third-list',
                 )
 
@@ -210,6 +156,102 @@ class SelectionTests(TestCase):
             ret = selection.categories
 
             t.assertAlmostEqual(ret[0].shown[0].rank, 6.0)
+
+        with temporary_source() as source:
+            # The parked list sorts first. The scan must step over it,
+            # not stop at it.
+            write(source, 'study', '- [ ] A parked task [P:5]', parked=True)
+            write(source, 'career', '- [ ] A task after the parked list [P:2]')
+            write(source, 'home-repair', '- [ ] The last task of all [P:2]')
+
+            with t.subTest('a parked list is out, and every list after it in'):
+                ret = a_selection(source).categories
+                t.assertEqual(
+                    values(ret),
+                    [
+                        ('career', ['A task after the parked list'], 0),
+                        ('home-repair', ['The last task of all'], 0),
+                    ],
+                )
+
+        with temporary_source() as source:
+            write(source, 'career')
+            write(source, 'events', '- [x] A completed task [P:3]')
+            write(source, 'backlog', '- [ ] A visible task [P:2]')
+
+            with t.subTest('a list with no open item is no category'):
+                ret = a_selection(source).categories
+                t.assertEqual(
+                    values(ret), [('backlog', ['A visible task'], 0)]
+                )
+
+        with temporary_source() as source:
+            write_seven_items(source)
+            five = ['Item 1', 'Item 2', 'Item 3', 'Item 4', 'Item 5']
+
+            with t.subTest('five items show, and the others are held back'):
+                ret = a_selection(source).categories
+                t.assertEqual(values(ret), [('career', five, 2)])
+
+            with t.subTest('an explicit top_n replaces the default'):
+                selection = Selection(
+                    TodoSource(source), NOW, show_all=False, top_n=2
+                )
+
+                ret = selection.categories
+
+                t.assertEqual(
+                    values(ret), [('career', ['Item 1', 'Item 2'], 5)]
+                )
+
+            with t.subTest('show_all keeps every item and holds back none'):
+                ret = a_selection(source, show_all=True).categories
+                t.assertEqual(
+                    values(ret),
+                    [('career', [*five, 'Item 6', 'Item 7'], 0)],
+                )
+
+        with temporary_source() as source:
+            write(source, 'another-list', '- [ ] A shut category task [P:3]')
+            write(source, 'a-list', '- [ ] An open category task [P:2]')
+            open_list = ('a-list', ['An open category task'], 0)
+            shut_list = ('another-list', ['A shut category task'], 0)
+
+            with t.subTest('with no schedule, every list shows'):
+                ret = a_selection(source).categories
+                t.assertEqual(values(ret), [open_list, shut_list])
+
+            with t.subTest('a shut window keeps its category out of view'):
+                ret = scheduled(source, show_all=False).categories
+                t.assertEqual(values(ret), [open_list])
+
+            with t.subTest('asking for everything reaches past the windows'):
+                ret = scheduled(source, show_all=True).categories
+                t.assertEqual(values(ret), [open_list, shut_list])
+
+            with t.subTest('though a list that opted out stays out even then'):
+                write(
+                    source,
+                    'a-parked-list',
+                    '- [ ] A parked task [P:4]',
+                    parked=True,
+                )
+
+                ret = scheduled(source, show_all=True).categories
+
+                t.assertEqual(values(ret), [open_list, shut_list])
+
+
+def values(categories: list[Category]) -> list[tuple[str, list[str], int]]:
+    """Each category: its name, the titles it shows, and its hidden count."""
+    return [
+        (
+            category.name,
+            [row.task.title for row in category.shown],
+            category.hidden,
+        )
+        for category in categories
+    ]
 
 
 class RowTests(TestCase):
