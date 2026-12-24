@@ -88,8 +88,8 @@ class TaskTests(TestCase):
         commands = ('show', 'update', 'done', 'note', 'history')
         for command in commands:
             with t.subTest(f'the selector as typed when given {command}'):
-                args = t.parser.parse_args(['task', 'brush pile', command])
-                t.assertEqual(args.selector, 'brush pile')
+                args = t.parser.parse_args(['task', 'a selector', command])
+                t.assertEqual(args.selector, 'a selector')
 
 
 class ShowTests(TestCase):
@@ -100,18 +100,18 @@ class ShowTests(TestCase):
 
     def test_format(t):
         with t.subTest('None when the flag is not given'):
-            args = t.parser.parse_args(['task', 'brush pile', 'show'])
+            args = t.parser.parse_args(['task', 'a selector', 'show'])
             t.assertIsNone(getattr(args, 'battodo.format'))
 
         with t.subTest('json when given json'):
             args = t.parser.parse_args(
-                ['task', 'brush pile', 'show', '--format', 'json']
+                ['task', 'a selector', 'show', '--format', 'json']
             )
             t.assertEqual(getattr(args, 'battodo.format'), 'json')
 
         with t.subTest('exit code 2 and the error on stderr when given xml'):
             code, error = usage_error(
-                t, ['task', 'brush pile', 'show', '--format', 'xml']
+                t, ['task', 'a selector', 'show', '--format', 'xml']
             )
 
             t.assertEqual(code, 2)
@@ -128,18 +128,18 @@ class HistoryTests(TestCase):
 
     def test_format(t):
         with t.subTest('None when the flag is not given'):
-            args = t.parser.parse_args(['task', 'brush pile', 'history'])
+            args = t.parser.parse_args(['task', 'a selector', 'history'])
             t.assertIsNone(getattr(args, 'battodo.format'))
 
         with t.subTest('json when given json'):
             args = t.parser.parse_args(
-                ['task', 'brush pile', 'history', '--format', 'json']
+                ['task', 'a selector', 'history', '--format', 'json']
             )
             t.assertEqual(getattr(args, 'battodo.format'), 'json')
 
         with t.subTest('exit code 2 and the error on stderr when given xml'):
             code, error = usage_error(
-                t, ['task', 'brush pile', 'history', '--format', 'xml']
+                t, ['task', 'a selector', 'history', '--format', 'xml']
             )
 
             t.assertEqual(code, 2)
@@ -155,7 +155,7 @@ class UpdateTests(TestCase):
         t.parser = argparser()
 
     def test_description(t):
-        argv = ['task', 'brush pile', 'update']
+        argv = ['task', 'a selector', 'update']
 
         with t.subTest('update holds None when the flag is not given'):
             args = t.parser.parse_args(argv)
@@ -171,48 +171,48 @@ class UpdateTests(TestCase):
 
     def test_list(t):
         with t.subTest('None when not given'):
-            args = t.parser.parse_args(['task', 'brush pile', 'update'])
+            args = t.parser.parse_args(['task', 'a selector', 'update'])
             t.assertIsNone(args.list_name)
 
         with t.subTest('the name as typed when given'):
             args = t.parser.parse_args(
-                ['task', 'brush pile', 'update', '--list', 'chores'],
+                ['task', 'a selector', 'update', '--list', 'chores'],
             )
             t.assertEqual(args.list_name, 'chores')
 
     def test_repeat(t):
         with t.subTest('None when not given'):
-            args = t.parser.parse_args(['task', 'brush pile', 'update'])
+            args = t.parser.parse_args(['task', 'a selector', 'update'])
             t.assertIsNone(args.repeat)
 
         with t.subTest('the string None when given None'):
             args = t.parser.parse_args(
-                ['task', 'brush pile', 'update', '--repeat', 'None'],
+                ['task', 'a selector', 'update', '--repeat', 'None'],
             )
             t.assertEqual(args.repeat, 'None')
 
     def test_with_subtasks(t):
         with t.subTest('False when not given'):
-            args = t.parser.parse_args(['task', 'brush pile', 'update'])
+            args = t.parser.parse_args(['task', 'a selector', 'update'])
             t.assertFalse(args.with_subtasks)
 
         with t.subTest('True when given'):
             args = t.parser.parse_args(
-                ['task', 'brush pile', 'update', '--with-subtasks'],
+                ['task', 'a selector', 'update', '--with-subtasks'],
             )
             t.assertTrue(args.with_subtasks)
 
     def test_attributes(t):
-        argv = ['task', 'brush pile', 'update']
+        argv = ['task', 'a selector', 'update']
 
         with t.subTest('update: None when not given'):
             args = t.parser.parse_args(argv)
             t.assertEqual((args.attrs, args.note), (None, None))
 
         with t.subTest('update: both texts when both are given'):
-            given = [*argv, '--attrs', 'cost=45.00', '--note', 'a note']
+            given = [*argv, '--attrs', 'a_key=a value', '--note', 'a note']
             args = t.parser.parse_args(given)
-            t.assertEqual((args.attrs, args.note), ('cost=45.00', 'a note'))
+            t.assertEqual((args.attrs, args.note), ('a_key=a value', 'a note'))
 
 
 class DoneTests(TestCase):
@@ -223,37 +223,37 @@ class DoneTests(TestCase):
 
     def test_date(t):
         with t.subTest('None when not given'):
-            args = t.parser.parse_args(['task', 'brush pile', 'done'])
+            args = t.parser.parse_args(['task', 'a selector', 'done'])
             t.assertIsNone(args.date)
 
         with t.subTest('the date as typed when given'):
             args = t.parser.parse_args(
-                ['task', 'brush pile', 'done', '--date', '2026-08-15'],
+                ['task', 'a selector', 'done', '--date', '2026-08-15'],
             )
             t.assertEqual(args.date, '2026-08-15')
 
     def test_scratch(t):
         with t.subTest('False when not given'):
-            args = t.parser.parse_args(['task', 'brush pile', 'done'])
+            args = t.parser.parse_args(['task', 'a selector', 'done'])
             t.assertFalse(args.scratch)
 
         with t.subTest('True when given'):
             args = t.parser.parse_args(
-                ['task', 'brush pile', 'done', '--scratch']
+                ['task', 'a selector', 'done', '--scratch']
             )
             t.assertTrue(args.scratch)
 
     def test_attributes(t):
-        argv = ['task', 'brush pile', 'done']
+        argv = ['task', 'a selector', 'done']
 
         with t.subTest('done: None when not given'):
             args = t.parser.parse_args(argv)
             t.assertEqual((args.attrs, args.note), (None, None))
 
         with t.subTest('done: both texts when both are given'):
-            given = [*argv, '--attrs', 'cost=45.00', '--note', 'a note']
+            given = [*argv, '--attrs', 'a_key=a value', '--note', 'a note']
             args = t.parser.parse_args(given)
-            t.assertEqual((args.attrs, args.note), ('cost=45.00', 'a note'))
+            t.assertEqual((args.attrs, args.note), ('a_key=a value', 'a note'))
 
 
 class NoteTests(TestCase):
@@ -264,26 +264,26 @@ class NoteTests(TestCase):
 
     def test_attributes(t):
         with t.subTest('None when neither is given'):
-            args = t.parser.parse_args(['task', 'brush pile', 'note'])
+            args = t.parser.parse_args(['task', 'a selector', 'note'])
             t.assertEqual((args.text, args.attrs), (None, None))
 
         with t.subTest('the text and the attributes when both are given'):
             given = [
                 'task',
-                'brush pile',
+                'a selector',
                 'note',
-                'Too wet',
+                'A note',
                 '--attrs',
-                'cost=0',
+                'a_key=0',
             ]
             args = t.parser.parse_args(given)
-            t.assertEqual((args.text, args.attrs), ('Too wet', 'cost=0'))
+            t.assertEqual((args.text, args.attrs), ('A note', 'a_key=0'))
 
         with t.subTest(
             'exit code 2 and the error on stderr when given --note'
         ):
             code, error = usage_error(
-                t, ['task', 'brush pile', 'note', '--note', 'Wet']
+                t, ['task', 'a selector', 'note', '--note', 'A note']
             )
 
             t.assertEqual(code, 2)
@@ -330,16 +330,16 @@ class AddTests(TestCase):
             t.assertEqual(args.description, '')
 
     def test_attributes(t):
-        argv = ['list', 'chores', 'add', 'Water it']
+        argv = ['list', 'chores', 'add', 'A new task']
 
         with t.subTest('add: None when not given'):
             args = t.parser.parse_args(argv)
             t.assertEqual((args.attrs, args.note), (None, None))
 
         with t.subTest('add: both texts when both are given'):
-            given = [*argv, '--attrs', 'cost=45.00', '--note', 'a note']
+            given = [*argv, '--attrs', 'a_key=a value', '--note', 'a note']
             args = t.parser.parse_args(given)
-            t.assertEqual((args.attrs, args.note), ('cost=45.00', 'a note'))
+            t.assertEqual((args.attrs, args.note), ('a_key=a value', 'a note'))
 
 
 class CompletedTests(TestCase):
