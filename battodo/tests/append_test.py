@@ -22,6 +22,7 @@ class AppendToTests(TestCase):
         t.fstat.return_value.st_size = 5
         t.path = MagicMock(spec=Path)
         t.handle = MagicMock(spec=FileIO)
+        t.handle.name = Path('/a-source/a-file')
         opened = t.path.open.return_value
         opened.__enter__.return_value = t.handle
         opened.__exit__.return_value = None
@@ -34,30 +35,43 @@ class AppendToTests(TestCase):
         t.flock.assert_called_once_with(t.handle.fileno(), LOCK_EX)
         t.handle.truncate.assert_not_called()
 
-    def test_failure(t) -> None:
-        # Each case: whether the file was there, and the calls that remove it.
-        cases = {
-            'a file that was there is cut back': (True, []),
-            'a new file goes': (False, [call()]),
-        }
+    @patch(f'{SRC}.fsync', autospec=True)
+    def test_failure(t, fsync: MagicMock) -> None:
         # Ctrl-C is no `Exception`.
-        errors = (OSError('a failed append'), KeyboardInterrupt())
-        for name, (existed, removals) in cases.items():
-            for error in errors:
-                with t.subTest(f'{name}: {error!r}'):
-                    t.path.unlink.reset_mock()
-                    t.handle.truncate.reset_mock()
-                    t.path.exists.return_value = existed
+        for error in (OSError('a failed append'), KeyboardInterrupt()):
+            with t.subTest(f'{error!r}: the file is cut back'):
+                t.handle.truncate.reset_mock()
+                fsync.reset_mock()
 
-                    with (
-                        t.assertRaises(type(error)) as caught,
-                        append_to(t.path),
-                    ):
-                        raise error
+                with (
+                    t.assertRaises(type(error)) as caught,
+                    append_to(t.path),
+                ):
+                    raise error
 
-                    t.assertIs(caught.exception, error)
-                    t.handle.truncate.assert_called_once_with(5)
-                    t.assertEqual(t.path.unlink.mock_calls, removals)
+                t.assertIs(caught.exception, error)
+                t.handle.truncate.assert_called_once_with(5)
+                fsync.assert_called_once_with(t.handle.fileno())
+
+    @patch(f'{SRC}.fsync', autospec=True)
+    def test_failed_cut(t, fsync: MagicMock) -> None:
+        steps = {
+            'the cut': t.handle.truncate,
+            'the sync of the cut': fsync,
+        }
+        for name, step in steps.items():
+            with t.subTest(f'{name} fails: the error names the file'):
+                step.side_effect = OSError(5, 'Input/output error')
+
+                with t.assertRaises(OSError) as caught, append_to(t.path):
+                    raise OSError('a failed append')
+
+                t.assertEqual(
+                    str(caught.exception),
+                    '[Errno 5] Input/output error; the file can keep the '
+                    "failed write: '/a-source/a-file'",
+                )
+                step.side_effect = None
 
 
 class WriteAllTests(TestCase):
