@@ -279,7 +279,7 @@ def add_item(
     SelectionError
         The parent does not name exactly one open task.
     ValueError
-        The attributes do not read, a supplied field is unreadable, the
+        The attributes do not read, a supplied field is refused, the
         title holds a line break, a description line is refused, or the
         parent cannot hold a subtask. Raised before anything is written.
     """
@@ -384,7 +384,7 @@ def update_item(
     ValueError
         The attributes do not read, nothing named changes an open
         task, the task cannot carry a field, a supplied value is
-        unreadable, the title holds a line break, or a description line
+        refused, the title holds a line break, or a description line
         is refused.
         A reopen also refuses several closed tasks, and a subtask line
         that no list and no record holds. Raised before anything is
@@ -453,7 +453,8 @@ def complete_item(
         The selector does not name exactly one open task.
     RepeatError
         A completed recurring task carries a `[REPEAT:]` btodo cannot
-        read. Raised before anything is written.
+        read, or one whose next date passes the year 9999. Raised
+        before anything is written.
     ValueError
         The attributes do not read, `date` is not an ISO date, or an
         open subtask below the task repeats. Raised before anything is

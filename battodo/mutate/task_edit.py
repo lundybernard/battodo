@@ -27,7 +27,7 @@ class TaskEdit:
         Raises
         ------
         ValueError
-            A supplied value does not read.
+            A supplied value is refused.
         """
         return {
             name: value
@@ -57,7 +57,7 @@ class TaskEdit:
         Raises
         ------
         ValueError
-            A field does not read, the title holds a line break, or a
+            A field is refused, the title holds a line break, or a
             description line is refused, checked in that order.
         """
         # All three are read. An `or` stops at the first change, and leaves

@@ -58,7 +58,7 @@ class Update:
         ------
         ValueError
             The update asks for the subtasks of a reopen, nothing named
-            changes the task, or a supplied value does not read.
+            changes the task, or a supplied value is refused.
         SelectionError
             The selector does not name exactly one open task.
         ValueError

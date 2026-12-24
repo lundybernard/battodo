@@ -59,7 +59,7 @@ class Addition:
         ListError
             `list_name` names no discovered list.
         ValueError
-            A supplied `P`, `LOE`, `DUE` or `REPEAT` does not read, the
+            A supplied `P`, `LOE`, `DUE` or `REPEAT` is refused, the
             title holds a line break, or a description line is refused.
             `RepeatError`, a ValueError, covers `REPEAT`.
         """
@@ -191,7 +191,7 @@ class SubtaskAddition:
             `list_name` names no discovered list.
         ValueError
             `fields` names a field only the top-level task carries, or a
-            supplied value does not read.
+            supplied value is refused.
         SelectionError
             The parent's selector does not name exactly one open task.
         ValueError

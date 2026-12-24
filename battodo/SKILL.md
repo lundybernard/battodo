@@ -119,6 +119,9 @@ btodo note <selector> [TEXT] [--attrs ATTRS]
   depth. `update --repeat None` removes it; btodo refuses an empty
   `--repeat`. `DUE` stays as it is: the new rule applies at the next
   completion, and with no repeat the next `done` completes the task.
+- btodo refuses a repeat whose next date passes the year 9999, at `add`,
+  `update` and `done`: it exits 1, names the value and the day it counts
+  from, and writes nothing.
 - `update --due None` removes the due date, and `update --tags None`
   removes the tags. `update --tags ''` leaves an empty `[TAGS:]`
   instead. `-p` has no clear: btodo refuses `-p None`.
