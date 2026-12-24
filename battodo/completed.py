@@ -34,13 +34,13 @@ from typing import Any
 
 from batconf import Configuration
 
+from .completed_log import ATTRIBUTES_MARK, COMPLETED_LOG, DONE_STATUS
 from .lists import category_order
-from .mutate import ATTRIBUTES_MARK, COMPLETED_LOG, DONE_STATUS
 from .parser import FIELD_RE, parse_date
 from .table import Page, PageSection
 
 # The field separator a completion is written with. The log's name and
-# its statuses come from `mutate`, which writes them.
+# its statuses come from `completed_log`, which a write reads too.
 SEPARATOR = ' | '
 # date, category, status, title: the fields one record carries. A
 # separator inside a title belongs to the title.

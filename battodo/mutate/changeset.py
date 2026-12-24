@@ -1,18 +1,18 @@
 """What a write changes: list texts, log records and events."""
 
-from collections.abc import Sequence
 from json import dumps
 from pathlib import Path
 from typing import Any, NamedTuple, Protocol
 
+from ..completed_log import (
+    ATTRIBUTES_MARK,
+    DONE_STATUS,
+    SCRATCHED_STATUS,
+    CompletedLog,
+)
 from ..journal import COMPLETED_EVENT, SCRATCHED_EVENT, Journal
 from ..parser import SCHEMA_FIELDS
 
-COMPLETED_LOG = 'completed.md'
-# Opens the attribute block that ends a completed-log record.
-ATTRIBUTES_MARK = '[attrs:'
-DONE_STATUS = 'DONE'
-SCRATCHED_STATUS = 'SCRATCHED'
 # The status of each event the log records. It records no other event.
 LOG_STATUSES = {
     COMPLETED_EVENT: DONE_STATUS,
@@ -142,35 +142,6 @@ class Mutation(Protocol):
     @property
     def source(self) -> Path:
         """The source directory."""
-
-
-class CompletedLog:
-    """The completed log of a source, which is append-only (SCHEMA.md)."""
-
-    def __init__(self, source: Path) -> None:
-        self.source = source
-
-    @property
-    def path(self) -> Path:
-        """The log file in the source directory."""
-        return self.source / COMPLETED_LOG
-
-    @property
-    def lead(self) -> str:
-        """What precedes a new record: a newline if the log ends mid-line."""
-        existing = self.path.read_text() if self.path.exists() else ''
-        return '\n' if existing and not existing.endswith('\n') else ''
-
-    def append(self, entries: Sequence[str]) -> None:
-        """Append `entries`, one per line.
-
-        No entry leaves the log as it was, absent or not.
-        """
-        if not entries:
-            return
-        lead = self.lead
-        with self.path.open('a', encoding='utf-8') as handle:
-            handle.write(lead + '\n'.join(entries) + '\n')
 
 
 class Event(NamedTuple):

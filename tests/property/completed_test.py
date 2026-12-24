@@ -15,8 +15,9 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from battodo.completed import Digest, Record
+from battodo.completed_log import CompletedLog
 from battodo.journal import COMPLETED_EVENT
-from battodo.mutate import CompletedLog, Event, LogEntry
+from battodo.mutate import Event, LogEntry
 from battodo.mutate.task_event import TaskEvent
 from battodo.parser import Ancestry, TaskNode
 
