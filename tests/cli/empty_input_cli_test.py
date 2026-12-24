@@ -76,7 +76,7 @@ def a_source_of_a_closed_task(t: TestCase) -> Path:
 
 
 def a_source_of_no_task(t: TestCase) -> Path:
-    """A source of a list with no task, and no journal."""
+    """A source of a list with no task, and an empty journal."""
     source = source_dir(t)
     write(source, 'a-list')
     return source

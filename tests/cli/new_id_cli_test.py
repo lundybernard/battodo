@@ -155,7 +155,6 @@ class NewIdTests(TestCase):
         """The draw skips the unreadable line, and reads the lists."""
         source = a_chore_source(t, HOLDER)
         log = source / '.journal' / 'log.jsonl'
-        log.parent.mkdir()
         log.write_text('{"seq": 1\n', encoding='utf-8')
 
         ret = run_cli(

@@ -76,7 +76,6 @@ class DamagedJournalTests(TestCase):
         t.list = t.source / 'chores.md'
         t.list.write_text(A_LIST)
         t.log = t.source / '.journal' / 'log.jsonl'
-        t.log.parent.mkdir()
         t.env = {SOURCE_VAR: str(t.source)}
 
         patcher = patch(CLOCK, autospec=True)

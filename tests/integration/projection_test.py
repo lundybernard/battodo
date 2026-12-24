@@ -260,7 +260,7 @@ class WrittenListsTests(TestCase):
 
 
 def written_source(t: TestCase) -> Path:
-    """A source with the lists `alpha` and `beta`, and no journal yet."""
+    """A source with the lists `alpha` and `beta`, and no event yet."""
     source = source_dir(t)
     (source / 'alpha.md').write_text(ALPHA)
     (source / 'beta.md').write_text(BETA)

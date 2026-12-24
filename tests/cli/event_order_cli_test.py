@@ -35,7 +35,6 @@ class EventOrderTests(TestCase):
         source = source_dir(t)
         (source / 'chores.md').write_text(A_LIST)
         t.log = source / '.journal' / 'log.jsonl'
-        t.log.parent.mkdir()
         t.env = {SOURCE_VAR: str(source)}
 
         patcher = patch('battodo.journal._utc_now', autospec=True)

@@ -28,10 +28,16 @@ def temporary_source(lists: Path | None = None) -> Iterator[Path]:
 
 
 def make_source(path: Path, lists: Path | None = None) -> Path:
-    """Make the directory `path` a source, and return it."""
+    """Make the directory `path` a source, and return it.
+
+    The function creates an empty history file where none exists.
+    """
     path.mkdir(exist_ok=True)
     if lists is not None:
         copytree(lists, path, dirs_exist_ok=True)
+    history = path / '.journal' / 'log.jsonl'
+    history.parent.mkdir(exist_ok=True)
+    history.touch()
     return path
 
 

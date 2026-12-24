@@ -66,7 +66,7 @@ class ListChangeTests(TestCase):
 
     def test_list_removed(t) -> None:
         """A refused move leaves every file as it was."""
-        # The note starts the journal.
+        # The note adds the first event.
         t.run_cli('note', 'bb02bb', 'A note')
         before = held(t.source)
         target = write(t.source, 'a-list', '- [ ] A task')
