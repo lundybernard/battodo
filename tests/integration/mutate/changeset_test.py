@@ -63,9 +63,10 @@ class ChangesetTests(TestCase):
             completion_events.side_effect = ValueError('refused')
             completion = completion_of(t.source, 'A subtask that does not')
 
-            with t.assertRaisesRegex(ValueError, 'refused'):
+            with t.assertRaises(ValueError) as caught:
                 completion.write()
 
+            t.assertEqual(str(caught.exception), 'refused')
             t.assertEqual(t.path.read_text(encoding='utf-8'), A_LIST)
             t.assertFalse((t.source / 'completed.md').exists())
             t.assertFalse((t.source / '.journal').exists())
@@ -138,10 +139,14 @@ class ChangesetTests(TestCase):
             attrs: dict[str, Any] = {'cost': {'a set'}}
             completion = completion_of(source, '9o71lx', attrs)
 
-            with t.assertRaisesRegex(TypeError, 'set is not JSON'):
+            with t.assertRaises(TypeError) as caught:
                 completion.write()
 
             written = (source / 'a-list.md').read_text(encoding='utf-8')
+            t.assertEqual(
+                str(caught.exception),
+                'Object of type set is not JSON serializable',
+            )
             t.assertEqual(written, A_LIST)
             t.assertFalse((source / 'completed.md').exists())
             t.assertFalse((source / '.journal').exists())

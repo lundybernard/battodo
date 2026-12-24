@@ -76,10 +76,13 @@ class UpdateTests(TestCase):
         # `update_item` gives the same refusal, but from a `Reopen`.
         with t.subTest('a selector that names no task'):
             missing = update_of(a_task(t.source, 'nothing', TODAY), {'P': '5'})
-            message = "no open task matches 'nothing'"
 
-            with t.assertRaisesRegex(SelectionError, message):
+            with t.assertRaises(SelectionError) as caught:
                 _ = missing.node
+
+            t.assertEqual(
+                str(caught.exception), "no open task matches 'nothing'"
+            )
 
     def test_path(t) -> None:
         with t.subTest('the list of the task, where no list is named'):
