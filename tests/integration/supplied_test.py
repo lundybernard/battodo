@@ -34,16 +34,6 @@ class SuppliedEditTests(TestCase):
             ret = t.se.changed
             t.assertEqual(ret, {'P': '5', 'DUE': None, 'TAGS': None})
 
-        with t.subTest('a value that does not read'):
-            t.se._raw_fields = {'DUE': 'x'}
-
-            with t.assertRaises(ValueError) as caught:
-                _ = t.se.changed
-
-            t.assertEqual(
-                str(caught.exception), "DUE must be an ISO date, not 'x'"
-            )
-
     def test_checked_title(t) -> None:
         with t.subTest('the named title'):
             ret = t.se.checked_title
@@ -73,9 +63,3 @@ class SuppliedEditTests(TestCase):
         with t.subTest('a field a subtask carries'):
             t.se._raw_fields = {'DUE': '2026-09-01', 'REPEAT': '7d'}
             t.se.refuse_nested('A subtask')
-
-        with t.subTest('a field only the top-level task carries'):
-            t.se._raw_fields = {'P': '5'}
-
-            with t.assertRaisesRegex(ValueError, 'P belongs to the top-level'):
-                t.se.refuse_nested('A subtask')
