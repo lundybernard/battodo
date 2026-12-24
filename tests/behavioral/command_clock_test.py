@@ -11,7 +11,7 @@ from unittest import TestCase
 from battodo.journal import Journal
 from battodo.lib import add_item, complete_item, get_history, update_item
 from tests.environment import configured
-from tests.integration.mutate.events import a_task_close
+from tests.events import a_task_close
 from tests.samples import an_id_choice
 from tests.sources import held, source_dir, write
 

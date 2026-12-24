@@ -8,6 +8,7 @@ from unittest.mock import MagicMock, PropertyMock, patch
 from battodo.journal import Event, Journal
 from battodo.mutate import Completion
 from battodo.mutate.changeset import Changeset
+from tests.events import journaled
 from tests.samples import (
     A_LIST,
     TODAY,
@@ -16,8 +17,6 @@ from tests.samples import (
     completion_of,
     update_of,
 )
-
-from .events import journaled
 
 
 class ChangesetTests(TestCase):

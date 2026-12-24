@@ -6,12 +6,12 @@ from unittest import TestCase
 from battodo.journal import Journal
 from battodo.lib import update_item
 from tests.environment import configured
-from tests.import_script import files
-from tests.integration.mutate.events import (
+from tests.events import (
     a_parent_close,
     a_step_close,
     journal_events,
 )
+from tests.import_script import files
 from tests.samples import (
     A_TASK,
     FIRST_CHORE,

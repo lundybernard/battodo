@@ -11,7 +11,7 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from tests.environment import CLOCK, SOURCE_VAR, TZ
-from tests.integration.mutate.events import (
+from tests.events import (
     a_parent_close,
     a_task_close,
     journal_events,

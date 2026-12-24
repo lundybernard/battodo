@@ -3,6 +3,7 @@
 from os import utime
 from unittest import TestCase
 
+from tests.events import as_journaled, journaled
 from tests.samples import (
     A_LIST,
     A_TASK,
@@ -12,8 +13,6 @@ from tests.samples import (
     annotation_of,
     id_on,
 )
-
-from .events import as_journaled, journaled
 
 
 class AnnotationTests(TestCase):

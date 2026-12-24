@@ -6,8 +6,7 @@ from unittest import TestCase
 from battodo.journal import Journal
 from battodo.lib import update_item
 from tests.environment import configured
-from tests.import_script import files
-from tests.integration.mutate.events import (
+from tests.events import (
     FINISHED_BLOCK,
     HELD_LIST,
     RESTORED_INDEX,
@@ -16,6 +15,7 @@ from tests.integration.mutate.events import (
     journal_events,
     journaled,
 )
+from tests.import_script import files
 from tests.samples import (
     A_LIST,
     ANOTHER_LIST,

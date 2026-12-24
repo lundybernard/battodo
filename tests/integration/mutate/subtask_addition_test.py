@@ -4,6 +4,7 @@ from pathlib import Path
 from unittest import TestCase
 
 from battodo.mutate import SubtaskAddition
+from tests.events import as_journaled, journaled
 from tests.samples import (
     A_LIST,
     DESCRIPTION,
@@ -19,8 +20,6 @@ from tests.samples import (
 )
 from tests.sources import source_dir
 from tests.sources import write as write_list
-
-from .events import as_journaled, journaled
 
 # A list whose one task carries an `[ID:]` with nothing in it.
 EMPTY_ID_TASK = '- [ ] A task with an empty id [P:2] [ID:]'

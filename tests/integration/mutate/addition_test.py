@@ -5,6 +5,7 @@ from unittest import TestCase
 
 from battodo.lists import TodoSource
 from battodo.mutate import Addition
+from tests.events import as_journaled, journaled
 from tests.samples import (
     A_LIST,
     ANOTHER_LIST,
@@ -18,8 +19,6 @@ from tests.samples import (
     with_line,
     with_lines,
 )
-
-from .events import as_journaled, journaled
 
 
 class AdditionTests(TestCase):

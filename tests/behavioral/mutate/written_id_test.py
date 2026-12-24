@@ -14,7 +14,7 @@ from battodo.lib import (
     update_item,
 )
 from tests.environment import configured
-from tests.integration.mutate.events import a_step_close, journal_events
+from tests.events import a_step_close, journal_events
 from tests.samples import NOW, TWO_ID_TASKS, an_id_choice
 from tests.sources import source_dir
 from tests.sources import write as write_list

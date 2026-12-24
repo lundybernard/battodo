@@ -8,7 +8,7 @@ from battodo.lib import update_item
 from battodo.lists import ListError
 from battodo.selector import SelectionError
 from tests.environment import configured
-from tests.integration.mutate.events import a_closed_source, journal_events
+from tests.events import a_closed_source, journal_events
 from tests.samples import NOW
 from tests.sources import held
 

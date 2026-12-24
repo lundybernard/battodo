@@ -10,7 +10,7 @@ from typing import Any
 from unittest import TestCase
 
 from tests.environment import SOURCE_VAR
-from tests.integration.mutate.events import journal_events
+from tests.events import journal_events
 from tests.samples import an_id_choice
 from tests.sources import source_dir, write
 

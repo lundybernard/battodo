@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest import TestCase
 
 from tests.environment import SOURCE_VAR
-from tests.integration.mutate.events import a_task_close, journal_events
+from tests.events import a_task_close, journal_events
 from tests.sources import source_dir, write
 
 from .cli_runner import run_cli

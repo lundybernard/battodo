@@ -3,6 +3,16 @@
 from unittest import TestCase
 
 from battodo.journal import Journal
+from tests.events import (
+    FINISHED_BLOCK,
+    FINISHED_SNAPSHOT,
+    RESTORED_INDEX,
+    a_closed_source,
+    a_step_close,
+    as_journaled,
+    journal_events,
+    journaled,
+)
 from tests.samples import (
     A_LIST,
     FIRST_CHORE,
@@ -14,17 +24,6 @@ from tests.samples import (
 )
 from tests.sources import source_dir
 from tests.sources import write as write_list
-
-from .events import (
-    FINISHED_BLOCK,
-    FINISHED_SNAPSHOT,
-    RESTORED_INDEX,
-    a_closed_source,
-    a_step_close,
-    as_journaled,
-    journal_events,
-    journaled,
-)
 
 
 class ReopenTests(TestCase):

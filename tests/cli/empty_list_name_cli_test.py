@@ -7,7 +7,7 @@ output and the exit code.
 from pathlib import Path
 from unittest import TestCase
 
-from tests.integration.mutate.events import (
+from tests.events import (
     a_step_close,
     a_task_close,
     journal_events,
