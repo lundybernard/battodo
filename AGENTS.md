@@ -18,6 +18,7 @@ project template, so its design rules are stricter than its size suggests.
 - `battodo/logconf.py`: the logging wiring that `cli/main.py` applies at
   import.
 - `battodo/conf.py`: the batconf configuration dataclasses and `get_config`.
+- `scripts/import_lists.py`: the one-time import of the lists into the journal.
 
 ## Design rules
 

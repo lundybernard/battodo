@@ -416,3 +416,26 @@ pixi run lint         # ruff check + ruff format --check
 
 Tests are stdlib `unittest`. Unit tests live beside the code they cover,
 under `battodo/**/tests/`.
+
+### Importing the lists into the journal
+
+The owner of a source runs this script one time, when the journal becomes
+the authority
+([ADR 0012](docs/decisions/0008-journal-authority/0012-optional-per-project-tool.md)).
+Do the dry run first. It prints each change and writes nothing:
+
+```bash
+pixi run -- scripts/import_lists.py <source>
+pixi run -- scripts/import_lists.py <source> --write --backup <new-dir>
+```
+
+- The script holds the lock of the source until it ends. A `btodo` command
+  that writes waits for the lock, and it refuses only when the wait ends
+  first. An editor or a sync tool takes no lock, so a change that one makes
+  during the run can be lost.
+- Put the backup outside a directory that a sync tool copies.
+- Where a refusal names a line, edit at or below that line by hand, then run
+  again.
+- After a stop during the write, run again with a new backup directory. If
+  that run refuses the journal, restore the backup first: delete `.journal/`
+  in the source, then copy the backup over it.

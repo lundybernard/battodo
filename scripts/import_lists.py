@@ -1,12 +1,21 @@
 #!/usr/bin/env python
 """Import each list of a source directory into its journal, one time.
 
-Usage: scripts/import_lists.py <source>
+Usage: scripts/import_lists.py <source> [--write --backup <dir>]
 
-The run prints the change of each list and writes nothing. A task with no
-id gets one. A blank line between two tasks goes, and so does the line
-`<!-- Add items here ... -->`. The script refuses a list that the journal
-then cannot rebuild byte for byte.
+The run prints the change of each list and writes nothing without
+`--write`. A task with no id gets one. A blank line between two tasks goes,
+and so does the line `<!-- Add items here ... -->`. The script refuses a
+list that the journal then cannot rebuild byte for byte.
+
+The script holds the lock of the source until it ends. A btodo command that
+writes waits for the lock, and it refuses only when the wait ends first. An
+editor or a sync tool takes no lock: change no list with one until the script
+ends, because the change can be lost with no message.
+
+A run that stops during the write leaves each list file whole. Run again with
+a new backup directory. If the stop cut a line of the journal, that run
+refuses the journal: restore the backup, then run again.
 """
 
 import re
@@ -18,12 +27,14 @@ from functools import cached_property
 from hashlib import sha256
 from itertools import count, pairwise
 from pathlib import Path
+from shutil import copytree
 from typing import Any
 
 from battodo.journal import ID_ALPHABET, ID_LENGTH, Journal
 from battodo.list_text import ListText
 from battodo.lists import TodoList, TodoSource
 from battodo.lock import SourceLock
+from battodo.mutate.replacement import Replacement
 from battodo.parser import Ancestry, TaskNode, TodoDocument
 from battodo.projection import IMPORTED_EVENT, ListState, Projection
 
@@ -40,7 +51,7 @@ NumberedLine = tuple[int, str]
 
 
 def main() -> None:
-    """Show the change of each list that the journal does not hold."""
+    """Show the change of each list, and write it with `--write`."""
     args = _arguments()
     try:
         # A dry run takes the lock too: in the middle of another write, the
@@ -69,21 +80,57 @@ def _arguments() -> Namespace:
     args = parser.parse_args()
     if not args.source.is_dir():
         parser.error(f'{args.source} is not a directory')
+    if args.write and not args.backup:
+        parser.error('--write needs --backup')
+    if args.backup and args.backup.exists():
+        parser.error(f'{args.backup} exists')
+    if args.backup and args.source.resolve() in args.backup.resolve().parents:
+        parser.error(f'{args.backup} is in the source directory')
     return args
 
 
 def _run(args: Namespace) -> None:
-    """Check the source, and show the change of each list."""
-    if args.write or args.backup:
-        raise NotImplementedError
+    """Check the source, show each change, and write it with `--write`."""
     source = SourceImport(args.source)
     try:
         source.check()
+        if args.write and source.imports:
+            source.back_up(args.backup)
     except ValueError as error:
         sys.exit(f'refused, no list or journal is written: {error}')
     for one in source.imports:
         print(one.change)
-    print('dry run: nothing is written')
+    if not source.imports:
+        print('nothing to import')
+    elif not args.write:
+        print('dry run: nothing is written')
+    else:
+        # Flushed, so that the lines show even if the process ends at once.
+        print(
+            f'writing {len(source.imports)} lists; '
+            'if the run stops, run again with a new backup directory\n'
+            'if that run refuses the journal, '
+            f'restore the backup {args.backup} first',
+            flush=True,
+        )
+        source.write()
+        _check_written(args)
+        print(
+            f'imported {len(source.imports)} lists; '
+            f'the backup is {args.backup}'
+        )
+
+
+def _check_written(args: Namespace) -> None:
+    """Stop unless the journal gives each list, read from the disk again."""
+    try:
+        SourceImport(args.source).check_complete()
+    except ValueError as error:
+        sys.exit(
+            f'the import is not complete: {error}\n'
+            f'restore the backup {args.backup}, '
+            'then run again with a new backup directory'
+        )
 
 
 class SourceImport:
@@ -99,8 +146,9 @@ class SourceImport:
         ------
         ValueError
             The journal has a line that holds no record, a file is not
-            UTF-8 or holds a carriage return, two tasks have one id, or
-            the journal cannot rebuild a list.
+            UTF-8 or holds a carriage return, two tasks have one id, an
+            import fails its `check`, or a list that the journal holds
+            changed outside the journal or has no file.
         """
         if self._journal.unreadable:
             raise ValueError(
@@ -109,6 +157,7 @@ class SourceImport:
             )
         self._check_files()
         self._check_ids()
+        self._check_held()
         for one in self.imports:
             one.check(self._replayed[one.name])
 
@@ -152,6 +201,31 @@ class SourceImport:
             for node in _nodes(todo.document)
                 if node.task_id
         ]  # fmt: skip
+
+    def _check_held(self) -> None:
+        """Refuse a list whose file differs from the journal that holds it."""
+        for name in self._lost:
+            raise ValueError(
+                f'the journal holds the list {name!r}, but it has no list file'
+            )
+        for todo in self._source.lists:
+            if todo.name in self._held:
+                _check_lines(
+                    _numbered(todo),
+                    self._replayed[todo.name],
+                    todo.path.name,
+                    'the journal gives another line than',
+                )
+
+    @property
+    def _lost(self) -> list[str]:
+        """The name of each list that the journal holds and no file does."""
+        return sorted(self._held.keys() - self._names)
+
+    @property
+    def _names(self) -> set[str]:
+        """The name of each list that has a file."""
+        return {todo.name for todo in self._source.lists}
 
     @cached_property
     def imports(self) -> list['ListImport']:
@@ -239,6 +313,49 @@ class SourceImport:
             )
             for one in self.imports
         ]
+
+    def back_up(self, directory: Path) -> None:
+        """Copy the source to `directory`, a new one.
+
+        Raises
+        ------
+        ValueError
+            A list changed since it was read.
+        """
+        copytree(self._source.path, directory)
+        self._check_files()
+
+    def write(self) -> None:
+        """Write each list, then append the record of each.
+
+        After a stop between two writes, a later run finds a written list
+        with no record, and imports it as it stands.
+        """
+        for one in self.imports:
+            one.write()
+        journal = Journal(self._source.path)
+        for one in self.imports:
+            journal.append(
+                IMPORTED_EVENT,
+                one.stream_id,
+                one.payload,
+                actor=ACTOR,
+                source_file=one.file_name,
+            )
+
+    def check_complete(self) -> None:
+        """Refuse a source that the journal does not hold in full.
+
+        Raises
+        ------
+        ValueError
+            The source fails `check`, or the journal does not hold a list.
+        """
+        self.check()
+        if self.imports:
+            raise ValueError(
+                f'the journal does not hold {self.imports[0].file_name}'
+            )
 
 
 def _file_text(path: Path) -> str:
@@ -452,6 +569,11 @@ class ListImport:
     def _owned(self) -> set[int]:
         """The index of each line that a task owns."""
         return set().union(*(task.block for task in self._document.tasks))
+
+    def write(self) -> None:
+        """Write the new text to the file of the list, if it is a change."""
+        if self._text != self._todo.text:
+            Replacement(self._todo.path, self._text).write()
 
     @property
     def change(self) -> str:
