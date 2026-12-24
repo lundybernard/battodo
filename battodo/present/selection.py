@@ -1,25 +1,27 @@
-"""Lay a selection out as aligned text tables.
+"""Lay a selection out as aligned text tables, or as JSON.
 
-Output is plain aligned text, not markdown: a markdown table states no
-column widths, so it prints ragged in a terminal. Widths come from the
-content, once for the whole view, so the columns line up down the page
-and not merely within one category.
+The text form is plain aligned text, not markdown: a markdown table
+states no column widths, so it prints ragged in a terminal. Widths come
+from the content, once for the whole view, so the columns line up down
+the page and not merely within one category.
 
 Terminal width is read here rather than at the CLI boundary, because
 the width is an input to the layout. The probe reads COLUMNS first, so
 a caller that needs a fixed width pins it in the environment.
 
 A row is built by the selection. `_RowView` lays it out as a table
-line, and the published form reads the same row, so the two never
-derive a task apart.
+line, and the machine-readable form (README.md, "Machine-readable
+output") reads the same row, so the two never derive a task apart.
 """
 
 from functools import cached_property
+from json import dumps
 from shutil import get_terminal_size
 
-from ..present.table import ElasticColumn, Page, PageSection
-from .selection import Category, Row, Selection
+from ..view import Category, Row, Selection
+from .table import ElasticColumn, Page, PageSection
 
+RANK_PLACES = 2
 _COLUMNS = ('RANK', 'P', 'LOE', 'TASK', 'DUE')
 _ALIGN = ('>', '>', '>', '<', '<')
 _TASK_COLUMN = _COLUMNS.index('TASK')
@@ -165,3 +167,112 @@ class _RowView:
         if self._row.task.earliest_due == self._row.task.due:
             return ''
         return ' (+)'
+
+
+class SelectionJsonView:
+    """A selection laid out as JSON, for an agent to read."""
+
+    def __init__(self, selection: Selection) -> None:
+        self._selection = selection
+
+    @property
+    def json(self) -> str:
+        """`_data` as a JSON document, indented for a person to read too.
+
+        The schema is a contract for agents; see `_data` for its shape.
+        """
+        return dumps(self._data, indent=2)
+
+    @property
+    def _data(self) -> dict[str, object]:
+        """The machine-readable form of the selection.
+
+        Shaped as::
+
+            {"date": "2026-08-05",
+             "active": ["career", "events", "study", "work"],
+             "categories": [{"name": "work", "hidden": 2, "tasks": [
+                 {"list": "work", "id": null, "title": "...", "rank": 6.0,
+                  "priority": 2.0, "loe": null, "due": null,
+                  "earliest_due": null, "added": "2026-05-10",
+                  "repeat": null,
+                  "tags": [], "subtasks": 0}]}]}
+        """
+        return {
+            'date': self._selection.today.isoformat(),
+            'active': sorted(self._selection.active),
+            'categories': [category.data for category in self._categories],
+        }
+
+    @property
+    def _categories(self) -> list['_CategoryJsonView']:
+        """The selection's categories, each laid out as JSON."""
+        return [
+            _CategoryJsonView(category)
+            for category in self._selection.categories
+        ]
+
+
+class _CategoryJsonView:
+    """One category of a selection laid out as JSON."""
+
+    def __init__(self, category: Category) -> None:
+        self._category = category
+
+    @property
+    def data(self) -> dict[str, object]:
+        """The category as `SelectionJsonView._data` records it.
+
+        `hidden` is how many of the category's open items the view
+        leaves out. Without it an abridged document reads exactly like
+        a complete one, and a reader has no way of knowing to ask for
+        the rest.
+        """
+        return {
+            'name': self._category.name,
+            'hidden': self._category.hidden,
+            'tasks': [row.data for row in self._rows],
+        }
+
+    @property
+    def _rows(self) -> list['_RowJsonView']:
+        """The rows the category shows, each laid out as JSON."""
+        return [
+            _RowJsonView(row, self._category.name)
+            for row in self._category.shown
+        ]
+
+
+class _RowJsonView:
+    """One task of a selection laid out as JSON.
+
+    `list_name` is the name of the category that shows the row.
+    """
+
+    def __init__(self, row: Row, list_name: str) -> None:
+        self._row = row
+        self._list_name = list_name
+
+    @property
+    def data(self) -> dict[str, object]:
+        """The task as `_CategoryJsonView.data` records it.
+
+        Stored fields are carried verbatim -- no OVERDUE/TODAY labels.
+        `earliest_due` is the date that the table shows and ranks by.
+        `rank` is rounded for display and must not be used to re-sort;
+        the array order is the rank order.
+        """
+        return {
+            'list': self._list_name,
+            'id': self._row.task.task_id,
+            'title': self._row.task.title,
+            'rank': round(self._row.rank, RANK_PLACES),
+            'priority': self._row.priority,
+            'loe': self._row.task.loe,
+            'due': self._row.task.due,
+            'earliest_due': self._row.task.earliest_due,
+            'added': self._row.task.added,
+            'repeat': self._row.task.repeat,
+            'tags': self._row.task.tags,
+            'subtasks': self._row.subtasks,
+        }

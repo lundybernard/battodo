@@ -27,8 +27,10 @@ from hypothesis import strategies as st
 
 from battodo.lists import TodoSource
 from battodo.parser import TaskNode, TodoDocument, parse_date
+from battodo.present import SelectionJsonView, View
+from battodo.present.selection import RANK_PLACES
 from battodo.rank import DEFAULT_DUE_CURVE, multiplier, parse_curve, rank
-from battodo.view import RANK_PLACES, TOP_N, Selection, SelectionJsonView, View
+from battodo.view import TOP_N, Selection
 
 from .rank_test import PARENT_LINES, earliest_due
 from .strategies import document, grammar
@@ -321,7 +323,7 @@ def headings(out: list[str]) -> list[str]:
 
 
 class SelectionJsonViewTests(TestCase):
-    """Property tests for battodo.view.SelectionJsonView.json."""
+    """Property tests for battodo.present.SelectionJsonView.json."""
 
     maxDiff = None
 
@@ -438,7 +440,7 @@ class SelectionJsonViewTests(TestCase):
 
 
 class ViewTests(TestCase):
-    """Property tests for battodo.view.View.text."""
+    """Property tests for battodo.present.View.text."""
 
     maxDiff = None
 

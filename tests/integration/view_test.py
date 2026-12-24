@@ -18,9 +18,9 @@ from unittest.mock import patch
 
 from battodo.lists import TodoSource
 from battodo.parser import TodoDocument
+from battodo.present import SelectionJsonView, View
 from battodo.rank import DEFAULT_DUE_CURVE, parse_curve
-from battodo.view import Selection, SelectionJsonView, View
-from battodo.view.selection import Row
+from battodo.view import Row, Selection
 from tests.environment import TZ
 
 # Wednesday mid-morning.
@@ -59,7 +59,7 @@ def write(source: Path, name: str, *items: str, parked: bool = False) -> Path:
 
 
 class RenderedViewTests(TestCase):
-    """Contract tests for battodo.view.View.text."""
+    """Contract tests for battodo.present.View.text."""
 
     def setUp(t) -> None:
         t.source = source_dir(t)
@@ -217,7 +217,7 @@ def scheduled(source: Path, *, show_all: bool) -> Selection:
 
 
 class SelectionJsonViewTests(TestCase):
-    """Contract tests for battodo.view.SelectionJsonView.json."""
+    """Contract tests for battodo.present.SelectionJsonView.json."""
 
     def setUp(t) -> None:
         t.source = source_dir(t)

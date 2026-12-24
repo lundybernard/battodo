@@ -18,9 +18,9 @@ from hypothesis import strategies as st
 
 from battodo.item import Item, ItemJsonView, ItemView
 from battodo.parser import TaskNode, TodoDocument
+from battodo.present.selection import RANK_PLACES
 from battodo.rank import DEFAULT_DUE_CURVE, multiplier, parse_curve, rank
 from battodo.selector import SelectionError
-from battodo.view import RANK_PLACES
 
 from .rank_test import earliest_due
 from .strategies import TODAY, Node, grammar

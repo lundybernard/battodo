@@ -39,9 +39,10 @@ from .mutate import (
     SubtaskAddition,
     Update,
 )
+from .present import SelectionJsonView, View
 from .supplied import SuppliedAttributes, SuppliedEdit
 from .task import Task
-from .view import Selection, SelectionJsonView, View
+from .view import Selection
 
 __all__ = [
     'DEFAULT_PERIOD',

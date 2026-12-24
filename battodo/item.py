@@ -22,9 +22,9 @@ from typing import Any
 from batconf import Configuration
 
 from .parser import TaskNode
+from .present.selection import RANK_PLACES
 from .rank import DEFAULT_DUE_CURVE, Curve, multiplier, parse_curve, rank
 from .task import Task
-from .view import RANK_PLACES
 
 _INDENT = '  '
 # What a labelled row shows in place of an absent id. Fields print no
