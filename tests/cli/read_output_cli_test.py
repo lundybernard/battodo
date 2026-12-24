@@ -145,6 +145,82 @@ Wednesday 2026-08-05 10:30
    2.0  2.0    8  A twin
 """
 
+ACCENT_VIEW = r"""{
+  "date": "2026-08-05",
+  "active": [],
+  "categories": [
+    {
+      "name": "chores",
+      "hidden": 0,
+      "tasks": [
+        {
+          "list": "chores",
+          "id": "ct01ab",
+          "title": "Order a caf\u00e9 table",
+          "rank": 1.0,
+          "priority": 1.0,
+          "loe": null,
+          "due": null,
+          "added": null,
+          "repeat": null,
+          "tags": [],
+          "subtasks": 0
+        }
+      ]
+    }
+  ]
+}
+"""
+ACCENT_SHOW = r"""{
+  "list": "chores",
+  "id": "ct01ab",
+  "title": "Order a caf\u00e9 table",
+  "done": false,
+  "rank": 1.0,
+  "priority": 1.0,
+  "loe": null,
+  "due": null,
+  "added": null,
+  "repeat": null,
+  "tags": [],
+  "description": null,
+  "subtasks": []
+}
+"""
+ACCENT_HISTORY = r"""{
+  "id": "ct01ab",
+  "title": "Order a caf\u00e9 table",
+  "entries": [
+    {
+      "kind": "TaskAnnotated",
+      "day": "2026-08-04",
+      "attrs": {
+        "note": "Ask the caf\u00e9"
+      }
+    }
+  ]
+}
+"""
+ACCENT_COMPLETED = r"""{
+  "period": "week",
+  "start": "2026-07-30",
+  "end": "2026-08-05",
+  "total": 1,
+  "categories": [
+    {
+      "name": "chores",
+      "entries": [
+        {
+          "date": "2026-08-04",
+          "title": "Book a caf\u00e9 table",
+          "attrs": {}
+        }
+      ]
+    }
+  ]
+}
+"""
+
 
 class EmptyFieldTests(TestCase):
     """Pins on how show and view write an `[LOE:0]` and a `[DUE:]`."""
@@ -259,6 +335,38 @@ class TieTests(TestCase):
                 'pw03ab  2026-08-04  Paint a wall\n'
                 'pg02ab  2026-08-04  Paint a gate\n',
             )
+
+
+class AccentTests(TestCase):
+    """Pins on a letter outside ASCII in the JSON of each read command."""
+
+    maxDiff = None
+
+    def setUp(t) -> None:
+        pin_clock(t)
+        t.source = source_dir(t)
+        write(t.source, 'chores', '- [ ] Order a café table [ID:ct01ab]')
+        (t.source / 'completed.md').write_text(
+            '2026-08-04 | chores | DONE | Book a café table\n',
+            encoding='utf-8',
+        )
+        annotate(t.source, 'ct01ab', 'Order a café table', 'Ask the café')
+
+    def test_json(t) -> None:
+        cases = {
+            'view writes an escape': (('view',), ACCENT_VIEW),
+            'show writes an escape': (('show', 'ct01ab'), ACCENT_SHOW),
+            'history writes an escape': (
+                ('history', 'ct01ab'),
+                ACCENT_HISTORY,
+            ),
+            'completed writes an escape': (('completed',), ACCENT_COMPLETED),
+        }
+
+        for name, (args, expected) in cases.items():
+            with t.subTest(name):
+                ret = output(t, t.source, *args, '--format', 'json')
+                t.assertEqual(ret, expected)
 
 
 def pin_clock(t: TestCase) -> None:
