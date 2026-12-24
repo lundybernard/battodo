@@ -79,18 +79,19 @@ class ChangesetTests(TestCase):
             )
 
         refused = {
-            'a refused list: nothing else is read': 1,
-            'a refused event: nothing after it is read': 2,
+            'nothing else is read': (1, 'a refused list'),
+            'nothing after it is read': (2, 'a refused event'),
         }
-        for name, count in refused.items():
-            with t.subTest(name):
+        for name, (count, message) in refused.items():
+            with t.subTest(f'{message}: {name}'):
                 reads.reset_mock()
                 refusal = getattr(reads, members[count - 1])
-                refusal.side_effect = ValueError('refused')
+                refusal.side_effect = ValueError(message)
 
-                with t.assertRaises(ValueError):
+                with t.assertRaises(ValueError) as caught:
                     Changeset.from_mutation(mutation)
 
+                t.assertEqual(str(caught.exception), message)
                 t.assertEqual(reads.mock_calls, every_read[:count])
                 refusal.side_effect = None
 

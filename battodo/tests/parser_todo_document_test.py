@@ -427,6 +427,7 @@ class TodoDocumentTests(TestCase):
 
         with t.subTest('a file with no open section raises'):
             headless = TodoDocument('# Work\n\n## Done\n')
+            # The type is the whole fact: `next` gives the error no text.
             with t.assertRaises(StopIteration):
                 headless.append_open(entry)
 
@@ -442,6 +443,7 @@ class TodoDocumentTests(TestCase):
 
         with t.subTest('a file with no open section raises'):
             t.td.lines = ['# Work', '', '## Done', '']
+            # The type is the whole fact: `next` gives the error no text.
             with t.assertRaises(StopIteration):
                 _ = t.td.open_end
 

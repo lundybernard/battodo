@@ -349,11 +349,15 @@ class AddItemTests(TestCase):
 
         with t.subTest('a refusal comes before the add is built'):
             t.Addition.reset_mock()
-            t.SuppliedAttributes.side_effect = ValueError('refused')
+            t.SuppliedAttributes.reset_mock()
+            t.SuppliedAttributes.side_effect = ValueError(
+                'a refused attribute'
+            )
 
-            with t.assertRaises(ValueError):
+            with t.assertRaises(ValueError) as caught:
                 add_item(t.conf, t.now, **t.inputs)
 
+            t.assertEqual(str(caught.exception), 'a refused attribute')
             t.Addition.assert_not_called()
 
     def test_locked(t):
@@ -461,11 +465,15 @@ class AddSubtaskTests(TestCase):
 
         with t.subTest('a refusal comes before the parent is read'):
             t.Task.from_config.reset_mock()
-            t.SuppliedAttributes.side_effect = ValueError('refused')
+            t.SuppliedAttributes.reset_mock()
+            t.SuppliedAttributes.side_effect = ValueError(
+                'a refused attribute'
+            )
 
-            with t.assertRaises(ValueError):
+            with t.assertRaises(ValueError) as caught:
                 add_subtask(t.conf, t.now, selector='a-parent', title='A')
 
+            t.assertEqual(str(caught.exception), 'a refused attribute')
             t.Task.from_config.assert_not_called()
 
     def test_locked(t):
@@ -561,11 +569,15 @@ class UpdateItemTests(TestCase):
 
         with t.subTest('a refusal comes before the task is built'):
             t.Task.from_config.reset_mock()
-            t.SuppliedAttributes.side_effect = ValueError('refused')
+            t.SuppliedAttributes.reset_mock()
+            t.SuppliedAttributes.side_effect = ValueError(
+                'a refused attribute'
+            )
 
-            with t.assertRaises(ValueError):
+            with t.assertRaises(ValueError) as caught:
                 update_item(t.conf, t.now, **t.inputs)
 
+            t.assertEqual(str(caught.exception), 'a refused attribute')
             t.Task.from_config.assert_not_called()
 
     def test_locked(t):
@@ -738,11 +750,15 @@ class CompleteItemTests(TestCase):
 
         with t.subTest('a refusal comes before the task is built'):
             t.Task.from_config.reset_mock()
-            t.SuppliedAttributes.side_effect = ValueError('refused')
+            t.SuppliedAttributes.reset_mock()
+            t.SuppliedAttributes.side_effect = ValueError(
+                'a refused attribute'
+            )
 
-            with t.assertRaises(ValueError):
+            with t.assertRaises(ValueError) as caught:
                 complete_item(t.conf, t.now, selector='a selector')
 
+            t.assertEqual(str(caught.exception), 'a refused attribute')
             t.Task.from_config.assert_not_called()
 
 
@@ -804,11 +820,15 @@ class AnnotateItemTests(TestCase):
 
         with t.subTest('a refusal comes before the task is built'):
             t.Task.from_config.reset_mock()
-            t.SuppliedAttributes.side_effect = ValueError('refused')
+            t.SuppliedAttributes.reset_mock()
+            t.SuppliedAttributes.side_effect = ValueError(
+                'a refused attribute'
+            )
 
-            with t.assertRaises(ValueError):
+            with t.assertRaises(ValueError) as caught:
                 annotate_item(t.conf, t.now, selector='a selector')
 
+            t.assertEqual(str(caught.exception), 'a refused attribute')
             t.Task.from_config.assert_not_called()
 
     def test_result(t):

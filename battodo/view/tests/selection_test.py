@@ -251,14 +251,16 @@ class SelectionFromConfigTests(TestCase):
     """
 
     full_view: MagicMock
+    item_count: MagicMock
     TodoSource: MagicMock
 
     def setUp(t) -> None:
-        for target in ('full_view', 'TodoSource'):
+        for target in ('full_view', 'item_count', 'TodoSource'):
             patcher = patch(f'{SRC}.{target}', autospec=True)
             setattr(t, target, patcher.start())
             t.addCleanup(patcher.stop)
         t.full_view.return_value = False
+        t.item_count.return_value = 2
         t.TodoSource.from_config.return_value = sentinel.source
 
         t.now = at('2026-08-05T10:30')
@@ -289,6 +291,7 @@ class SelectionFromConfigTests(TestCase):
             t.assertEqual(selection.now, t.now)
 
         with t.subTest('the count is read as a number'):
+            t.item_count.assert_called_once_with('2')
             t.assertEqual(selection._top_n, 2)
 
         with t.subTest('the flag is the one given'):
@@ -305,16 +308,29 @@ class SelectionFromConfigTests(TestCase):
             t.assertEqual(selection._raw_always_active, 'some-names')
 
         with t.subTest('a decoded true shows every item without the flag'):
+            t.TodoSource.reset_mock()
+            t.full_view.reset_mock()
+            t.item_count.reset_mock()
             t.full_view.return_value = True
+
             shown = Selection.from_config(t.conf, t.now, show_all=False)
+
             t.assertTrue(shown._show_all)
 
         with t.subTest('a decoded false leaves the choice to the flag'):
+            t.TodoSource.reset_mock()
+            t.full_view.reset_mock()
+            t.item_count.reset_mock()
             t.full_view.return_value = False
+
             abridged = Selection.from_config(t.conf, t.now, show_all=False)
+
             t.assertFalse(abridged._show_all)
 
         with t.subTest('a schedule field the lookup cannot find is empty'):
+            t.TodoSource.reset_mock()
+            t.full_view.reset_mock()
+            t.item_count.reset_mock()
             t.conf.view = Mock(spec=['top', 'all', 'rank_due_curve'])
             t.conf.view.top = '2'
             t.conf.view.all = 'false'
@@ -325,10 +341,16 @@ class SelectionFromConfigTests(TestCase):
             t.assertEqual(unset._raw_windows, '')
             t.assertEqual(unset._raw_always_active, '')
 
-        with t.subTest('a count below one is refused'):
-            t.conf.view.top = '0'
-            with t.assertRaises(ValueError):
+        with t.subTest('a refused count is passed on'):
+            t.TodoSource.reset_mock()
+            t.full_view.reset_mock()
+            t.item_count.reset_mock()
+            t.item_count.side_effect = ValueError('a refused count')
+
+            with t.assertRaises(ValueError) as caught:
                 Selection.from_config(t.conf, t.now, show_all=False)
+
+            t.assertEqual(str(caught.exception), 'a refused count')
 
 
 class CategoryTests(TestCase):

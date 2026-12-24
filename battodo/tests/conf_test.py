@@ -108,6 +108,7 @@ class GetConfigTests(TestCase):
 
         conf = get_config(t.GlobalConfig)
 
+        # The type is the whole fact: `getattr` with a default needs it.
         with t.assertRaises(AttributeError):
             _ = conf._sir_not_appearing_in_this_film
 

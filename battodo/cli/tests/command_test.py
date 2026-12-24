@@ -48,9 +48,10 @@ class RegisterTests(TestCase):
         register(t.program, [t.command])
         out = StringIO()
 
-        with redirect_stdout(out), t.assertRaises(SystemExit):
+        with redirect_stdout(out), t.assertRaises(SystemExit) as caught:
             t.program.parse_args(['a-command', '--help'])
 
+        t.assertEqual(caught.exception.code, 0)
         t.assertIn('a description', out.getvalue())
 
     def test_required(t) -> None:

@@ -45,12 +45,14 @@ class ReopenTests(TestCase):
             t.assertEqual(ret, {LIST_PATH: sentinel.text})
 
         with t.subTest('a refused text: the path is not read'):
+            text.reset_mock()
             path.reset_mock()
-            text.side_effect = ValueError('refused')
+            text.side_effect = ValueError('a refused text')
 
-            with t.assertRaises(ValueError):
+            with t.assertRaises(ValueError) as caught:
                 _ = t.ro.lists
 
+            t.assertEqual(str(caught.exception), 'a refused text')
             path.assert_not_called()
 
     @patch.object(Reopen, 'path', new_callable=PropertyMock)

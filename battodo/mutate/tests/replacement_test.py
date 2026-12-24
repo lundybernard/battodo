@@ -133,24 +133,27 @@ class ReplacementTests(TestCase):
         t.temporary.unlink.side_effect = None
         with t.subTest('a failed rename removes the temporary file'):
             steps = recorded(mocks)
-            replace.side_effect = PermissionError
+            failure = PermissionError('a failed rename')
+            replace.side_effect = failure
 
-            with t.assertRaises(PermissionError):
+            with t.assertRaises(PermissionError) as caught:
                 t.rp._complete(t.handle)
 
+            t.assertIs(caught.exception, failure)
             t.assertEqual(
                 steps.mock_calls, [filled, closed, replaced, removed]
             )
 
         # An interrupt is no `Exception`.
-        for error in (OSError, KeyboardInterrupt):
+        for error in (OSError('a failed fill'), KeyboardInterrupt()):
             with t.subTest('a failed fill: no rename', error=error):
                 steps = recorded(mocks)
                 fill.side_effect = error
 
-                with t.assertRaises(error):
+                with t.assertRaises(type(error)) as stopped:
                     t.rp._complete(t.handle)
 
+                t.assertIs(stopped.exception, error)
                 names = [name for name, _, _ in steps.mock_calls]
                 t.assertEqual(names, ['fill', 'close', 'unlink'])
 
@@ -255,11 +258,15 @@ class ReplacementTests(TestCase):
             t.assertIsNone(absent)
 
         with t.subTest('raises PermissionError when the file is read-only'):
+            target.reset_mock()
             t.rp.__dict__.pop('_old_status', None)
-            target.open.side_effect = PermissionError
+            refusal = PermissionError('a read-only file')
+            target.open.side_effect = refusal
 
-            with t.assertRaises(PermissionError):
+            with t.assertRaises(PermissionError) as caught:
                 _ = t.rp._old_status
+
+            t.assertIs(caught.exception, refusal)
 
 
 class OpenPrivateTests(TestCase):
@@ -276,11 +283,12 @@ class OpenPrivateTests(TestCase):
 
 
 def recorded(mocks: dict[str, MagicMock]) -> Mock:
-    """A new record of the calls of `mocks`, in order, each by its name.
+    """Reset `mocks`, and record their calls in order, each by its name.
 
     An autospecced function refuses the reset of a record that holds it.
     """
     steps = Mock(spec=[*mocks])
     for name, mock in mocks.items():
+        mock.reset_mock()
         steps.attach_mock(mock, name)
     return steps
