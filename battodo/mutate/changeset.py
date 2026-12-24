@@ -60,13 +60,28 @@ class Changeset:
         """Write each list, then the log records, then the events.
 
         A list that holds its text already is not written, so file sync
-        sees no change.
+        sees no change. A failed write stops every write after it, so the
+        journal records no change that the lists do not hold.
+
+        Raises
+        ------
+        OSError
+            A file cannot be read or written. The error of a list write
+            names its file.
+        UnicodeError
+            A text cannot be encoded or decoded. The error names no file.
         """
         # Read before the first write, so an error in one changes no file.
         entries = self._entries
         changed = self._changed
         for path, text in changed.items():
-            path.write_text(text)
+            try:
+                path.write_text(text)
+            except OSError as error:
+                # An error after the file opens, as on a full disk, names
+                # no file.
+                error.filename = str(path)
+                raise
         CompletedLog(self.source).append(entries)
         journal = Journal(self.source)
         for event in self.events:
@@ -89,12 +104,24 @@ class Changeset:
 
     @property
     def _changed(self) -> dict[Path, str]:
-        """The text of each list whose file does not hold it already."""
+        """The text of each list whose file does not hold it, in write order."""
         return {
             path: text
-            for path, text in self.lists.items()
+            for path, text in self._ordered
                 if path.read_text() != text
         }  # fmt: skip
+
+    @property
+    def _ordered(self) -> list[tuple[Path, str]]:
+        """Each list and its text, in write order: the one at `path` first.
+
+        A task that moves joins the list at `path`. A failure of the second
+        write then leaves the task in both lists, never in none.
+        """
+        return sorted(
+            self.lists.items(),
+            key=lambda listed: listed[0] != self.path,
+        )
 
 
 class Mutation(Protocol):

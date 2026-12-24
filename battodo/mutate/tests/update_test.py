@@ -48,17 +48,15 @@ class UpdateTests(TestCase):
             ret = t.up.lists
             t.assertEqual(ret, {LIST_PATH: sentinel.text})
 
-        with t.subTest('a move: the list it leaves, then the one it joins'):
+        with t.subTest('a move: the list it leaves and the one it joins'):
             moved.return_value = True
 
             ret = t.up.lists
 
-            # The lists are written in this order.
-            in_order = [
-                (LIST_PATH, sentinel.text),
-                (ANOTHER_PATH, sentinel.joined),
-            ]
-            t.assertEqual([*ret.items()], in_order)
+            t.assertEqual(
+                ret,
+                {LIST_PATH: sentinel.text, ANOTHER_PATH: sentinel.joined},
+            )
 
         with t.subTest('a refused text: the move is not read'):
             text.reset_mock()
