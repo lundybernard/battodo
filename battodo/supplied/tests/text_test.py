@@ -1,9 +1,9 @@
 from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
-from ..supplied import LineText, PlainText, SuppliedTitle
+from ..text import LineText, PlainText, SuppliedTitle
 
-SRC = 'battodo.supplied'
+SRC = 'battodo.supplied.text'
 
 
 class SuppliedTitleTests(TestCase):
@@ -23,7 +23,7 @@ class SuppliedTitleTests(TestCase):
 
 
 class PlainTextTests(TestCase):
-    """Unit tests for battodo.supplied.PlainText."""
+    """Unit tests for battodo.supplied.text.PlainText."""
 
     def setUp(t) -> None:
         t.pt = PlainText('a name', 'A text')
@@ -83,7 +83,7 @@ class PlainTextTests(TestCase):
 
 
 class LineTextTests(TestCase):
-    """Unit tests for battodo.supplied.LineText."""
+    """Unit tests for battodo.supplied.text.LineText."""
 
     def setUp(t) -> None:
         t.lt = LineText('a name', 'A text')
