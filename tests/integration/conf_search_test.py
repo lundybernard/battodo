@@ -11,8 +11,8 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from battodo.conf import get_config
+from tests.config_files import write_config
 from tests.environment import isolate_environ
-from tests.integration.conf_test import write_config
 
 
 class ConfigFileTests(TestCase):

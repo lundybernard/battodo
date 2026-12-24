@@ -13,6 +13,7 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from battodo.conf import get_config, time_zone
+from tests.config_files import enter_search_dirs, write_config
 from tests.environment import isolate_environ
 
 SRC = 'battodo.conf'
@@ -20,36 +21,11 @@ SRC = 'battodo.conf'
 ENV_VAR = 'BATTODO_CONFIG_FILE'
 
 
-def write_config(path: Path, source_dir: str) -> str:
-    """Write a config file at `path` that names `source_dir`."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
-        '[batconf]\n'
-        'default_env = "test"\n'
-        '\n'
-        '[test.battodo]\n'
-        f'source_dir = "{source_dir}"\n'
-    )
-    return str(path)
-
-
 class ConfigFileSearchTests(TestCase):
     """An empty working directory and an empty user config directory."""
 
     def setUp(t) -> None:
-        tmp = TemporaryDirectory()
-        t.addCleanup(tmp.cleanup)
-        t.root = Path(tmp.name)
-        t.project = t.root / 'project'
-        t.project.mkdir()
-        t.config_home = t.root / 'config'
-
-        # The search reads the working directory and the environment.
-        t.addCleanup(chdir, getcwd())
-        chdir(t.project)
-        t.enterContext(
-            isolate_environ({'XDG_CONFIG_HOME': str(t.config_home)})
-        )
+        t.root, t.project, t.config_home = enter_search_dirs(t)
 
     def test_get_config(t) -> None:
         """Each case adds a location above the last one."""
