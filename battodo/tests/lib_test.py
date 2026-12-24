@@ -870,14 +870,15 @@ class InitSourceTests(TestCase):
     """Unit tests for battodo.lib.init_source."""
 
     def setUp(t):
-        patcher = patch(f'{SRC}.TodoSource', autospec=True)
-        t.TodoSource = patcher.start()
-        t.addCleanup(patcher.stop)
+        for target in ('TodoSource', 'source_path'):
+            patcher = patch(f'{SRC}.{target}', autospec=True)
+            setattr(t, target, patcher.start())
+            t.addCleanup(patcher.stop)
         t.source = Mock(
             spec=['path', 'initialized', 'initialize'], path=Mock(spec=Path)
         )
         t.source.path.resolve.return_value = Path('/a-source')
-        t.TodoSource.from_config.return_value = t.source
+        t.TodoSource.return_value = t.source
 
     def test_new_source(t):
         t.source.initialized = False
@@ -886,7 +887,9 @@ class InitSourceTests(TestCase):
 
         t.assertEqual(ret, 'initialized /a-source')
         t.source.initialize.assert_called_once_with()
-        t.TodoSource.from_config.assert_called_once_with(sentinel.conf)
+        # Not `from_config`, which refuses a directory that is no source.
+        t.TodoSource.assert_called_once_with(t.source_path.return_value)
+        t.source_path.assert_called_once_with(sentinel.conf)
 
     def test_initialized_source(t):
         t.source.initialized = True

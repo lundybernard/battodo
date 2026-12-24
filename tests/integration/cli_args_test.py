@@ -24,7 +24,7 @@ from battodo.journal import Journal
 from battodo.repeat import RepeatError
 from battodo.view import TOP_N
 from tests.environment import CLOCK, SOURCE_VAR, TZ, isolate_environ
-from tests.sources import make_source
+from tests.sources import make_source, source_dir
 
 FROZEN = datetime(2026, 8, 5, 10, 30, tzinfo=TZ)
 # A day other than the clock's, so a value that leaks in shows.
@@ -114,7 +114,8 @@ class CommandLibraryTests(TestCase):
     """
 
     def setUp(t):
-        t.enterContext(isolate_environ({'BATTODO_VIEW_TIME_ZONE': 'UTC'}))
+        env = {'BATTODO_VIEW_TIME_ZONE': 'UTC', SOURCE_VAR: str(source_dir(t))}
+        t.enterContext(isolate_environ(env))
         t.conf = get_config(config_file=NullFileSource())
         datetime = t.enterContext(patch(CLOCK, autospec=True))
         datetime.now.return_value = FROZEN

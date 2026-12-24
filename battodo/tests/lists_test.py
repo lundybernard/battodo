@@ -16,6 +16,7 @@ from ..lists import (
     TodoDocument,
     TodoList,
     TodoSource,
+    UninitializedError,
     category_order,
     discover_lists,
     full_view,
@@ -74,12 +75,35 @@ class TodoSourceTests(TestCase):
         t.directory.expanduser.return_value = t.path
         t.ts = TodoSource(t.directory)
 
+    @patch.object(TodoSource, 'initialized', new_callable=PropertyMock)
     @patch(f'{SRC}.source_path', autospec=True)
-    def test_from_config(t, source_path: MagicMock) -> None:
-        ret = TodoSource.from_config(sentinel.conf)
+    def test_from_config(
+        t, source_path: MagicMock, initialized: PropertyMock
+    ) -> None:
+        source_path.return_value = t.directory
 
-        t.assertIs(ret._directory, source_path.return_value)
-        source_path.assert_called_once_with(sentinel.conf)
+        with t.subTest('an initialized directory'):
+            initialized.return_value = True
+
+            ret = TodoSource.from_config(sentinel.conf)
+
+            t.assertIs(ret._directory, t.directory)
+            source_path.assert_called_once_with(sentinel.conf)
+
+        with t.subTest('raises UninitializedError where it is not'):
+            source_path.reset_mock()
+            initialized.reset_mock()
+            initialized.return_value = False
+            t.path.resolve.return_value = Path('/a-directory')
+
+            with t.assertRaises(UninitializedError) as caught:
+                TodoSource.from_config(sentinel.conf)
+
+            t.assertEqual(
+                str(caught.exception),
+                "'/a-directory' is not a btodo source: run btodo init, or "
+                'correct source_dir',
+            )
 
     def test_path(t) -> None:
         ret = t.ts.path
@@ -91,7 +115,8 @@ class TodoSourceTests(TestCase):
 
         ret = t.ts.initialized
 
-        t.assertIs(ret, path.exists.return_value)
+        # The resolved path: a source can step back from a missing directory.
+        t.assertIs(ret, path.resolve.return_value.exists.return_value)
 
     def test_initialize(t) -> None:
         path = MagicMock(spec=Path)

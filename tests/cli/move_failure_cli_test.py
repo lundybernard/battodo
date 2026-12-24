@@ -13,7 +13,7 @@ from unittest import TestCase
 
 from tests.integration.lists_test import write
 from tests.integration.mutate.samples import an_id_choice
-from tests.sources import empty_dir
+from tests.sources import source_dir
 
 from .close_record_cli_test import records
 from .reopen_line_cli_test import a_closed_source, cli_update
@@ -36,6 +36,12 @@ B_LIST = """\
 
 - [ ] A task of the other list [ID:ol01ab]
 """
+# Every file of `a_source`, by its path: the history holds no event.
+SOURCE_FILES = {
+    '.journal/log.jsonl': '',
+    'a-list.md': A_LIST,
+    'b-list.md': B_LIST,
+}
 
 
 class MoveFailureTests(TestCase):
@@ -68,9 +74,7 @@ class MoveFailureTests(TestCase):
 
                 message = f"[Errno 13] Permission denied: '{joined}'\n"
                 t.assertEqual(ret, ('', message, 1))
-                t.assertEqual(
-                    files(source), {'a-list.md': A_LIST, 'b-list.md': B_LIST}
-                )
+                t.assertEqual(files(source), SOURCE_FILES)
 
     def test_unwritable_source(t) -> None:
         """The list the task leaves refuses the write.
@@ -121,7 +125,7 @@ class MoveFailureTests(TestCase):
                 message = f"[Errno 13] Permission denied: '{left}'\n"
                 t.assertEqual(ret, ('', message, 1))
                 t.assertEqual(
-                    files(source), {'a-list.md': A_LIST, 'b-list.md': joined}
+                    files(source), SOURCE_FILES | {'b-list.md': joined}
                 )
 
     def test_no_room(t) -> None:
@@ -133,9 +137,7 @@ class MoveFailureTests(TestCase):
             ret = cli_update(source, 'tm01ab', '--list', 'b-list')
 
         t.assertEqual(ret, ('', f"[Errno 27] File too large: '{joined}'\n", 1))
-        t.assertEqual(
-            files(source), {'a-list.md': A_LIST, 'b-list.md': B_LIST}
-        )
+        t.assertEqual(files(source), SOURCE_FILES)
 
     def test_closed_task(t) -> None:
         """A reopen in another list writes that list alone."""
@@ -173,8 +175,8 @@ class MoveFailureTests(TestCase):
 
 
 def a_source(t: TestCase) -> Path:
-    """A directory with no history file, that holds `a-list` and `b-list`."""
-    source = empty_dir(t)
+    """A source with no event, that holds `a-list` and `b-list`."""
+    source = source_dir(t)
     (source / 'a-list.md').write_text(A_LIST, encoding='utf-8')
     (source / 'b-list.md').write_text(B_LIST, encoding='utf-8')
     return source

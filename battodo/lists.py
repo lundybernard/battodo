@@ -146,6 +146,13 @@ class TodoSource:
         )
 
 
+class UninitializedError(Exception):
+    """The configured directory holds no history file, so it is no source.
+
+    The path can be wrong, so btodo creates nothing there without `init`.
+    """
+
+
 def source_path(conf: Configuration) -> Path:
     """The source directory that a resolved configuration names.
 

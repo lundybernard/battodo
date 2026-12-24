@@ -29,7 +29,7 @@ from battodo.lib import (
     get_view,
     update_item,
 )
-from battodo.lists import ListError
+from battodo.lists import ListError, UninitializedError
 from battodo.selector import SelectionError
 from battodo.view.selection import SourceError
 from tests.environment import TZ
@@ -187,13 +187,16 @@ class RefusalOrderTests(TestCase):
         (t.fixture / 'a-list.md').write_text(A_LIST, encoding='utf-8')
         (t.fixture / 'b-list.md').write_text(B_LIST, encoding='utf-8')
         # Three more sources: one of a parked list alone, one of a list with
-        # no open task, and a new one. The last directory is no source.
+        # no open task, and a new one. The next one lost its lists, and the
+        # last directory is no source.
         parked = make_source(t.fixture / 'parked')
         write_list(parked, 'parked-list', '- [ ] A parked task', parked=True)
         no_open_task = make_source(t.fixture / 'no-open-task')
         write_list(no_open_task, 'empty-list')
         make_source(t.fixture / 'new-source')
-        (t.fixture / 'no-lists').mkdir()
+        no_lists = make_source(t.fixture / 'no-lists')
+        close(no_lists, 'cl01aa', 'A finished task', '2026-08-01')
+        (t.fixture / 'no-source').mkdir()
         close(t.fixture, 'cl01aa', 'A finished task', '2026-08-01')
         close(t.fixture, 'ct01aa', 'A closed twin', '2026-08-01')
         close(t.fixture, 'ct02aa', 'Another closed twin', '2026-08-02')
@@ -243,13 +246,14 @@ class RefusalOrderTests(TestCase):
         read = partial(get_view, show_all=False)
         values = [SHOW_ALL, TOP, FORMAT, WINDOWS]
         # The refusals name the resolved path.
-        missing = t.source.resolve() / 'missing'
         empty = t.source.resolve() / 'no-lists'
-        no_directory = Refusal(
+        no_source = t.source.resolve() / 'no-source'
+        uninitialized = Refusal(
             'directory',
             {},
-            f'todo source directory not found: {missing}',
-            {'source_dir': str(missing)},
+            f"'{no_source}' is not a btodo source: run btodo init, or "
+            'correct source_dir',
+            {'source_dir': str(no_source)},
         )
         no_lists = Refusal(
             'lists',
@@ -259,9 +263,12 @@ class RefusalOrderTests(TestCase):
         )
 
         for form in ('text', 'json'):
-            for source in (NO_HOME, no_directory, no_lists):
+            for source in (NO_HOME, uninitialized):
                 with t.subTest(case=f'the {form} form, {source.rule}'):
-                    t.assert_order(read, [*values, source, CURVE], format=form)
+                    t.assert_order(read, [source, *values, CURVE], format=form)
+
+            with t.subTest(case=f'the {form} form, {no_lists.rule}'):
+                t.assert_order(read, [*values, no_lists, CURVE], format=form)
 
         with t.subTest(case='every list is parked'):
             parked = str(t.source / 'parked')
@@ -287,7 +294,7 @@ class RefusalOrderTests(TestCase):
             with t.subTest(case=f'the {form} form'):
                 for selector in (MISSING, EMPTY):
                     t.assert_order(
-                        read, [FORMAT, NO_HOME, selector, CURVE], format=form
+                        read, [NO_HOME, FORMAT, selector, CURVE], format=form
                     )
 
     def test_get_history(t) -> None:
@@ -302,7 +309,7 @@ class RefusalOrderTests(TestCase):
             with t.subTest(case=f'the {form} form'):
                 for selector in (no_task, EMPTY):
                     t.assert_order(
-                        read, [FORMAT, NO_HOME, selector], format=form
+                        read, [NO_HOME, FORMAT, selector], format=form
                     )
 
     def test_get_completed(t) -> None:
@@ -532,7 +539,7 @@ class RefusalOrderTests(TestCase):
             for last in (weekly, odd, weekly_and_odd):
                 t.assert_order(write, [ATTRS, NOTE, DATE, last])
             for last in (MISSING, EMPTY):
-                t.assert_order(write, [ATTRS, NOTE, DATE, NO_HOME, last])
+                t.assert_order(write, [ATTRS, NOTE, NO_HOME, DATE, last])
 
         with t.subTest(case='a scratch'):
             write = partial(complete_item, selector='ta01aa', scratch=True)
@@ -562,6 +569,7 @@ REFUSED = (
     RuntimeError,
     SelectionError,
     SourceError,
+    UninitializedError,
     ValueError,
 )
 

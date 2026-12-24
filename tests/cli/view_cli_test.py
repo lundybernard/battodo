@@ -36,7 +36,7 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from tests.environment import CLOCK, SOURCE_VAR, TZ
-from tests.sources import empty_dir, source_dir
+from tests.sources import source_dir
 
 from .cli_runner import run_cli
 
@@ -210,24 +210,13 @@ class ViewCommandTests(TestCase):
         t.assertEqual(out, golden('view_all.txt'))
 
     def test_view_longer_heading(t) -> None:
-        source = empty_dir(t)
+        """A heading that only starts with Open makes no list."""
+        source = source_dir(t)
         copy(LONGER_HEADING_FILE, source)
-        # The temp directory can sit behind a symlink, and the message
-        # names the resolved path.
-        resolved = source.resolve()
 
-        out, err, code = t.cli(env={SOURCE_VAR: str(source)})
+        out = t.render(env={SOURCE_VAR: str(source)})
 
-        with t.subTest('a heading that only starts with Open makes no list'):
-            t.assertEqual(
-                err,
-                'no todo lists (no file with a "## Open" heading) '
-                f'in: {resolved}\n',
-            )
-            t.assertEqual(code, 1)
-
-        with t.subTest('and the run writes no view'):
-            t.assertEqual(out, '')
+        t.assertEqual(out.splitlines()[1:], ['', 'no items'])
 
     def test_view_top_is_configured(t) -> None:
         with t.subTest('the environment sets the count'):

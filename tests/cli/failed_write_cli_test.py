@@ -12,8 +12,7 @@ from tests.environment import SOURCE_VAR
 
 from .cli_runner import run_cli
 from .move_failure_cli_test import (
-    A_LIST,
-    B_LIST,
+    SOURCE_FILES,
     a_source,
     files,
     make_read_only,
@@ -47,9 +46,7 @@ class FailedWriteTests(TestCase):
                 listed = source / 'a-list.md'
                 message = f"[Errno 27] File too large: '{listed}'\n"
                 t.assertEqual(ret, ('', message, 1))
-                t.assertEqual(
-                    files(source), {'a-list.md': A_LIST, 'b-list.md': B_LIST}
-                )
+                t.assertEqual(files(source), SOURCE_FILES)
 
     def test_bad_title(t) -> None:
         """A list keeps its text when the new text cannot be encoded."""
@@ -79,9 +76,7 @@ class FailedWriteTests(TestCase):
                     f"can't encode character '\\udce9' in position {position}:"
                     ' surrogates not allowed\n'
                 )
-                t.assertEqual(
-                    files(source), {'a-list.md': A_LIST, 'b-list.md': B_LIST}
-                )
+                t.assertEqual(files(source), SOURCE_FILES)
                 t.assertEqual(ret, ('', message, 1))
 
     def test_read_only_source(t) -> None:
@@ -93,9 +88,7 @@ class FailedWriteTests(TestCase):
 
         listed = source / 'a-list.md'
         message = f"[Errno 13] Permission denied: '{listed}'\n"
-        t.assertEqual(
-            files(source), {'a-list.md': A_LIST, 'b-list.md': B_LIST}
-        )
+        t.assertEqual(files(source), SOURCE_FILES)
         t.assertEqual(ret, ('', message, 1))
 
 

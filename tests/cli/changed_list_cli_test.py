@@ -106,7 +106,7 @@ class ChangedListTests(TestCase):
 
                 t.assertEqual(ret, ('', refusal(changed), 1))
                 t.assertEqual(
-                    sorted(path.name for path in source.iterdir()), names
+                    sorted(path.name for path in source.glob('*.md')), names
                 )
 
     def test_other_list(t) -> None:

@@ -94,11 +94,6 @@ class EventOrderTests(TestCase):
                 event = note(t, FIRST)
                 t.assertEqual(event['occurred_at'], FIRST)
 
-        with t.subTest('a journal that is not there: the event keeps it too'):
-            t.log.unlink()
-            event = note(t, FIRST)
-            t.assertEqual(event['occurred_at'], FIRST)
-
 
 def note(t: EventOrderTests, clock: str) -> dict[str, Any]:
     """The event that a note records when the clock reads `clock`."""
