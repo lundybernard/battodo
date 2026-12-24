@@ -126,17 +126,17 @@ neither reason can go stale, and nothing reports it.
   branch before merge.
 - Run every task as `pixi run <task>`. A PR passes `tests`, `lint`,
   `typecheck`, `fuz`, `mutate`, and `matrix`.
-- `unit`, `integration`, and `cli` each run one suite, so that a
-  developer runs one suite alone in the fast loop. `tests` runs lint,
-  then typecheck, then the unit, integration, and CLI suites.
-  `tests-py311` through `tests-py315` run the same three suites on one
-  interpreter each, and `matrix` runs the five `tests-pyNNN` tasks in
+- `unit`, `integration`, `behavioral`, and `cli` each run one suite, so
+  that a developer runs one suite alone in the fast loop. `tests` runs
+  lint, then typecheck, then the unit, integration, behavioral, and CLI
+  suites. `tests-py311` through `tests-py315` run the same four suites on
+  one interpreter each, and `matrix` runs the five `tests-pyNNN` tasks in
   turn, oldest first.
 - A PR also passes `scripts/check-install.sh`, the install check. It
   installs a commit as a non-editable `pixi global` tool and runs the
-  unit, integration, and cli tests against that install. It runs outside
-  `pixi run`, because a task activates the project environment, and a
-  user's install does not have one.
+  unit, integration, behavioral, and cli tests against that install. It
+  runs outside `pixi run`, because a task activates the project
+  environment, and a user's install does not have one.
 - Lint before you push. `pixi run lint` runs `ruff check` and
   `ruff format --check` with the repo settings: single quotes, 79-column
   lines. The CI lint job runs the same task.

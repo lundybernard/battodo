@@ -3,9 +3,9 @@
 #
 # The script installs <rev> (default HEAD) of this repository as a
 # non-editable `pixi global` tool, as a user does. It then runs the unit
-# tests that the installed package ships, the integration and cli suites
-# of <rev>, and the btodo and btd entry points against that install. The
-# check reads the commit, not the uncommitted changes.
+# tests that the installed package ships, the integration, behavioral, and
+# cli suites of <rev>, and the btodo and btd entry points against that
+# install. The check reads the commit, not the uncommitted changes.
 #
 # The install, its global manifest, and the test files go to a temporary
 # directory, which the script removes on exit and on HUP, INT, or TERM.
@@ -87,7 +87,7 @@ echo "== The unit tests of the installed package"
 	--top-level-directory "$site" --pattern '*_test.py'
 
 cd "$work/tree"
-for layer in integration cli; do
+for layer in integration behavioral cli; do
 	echo "== The $layer suite of $rev"
 	"$python" -I -m unittest discover --top-level-directory . \
 		--start-directory "tests/$layer" --pattern '*_test.py'
