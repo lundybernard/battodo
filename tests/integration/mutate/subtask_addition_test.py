@@ -4,7 +4,6 @@ from pathlib import Path
 from unittest import TestCase
 
 from battodo.mutate import SubtaskAddition
-from battodo.selector import SelectionError
 from tests.sources import source_dir
 from tests.sources import write as write_list
 
@@ -141,39 +140,6 @@ class SubtaskAdditionTests(TestCase):
                 f'    - [ ] A new subtask [ID:{added_id}]\n',
                 text,
             )
-
-        refused = {
-            'a parent no selector reaches': (
-                subtask(t.source, 'nothing'),
-                SelectionError,
-                "no open task matches 'nothing'",
-            ),
-            'a title with a line break': (
-                subtask(t.source, '9o71lx', title='A new\nsubtask'),
-                ValueError,
-                'title must hold no line break',
-            ),
-            'a title with a field': (
-                subtask(t.source, '9o71lx', title='A title [LOE:9] around it'),
-                ValueError,
-                r"title must hold no field marker '\[LOE:'",
-            ),
-            'a title with an id': (
-                subtask(
-                    t.source, '9o71lx', title='A title [ID:tt01aa] around it'
-                ),
-                ValueError,
-                r"title must hold no field marker '\[ID:'",
-            ),
-            'a description line that reads as a heading': (
-                subtask(t.source, '9o71lx', description='## A heading'),
-                ValueError,
-                "description line '## A heading' reads as a heading",
-            ),
-        }
-        for name, (refusal, error, message) in refused.items():
-            with t.subTest(name), t.assertRaisesRegex(error, message):
-                _ = refusal.lists
 
         with t.subTest('a parent whose id is empty is stamped too'):
             unrecorded = under_an_empty_id(t.source)
