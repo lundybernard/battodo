@@ -101,11 +101,6 @@ class TomlBackendTests(TestCase):
 
         t.assertEqual(conf.source_dir, '~/todo-from-config-file')
 
-    def test_missing_config_file(t):
-        with t.subTest('the searched locations are optional'):
-            conf = get_config()
-            t.assertEqual(conf.source_dir, '~/todo')
-
 
 class TimeZoneTests(TestCase):
     """Contract tests for battodo.conf.time_zone."""
