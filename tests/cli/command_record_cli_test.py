@@ -30,11 +30,10 @@ class CommandRecordTests(TestCase):
 
         ret = run_cli(
             [
-                'add',
-                'a-list',
-                'A step',
-                '--parent',
+                'task',
                 'ch01ab',
+                'add',
+                'A step',
                 '--description',
                 'A first line.\nA second line.',
             ],
@@ -68,7 +67,7 @@ class CommandRecordTests(TestCase):
         )
 
         ret = run_cli(
-            ['note', 'st01ab', 'a note'],
+            ['task', 'st01ab', 'note', 'a note'],
             {SOURCE_VAR: str(source)},
         )
 

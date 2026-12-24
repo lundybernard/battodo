@@ -49,7 +49,7 @@ class UpdateCommandTests(TestCase):
         return out
 
     def show(t, selector: str) -> dict[str, Any]:
-        return loads(t.run_ok('show', selector, '--format', 'json'))
+        return loads(t.run_ok('task', selector, 'show', '--format', 'json'))
 
     def test_update(t) -> None:
         before = t.show(SELECTOR)
@@ -58,8 +58,9 @@ class UpdateCommandTests(TestCase):
             t.assertIsNone(before['id'])
 
         echoed = t.run_ok(
-            'update',
+            'task',
             SELECTOR,
+            'update',
             '-p',
             '3',
             '--due',
@@ -93,15 +94,26 @@ class UpdateCommandTests(TestCase):
 
     def test_update_clear(t) -> None:
         t.run_ok(
-            'update', SELECTOR, '--due', '2026-09-01', '--tags', 'yard,summer'
+            'task',
+            SELECTOR,
+            'update',
+            '--due',
+            '2026-09-01',
+            '--tags',
+            'yard,summer',
         )
-        _, due_err, _ = run_cli(['update', SELECTOR, '--due', 'None'], t.env)
-        _, tags_err, _ = run_cli(['update', SELECTOR, '--tags', 'None'], t.env)
+        _, due_err, _ = run_cli(
+            ['task', SELECTOR, 'update', '--due', 'None'], t.env
+        )
+        _, tags_err, _ = run_cli(
+            ['task', SELECTOR, 'update', '--tags', 'None'], t.env
+        )
         after = t.show(SELECTOR)
         work = (t.source / 'work.md').read_text(encoding='utf-8')
         cleared = Journal(t.source).events[1:]
         _, refusal, code = run_cli(
-            ['update', SELECTOR, '--due', 'None', '--tags', 'None'], t.env
+            ['task', SELECTOR, 'update', '--due', 'None', '--tags', 'None'],
+            t.env,
         )
 
         with t.subTest('None removes the due date'):
@@ -130,8 +142,9 @@ class UpdateCommandTests(TestCase):
 
     def test_update_with_attributes(t) -> None:
         t.run_ok(
-            'update',
+            'task',
             SELECTOR,
+            'update',
             '-p',
             '3',
             '--attrs',
@@ -153,7 +166,9 @@ class UpdateCommandTests(TestCase):
     def test_move(t) -> None:
         before = t.show(SELECTOR)
 
-        echoed = t.run_ok('update', SELECTOR, '--list', 'chores', '-p', '3')
+        echoed = t.run_ok(
+            'task', SELECTOR, 'update', '--list', 'chores', '-p', '3'
+        )
 
         after = t.show(SELECTOR)
         work = (t.source / 'work.md').read_text(encoding='utf-8')
@@ -180,40 +195,46 @@ class UpdateCommandTests(TestCase):
     def test_update_rejected(t) -> None:
         """A rejected update reports on stderr and writes nothing."""
         cases = {
-            'an empty update names no change': ('update', SELECTOR),
+            'an empty update names no change': ('task', SELECTOR, 'update'),
             'a list that is not there': (
-                'update',
+                'task',
                 SELECTOR,
+                'update',
                 '--list',
                 'wrk',
             ),
             'a subtask moves with its top-level task alone': (
-                'update',
+                'task',
                 'Open subtask',
+                'update',
                 '--list',
                 'chores',
             ),
             'a subtask is out of reach': (
-                'update',
+                'task',
                 'Open subtask',
+                'update',
                 '-p',
                 '3',
             ),
             'an unreadable value never reaches the file': (
-                'update',
+                'task',
                 SELECTOR,
+                'update',
                 '--due',
                 'someday',
             ),
             'a title with a line break never reaches the file': (
-                'update',
+                'task',
                 SELECTOR,
+                'update',
                 '--title',
                 'Renamed\ntask',
             ),
             'an attribute given twice never reaches the file': (
-                'update',
+                'task',
                 SELECTOR,
+                'update',
                 '-p',
                 '3',
                 '--attrs',
@@ -222,8 +243,9 @@ class UpdateCommandTests(TestCase):
                 'Asked by the team',
             ),
             'the list the task is in names no change': (
-                'update',
+                'task',
                 SELECTOR,
+                'update',
                 '--list',
                 'work',
             ),

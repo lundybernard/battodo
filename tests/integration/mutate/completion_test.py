@@ -345,8 +345,8 @@ class CompletionTests(TestCase):
             t.assertEqual(
                 str(refused.exception),
                 "'A chore' has a repeating subtask, 'A repeating step' "
-                '[ID:rs01ab]: remove its repeat first with update rs01ab '
-                '--repeat None',
+                '[ID:rs01ab]: remove its repeat first with task rs01ab '
+                'update --repeat None',
             )
 
         with t.subTest('and one that a deeper repeating subtask holds'):
@@ -359,7 +359,7 @@ class CompletionTests(TestCase):
                 str(refused.exception),
                 "'A chore with a deep step' has a repeating subtask, "
                 "'A repeating step below' [ID:rb01ab]: remove its repeat "
-                'first with update rb01ab --repeat None',
+                'first with task rb01ab update --repeat None',
             )
 
         with t.subTest('a subtask that a repeating subtask holds open'):
@@ -372,7 +372,7 @@ class CompletionTests(TestCase):
                 str(refused.exception),
                 "'A plain step above' has a repeating subtask, "
                 "'A repeating step below' [ID:rb01ab]: remove its repeat "
-                'first with update rb01ab --repeat None',
+                'first with task rb01ab update --repeat None',
             )
 
         with t.subTest('a recurring task, and a subtask with no id'):
@@ -391,7 +391,8 @@ class CompletionTests(TestCase):
                 str(refused.exception),
                 "'A recurring chore' has a repeating subtask, "
                 "'A hand-written repeating step': remove its repeat first "
-                "with update 'A hand-written repeating step' --repeat None",
+                "with task 'A hand-written repeating step' update "
+                '--repeat None',
             )
 
     def test_entries(t) -> None:

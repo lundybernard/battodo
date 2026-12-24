@@ -60,7 +60,7 @@ class DoneCommandTests(TestCase):
     def test_done_on_a_given_date(t) -> None:
         entry = f'{BACKDATE} | work | DONE | Overdue task'
 
-        logged = t.run_ok('done', 'Overdue task', '--date', BACKDATE)
+        logged = t.run_ok('task', 'Overdue task', 'done', '--date', BACKDATE)
 
         with t.subTest('the entry carries the date the user gave'):
             t.assertIn(entry, logged)
@@ -73,7 +73,7 @@ class DoneCommandTests(TestCase):
             t.assertEqual(event['payload']['completed_on'], BACKDATE)
 
     def test_done_defaults_to_the_clock(t) -> None:
-        logged = t.run_ok('done', 'Due today task')
+        logged = t.run_ok('task', 'Due today task', 'done')
 
         t.assertIn(
             f'{FROZEN.date().isoformat()} | work | DONE | Due today task',
@@ -84,7 +84,9 @@ class DoneCommandTests(TestCase):
         copy(GUIDE, t.source)
         before = t.read('format-guide.md')
 
-        out, err, code = run_cli(['done', 'fenced example task'], t.env)
+        out, err, code = run_cli(
+            ['task', 'fenced example task', 'done'], t.env
+        )
 
         with t.subTest('a fenced example of the list format is no task'):
             t.assertEqual(err, "no open task matches 'fenced example task'\n")
@@ -101,7 +103,7 @@ class DoneCommandTests(TestCase):
         before = (t.read('work.md'), t.read('completed.md'))
 
         out, err, code = run_cli(
-            ['done', 'Overdue task', '--date', 'yesterday'],
+            ['task', 'Overdue task', 'done', '--date', 'yesterday'],
             t.env,
         )
 
@@ -125,8 +127,9 @@ class DoneCommandTests(TestCase):
         )
 
         logged = t.run_ok(
-            'done',
+            'task',
             'Overdue task',
+            'done',
             '--attrs',
             'confirmation=A1B2C3, place=Main St, Suite 4',
             '--note',
@@ -157,8 +160,9 @@ class DoneCommandTests(TestCase):
         )
 
         logged = t.run_ok(
-            'done',
+            'task',
             'Overdue task',
+            'done',
             '--scratch',
             '--date',
             BACKDATE,
@@ -187,7 +191,7 @@ class DoneCommandTests(TestCase):
         """A subtask with no field is stamped, logged and journaled."""
         title = 'Open fieldless subtask'
 
-        logged = t.run_ok('done', title)
+        logged = t.run_ok('task', title, 'done')
 
         stamp, completed = Journal(t.source).events
         (line,) = [
@@ -220,7 +224,11 @@ class DoneCommandTests(TestCase):
 
     def test_done_fieldless_subtask_with_a_note(t) -> None:
         logged = t.run_ok(
-            'done', 'Open fieldless subtask', '--note', 'Renewed online'
+            'task',
+            'Open fieldless subtask',
+            'done',
+            '--note',
+            'Renewed online',
         )
 
         event = Journal(t.source).events[-1]
@@ -235,11 +243,11 @@ class DoneCommandTests(TestCase):
         """A refused attribute reports on stderr and writes nothing."""
         cases = {
             'a key outside the grammar': (
-                ['Overdue task', '--attrs', 'Place=Main St'],
+                ['--attrs', 'Place=Main St'],
                 "attribute key must be a lowercase identifier, not 'Place'\n",
             ),
             'a line break after a comma': (
-                ['Overdue task', '--attrs', 'place=Main St,\ncost=45.00'],
+                ['--attrs', 'place=Main St,\ncost=45.00'],
                 (
                     "attribute 'place' must hold no line break, "
                     "not 'Main St,\\ncost=45.00'\n"
@@ -250,7 +258,7 @@ class DoneCommandTests(TestCase):
 
         for name, (args, message) in cases.items():
             with t.subTest(name):
-                ret = run_cli(['done', *args], t.env)
+                ret = run_cli(['task', 'Overdue task', 'done', *args], t.env)
 
                 t.assertEqual(ret, ('', message, 1))
                 t.assertEqual(

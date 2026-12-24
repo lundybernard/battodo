@@ -96,8 +96,12 @@ class LineTextTests(TestCase):
                 title, tag = f'A{end}title', f'a{end}tag'
                 options = ['--title', title, '--tags', tag]
 
-                _, err, code = run_cli(['update', 'ta01ab', *options], env)
-                out, *_ = run_cli(['show', 'ta01ab', '--format', 'json'], env)
+                _, err, code = run_cli(
+                    ['task', 'ta01ab', 'update', *options], env
+                )
+                out, *_ = run_cli(
+                    ['task', 'ta01ab', 'show', '--format', 'json'], env
+                )
                 shown = loads(out)
 
                 t.assertEqual((err, code), ('', 0))
@@ -136,10 +140,12 @@ class LineTextTests(TestCase):
         for option, text, expected in cases:
             with t.subTest(option=option, text=text):
                 env = {SOURCE_VAR: str(a_source_of_an_open_task(t))}
-                args = ['update', 'ta01ab', f'--{option}', text]
+                args = ['task', 'ta01ab', 'update', f'--{option}', text]
 
                 _, err, code = run_cli(args, env)
-                out, *_ = run_cli(['show', 'ta01ab', '--format', 'json'], env)
+                out, *_ = run_cli(
+                    ['task', 'ta01ab', 'show', '--format', 'json'], env
+                )
 
                 t.assertEqual((err, code), ('', 0))
                 t.assertEqual(loads(out)[option], expected)
@@ -156,7 +162,7 @@ class LineTextTests(TestCase):
         original = a_source_of_an_open_task(t) / 'a-list.md'
         imported = an_import('a-list', original.read_text(encoding='utf-8'))
         cases = writes('title', '  A new title  ')
-        for name in ('add', 'add --parent', 'update', 'reopen'):
+        for name in ('add', 'add below a task', 'update', 'reopen'):
             with t.subTest(name):
                 a_source, args = cases[name]
                 source = a_source(t)
@@ -178,9 +184,9 @@ class LineTextTests(TestCase):
         line = '- [ ] [P:1] [ID:ta01ab]'
         path = write(source, 'a-list', line)
         imported = an_import('a-list', path.read_text(encoding='utf-8'))
-        run_cli(['done', 'ta01ab', '--date', '2026-08-05'], env)
+        run_cli(['task', 'ta01ab', 'done', '--date', '2026-08-05'], env)
 
-        ret = run_cli(['update', 'ta01ab'], env)
+        ret = run_cli(['task', 'ta01ab', 'update'], env)
         text = path.read_text(encoding='utf-8')
         replay = replayed([imported, *Journal(source).events])
 
@@ -199,17 +205,23 @@ def writes(
     named = [f'--{option}', text]
     added = [text] if option == 'title' else ['A new task', *named]
     return {
-        'add': (a_source_of_an_open_task, ['add', 'a-list', *added]),
-        'add --parent': (
+        'add': (a_source_of_an_open_task, ['list', 'a-list', 'add', *added]),
+        'add below a task': (
             a_source_of_an_open_task,
-            ['add', 'a-list', *added, '--parent', 'ta01ab'],
+            ['task', 'ta01ab', 'add', *added],
         ),
-        'update': (a_source_of_an_open_task, ['update', 'ta01ab', *named]),
+        'update': (
+            a_source_of_an_open_task,
+            ['task', 'ta01ab', 'update', *named],
+        ),
         'move': (
             a_source_of_two_lists,
-            ['update', 'ta01ab', *named, '--list', 'b-list'],
+            ['task', 'ta01ab', 'update', *named, '--list', 'b-list'],
         ),
-        'reopen': (a_source_of_a_closed_task, ['update', 'ta01ab', *named]),
+        'reopen': (
+            a_source_of_a_closed_task,
+            ['task', 'ta01ab', 'update', *named],
+        ),
     }
 
 

@@ -46,9 +46,9 @@ class ShowCommandTests(TestCase):
         t.datetime.now.return_value = FROZEN
         t.env = {SOURCE_VAR: str(TODO_DIR)}
 
-    def render(t, *args: str) -> str:
+    def render(t, selector: str, *args: str) -> str:
         """Run `show` with `args` and return what it wrote to stdout."""
-        out, err, code = run_cli(['show', *args], t.env)
+        out, err, code = run_cli(['task', selector, 'show', *args], t.env)
         # A failed run reports on stderr and exits non-zero. Check that
         # before diffing stdout.
         t.assertEqual(err, '')
@@ -71,7 +71,7 @@ class ShowCommandTests(TestCase):
 
     def test_show_unknown_item(t) -> None:
         """An unmatched selector is an error a consumer can branch on."""
-        out, err, code = run_cli(['show', 'no such task'], t.env)
+        out, err, code = run_cli(['task', 'no such task', 'show'], t.env)
 
         with t.subTest('the message goes to stderr'):
             t.assertIn('no open task matches', err)

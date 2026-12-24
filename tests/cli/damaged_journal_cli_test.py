@@ -94,7 +94,7 @@ class DamagedJournalTests(TestCase):
     def test_missing_line_end(t) -> None:
         t.log.write_text(RECORD)
 
-        out, err, code = run_cli(['add', 'chores', 'Sweep'], t.env)
+        out, err, code = run_cli(['list', 'chores', 'add', 'Sweep'], t.env)
 
         t.assertEqual(out, f'{ADDED_LINE}\n{t.list}\n')
         t.assertEqual(err, '')
@@ -105,7 +105,7 @@ class DamagedJournalTests(TestCase):
     def test_cut_last_line(t) -> None:
         t.log.write_text(f'{RECORD}\n{CUT_LINE}')
 
-        out, err, code = run_cli(['add', 'chores', 'Sweep'], t.env)
+        out, err, code = run_cli(['list', 'chores', 'add', 'Sweep'], t.env)
 
         t.assertEqual(err, WARNING.format(t.log))
         t.assertEqual(out, f'{ADDED_LINE}\n{t.list}\n')
@@ -118,11 +118,12 @@ class DamagedJournalTests(TestCase):
     def test_cut_middle_line(t) -> None:
         journal = f'{RECORD}\n{CUT_LINE}\n{CLOSE}\n'
         writes = (
-            ['add', 'chores', 'Sweep'],
-            ['update', 'aa11aa', '-p', '4'],
-            ['done', 'aa11aa'],
-            ['done', 'aa11aa', '--scratch'],
-            ['note', 'aa11aa', 'Wet'],
+            ['list', 'chores', 'add', 'Sweep'],
+            ['task', 'aa11aa', 'update', '-p', '4'],
+            ['task', 'aa11aa', 'done'],
+            ['task', 'aa11aa', 'done', '--scratch'],
+            ['task', 'aa11aa', 'note', 'Wet'],
+            ['task', 'aa11aa', 'add', 'Rinse'],
             ['backfill'],
         )
         for args in writes:
@@ -147,9 +148,9 @@ class DamagedJournalTests(TestCase):
             'the reopen of the parent is cut': (
                 '- [ ] Clean [ID:aa11aa]\n  - [ ] Dust [ID:bb22bb]\n',
                 [
-                    ['done', 'aa11aa'],
-                    ['update', 'aa11aa', '--with-subtasks'],
-                    ['done', 'bb22bb', '--scratch'],
+                    ['task', 'aa11aa', 'done'],
+                    ['task', 'aa11aa', 'update', '--with-subtasks'],
+                    ['task', 'bb22bb', 'done', '--scratch'],
                 ],
                 cut,
                 'bb22bb',
@@ -157,22 +158,25 @@ class DamagedJournalTests(TestCase):
             'a reopen is joined with the next close': (
                 '- [ ] An old title [ID:aa11aa]\n',
                 [
-                    ['done', 'aa11aa'],
-                    ['update', 'aa11aa', '--title', 'A new title'],
-                    ['done', 'aa11aa'],
+                    ['task', 'aa11aa', 'done'],
+                    ['task', 'aa11aa', 'update', '--title', 'A new title'],
+                    ['task', 'aa11aa', 'done'],
                 ],
                 join,
                 'aa11aa',
             ),
             'the close of a task with the same title is cut': (
                 '- [ ] Mow [ID:aa11aa]\n- [ ] Mow [ID:bb22bb]\n',
-                [['done', 'aa11aa'], ['done', 'bb22bb']],
+                [['task', 'aa11aa', 'done'], ['task', 'bb22bb', 'done']],
                 cut,
                 'Mow',
             ),
             'the record of another task is cut': (
                 '- [ ] Mow [ID:aa11aa]\n- [ ] Sweep [ID:bb22bb]\n',
-                [['done', 'aa11aa'], ['note', 'bb22bb', 'Dusty']],
+                [
+                    ['task', 'aa11aa', 'done'],
+                    ['task', 'bb22bb', 'note', 'Dusty'],
+                ],
                 cut,
                 'aa11aa',
             ),
@@ -186,7 +190,7 @@ class DamagedJournalTests(TestCase):
                 t.log.write_text(damage(*t.log.read_text().splitlines()))
                 before = files(t.source)
 
-                out, err, code = run_cli(['update', selector], t.env)
+                out, err, code = run_cli(['task', selector, 'update'], t.env)
 
                 t.assertEqual(
                     err,
@@ -202,7 +206,7 @@ class DamagedJournalTests(TestCase):
         warning = f'warning: {t.log}: skipped each unreadable line: 2, 4\n'
 
         with t.subTest('text: each whole record, and the warning'):
-            out, err, code = run_cli(['history', 'cc33cc'], t.env)
+            out, err, code = run_cli(['task', 'cc33cc', 'history'], t.env)
 
             t.assertEqual(err, warning)
             t.assertEqual(
@@ -211,7 +215,7 @@ class DamagedJournalTests(TestCase):
             t.assertEqual(code, 0)
 
         with t.subTest('JSON: the document alone on stdout'):
-            args = ['history', 'cc33cc', '--format', 'json']
+            args = ['task', 'cc33cc', 'history', '--format', 'json']
 
             out, err, code = run_cli(args, t.env)
 
@@ -233,7 +237,7 @@ class DamagedJournalTests(TestCase):
             t.assertEqual(code, 0)
 
         with t.subTest('a refusal follows the warning'):
-            out, err, code = run_cli(['history', 'Sweep'], t.env)
+            out, err, code = run_cli(['task', 'Sweep', 'history'], t.env)
 
             t.assertEqual(
                 err, f"{warning}no task in the journal matches 'Sweep'\n"
@@ -255,7 +259,7 @@ class DamagedJournalTests(TestCase):
             with t.subTest(f'{name}: the line is skipped'):
                 t.log.write_bytes(line + b'\n' + CLOSE.encode() + b'\n')
 
-                out, err, code = run_cli(['history', 'cc33cc'], t.env)
+                out, err, code = run_cli(['task', 'cc33cc', 'history'], t.env)
 
                 t.assertEqual(
                     err,
@@ -269,8 +273,8 @@ class DamagedJournalTests(TestCase):
     def test_other_command(t) -> None:
         t.log.write_text(f'{RECORD}\n{CUT_LINE}')
         (t.source / 'completed.md').write_text('')
-        for args in (['view'], ['show', 'aa11aa'], ['completed']):
-            with t.subTest(f'{args[0]} reads no journal, so it is silent'):
+        for args in (['view'], ['task', 'aa11aa', 'show'], ['completed']):
+            with t.subTest(f'{args[-1]} reads no journal, so it is silent'):
                 _, err, code = run_cli(args, t.env)
                 t.assertEqual((err, code), ('', 0))
 

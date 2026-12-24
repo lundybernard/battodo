@@ -48,7 +48,7 @@ class SubtaskCommandTests(TestCase):
         return out
 
     def show(t, selector: str) -> dict[str, Any]:
-        return loads(t.run_ok('show', selector, '--format', 'json'))
+        return loads(t.run_ok('task', selector, 'show', '--format', 'json'))
 
     def test_add_subtask(t) -> None:
         before = t.show(PARENT)
@@ -57,11 +57,10 @@ class SubtaskCommandTests(TestCase):
             t.assertIsNone(before['id'])
 
         echoed = t.run_ok(
-            'add',
-            'work',
-            'Sand the rails',
-            '--parent',
+            'task',
             PARENT,
+            'add',
+            'Sand the rails',
             '--loe',
             '2',
         )
@@ -94,7 +93,7 @@ class SubtaskCommandTests(TestCase):
         """A parent with no field takes an id, as any other parent."""
         title = 'Open fieldless subtask'
 
-        t.run_ok('add', 'work', 'Sand the rails', '--parent', title)
+        t.run_ok('task', title, 'add', 'Sand the rails')
 
         parent = t.show(title)
         (child,) = parent['subtasks']
@@ -119,7 +118,7 @@ class SubtaskCommandTests(TestCase):
         for name, (parent, title) in cases.items():
             with t.subTest(name):
                 out, err, code = run_cli(
-                    ['add', 'work', title, '--parent', parent],
+                    ['task', parent, 'add', title],
                     t.env,
                 )
 
@@ -134,11 +133,10 @@ class SubtaskCommandTests(TestCase):
     def add_subtask(t) -> str:
         """Add one subtask under PARENT and return its id."""
         t.run_ok(
-            'add',
-            'work',
-            'Sand the rails',
-            '--parent',
+            'task',
             PARENT,
+            'add',
+            'Sand the rails',
             '--loe',
             '2',
         )
@@ -163,8 +161,9 @@ class SubtaskCommandTests(TestCase):
         child = t.add_subtask()
 
         echoed = t.run_ok(
-            'update',
+            'task',
             child,
+            'update',
             '--due',
             '2026-09-01',
             '--title',
@@ -183,7 +182,7 @@ class SubtaskCommandTests(TestCase):
         with t.subTest('what the update did not name is left alone'):
             t.assertEqual(after['loe'], 2)
 
-        logged = t.run_ok('done', child)
+        logged = t.run_ok('task', child, 'done')
 
         with t.subTest('done logs the child under its ancestry'):
             t.assertIn('Legacy priority task > Sand and seal', logged)
@@ -191,7 +190,7 @@ class SubtaskCommandTests(TestCase):
     def test_scratch_reaches_a_subtask(t) -> None:
         child = t.add_subtask()
 
-        logged = t.run_ok('done', child, '--scratch')
+        logged = t.run_ok('task', child, 'done', '--scratch')
 
         with t.subTest('the log entry names the child under its parent'):
             t.assertIn('Legacy priority task > Sand the rails', logged)

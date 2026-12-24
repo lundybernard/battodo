@@ -20,12 +20,6 @@ ENV = {'COLUMNS': '400', 'PYTHON_COLORS': '0'}
 
 COMMANDS = (
     'view',
-    'add',
-    'show',
-    'history',
-    'update',
-    'done',
-    'note',
     'backfill',
     'completed',
     'init',
@@ -83,14 +77,6 @@ class HelpTests(TestCase):
 def golden(name: str) -> str:
     """Return the golden `name` as the running interpreter prints it."""
     text = (GOLDEN_DIR / name).read_text(encoding='utf-8')
-    # Through Python 3.13, which ends in October 2029, the usage of a
-    # command starts with the whole usage of the program.
-    if version_info < (3, 14):
-        text = sub(
-            r'^usage: btodo (?=[a-z])',
-            'usage: btodo [<args>] <command> ',
-            text,
-        )
     # Through Python 3.12, which ends in October 2028, each spelling of an
     # option shows the metavar.
     if version_info < (3, 13):

@@ -30,20 +30,20 @@ class ChangedListTests(TestCase):
 
     def test_changed(t) -> None:
         """The command names the list, and writes no file."""
-        move = ['update', 'tm01ab', '--list', 'b-list']
+        move = ['task', 'tm01ab', 'update', '--list', 'b-list']
         # Each case: the command, and the list that the other writer changes.
         cases = {
-            'add': (['add', 'a-list', 'A new task'], 'a-list'),
-            'add --parent': (
-                ['add', 'a-list', 'A subtask', '--parent', 'ts01ab'],
+            'add': (['list', 'a-list', 'add', 'A new task'], 'a-list'),
+            'add below a task': (
+                ['task', 'ts01ab', 'add', 'A subtask'],
                 'a-list',
             ),
-            'update': (['update', 'ts01ab', '-p', '2'], 'a-list'),
+            'update': (['task', 'ts01ab', 'update', '-p', '2'], 'a-list'),
             'a move: the list the task leaves': (move, 'a-list'),
             'a move: the list the task joins': (move, 'b-list'),
-            'a reopen': (['update', 'cl01ab'], 'a-list'),
-            'done': (['done', 'ts01ab'], 'a-list'),
-            'note': (['note', 'ts01ab', 'A note'], 'a-list'),
+            'a reopen': (['task', 'cl01ab', 'update'], 'a-list'),
+            'done': (['task', 'ts01ab', 'done'], 'a-list'),
+            'note': (['task', 'ts01ab', 'note', 'A note'], 'a-list'),
             'backfill: the first list': (['backfill'], 'a-list'),
             'backfill: the last list': (['backfill'], 'b-list'),
         }
@@ -102,7 +102,7 @@ class ChangedListTests(TestCase):
                 changed = source / 'a-list.md'
 
                 with another_writer(change, changed):
-                    ret = run_on(source, 'done', 'ts01ab')
+                    ret = run_on(source, 'task', 'ts01ab', 'done')
 
                 t.assertEqual(ret, ('', refusal(changed), 1))
                 t.assertEqual(
@@ -116,7 +116,9 @@ class ChangedListTests(TestCase):
         before = files(source)
 
         with another_writer(add_line, other):
-            _, err, code = run_on(source, 'update', 'ts01ab', '-p', '2')
+            _, err, code = run_on(
+                source, 'task', 'ts01ab', 'update', '-p', '2'
+            )
 
         after = files(source)
         t.assertEqual((err, code), ('', 0))

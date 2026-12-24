@@ -122,7 +122,7 @@ class CompletionTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 "'A task' has a repeating subtask, a name: remove its repeat "
-                'first with update a-selector --repeat None',
+                'first with task a-selector update --repeat None',
             )
 
         with t.subTest('a scratch, which completes nothing'):

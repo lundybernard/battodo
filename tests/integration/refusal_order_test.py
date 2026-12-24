@@ -524,16 +524,16 @@ class RefusalOrderTests(TestCase):
                 'repeating subtask',
                 {'selector': 'we01aa'},
                 "'A weekly parent' has a repeating subtask, 'A weekly "
-                "subtask' [ID:we02aa]: remove its repeat first with update "
-                'we02aa --repeat None',
+                "subtask' [ID:we02aa]: remove its repeat first with task "
+                'we02aa update --repeat None',
             )
             odd = Refusal('repeat', {'selector': 'od01aa'}, REPEAT.text)
             weekly_and_odd = Refusal(
                 'repeating subtask, then repeat',
                 {'selector': 'od02aa'},
                 "'An odd parent' has a repeating subtask, 'An odd subtask' "
-                '[ID:od03aa]: remove its repeat first with update od03aa '
-                '--repeat None',
+                '[ID:od03aa]: remove its repeat first with task od03aa '
+                'update --repeat None',
             )
 
             for last in (weekly, odd, weekly_and_odd):

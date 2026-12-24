@@ -43,13 +43,15 @@ class LevelOfEffortCommandTests(TestCase):
         """A whole number above 8 is written, and reads back as given."""
         # Two cycles: `add` writes the value, and `show` reads it back.
         echoed, err, code = run_cli(
-            ['add', 'work', TITLE, '--loe', '13'], t.env
+            ['list', 'work', 'add', TITLE, '--loe', '13'], t.env
         )
 
         t.assertEqual((err, code), ('', 0))
         t.assertIn(f'- [ ] {TITLE} [LOE:13] [ADDED:2026-08-05] [ID:', echoed)
 
-        shown, err, code = run_cli(['show', TITLE, '--format', 'json'], t.env)
+        shown, err, code = run_cli(
+            ['task', TITLE, 'show', '--format', 'json'], t.env
+        )
 
         t.assertEqual((err, code), ('', 0))
         t.assertEqual(loads(shown)['loe'], 13)
@@ -70,7 +72,9 @@ class LevelOfEffortCommandTests(TestCase):
 
         for name, (loe, message) in cases.items():
             with t.subTest(name):
-                ret = run_cli(['add', 'work', TITLE, '--loe', loe], t.env)
+                ret = run_cli(
+                    ['list', 'work', 'add', TITLE, '--loe', loe], t.env
+                )
 
                 t.assertEqual(ret, ('', message, 1))
                 t.assertEqual(

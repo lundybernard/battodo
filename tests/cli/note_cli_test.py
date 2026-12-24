@@ -49,14 +49,15 @@ class NoteCommandTests(TestCase):
         return out
 
     def show(t, selector: str) -> dict[str, Any]:
-        return loads(t.run_ok('show', selector, '--format', 'json'))
+        return loads(t.run_ok('task', selector, 'show', '--format', 'json'))
 
     def test_note(t) -> None:
         before = t.show(SELECTOR)
 
         echoed = t.run_ok(
-            'note',
+            'task',
             SELECTOR,
+            'note',
             'Waiting on the vendor',
             '--attrs',
             'contact=a value, with a comma',
@@ -90,7 +91,7 @@ class NoteCommandTests(TestCase):
             t.assertEqual({**after, 'id': None}, before)
 
         with t.subTest('a second note by id stamps nothing'):
-            t.run_ok('note', task_id, 'Vendor replied')
+            t.run_ok('task', task_id, 'note', 'Vendor replied')
 
             events = Journal(t.source).events
             t.assertEqual(len(events), 3)
@@ -98,7 +99,7 @@ class NoteCommandTests(TestCase):
 
     def test_note_fieldless_subtask(t) -> None:
         """A subtask with no field is stamped, then noted."""
-        t.run_ok('note', 'Open fieldless subtask', 'Started')
+        t.run_ok('task', 'Open fieldless subtask', 'note', 'Started')
 
         stamp, annotated = Journal(t.source).events
         ((_, task_id),) = stamp['payload']['delta'].values()
@@ -108,15 +109,21 @@ class NoteCommandTests(TestCase):
     def test_note_rejected(t) -> None:
         """A rejected note reports on stderr and writes nothing."""
         cases = {
-            'a note with no text and no attributes': ('note', SELECTOR),
-            'a done task is out of reach': (
+            'a note with no text and no attributes': (
+                'task',
+                SELECTOR,
                 'note',
+            ),
+            'a done task is out of reach': (
+                'task',
                 'Completed task',
+                'note',
                 'Started',
             ),
             'a note given twice never reaches the file': (
-                'note',
+                'task',
                 SELECTOR,
+                'note',
                 'Waiting',
                 '--attrs',
                 'note=Waiting',

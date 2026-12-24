@@ -194,7 +194,7 @@ class ShowJsonTests(TestCase):
             '  - [x] A closed step [DUE:2026-08-01]',
         )
 
-        ret = output(t, t.source, 'show', 'pt01ab', '--format', 'json')
+        ret = output(t, t.source, 'task', 'pt01ab', 'show', '--format', 'json')
 
         # A subtask that is a parent takes the earliest date of its block.
         t.assertEqual(
@@ -233,7 +233,7 @@ class ShowTextTests(TestCase):
             '  - [ ] A dated step [DUE:2026-08-04] [ID:ds01ab]',
         )
 
-        ret = output(t, t.source, 'show', 'pt01ab')
+        ret = output(t, t.source, 'task', 'pt01ab', 'show')
 
         # The rank is that of the view, and each DUE is the stored one.
         t.assertEqual(

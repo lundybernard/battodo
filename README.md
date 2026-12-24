@@ -31,25 +31,34 @@ btodo view              # open items for the currently active categories
 btodo view --top 10     # ten items a category, rather than the default five
 btodo view --all        # every open item, and every category, active or not
 btodo view --format json  # the same view as JSON, for agents
-btodo show permit       # one task: its fields, description and subtasks
-btodo add chores 'Renew the parking permit' --due 2026-10-01
-btodo add chores 'Find the old sticker' --parent permit  # a subtask
-btodo add chores 'Check the mail' --parent permit --repeat 7d  # it repeats
-btodo update permit -p 2 --due 2026-10-15  # new field values
-btodo update permit --description 'Bring the old permit.'
-btodo update permit --list errands  # move it, its subtasks with it
-btodo update permit --repeat 90d  # set or change its repeat
-btodo update permit --repeat None  # and clear it again
-btodo note permit 'Called the office'  # a note; the task does not change
-btodo done permit       # complete the task and log it to completed.md
-btodo done permit --date 2026-10-01  # log it under the day it finished
-btodo done permit --scratch --note 'Moved'  # log it as SCRATCHED
-btodo update 3usdig --due 2026-11-01  # reopen a closed task by its id
-btodo history permit    # closes, reopens and attributes, newest first
+btodo list chores add 'Renew the parking permit' --due 2026-10-01
+btodo task permit show  # one task: its fields, description and subtasks
+btodo task permit add 'Find the old sticker'  # a subtask
+btodo task permit add 'Check the mail' --repeat 7d  # it repeats
+btodo task permit update -p 2 --due 2026-10-15  # new field values
+btodo task permit update --description 'Bring the old permit.'
+btodo task permit update --list errands  # move it, its subtasks with it
+btodo task permit update --repeat 90d  # set or change its repeat
+btodo task permit update --repeat None  # and clear it again
+btodo task permit note 'Called the office'  # a note; the task does not change
+btodo task permit done  # complete the task and log it to completed.md
+btodo task permit done --date 2026-10-01  # log it under the day it finished
+btodo task permit done --scratch --note 'Moved'  # log it as SCRATCHED
+btodo task 3usdig update --due 2026-11-01  # reopen a closed task by its id
+btodo task permit history  # closes, reopens and attributes, newest first
 btodo completed month   # the DONE records since the first of the month
 btodo backfill          # one-time migration: stamp [ADDED:today] where missing
 btodo skill             # the agent manual, as this install holds it
 ```
+
+A command on one task or one list names it first: `btodo task <selector>
+<command>`, `btodo list <list> add`
+([ADR 0032](docs/decisions/0032-commands-by-task-and-list.md)). The order
+of the words matters: `btodo task update done` closes the task that
+matches `update`. The flat commands, such as `btodo show permit`, exit 2
+and write nothing.
+[SKILL.md](battodo/SKILL.md#old-command-lines) lists each one beside its
+new form.
 
 `None` is the clear token of `update`: `--due None`, `--repeat None` and
 `--tags None` remove that field, and `--description None` the
@@ -65,7 +74,8 @@ leaves it open, so its parent stays open too. `done` on the parent
 exits 1 and names the repeating subtask until its repeat is cleared
 ([ADR 0029](docs/decisions/0029-subtask-repeat.md)).
 
-`btodo <command> --help` lists the options of each command.
+`--help` after a command lists its options: `btodo view --help`,
+`btodo task permit update --help`.
 [SKILL.md](battodo/SKILL.md) states the rules and the refusals of each command
 for an agent.
 
@@ -106,8 +116,8 @@ journal event of the task the command names records them in
 ([ADR 0020](docs/decisions/0019-event-attributes/0020-event-attribute-map.md)).
 
 ```bash
-btodo done permit --attrs 'confirmation=A1B2C3, place=Main St, Suite 4'
-btodo done permit --note 'Renewed online'
+btodo task permit done --attrs 'confirmation=A1B2C3, place=Main St, Suite 4'
+btodo task permit done --note 'Renewed online'
 ```
 
 `--attrs` takes `key=value` segments, and a value may hold commas and
@@ -133,9 +143,9 @@ record carries none.
 ([ADR 0023](docs/decisions/0019-event-attributes/0023-note-event.md)).
 
 ```bash
-btodo note permit 'Waiting on the office'
-btodo note permit 'Called the office' --attrs 'contact=Sam, ext. 4'
-btodo note permit --attrs 'quote=45.00'
+btodo task permit note 'Waiting on the office'
+btodo task permit note 'Called the office' --attrs 'contact=Sam, ext. 4'
+btodo task permit note --attrs 'quote=45.00'
 ```
 
 `TEXT` enters as the key `note`, beside the `--attrs` grammar above,
@@ -152,10 +162,10 @@ refuses.
 its id, so `history` reads its whole life as one task.
 
 ```bash
-btodo done permit --date 2026-10-01
-btodo update 3usdig --due 2026-11-01  # back in its list, open
-btodo update 3usdig --list errands    # or back in another list
-btodo update 3usdig --with-subtasks   # and its subtasks open too
+btodo task permit done --date 2026-10-01
+btodo task 3usdig update --due 2026-11-01  # back in its list, open
+btodo task 3usdig update --list errands    # or back in another list
+btodo task 3usdig update --with-subtasks   # and its subtasks open too
 ```
 
 `update` reaches an open task first. When none answers the selector, it
@@ -180,11 +190,11 @@ and every other event that carries attributes, from the journal
 ([ADR 0022](docs/decisions/0019-event-attributes/0022-history-command.md)).
 
 ```bash
-btodo done permit --date 2026-09-01
-btodo note permit 'Waiting on the office'
-btodo done permit --date 2026-10-01 \
+btodo task permit done --date 2026-09-01
+btodo task permit note 'Waiting on the office'
+btodo task permit done --date 2026-10-01 \
   --attrs 'confirmation=A1B2C3, place=Main St, Suite 4'
-btodo history permit
+btodo task permit history
 ```
 
 ```text

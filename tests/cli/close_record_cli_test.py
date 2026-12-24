@@ -218,7 +218,7 @@ class CloseRecordTests(TestCase):
 
         refusal = (
             "'A chore' has a repeating subtask, 'A first step' [ID:fs01ab]: "
-            'remove its repeat first with update fs01ab --repeat None\n'
+            'remove its repeat first with task fs01ab update --repeat None\n'
         )
         t.assertEqual(ret, ('', refusal, 1))
         t.assertEqual(held(source), before)

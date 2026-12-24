@@ -178,7 +178,7 @@ def refuse_repeating_subtask(task: TaskNode) -> None:
         named = selector = repr(first.title)
     raise ValueError(
         f'{task.title!r} has a repeating subtask, {named}: remove its '
-        f'repeat first with update {selector} --repeat None'
+        f'repeat first with task {selector} update --repeat None'
     )
 
 

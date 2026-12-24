@@ -103,8 +103,8 @@ class Completion:
             return
         raise ValueError(
             f'{self._task.node.title!r} has a repeating subtask, '
-            f'{self._subtask_name}: remove its repeat first with update '
-            f'{self._subtask_selector} --repeat None'
+            f'{self._subtask_name}: remove its repeat first with task '
+            f'{self._subtask_selector} update --repeat None'
         )
 
     @property

@@ -50,7 +50,9 @@ class NewIdTests(TestCase):
                 t.id_choice.reset_mock()
                 t.id_choice.side_effect = TAKEN + FREE
 
-                ret, streams = run_on(source, 'add', 'a-list', 'A new task')
+                ret, streams = run_on(
+                    source, 'list', 'a-list', 'add', 'A new task'
+                )
 
                 line = f'- [ ] A new task [ADDED:2026-08-05] [ID:{FREE}]'
                 t.assertEqual(ret, (f'{line}\n{source}/a-list.md\n', '', 0))
@@ -59,9 +61,7 @@ class NewIdTests(TestCase):
     def test_add_parent(t) -> None:
         source = a_chore_source(t, HOLDER)
 
-        ret, streams = run_on(
-            source, 'add', 'a-list', 'A new step', '--parent', 'ch01ab'
-        )
+        ret, streams = run_on(source, 'task', 'ch01ab', 'add', 'A new step')
 
         line = f'  - [ ] A new step [ID:{FREE}]'
         t.assertEqual(ret, (f'{line}\n{source}/a-list.md\n', '', 0))
@@ -70,7 +70,7 @@ class NewIdTests(TestCase):
     def test_note(t) -> None:
         source = a_chore_source(t, HOLDER)
 
-        ret, streams = run_on(source, 'note', 'no id', 'a note')
+        ret, streams = run_on(source, 'task', 'no id', 'note', 'a note')
 
         line = f'{NO_ID_TASK} [ID:{FREE}]'
         t.assertEqual(ret, (f'{line}\n{source}/a-list.md\n', '', 0))
@@ -80,7 +80,7 @@ class NewIdTests(TestCase):
     def test_update(t) -> None:
         source = a_chore_source(t, HOLDER)
 
-        ret, streams = run_on(source, 'update', 'no id', '-p', '2')
+        ret, streams = run_on(source, 'task', 'no id', 'update', '-p', '2')
 
         line = f'{NO_ID_TASK} [P:2] [ID:{FREE}]'
         t.assertEqual(ret, (f'{line}\n{source}/a-list.md\n', '', 0))
@@ -92,7 +92,9 @@ class NewIdTests(TestCase):
         step = {'title': 'A closed step', 'done': True, 'fields': {}}
         journal_events(source, a_parent_close('cl01ab', 'A closed task', step))
 
-        ret, streams = run_on(source, 'update', 'cl01ab', '--with-subtasks')
+        ret, streams = run_on(
+            source, 'task', 'cl01ab', 'update', '--with-subtasks'
+        )
 
         line = '- [ ] A closed task [P:1] [ID:cl01ab]'
         t.assertEqual(ret, (f'{line}\n{source}/a-list.md\n', '', 0))
@@ -101,7 +103,7 @@ class NewIdTests(TestCase):
     def test_done(t) -> None:
         source = a_chore_source(t, HOLDER)
 
-        ret, streams = run_on(source, 'done', 'no id')
+        ret, streams = run_on(source, 'task', 'no id', 'done')
 
         entry = '2026-08-05 | a-list | DONE | A task with no id\n'
         t.assertEqual(ret, (entry, '', 0))
@@ -127,13 +129,16 @@ class NewIdTests(TestCase):
         cases = {
             # The subtask draws before its parent, whose stamp leads.
             'a subtask and its parent': (
-                ['add', 'a-list', 'A new step', '--parent', 'no id'],
+                ['task', 'no id', 'add', 'A new step'],
                 [LAST, FREE],
             ),
-            'a cascade, deepest first': (['done', 'bare step'], [FREE, LAST]),
+            'a cascade, deepest first': (
+                ['task', 'bare step', 'done'],
+                [FREE, LAST],
+            ),
             'the tasks of two lists': (['backfill'], [FREE, LAST]),
             'the subtasks of a reopen': (
-                ['update', 'cl01ab', '--with-subtasks'],
+                ['task', 'cl01ab', 'update', '--with-subtasks'],
                 ['cl01ab', FREE, LAST],
             ),
         }
@@ -158,7 +163,7 @@ class NewIdTests(TestCase):
         log.write_text('{"seq": 1\n', encoding='utf-8')
 
         ret = run_cli(
-            ['add', 'a-list', 'A new task'],
+            ['list', 'a-list', 'add', 'A new task'],
             {SOURCE_VAR: str(source)},
         )
 

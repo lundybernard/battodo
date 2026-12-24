@@ -263,18 +263,19 @@ class ReopenRecordTests(TestCase):
         )
 
 
-def cli_done(source: Path, *args: str) -> tuple[str, str, Any]:
-    """The stdout, the stderr and the exit code of `btodo done`."""
-    return run_cli(['done', *args], {SOURCE_VAR: str(source)})
+def cli_done(source: Path, selector: str, *args: str) -> tuple[str, str, Any]:
+    """The stdout, the stderr and the exit code of the close of one task."""
+    line = ['task', selector, 'done', *args]
+    return run_cli(line, {SOURCE_VAR: str(source)})
 
 
 def cli_history(source: Path, selector: str) -> tuple[str, list[str]]:
-    """The id that `btodo history` prints, and the kind of each entry.
+    """The id that the history prints, and the kind of each entry.
 
     A refusal stands in for the id, with no entry.
     """
     out, err, code = run_cli(
-        ['history', selector, '--format', 'json'],
+        ['task', selector, 'history', '--format', 'json'],
         {SOURCE_VAR: str(source)},
     )
     if code:

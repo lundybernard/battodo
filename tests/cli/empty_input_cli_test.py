@@ -63,7 +63,7 @@ def a_source_of_an_open_task(t: TestCase) -> Path:
     """A source whose lists and journal hold one task, an open one."""
     source = source_dir(t)
     write(source, 'a-list', '- [ ] A task [P:1] [ID:ta01ab]')
-    run_cli(['note', 'ta01ab', 'a note'], {SOURCE_VAR: str(source)})
+    run_cli(['task', 'ta01ab', 'note', 'a note'], {SOURCE_VAR: str(source)})
     return source
 
 
@@ -85,14 +85,14 @@ def a_source_of_no_task(t: TestCase) -> Path:
 def calls(selector: str) -> dict[str, list[str]]:
     """The arguments of a call of each command, by the name of its case."""
     return {
-        'show: refused': ['show', selector],
-        'history: refused': ['history', selector],
-        'add: refused': ['add', 'a-list', 'A step', '--parent', selector],
-        'update: refused': ['update', selector, '-p', '2'],
-        'update with no option: refused': ['update', selector],
-        'done: refused': ['done', selector, '--date', '2026-08-05'],
-        'done --scratch: refused': ['done', selector, '--scratch'],
-        'note: refused': ['note', selector, 'a note'],
+        'show: refused': ['task', selector, 'show'],
+        'history: refused': ['task', selector, 'history'],
+        'add: refused': ['task', selector, 'add', 'A step'],
+        'update: refused': ['task', selector, 'update', '-p', '2'],
+        'update with no option: refused': ['task', selector, 'update'],
+        'done: refused': ['task', selector, 'done', '--date', '2026-08-05'],
+        'done --scratch: refused': ['task', selector, 'done', '--scratch'],
+        'note: refused': ['task', selector, 'note', 'a note'],
     }
 
 
@@ -164,10 +164,16 @@ class EmptyValueTests(TestCase):
     def test_attributes(t) -> None:
         """Empty attributes are refused as a segment that does not read."""
         cases = {
-            'add: refused': ['add', 'a-list', 'A new task'],
-            'update: refused': ['update', 'ta01ab', '-p', '2'],
-            'done: refused': ['done', 'ta01ab', '--date', '2026-08-05'],
-            'note: refused': ['note', 'ta01ab', 'a note'],
+            'add: refused': ['list', 'a-list', 'add', 'A new task'],
+            'update: refused': ['task', 'ta01ab', 'update', '-p', '2'],
+            'done: refused': [
+                'task',
+                'ta01ab',
+                'done',
+                '--date',
+                '2026-08-05',
+            ],
+            'note: refused': ['task', 'ta01ab', 'note', 'a note'],
         }
         for name, args in cases.items():
             with t.subTest(name):
@@ -193,7 +199,7 @@ class EmptyValueTests(TestCase):
         path = write(source, 'a-list', '- [ ] A task [P:1] [ID:ta01ab]')
 
         ret = run_cli(
-            ['add', 'a-list', 'A new task', '--tags', ''],
+            ['list', 'a-list', 'add', 'A new task', '--tags', ''],
             {SOURCE_VAR: str(source)},
         )
 

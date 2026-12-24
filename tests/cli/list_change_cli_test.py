@@ -67,13 +67,15 @@ class ListChangeTests(TestCase):
     def test_list_removed(t) -> None:
         """A refused move leaves every file as it was."""
         # The note adds the first event.
-        t.run_cli('note', 'bb02bb', 'A note')
+        t.run_cli('task', 'bb02bb', 'note', 'A note')
         before = held(t.source)
         target = write(t.source, 'a-list', '- [ ] A task')
         unread = [target]
 
         with patch.object(Path, 'read_text', read_then(Path.unlink, unread)):
-            out, err, code = t.run_cli('update', 'bb02bb', '--list', 'a-list')
+            out, err, code = t.run_cli(
+                'task', 'bb02bb', 'update', '--list', 'a-list'
+            )
 
         t.assertEqual(unread, [])
         t.assertEqual(out, '')
@@ -88,12 +90,12 @@ class ListChangeTests(TestCase):
     def test_heading_removed(t) -> None:
         """A list that takes no task any more keeps its new text."""
         write(t.source, 'c-list', '- [ ] A closed task [ID:cc03cc]')
-        t.run_cli('done', 'cc03cc')
+        t.run_cli('task', 'cc03cc', 'done')
         before = held(t.source)
         cases = {
-            'add': ('add', 'a-list', 'A new task'),
-            'a move': ('update', 'bb02bb', '--list', 'a-list'),
-            'a reopen': ('update', 'cc03cc', '--list', 'a-list'),
+            'add': ('list', 'a-list', 'add', 'A new task'),
+            'a move': ('task', 'bb02bb', 'update', '--list', 'a-list'),
+            'a reopen': ('task', 'cc03cc', 'update', '--list', 'a-list'),
         }
 
         for label, args in cases.items():

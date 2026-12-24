@@ -219,7 +219,7 @@ class TodoList:
 class ListError(Exception):
     """No list in the source directory carries that name.
 
-    Raised rather than creating the file: `btodo add` writes to lists
+    Raised rather than creating the file: an add writes to lists
     the user already keeps, and a typo that silently spawns `wrk.md`
     hides the task instead of filing it.
     """

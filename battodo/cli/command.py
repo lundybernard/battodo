@@ -15,9 +15,17 @@ from ..conf import current_time
 from ..lib import get_journal_warning
 from ..messages import MESSAGES
 
-# The commands that read the journal: `history`, and each write.
+# The commands that read the journal: the history, and each write.
 _JOURNAL_COMMANDS = frozenset(
-    {'add', 'backfill', 'done', 'history', 'note', 'update'}
+    {
+        'backfill',
+        'list.add',
+        'task.add',
+        'task.done',
+        'task.history',
+        'task.note',
+        'task.update',
+    }
 )
 
 

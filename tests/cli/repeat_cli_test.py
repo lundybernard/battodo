@@ -69,7 +69,7 @@ class RepeatCommandTests(TestCase):
         return out
 
     def show(t, selector: str) -> dict[str, Any]:
-        return loads(t.run_ok('show', selector, '--format', 'json'))
+        return loads(t.run_ok('task', selector, 'show', '--format', 'json'))
 
     def files(t) -> dict[Path, bytes]:
         """The bytes of each file below the source, by its path."""
@@ -80,14 +80,14 @@ class RepeatCommandTests(TestCase):
         }  # fmt: skip
 
     def test_update_repeat(t) -> None:
-        t.run_ok('update', 'cy01ab', '--repeat', '7d')
+        t.run_ok('task', 'cy01ab', 'update', '--repeat', '7d')
         set_to = t.show('cy01ab')['repeat']
-        t.run_ok('update', 'cy01ab', '--repeat', '14d')
+        t.run_ok('task', 'cy01ab', 'update', '--repeat', '14d')
         changed_to = t.show('cy01ab')['repeat']
-        t.run_ok('update', 'cy01ab', '--repeat', 'None')
+        t.run_ok('task', 'cy01ab', 'update', '--repeat', 'None')
         cleared = t.show('cy01ab')['repeat']
         _, refusal, code = run_cli(
-            ['update', 'cy01ab', '--repeat', 'None'], t.env
+            ['task', 'cy01ab', 'update', '--repeat', 'None'], t.env
         )
 
         with t.subTest('a repeat is set on a task with none'):
@@ -105,27 +105,26 @@ class RepeatCommandTests(TestCase):
 
     def test_repeating_subtask(t) -> None:
         t.run_ok(
-            'add',
-            'chores',
-            'Mow the lawn',
-            '--parent',
+            'task',
             'cy01ab',
+            'add',
+            'Mow the lawn',
             '--due',
             '2026-08-01',
             '--repeat',
             '7d',
         )
         (step,) = t.show('cy01ab')['subtasks']
-        _, held, held_code = run_cli(['done', 'cy01ab'], t.env)
-        logged = t.run_ok('done', step['id'])
+        _, held, held_code = run_cli(['task', 'cy01ab', 'done'], t.env)
+        logged = t.run_ok('task', step['id'], 'done')
         (rescheduled,) = t.show('cy01ab')['subtasks']
-        t.run_ok('update', step['id'], '--repeat', 'None')
-        closed = t.run_ok('done', 'cy01ab')
+        t.run_ok('task', step['id'], 'update', '--repeat', 'None')
+        closed = t.run_ok('task', 'cy01ab', 'done')
         listed = (t.source / 'chores.md').read_text(encoding='utf-8')
 
         with t.subTest('a repeating step holds its chore open'):
             t.assertEqual(held_code, 1)
-            t.assertIn(f'update {step["id"]} --repeat None', held)
+            t.assertIn(f'task {step["id"]} update --repeat None', held)
 
         with t.subTest('its done logs it, and moves its due date on'):
             t.assertEqual(
@@ -167,7 +166,7 @@ class RepeatCommandTests(TestCase):
                     f'{day}T10:30'
                 ).replace(tzinfo=TZ)
 
-                t.run_ok('done', 'mo01ab')
+                t.run_ok('task', 'mo01ab', 'done')
                 ret = t.show('mo01ab')['due']
 
                 t.assertEqual(ret, expected)
@@ -185,12 +184,12 @@ class RepeatCommandTests(TestCase):
 
         for label, (task_id, day, expected) in cases.items():
             with t.subTest(f'done reschedules {label}'):
-                t.run_ok('done', task_id, '--date', day)
+                t.run_ok('task', task_id, 'done', '--date', day)
                 ret = t.show(task_id)['due']
                 t.assertEqual(ret, expected)
 
         with t.subTest('update sets the longest interval that fits'):
-            t.run_ok('update', 'cy01ab', '--repeat', '2912226d')
+            t.run_ok('task', 'cy01ab', 'update', '--repeat', '2912226d')
             ret = t.show('cy01ab')['repeat']
             t.assertEqual(ret, '2912226d')
 
@@ -203,67 +202,70 @@ class RepeatCommandTests(TestCase):
             'from 2026-08-05\n'
         )
         cases = {
-            'done, one day past': (('done', 'dp01ab'), day_past),
+            'done, one day past': (('task', 'dp01ab', 'done'), day_past),
             'done, one week past': (
-                ('done', 'wp01ab'),
+                ('task', 'wp01ab', 'done'),
                 (
                     "REPEAT must come due by 9999-12-31, not '416033w' "
                     'from 2026-08-05\n'
                 ),
             ),
             'done, more days than a timedelta holds': (
-                ('done', 'lo01ab'),
+                ('task', 'lo01ab', 'done'),
                 (
                     "REPEAT must come due by 9999-12-31, not '1000000000d' "
                     'from 2026-08-05\n'
                 ),
             ),
             'done, more days than a C int holds': (
-                ('done', 'lr01ab'),
+                ('task', 'lr01ab', 'done'),
                 (
                     "REPEAT must come due by 9999-12-31, not '99999999999w' "
                     'from 2026-08-05\n'
                 ),
             ),
             'done, more digits than an int reads': (
-                ('done', 'lt01ab'),
+                ('task', 'lt01ab', 'done'),
                 (
                     f"REPEAT must come due by 9999-12-31, not '{DIGITS}d' "
                     'from 2026-08-05\n'
                 ),
             ),
             'done on the last date, an interval': (
-                ('done', 'da01ab', *last),
+                ('task', 'da01ab', 'done', *last),
                 (
                     "REPEAT must come due by 9999-12-31, not '1d' "
                     'from 9999-12-31\n'
                 ),
             ),
             'done on the last date, a weekday': (
-                ('done', 'we01ab', *last),
+                ('task', 'we01ab', 'done', *last),
                 (
                     "REPEAT must come due by 9999-12-31, not 'weekly:fri' "
                     'from 9999-12-31\n'
                 ),
             ),
             'done on the last date, a day of the month': (
-                ('done', 'mo01ab', *last),
+                ('task', 'mo01ab', 'done', *last),
                 (
                     "REPEAT must come due by 9999-12-31, not 'monthly:31' "
                     'from 9999-12-31\n'
                 ),
             ),
             'done of the last child of a repeating task': (
-                ('done', 'lc01ab'),
+                ('task', 'lc01ab', 'done'),
                 day_past,
             ),
-            'done of a repeating child': (('done', 'rc01ab'), day_past),
-            'add': (('add', 'chores', 'New', *long), day_past),
+            'done of a repeating child': (
+                ('task', 'rc01ab', 'done'),
+                day_past,
+            ),
+            'add': (('list', 'chores', 'add', 'New', *long), day_past),
             'add of a child': (
-                ('add', 'chores', 'New', '--parent', 'cy01ab', *long),
+                ('task', 'cy01ab', 'add', 'New', *long),
                 day_past,
             ),
-            'update': (('update', 'cy01ab', *long), day_past),
+            'update': (('task', 'cy01ab', 'update', *long), day_past),
         }
         before = t.files()
 

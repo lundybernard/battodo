@@ -464,7 +464,7 @@ class ListImport:
     def _check_tail(self) -> None:
         """Refuse a line with text between the last task and the next section.
 
-        `btodo add` puts a new task below such a line, and the journal puts
+        An add puts a new task below such a line, and the journal puts
         it above.
         """
         for number, line in self._lines[self._last : self._document.open_end]:

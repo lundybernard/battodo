@@ -35,7 +35,7 @@ class CommandEchoTests(TestCase):
         before = held(source)
 
         ret = run_cli(
-            ['add', 'a-list', 'A step', '--parent', ''],
+            ['task', '', 'add', 'A step'],
             {SOURCE_VAR: str(source)},
         )
 
@@ -53,7 +53,7 @@ class CommandEchoTests(TestCase):
         path = write(source, 'a-list', '- [ ] A task with no id')
 
         ret = run_cli(
-            ['note', 'no id', 'a note'],
+            ['task', 'no id', 'note', 'a note'],
             {SOURCE_VAR: str(source)},
         )
 

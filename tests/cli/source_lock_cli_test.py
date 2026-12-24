@@ -40,13 +40,13 @@ class SourceLockTests(TestCase):
     def test_held(t) -> None:
         """A write command waits, then refuses and writes no file."""
         cases = {
-            'add': ['add', 'a-list', 'A new task'],
-            'add --parent': ['add', 'a-list', 'A sub', '--parent', 'ts01ab'],
-            'update': ['update', 'ts01ab', '-p', '2'],
-            'a move': ['update', 'tm01ab', '--list', 'b-list'],
-            'a reopen': ['update', 'cl01ab'],
-            'done': ['done', 'ts01ab'],
-            'note': ['note', 'ts01ab', 'A note'],
+            'add': ['list', 'a-list', 'add', 'A new task'],
+            'add below a task': ['task', 'ts01ab', 'add', 'A sub'],
+            'update': ['task', 'ts01ab', 'update', '-p', '2'],
+            'a move': ['task', 'tm01ab', 'update', '--list', 'b-list'],
+            'a reopen': ['task', 'cl01ab', 'update'],
+            'done': ['task', 'ts01ab', 'done'],
+            'note': ['task', 'ts01ab', 'note', 'A note'],
             'backfill': ['backfill'],
         }
         for name, args in cases.items():
@@ -68,11 +68,14 @@ class SourceLockTests(TestCase):
         """A command that waits works on what the other command wrote."""
         # Each case: the command, and the text that it adds to `a-list`.
         cases = {
-            'add': (['add', 'a-list', 'A new task'], '- [ ] A new task ['),
-            'update': (['update', 'ts01ab', '-p', '2'], 'stays [P:2]'),
-            'a reopen': (['update', 'cl01ab'], '- [ ] A closed ['),
+            'add': (
+                ['list', 'a-list', 'add', 'A new task'],
+                '- [ ] A new task [',
+            ),
+            'update': (['task', 'ts01ab', 'update', '-p', '2'], 'stays [P:2]'),
+            'a reopen': (['task', 'cl01ab', 'update'], '- [ ] A closed ['),
             'done': (
-                ['done', 'tm01ab'],
+                ['task', 'tm01ab', 'done'],
                 '[ID:ts01ab]\n- [ ] A task with no id',
             ),
             'backfill': (['backfill'], '[ID:aw01ab] [ADDED:2026-08-05]'),
@@ -93,15 +96,15 @@ class SourceLockTests(TestCase):
     def test_read_commands(t) -> None:
         """A read command answers while another process holds the lock."""
         source = a_closed_source(t)
-        run_on(source, 'done', 'ts01ab')
+        run_on(source, 'task', 'ts01ab', 'done')
         commands = [
             ['view'],
-            ['show', 'tm01ab'],
-            ['history', 'cl01ab'],
+            ['task', 'tm01ab', 'show'],
+            ['task', 'cl01ab', 'history'],
             ['completed'],
         ]
         for args in commands:
-            with t.subTest(args[0]):
+            with t.subTest(args[-1]):
                 free = run_on(source, *args)
 
                 with held(source):

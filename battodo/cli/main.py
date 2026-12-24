@@ -9,8 +9,8 @@ from ..logconf import logging_config
 from ..messages import MESSAGES
 from .command import register
 from .program import backfill, completed, init, skill, view
-from .task import done, history, note, show, update
-from .todo_list import add
+from .task import task
+from .todo_list import todo_list
 
 dictConfig(logging_config)
 log = getLogger('root')
@@ -43,10 +43,7 @@ def BATCLI(ARGS=None):
 
 
 def argparser():
-    p = ArgumentParser(
-        description=MESSAGES['cli.description'],
-        usage=MESSAGES['cli.usage'],
-    )
+    p = ArgumentParser(description=MESSAGES['cli.description'])
     p.set_defaults(command=None)
 
     p.add_argument(
@@ -82,12 +79,8 @@ def argparser():
     # The help lists the commands in this order.
     commands = (
         view(),
-        add(),
-        show(),
-        history(),
-        update(),
-        done(),
-        note(),
+        task(),
+        todo_list(),
         backfill(),
         completed(),
         init(),

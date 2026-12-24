@@ -133,9 +133,9 @@ class CommandTests(TestCase):
                 [],
                 '',
             ),
-            'a whole journal: silent': ('history', None, read, ''),
+            'a whole journal: silent': ('task.history', None, read, ''),
             'a warning goes to stderr': (
-                'history',
+                'task.history',
                 'a warning',
                 read,
                 'a warning\n',

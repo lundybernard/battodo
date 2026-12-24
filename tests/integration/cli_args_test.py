@@ -125,40 +125,44 @@ class CommandLibraryTests(TestCase):
         record = {'attrs': 'k=v', 'note': 'a-note'}
         fields = {
             'title': 'a-title',
-            'priority': '4',
             'due': 'a-day',
             'repeat': '7d',
             'tags': 'a,b',
             'description': 'a-text',
         }
         field_options = (
-            '-p 4 --due a-day --repeat 7d --tags a,b --description a-text'
+            '--due a-day --repeat 7d --tags a,b --description a-text'
         )
         record_options = '--attrs k=v --note a-note'
         cases = {
             'view --all': ('program.get_view', {'show_all': True}),
-            f'add a-list a-title --loe 2 --parent a-parent {field_options} '
+            f'list a-list add a-title -p 4 --loe 2 {field_options} '
             f'{record_options}': (
                 'todo_list.add_item',
-                {'list_name': 'a-list', 'loe': '2', 'parent': 'a-parent'}
+                {'list_name': 'a-list', 'priority': '4', 'loe': '2'}
                 | fields
                 | record,
             ),
-            'show a-selector': ('task.get_item', task),
-            'history a-selector': ('task.get_history', task),
-            f'update a-selector --title a-title --list a-list '
+            f'task a-selector add a-title --loe 2 {field_options} '
+            f'{record_options}': (
+                'task.add_subtask',
+                {'loe': '2'} | task | fields | record,
+            ),
+            'task a-selector show': ('task.get_item', task),
+            'task a-selector history': ('task.get_history', task),
+            f'task a-selector update --title a-title --list a-list -p 4 '
             f'--with-subtasks {field_options} {record_options}': (
                 'task.update_item',
-                {'list_name': 'a-list', 'with_subtasks': True}
+                {'list_name': 'a-list', 'priority': '4', 'with_subtasks': True}
                 | task
                 | fields
                 | record,
             ),
-            f'done a-selector --date a-day --scratch {record_options}': (
+            f'task a-selector done --date a-day --scratch {record_options}': (
                 'task.complete_item',
                 {'date': 'a-day', 'scratch': True} | task | record,
             ),
-            'note a-selector a-note --attrs k=v': (
+            'task a-selector note a-note --attrs k=v': (
                 'task.annotate_item',
                 {'text': 'a-note', 'attrs': 'k=v'} | task,
             ),
@@ -251,10 +255,10 @@ class CommandInputTests(TestCase):
         new_task_id.side_effect = (f'nw{n:02}id' for n in range(1, 6))
         listed = t.source / 'yard.md'
 
-        with t.subTest('BATTODO_PARENT does not reach add'):
+        with t.subTest('BATTODO_PRIORITY does not reach add'):
             ret = t.run_command(
-                ['add', 'yard', 'Water it'],
-                {'BATTODO_PARENT': 'rk01lv'},
+                ['list', 'yard', 'add', 'Water it'],
+                {'BATTODO_PRIORITY': '4'},
             )
 
             t.assertEqual(
@@ -264,7 +268,7 @@ class CommandInputTests(TestCase):
 
         with t.subTest('BATTODO_LOE does not reach add'):
             ret = t.run_command(
-                ['add', 'yard', 'Mow lawn'],
+                ['list', 'yard', 'add', 'Mow lawn'],
                 {'BATTODO_LOE': '8'},
             )
 
@@ -276,11 +280,10 @@ class CommandInputTests(TestCase):
         with t.subTest('--repeat reaches a subtask'):
             ret = t.run_command(
                 [
-                    'add',
-                    'yard',
-                    'Water the beds',
-                    '--parent',
+                    'task',
                     'rk01lv',
+                    'add',
+                    'Water the beds',
                     '--repeat',
                     '7d',
                 ],
@@ -294,7 +297,7 @@ class CommandInputTests(TestCase):
 
         with t.subTest('--attrs and --note reach the event'):
             t.run_command(
-                ['add', 'yard', 'Trim hedge', '--attrs', 'cost=12.50'],
+                ['list', 'yard', 'add', 'Trim hedge', '--attrs', 'cost=12.50'],
                 {},
             )
 
@@ -304,11 +307,10 @@ class CommandInputTests(TestCase):
         with t.subTest('and the event of a subtask'):
             t.run_command(
                 [
-                    'add',
-                    'yard',
-                    'Bag them',
-                    '--parent',
+                    'task',
                     'rk01lv',
+                    'add',
+                    'Bag them',
                     '--note',
                     'Wet',
                 ],
@@ -335,7 +337,7 @@ class CommandInputTests(TestCase):
             listed.write_text(YARD, encoding='utf-8')
 
             ret = t.run_command(
-                ['done', 'rk01lv'],
+                ['task', 'rk01lv', 'done'],
                 {'BATTODO_DATE': STRAY_DATE},
             )
 
@@ -352,7 +354,7 @@ class CommandInputTests(TestCase):
             )
 
             ret = t.run_command(
-                ['done', 'Sweep deck'],
+                ['task', 'Sweep deck', 'done'],
                 {},
                 TomlSource(str(config_file), config_env='test'),
             )
@@ -362,7 +364,9 @@ class CommandInputTests(TestCase):
         with t.subTest('--date reschedules a repeating subtask from that day'):
             listed.write_text(STEPPED_YARD, encoding='utf-8')
 
-            ret = t.run_command(['done', 'ml01ab', '--date', '2026-08-03'], {})
+            ret = t.run_command(
+                ['task', 'ml01ab', 'done', '--date', '2026-08-03'], {}
+            )
 
             t.assertEqual(
                 ret,
@@ -378,13 +382,13 @@ class CommandInputTests(TestCase):
             listed.write_text(STEPPED_YARD, encoding='utf-8')
 
             with t.assertRaises(ValueError) as caught:
-                t.run_command(['done', 'cy01ab'], {})
+                t.run_command(['task', 'cy01ab', 'done'], {})
 
             t.assertEqual(
                 str(caught.exception),
                 "'Clear the yard' has a repeating subtask, 'Mow the lawn' "
-                '[ID:ml01ab]: remove its repeat first with update ml01ab '
-                '--repeat None',
+                '[ID:ml01ab]: remove its repeat first with task ml01ab '
+                'update --repeat None',
             )
             t.assertEqual(listed.read_text(encoding='utf-8'), STEPPED_YARD)
 
@@ -393,8 +397,9 @@ class CommandInputTests(TestCase):
 
             t.run_command(
                 [
-                    'done',
+                    'task',
                     'rk01lv',
+                    'done',
                     '--scratch',
                     '--attrs',
                     'cost=0',
@@ -413,7 +418,7 @@ class CommandInputTests(TestCase):
     def test_note(t):
         with t.subTest('TEXT and --attrs reach the event'):
             t.run_command(
-                ['note', 'rk01lv', 'Too wet', '--attrs', 'cost=0'],
+                ['task', 'rk01lv', 'note', 'Too wet', '--attrs', 'cost=0'],
                 {},
             )
 
@@ -425,7 +430,7 @@ class CommandInputTests(TestCase):
 
         with t.subTest('BATTODO_ATTRS does not reach note'):
             t.run_command(
-                ['note', 'rk01lv', 'Still wet'],
+                ['task', 'rk01lv', 'note', 'Still wet'],
                 {'BATTODO_ATTRS': 'cost=9'},
             )
 
@@ -433,11 +438,11 @@ class CommandInputTests(TestCase):
             t.assertEqual(event['payload']['attrs'], {'note': 'Still wet'})
 
     def test_history(t):
-        t.run_command(['note', 'rk01lv', 'Too wet'], {})
+        t.run_command(['task', 'rk01lv', 'note', 'Too wet'], {})
 
         with t.subTest('the selector and BATTODO_FORMAT reach history'):
             ret = t.run_command(
-                ['history', 'rk01lv'],
+                ['task', 'rk01lv', 'history'],
                 {'BATTODO_FORMAT': 'json'},
             )
 
@@ -455,37 +460,37 @@ class CommandInputTests(TestCase):
         cases = {
             'BATTODO_TITLE does not reach update': (
                 YARD,
-                ['update', 'rk01lv', '-p', '4'],
+                ['task', 'rk01lv', 'update', '-p', '4'],
                 {'BATTODO_TITLE': 'Renamed'},
                 '- [ ] Rake leaves [P:4] [ID:rk01lv]',
             ),
             'BATTODO_DUE does not reach update': (
                 YARD,
-                ['update', 'rk01lv', '-p', '5'],
+                ['task', 'rk01lv', 'update', '-p', '5'],
                 {'BATTODO_DUE': STRAY_DATE},
                 '- [ ] Rake leaves [P:5] [ID:rk01lv]',
             ),
             '--repeat sets a repeat on a task with none': (
                 YARD,
-                ['update', 'rk01lv', '--repeat', '7d'],
+                ['task', 'rk01lv', 'update', '--repeat', '7d'],
                 {},
                 '- [ ] Rake leaves [P:3] [ID:rk01lv] [REPEAT:7d]',
             ),
             '--repeat changes a repeat': (
                 repeating,
-                ['update', 'rk01lv', '--repeat', '14d'],
+                ['task', 'rk01lv', 'update', '--repeat', '14d'],
                 {},
                 '- [ ] Rake leaves [P:3] [ID:rk01lv] [REPEAT:14d]',
             ),
             '--repeat None clears it': (
                 repeating,
-                ['update', 'rk01lv', '--repeat', 'None'],
+                ['task', 'rk01lv', 'update', '--repeat', 'None'],
                 {},
                 '- [ ] Rake leaves [P:3] [ID:rk01lv]',
             ),
             '--repeat reaches a subtask': (
                 STEPPED_YARD,
-                ['update', 'ml01ab', '--repeat', '14d'],
+                ['task', 'ml01ab', 'update', '--repeat', '14d'],
                 {},
                 (
                     '  - [ ] Mow the lawn [DUE:2026-08-01] [REPEAT:14d] '
@@ -503,7 +508,7 @@ class CommandInputTests(TestCase):
             listed.write_text(YARD, encoding='utf-8')
 
             with t.assertRaises(RepeatError) as caught:
-                t.run_command(['update', 'rk01lv', '--repeat', ''], {})
+                t.run_command(['task', 'rk01lv', 'update', '--repeat', ''], {})
 
             t.assertEqual(
                 str(caught.exception), "unrecognised REPEAT value: ''"
@@ -513,7 +518,9 @@ class CommandInputTests(TestCase):
         with t.subTest('--description None clears the description'):
             listed.write_text(described, encoding='utf-8')
 
-            t.run_command(['update', 'rk01lv', '--description', 'None'], {})
+            t.run_command(
+                ['task', 'rk01lv', 'update', '--description', 'None'], {}
+            )
 
             ret = listed.read_text(encoding='utf-8')
             t.assertEqual(ret, YARD)

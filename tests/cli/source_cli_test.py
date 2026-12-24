@@ -18,14 +18,24 @@ from .damaged_journal_cli_test import RECORD
 from .move_failure_cli_test import files
 from .view_cli_test import FROZEN
 
-SHOW = ('show', 'a task')
-HISTORY = ('history', 'a task')
-ADD = ('add', 'a-list', 'A task')
-UPDATE = ('update', 'a task', '--priority', '1')
-DONE = ('done', 'a task')
-NOTE = ('note', 'a task', 'A note')
+SHOW = ('task', 'a task', 'show')
+HISTORY = ('task', 'a task', 'history')
+ADD = ('list', 'a-list', 'add', 'A task')
+UPDATE = ('task', 'a task', 'update', '--priority', '1')
+DONE = ('task', 'a task', 'done')
+NOTE = ('task', 'a task', 'note', 'A note')
+ADD_BELOW = ('task', 'a task', 'add', 'A step')
 COMPLETED = ('completed',)
-SOURCE_COMMANDS = (SHOW, HISTORY, ADD, UPDATE, DONE, NOTE, COMPLETED)
+SOURCE_COMMANDS = (
+    SHOW,
+    HISTORY,
+    ADD,
+    UPDATE,
+    DONE,
+    NOTE,
+    ADD_BELOW,
+    COMPLETED,
+)
 
 
 class NoListsTests(TestCase):
@@ -58,7 +68,7 @@ class NoListsTests(TestCase):
                 'correct source_dir\n'
             )
             for args in (*SOURCE_COMMANDS, ('view',), ('backfill',)):
-                with t.subTest(args[0], case=case):
+                with t.subTest(args=args, case=case):
                     ret = run_cli(list(args), env)
                     t.assertEqual(ret, ('', refusal, 1))
 
@@ -77,11 +87,12 @@ class NoListsTests(TestCase):
             UPDATE: no_task,
             DONE: no_task,
             NOTE: no_task,
+            ADD_BELOW: no_task,
             COMPLETED: f'completed log not found: {source}/completed.md',
         }
 
         for args, text in refusals.items():
-            with t.subTest(args[0]):
+            with t.subTest(args=args):
                 out, err, code = run_cli(list(args), env)
 
                 t.assertEqual(err, f'{text}\n')
@@ -157,16 +168,16 @@ class ListOrderTests(TestCase):
     def test_messages(t) -> None:
         """A message holds the lists in the order of their file paths."""
         refusals = {
-            ('add', 'no-list', 'A task'): (
+            ('list', 'no-list', 'add', 'A task'): (
                 f"no list named 'no-list' in {t.source}; available: a-b, a, b"
             ),
-            ('show', 'twin'): (
+            ('task', 'twin', 'show'): (
                 "'twin' matches 2 open tasks: 'A twin in a-b', 'A twin in a'"
             ),
         }
 
         for args, text in refusals.items():
-            with t.subTest(args[0]):
+            with t.subTest(args=args):
                 out, err, code = run_cli(list(args), t.env)
 
                 t.assertEqual(err, f'{text}\n')
@@ -213,28 +224,28 @@ class SourcePathTests(TestCase):
     def assert_named(t, source: str, named: Path) -> None:
         """Run each command but `view` on `source`: a path shows `named`."""
         refusals = {
-            ('add', 'no-list', 'A new task'): (
+            ('list', 'no-list', 'add', 'A new task'): (
                 f"no list named 'no-list' in {named}; available: a-list"
             ),
             # The completion below writes the first log.
             ('completed',): f'completed log not found: {named}/completed.md',
         }
         writes = (
-            ('add', 'a-list', 'A new item'),
-            ('update', 'a task', '--priority', '1'),
-            ('note', 'a task', 'A note'),
+            ('list', 'a-list', 'add', 'A new item'),
+            ('task', 'a task', 'update', '--priority', '1'),
+            ('task', 'a task', 'note', 'A note'),
         )
         # These name no path. `history` reads the events of the writes
         # above, and `completed` reads the log that `done` writes.
         others = (
-            ('show', 'a task'),
-            ('history', 'a task'),
-            ('done', 'a task'),
+            ('task', 'a task', 'show'),
+            ('task', 'a task', 'history'),
+            ('task', 'a task', 'done'),
             ('completed',),
         )
 
         for args, text in refusals.items():
-            with t.subTest(f'{args[0]} refuses'):
+            with t.subTest('refuses', args=args):
                 out, err, code = t.run_on(source, *args)
 
                 t.assertEqual(err, f'{text}\n')
@@ -242,7 +253,7 @@ class SourcePathTests(TestCase):
                 t.assertEqual(out, '')
 
         for args in writes:
-            with t.subTest(f'{args[0]} names the list file'):
+            with t.subTest('names the list file', args=args):
                 out, err, code = t.run_on(source, *args)
 
                 t.assertEqual(out.splitlines()[-1], f'{named}/a-list.md')
@@ -250,7 +261,7 @@ class SourcePathTests(TestCase):
                 t.assertEqual(err, '')
 
         for args in others:
-            with t.subTest(f'{args[0]} reads the source'):
+            with t.subTest('reads the source', args=args):
                 out, err, code = t.run_on(source, *args)
 
                 t.assertIn('A task', out)
@@ -341,7 +352,7 @@ class ParkedListTests(TestCase):
 
     def test_show(t) -> None:
         """A selector finds an open task of a parked list."""
-        out, err, code = run_cli(['show', 'parked task'], t.env)
+        out, err, code = run_cli(['task', 'parked task', 'show'], t.env)
 
         t.assertEqual(err, '')
         t.assertEqual(code, 0)
@@ -356,7 +367,9 @@ class ParkedListTests(TestCase):
 
     def test_add(t) -> None:
         """`add` writes the task into the parked list that it names."""
-        out, err, code = run_cli(['add', 'parked-list', 'A new task'], t.env)
+        out, err, code = run_cli(
+            ['list', 'parked-list', 'add', 'A new task'], t.env
+        )
 
         t.assertEqual(err, '')
         t.assertEqual(code, 0)

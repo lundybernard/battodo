@@ -31,9 +31,9 @@ class FailedWriteTests(TestCase):
     def test_no_room(t) -> None:
         """A list that runs out of room keeps its text."""
         cases = {
-            'add': ['add', 'a-list', 'A new task'],
-            'done': ['done', 'ts01ab'],
-            'update': ['update', 'ts01ab', '-p', '2'],
+            'add': ['list', 'a-list', 'add', 'A new task'],
+            'done': ['task', 'ts01ab', 'done'],
+            'update': ['task', 'ts01ab', 'update', '-p', '2'],
             'backfill': ['backfill'],
         }
         for name, args in cases.items():
@@ -53,14 +53,22 @@ class FailedWriteTests(TestCase):
         # Each case: the command, the list it writes first, and the place
         # of the bad character in the new text of that list.
         cases = {
-            'add': (['add', 'a-list', BAD_TITLE], 'a-list', 201),
+            'add': (['list', 'a-list', 'add', BAD_TITLE], 'a-list', 201),
             'update': (
-                ['update', 'ts01ab', '--title', BAD_TITLE],
+                ['task', 'ts01ab', 'update', '--title', BAD_TITLE],
                 'a-list',
                 28,
             ),
             'a move': (
-                ['update', 'tm01ab', '--title', BAD_TITLE, '--list', 'b-list'],
+                [
+                    'task',
+                    'tm01ab',
+                    'update',
+                    '--title',
+                    BAD_TITLE,
+                    '--list',
+                    'b-list',
+                ],
                 'b-list',
                 71,
             ),
@@ -84,7 +92,7 @@ class FailedWriteTests(TestCase):
         source = a_source(t)
         make_read_only(t, source)
 
-        ret = run_on(source, 'update', 'ts01ab', '-p', '2')
+        ret = run_on(source, 'task', 'ts01ab', 'update', '-p', '2')
 
         listed = source / 'a-list.md'
         message = f"[Errno 13] Permission denied: '{listed}'\n"

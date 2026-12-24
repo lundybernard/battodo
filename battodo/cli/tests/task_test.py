@@ -61,13 +61,14 @@ class TaskCommandTests(TestCase):
                 SRC,
                 autospec=True,
                 Command=DEFAULT,
+                add_subtask=DEFAULT,
                 annotate_item=DEFAULT,
                 complete_item=DEFAULT,
                 get_history=DEFAULT,
                 get_item=DEFAULT,
                 update_item=DEFAULT,
+                new_task=DEFAULT,
                 output_form=DEFAULT,
-                _selector=DEFAULT,
                 _update_arguments=DEFAULT,
                 _done_arguments=DEFAULT,
                 _note_arguments=DEFAULT,
@@ -80,68 +81,59 @@ class TaskCommandTests(TestCase):
 
         t.assertIs(ret, t.mocks.Command.return_value)
         t.mocks.Command.assert_called_once_with(
-            'show',
+            'task.show',
             t.mocks.get_item,
-            t.mocks._selector.return_value,
             t.mocks.output_form.return_value,
         )
-        t.mocks._selector.assert_called_once_with('show')
 
     def test_history(t) -> None:
         ret = history()
 
         t.assertIs(ret, t.mocks.Command.return_value)
         t.mocks.Command.assert_called_once_with(
-            'history',
+            'task.history',
             t.mocks.get_history,
-            t.mocks._selector.return_value,
             t.mocks.output_form.return_value,
         )
-        t.mocks._selector.assert_called_once_with('history')
 
     def test_update(t) -> None:
         ret = update()
 
         t.assertIs(ret, t.mocks.Command.return_value)
         t.mocks.Command.assert_called_once_with(
-            'update',
+            'task.update',
             t.mocks.update_item,
-            t.mocks._selector.return_value,
             t.mocks._update_arguments.return_value,
         )
-        t.mocks._selector.assert_called_once_with('update')
 
     def test_done(t) -> None:
         ret = done()
 
         t.assertIs(ret, t.mocks.Command.return_value)
         t.mocks.Command.assert_called_once_with(
-            'done',
+            'task.done',
             t.mocks.complete_item,
-            t.mocks._selector.return_value,
             t.mocks._done_arguments.return_value,
         )
-        t.mocks._selector.assert_called_once_with('done')
 
     def test_note(t) -> None:
         ret = note()
 
         t.assertIs(ret, t.mocks.Command.return_value)
         t.mocks.Command.assert_called_once_with(
-            'note',
+            'task.note',
             t.mocks.annotate_item,
-            t.mocks._selector.return_value,
             t.mocks._note_arguments.return_value,
         )
-        t.mocks._selector.assert_called_once_with('note')
 
-    @patch.multiple(SRC, autospec=True, add_subtask=DEFAULT, new_task=DEFAULT)
-    def test_add(t, add_subtask: MagicMock, new_task: MagicMock) -> None:
+    def test_add(t) -> None:
         ret = add()
 
         t.assertIs(ret, t.mocks.Command.return_value)
         t.mocks.Command.assert_called_once_with(
-            'task.add', add_subtask, new_task.return_value
+            'task.add',
+            t.mocks.add_subtask,
+            t.mocks.new_task.return_value,
         )
 
 
@@ -149,7 +141,7 @@ class SelectorTests(TestCase):
     """Unit tests for battodo.cli.task._selector."""
 
     def test_selector(t) -> None:
-        parser = _selector('show')
+        parser = _selector()
 
         ret = parser.parse_args(['a-selector'])
 
@@ -157,7 +149,7 @@ class SelectorTests(TestCase):
 
     def test_add_help(t) -> None:
         """argparse refuses a parent that has its own `--help`."""
-        ret = _selector('show')
+        ret = _selector()
         t.assertIs(ret.add_help, False)
 
 

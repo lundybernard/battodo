@@ -51,12 +51,13 @@ class DescriptionCommandTests(TestCase):
         return out
 
     def show(t, selector: str) -> dict[str, Any]:
-        return loads(t.run_ok('show', selector, '--format', 'json'))
+        return loads(t.run_ok('task', selector, 'show', '--format', 'json'))
 
     def test_description(t) -> None:
         t.run_ok(
-            'add',
+            'list',
             'work',
+            'add',
             TITLE,
             '--repeat',
             '7d',
@@ -77,27 +78,27 @@ class DescriptionCommandTests(TestCase):
             t.assertEqual(added['description'], DESCRIPTION)
 
         with t.subTest('and shows it as a row'):
-            rendered = t.run_ok('show', TITLE)
+            rendered = t.run_ok('task', TITLE, 'show')
             t.assertIn(
                 '  description  A first description line.\n'
                 '               A second description line.\n',
                 rendered,
             )
 
-        t.run_ok('done', TITLE)
+        t.run_ok('task', TITLE, 'done')
 
         with t.subTest('a completion of a repeating task keeps it'):
             rescheduled = t.show(TITLE)
             t.assertEqual(rescheduled['due'], '2026-08-12')
             t.assertEqual(rescheduled['description'], DESCRIPTION)
 
-        t.run_ok('update', TITLE, '--description', CHANGED)
+        t.run_ok('task', TITLE, 'update', '--description', CHANGED)
 
         with t.subTest('update changes it'):
             changed = t.show(TITLE)
             t.assertEqual(changed['description'], CHANGED)
 
-        t.run_ok('update', TITLE, '--description', '')
+        t.run_ok('task', TITLE, 'update', '--description', '')
 
         with t.subTest('and an empty description clears it'):
             cleared = t.show(TITLE)
@@ -137,10 +138,16 @@ class DescriptionCommandTests(TestCase):
 
         for name, (description, named) in cases.items():
             for args in (
-                ('add', 'work', TITLE, '--description', description),
-                ('update', 'Overdue task', '--description', description),
+                ('list', 'work', 'add', TITLE, '--description', description),
+                (
+                    'task',
+                    'Overdue task',
+                    'update',
+                    '--description',
+                    description,
+                ),
             ):
-                with t.subTest(name, command=args[0]):
+                with t.subTest(name, command=args[2]):
                     out, err, code = run_cli(list(args), t.env)
 
                     t.assertEqual(code, 1)
@@ -159,7 +166,7 @@ class DescriptionCommandTests(TestCase):
         title = 'Open fieldless subtask'
 
         out, err, code = run_cli(
-            ['update', title, '--description', 'A line.'], t.env
+            ['task', title, 'update', '--description', 'A line.'], t.env
         )
 
         t.assertEqual((err, code), ('', 0))

@@ -71,6 +71,9 @@ def a_closed_source(t: TestCase, title: str, fields: dict[str, str]) -> Path:
     return source
 
 
-def cli_update(source: Path, *args: str) -> tuple[str, str, Any]:
-    """The stdout, the stderr and the exit code of `btodo update`."""
-    return run_cli(['update', *args], {SOURCE_VAR: str(source)})
+def cli_update(
+    source: Path, selector: str, *args: str
+) -> tuple[str, str, Any]:
+    """The stdout, the stderr and the exit code of an update of one task."""
+    line = ['task', selector, 'update', *args]
+    return run_cli(line, {SOURCE_VAR: str(source)})

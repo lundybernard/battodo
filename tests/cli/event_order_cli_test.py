@@ -58,7 +58,7 @@ class EventOrderTests(TestCase):
     def test_one_command(t) -> None:
         t.utc_now.return_value = FIRST
 
-        _, _, code = run_cli(['done', 'bb22bb'], t.env)
+        _, _, code = run_cli(['task', 'bb22bb', 'done'], t.env)
 
         t.assertEqual(code, 0)
         events = [loads(line) for line in t.log.read_text().splitlines()]
@@ -98,7 +98,7 @@ class EventOrderTests(TestCase):
 def note(t: EventOrderTests, clock: str) -> dict[str, Any]:
     """The event that a note records when the clock reads `clock`."""
     t.utc_now.return_value = clock
-    _, _, code = run_cli(['note', 'aa11aa', 'Dusty'], t.env)
+    _, _, code = run_cli(['task', 'aa11aa', 'note', 'Dusty'], t.env)
     t.assertEqual(code, 0)
     return loads(t.log.read_text().splitlines()[-1])
 

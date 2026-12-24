@@ -248,11 +248,13 @@ class EmptyFieldTests(TestCase):
         )
 
         with t.subTest('the text shows both, on the task and on its step'):
-            ret = output(t, t.source, 'show', 'pf01ab')
+            ret = output(t, t.source, 'task', 'pf01ab', 'show')
             t.assertEqual(ret, FENCE_TEXT)
 
         with t.subTest('the document holds 0 and an empty text, not null'):
-            ret = output(t, t.source, 'show', 'pf01ab', '--format', 'json')
+            ret = output(
+                t, t.source, 'task', 'pf01ab', 'show', '--format', 'json'
+            )
             t.assertEqual(ret, FENCE_JSON)
 
     def test_view(t) -> None:
@@ -321,7 +323,7 @@ class TieTests(TestCase):
         annotate(t.source, 'pf01ab', 'Paint a fence', 'A third note')
 
         with t.subTest('entries of one day: the last recorded first'):
-            ret = output(t, t.source, 'history', 'pf01ab')
+            ret = output(t, t.source, 'task', 'pf01ab', 'history')
             t.assertEqual(
                 ret,
                 'Paint a fence [ID:pf01ab]\n'
@@ -334,7 +336,7 @@ class TieTests(TestCase):
             )
 
         with t.subTest('tasks of one day: the last recorded first'):
-            ret = refusal(t, t.source, 'history', 'paint')
+            ret = refusal(t, t.source, 'task', 'paint', 'history')
             t.assertEqual(
                 ret,
                 "'paint' matches 3 tasks in the journal:\n"
@@ -362,9 +364,9 @@ class AccentTests(TestCase):
     def test_json(t) -> None:
         cases = {
             'view writes an escape': (('view',), ACCENT_VIEW),
-            'show writes an escape': (('show', 'ct01ab'), ACCENT_SHOW),
+            'show writes an escape': (('task', 'ct01ab', 'show'), ACCENT_SHOW),
             'history writes an escape': (
-                ('history', 'ct01ab'),
+                ('task', 'ct01ab', 'history'),
                 ACCENT_HISTORY,
             ),
             'completed writes an escape': (('completed',), ACCENT_COMPLETED),
@@ -392,8 +394,9 @@ class UndecodableListTests(TestCase):
         cases = {
             'view shows no list': ('view',),
             'show finds no task, not even in the other list': (
-                'show',
+                'task',
                 'sb01ab',
+                'show',
             ),
         }
 

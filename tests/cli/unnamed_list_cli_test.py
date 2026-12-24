@@ -55,15 +55,21 @@ class UnnamedListTests(TestCase):
                     source = a_source(t, name)
                     args = ['a note'] if command == 'note' else []
 
-                    ret = run_on(source, command, 'od01ab', *args)
+                    ret = run_on(source, 'task', 'od01ab', command, *args)
 
                     t.assertEqual(ret, ('', refusal, 1))
 
     def test_list_name(t) -> None:
         """The name of the file is refused as the name of no list."""
         cases = {
-            'add': lambda name: ['add', name, 'A new task'],
-            'update': lambda name: ['update', 'ts01ab', '--list', name],
+            'add': lambda name: ['list', name, 'add', 'A new task'],
+            'update': lambda name: [
+                'task',
+                'ts01ab',
+                'update',
+                '--list',
+                name,
+            ],
         }
         for name in NAMES:
             for command, args in cases.items():
@@ -92,7 +98,7 @@ class UnnamedListTests(TestCase):
                 journal_events(source, close)
                 before = files(source)
 
-                ret = run_on(source, 'update', 'cl01ab')
+                ret = run_on(source, 'task', 'cl01ab', 'update')
 
                 refusal = (
                     f'no list named {stem!r} in {source}; available: a-list\n'

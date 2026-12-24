@@ -6,7 +6,7 @@ The fixture lists are copied to a temporary directory first: `add` and
 
 `-p` takes a whole number that `int` reads. A superscript digit is not
 one, so `add` and `update` refuse it, write nothing, and journal no event.
-`add --help` states the priority of a task with no `-p`.
+The help of `list <list> add` states the priority of a task with no `-p`.
 """
 
 from datetime import datetime
@@ -40,7 +40,9 @@ class PriorityCommandTests(TestCase):
 
     def test_add_help(t) -> None:
         # The width keeps the help of the option on one line.
-        ret, _, code = run_cli(['add', '--help'], t.env | {'COLUMNS': '200'})
+        ret, _, code = run_cli(
+            ['list', 'work', 'add', '--help'], t.env | {'COLUMNS': '200'}
+        )
 
         t.assertIn(
             'priority multiplier, 0 and up; absent reads as the neutral 1\n',
@@ -51,13 +53,13 @@ class PriorityCommandTests(TestCase):
     def test_priority_refused(t) -> None:
         """A superscript digit reports on stderr and writes nothing."""
         commands = (
-            ('add', 'work', 'Rx refill', '-p', '²'),
-            ('update', 'Overdue task', '-p', '²'),
+            ('list', 'work', 'add', 'Rx refill', '-p', '²'),
+            ('task', 'Overdue task', 'update', '-p', '²'),
         )
         original = (t.source / 'work.md').read_text(encoding='utf-8')
 
         for args in commands:
-            with t.subTest(command=args[0]):
+            with t.subTest(command=args[2]):
                 ret = run_cli(list(args), t.env)
 
                 t.assertEqual(

@@ -47,10 +47,10 @@ class SnapshotListTests(TestCase):
         return out
 
     def test_list(t) -> None:
-        t.run_ok('add', 'chores', 'Sweep the deck')
-        t.run_ok('update', 'Sweep the deck', '-p', '2')
-        t.run_ok('note', 'Sweep the deck', 'Bring the broom')
-        t.run_ok('done', 'Sweep the deck')
+        t.run_ok('list', 'chores', 'add', 'Sweep the deck')
+        t.run_ok('task', 'Sweep the deck', 'update', '-p', '2')
+        t.run_ok('task', 'Sweep the deck', 'note', 'Bring the broom')
+        t.run_ok('task', 'Sweep the deck', 'done')
 
         events = Journal(t.source).events
 
@@ -68,17 +68,16 @@ class SnapshotListTests(TestCase):
         )
 
     def test_children(t) -> None:
-        t.run_ok('add', 'chores', 'Paint the fence')
+        t.run_ok('list', 'chores', 'add', 'Paint the fence')
         t.run_ok(
-            'add',
-            'chores',
-            'Buy paint',
-            '--parent',
+            'task',
             'Paint the fence',
+            'add',
+            'Buy paint',
             '--loe',
             '1',
         )
-        t.run_ok('done', 'Paint the fence')
+        t.run_ok('task', 'Paint the fence', 'done')
         *_, added, completed = Journal(t.source).events
         child_id = added['stream_id'].removeprefix('task/')
 
