@@ -62,6 +62,16 @@ def displayed(parser):
         yield text
 
 
+def usage_error(t, argv):
+    """The exit code and the stderr of a line that `t.parser` refuses."""
+    stderr = StringIO()
+
+    with redirect_stderr(stderr), t.assertRaises(SystemExit) as caught:
+        t.parser.parse_args(argv)
+
+    return caught.exception.code, stderr.getvalue()
+
+
 class MessageCatalogTests(TestCase):
     """Unit tests for battodo.cli.main.MESSAGES.
 
@@ -98,71 +108,87 @@ class ArgparserTests(TestCase):
     def setUp(t):
         t.parser = argparser()
 
-    def test_format(t):
-        # TODO: --format cuts across the view and show commands. Move it
-        # up one level to serve both, or split the cases per command.
-        with t.subTest('view holds None when the flag is not given'):
+    def test_view_format(t):
+        with t.subTest('None when the flag is not given'):
             # The schema default answers, below the environment and the
             # config file.
             args = t.parser.parse_args(['view'])
             t.assertIsNone(getattr(args, 'battodo.format'))
 
-        with t.subTest('view holds json when json is asked for'):
+        with t.subTest('json when given json'):
             args = t.parser.parse_args(['view', '--format', 'json'])
             t.assertEqual(getattr(args, 'battodo.format'), 'json')
 
-        with t.subTest('the default is accepted by name too'):
+        with t.subTest('text when given text'):
             args = t.parser.parse_args(['view', '--format', 'text'])
             t.assertEqual(getattr(args, 'battodo.format'), 'text')
 
-        for argv in (
-            ['view'],
-            ['task', 'brush pile', 'show'],
-            ['completed'],
-            ['task', 'brush pile', 'history'],
-        ):
-            with t.subTest(f'an unknown {argv[-1]} format is a usage error'):
-                stderr = StringIO()
+        with t.subTest('exit code 2 and the error on stderr when given xml'):
+            code, error = usage_error(t, ['view', '--format', 'xml'])
 
-                with (
-                    redirect_stderr(stderr),
-                    t.assertRaises(SystemExit) as caught,
-                ):
-                    t.parser.parse_args([*argv, '--format', 'xml'])
+            t.assertEqual(code, 2)
+            t.assertIn(
+                "error: argument --format: invalid choice: 'xml'", error
+            )
 
-                t.assertEqual(caught.exception.code, 2)
-                t.assertIn(
-                    "error: argument --format: invalid choice: 'xml'",
-                    stderr.getvalue(),
-                )
-
-        with t.subTest('show holds the same two values'):
-            # Two cycles: each one checks one of the two accepted values.
+    def test_show_format(t):
+        with t.subTest('None when the flag is not given'):
             args = t.parser.parse_args(['task', 'brush pile', 'show'])
             t.assertIsNone(getattr(args, 'battodo.format'))
 
+        with t.subTest('json when given json'):
             args = t.parser.parse_args(
                 ['task', 'brush pile', 'show', '--format', 'json']
             )
             t.assertEqual(getattr(args, 'battodo.format'), 'json')
 
-        with t.subTest('and so does completed'):
-            # Two cycles: each one checks one of the two accepted values.
+        with t.subTest('exit code 2 and the error on stderr when given xml'):
+            code, error = usage_error(
+                t, ['task', 'brush pile', 'show', '--format', 'xml']
+            )
+
+            t.assertEqual(code, 2)
+            t.assertIn(
+                "error: argument --format: invalid choice: 'xml'", error
+            )
+
+    def test_completed_format(t):
+        with t.subTest('None when the flag is not given'):
             args = t.parser.parse_args(['completed'])
             t.assertIsNone(getattr(args, 'battodo.format'))
 
+        with t.subTest('json when given json'):
             args = t.parser.parse_args(['completed', '--format', 'json'])
             t.assertEqual(getattr(args, 'battodo.format'), 'json')
 
-        with t.subTest('and so does history'):
-            # Two cycles: each one checks one of the two accepted values.
+        with t.subTest('exit code 2 and the error on stderr when given xml'):
+            code, error = usage_error(t, ['completed', '--format', 'xml'])
+
+            t.assertEqual(code, 2)
+            t.assertIn(
+                "error: argument --format: invalid choice: 'xml'", error
+            )
+
+    def test_history_format(t):
+        with t.subTest('None when the flag is not given'):
             args = t.parser.parse_args(['task', 'brush pile', 'history'])
             t.assertIsNone(getattr(args, 'battodo.format'))
 
+        with t.subTest('json when given json'):
             args = t.parser.parse_args(
                 ['task', 'brush pile', 'history', '--format', 'json']
             )
             t.assertEqual(getattr(args, 'battodo.format'), 'json')
+
+        with t.subTest('exit code 2 and the error on stderr when given xml'):
+            code, error = usage_error(
+                t, ['task', 'brush pile', 'history', '--format', 'xml']
+            )
+
+            t.assertEqual(code, 2)
+            t.assertIn(
+                "error: argument --format: invalid choice: 'xml'", error
+            )
 
     def test_top(t):
         with t.subTest('None when the flag is not given'):
