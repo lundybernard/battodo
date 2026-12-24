@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from ..journal import ADDED_EVENT, Event
-from ..lists import TodoSource
+from ..lists import TodoList, TodoSource
 from ..parser import TaskNode, TodoDocument
 from .changeset import Changeset
 
@@ -43,7 +43,7 @@ class Backfill:
         Cached: the write changes the lists the report of it reads.
         """
         found = [
-            ListBackfill(self._source, todo.path, self.today)
+            ListBackfill(self._source, todo, self.today)
             for todo in self._source.lists
         ]
         return [
@@ -61,9 +61,12 @@ class ListBackfill:
     `source` draws each new id.
     """
 
-    def __init__(self, source: TodoSource, path: Path, today: date) -> None:
+    def __init__(
+        self, source: TodoSource, todo: TodoList, today: date
+    ) -> None:
         self._source = source
-        self.path = path
+        self._todo = todo
+        self.path = todo.path
         self.today = today
 
     def refuse_changed(self) -> None:
@@ -92,7 +95,7 @@ class ListBackfill:
     @property
     def lists_read(self) -> dict[Path, str]:
         """The text of the list as read, by its path."""
-        return {self.path: self.parsed.text}
+        return {self.path: self._todo.text}
 
     @property
     def source(self) -> Path:
@@ -107,18 +110,10 @@ class ListBackfill:
     @property
     def document(self) -> TodoDocument:
         """The list as read, each task to stamp given its date and id."""
-        doc = TodoDocument(self.parsed.text)
+        doc = TodoDocument(self._todo.text)
         for index, fields in self.stamps.items():
             doc.set_fields(index, fields)
         return doc
-
-    @cached_property
-    def parsed(self) -> TodoDocument:
-        """The list as read.
-
-        Cached: one read of the file answers every property.
-        """
-        return TodoDocument(self.path.read_text())
 
     @property
     def stamps(self) -> dict[int, dict[str, str]]:
@@ -139,7 +134,7 @@ class ListBackfill:
         """The open top-level tasks to stamp, in file order."""
         return [
             task
-            for task in self.parsed.tasks
+            for task in self._todo.document.tasks
                 if task.needs_added
         ]  # fmt: skip
 
