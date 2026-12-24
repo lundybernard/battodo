@@ -3,9 +3,9 @@
 from functools import cached_property
 from pathlib import Path
 
-from ..journal import ANNOTATED_EVENT
+from ..journal import ANNOTATED_EVENT, Event
 from ..parser import Ancestry, TaskNode, TodoDocument
-from .changeset import Changeset, Event
+from .changeset import Changeset
 from .task_event import TaskEvent
 from .task_id import TaskId
 from .task_reference import TaskReference

@@ -18,7 +18,7 @@ from json import dumps, loads
 from os import fsync
 from pathlib import Path
 from secrets import choice
-from typing import Any, TextIO
+from typing import Any, NamedTuple, TextIO
 from uuid import uuid4
 
 SCHEMA_VERSION = 1
@@ -253,3 +253,11 @@ def _event(line: str) -> dict[str, Any] | None:
     if occurred_at.tzinfo and 'stream_id' in event:
         return event
     return None
+
+
+class Event(NamedTuple):
+    """One journal event a write records."""
+
+    type: str
+    stream: str
+    payload: dict[str, Any]

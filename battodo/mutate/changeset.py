@@ -2,7 +2,7 @@
 
 from json import dumps
 from pathlib import Path
-from typing import Any, NamedTuple, Protocol
+from typing import Any, Protocol
 
 from ..completed_log import (
     ATTRIBUTES_MARK,
@@ -10,7 +10,7 @@ from ..completed_log import (
     SCRATCHED_STATUS,
     CompletedLog,
 )
-from ..journal import COMPLETED_EVENT, SCRATCHED_EVENT, Journal
+from ..journal import COMPLETED_EVENT, SCRATCHED_EVENT, Event, Journal
 from ..parser import SCHEMA_FIELDS
 from .replacement import Replacement
 
@@ -35,7 +35,7 @@ class Changeset:
     def __init__(
         self,
         lists: dict[Path, str],
-        events: list['Event'],
+        events: list[Event],
         path: Path,
         source: Path,
         lists_read: dict[Path, str],
@@ -152,7 +152,7 @@ class Mutation(Protocol):
         """The text of each list the write changes, by its path."""
 
     @property
-    def events(self) -> list['Event']:
+    def events(self) -> list[Event]:
         """The journal events."""
 
     @property
@@ -174,14 +174,6 @@ def _text_of(path: Path) -> str | None:
         return path.read_text()
     except (FileNotFoundError, UnicodeDecodeError):
         return None
-
-
-class Event(NamedTuple):
-    """One journal event a write records."""
-
-    type: str
-    stream: str
-    payload: dict[str, Any]
 
 
 class LogEntry:

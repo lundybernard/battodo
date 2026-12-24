@@ -6,11 +6,11 @@ from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
-from ..journal import COMPLETED_EVENT, SCRATCHED_EVENT
+from ..journal import COMPLETED_EVENT, SCRATCHED_EVENT, Event
 from ..lists import TodoSource
 from ..parser import Ancestry, TaskNode, TodoDocument
 from ..repeat import next_due
-from .changeset import Changeset, Event, LogEntry
+from .changeset import Changeset, LogEntry
 from .task_event import TaskEvent
 from .task_id import TaskId
 from .task_reference import TaskReference

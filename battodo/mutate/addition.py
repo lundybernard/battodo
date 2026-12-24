@@ -4,11 +4,11 @@ from datetime import date
 from functools import cached_property
 from pathlib import Path
 
-from ..journal import ADDED_EVENT
+from ..journal import ADDED_EVENT, Event
 from ..lists import TodoList, TodoSource
 from ..parser import TaskNode, TodoDocument
 from ..supplied import SuppliedFields
-from .changeset import Changeset, Event
+from .changeset import Changeset
 from .task_block import TaskBlock
 from .task_event import TaskEvent
 from .task_id import TaskId

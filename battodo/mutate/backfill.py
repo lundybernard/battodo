@@ -5,10 +5,10 @@ from functools import cached_property
 from pathlib import Path
 from typing import Any
 
-from ..journal import ADDED_EVENT
+from ..journal import ADDED_EVENT, Event
 from ..lists import TodoSource
 from ..parser import TaskNode, TodoDocument
-from .changeset import Changeset, Event
+from .changeset import Changeset
 
 
 class Backfill:

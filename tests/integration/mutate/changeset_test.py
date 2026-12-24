@@ -5,9 +5,9 @@ from typing import Any
 from unittest import TestCase
 from unittest.mock import PropertyMock, patch
 
-from battodo.journal import Journal
+from battodo.journal import Event, Journal
 from battodo.mutate import Completion
-from battodo.mutate.changeset import Changeset, Event
+from battodo.mutate.changeset import Changeset
 
 from .events import journaled
 from .samples import A_LIST, TODAY, a_source, a_task, completion_of, update_of

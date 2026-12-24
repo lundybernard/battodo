@@ -4,8 +4,7 @@ from pathlib import Path
 from typing import Any
 from unittest import TestCase
 
-from battodo.journal import Journal
-from battodo.mutate.changeset import Event
+from battodo.journal import Event, Journal
 
 from .samples import a_source
 

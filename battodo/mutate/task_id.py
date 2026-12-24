@@ -3,10 +3,9 @@
 from functools import cached_property
 from typing import Any
 
-from ..journal import UPDATED_EVENT
+from ..journal import UPDATED_EVENT, Event
 from ..lists import TodoSource
 from ..parser import TaskNode, TodoDocument
-from .changeset import Event
 from .task_event import TaskEvent
 
 
