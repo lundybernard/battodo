@@ -72,6 +72,9 @@ TWO_ID_TASKS = (
     '  - [ ] A step that stays open [ID:so01ab]',
     '  - [x] A closed step [ID:id03ab] [ID:id04ab]',
 )
+# Two top-level chores, for the lists that a test writes.
+FIRST_CHORE = '- [ ] A first chore [P:1] [ID:fc01ab]'
+LAST_CHORE = '- [ ] A last chore [P:1] [ID:lc01ab]'
 
 
 # A list of chores with repeating steps. The titles name the role each
