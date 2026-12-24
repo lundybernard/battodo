@@ -10,7 +10,7 @@ from json import loads
 from unittest import TestCase
 
 from battodo.completed import Digest, Record
-from battodo.present import DigestJsonView
+from battodo.present import DigestJsonView, DigestView
 from tests.digests import NOW, a_source
 
 # Lines as btodo wrote them before a record carried attributes, with
@@ -51,6 +51,37 @@ class DigestTests(TestCase):
                 ),
                 Record(date(2026, 8, 5), 'van', 'Keep [attrs:x] as text'),
             ],
+        )
+
+
+class DigestViewTests(TestCase):
+    """Contract tests for battodo.present.DigestView.text."""
+
+    def test_text(t) -> None:
+        # The log holds the newest record and the last category first.
+        source = a_source(
+            t,
+            '2026-08-05 | second-list | DONE | The newest record [P:4]\n'
+            '2026-08-04 | first-list | DONE | A parent > A child '
+            '[attrs:{"a-key": "a value"}]\n'
+            '2026-07-30 | first-list | DONE | The oldest record [LOE:2]\n',
+        )
+        digest = Digest(source, NOW, period='week')
+
+        ret = DigestView(digest).text
+
+        t.assertEqual(
+            ret,
+            'Completed week: 2026-07-30 to 2026-08-05 — 3 done\n'
+            '\n'
+            '── First list ────────────────────────────────\n'
+            '  DATE        TASK\n'
+            '  2026-07-30  The oldest record\n'
+            '  2026-08-04  A parent > A child a-key=a value\n'
+            '\n'
+            '── Second list ───────────────────────────────\n'
+            '  DATE        TASK\n'
+            '  2026-08-05  The newest record',
         )
 
 
