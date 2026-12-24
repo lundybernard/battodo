@@ -1,18 +1,21 @@
-"""The todo lists of a source directory: which files, and how they show.
+"""The todo lists of a source directory: which lists, and how they show.
 
-A file is a todo list if it holds an `## Open` heading (ADR 0004), and
-its name is not blank and does not start with a dot.
+Once the journal holds an import, it gives the lists (ADR 0009). Before
+that, a file is a todo list if it holds an `## Open` heading (ADR 0004),
+and its name is not blank and does not start with a dot.
 Every reader of a source directory finds its lists here.
 """
 
 from functools import cached_property
+from operator import attrgetter
 from pathlib import Path
 
 from batconf import Configuration
 
 from .journal import Journal, new_task_id
+from .list_text import ListText
 from .parser import TodoDocument
-from .projection import ListState
+from .projection import IMPORTED_EVENT, ListState, Projection
 
 CATEGORY_ORDER = ['work', 'chores', 'study', 'career', 'events']
 # What a rejected item count reports, wherever it was configured.
@@ -78,39 +81,55 @@ class TodoSource:
     def lists(self) -> list['TodoList']:
         """Every todo list, by file path.
 
+        Once the journal holds an import, it gives each list and its text,
+        and no list file counts (ADR 0009). Before that, the list files are
+        the lists. Parked lists are included: a write must still reach them.
+        """
+        return self._journal_lists or self.file_lists
+
+    @property
+    def _journal_lists(self) -> list['TodoList']:
+        """Every list that the journal holds, by file path."""
+        return sorted(
+            [self._journal_list(state) for state in self.states.values()],
+            key=attrgetter('path'),
+        )
+
+    def _journal_list(self, state: ListState) -> 'TodoList':
+        """The list of `state`, at the path of its file."""
+        return TodoList(self.path / f'{state.name}.md', ListText(state).text)
+
+    @cached_property
+    def states(self) -> dict[str, ListState]:
+        """The state of each imported list, by its name.
+
+        Empty without an import. Then no event is replayed, so an odd
+        record cannot stop a command that reads the files.
+        """
+        if not self._imported:
+            return {}
+        return Projection(self.journal.events).lists
+
+    @property
+    def _imported(self) -> bool:
+        """Whether the journal holds the import of a list."""
+        return any(
+            event.get('type') == IMPORTED_EVENT
+            for event in self.journal.events
+        )
+
+    @cached_property
+    def file_lists(self) -> list['TodoList']:
+        """Every list file, by file path, whatever the journal holds.
+
         A file is a list if `paths` does not skip its name, and it holds
-        a `## Open` heading outside fenced code. Parked lists are
-        included: a write must still reach them.
+        a `## Open` heading outside fenced code.
         """
         return [
             todo
             for todo in self._files
                 if todo.document.open_headings
         ]  # fmt: skip
-
-    @property
-    def _journal_lists(self) -> list['TodoList']:
-        """Every list that the journal holds, by file path."""
-        raise NotImplementedError
-
-    def _journal_list(self, state: ListState) -> 'TodoList':
-        """The list of `state`, at the path of its file."""
-        raise NotImplementedError
-
-    @cached_property
-    def states(self) -> dict[str, ListState]:
-        """The state of each imported list, by its name."""
-        raise NotImplementedError
-
-    @property
-    def _imported(self) -> bool:
-        """Whether the journal holds the import of a list."""
-        raise NotImplementedError
-
-    @cached_property
-    def file_lists(self) -> list['TodoList']:
-        """Every list file, by file path."""
-        raise NotImplementedError
 
     @property
     def _files(self) -> list['TodoList']:
@@ -206,7 +225,11 @@ def source_path(conf: Configuration) -> Path:
 
 
 class TodoList:
-    """One markdown file of a source, as it was read."""
+    """One todo list of a source: the path of its file, and its text.
+
+    The text comes from the file or from the journal. No file needs to
+    stand at the path of a list from the journal.
+    """
 
     def __init__(self, path: Path, text: str) -> None:
         self.path = path
@@ -219,7 +242,7 @@ class TodoList:
 
     @cached_property
     def document(self) -> TodoDocument:
-        """The file, parsed.
+        """The text, parsed.
 
         Part of the snapshot: a writer edits a document of its own.
         """

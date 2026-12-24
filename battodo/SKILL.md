@@ -317,7 +317,8 @@ task reopens it under the same id.
 - A move writes the list that the task joins, then the list that it
   leaves. When btodo cannot write the second one, `update` exits 1,
   names that file, and records no event. The task then stands in both
-  lists: tell the user, who removes one copy by hand.
+  lists: tell the user, who removes one copy by hand. After an import,
+  the user removes the copy in the list that the task joins.
 - `--with-subtasks` on an open task exits 1.
 - Several closed tasks that match exit 1 and print one per line,
   `<id>  <last event day>  <title>`, as `history` does.
@@ -455,7 +456,9 @@ Until the history holds an event, a file without that heading reads as
 A markdown file there is a list only when it holds an `## Open`
 heading outside fenced code. A format guide that shows a list in a
 fenced example is not one: `view` leaves it out, and no selector
-reaches its example tasks.
+reaches its example tasks. This rule ends with the import of a source:
+the journal then holds the lists, and a hand edit of a list file does not
+count.
 
 A file whose name starts with a dot, such as `.hidden.md` or `.md`, or
 is only white space before `.md`, is never a list. No command shows it,
