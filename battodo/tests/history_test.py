@@ -224,18 +224,20 @@ class TaskStreamTests(TestCase):
             spec=['streams'],
             streams={
                 'task/bb': sentinel.bb_events,
+                'list/cc': sentinel.cc_events,
                 'task/aa': sentinel.aa_events,
             },
         )
 
-        first, last = TaskStream.from_journal(journal, sentinel.zone)
+        ret = TaskStream.from_journal(journal, sentinel.zone)
 
-        t.assertEqual(first.task_id, 'bb')
-        t.assertIs(first._raw_events, sentinel.bb_events)
-        t.assertIs(first._zone, sentinel.zone)
-        t.assertEqual(last.task_id, 'aa')
-        t.assertIs(last._raw_events, sentinel.aa_events)
-        t.assertIs(last._zone, sentinel.zone)
+        # The stream of a list is not a task.
+        t.assertEqual([stream.task_id for stream in ret], ['bb', 'aa'])
+        t.assertEqual(
+            [stream._raw_events for stream in ret],
+            [sentinel.bb_events, sentinel.aa_events],
+        )
+        t.assertEqual([stream._zone for stream in ret], [sentinel.zone] * 2)
 
     def test_task_id(t) -> None:
         ret = t.ts.task_id

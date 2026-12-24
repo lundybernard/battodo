@@ -149,6 +149,46 @@ class HistoryCommandTests(TestCase):
             '  2026-08-03  TaskCompleted\n',
         )
 
+    def test_imported_list(t) -> None:
+        """The record of a list does not hide a task and is not a task."""
+        t.run_ok('note', 'Legacy priority', 'Waiting on the vendor')
+        journal = Journal(t.source)
+        stamp, _ = journal.events
+        task_id = stamp['stream_id'].removeprefix('task/')
+        snapshot = {
+            'name': 'chores',
+            'header': [],
+            'footer': [],
+            'children': [],
+        }
+        journal.append(
+            'ListImported',
+            'list/cc03ef',
+            {'snapshot': snapshot},
+            actor='import',
+            source_file='chores.md',
+        )
+        expected = (
+            f'Legacy priority task [ID:{task_id}]\n'
+            '  2026-08-04  TaskAnnotated\n'
+            '    note=Waiting on the vendor\n'
+        )
+
+        for name, selector in {'title': 'legacy', 'id': task_id}.items():
+            with t.subTest(f'the {name} of a task reaches it'):
+                out = t.run_ok('history', selector)
+                t.assertEqual(out, expected)
+
+        refused = {
+            'a text that no title holds': 'nothing',
+            'the stream of the list': 'list/cc03ef',
+        }
+        for name, selector in refused.items():
+            with t.subTest(f'{name}: no task matches'):
+                ret = run_cli(['history', selector], t.env)
+                message = f'no task in the journal matches {selector!r}\n'
+                t.assertEqual(ret, ('', message, 1))
+
     def test_several_tasks(t) -> None:
         """Each task a title part matches is named by id, newest first."""
         t.run_ok('add', 'chores', 'Rx refill')
