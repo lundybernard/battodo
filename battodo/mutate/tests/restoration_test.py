@@ -432,8 +432,11 @@ class RestorationTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+    @patch.object(Restoration, '_refuse_unreadable_lines', autospec=True)
     @patch(f'{SRC}.TaskStream', autospec=True)
-    def test__streams(t, task_stream: MagicMock) -> None:
+    def test__streams(
+        t, task_stream: MagicMock, refuse_unreadable_lines: MagicMock
+    ) -> None:
         t.task.source.journal = Mock(
             spec=['streams'],
             streams={
@@ -443,16 +446,48 @@ class RestorationTests(TestCase):
         )
         task_stream.side_effect = [sentinel.aa, sentinel.bb]
 
-        ret = t.rs._streams
+        with t.subTest('every stream of the journal'):
+            ret = t.rs._streams
 
-        t.assertEqual(ret, [sentinel.aa, sentinel.bb])
-        t.assertEqual(
-            task_stream.call_args_list,
-            [
-                call('task/aa', sentinel.aa_events, sentinel.zone),
-                call('task/bb', sentinel.bb_events, sentinel.zone),
-            ],
+            t.assertEqual(ret, [sentinel.aa, sentinel.bb])
+            t.assertEqual(
+                task_stream.call_args_list,
+                [
+                    call('task/aa', sentinel.aa_events, sentinel.zone),
+                    call('task/bb', sentinel.bb_events, sentinel.zone),
+                ],
+            )
+
+        with t.subTest('a refused journal raises before a stream is read'):
+            refuse_unreadable_lines.reset_mock()
+            t.task.source.journal = Mock(spec=[])
+            refuse_unreadable_lines.side_effect = ValueError('refused')
+
+            with t.assertRaises(ValueError) as caught:
+                _ = t.rs._streams
+
+            t.assertEqual(str(caught.exception), 'refused')
+
+    def test__refuse_unreadable_lines(t) -> None:
+        t.task.source.journal = Mock(
+            spec=['path', 'unreadable'], path='a-journal'
         )
+
+        with t.subTest('a whole journal passes'):
+            t.task.source.journal.unreadable = ''
+            t.rs._refuse_unreadable_lines()
+
+        with t.subTest('refused, with the journal and the lines named'):
+            t.task.source.journal.unreadable = '2, 5'
+
+            with t.assertRaises(ValueError) as caught:
+                t.rs._refuse_unreadable_lines()
+
+            t.assertEqual(
+                str(caught.exception),
+                "no open task matches 'a selector'; a reopen reads the "
+                'journal, and these lines of a-journal are unreadable: 2, 5',
+            )
 
     @patch.object(Restoration, 'stream', new_callable=PropertyMock)
     def test__last_payload(t, stream: PropertyMock) -> None:

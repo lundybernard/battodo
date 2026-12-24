@@ -409,9 +409,9 @@ def update_item(
         The attributes do not read, nothing named changes an open
         task, the task cannot carry a field, a supplied value is
         refused, or the title or a description line is refused.
-        A reopen also refuses several closed tasks, and a subtask line
-        that no list and no record holds. Raised before anything is
-        written.
+        A reopen also refuses a journal with an unreadable line, several
+        closed tasks, and a subtask line that no list and no record
+        holds. Raised before anything is written.
     """
     checked = SuppliedAttributes(attrs, note).checked
     task = Task.from_config(conf, now, selector=selector)

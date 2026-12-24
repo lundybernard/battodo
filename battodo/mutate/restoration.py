@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from ..history import StreamSelection, TaskStream
+from ..journal import Journal
 from ..lists import TodoList
 from ..parser import ANCESTRY_SEPARATOR, TaskNode, TodoDocument
 from ..selector import SelectionError
@@ -32,8 +33,9 @@ class Restoration:
         Raises
         ------
         ValueError
-            The selector names several closed tasks, or no list and no
-            record holds the line of a subtask.
+            The journal has an unreadable line, the selector names
+            several closed tasks, or no list and no record holds the
+            line of a subtask.
         SelectionError
             The selector names no closed task.
         ListError
@@ -99,8 +101,9 @@ class Restoration:
         Raises
         ------
         ValueError
-            The selector names several closed tasks, or no list and no
-            record holds the line of a subtask.
+            The journal has an unreadable line, the selector names
+            several closed tasks, or no list and no record holds the
+            line of a subtask.
         SelectionError
             The selector names no closed task.
         """
@@ -118,7 +121,8 @@ class Restoration:
         Raises
         ------
         ValueError
-            The selector names several closed tasks.
+            The journal has an unreadable line, or the selector names
+            several closed tasks.
         SelectionError
             The selector names no closed task.
         """
@@ -209,11 +213,36 @@ class Restoration:
 
     @property
     def _streams(self) -> list[TaskStream]:
-        """Every stream of the journal of the source."""
+        """Every stream of the journal of the source.
+
+        Raises
+        ------
+        ValueError
+            The journal has an unreadable line.
+        """
+        self._refuse_unreadable_lines()
         return [
             TaskStream(stream_id, events, self._task.zone)
-            for stream_id, events in self._task.source.journal.streams.items()
+            for stream_id, events in self._journal.streams.items()
         ]
+
+    def _refuse_unreadable_lines(self) -> None:
+        """Refuse a journal that has an unreadable line.
+
+        The line can hold an event of any task, so no record is certain.
+        """
+        if not self._journal.unreadable:
+            return
+        raise ValueError(
+            f'no open task matches {self._task.selector!r}; a reopen reads '
+            f'the journal, and these lines of {self._journal.path} are '
+            f'unreadable: {self._journal.unreadable}'
+        )
+
+    @property
+    def _journal(self) -> Journal:
+        """The journal of the source."""
+        return self._task.source.journal
 
     @property
     def _last_payload(self) -> dict[str, Any]:
@@ -227,8 +256,9 @@ class Restoration:
         Raises
         ------
         ValueError
-            The selector names several closed tasks, or no list is named,
-            and no list and no record holds the line of a subtask.
+            The journal has an unreadable line, the selector names
+            several closed tasks, or no list is named, and no list and no
+            record holds the line of a subtask.
         SelectionError
             The selector names no closed task.
         ListError
@@ -244,8 +274,9 @@ class Restoration:
         Raises
         ------
         ValueError
-            The selector names several closed tasks, or no list and no
-            record holds the line of a subtask.
+            The journal has an unreadable line, the selector names
+            several closed tasks, or no list and no record holds the
+            line of a subtask.
         SelectionError
             The selector names no closed task.
         ListError
@@ -263,8 +294,9 @@ class Restoration:
         Raises
         ------
         ValueError
-            The selector names several closed tasks, or no list and no
-            record holds the line of a subtask.
+            The journal has an unreadable line, the selector names
+            several closed tasks, or no list and no record holds the
+            line of a subtask.
         SelectionError
             The selector names no closed task.
         ListError

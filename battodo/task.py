@@ -288,11 +288,11 @@ class Task:
             The edit names a list that does not exist, or names none and
             the list that the task left does not exist.
         ValueError
-            The selector names several closed tasks, a field is
-            refused, the title or a description line is refused, the task
-            cannot take the edit, or no list and no record holds the line
-            of a subtask. Each refusal is raised before anything is
-            written.
+            The journal has an unreadable line, the selector names
+            several closed tasks, a field is refused, the title or a
+            description line is refused, the task cannot take the edit,
+            or no list and no record holds the line of a subtask. Each
+            refusal is raised before anything is written.
         """
         reopen = Reopen(self, edit, attrs, with_subtasks)
         reopen.write()

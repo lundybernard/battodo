@@ -31,6 +31,8 @@ description: Operate the btodo todo-list CLI — read ranked views, add, update,
   answer of `history` can miss events: it can show an old title, leave
   out a close, or not find a task. Tell the user about
   the warning before you add a task that `history` did not find.
+  A reopen is the exception: it refuses, and exits 1; see
+  [Reopen and move](#reopen-and-move).
 - Rank is computed at read time from priority, age and due date.
   Nothing is written to keep a rank current, and there is no `bump`
   command. A due date scales the priority: a task a month or more from
@@ -260,6 +262,19 @@ reopens it under the same id.
 - `--with-subtasks` on an open task exits 1.
 - Several closed tasks that match exit 1 and print one per line,
   `<id>  <last event day>  <title>`, as `history` does.
+- A reopen reads the task from the journal. While the journal has an
+  unreadable line, an `update` that no open task answers exits 1,
+  writes nothing, and names the journal file and the line numbers. The
+  refusal covers every reopen in the source directory until the user
+  repairs the line, also of a task that the line does not concern. An
+  `update` of an open task still works.
+- Ask the user to repair the unreadable line: to split a joined line
+  into its two records, or to restore a cut line from another copy of
+  the journal. Ask for a repair, not for a removal: a removal ends the
+  refusal and the warning, but the event stays lost. A reopen can then
+  write a second copy of an open task, restore an older state, or open
+  another task with the same title. After a removal, name the task by
+  its `[ID:]`, and check the result with the user.
 - The completed log keeps the record of each closing. A later `done`
   adds a new record on the same id. `history` lists the reopen as a
   `TaskUpdated` entry.
