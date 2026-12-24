@@ -16,7 +16,7 @@ from tests.sources import file_texts, source_dir
 from .cli_runner import run_cli
 
 FROZEN = datetime(2026, 8, 5, 10, 30, tzinfo=TZ)
-A_LIST = '# Chores\n\n## Open\n\n- [ ] Water the plants [ID:aa11aa]\n'
+A_LIST = '# Chores\n\n## Open\n\n- [ ] A recorded task [ID:aa11aa]\n'
 # One whole record, without its line end.
 RECORD = (
     '{"seq": 1, "event_id": "ffff-1", "stream_id": "task/aa11aa",'
@@ -24,8 +24,8 @@ RECORD = (
     ' "occurred_at": "2026-08-04T17:30:00+00:00",'
     ' "recorded_at": "2026-08-04T17:30:00+00:00",'
     ' "metadata": {"actor": "agent", "source_file": "chores.md"},'
-    ' "payload": {"snapshot": {"title": "Water the plants"},'
-    ' "attrs": {"note": "Dry"}}}'
+    ' "payload": {"snapshot": {"title": "A recorded task"},'
+    ' "attrs": {"note": "An old note"}}}'
 )
 CLOSE = (
     '{"seq": 3, "event_id": "ffff-3", "stream_id": "task/cc33cc",'
@@ -34,15 +34,15 @@ CLOSE = (
     ' "recorded_at": "2026-08-04T18:30:00+00:00",'
     ' "metadata": {"actor": "agent", "source_file": "chores.md"},'
     ' "payload": {"delta": {"done": [false, true]},'
-    ' "snapshot": {"title": "Mow", "done": false, "fields": {},'
-    ' "list": "chores"}, "ancestry": "Mow",'
+    ' "snapshot": {"title": "A closed task", "done": false, "fields": {},'
+    ' "list": "chores"}, "ancestry": "A closed task",'
     ' "completed_on": "2026-08-04"}}'
 )
 CUT_LINE = RECORD[:60]
 # What a command prints on stderr when line 2 of the journal is cut.
 WARNING = 'warning: {}: skipped each unreadable line: 2\n'
 # The line and the record of the task that a test adds.
-ADDED_LINE = '- [ ] Sweep [ADDED:2026-08-05] [ID:bb22bb]'
+ADDED_LINE = '- [ ] A new task [ADDED:2026-08-05] [ID:bb22bb]'
 ADDED_RECORD = {
     'seq': 2,
     'event_id': 'ffff-2',
@@ -56,7 +56,7 @@ ADDED_RECORD = {
     'payload': {
         'delta': {'ADDED': [None, '2026-08-05'], 'ID': [None, 'bb22bb']},
         'snapshot': {
-            'title': 'Sweep',
+            'title': 'A new task',
             'done': False,
             'fields': {'ADDED': '2026-08-05', 'ID': 'bb22bb'},
             'list': 'chores',
@@ -93,7 +93,9 @@ class DamagedJournalTests(TestCase):
     def test_missing_line_end(t) -> None:
         t.log.write_text(RECORD)
 
-        out, err, code = run_cli(['list', 'chores', 'add', 'Sweep'], t.env)
+        out, err, code = run_cli(
+            ['list', 'chores', 'add', 'A new task'], t.env
+        )
 
         t.assertEqual(out, f'{ADDED_LINE}\n{t.list}\n')
         t.assertEqual(err, '')
@@ -104,7 +106,9 @@ class DamagedJournalTests(TestCase):
     def test_cut_last_line(t) -> None:
         t.log.write_text(f'{RECORD}\n{CUT_LINE}')
 
-        out, err, code = run_cli(['list', 'chores', 'add', 'Sweep'], t.env)
+        out, err, code = run_cli(
+            ['list', 'chores', 'add', 'A new task'], t.env
+        )
 
         t.assertEqual(err, WARNING.format(t.log))
         t.assertEqual(out, f'{ADDED_LINE}\n{t.list}\n')
@@ -117,12 +121,12 @@ class DamagedJournalTests(TestCase):
     def test_cut_middle_line(t) -> None:
         journal = f'{RECORD}\n{CUT_LINE}\n{CLOSE}\n'
         writes = (
-            ['list', 'chores', 'add', 'Sweep'],
+            ['list', 'chores', 'add', 'A new task'],
             ['task', 'aa11aa', 'update', '-p', '4'],
             ['task', 'aa11aa', 'done'],
             ['task', 'aa11aa', 'done', '--scratch'],
-            ['task', 'aa11aa', 'note', 'Wet'],
-            ['task', 'aa11aa', 'add', 'Rinse'],
+            ['task', 'aa11aa', 'note', 'A note'],
+            ['task', 'aa11aa', 'add', 'A new subtask'],
             ['backfill'],
         )
         for args in writes:
@@ -145,7 +149,10 @@ class DamagedJournalTests(TestCase):
             str, tuple[str, list[list[str]], Callable[..., str], str]
         ] = {
             'the reopen of the parent is cut': (
-                '- [ ] Clean [ID:aa11aa]\n  - [ ] Dust [ID:bb22bb]\n',
+                (
+                    '- [ ] A parent task [ID:aa11aa]\n'
+                    '  - [ ] Its subtask [ID:bb22bb]\n'
+                ),
                 [
                     ['task', 'aa11aa', 'done'],
                     ['task', 'aa11aa', 'update', '--with-subtasks'],
@@ -165,16 +172,22 @@ class DamagedJournalTests(TestCase):
                 'aa11aa',
             ),
             'the close of a task with the same title is cut': (
-                '- [ ] Mow [ID:aa11aa]\n- [ ] Mow [ID:bb22bb]\n',
+                (
+                    '- [ ] A closed task [ID:aa11aa]\n'
+                    '- [ ] A closed task [ID:bb22bb]\n'
+                ),
                 [['task', 'aa11aa', 'done'], ['task', 'bb22bb', 'done']],
                 cut,
-                'Mow',
+                'A closed task',
             ),
             'the record of another task is cut': (
-                '- [ ] Mow [ID:aa11aa]\n- [ ] Sweep [ID:bb22bb]\n',
+                (
+                    '- [ ] A closed task [ID:aa11aa]\n'
+                    '- [ ] Another task [ID:bb22bb]\n'
+                ),
                 [
                     ['task', 'aa11aa', 'done'],
-                    ['task', 'bb22bb', 'note', 'Dusty'],
+                    ['task', 'bb22bb', 'note', 'A note'],
                 ],
                 cut,
                 'aa11aa',
@@ -210,7 +223,7 @@ class DamagedJournalTests(TestCase):
 
             t.assertEqual(err, warning)
             t.assertEqual(
-                out, 'Mow [ID:cc33cc]\n  2026-08-04  TaskCompleted\n'
+                out, 'A closed task [ID:cc33cc]\n  2026-08-04  TaskCompleted\n'
             )
             t.assertEqual(code, 0)
 
@@ -224,7 +237,7 @@ class DamagedJournalTests(TestCase):
                 loads(out),
                 {
                     'id': 'cc33cc',
-                    'title': 'Mow',
+                    'title': 'A closed task',
                     'entries': [
                         {
                             'kind': 'TaskCompleted',
@@ -237,10 +250,13 @@ class DamagedJournalTests(TestCase):
             t.assertEqual(code, 0)
 
         with t.subTest('a refusal follows the warning'):
-            out, err, code = run_cli(['task', 'Sweep', 'history'], t.env)
+            out, err, code = run_cli(
+                ['task', 'No such task', 'history'], t.env
+            )
 
             t.assertEqual(
-                err, f"{warning}no task in the journal matches 'Sweep'\n"
+                err,
+                f"{warning}no task in the journal matches 'No such task'\n",
             )
             t.assertEqual(out, '')
             t.assertEqual(code, 1)
@@ -266,7 +282,8 @@ class DamagedJournalTests(TestCase):
                     f'warning: {t.log}: skipped each unreadable line: 1\n',
                 )
                 t.assertEqual(
-                    out, 'Mow [ID:cc33cc]\n  2026-08-04  TaskCompleted\n'
+                    out,
+                    'A closed task [ID:cc33cc]\n  2026-08-04  TaskCompleted\n',
                 )
                 t.assertEqual(code, 0)
 

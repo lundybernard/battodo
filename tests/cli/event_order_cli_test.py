@@ -17,8 +17,8 @@ from .damaged_journal_cli_test import CUT_LINE, RECORD
 
 A_LIST = (
     '# Chores\n\n## Open\n\n'
-    '- [ ] Clean the house [ID:aa11aa]\n'
-    '  - [ ] Mop the floor [ID:bb22bb]\n'
+    '- [ ] A parent task [ID:aa11aa]\n'
+    '  - [ ] Its subtask [ID:bb22bb]\n'
 )
 # The time of RECORD, then each microsecond after it.
 FIRST = '2026-08-04T17:30:00+00:00'
@@ -98,7 +98,7 @@ class EventOrderTests(TestCase):
 def note(t: EventOrderTests, clock: str) -> dict[str, Any]:
     """The event that a note records when the clock reads `clock`."""
     t.utc_now.return_value = clock
-    _, _, code = run_cli(['task', 'aa11aa', 'note', 'Dusty'], t.env)
+    _, _, code = run_cli(['task', 'aa11aa', 'note', 'A note'], t.env)
     t.assertEqual(code, 0)
     return loads(t.log.read_text().splitlines()[-1])
 
