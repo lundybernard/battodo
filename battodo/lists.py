@@ -111,6 +111,16 @@ class TodoSource:
         return Projection(self.journal.events).lists
 
     @property
+    def skipped_names(self) -> list[str]:
+        """Each name in the journal that cannot name a list file, sorted."""
+        raise NotImplementedError
+
+    @cached_property
+    def _replayed(self) -> dict[str, ListState]:
+        """The state of each list that the journal holds, by its name."""
+        raise NotImplementedError
+
+    @property
     def _imported(self) -> bool:
         """Whether the journal holds the import of a list."""
         return any(

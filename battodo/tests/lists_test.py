@@ -198,7 +198,9 @@ class TodoSourceTests(TestCase):
 
     @patch(f'{SRC}.Projection', autospec=True)
     @patch.object(TodoSource, '_imported', new_callable=PropertyMock)
-    def test_states(t, imported: PropertyMock, projection: MagicMock) -> None:
+    def test__replayed(
+        t, imported: PropertyMock, projection: MagicMock
+    ) -> None:
         t.ts.journal = Mock(spec=['events'], events=sentinel.events)
         projection.return_value = Mock(
             spec=['lists'], lists={'a-list': sentinel.a_state}
@@ -206,20 +208,50 @@ class TodoSourceTests(TestCase):
 
         with t.subTest('none without an import'):
             imported.return_value = False
-            ret = t.ts.states
+            ret = t.ts._replayed
             t.assertEqual(ret, {})
 
         with t.subTest('the lists of the one replay, for each read'):
-            del t.ts.states
+            del t.ts._replayed
             imported.return_value = True
 
-            ret = t.ts.states
-            again = t.ts.states
+            ret = t.ts._replayed
+            again = t.ts._replayed
 
             t.assertEqual(ret, {'a-list': sentinel.a_state})
             t.assertIs(again, ret)
             # Once: a journal without an import is not replayed.
             projection.assert_called_once_with(sentinel.events)
+
+    def test_states(t) -> None:
+        listed = {
+            'a-list': sentinel.a_state,
+            'a list.old': sentinel.an_old,
+            # With `.md`, 255 bytes: the longest name of a file.
+            '\u00e9' * 126: sentinel.a_long,
+        }
+        cases = {
+            'the name of the log in another case': ['Completed'],
+            'a name that is too long for a file': ['\u00e9' * 126 + 'e'],
+            'a name that UTF-8 cannot hold': ['caf\udce9'],
+            'a name that leaves the source': ['../outside', '/a-root', '..'],
+            'a name that starts with a dot': ['.hidden'],
+            'a blank name': [' ', ''],
+            'the name of the completed log': ['completed'],
+            'a name with a control character': ['a\nlist', 'a\x7flist'],
+        }
+        for name, skipped in cases.items():
+            with t.subTest(f'{name}: skipped'):
+                t.ts._replayed = listed | dict.fromkeys(skipped, sentinel.bad)
+                ret = t.ts.states
+                t.assertEqual(ret, listed)
+
+    def test_skipped_names(t) -> None:
+        t.ts._replayed = dict.fromkeys(
+            ['a-list', '.hidden', '../outside'], sentinel.a_state
+        )
+        ret = t.ts.skipped_names
+        t.assertEqual(ret, ['../outside', '.hidden'])
 
     def test__imported(t) -> None:
         cases: dict[str, tuple[list[dict[str, str]], bool]] = {
