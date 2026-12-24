@@ -11,8 +11,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from battodo.item import Item, ItemJsonView, ItemView
+from battodo.item import Item
 from battodo.lists import TodoSource
+from battodo.present import ItemJsonView, ItemView
 from battodo.task import Task
 from tests.environment import TZ
 
@@ -87,7 +88,7 @@ SOON_TEXT = """Soon task
 
 
 class ItemJsonViewTests(TestCase):
-    """Contract tests for battodo.item.ItemJsonView.json."""
+    """Contract tests for battodo.present.ItemJsonView.json."""
 
     maxDiff = None
 
@@ -187,7 +188,7 @@ class ItemJsonViewTests(TestCase):
 
 
 class ItemViewTests(TestCase):
-    """Contract tests for battodo.item.ItemView.text."""
+    """Contract tests for battodo.present.ItemView.text."""
 
     maxDiff = None
 
