@@ -38,7 +38,7 @@ DESCRIBED = (
 # name the role the line plays, not any real task.
 SHAPES = {
     'blank runs between entries': (
-        '# Roles\n\n## Open\n\n\n- [ ] First task [P:1]\n\n\n\n'
+        '# A list\n\n## Open\n\n\n- [ ] First task [P:1]\n\n\n\n'
         '- [ ] Second task [P:2]\n\n## Done\n'
     ),
     'nested children': (
@@ -61,7 +61,7 @@ SHAPES = {
     'a comment line after a task': (
         '## Open\n\n- [ ] First task [P:1]\n<!-- Not a note. -->\n'
     ),
-    'no open section': '# Roles\n\nProse, and no section at all.\n',
+    'no open section': '# A list\n\nProse, and no section at all.\n',
     'an empty document': '',
 }
 

@@ -27,9 +27,9 @@ from .strategies import grammar
 # Title text an attribute syntax could claim: the separator, `=`, a
 # comma before a key, and an attribute block or a JSON object that
 # does not end the line.
-CLAIMED = [' | ', '=', ', cost=', '[attrs:{"a": "b"}', '{"cost": "1"}']
+CLAIMED = [' | ', '=', ', a_key=', '[attrs:{"a": "b"}', '{"a_key": "1"}']
 # Value text a block could end at or be read from.
-ENDINGS = [']', '"', '\\', '"}]', '[attrs:{}]', ', cost=5']
+ENDINGS = [']', '"', '\\', '"}]', '[attrs:{}]', ', a_key=5']
 
 
 class LogEntryTests(TestCase):

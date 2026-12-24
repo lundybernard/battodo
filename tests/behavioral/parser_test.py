@@ -94,7 +94,7 @@ class CompleteItemTests(TestCase):
         with t.subTest('a blank on either side leaves one blank behind'):
             source = source_dir(t)
             (source / 'a-list.md').write_text(
-                '# Roles\n\n## Open\n\n\n- [ ] First task [P:1]\n\n\n\n'
+                '# A heading\n\n## Open\n\n\n- [ ] First task [P:1]\n\n\n\n'
                 '- [ ] Second task [P:2]\n\n## Done\n'
             )
             conf: Any = configured({'source_dir': str(source)})
@@ -103,6 +103,6 @@ class CompleteItemTests(TestCase):
 
             t.assertEqual(
                 files(source)['a-list'],
-                '# Roles\n\n## Open\n\n\n- [ ] First task [P:1]\n\n\n\n'
+                '# A heading\n\n## Open\n\n\n- [ ] First task [P:1]\n\n\n\n'
                 '## Done\n',
             )

@@ -120,7 +120,7 @@ def attribute_segments() -> st.SearchStrategy[str]:
     """
     keys = either(
         st.from_regex(ATTRIBUTE_KEY, fullmatch=True),
-        st.sampled_from(['cost', 'note']),
+        st.sampled_from(['a_key', 'note']),
     )
     odd = either(attribute_values(), odd_values())
     some_odd = either(attribute_values(), odd)
@@ -148,7 +148,7 @@ def odd_values() -> st.SearchStrategy[str]:
 
     Some breaks follow a comma and lead a key, which does not split.
     """
-    breaks = ['\n', '\r', '\r\n', ',\ncost=', ',\r\nnote=']
+    breaks = ['\n', '\r', '\r\n', ',\na_key=', ',\r\nnote=']
     broken = st.tuples(
         attribute_values(),
         st.sampled_from(breaks),

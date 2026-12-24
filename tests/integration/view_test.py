@@ -162,7 +162,7 @@ class SelectionTests(TestCase):
             # not stop at it.
             write(source, 'study', '- [ ] A parked task [P:5]', parked=True)
             write(source, 'career', '- [ ] A task after the parked list [P:2]')
-            write(source, 'home-repair', '- [ ] The last task of all [P:2]')
+            write(source, 'd-list', '- [ ] The last task of all [P:2]')
 
             with t.subTest('a parked list is out, and every list after it in'):
                 ret = a_selection(source).categories
@@ -170,7 +170,7 @@ class SelectionTests(TestCase):
                     values(ret),
                     [
                         ('career', ['A task after the parked list'], 0),
-                        ('home-repair', ['The last task of all'], 0),
+                        ('d-list', ['The last task of all'], 0),
                     ],
                 )
 
@@ -274,7 +274,7 @@ class RowTests(TestCase):
             # Twenty days ahead, a recurrence ranks lower:
             # 5 x (0.5 + 0.5 x 10 / 23).
             'a recurrence due later is shown, ranked lower': (
-                '- [ ] A refill [P:5] [DUE:2026-08-25] [REPEAT:90d]',
+                '- [ ] A recurring task [P:5] [DUE:2026-08-25] [REPEAT:90d]',
                 default,
                 5 * (0.5 + 0.5 * 10 / 23),
             ),
