@@ -8,9 +8,8 @@ from json import dumps
 from unittest import TestCase
 
 from battodo.journal import Journal
-from tests.integration.lists_test import write
 from tests.integration.mutate.events import a_task_close, journal_events
-from tests.sources import source_dir
+from tests.sources import source_dir, write
 
 from .empty_input_cli_test import last_delta
 from .reopen_line_cli_test import a_closed_source, cli_update

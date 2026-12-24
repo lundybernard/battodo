@@ -6,9 +6,8 @@ output and the exit code.
 
 from unittest import TestCase
 
-from tests.integration.lists_test import write
 from tests.integration.refusal_order_test import held
-from tests.sources import source_dir
+from tests.sources import source_dir, write
 
 from .reopen_record_cli_test import cli_done
 

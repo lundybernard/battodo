@@ -9,8 +9,7 @@ from json import dumps
 from unittest import TestCase
 
 from battodo.journal import Journal
-from tests.integration.lists_test import write
-from tests.sources import source_dir
+from tests.sources import source_dir, write
 
 from .reopen_record_cli_test import cli_done
 

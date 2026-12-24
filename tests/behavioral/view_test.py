@@ -6,8 +6,8 @@ from unittest import TestCase
 from battodo.lists import TodoSource
 from battodo.present import View
 from battodo.view import Selection
-from tests.integration.view_test import NOW, write
-from tests.sources import source_dir
+from tests.environment import NOW
+from tests.sources import source_dir, write
 
 HEADER = 'Wednesday 2026-08-05 10:30'
 

@@ -10,11 +10,10 @@ from unittest import TestCase
 
 from battodo.journal import Journal
 from battodo.lib import add_item, complete_item, get_history, update_item
-from tests.integration.lists_test import write
 from tests.integration.mutate.events import a_task_close
 from tests.integration.mutate.samples import an_id_choice
 from tests.integration.refusal_order_test import configured
-from tests.sources import source_dir
+from tests.sources import source_dir, write
 
 WEST = timezone(timedelta(hours=-7))
 EAST = timezone(timedelta(hours=9))

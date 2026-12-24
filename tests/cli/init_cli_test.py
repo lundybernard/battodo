@@ -3,8 +3,7 @@
 from unittest import TestCase
 
 from tests.environment import SOURCE_VAR
-from tests.integration.lists_test import write
-from tests.sources import empty_dir, source_dir
+from tests.sources import empty_dir, source_dir, write
 
 from .cli_runner import run_cli
 from .damaged_journal_cli_test import RECORD

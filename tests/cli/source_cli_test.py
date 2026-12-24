@@ -10,8 +10,7 @@ from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
 from tests.environment import CLOCK, SOURCE_VAR
-from tests.integration.lists_test import write
-from tests.sources import empty_dir, make_source, source_dir
+from tests.sources import empty_dir, make_source, source_dir, write
 
 from .cli_runner import run_cli
 from .damaged_journal_cli_test import RECORD

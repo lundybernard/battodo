@@ -12,8 +12,7 @@ from unittest.mock import patch
 
 from battodo.journal import Journal
 from tests.environment import CLOCK, SOURCE_VAR, TZ
-from tests.integration.view_test import write
-from tests.sources import source_dir
+from tests.sources import source_dir, write
 
 from .cli_runner import run_cli
 

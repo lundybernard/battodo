@@ -5,29 +5,15 @@ asserts state; interaction checks stay in the isolation tests beside
 the code.
 """
 
-from pathlib import Path
 from unittest import TestCase
 
 from battodo.lists import TodoSource, discover_lists
-from tests.sources import source_dir
+from tests.sources import source_dir, write
 
-PARKED = '<!-- battodo:parked -->'
 # A document with a longer heading that starts with `## Open`.
 LONGER_HEADING = '# Longer heading\n\n## Open-prefixed heading\n'
 # A document that shows the list format in a fenced example.
 GUIDE = '# Guide\n\n```markdown\n## Open\n\n- [ ] fenced example task\n```\n'
-
-
-def write(source: Path, name: str, *items: str, parked: bool = False) -> Path:
-    """Write the list `name`, holding `items` in its open section."""
-    marker = f'{PARKED}\n\n' if parked else ''
-    path = source / f'{name}.md'
-    body = '\n'.join(items)
-    path.write_text(
-        f'# {name}\n\n{marker}## Open\n\n{body}\n',
-        encoding='utf-8',
-    )
-    return path
 
 
 class DiscoverListsTests(TestCase):

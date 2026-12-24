@@ -34,8 +34,8 @@ from battodo.lists import ListError, UninitializedError
 from battodo.selector import SelectionError
 from battodo.view.selection import SourceError
 from tests.environment import TZ
-from tests.integration.lists_test import write as write_list
 from tests.sources import make_source
+from tests.sources import write as write_list
 
 NOW = datetime(2026, 8, 5, 10, 30, tzinfo=TZ)
 A_LIST = """\

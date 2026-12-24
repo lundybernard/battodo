@@ -13,9 +13,8 @@ from battodo.lib import (
     complete_item,
     update_item,
 )
-from tests.integration.lists_test import write
 from tests.integration.refusal_order_test import NOW, configured
-from tests.sources import source_dir
+from tests.sources import source_dir, write
 
 
 class ListReadTests(TestCase):

@@ -10,6 +10,7 @@ collecting it.
 
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
+from datetime import datetime
 from os import environ
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
@@ -17,6 +18,9 @@ from zoneinfo import ZoneInfo
 # The zone of every fixture clock. A named zone, not a fixed offset, so
 # a fixture date keeps its local day across a daylight-saving change.
 TZ = ZoneInfo('America/Los_Angeles')
+
+# Wednesday mid-morning.
+NOW = datetime(2026, 8, 5, 10, 30, tzinfo=TZ)
 
 # The `datetime` that a CLI run reads. A test patches it to pin the clock.
 CLOCK = 'battodo.conf.datetime'

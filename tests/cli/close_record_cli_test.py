@@ -10,10 +10,9 @@ from pathlib import Path
 from unittest import TestCase
 
 from battodo.journal import Journal
-from tests.integration.lists_test import write
 from tests.integration.mutate.samples import an_id_choice
 from tests.integration.refusal_order_test import held
-from tests.sources import source_dir
+from tests.sources import source_dir, write
 
 from .reopen_record_cli_test import cli_done
 

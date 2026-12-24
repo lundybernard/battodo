@@ -11,6 +11,8 @@ from shutil import copytree
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
+PARKED = '<!-- battodo:parked -->'
+
 
 def source_dir(t: TestCase, lists: Path | None = None) -> Path:
     """A temporary source for `t`, removed when the test ends.
@@ -44,3 +46,15 @@ def make_source(path: Path, lists: Path | None = None) -> Path:
 def empty_dir(t: TestCase) -> Path:
     """A temporary directory with no file in it, for a test that needs one."""
     return Path(t.enterContext(TemporaryDirectory()))
+
+
+def write(source: Path, name: str, *items: str, parked: bool = False) -> Path:
+    """Write the list `name`, holding `items` in its open section."""
+    marker = f'{PARKED}\n\n' if parked else ''
+    path = source / f'{name}.md'
+    body = '\n'.join(items)
+    path.write_text(
+        f'# {name}\n\n{marker}## Open\n\n{body}\n',
+        encoding='utf-8',
+    )
+    return path

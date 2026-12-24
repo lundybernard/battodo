@@ -6,7 +6,6 @@ values; interaction checks stay in the isolation tests beside the
 code.
 """
 
-from datetime import datetime
 from json import loads
 from os import environ
 from pathlib import Path
@@ -18,28 +17,13 @@ from battodo.parser import TodoDocument
 from battodo.present import SelectionJsonView, View
 from battodo.rank import DEFAULT_DUE_CURVE, parse_curve
 from battodo.view import Row, Selection
-from tests.environment import TZ
-from tests.sources import source_dir, temporary_source
+from tests.environment import NOW
+from tests.sources import source_dir, temporary_source, write
 
-# Wednesday mid-morning.
-NOW = datetime(2026, 8, 5, 10, 30, tzinfo=TZ)
-PARKED = '<!-- battodo:parked -->'
 # The width the layout probes, through the variable the terminal size
 # reads first.
 WIDTH = 80
 LONG_TITLE = 'A very long task title that has to be clipped to fit'
-
-
-def write(source: Path, name: str, *items: str, parked: bool = False) -> Path:
-    """Write the list `name`, holding `items` in its open section."""
-    marker = f'{PARKED}\n\n' if parked else ''
-    path = source / f'{name}.md'
-    body = '\n'.join(items)
-    path.write_text(
-        f'# {name}\n\n{marker}## Open\n\n{body}\n',
-        encoding='utf-8',
-    )
-    return path
 
 
 class RenderedViewTests(TestCase):
