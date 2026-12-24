@@ -123,7 +123,7 @@ def get_list_warnings(
     """
     source = TodoSource.from_config(conf)
     found = SourceReplay(source).warnings
-    if not (with_journal and source.states):
+    if not (with_journal and source.imported):
         return found
     skipped = _journal_warning(source.journal)
     return [skipped, *found] if skipped else found

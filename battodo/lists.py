@@ -87,7 +87,7 @@ class TodoSource:
         and no list file counts (ADR 0009). Before that, the list files are
         the lists. Parked lists are included: a write must still reach them.
         """
-        return self._journal_lists or self.file_lists
+        return self._journal_lists if self.imported else self.file_lists
 
     @property
     def _journal_lists(self) -> list['TodoList']:
@@ -126,16 +126,28 @@ class TodoSource:
         Empty without an import. Then no event is replayed, so an odd
         record cannot stop a command that reads the files.
         """
-        if not self._imported:
+        if not self.imported:
             return {}
         return Projection(self.journal.events).lists
 
     @property
-    def _imported(self) -> bool:
-        """Whether the journal holds the import of a list."""
-        return any(
+    def imported(self) -> bool:
+        """Whether the journal holds the import of a list.
+
+        An import that btodo cannot read counts too: the list files must
+        not take the place of the lists of a damaged journal.
+        """
+        return self._unreadable_import or any(
             event.get('type') == IMPORTED_EVENT
             for event in self.journal.events
+        )
+
+    @property
+    def _unreadable_import(self) -> bool:
+        """Whether the journal names an import, and has an unreadable line."""
+        return (
+            bool(self.journal.unreadable)
+            and f'"type": "{IMPORTED_EVENT}"' in self.journal.text
         )
 
     @cached_property

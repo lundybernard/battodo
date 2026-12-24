@@ -21,8 +21,8 @@ class SourceReplay:
 
         Where the journal holds no import, btodo reads the files.
         """
-        if not self._source.states:
-            return self._skipped
+        if not self._source.imported:
+            return []
         return [*self._skipped, *self._differences, *self._unknown]
 
     @property
