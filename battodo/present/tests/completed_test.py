@@ -148,9 +148,9 @@ class RecordViewTests(TestCase):
 
         with t.subTest('the attributes follow the title'):
             attributes.reset_mock()
-            attributes.return_value = 'cost=45.00'
+            attributes.return_value = 'b_key=b value'
             ret = t.rv._task
-            t.assertEqual(ret, 'A parent > A record cost=45.00')
+            t.assertEqual(ret, 'A parent > A record b_key=b value')
 
     @patch.object(_RecordView, '_pairs', new_callable=PropertyMock)
     def test_attributes(t, pairs: PropertyMock) -> None:
@@ -161,9 +161,9 @@ class RecordViewTests(TestCase):
 
         with t.subTest('each after the last'):
             pairs.reset_mock()
-            pairs.return_value = ['a-key=a-value', 'cost=45.00']
+            pairs.return_value = ['a-key=a-value', 'b_key=b value']
             ret = t.rv._attributes
-            t.assertEqual(ret, 'a-key=a-value, cost=45.00')
+            t.assertEqual(ret, 'a-key=a-value, b_key=b value')
 
     def test_pairs(t) -> None:
         with t.subTest('none'):
@@ -175,12 +175,12 @@ class RecordViewTests(TestCase):
                 date(2026, 8, 4),
                 'chores',
                 'A parent > A record',
-                {'place': 'Main St, Suite 4', 'cost': '45.00'},
+                {'place': 'Main St, Suite 4', 'a_number': '4.50'},
             )
 
             ret = t.rv._pairs
 
-            t.assertEqual(ret, ['place=Main St, Suite 4', 'cost=45.00'])
+            t.assertEqual(ret, ['place=Main St, Suite 4', 'a_number=4.50'])
 
     def test_record(t) -> None:
         ret = t.rv._record
@@ -303,9 +303,9 @@ class RecordJsonViewTests(TestCase):
                 date(2026, 8, 4),
                 'chores',
                 'A parent > A record',
-                {'cost': '45.00'},
+                {'a_number': '4.50'},
             )
 
             ret = t.rjv.data
 
-            t.assertEqual(ret['attrs'], {'cost': '45.00'})
+            t.assertEqual(ret['attrs'], {'a_number': '4.50'})

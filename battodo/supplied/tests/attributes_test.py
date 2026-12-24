@@ -112,10 +112,10 @@ class SuppliedAttributesTests(TestCase):
             t.assertEqual(ret, [('a_key', 'a value'), ('note', 'a note')])
 
         with t.subTest('the note enters whole, never split'):
-            t.sa._raw_note = 'a note, cost=45.00'
+            t.sa._raw_note = 'a note, b_key=b value'
             ret = t.sa._pairs
             t.assertEqual(
-                ret, [('a_key', 'a value'), ('note', 'a note, cost=45.00')]
+                ret, [('a_key', 'a value'), ('note', 'a note, b_key=b value')]
             )
 
         with t.subTest('no note: the segment pairs alone'):
@@ -177,28 +177,28 @@ class SuppliedAttributesTests(TestCase):
                 ['place=Main St, Suite 4', 'sum=1+1=2'],
             ),
             'the split takes every space after the comma': (
-                'a_key=a value,  cost=45.00',
-                ['a_key=a value', 'cost=45.00'],
+                'a_key=a value,  b_key=b value',
+                ['a_key=a value', 'b_key=b value'],
             ),
             'and needs none': (
-                'a_key=a value,cost=45.00',
-                ['a_key=a value', 'cost=45.00'],
+                'a_key=a value,b_key=b value',
+                ['a_key=a value', 'b_key=b value'],
             ),
             'a line feed after the comma stays': (
-                'a_key=a value,\ncost=45.00',
-                ['a_key=a value,\ncost=45.00'],
+                'a_key=a value,\nb_key=b value',
+                ['a_key=a value,\nb_key=b value'],
             ),
             'a carriage return after the comma stays': (
-                'a_key=a value,\r\ncost=45.00',
-                ['a_key=a value,\r\ncost=45.00'],
+                'a_key=a value,\r\nb_key=b value',
+                ['a_key=a value,\r\nb_key=b value'],
             ),
             'a comma before a key outside the grammar stays': (
-                'a_key=a value, Cost=45.00, 2nd=b',
-                ['a_key=a value, Cost=45.00, 2nd=b'],
+                'a_key=a value, B_key=b value, 2nd=b',
+                ['a_key=a value, B_key=b value, 2nd=b'],
             ),
             'a comma before a word with no = stays': (
-                'a_key=a value, cost',
-                ['a_key=a value, cost'],
+                'a_key=a value, b_key',
+                ['a_key=a value, b_key'],
             ),
             'an empty text is one empty segment': ('', ['']),
         }
@@ -213,14 +213,14 @@ class AttributePairTests(TestCase):
     """Unit tests for battodo.supplied.attributes.AttributePair."""
 
     def setUp(t) -> None:
-        t.ap = AttributePair('cost', '45.00')
+        t.ap = AttributePair('a_number', '4.50')
 
     @patch(f'{SRC}.LineText', autospec=True)
     def test_checked(t, line_text: MagicMock) -> None:
         with t.subTest('the key against its value, on one line'):
             ret = t.ap.checked
-            line_text.assert_called_once_with("attribute 'cost'", '45.00')
-            t.assertEqual(ret, ('cost', line_text.return_value.checked))
+            line_text.assert_called_once_with("attribute 'a_number'", '4.50')
+            t.assertEqual(ret, ('a_number', line_text.return_value.checked))
 
         refused = {
             'a key with a capital': (
@@ -232,12 +232,12 @@ class AttributePairTests(TestCase):
                 "attribute key must be a lowercase identifier, not '1st'",
             ),
             'a key with a line break': (
-                ('cost\n', '45.00'),
-                "attribute key must be a lowercase identifier, not 'cost\\n'",
+                ('b_key\n', 'b value'),
+                "attribute key must be a lowercase identifier, not 'b_key\\n'",
             ),
             'an empty value': (
-                ('cost', ''),
-                "attribute 'cost' must hold a value",
+                ('b_key', ''),
+                "attribute 'b_key' must hold a value",
             ),
             'a key is read before its value': (
                 ('Place', ''),
@@ -267,7 +267,7 @@ class AttributeSegmentTests(TestCase):
 
         split = {
             'split at the first =': ('sum=1+1=2', ('sum', '1+1=2')),
-            'an empty value': ('cost=', ('cost', '')),
+            'an empty value': ('b_key=', ('b_key', '')),
             'spaces round the = stay': (
                 'a_key = a value',
                 ('a_key ', ' a value'),

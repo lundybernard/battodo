@@ -93,7 +93,7 @@ class HistoryEntryViewTests(TestCase):
             t.assertEqual(ret, ['  the day  TaskCompleted'])
 
         with t.subTest('then each attribute, in recorded order'):
-            t.entry.attrs = {'place': 'Main St, Suite 4', 'cost': '45.00'}
+            t.entry.attrs = {'place': 'Main St, Suite 4', 'a_number': '4.50'}
 
             ret = t.hev.lines
 
@@ -102,7 +102,7 @@ class HistoryEntryViewTests(TestCase):
                 [
                     '  the day  TaskCompleted',
                     '    place=Main St, Suite 4',
-                    '    cost=45.00',
+                    '    a_number=4.50',
                 ],
             )
 
@@ -166,7 +166,7 @@ class HistoryEntryJsonViewTests(TestCase):
         t.entry = Mock(spec=['kind', 'day', 'attrs'])
         t.entry.kind = 'TaskCompleted'
         t.entry.day = date(2026, 9, 30)
-        t.entry.attrs = {'cost': '45.00'}
+        t.entry.attrs = {'a_number': '4.50'}
         t.hejv = _HistoryEntryJsonView(t.entry)
 
     def test_data(t) -> None:
@@ -176,6 +176,6 @@ class HistoryEntryJsonViewTests(TestCase):
             {
                 'kind': 'TaskCompleted',
                 'day': '2026-09-30',
-                'attrs': {'cost': '45.00'},
+                'attrs': {'a_number': '4.50'},
             },
         )

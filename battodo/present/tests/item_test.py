@@ -29,11 +29,13 @@ class ItemViewTests(TestCase):
     @patch.object(ItemView, '_rows', new_callable=PropertyMock)
     def test_text(t, rows: PropertyMock, outline: PropertyMock) -> None:
         rows.return_value = [('list', 'a-list'), ('REPEAT', '30d')]
-        outline.return_value = ['    [ ] Sweep']
+        outline.return_value = ['    [ ] A fieldless subtask']
 
         with t.subTest('the title, then one row per value, aligned'):
             ret = t.iv.text
-            t.assertEqual(ret, 'Deck rebuild\n  list    a-list\n  REPEAT  30d')
+            t.assertEqual(
+                ret, 'A parent task\n  list    a-list\n  REPEAT  30d'
+            )
 
         with t.subTest('the subtasks follow under their own label'):
             t.item.subtasks = [brush_node()]
@@ -42,11 +44,11 @@ class ItemViewTests(TestCase):
 
             t.assertEqual(
                 ret,
-                'Deck rebuild\n'
+                'A parent task\n'
                 '  list    a-list\n'
                 '  REPEAT  30d\n'
                 '  subtasks\n'
-                '    [ ] Sweep',
+                '    [ ] A fieldless subtask',
             )
 
     def test_rows(t) -> None:
@@ -56,7 +58,7 @@ class ItemViewTests(TestCase):
                 ret,
                 [
                     ('list', 'a-list'),
-                    ('id', '9o71lx'),
+                    ('id', '1t01ab'),
                     ('rank', '10.0'),
                     ('P', '4.0'),
                     ('LOE', '8'),
@@ -116,7 +118,7 @@ class ItemViewTests(TestCase):
     @patch.object(ItemView, '_subtasks', new_callable=PropertyMock)
     def test_outline(t, subtasks: PropertyMock) -> None:
         subtask = Mock(spec=_SubtaskView)
-        subtask.lines = ['[ ] Chip the brush', '  [x] Buy the lumber']
+        subtask.lines = ['[ ] A fielded subtask', '  [x] A closed subtask']
         subtasks.return_value = [subtask]
 
         ret = t.iv._outline
@@ -124,7 +126,7 @@ class ItemViewTests(TestCase):
         # Two indents in: one below the label, which sits one in.
         t.assertEqual(
             ret,
-            ['    [ ] Chip the brush', '      [x] Buy the lumber'],
+            ['    [ ] A fielded subtask', '      [x] A closed subtask'],
         )
 
     @patch(f'{SRC}._SubtaskView', autospec=True)
@@ -156,9 +158,9 @@ class SubtaskViewTests(TestCase):
     @patch.object(_SubtaskView, '_subtasks', new_callable=PropertyMock)
     @patch.object(_SubtaskView, '_line', new_callable=PropertyMock)
     def test_lines(t, line: PropertyMock, subtasks: PropertyMock) -> None:
-        line.return_value = '[ ] Chip the brush'
+        line.return_value = '[ ] A fielded subtask'
         child = Mock(spec=_SubtaskView)
-        child.lines = ['[x] Buy the lumber', '  [ ] Sand the boards']
+        child.lines = ['[x] A closed subtask', '  [ ] A deep subtask']
         subtasks.return_value = [child]
 
         ret = t.sv.lines
@@ -167,9 +169,9 @@ class SubtaskViewTests(TestCase):
         t.assertEqual(
             ret,
             [
-                '[ ] Chip the brush',
-                '  [x] Buy the lumber',
-                '    [ ] Sand the boards',
+                '[ ] A fielded subtask',
+                '  [x] A closed subtask',
+                '    [ ] A deep subtask',
             ],
         )
 
@@ -181,7 +183,7 @@ class SubtaskViewTests(TestCase):
 
         ret = t.sv._line
 
-        t.assertEqual(ret, '[x] Chip the brush [LOE:2]')
+        t.assertEqual(ret, '[x] A fielded subtask [LOE:2]')
 
     def test_subtasks(t) -> None:
         deeper = Mock(spec=TaskNode)
@@ -249,7 +251,7 @@ class ItemJsonViewTests(TestCase):
         t, subtasks: PropertyMock, earliest_due: PropertyMock
     ) -> None:
         child = Mock(spec=_SubtaskJsonView)
-        child.data = {'title': 'Sweep'}
+        child.data = {'title': 'A fieldless subtask'}
         subtasks.return_value = [child]
         earliest_due.return_value = '2026-08-03'
 
@@ -259,8 +261,8 @@ class ItemJsonViewTests(TestCase):
                 ret,
                 {
                     'list': 'a-list',
-                    'id': '9o71lx',
-                    'title': 'Deck rebuild',
+                    'id': '1t01ab',
+                    'title': 'A parent task',
                     'done': False,
                     # Rounded to the places the document publishes.
                     'rank': 10.01,
@@ -272,7 +274,7 @@ class ItemJsonViewTests(TestCase):
                     'repeat': '30d',
                     'tags': ['yard', 'summer'],
                     'description': None,
-                    'subtasks': [{'title': 'Sweep'}],
+                    'subtasks': [{'title': 'A fieldless subtask'}],
                 },
             )
 
@@ -340,7 +342,7 @@ class SubtaskJsonViewTests(TestCase):
         t, subtasks: PropertyMock, earliest_due: PropertyMock
     ) -> None:
         child = Mock(spec=_SubtaskJsonView)
-        child.data = {'title': 'Buy the lumber'}
+        child.data = {'title': 'A closed subtask'}
         subtasks.return_value = [child]
         earliest_due.return_value = '2026-08-03'
 
@@ -350,7 +352,7 @@ class SubtaskJsonViewTests(TestCase):
                 ret,
                 {
                     'id': 'abc123',
-                    'title': 'Chip the brush',
+                    'title': 'A fielded subtask',
                     'done': False,
                     'loe': 2,
                     'due': '2026-09-01',
@@ -358,7 +360,7 @@ class SubtaskJsonViewTests(TestCase):
                     'repeat': None,
                     'tags': ['yard', 'summer'],
                     'description': None,
-                    'subtasks': [{'title': 'Buy the lumber'}],
+                    'subtasks': [{'title': 'A closed subtask'}],
                 },
             )
 
@@ -372,7 +374,7 @@ class SubtaskJsonViewTests(TestCase):
                 raw_index=1,
                 indent=2,
                 done=True,
-                title='Sweep',
+                title='A fieldless subtask',
                 fields={},
             )
             subtasks.return_value = []
@@ -384,7 +386,7 @@ class SubtaskJsonViewTests(TestCase):
                 ret,
                 {
                     'id': None,
-                    'title': 'Sweep',
+                    'title': 'A fieldless subtask',
                     'done': True,
                     'loe': None,
                     'due': None,
@@ -416,7 +418,7 @@ def deck_node() -> TaskNode:
         raw_index=0,
         indent=0,
         done=False,
-        title='Deck rebuild',
+        title='A parent task',
         fields={
             'P': '4',
             'LOE': '8',
@@ -424,7 +426,7 @@ def deck_node() -> TaskNode:
             'REPEAT': '30d',
             'TAGS': 'yard,summer',
             'ADDED': '2026-07-06',
-            'ID': '9o71lx',
+            'ID': '1t01ab',
         },
     )
 
@@ -446,7 +448,7 @@ def brush_node() -> TaskNode:
         raw_index=2,
         indent=2,
         done=False,
-        title='Chip the brush',
+        title='A fielded subtask',
         fields={
             'LOE': '2',
             'DUE': '2026-09-01',

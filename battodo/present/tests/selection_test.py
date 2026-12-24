@@ -432,7 +432,7 @@ class RowJsonViewTests(TestCase):
         t.task.earliest_due = '2026-08-03'
         t.task.added = '2026-07-29'
         t.task.repeat = None
-        t.task.tags = ['home']
+        t.task.tags = ['a-tag']
 
         t.row = Mock(spec=Row)
         t.row.task = t.task
@@ -457,7 +457,7 @@ class RowJsonViewTests(TestCase):
                     'earliest_due': '2026-08-03',
                     'added': '2026-07-29',
                     'repeat': None,
-                    'tags': ['home'],
+                    'tags': ['a-tag'],
                     'subtasks': 0,
                 },
             )
