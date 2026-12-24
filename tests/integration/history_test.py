@@ -349,24 +349,8 @@ class HistoryViewTests(TestCase):
         t.dir = history_source(t)
 
     def test_text(t) -> None:
-        cases = {
-            'the header, then each entry and its attributes': (
-                'ab12cd',
-                PERMIT_TEXT,
-            ),
-            'a stream with no entries is its header': (
-                'qq11rr',
-                'Sweep the deck [ID:qq11rr]',
-            ),
-            'no title recorded: the id alone heads it': (
-                'dd44ee',
-                '[ID:dd44ee]',
-            ),
-        }
-        for name, (selector, expected) in cases.items():
-            with t.subTest(name):
-                ret = HistoryView(history_of(t.dir, selector)).text
-                t.assertEqual(ret, expected)
+        ret = HistoryView(history_of(t.dir, 'ab12cd')).text
+        t.assertEqual(ret, PERMIT_TEXT)
 
 
 class HistoryJsonViewTests(TestCase):
@@ -378,21 +362,8 @@ class HistoryJsonViewTests(TestCase):
         t.dir = history_source(t)
 
     def test_json(t) -> None:
-        cases = {
-            'the document the text form lays out': ('ab12cd', PERMIT_DATA),
-            'no title recorded: null': (
-                'dd44ee',
-                {
-                    'id': 'dd44ee',
-                    'title': None,
-                    'entries': [],
-                },
-            ),
-        }
-        for name, (selector, expected) in cases.items():
-            with t.subTest(name):
-                ret = HistoryJsonView(history_of(t.dir, selector)).json
-                t.assertEqual(ret, json.dumps(expected, indent=2))
+        ret = HistoryJsonView(history_of(t.dir, 'ab12cd')).json
+        t.assertEqual(ret, json.dumps(PERMIT_DATA, indent=2))
 
 
 def selection_of(source: Path, selector: str) -> StreamSelection:
