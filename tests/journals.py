@@ -26,6 +26,10 @@ ENVELOPE = {
     'metadata': {'actor': 'agent', 'source_file': 'a-list.md'},
     'payload': {},
 }
+# The task lines of the list that a replay starts from.
+PARENT = '- [ ] A parent [DUE:2026-10-02] [REPEAT:7d] [ID:parent]'
+CHILD = '  - [ ] A child [ID:child1]'
+TASK = '- [ ] A task [P:3] [ID:atask1]'
 
 
 def write_journal(source: Path, records: list[dict[str, Any]]) -> None:
@@ -52,6 +56,22 @@ def an_import(name: str, text: str, **envelope: Any) -> dict[str, Any]:
         'occurred_at': '2026-10-01T00:00:00+00:00',
         'payload': {'snapshot': snapshot},
         **envelope,
+    }
+
+
+def a_list(*lines: str) -> str:
+    """The text of a list that holds `lines` between header and footer."""
+    return '\n'.join(['## Open', '', *lines, '', '## Done', ''])
+
+
+def a_record(kind: str, stream: str, **payload: Any) -> dict[str, Any]:
+    """One record on the stream of a task, one day after the import."""
+    return {
+        'event_id': f'{kind}-{stream}',
+        'stream_id': f'task/{stream}',
+        'type': kind,
+        'occurred_at': '2026-10-02T08:30:00.000001+00:00',
+        'payload': payload,
     }
 
 
