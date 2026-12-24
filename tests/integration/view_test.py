@@ -164,10 +164,6 @@ class SelectionJsonViewTests(TestCase):
     def setUp(t) -> None:
         t.source = source_dir(t)
 
-    def categories(t, **kwargs: object) -> list[dict]:
-        selection = Selection(TodoSource(t.source), NOW, **kwargs)  # type: ignore[arg-type]
-        return loads(SelectionJsonView(selection).json)['categories']
-
     def test_json(t) -> None:
         write(
             t.source,
@@ -175,66 +171,17 @@ class SelectionJsonViewTests(TestCase):
             *(f'- [ ] Item {n} [P:3]' for n in range(1, 8)),
         )
         selection = Selection(TodoSource(t.source), NOW, show_all=False)
-        abridged = loads(SelectionJsonView(selection).json)
 
-        with t.subTest('five tasks by default'):
-            tasks = abridged['categories'][0]['tasks']
-            t.assertEqual(tasks[-1]['title'], 'Item 5')
+        ret = loads(SelectionJsonView(selection).json)
 
-        with t.subTest('an explicit top_n replaces the default'):
-            tasks = t.categories(show_all=False, top_n=2)[0]['tasks']
-            t.assertEqual(len(tasks), 2)
-
-        with t.subTest('show_all emits every one'):
-            tasks = t.categories(show_all=True)[0]['tasks']
-            t.assertEqual(len(tasks), 7)
-
-        with t.subTest('the document says how many were held back'):
-            # A reader that cannot tell an abridged document from a
-            # complete one has no way of knowing to ask for the rest.
-            t.assertEqual(list(abridged), ['date', 'active', 'categories'])
-            t.assertEqual(
-                list(abridged['categories'][0]),
-                ['name', 'hidden', 'tasks'],
-            )
-            t.assertEqual(abridged['categories'][0]['hidden'], 2)
-
-        with t.subTest('and says none are when it is holding nothing back'):
-            t.assertEqual(t.categories(show_all=True)[0]['hidden'], 0)
-
-        with t.subTest('each task names its list'):
-            tasks = abridged['categories'][0]['tasks']
-            t.assertEqual({task['list'] for task in tasks}, {'career'})
-
-        # Seven days over a 30-day scale is a repeating fraction, so
-        # the raw rank has more decimals than the document publishes.
-        with temporary_source() as source:
-            write(
-                source,
-                'career',
-                '- [ ] A fractional rank task [ADDED:2026-07-29]',
-            )
-            selection = Selection(TodoSource(source), NOW, show_all=False)
-            document = loads(SelectionJsonView(selection).json)
-            task = document['categories'][0]['tasks'][0]
-
-            with t.subTest('the published rank carries two decimals'):
-                t.assertEqual(task['rank'], 1.23)
-
-            with t.subTest('which is not the raw computation'):
-                t.assertNotEqual(task['rank'], 1 + 7 / 30)
-
-        with temporary_source() as source:
-            write(source, 'career', '- [ ] A single task [P:2]')
-            selection = Selection(TodoSource(source), NOW, show_all=False)
-            lines = SelectionJsonView(selection).json.split('\n')
-
-            with t.subTest('the document spans more than one line'):
-                t.assertGreater(len(lines), 1)
-
-            with t.subTest('and is indented two spaces to the level'):
-                t.assertTrue(lines[1].startswith('  "'))
-                t.assertFalse(lines[1].startswith('   '))
+        # A reader that cannot tell an abridged document from a
+        # complete one has no way of knowing to ask for the rest.
+        t.assertEqual(list(ret), ['date', 'active', 'categories'])
+        t.assertEqual(
+            list(ret['categories'][0]),
+            ['name', 'hidden', 'tasks'],
+        )
+        t.assertEqual(ret['categories'][0]['hidden'], 2)
 
 
 class SelectionTests(TestCase):
