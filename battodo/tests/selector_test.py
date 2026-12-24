@@ -211,6 +211,40 @@ class SelectorTests(TestCase):
 
             t.assertEqual(ret, [later])
 
+        with t.subTest('one character is a part of a title'):
+            selector = Selector('q')
+
+            ret = selector.matches([carrier, quoting, leading, later])
+
+            t.assertEqual(ret, [quoting, later])
+
+        with t.subTest('raises SelectionError when empty, on a blank id too'):
+            selector = Selector(' ')
+            blank_carrier = a_candidate(' ', 'The carrier of a blank id')
+
+            with t.assertRaises(SelectionError) as caught:
+                selector.matches([blank_carrier])
+
+            t.assertEqual(
+                str(caught.exception),
+                "selector ' ' is empty: name a task by its [ID:] value, "
+                'or by a part of its title',
+            )
+
+        for text, refusal in {
+            '': "selector '' is empty: name a task by its [ID:] value, "
+            'or by a part of its title',
+            ' \t\n': "selector ' \\t\\n' is empty: name a task by its [ID:] "
+            'value, or by a part of its title',
+        }.items():
+            with t.subTest('raises SelectionError when empty', text=text):
+                selector = Selector(text)
+
+                with t.assertRaises(SelectionError) as caught:
+                    selector.matches([])
+
+                t.assertEqual(str(caught.exception), refusal)
+
     def test__in_title(t) -> None:
         cases = {
             'a title that holds it, in any case': ('Quotes aB12', True),

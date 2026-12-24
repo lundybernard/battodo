@@ -215,6 +215,8 @@ def get_history(conf: Configuration, now: datetime, *, selector: str) -> str:
     ValueError
         The selector does not name exactly one task in the journal, or
         the configured format is not one of FORMATS.
+    SelectionError
+        The selector is empty.
     """
     history = TaskHistory.from_config(conf, now, selector=selector)
     if _is_json(conf):
@@ -377,8 +379,8 @@ def update_item(
     ListError
         `list_name` names no list.
     SelectionError
-        The selector names several open tasks, or names no open task
-        and no closed task.
+        The selector is empty, names several open tasks, or names no
+        open task and no closed task.
     ValueError
         The attributes do not read, nothing named changes an open
         task, the task cannot carry a field, a supplied value is

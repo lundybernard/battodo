@@ -243,6 +243,12 @@ A selector that matches nothing, or more than one open task, is an
 error. The message names the candidates. Narrow the selector, or take
 the id from `--format json` output.
 
+Every command that takes a selector refuses an empty one, `add --parent`
+included: the command exits 1 and writes nothing. A selector that holds
+only white space is empty. The message quotes the selector as given:
+`selector '' is empty: name a task by its [ID:] value, or by a part of
+its title`.
+
 `history` resolves its selector against the journal instead of the
 lists. A title selector matches the current title of each task, and a
 finished task stays in reach. Read a finished task's attributes and

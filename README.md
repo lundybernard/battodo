@@ -187,8 +187,8 @@ Renew the parking permit [ID:3usdig]
 
 The selector is the `[ID:]` of the task, or a case-insensitive part of
 its current title. It reads the journal, not the lists, so a finished
-one-shot task stays in reach. A selector that names no task is
-refused. A selector that names several is refused, and the message
+one-shot task stays in reach. A selector that is empty or names no task
+is refused. A selector that names several is refused, and the message
 names each candidate on a line of its own: its id, the day of its last
 event and its title, newest first. Entries run newest first: by day,
 and on one day the later event in the journal comes first. A completion

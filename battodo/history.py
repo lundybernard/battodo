@@ -71,6 +71,8 @@ class TaskHistory:
         ------
         ValueError
             The selector names no stream, or several.
+        SelectionError
+            The selector is empty.
         """
         return StreamSelection(self._streams, self._selector).stream
 
@@ -138,6 +140,8 @@ class StreamSelection:
             The selector names no stream, or several. Several are named
             one per line: the id, the day of the last event and the
             title, newest first.
+        SelectionError
+            The selector is empty.
         """
         found = self.candidates
         if not found:
@@ -158,7 +162,13 @@ class StreamSelection:
 
     @property
     def candidates(self) -> list['TaskStream']:
-        """Every stream the selector names, in journal order."""
+        """Every stream the selector names, in journal order.
+
+        Raises
+        ------
+        SelectionError
+            The selector is empty.
+        """
         return Selector(self._selector).matches(self._streams)
 
 

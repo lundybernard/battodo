@@ -99,6 +99,12 @@ DATE = Refusal(
 MISSING = Refusal(
     'selector', {'selector': 'missing'}, "no open task matches 'missing'"
 )
+EMPTY = Refusal(
+    'empty selector',
+    {'selector': ''},
+    "selector '' is empty: name a task by its [ID:] value, or by a part of "
+    'its title',
+)
 TWINS = "'twin' matches 2 open tasks: 'A twin', 'Another twin'"
 CLOSED_TWINS = (
     "'closed twin' matches 2 tasks in the journal:\n"
@@ -252,9 +258,10 @@ class RefusalOrderTests(TestCase):
 
         for form in ('text', 'json'):
             with t.subTest(case=f'the {form} form'):
-                t.assert_order(
-                    read, [FORMAT, NO_HOME, MISSING, CURVE], format=form
-                )
+                for selector in (MISSING, EMPTY):
+                    t.assert_order(
+                        read, [FORMAT, NO_HOME, selector, CURVE], format=form
+                    )
 
     def test_get_history(t) -> None:
         read = partial(get_history, selector='cl01aa')
@@ -266,7 +273,10 @@ class RefusalOrderTests(TestCase):
 
         for form in ('text', 'json'):
             with t.subTest(case=f'the {form} form'):
-                t.assert_order(read, [FORMAT, NO_HOME, no_task], format=form)
+                for selector in (no_task, EMPTY):
+                    t.assert_order(
+                        read, [FORMAT, NO_HOME, selector], format=form
+                    )
 
     def test_get_completed(t) -> None:
         read = partial(get_completed, period='week')
@@ -315,11 +325,13 @@ class RefusalOrderTests(TestCase):
             )
             last = [TITLE, DESCRIPTION]
 
-            t.assert_order(
-                write, [ATTRS, NOTE, t.unknown_list, *fields, missing, *last]
-            )
-            t.assert_order(write, [*fields, missing, other_list, *last])
-            t.assert_order(write, [ATTRS, NOTE, NO_HOME, *fields, missing])
+            for parent in (missing, EMPTY._replace(inputs={'parent': ''})):
+                t.assert_order(
+                    write,
+                    [ATTRS, NOTE, t.unknown_list, *fields, parent, *last],
+                )
+                t.assert_order(write, [*fields, parent, other_list, *last])
+                t.assert_order(write, [ATTRS, NOTE, NO_HOME, *fields, parent])
 
     def test_update_item(t) -> None:
         with t.subTest(case='an open task'):
@@ -348,6 +360,13 @@ class RefusalOrderTests(TestCase):
                 write, [ATTRS, NOTE, NO_HOME, with_subtasks, *fields]
             )
             t.assert_order(write, [NO_HOME, nothing])
+            # The update looks for an open task before it reads the edit.
+            t.assert_order(
+                write,
+                [ATTRS, NOTE, NO_HOME, EMPTY, with_subtasks, *fields, *texts],
+            )
+            t.assert_order(write, [EMPTY, t.unknown_list])
+            t.assert_order(write, [EMPTY, nothing])
 
         # The task is read at the first input that is compared with it.
         with t.subTest(case='several open tasks'):
@@ -466,14 +485,16 @@ class RefusalOrderTests(TestCase):
                 '--repeat None',
             )
 
-            for last in (MISSING, weekly, odd, weekly_and_odd):
+            for last in (weekly, odd, weekly_and_odd):
                 t.assert_order(write, [ATTRS, NOTE, DATE, last])
-            t.assert_order(write, [ATTRS, NOTE, DATE, NO_HOME, MISSING])
+            for last in (MISSING, EMPTY):
+                t.assert_order(write, [ATTRS, NOTE, DATE, NO_HOME, last])
 
         with t.subTest(case='a scratch'):
             write = partial(complete_item, selector='ta01aa', scratch=True)
 
-            t.assert_order(write, [ATTRS, NOTE, DATE, MISSING])
+            for last in (MISSING, EMPTY):
+                t.assert_order(write, [ATTRS, NOTE, DATE, last])
 
     def test_annotate_item(t) -> None:
         text = Refusal('text', {'text': ''}, NOTE.text)
@@ -484,8 +505,9 @@ class RefusalOrderTests(TestCase):
         )
         write = partial(annotate_item, selector='ta01aa', text='A note')
 
-        t.assert_order(write, [ATTRS, text, NO_HOME, MISSING])
-        t.assert_order(write, [nothing, NO_HOME, MISSING])
+        for selector in (MISSING, EMPTY):
+            t.assert_order(write, [ATTRS, text, NO_HOME, selector])
+            t.assert_order(write, [nothing, NO_HOME, selector])
 
 
 # What a call of battodo.lib raises to refuse. An unknown home directory is
