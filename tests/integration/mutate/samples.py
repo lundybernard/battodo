@@ -75,6 +75,18 @@ TWO_ID_TASKS = (
 # Two top-level chores, for the lists that a test writes.
 FIRST_CHORE = '- [ ] A first chore [P:1] [ID:fc01ab]'
 LAST_CHORE = '- [ ] A last chore [P:1] [ID:lc01ab]'
+# A closed step above steps with no id, one of them under an open step. The
+# titles name the role each line plays.
+STEPS_BELOW = (
+    '- [ ] A chore [P:1] [ID:oc05ab]',
+    '  - [x] A closed step [ID:cs01ab]',
+    '    - [x] A first step below it',
+    '      - [x] A deeper step',
+    '    - [ ] A step that is open [ID:so05ab]',
+    '      - [x] A step under an open one',
+    '    - [x] A last step below it',
+    '  - [x] A step beside it',
+)
 
 
 # A list of chores with repeating steps. The titles name the role each
