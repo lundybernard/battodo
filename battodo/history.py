@@ -23,6 +23,8 @@ from .selector import Selector
 
 # The text form of a history indents each level by two spaces.
 INDENT = '  '
+# A history lists each event of these kinds, with attributes or without.
+CLOSE_KINDS = (COMPLETED_EVENT, SCRATCHED_EVENT)
 
 
 class TaskHistory:
@@ -100,14 +102,16 @@ class TaskHistory:
         scratch each close the task. Newest first: by day, then the
         later event in the journal first.
         """
-        closes = (COMPLETED_EVENT, SCRATCHED_EVENT)
-        listed = [
+        return sorted(self._listed, key=attrgetter('day'), reverse=True)
+
+    @property
+    def _listed(self) -> list['HistoryEntry']:
+        """Each entry that the history lists, the last in the journal first."""
+        return [
             entry
             for entry in self._own_entries
-                if entry.kind in closes or entry.reopen or entry.attrs
-        ]  # fmt: skip
-        newest = reversed(listed)
-        return sorted(newest, key=attrgetter('day'), reverse=True)
+                if entry.kind in CLOSE_KINDS or entry.reopen or entry.attrs
+        ][::-1]  # fmt: skip
 
     @property
     def _own_entries(self) -> list['HistoryEntry']:

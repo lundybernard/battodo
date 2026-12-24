@@ -91,12 +91,24 @@ class TaskHistoryTests(TestCase):
         ret = t.th.title
         t.assertEqual(ret, 'A task title')
 
+    @patch.object(TaskHistory, '_listed', new_callable=PropertyMock)
+    def test_entries(t, listed: PropertyMock) -> None:
+        completed = an_entry('TaskCompleted', date(2026, 9, 30), {})
+        annotated = an_entry('TaskAnnotated', date(2026, 9, 30), {'k': 'v'})
+        backdated = an_entry('TaskCompleted', date(2026, 9, 2), {})
+        scratched = an_entry('TaskScratched', date(2026, 10, 2), {})
+        listed.return_value = [scratched, backdated, annotated, completed]
+
+        ret = t.th.entries
+
+        # Newest first by day. A tie keeps its order.
+        t.assertEqual(ret, [scratched, annotated, completed, backdated])
+
     @patch.object(TaskHistory, '_own_entries', new_callable=PropertyMock)
-    def test_entries(t, own_entries: PropertyMock) -> None:
+    def test__listed(t, own_entries: PropertyMock) -> None:
         added = an_entry('TaskAdded', date(2026, 9, 1), {})
         updated = an_entry('TaskUpdated', date(2026, 9, 2), {'k': 'v'})
         completed = an_entry('TaskCompleted', date(2026, 9, 30), {})
-        annotated = an_entry('TaskAnnotated', date(2026, 9, 30), {'k': 'v'})
         reopened = an_entry('TaskUpdated', date(2026, 10, 1), {})
         reopened.reopen = True
         scratched = an_entry('TaskScratched', date(2026, 10, 2), {})
@@ -104,18 +116,14 @@ class TaskHistoryTests(TestCase):
             added,
             updated,
             completed,
-            annotated,
             reopened,
             scratched,
         ]
 
-        ret = t.th.entries
+        ret = t.th._listed
 
-        # Newest first by day. In a tie, the later event comes first.
-        t.assertEqual(
-            ret,
-            [scratched, reopened, annotated, completed, updated],
-        )
+        # The last in the journal first, without the plain add.
+        t.assertEqual(ret, [scratched, reopened, completed, updated])
 
     @patch(f'{SRC}.HistoryEntry', autospec=True)
     @patch.object(TaskHistory, '_stream', new_callable=PropertyMock)
