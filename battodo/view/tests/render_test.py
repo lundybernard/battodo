@@ -155,10 +155,11 @@ class RowViewTests(TestCase):
     """Unit tests for battodo.view.render.RowView."""
 
     def setUp(t) -> None:
-        t.task = Mock(spec=['title', 'loe', 'due'])
+        t.task = Mock(spec=['title', 'loe', 'due', 'earliest_due'])
         t.task.title = 'A task'
         t.task.loe = 2
         t.task.due = None
+        t.task.earliest_due = None
 
         t.row = Mock(spec=Row)
         t.row.task = t.task
@@ -170,11 +171,18 @@ class RowViewTests(TestCase):
 
         t.rv = RowView(t.row)
 
+    @patch.object(RowView, '_due_mark', new_callable=PropertyMock)
     @patch.object(RowView, '_due_label', new_callable=PropertyMock)
     @patch.object(RowView, '_badge', new_callable=PropertyMock)
-    def test_cells(t, badge: PropertyMock, due_label: PropertyMock) -> None:
+    def test_cells(
+        t,
+        badge: PropertyMock,
+        due_label: PropertyMock,
+        due_mark: PropertyMock,
+    ) -> None:
         badge.return_value = ''
         due_label.return_value = ''
+        due_mark.return_value = ''
 
         with t.subTest('rank and priority are shown to one decimal'):
             ret = t.rv.cells
@@ -189,10 +197,13 @@ class RowViewTests(TestCase):
             ret = t.rv.cells
             t.assertEqual(ret[3], 'A task (+1)')
 
-        with t.subTest('and the due column carries its label'):
+        with t.subTest('and the due column carries its label and its mark'):
             due_label.return_value = 'OVERDUE'
+            due_mark.return_value = ' (+)'
+
             ret = t.rv.cells
-            t.assertEqual(ret[4], 'OVERDUE')
+
+            t.assertEqual(ret[4], 'OVERDUE (+)')
 
         with t.subTest('there is one cell for each of the five columns'):
             ret = t.rv.cells
@@ -241,10 +252,31 @@ class RowViewTests(TestCase):
 
         for name, (due, parsed, expected) in cases.items():
             with t.subTest(name):
-                t.task.due = due
+                t.task.earliest_due = due
                 t.row.parsed_due = parsed
                 ret = t.rv._due_label
                 t.assertEqual(ret, expected)
+
+    def test__due_mark(t) -> None:
+        with t.subTest('no due date takes no mark'):
+            ret = t.rv._due_mark
+            t.assertEqual(ret, '')
+
+        with t.subTest('nor does the date of the task itself'):
+            t.task.due = '2026-08-20'
+            t.task.earliest_due = '2026-08-20'
+
+            ret = t.rv._due_mark
+
+            t.assertEqual(ret, '')
+
+        with t.subTest('the date of a subtask takes one'):
+            t.task.due = '2026-08-20'
+            t.task.earliest_due = '2026-08-04'
+
+            ret = t.rv._due_mark
+
+            t.assertEqual(ret, ' (+)')
 
     def test_row(t) -> None:
         ret = t.rv._row

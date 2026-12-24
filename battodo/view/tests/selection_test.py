@@ -420,9 +420,9 @@ class RowTests(TestCase):
         t.multiplier.return_value = 3.0
         t.parse_date.return_value = None
 
-        t.task = Mock(spec=['title', 'due', 'children'])
+        t.task = Mock(spec=['title', 'earliest_due', 'children'])
         t.task.title = 'A task'
-        t.task.due = None
+        t.task.earliest_due = None
         t.task.children = []
 
         t.r = Row(t.task, TODAY, sentinel.curve)
@@ -432,9 +432,9 @@ class RowTests(TestCase):
             ret = t.r.key
             t.assertEqual(ret, (-4.25, 'zzzz', 'A task'))
 
-        with t.subTest('a stored date takes the place the marker held'):
+        with t.subTest('the earliest date takes the place the marker held'):
             t.r.__dict__.pop('key', None)
-            t.task.due = '2026-08-20'
+            t.task.earliest_due = '2026-08-20'
 
             ret = t.r.key
 
@@ -477,9 +477,9 @@ class RowTests(TestCase):
         t.assertEqual(ret, [open_child])
 
     def test_parsed_due(t) -> None:
-        with t.subTest('a stored date is read through the parser'):
+        with t.subTest('the earliest date is read through the parser'):
             t.parse_date.return_value = date(2026, 8, 20)
-            t.task.due = '2026-08-20'
+            t.task.earliest_due = '2026-08-20'
 
             ret = t.r.parsed_due
 

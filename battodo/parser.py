@@ -371,6 +371,20 @@ class TaskNode:
         return self.fields.get('DUE')
 
     @property
+    def earliest_due(self) -> str | None:
+        """The earliest `DUE` of the task and of its open subtasks.
+
+        At any depth, and as its line holds it. On a tie, the text of
+        the task itself. Where no date can be read, the stored `due`.
+        """
+        raise NotImplementedError
+
+    @property
+    def _readable_dues(self) -> list[str]:
+        """Each `DUE` that reads as a date, that of the task first."""
+        raise NotImplementedError
+
+    @property
     def _open_subtasks(self) -> list['TaskNode']:
         """The open tasks below this one, at any depth, in file order.
 

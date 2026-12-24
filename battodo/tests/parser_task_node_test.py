@@ -53,6 +53,52 @@ class TaskNodeTests(TestCase):
             ret = t.tk.due
             t.assertIsNone(ret)
 
+    @patch.object(TaskNode, '_readable_dues', new_callable=PropertyMock)
+    def test_earliest_due(t, readable_dues: PropertyMock) -> None:
+        with t.subTest('the earliest date'):
+            readable_dues.return_value = ['2026-01-02', '2026-01-01']
+            ret = t.tk.earliest_due
+            t.assertEqual(ret, '2026-01-01')
+
+        with t.subTest('the first text of one date in two forms'):
+            readable_dues.return_value = ['20260101', '2026-01-01']
+            ret = t.tk.earliest_due
+            t.assertEqual(ret, '20260101')
+
+        with t.subTest('the stored text where no date can be read'):
+            readable_dues.return_value = []
+            t.tk.fields = {'DUE': 'YYYY-MM-DD'}
+
+            ret = t.tk.earliest_due
+
+            t.assertEqual(ret, 'YYYY-MM-DD')
+
+        with t.subTest('absent where the task has no due date either'):
+            readable_dues.return_value = []
+            t.tk.fields = {}
+
+            ret = t.tk.earliest_due
+
+            t.assertIsNone(ret)
+
+    @patch.object(TaskNode, '_open_subtasks', new_callable=PropertyMock)
+    def test__readable_dues(t, open_subtasks: PropertyMock) -> None:
+        open_subtasks.return_value = [
+            Mock(spec=['due'], due='2026-01-01'),
+            Mock(spec=['due'], due=None),
+            Mock(spec=['due'], due='YYYY-MM-DD'),
+        ]
+
+        with t.subTest('the date of the task, then those of its subtasks'):
+            t.tk.fields = {'DUE': '2026-01-02'}
+            ret = t.tk._readable_dues
+            t.assertEqual(ret, ['2026-01-02', '2026-01-01'])
+
+        with t.subTest('a task with no due date adds none'):
+            t.tk.fields = {}
+            ret = t.tk._readable_dues
+            t.assertEqual(ret, ['2026-01-01'])
+
     def test_added(t) -> None:
         with t.subTest('the field reads back as it stands'):
             t.tk.fields = {'ADDED': '2026-07-01'}

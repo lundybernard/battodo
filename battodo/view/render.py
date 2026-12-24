@@ -154,3 +154,11 @@ class RowView:
         if self._row.parsed_due == self._row.today:
             return 'TODAY'
         return self._row.task.due
+
+    @property
+    def _due_mark(self) -> str:
+        """` (+)` where the due date is that of an open subtask.
+
+        `update --due` on the task does not move such a date.
+        """
+        raise NotImplementedError
