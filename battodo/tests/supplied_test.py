@@ -201,14 +201,16 @@ class SuppliedTitleTests(TestCase):
     """Unit tests for battodo.supplied.SuppliedTitle."""
 
     def setUp(t) -> None:
-        t.st = SuppliedTitle('A title')
+        t.st = SuppliedTitle(' A title as given\n')
 
     @patch(f'{SRC}.PlainText', autospec=True)
     def test_checked(t, plain_text: MagicMock) -> None:
+        plain_text.return_value.checked = '  A plain title  '
+
         ret = t.st.checked
 
-        plain_text.assert_called_once_with('title', 'A title')
-        t.assertIs(ret, plain_text.return_value.checked)
+        plain_text.assert_called_once_with('title', ' A title as given\n')
+        t.assertEqual(ret, 'A plain title')
 
 
 class PlainTextTests(TestCase):

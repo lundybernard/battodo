@@ -191,9 +191,9 @@ class AdditionTests(TestCase):
             )
 
         titles = {
-            'the space before a title stays, the spaces after it go': (
+            'the outer spaces of a title go': (
                 ' A spaced title  ',
-                '- [ ]  A spaced title [ADDED:2026-08-08] [ID:nw01ab]',
+                '- [ ] A spaced title [ADDED:2026-08-08] [ID:nw01ab]',
             ),
             'an empty title leaves one space before the stamps': (
                 '',

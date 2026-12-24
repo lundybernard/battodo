@@ -8,12 +8,14 @@ each write, and what the write leaves in the source.
 
 from collections.abc import Callable
 from itertools import product
-from json import loads
+from json import dumps, loads
 from pathlib import Path
 from unittest import TestCase
 
+from battodo.journal import Journal
 from tests.environment import SOURCE_VAR
 from tests.integration.lists_test import write
+from tests.integration.projection_test import an_import, replayed
 from tests.integration.refusal_order_test import held
 
 from .cli_runner import run_cli
@@ -147,6 +149,26 @@ class LineTextTests(TestCase):
             t.assert_refused(
                 'repeat', text, f'unrecognised REPEAT value: {text!r}'
             )
+
+    def test_outer_spaces_of_a_title(t) -> None:
+        """The list, the journal and its replay hold the title without them."""
+        original = a_source_of_an_open_task(t) / 'a-list.md'
+        imported = an_import('a-list', original.read_text(encoding='utf-8'))
+        cases = writes('title', '  A new title  ')
+        for name in ('add', 'add --parent', 'update', 'reopen'):
+            with t.subTest(name):
+                a_source, args = cases[name]
+                source = a_source(t)
+
+                _, err, code = run_cli(args, {SOURCE_VAR: str(source)})
+                text = (source / 'a-list.md').read_text(encoding='utf-8')
+                events = Journal(source).events
+                replay = replayed([imported, *events])
+
+                t.assertEqual((err, code), ('', 0))
+                t.assertIn('- [ ] A new title [', text)
+                t.assertIn('"A new title"', dumps(events))
+                t.assertEqual(replay, {'a-list': text})
 
 
 def writes(

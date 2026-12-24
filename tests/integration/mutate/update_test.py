@@ -321,16 +321,16 @@ class UpdateTests(TestCase):
         ret = t.up.entry
         t.assertEqual(ret, RENAMED_TASK)
 
-    def test_title_as_given(t) -> None:
-        """A new title goes on the line whole, before the fields."""
-        with t.subTest('the outer spaces of the title stay'):
+    def test_title(t) -> None:
+        """A new title goes on the line before the fields."""
+        with t.subTest('the outer spaces of the title go'):
             t.id_choice.side_effect = 'nw01ab'
             task = a_task(t.source, 'A task with no id', TODAY)
             titled = update_of(task, {}, title='  A new title ')
 
             ret = titled.entry
 
-            t.assertEqual(ret, '- [ ]   A new title  [P:2] [ID:nw01ab]')
+            t.assertEqual(ret, '- [ ] A new title [P:2] [ID:nw01ab]')
 
         with t.subTest('the text after a cleared field goes too'):
             line = '- [ ] A [DUE:2026-09-01] task [P:1] [ID:ta01ab]'

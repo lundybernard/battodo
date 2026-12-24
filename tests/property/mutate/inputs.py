@@ -51,7 +51,7 @@ def supplied_titles() -> st.SearchStrategy[str]:
         breakers(),
         grammar.titles,
     ).map(''.join)
-    return either(grammar.titles, either(grammar.titles, broken))
+    return either(whole_titles(), either(whole_titles(), broken))
 
 
 def breakers() -> st.SearchStrategy[str]:
@@ -62,6 +62,12 @@ def breakers() -> st.SearchStrategy[str]:
         # A title that holds one reads back whole.
         st.just(']'),
     )
+
+
+def whole_titles() -> st.SearchStrategy[str]:
+    """An accepted title with text. Half the draws have outer spaces."""
+    spaced = grammar.titles.map(lambda title: f'  {title} ')
+    return either(grammar.titles, spaced)
 
 
 def attribute_values() -> st.SearchStrategy[str]:

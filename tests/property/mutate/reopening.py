@@ -176,6 +176,7 @@ def reopened(
     left, file, doc = restored(before, closed, list_name)
     if title is not None:
         refuse_field('title', title)
+        title = title.strip()
     lines = updated_lines(description)
     chains = descend(TodoDocument(doc.text).tasks, [])
     task_id = closed_id(closed)
@@ -200,7 +201,7 @@ def reopened(
         if not each[-1].task_id:
             doc.set_field(each[-1].raw_index, 'ID', opened_id)
     values = unheld(values, node)
-    if title is not None and title.strip() == node.title:
+    if title == node.title:
         title = None
     if lines == node.description_lines:
         lines = None

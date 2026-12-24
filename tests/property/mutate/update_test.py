@@ -10,7 +10,6 @@ from hypothesis import strategies as st
 from battodo.lib import update_item
 from battodo.parser import TaskNode, TodoDocument
 
-from ..strategies import grammar
 from ..task_test import LIST_FILE, Answer
 from .fields import (
     CLEARABLE_FIELDS,
@@ -33,6 +32,7 @@ from .inputs import (
     supplied_descriptions,
     supplied_options,
     supplied_titles,
+    whole_titles,
 )
 from .model import (
     NO_OPEN_TASK,
@@ -115,7 +115,7 @@ class UpdateItemTests(TestCase):
         lists = data.draw(source_lists())
         selector = data.draw(list_selectors(lists))
         found = sought(lists, selector)
-        title = data.draw(grammar.titles)
+        title = data.draw(whole_titles())
         before = Source(lists, None, [])
         expected = foreseen(
             updated,
@@ -385,7 +385,8 @@ def updated(
     if title is not None:
         refuse_field('title', title)
         *_, ancestry = reached_task(found, list_name, fields)
-        title = None if title.strip() == ancestry[-1].title else title
+        title = title.strip()
+        title = None if title == ancestry[-1].title else title
     lines = updated_lines(description)
     if lines is not None:
         *_, ancestry = reached_task(found, list_name, fields)

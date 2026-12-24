@@ -243,9 +243,9 @@ class SubtaskAdditionTests(TestCase):
 
         write_list(t.source, 'a-hand-indented-list', *HAND_INDENTED_TASKS)
         cases = {
-            'the space before a title stays, the spaces after it go': (
+            'the outer spaces of a title go': (
                 subtask(t.source, '9o71lx', title=' A spaced title  '),
-                '  - [ ]  A spaced title [ID:nw01ab]',
+                '  - [ ] A spaced title [ID:nw01ab]',
             ),
             'two spaces deeper than a parent that a hand indented by four': (
                 subtask(t.source, 'hi01ab', list_name='a-hand-indented-list'),

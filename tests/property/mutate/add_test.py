@@ -10,7 +10,7 @@ from hypothesis import strategies as st
 from battodo.lib import add_item
 from battodo.parser import OPEN_HEADING, TodoDocument
 
-from ..strategies import TODAY, grammar
+from ..strategies import TODAY
 from ..task_test import LIST_FILE, Answer
 from .fields import (
     INDENT,
@@ -32,6 +32,7 @@ from .inputs import (
     supplied_descriptions,
     supplied_options,
     supplied_titles,
+    whole_titles,
 )
 from .model import (
     SOURCE,
@@ -157,7 +158,7 @@ class AddItemTests(TestCase):
         parent = data.draw(list_selectors(lists))
         found = sought(lists, parent)
         list_name = data.draw(parent_list_names(found))
-        title = data.draw(grammar.titles)
+        title = data.draw(whole_titles())
         before = Source(lists, None, [])
         expected = foreseen(
             added_below,
@@ -210,7 +211,7 @@ def added(
         'ID': next(new_ids()),
     }
     doc = TodoDocument(before.lists[name])
-    index = doc.append_open(f'- [ ] {title}')
+    index = doc.append_open(f'- [ ] {title.strip()}')
     doc.set_fields(index, fields)
     describe(doc, index, '', lines)
     entry = doc.lines[index]
@@ -278,7 +279,7 @@ def added_below(
         doc.set_field(node.raw_index, 'ID', parent_id)
     index = max(node.block) + 1
     indent = ' ' * (node.indent + len(INDENT))
-    doc.insert(index, f'{indent}- [ ] {title}')
+    doc.insert(index, f'{indent}- [ ] {title.strip()}')
     doc.set_fields(index, child_fields)
     describe(doc, index, indent, lines)
     entry = doc.lines[index]
