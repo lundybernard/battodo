@@ -32,6 +32,7 @@ from battodo.mutate import (
     Update,
 )
 from battodo.mutate.changeset import Mutation
+from battodo.mutate.restoration import Restoration
 from battodo.mutate.task_edit import TaskEdit
 from battodo.parser import Ancestry, TodoDocument
 from battodo.repeat import RepeatError
@@ -1765,36 +1766,6 @@ class ReopenTests(TestCase):
             opened[-1] += f' [ID:{task_id}]'
             t.assertEqual(ret, with_lines(A_LIST, RESTORED_INDEX, opened))
 
-    def test_stream(t) -> None:
-        with t.subTest('the closed stream the selector names'):
-            ret = t.ro.stream
-            t.assertEqual(ret.task_id, 'ft01ab')
-
-        refused = {
-            'a selector that names no task at all': (
-                reopen_of(t.source, 'nothing'),
-                SelectionError,
-                "no open task matches 'nothing'",
-            ),
-            'a title that names several closed tasks': (
-                reopen_of(t.source, 'twin'),
-                ValueError,
-                (
-                    "'twin' matches 2 tasks in the journal:\n"
-                    'tw02cd  2026-08-03  A twin task\n'
-                    'tw01ab  2026-08-01  A twin task'
-                ),
-            ),
-            'a child whose close an old journal keeps on its parent': (
-                reopen_of(t.source, 'Its fieldless subtask'),
-                SelectionError,
-                "no open task matches 'Its fieldless subtask'",
-            ),
-        }
-        for name, (refusal, error, message) in refused.items():
-            with t.subTest(name), t.assertRaisesRegex(error, message):
-                _ = refusal.stream
-
     def test_refuse_nested_changes(t) -> None:
         with t.subTest('a top-level task takes a list and any field'):
             t.ro = reopen_of(t.source, 'ft01ab', list_name='another-list')
@@ -1845,32 +1816,6 @@ class ReopenTests(TestCase):
 
             with t.assertRaisesRegex(ListError, "no list named 'wrk'"):
                 _ = t.ro.path
-
-    def test_record(t) -> None:
-        with t.subTest('the record of a top-level task is its own stream'):
-            ret = t.ro.record
-            t.assertEqual(ret.task_id, 'ft01ab')
-
-        with t.subTest('a subtask whose line no list and no record holds'):
-            t.ro = reopen_of(t.source, 'ls01ab')
-
-            with t.assertRaisesRegex(
-                ValueError,
-                r"'A lost subtask' is a subtask of \[ID:lp00ab\], and "
-                'no list and no record of a closed task holds its line',
-            ):
-                _ = t.ro.record
-
-    def test_ancestry(t) -> None:
-        # Pins the current match; a ruling may change it.
-        twin = t.source / 'a-twin-list.md'
-        twin.write_text(TWIN_ID_LIST, encoding='utf-8')
-        reopen = reopen_of(t.source, 'sc01ab', list_name='a-twin-list')
-
-        ret = reopen.ancestry
-
-        # Two tasks hold the id: the shallowest, the restored line.
-        t.assertEqual([task.title for task in ret], ['A scratched task'])
 
     def test_entry(t) -> None:
         ret = t.ro.entry
@@ -2289,6 +2234,66 @@ class ReopenTests(TestCase):
                 ['task/ft01ab', 'task/fs02cd'],
             )
             t.assertEqual(named.payload['delta'], {'done': [True, False]})
+
+
+class RestorationTests(TestCase):
+    """Contract tests for battodo.mutate.restoration.Restoration."""
+
+    def setUp(t) -> None:
+        t.source = a_closed_source(t)
+
+    def test_text(t) -> None:
+        with t.subTest('a subtask whose line no list and no record holds'):
+            lost = restoration_of(t.source, 'ls01ab')
+
+            with t.assertRaisesRegex(
+                ValueError,
+                r"'A lost subtask' is a subtask of \[ID:lp00ab\], and "
+                'no list and no record of a closed task holds its line',
+            ):
+                _ = lost.text
+
+    def test_stream(t) -> None:
+        with t.subTest('the closed stream the selector names'):
+            restoration = restoration_of(t.source, 'ft01ab')
+            ret = restoration.stream
+            t.assertEqual(ret.task_id, 'ft01ab')
+
+        refused = {
+            'a selector that names no task at all': (
+                restoration_of(t.source, 'nothing'),
+                SelectionError,
+                "no open task matches 'nothing'",
+            ),
+            'a title that names several closed tasks': (
+                restoration_of(t.source, 'twin'),
+                ValueError,
+                (
+                    "'twin' matches 2 tasks in the journal:\n"
+                    'tw02cd  2026-08-03  A twin task\n'
+                    'tw01ab  2026-08-01  A twin task'
+                ),
+            ),
+            'a child whose close an old journal keeps on its parent': (
+                restoration_of(t.source, 'Its fieldless subtask'),
+                SelectionError,
+                "no open task matches 'Its fieldless subtask'",
+            ),
+        }
+        for name, (refusal, error, message) in refused.items():
+            with t.subTest(name), t.assertRaisesRegex(error, message):
+                _ = refusal.stream
+
+    def test_ancestry(t) -> None:
+        # Pins the current match; a ruling may change it.
+        twin = t.source / 'a-twin-list.md'
+        twin.write_text(TWIN_ID_LIST, encoding='utf-8')
+        restoration = restoration_of(t.source, 'sc01ab', 'a-twin-list')
+
+        ret = restoration.ancestry
+
+        # Two tasks hold the id: the shallowest, the restored line.
+        t.assertEqual([task.title for task in ret], ['A scratched task'])
 
 
 class CompletionTests(TestCase):
@@ -4111,6 +4116,13 @@ def reopen_of(
 ) -> Reopen:
     """A reopen of the closed task `selector` names in `source`."""
     return Reopen(a_task(source, selector, TODAY), TZ, fields or {}, **named)
+
+
+def restoration_of(
+    source: Path, selector: str, list_name: str | None = None
+) -> Restoration:
+    """The closed task `selector` names in `source`, in its list."""
+    return Restoration(a_task(source, selector, TODAY), TZ, list_name)
 
 
 def edit_of(

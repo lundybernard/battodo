@@ -1,4 +1,3 @@
-from typing import Any
 from unittest import TestCase
 from unittest.mock import MagicMock, Mock, PropertyMock, call, patch, sentinel
 
@@ -10,17 +9,12 @@ from ...tests.samples import (
     TODAY,
     a_source,
     ancestry_of,
-    bare_node,
-    child_node,
     done_child_node,
-    grandchild_node,
     parent_node,
 )
 from ..reopen import (
     OpenedTask,
-    RecordedTask,
     Reopen,
-    TaskNode,
 )
 
 SRC = 'battodo.mutate.reopen'
@@ -30,11 +24,11 @@ class ReopenTests(TestCase):
     """Unit tests for battodo.mutate.Reopen."""
 
     def setUp(t) -> None:
-        t.task = Mock(spec=['source', 'selector', 'today'])
-        t.task.source = a_source()
-        t.task.selector = 'a selector'
-        t.task.today = TODAY
+        # The task has no attribute yet, so a read in the constructor raises.
+        t.task = Mock(spec=[])
         t.ro = Reopen(t.task, sentinel.zone, {'P': '5'}, title='A new title')
+        t.task.source = a_source()
+        t.task.today = TODAY
 
     @patch(f'{SRC}.Changeset', autospec=True)
     def test_write(t, changeset: MagicMock) -> None:
@@ -72,27 +66,26 @@ class ReopenTests(TestCase):
         t.assertIs(ret, document.return_value.text)
 
     @patch(f'{SRC}.TodoDocument', autospec=True)
-    @patch.object(Reopen, 'opened', new_callable=PropertyMock)
-    @patch.object(Reopen, 'restored', new_callable=PropertyMock)
+    @patch.object(Reopen, '_restoration', new_callable=PropertyMock)
     @patch.object(Reopen, 'refuse_nested_changes', autospec=True)
     @patch.object(Reopen, '_edit', new_callable=PropertyMock)
     def test_document(
         t,
         edit: PropertyMock,
         refuse_nested_changes: MagicMock,
-        restored: PropertyMock,
-        opened: PropertyMock,
+        restoration: PropertyMock,
         todo_document: MagicMock,
     ) -> None:
         edit.return_value = Mock(
             spec=['fields', 'apply'], fields=sentinel.fields
         )
-        opened.return_value = [parent_node(), child_node()]
         t.ro._task_ids = {
             1: Mock(spec=['new'], new=False),
             3: Mock(spec=['new', 'value'], new=True, value='zz01ab'),
         }
-        restored.return_value = Mock(spec=['text'], text='the restored list')
+        restoration.return_value = Mock(spec=['text'])
+        text = PropertyMock(return_value='the restored list')
+        type(restoration.return_value).text = text
         doc = todo_document.return_value
         steps = Mock(spec=['doc', 'edit'])
         steps.attach_mock(doc, 'doc')
@@ -121,7 +114,7 @@ class ReopenTests(TestCase):
         refusals = [
             ('a value', fields),
             ('a change of a subtask', refuse_nested_changes),
-            ('a list', restored),
+            ('a list', text),
         ]
         for name, step in refusals:
             step.side_effect = ValueError(f'{name} is refused')
@@ -134,15 +127,15 @@ class ReopenTests(TestCase):
             step.side_effect = None
 
     @patch(f'{SRC}.TaskEdit', autospec=True)
-    @patch.object(Reopen, 'node', new_callable=PropertyMock)
+    @patch.object(Reopen, '_restoration', sentinel.restoration)
     @patch.object(Reopen, '_supplied', sentinel.supplied)
-    def test__edit(t, node: PropertyMock, task_edit: MagicMock) -> None:
-        # The edit looks the task up when it reads a value, not before.
-        node.side_effect = ValueError('the task is read')
-
+    def test__edit(t, task_edit: MagicMock) -> None:
         ret = t.ro._edit
 
-        task_edit.assert_called_once_with(sentinel.supplied, t.ro)
+        # The edit looks the task up when it reads a value, not before.
+        task_edit.assert_called_once_with(
+            sentinel.supplied, sentinel.restoration
+        )
         t.assertIs(ret, task_edit.return_value)
 
     @patch(f'{SRC}.SuppliedEdit', autospec=True)
@@ -158,415 +151,56 @@ class ReopenTests(TestCase):
         )
         t.assertIs(ret, supplied_edit.return_value)
 
-    @patch(f'{SRC}.StreamSelection', autospec=True)
-    @patch.object(Reopen, 'streams', new_callable=PropertyMock)
-    def test_stream(
-        t,
-        streams: PropertyMock,
-        stream_selection: MagicMock,
-    ) -> None:
-        closed = Mock(spec=['closed'], closed=True)
-        still_open = Mock(spec=['closed'], closed=False)
-        streams.return_value = [still_open, closed]
-        selection = stream_selection.return_value
+    @patch(f'{SRC}.Restoration', autospec=True)
+    def test__restoration(t, restoration: MagicMock) -> None:
+        t.ro.list_name = 'a-named-list'
 
-        with t.subTest('the closed stream the selector names'):
-            selection.candidates = [sentinel.candidate]
+        # Two reads: a second restoration would search the journal again.
+        ret = t.ro._restoration
+        again = t.ro._restoration
 
-            ret = t.ro.stream
-
-            stream_selection.assert_called_once_with([closed], 'a selector')
-            t.assertIs(ret, selection.stream)
-
-        with t.subTest('none: no task at all'):
-            selection.candidates = []
-
-            with t.assertRaises(Exception) as caught:
-                _ = t.ro.stream
-
-            t.assertEqual(
-                str(caught.exception),
-                "no open task matches 'a selector'",
-            )
-
-    @patch(f'{SRC}.TaskStream', autospec=True)
-    def test_streams(t, task_stream: MagicMock) -> None:
-        journal = Mock(spec=['streams'])
-        journal.streams = {
-            'task/aa': sentinel.aa_events,
-            'task/bb': sentinel.bb_events,
-        }
-        t.task.source = Mock(spec=['journal'], journal=journal)
-        task_stream.side_effect = [sentinel.aa, sentinel.bb]
-
-        ret = t.ro.streams
-
-        t.assertEqual(ret, [sentinel.aa, sentinel.bb])
-        t.assertEqual(
-            task_stream.call_args_list,
-            [
-                call('task/aa', sentinel.aa_events, sentinel.zone),
-                call('task/bb', sentinel.bb_events, sentinel.zone),
-            ],
+        restoration.assert_called_once_with(
+            t.task, sentinel.zone, 'a-named-list'
         )
+        t.assertIs(ret, restoration.return_value)
+        t.assertIs(again, ret)
 
     @patch.object(Reopen, '_supplied', new_callable=PropertyMock)
-    @patch.object(Reopen, 'stream', new_callable=PropertyMock)
+    @patch.object(Reopen, '_restoration', new_callable=PropertyMock)
     def test_refuse_nested_changes(
         t,
-        stream: PropertyMock,
+        restoration: PropertyMock,
         supplied: PropertyMock,
     ) -> None:
-        stream.return_value = Mock(spec=['nested', 'title'])
-        stream.return_value.title = 'A subtask'
+        stream = Mock(spec=['nested', 'title'], title='A subtask')
+        restoration.return_value = Mock(spec=['stream'], stream=stream)
         supplied.return_value = MagicMock(spec=['refuse_nested'])
         refuse_nested = supplied.return_value.refuse_nested
 
         with t.subTest('a top-level task takes any change'):
-            stream.return_value.nested = False
+            stream.nested = False
             t.ro.refuse_nested_changes()
             refuse_nested.assert_not_called()
 
         with t.subTest('the changes of a subtask are checked'):
             refuse_nested.reset_mock()
-            stream.return_value.nested = True
+            stream.nested = True
 
             t.ro.refuse_nested_changes()
 
             refuse_nested.assert_called_once_with('A subtask')
 
-    @patch.object(Reopen, '_target', new_callable=PropertyMock)
-    def test_path(t, target: PropertyMock) -> None:
-        target.return_value = Mock(spec=['path'], path=LIST_PATH)
+    @patch.object(Reopen, '_restoration', new_callable=PropertyMock)
+    def test_path(t, restoration: PropertyMock) -> None:
+        restoration.return_value = Mock(spec=['path'], path=LIST_PATH)
         ret = t.ro.path
         t.assertIs(ret, LIST_PATH)
-
-    @patch.object(Reopen, 'record', new_callable=PropertyMock)
-    @patch.object(Reopen, '_held', new_callable=PropertyMock)
-    def test__target(t, held: PropertyMock, record: PropertyMock) -> None:
-        record.return_value = Mock(spec=['list_name'], list_name='a-list')
-
-        with t.subTest('the list that holds the line of a subtask'):
-            held.return_value = sentinel.held
-            ret = t.ro._target
-            t.assertIs(ret, sentinel.held)
-
-        held.return_value = None
-        cases = {
-            'the list the reopen names': ('another-list', 'another-list'),
-            'or else the list the record names': (None, 'a-list'),
-        }
-        for name, (list_name, expected) in cases.items():
-            with t.subTest(name):
-                t.task.source.reset_mock()
-                t.ro.__dict__.pop('_target', None)
-                t.ro.list_name = list_name
-
-                # Two reads: the list is looked for once.
-                ret = t.ro._target
-                again = t.ro._target
-
-                t.task.source.named.assert_called_once_with(expected)
-                t.assertIs(ret, t.task.source.named.return_value)
-                t.assertIs(again, ret)
-
-    @patch.object(Reopen, 'stream', new_callable=PropertyMock)
-    def test__held(t, stream: PropertyMock) -> None:
-        stream.return_value = Mock(spec=['nested', 'task_id'])
-        stream.return_value.task_id = 'cc03ef'
-        done = child_node()
-        done.done, done.fields = True, {'LOE': '2', 'ID': 'cc03ef'}
-        parent = parent_node()
-        parent.children = [done]
-        # The lists as the source read them.
-        listed, another = (
-            Mock(spec=['ancestries'], ancestries=ancestries)
-            for ancestries in ([], [[parent], [parent, done]])
-        )
-        holder = Mock(spec=['document'], document=another)
-        t.task.source = Mock(spec=['lists'])
-        t.task.source.lists = [
-            Mock(spec=['document'], document=listed),
-            holder,
-        ]
-
-        with t.subTest('the list that holds the closed line, at any depth'):
-            stream.return_value.nested = True
-            ret = t.ro._held
-            t.assertIs(ret, holder)
-
-        with t.subTest('an open line with the id is not a closed one'):
-            done.done = False
-            ret = t.ro._held
-            t.assertIsNone(ret)
-
-        with t.subTest('a top-level task is never looked for'):
-            # A source read here would raise: it holds no lists.
-            t.task.source = Mock(spec=[])
-            stream.return_value.nested = False
-
-            ret = t.ro._held
-
-            t.assertIsNone(ret)
-
-    @patch(f'{SRC}.RecordedTask', autospec=True)
-    @patch.object(Reopen, 'parent', new_callable=PropertyMock)
-    @patch.object(Reopen, 'streams', new_callable=PropertyMock)
-    @patch.object(Reopen, 'stream', new_callable=PropertyMock)
-    def test_record(
-        t,
-        stream: PropertyMock,
-        streams: PropertyMock,
-        parent: PropertyMock,
-        recorded_task: MagicMock,
-    ) -> None:
-        stream.return_value = Mock(spec=['nested', 'task_id', 'title'])
-        stream.return_value.task_id = 'cc03ef'
-        stream.return_value.title = 'A subtask'
-        holder = a_record(sentinel.holder_snapshot)
-        other = a_record(sentinel.other_snapshot)
-        nested = a_record(sentinel.nested_snapshot, nested=True)
-        still_open = a_record(sentinel.open_snapshot, closed=False)
-        streams.return_value = [other, nested, still_open, holder]
-        recorded_task.side_effect = lambda snapshot, depth: Mock(
-            spec=['ids'],
-            ids={'cc03ef'} if snapshot is sentinel.holder_snapshot else set(),
-        )
-        parent.return_value = '[ID:pf11pf]'
-
-        with t.subTest('a top-level task is its own record'):
-            stream.return_value.nested = False
-            ret = t.ro.record
-            t.assertIs(ret, stream.return_value)
-
-        with t.subTest('a subtask: the closed top-level record that holds it'):
-            stream.return_value.nested = True
-            ret = t.ro.record
-            t.assertIs(ret, holder)
-
-        with t.subTest('no record holds it: refused, the parent named'):
-            streams.return_value = [other]
-
-            with t.assertRaises(ValueError) as caught:
-                _ = t.ro.record
-
-            t.assertEqual(
-                str(caught.exception),
-                "'A subtask' is a subtask of [ID:pf11pf], and no list and "
-                'no record of a closed task holds its line',
-            )
-
-    @patch.object(Reopen, 'stream', new_callable=PropertyMock)
-    def test_parent(t, stream: PropertyMock) -> None:
-        stream.return_value = Mock(spec=['parent_id', 'own'])
-        stream.return_value.own = [
-            {
-                'payload': {
-                    'snapshot': {'title': 'A subtask'},
-                    'ancestry': 'A task > A step > A subtask',
-                },
-            },
-        ]
-
-        with t.subTest('the id its add names'):
-            stream.return_value.parent_id = 'pf11pf'
-            ret = t.ro.parent
-            t.assertEqual(ret, '[ID:pf11pf]')
-
-        with t.subTest('or else the path above it'):
-            stream.return_value.parent_id = None
-            ret = t.ro.parent
-            t.assertEqual(ret, "'A task > A step'")
-
-    @patch(f'{SRC}.TodoDocument', autospec=True)
-    @patch.object(Reopen, 'recorded', new_callable=PropertyMock)
-    @patch.object(Reopen, '_held', new_callable=PropertyMock)
-    @patch.object(Reopen, '_target', new_callable=PropertyMock)
-    def test_restored(
-        t,
-        target: PropertyMock,
-        held: PropertyMock,
-        recorded: PropertyMock,
-        todo_document: MagicMock,
-    ) -> None:
-        target.return_value = Mock(spec=['text'], text='the list as read')
-        recorded.return_value = MagicMock(spec=['lines'])
-        recorded.return_value.lines = ['the task line', 'its child line']
-        doc = todo_document.return_value
-
-        with t.subTest('the recorded block, after the last open entry'):
-            held.return_value = None
-
-            ret = t.ro.restored
-
-            todo_document.assert_called_once_with('the list as read')
-            t.assertEqual(
-                doc.method_calls,
-                [
-                    call.append_open('the task line'),
-                    call.append_open('its child line'),
-                ],
-            )
-            t.assertIs(ret, doc)
-
-        with t.subTest('a list that holds the line: the list as read'):
-            t.ro.__dict__.pop('restored', None)
-            doc.reset_mock()
-            held.return_value = target.return_value
-
-            ret = t.ro.restored
-
-            t.assertEqual(doc.method_calls, [])
-            t.assertIs(ret, doc)
-
-    @patch(f'{SRC}.RecordedTask', autospec=True)
-    @patch.object(Reopen, 'record', new_callable=PropertyMock)
-    def test_recorded(
-        t, record: PropertyMock, recorded_task: MagicMock
-    ) -> None:
-        record.return_value = Mock(spec=['snapshot', 'task_id'])
-        record.return_value.task_id = 'ab12cd'
-        snapshot = {'title': 'A task', 'done': False, 'fields': {'P': '2'}}
-
-        with t.subTest('a record with no id takes the id of its stream'):
-            record.return_value.snapshot = snapshot
-
-            ret = t.ro.recorded
-
-            recorded_task.assert_called_once_with(
-                {**snapshot, 'fields': {'P': '2', 'ID': 'ab12cd'}},
-                0,
-            )
-            t.assertIs(ret, recorded_task.return_value)
-
-        with t.subTest('a record with an id keeps it'):
-            recorded_task.reset_mock()
-            kept = {**snapshot, 'fields': {'ID': 'ab12cd', 'P': '2'}}
-            record.return_value.snapshot = kept
-
-            _ = t.ro.recorded
-
-            recorded_task.assert_called_once_with(kept, 0)
-
-    @patch.object(Reopen, 'chains', new_callable=PropertyMock)
-    @patch.object(Reopen, 'stream', new_callable=PropertyMock)
-    def test_ancestry(t, stream: PropertyMock, chains: PropertyMock) -> None:
-        parent = parent_node()
-        child = child_node()
-        child.fields = {'LOE': '2', 'ID': 'cc03ef'}
-        chains.return_value = {1: [parent], 3: [parent, child]}
-        stream.return_value = Mock(spec=['task_id'])
-
-        cases = {
-            'a top-level task alone': ('9o71lx', [parent]),
-            'a subtask, below each task above it': ('cc03ef', [parent, child]),
-        }
-        for name, (task_id, expected) in cases.items():
-            with t.subTest(name):
-                stream.return_value.task_id = task_id
-                ret = t.ro.ancestry
-                t.assertEqual(ret, expected)
-
-    @patch.object(Reopen, '_breadth_first', new_callable=PropertyMock)
-    def test_chains(t, breadth_first: PropertyMock) -> None:
-        parent = parent_node()
-        child = child_node()
-        bare = bare_node()
-        bare.raw_index = 6
-        breadth_first.return_value = [[parent], [bare], [parent, child]]
-
-        ret = t.ro.chains
-
-        # Each task by its line, below every task above it, in the order
-        # read.
-        t.assertEqual(
-            list(ret.items()),
-            [(1, [parent]), (6, [bare]), (3, [parent, child])],
-        )
-
-    @patch.object(Reopen, 'restored', new_callable=PropertyMock)
-    def test_breadth_first(t, restored: PropertyMock) -> None:
-        parent = parent_node()
-        child = child_node()
-        grandchild = grandchild_node()
-        bare = bare_node()
-        bare.raw_index = 6
-        # Every task of the list with its ancestry, in file order.
-        restored.return_value = Mock(spec=['ancestries'])
-        restored.return_value.ancestries = [
-            [parent],
-            [parent, child],
-            [parent, child, grandchild],
-            [bare],
-        ]
-
-        ret = t.ro._breadth_first
-
-        # Pins the current match; a ruling may change it. Shallowest
-        # first: `ancestry` takes the first task with the id.
-        t.assertEqual(
-            ret,
-            [[parent], [bare], [parent, child], [parent, child, grandchild]],
-        )
-
-    @patch.object(Reopen, 'subtasks', new_callable=PropertyMock)
-    @patch.object(Reopen, 'ancestry', new_callable=PropertyMock)
-    def test_opened(t, ancestry: PropertyMock, subtasks: PropertyMock) -> None:
-        parent, child, grandchild = (
-            parent_node(),
-            done_child_node(),
-            grandchild_node(),
-        )
-        grandchild.done = True
-        ancestry.return_value = [parent, child, grandchild]
-        subtasks.return_value = [sentinel.subtask]
-
-        with t.subTest('the closed tasks alone; an open one stays as it is'):
-            ret = t.ro.opened
-            t.assertEqual(ret, [child, grandchild])
-
-        with t.subTest('with its subtasks, each closed one below it too'):
-            t.ro.with_subtasks = True
-            ret = t.ro.opened
-            t.assertEqual(ret, [child, grandchild, sentinel.subtask])
-
-    @patch.object(Reopen, 'chains', new_callable=PropertyMock)
-    @patch.object(Reopen, 'node', new_callable=PropertyMock)
-    def test_subtasks(t, node: PropertyMock, chains: PropertyMock) -> None:
-        parent = parent_node()
-        parent.done = True
-        closed, still_open = done_child_node(), child_node()
-        fieldless = fieldless_node()
-        fieldless.raw_index, fieldless.done = 6, True
-        below = grandchild_node()
-        below.done = True
-        elsewhere = done_child_node()
-        elsewhere.raw_index = 9
-        other = bare_node()
-        other.raw_index = 8
-        # Breadth first, as `chains` builds them: not in file order.
-        chains.return_value = {
-            1: [parent],
-            8: [other],
-            5: [parent, closed, below],
-            3: [parent, still_open],
-            6: [parent, fieldless],
-            4: [parent, closed],
-            9: [other, elsewhere],
-        }
-        node.return_value = parent
-
-        ret = t.ro.subtasks
-
-        # Closed, below the task, at any depth, in file order, with or
-        # without fields.
-        t.assertEqual(ret, [closed, below, fieldless])
 
     @patch(f'{SRC}.TaskId', autospec=True)
     @patch.object(Reopen, 'opened', new_callable=PropertyMock)
     def test__task_ids(t, opened: PropertyMock, task_id: MagicMock) -> None:
         parent, child = parent_node(), done_child_node()
-        opened.return_value = [parent, child]
+        opened.return_value = [ancestry_of(parent), ancestry_of(parent, child)]
         task_id.side_effect = [sentinel.top, sentinel.below]
 
         # Two reads: a new id must name one task.
@@ -577,42 +211,111 @@ class ReopenTests(TestCase):
         t.assertEqual(ret, {1: sentinel.top, 4: sentinel.below})
         t.assertIs(again, ret)
 
-    @patch.object(Reopen, 'ancestry', new_callable=PropertyMock)
-    def test_node(t, ancestry: PropertyMock) -> None:
-        ancestry.return_value = [sentinel.parent, sentinel.named]
-        ret = t.ro.node
-        t.assertIs(ret, sentinel.named)
+    @patch(f'{SRC}.Ancestry', autospec=True)
+    @patch.object(Reopen, 'subtasks', new_callable=PropertyMock)
+    @patch.object(Reopen, '_restoration', new_callable=PropertyMock)
+    def test_opened(
+        t,
+        restoration: PropertyMock,
+        subtasks: PropertyMock,
+        ancestry: MagicMock,
+    ) -> None:
+        top, still_open, named = a_step(), a_step(done=False), a_step()
+        restoration.return_value = Mock(
+            spec=['ancestry'], ancestry=[top, still_open, named]
+        )
+        subtasks.return_value = [sentinel.subtask]
+        # An ancestry stands here as the tuple of its tasks.
+        ancestry.side_effect = tuple
 
-    @patch.object(Reopen, 'node', new_callable=PropertyMock)
+        with t.subTest('the closed tasks alone; an open one stays as it is'):
+            ret = t.ro.opened
+            t.assertEqual(ret, [(top,), (top, still_open, named)])
+
+        with t.subTest('with its subtasks, each closed one below it too'):
+            t.ro.with_subtasks = True
+
+            ret = t.ro.opened
+
+            t.assertEqual(
+                ret,
+                [(top,), (top, still_open, named), sentinel.subtask],
+            )
+
+    @patch(f'{SRC}.Ancestry', autospec=True)
+    @patch.object(Reopen, '_restoration', new_callable=PropertyMock)
+    def test_subtasks(
+        t, restoration: PropertyMock, ancestry: MagicMock
+    ) -> None:
+        closed, below, another, under = (a_step() for _ in range(4))
+        still_open = a_step(done=False)
+        # Each child of the named task gives itself, then the steps below it.
+        first, last = (
+            Mock(spec=['ancestries'], ancestries=ancestries)
+            for ancestries in (
+                [[closed], [closed, below]],
+                [
+                    [another],
+                    [another, still_open],
+                    [another, still_open, under],
+                ],
+            )
+        )
+        restoration.return_value = Mock(
+            spec=['ancestry', 'node'],
+            ancestry=[sentinel.top, sentinel.named],
+            node=Mock(spec=['children'], children=[first, last]),
+        )
+        # An ancestry stands here as the tuple of its tasks.
+        ancestry.side_effect = tuple
+
+        ret = t.ro.subtasks
+
+        # The closed ones alone, at any depth, in file order.
+        t.assertEqual(
+            ret,
+            [
+                (sentinel.top, sentinel.named, closed),
+                (sentinel.top, sentinel.named, closed, below),
+                (sentinel.top, sentinel.named, another),
+                (sentinel.top, sentinel.named, another, still_open, under),
+            ],
+        )
+
+    @patch.object(Reopen, '_restoration', new_callable=PropertyMock)
     @patch.object(Reopen, 'document', new_callable=PropertyMock)
-    def test_entry(t, document: PropertyMock, node: PropertyMock) -> None:
+    def test_entry(
+        t, document: PropertyMock, restoration: PropertyMock
+    ) -> None:
         document.return_value = MagicMock(spec=['lines'])
         document.return_value.lines = [OPEN_HEADING, 'the line as written']
-        node.return_value = parent_node()
+        restoration.return_value = Mock(spec=['node'], node=parent_node())
 
         ret = t.ro.entry
 
         t.assertEqual(ret, 'the line as written')
 
     @patch(f'{SRC}.OpenedTask', autospec=True)
-    @patch.object(Reopen, '_paths', new_callable=PropertyMock)
+    @patch.object(Reopen, '_is_named', autospec=True)
+    @patch.object(Reopen, 'opened', new_callable=PropertyMock)
     @patch.object(Reopen, 'delta', new_callable=PropertyMock)
-    @patch.object(Reopen, 'list_left', new_callable=PropertyMock)
-    @patch.object(Reopen, 'ancestry', new_callable=PropertyMock)
+    @patch.object(Reopen, '_restoration', new_callable=PropertyMock)
     def test_events(
         t,
-        ancestry: PropertyMock,
-        list_left: PropertyMock,
+        restoration: PropertyMock,
         delta: PropertyMock,
-        paths: PropertyMock,
+        opened: PropertyMock,
+        is_named: MagicMock,
         opened_task: MagicMock,
     ) -> None:
-        parent, child = parent_node(), done_child_node()
-        parent.done = True
-        ancestry.return_value = [parent, child]
-        list_left.return_value = 'a-list'
+        top = ancestry_of(parent_node())
+        below = ancestry_of(parent_node(), done_child_node())
+        restoration.return_value = Mock(
+            spec=['list_left'], list_left='the-list-left'
+        )
         delta.return_value = {'P': ['4', '5']}
-        paths.return_value = [sentinel.top, sentinel.below]
+        opened.return_value = [top, below]
+        is_named.side_effect = lambda _, ancestry: ancestry is below
         t.ro._task_ids = {1: sentinel.top_id, 4: sentinel.named_id}
         opened_task.side_effect = [
             Mock(spec=['event'], event=sentinel.top_event),
@@ -627,11 +330,11 @@ class ReopenTests(TestCase):
         t.assertEqual(
             opened_task.call_args_list,
             [
-                call(sentinel.top, sentinel.top_id, 'a-list', None, None),
+                call(top, sentinel.top_id, 'the-list-left', None, None),
                 call(
-                    sentinel.below,
+                    below,
                     sentinel.named_id,
-                    'a-list',
+                    'the-list-left',
                     {'P': ['4', '5']},
                     {'cost': '45.00'},
                 ),
@@ -639,43 +342,36 @@ class ReopenTests(TestCase):
         )
         t.assertEqual(ret, [sentinel.top_event, sentinel.named_event])
 
-    @patch(f'{SRC}.Ancestry', autospec=True)
-    @patch.object(Reopen, 'chains', new_callable=PropertyMock)
-    @patch.object(Reopen, 'opened', new_callable=PropertyMock)
-    def test_paths(
-        t,
-        opened: PropertyMock,
-        chains: PropertyMock,
-        ancestry_class: MagicMock,
-    ) -> None:
-        parent, child = parent_node(), done_child_node()
-        opened.return_value = [parent, child]
-        chains.return_value = {1: [parent], 4: [parent, child]}
-        ancestry_class.side_effect = [sentinel.top, sentinel.below]
-
-        ret = t.ro._paths
-
-        # The ancestry of each task the reopen opens, outermost first.
-        t.assertEqual(
-            ancestry_class.call_args_list,
-            [call([parent]), call([parent, child])],
-        )
-        t.assertEqual(ret, [sentinel.top, sentinel.below])
+    @patch.object(Reopen, '_restoration', new_callable=PropertyMock)
+    def test__is_named(t, restoration: PropertyMock) -> None:
+        restoration.return_value = Mock(spec=['node'], node=done_child_node())
+        same_title = parent_node()
+        same_title.title = done_child_node().title
+        cases = {
+            'the task on the line of the named one': (done_child_node(), True),
+            'a task above it is another one': (parent_node(), False),
+            'one above it with its title is too': (same_title, False),
+        }
+        for name, (task, expected) in cases.items():
+            with t.subTest(name):
+                ancestry = ancestry_of(task)
+                ret = t.ro._is_named(ancestry)
+                t.assertIs(ret, expected)
 
     @patch.object(Reopen, 'path', new_callable=PropertyMock)
-    @patch.object(Reopen, 'list_left', new_callable=PropertyMock)
+    @patch.object(Reopen, '_restoration', new_callable=PropertyMock)
     @patch.object(Reopen, '_edit', new_callable=PropertyMock)
     def test_delta(
         t,
         edit: PropertyMock,
-        list_left: PropertyMock,
+        restoration: PropertyMock,
         path: PropertyMock,
     ) -> None:
         edit.return_value = Mock(
             spec=['fields', 'delta'], fields=sentinel.fields
         )
         edit_delta = edit.return_value.delta
-        list_left.return_value = 'a-list'
+        restoration.return_value = Mock(spec=['list_left'], list_left='a-list')
         path.return_value = LIST_PATH
 
         with t.subTest('the values written, the title and the description'):
@@ -691,123 +387,6 @@ class ReopenTests(TestCase):
             path.return_value = ANOTHER_PATH
             ret = t.ro.delta
             t.assertEqual(ret, {'list': ['a-list', 'another-list']})
-
-    @patch.object(Reopen, 'record', new_callable=PropertyMock)
-    @patch.object(Reopen, '_held', new_callable=PropertyMock)
-    def test_list_left(t, held: PropertyMock, record: PropertyMock) -> None:
-        record.return_value = Mock(spec=['list_name'], list_name='a-list')
-
-        with t.subTest('the list that holds the line of a subtask'):
-            # `name` as a keyword would name the mock itself.
-            held.return_value = Mock(spec=['name'])
-            held.return_value.name = 'another-list'
-
-            ret = t.ro.list_left
-
-            t.assertEqual(ret, 'another-list')
-
-        with t.subTest('or else the list the record names'):
-            held.return_value = None
-            ret = t.ro.list_left
-            t.assertEqual(ret, 'a-list')
-
-
-def a_record(
-    snapshot: object, closed: bool = True, nested: bool = False
-) -> Mock:
-    """A stand-in for a stream whose last snapshot is `snapshot`."""
-    record = Mock(spec=['closed', 'nested', 'snapshot'])
-    record.closed, record.nested, record.snapshot = closed, nested, snapshot
-    return record
-
-
-class RecordedTaskTests(TestCase):
-    """Unit tests for battodo.mutate.reopen.RecordedTask."""
-
-    def setUp(t) -> None:
-        t.snapshot: dict[str, Any] = {
-            'title': 'A task',
-            'done': False,
-            'fields': {'P': '4', 'ID': '9o71lx'},
-        }
-        t.rt = RecordedTask(t.snapshot, 1)
-
-    @patch.object(RecordedTask, 'children', new_callable=PropertyMock)
-    @patch.object(RecordedTask, 'description_lines', new_callable=PropertyMock)
-    @patch.object(RecordedTask, 'line', new_callable=PropertyMock)
-    def test_lines(
-        t,
-        line: PropertyMock,
-        description_lines: PropertyMock,
-        children: PropertyMock,
-    ) -> None:
-        line.return_value = 'the task line'
-        description_lines.return_value = ['a description line']
-        children.return_value = [
-            Mock(spec=['lines'], lines=['a child line', 'its child line']),
-        ]
-
-        ret = t.rt.lines
-
-        t.assertEqual(
-            ret,
-            [
-                'the task line',
-                'a description line',
-                'a child line',
-                'its child line',
-            ],
-        )
-
-    def test_line(t) -> None:
-        ret = t.rt.line
-        # Checked off, whatever the record says: the task is closed.
-        t.assertEqual(ret, '  - [x] A task [P:4] [ID:9o71lx]')
-
-    def test_indent(t) -> None:
-        ret = t.rt.indent
-        t.assertEqual(ret, '  ')
-
-    def test_description_lines(t) -> None:
-        with t.subTest('none without a description'):
-            ret = t.rt.description_lines
-            t.assertEqual(ret, [])
-
-        with t.subTest('each line under the title'):
-            t.snapshot['description'] = 'A line.\nAnother line.'
-            ret = t.rt.description_lines
-            t.assertEqual(
-                ret,
-                ['        A line.', '        Another line.'],
-            )
-
-    @patch(f'{SRC}.RecordedTask', autospec=True)
-    def test_children(t, recorded_task: MagicMock) -> None:
-        with t.subTest('none recorded'):
-            ret = t.rt.children
-            t.assertEqual(ret, [])
-
-        with t.subTest('each one level deeper'):
-            t.snapshot['children'] = [sentinel.child]
-            ret = t.rt.children
-            recorded_task.assert_called_once_with(sentinel.child, 2)
-            t.assertEqual(ret, [recorded_task.return_value])
-
-    @patch.object(RecordedTask, 'children', new_callable=PropertyMock)
-    def test_ids(t, children: PropertyMock) -> None:
-        children.return_value = [
-            Mock(spec=['ids'], ids={'cc03ef', 'gc04gh'}),
-            Mock(spec=['ids'], ids=set()),
-        ]
-
-        with t.subTest('its own id and each below it'):
-            ret = t.rt.ids
-            t.assertEqual(ret, {'9o71lx', 'cc03ef', 'gc04gh'})
-
-        with t.subTest('a task with no id adds none'):
-            t.snapshot['fields'] = {'P': '4'}
-            ret = t.rt.ids
-            t.assertEqual(ret, {'cc03ef', 'gc04gh'})
 
 
 class OpenedTaskTests(TestCase):
@@ -873,12 +452,6 @@ class OpenedTaskTests(TestCase):
             t.assertEqual(t.ot._raw_delta, {'P': ['4', '5']})
 
 
-def fieldless_node() -> TaskNode:
-    """A child that carries no field."""
-    return TaskNode(
-        raw_index=3,
-        indent=2,
-        done=False,
-        title='A fieldless subtask',
-        fields={},
-    )
+def a_step(done: bool = True) -> Mock:
+    """A stand-in for a task of an ancestry."""
+    return Mock(spec=['done'], done=done)
