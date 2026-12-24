@@ -11,16 +11,19 @@ full task snapshot, so a later authority flip replays state without
 having observed each change.
 """
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
-from fcntl import LOCK_EX, LOCK_UN, flock
 from functools import cached_property
+from io import FileIO
 from json import dumps, loads
 from os import fsync
 from pathlib import Path
 from secrets import choice
-from typing import Any, NamedTuple, TextIO
+from typing import Any, NamedTuple
 from uuid import uuid4
+
+from .append import append_to, write_all
 
 SCHEMA_VERSION = 1
 JOURNAL_DIRNAME = '.journal'
@@ -142,11 +145,31 @@ class Journal:
         source_file: str,
         occurred_at: str | None = None,
     ) -> list[dict[str, Any]]:
-        """Append the events in one write, and return their records.
+        """Append the events as `extended` does, and return their records."""
+        with self.extended(
+            events,
+            actor=actor,
+            source_file=source_file,
+            occurred_at=occurred_at,
+        ) as records:
+            pass
+        return records
 
+    @contextmanager
+    def extended(
+        self,
+        events: Sequence['Event'],
+        *,
+        actor: str,
+        source_file: str,
+        occurred_at: str | None = None,
+    ) -> Iterator[list[dict[str, Any]]]:
+        """Append the events in one write, then run the block.
+
+        An error of the write or of the block takes the events out again.
         The records share one `recorded_at`. Holds an advisory exclusive
-        `flock` for the read-then-append, so `seq` and `stream_seq` cannot
-        race a second writer, and fsyncs before releasing.
+        `flock` from the read to the end of the block, so `seq` and
+        `stream_seq` cannot race a second writer.
 
         Parameters
         ----------
@@ -161,8 +184,8 @@ class Journal:
             time of the write. A record takes a later time when this one
             is not later than the latest event.
 
-        Returns
-        -------
+        Yields
+        ------
         list[dict[str, Any]]
             The record of each event, in the order of the events.
 
@@ -175,8 +198,7 @@ class Journal:
         recorded_at = _utc_now()
         records: list[dict[str, Any]] = []
 
-        with self.path.open('a', encoding='utf-8') as handle:
-            flock(handle.fileno(), LOCK_EX)
+        with append_to(self.path) as handle:
             try:
                 self._forget()
                 for event in events:
@@ -194,9 +216,7 @@ class Journal:
                 self._write_records(handle, records)
             finally:
                 self._forget()
-                flock(handle.fileno(), LOCK_UN)
-
-        return records
+            yield records
 
     def _forget(self) -> None:
         """Drop the cached text and the events parsed from it."""
@@ -280,12 +300,11 @@ class Journal:
         self.__dict__.pop('events', None)
 
     def _write_records(
-        self, handle: TextIO, records: list[dict[str, Any]]
+        self, handle: FileIO, records: list[dict[str, Any]]
     ) -> None:
         """Write each record as one JSON line, and sync them to the disk."""
         lines = ''.join(f'{dumps(record)}\n' for record in records)
-        handle.write(self._lead + lines)
-        handle.flush()
+        write_all(handle, self._lead + lines)
         fsync(handle.fileno())
 
     @property
