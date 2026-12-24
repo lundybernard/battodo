@@ -205,54 +205,45 @@ class JournalTests(TestCase):
         ret = t.journal.task_ids
         t.assertEqual(ret, {'aa', 'bb'})
 
-    def test_append(t) -> None:
-        # A stale read: the file has gained an event since.
-        t.journal.events = [{'stream_id': 'task/aa'}]
-        t.journal._records = [(1, {'stream_id': 'task/aa'})]
-        t.file.exists.return_value = True
-        line = json.dumps(EVENT)
-        t.file.read_text.return_value = (
-            f'{line}\n{line.replace("task/aa", "task/bb")}\n'
-        )
+    @patch.object(Journal, 'extend', autospec=True)
+    def test_append(t, extend: MagicMock) -> None:
+        extend.return_value = [sentinel.record]
+        event = Event('TaskUpdated', 'task/aa', {'delta': {}})
 
-        ret = t.journal.append(
-            'TaskUpdated',
-            'task/aa',
-            {'delta': {}},
-            actor='agent',
-            source_file='a-list.md',
-            occurred_at='2026-08-05T18:00:00+00:00',
-        )
-
-        with t.subTest('the journal directory is made before the write'):
-            t.file.parent.mkdir.assert_called_once_with(
-                parents=True,
-                exist_ok=True,
+        with t.subTest('default parameters'):
+            ret = t.journal.append(
+                *event,
+                actor='agent',
+                source_file='a-list.md',
+                # Default: occurred_at=None,
             )
 
-        with t.subTest('the file opens for append, as UTF-8'):
-            t.file.open.assert_called_once_with('a', encoding='utf-8')
+            t.assertIs(ret, sentinel.record)
+            extend.assert_called_once_with(
+                t.journal,
+                [event],
+                actor='agent',
+                source_file='a-list.md',
+                occurred_at=None,
+            )
 
-        with t.subTest('under an exclusive lock, released at the end'):
-            taken, released = t.flock.call_args_list
-            t.assertEqual(taken.args[1], LOCK_EX)
-            t.assertEqual(released.args[1], LOCK_UN)
+        with t.subTest('a given time goes with the event'):
+            extend.reset_mock()
 
-        with t.subTest('the event counts the file as the lock found it'):
-            t.assertEqual(ret['seq'], 3)
-            t.assertEqual(ret['stream_seq'], 2)
+            t.journal.append(
+                *event,
+                actor='agent',
+                source_file='a-list.md',
+                occurred_at='2026-08-05T18:00:00+00:00',
+            )
 
-        with t.subTest('the change time is given, the record time is now'):
-            t.assertEqual(ret['occurred_at'], '2026-08-05T18:00:00+00:00')
-            t.assertEqual(ret['recorded_at'], STAMP)
-
-        with t.subTest('the event returned is the one written'):
-            t.handle.write.assert_called_once_with(json.dumps(ret) + '\n')
-
-        with t.subTest('and the write drops the read it invalidates'):
-            t.assertNotIn('text', t.journal.__dict__)
-            t.assertNotIn('events', t.journal.__dict__)
-            t.assertNotIn('_records', t.journal.__dict__)
+            extend.assert_called_once_with(
+                t.journal,
+                [event],
+                actor='agent',
+                source_file='a-list.md',
+                occurred_at='2026-08-05T18:00:00+00:00',
+            )
 
     @patch.object(Journal, '_write_records', autospec=True)
     @patch.object(Journal, '_take', autospec=True)
@@ -359,6 +350,22 @@ class JournalTests(TestCase):
                 steps.mock_calls[-2:],
                 [call.forget(t.journal), call.flock(fileno, LOCK_UN)],
             )
+
+    def test__forget(t) -> None:
+        with t.subTest('a journal that is not read yet stays so'):
+            t.journal._forget()
+            t.assertEqual(vars(t.journal).keys(), {'source_dir'})
+
+        with t.subTest('the text and what was parsed from it go'):
+            t.journal.text = 'a line\n'
+            t.journal._records = [(1, EVENT)]
+            t.journal.events = [EVENT]
+
+            t.journal._forget()
+
+            t.assertNotIn('text', t.journal.__dict__)
+            t.assertNotIn('_records', t.journal.__dict__)
+            t.assertNotIn('events', t.journal.__dict__)
 
     @patch.object(Journal, '_ordered_time', autospec=True)
     def test_next_event(t, _ordered_time: MagicMock) -> None:
@@ -510,18 +517,6 @@ class JournalTests(TestCase):
             t.handle.write.assert_called_once_with(
                 '\n{"seq": 2}\n{"seq": 3}\n'
             )
-
-        with t.subTest('and flushed to the disk it claims to be on'):
-            t.handle.flush.assert_called_once_with()
-            t.fsync.assert_called_once_with(t.handle.fileno.return_value)
-
-    def test__write(t) -> None:
-        t.journal.text = '{"seq": 1}'
-
-        t.journal._write(t.handle, {'seq': 2})
-
-        with t.subTest('the event is written as one JSON line of its own'):
-            t.handle.write.assert_called_once_with('\n{"seq": 2}\n')
 
         with t.subTest('and flushed to the disk it claims to be on'):
             t.handle.flush.assert_called_once_with()

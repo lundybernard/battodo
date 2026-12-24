@@ -125,34 +125,14 @@ class Journal:
         source_file: str,
         occurred_at: str | None = None,
     ) -> dict[str, Any]:
-        """Append one event and return it.
-
-        Holds an advisory exclusive `flock` for the read-then-append, so
-        `seq` and `stream_seq` cannot race a second writer, and fsyncs
-        before releasing.
-        """
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        recorded_at = _utc_now()
-
-        with self.path.open('a', encoding='utf-8') as handle:
-            flock(handle.fileno(), LOCK_EX)
-            try:
-                self._forget()
-                event = self.next_event(
-                    event_type,
-                    stream_id,
-                    payload,
-                    actor=actor,
-                    source_file=source_file,
-                    occurred_at=occurred_at,
-                    recorded_at=recorded_at,
-                )
-                self._write(handle, event)
-            finally:
-                self._forget()
-                flock(handle.fileno(), LOCK_UN)
-
-        return event
+        """Append one event and return its record, as `extend` does."""
+        (record,) = self.extend(
+            [Event(event_type, stream_id, payload)],
+            actor=actor,
+            source_file=source_file,
+            occurred_at=occurred_at,
+        )
+        return record
 
     def extend(
         self,
@@ -305,12 +285,6 @@ class Journal:
         """Write each record as one JSON line, and sync them to the disk."""
         lines = ''.join(f'{dumps(record)}\n' for record in records)
         handle.write(self._lead + lines)
-        handle.flush()
-        fsync(handle.fileno())
-
-    def _write(self, handle: TextIO, event: dict[str, Any]) -> None:
-        """Write `event` as one JSON line, and sync it to the disk."""
-        handle.write(self._lead + dumps(event) + '\n')
         handle.flush()
         fsync(handle.fileno())
 
