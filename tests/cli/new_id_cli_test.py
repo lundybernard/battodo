@@ -19,7 +19,6 @@ from tests.integration.mutate_test import (
     journal_events,
     journaled,
 )
-from tests.integration.refusal_order_test import held
 
 from .cli_runner import run_cli
 
@@ -152,21 +151,20 @@ class NewIdTests(TestCase):
                 t.assertEqual(streams, expected)
 
     def test_unreadable_journal(t) -> None:
-        """The error of the read stops an add before its first write."""
-        source = a_chore_source(t)
+        """The draw skips the unreadable line, and reads the lists."""
+        source = a_chore_source(t, HOLDER)
         log = source / '.journal' / 'log.jsonl'
         log.parent.mkdir()
         log.write_text('{"seq": 1\n', encoding='utf-8')
-        before = held(source)
 
         ret = run_cli(
             ['add', 'a-list', 'A new task'],
             {'BATTODO_VIEW_SOURCE_DIR': str(source)},
         )
 
-        error = "Expecting ',' delimiter: line 1 column 10 (char 9)\n"
-        t.assertEqual(ret, ('', error, 1))
-        t.assertEqual(held(source), before)
+        line = f'- [ ] A new task [ADDED:2026-08-05] [ID:{FREE}]'
+        warning = f'warning: {log}: skipped each unreadable line: 1\n'
+        t.assertEqual(ret, (f'{line}\n{source}/a-list.md\n', warning, 0))
 
 
 def taken_sources(t: TestCase) -> dict[str, Path]:

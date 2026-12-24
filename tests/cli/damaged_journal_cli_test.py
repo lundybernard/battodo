@@ -5,7 +5,7 @@ without its line end.
 """
 
 from datetime import datetime
-from json import dumps
+from json import dumps, loads
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -28,6 +28,20 @@ RECORD = (
     ' "payload": {"snapshot": {"title": "Water the plants"},'
     ' "attrs": {"note": "Dry"}}}'
 )
+CLOSE = (
+    '{"seq": 3, "event_id": "ffff-3", "stream_id": "task/cc33cc",'
+    ' "stream_seq": 1, "type": "TaskCompleted", "schema_version": 1,'
+    ' "occurred_at": "2026-08-04T18:30:00+00:00",'
+    ' "recorded_at": "2026-08-04T18:30:00+00:00",'
+    ' "metadata": {"actor": "agent", "source_file": "chores.md"},'
+    ' "payload": {"delta": {"done": [false, true]},'
+    ' "snapshot": {"title": "Mow", "done": false, "fields": {},'
+    ' "list": "chores"}, "ancestry": "Mow",'
+    ' "completed_on": "2026-08-04"}}'
+)
+CUT_LINE = RECORD[:60]
+# What a command prints on stderr when line 2 of the journal is cut.
+WARNING = 'warning: {}: skipped each unreadable line: 2\n'
 # The line and the record of the task that a test adds.
 ADDED_LINE = '- [ ] Sweep [ADDED:2026-08-05] [ID:bb22bb]'
 ADDED_RECORD = {
@@ -90,3 +104,113 @@ class DamagedJournalTests(TestCase):
         t.assertEqual(code, 0)
         t.assertEqual(t.list.read_text(), f'{A_LIST}{ADDED_LINE}\n')
         t.assertEqual(t.log.read_text(), f'{RECORD}\n{dumps(ADDED_RECORD)}\n')
+
+    def test_cut_last_line(t) -> None:
+        t.log.write_text(f'{RECORD}\n{CUT_LINE}')
+
+        out, err, code = run_cli(['add', 'chores', 'Sweep'], t.env)
+
+        t.assertEqual(err, WARNING.format(t.log))
+        t.assertEqual(out, f'{ADDED_LINE}\n{t.list}\n')
+        t.assertEqual(code, 0)
+        t.assertEqual(t.list.read_text(), f'{A_LIST}{ADDED_LINE}\n')
+        # The new record takes the place after the cut line, which stays.
+        added = dumps(ADDED_RECORD | {'seq': 3})
+        t.assertEqual(t.log.read_text(), f'{RECORD}\n{CUT_LINE}\n{added}\n')
+
+    def test_cut_middle_line(t) -> None:
+        journal = f'{RECORD}\n{CUT_LINE}\n{CLOSE}\n'
+        writes = (
+            ['add', 'chores', 'Sweep'],
+            ['update', 'aa11aa', '-p', '4'],
+            ['done', 'aa11aa'],
+            ['done', 'aa11aa', '--scratch'],
+            ['note', 'aa11aa', 'Wet'],
+            ['backfill'],
+        )
+        for args in writes:
+            with t.subTest(f'{" ".join(args)}: warns, and adds one line'):
+                t.list.write_text(A_LIST)
+                t.log.write_text(journal)
+
+                _, err, code = run_cli(args, t.env)
+
+                t.assertEqual(err, WARNING.format(t.log))
+                t.assertEqual(code, 0)
+                *old, new, end = t.log.read_text().split('\n')
+                t.assertEqual(old, [RECORD, CUT_LINE, CLOSE])
+                t.assertEqual((loads(new)['seq'], end), (4, ''))
+
+    def test_history(t) -> None:
+        t.log.write_text(f'{RECORD}\n{CUT_LINE}\n{CLOSE}\n{CUT_LINE}\n')
+        warning = f'warning: {t.log}: skipped each unreadable line: 2, 4\n'
+
+        with t.subTest('text: each whole record, and the warning'):
+            out, err, code = run_cli(['history', 'cc33cc'], t.env)
+
+            t.assertEqual(err, warning)
+            t.assertEqual(
+                out, 'Mow [ID:cc33cc]\n  2026-08-04  TaskCompleted\n'
+            )
+            t.assertEqual(code, 0)
+
+        with t.subTest('JSON: the document alone on stdout'):
+            args = ['history', 'cc33cc', '--format', 'json']
+
+            out, err, code = run_cli(args, t.env)
+
+            t.assertEqual(err, warning)
+            t.assertEqual(
+                loads(out),
+                {
+                    'id': 'cc33cc',
+                    'title': 'Mow',
+                    'entries': [
+                        {
+                            'kind': 'TaskCompleted',
+                            'day': '2026-08-04',
+                            'attrs': {},
+                        }
+                    ],
+                },
+            )
+            t.assertEqual(code, 0)
+
+        with t.subTest('a refusal follows the warning'):
+            out, err, code = run_cli(['history', 'Sweep'], t.env)
+
+            t.assertEqual(
+                err, f"{warning}no task in the journal matches 'Sweep'\n"
+            )
+            t.assertEqual(out, '')
+            t.assertEqual(code, 1)
+
+    def test_bytes(t) -> None:
+        damage = {
+            'a byte that is not UTF-8': RECORD.encode().replace(b'y', b'\xff'),
+            'NUL bytes': b'\0' * 32,
+            'a value that is no object': b'5',
+            'an object that is no event': b'{}',
+        }
+        for name, line in damage.items():
+            with t.subTest(f'{name}: the line is skipped'):
+                t.log.write_bytes(line + b'\n' + CLOSE.encode() + b'\n')
+
+                out, err, code = run_cli(['history', 'cc33cc'], t.env)
+
+                t.assertEqual(
+                    err,
+                    f'warning: {t.log}: skipped each unreadable line: 1\n',
+                )
+                t.assertEqual(
+                    out, 'Mow [ID:cc33cc]\n  2026-08-04  TaskCompleted\n'
+                )
+                t.assertEqual(code, 0)
+
+    def test_other_command(t) -> None:
+        t.log.write_text(f'{RECORD}\n{CUT_LINE}')
+        (t.source / 'completed.md').write_text('')
+        for args in (['view'], ['show', 'aa11aa'], ['completed']):
+            with t.subTest(f'{args[0]} reads no journal, so it is silent'):
+                _, err, code = run_cli(args, t.env)
+                t.assertEqual((err, code), ('', 0))
