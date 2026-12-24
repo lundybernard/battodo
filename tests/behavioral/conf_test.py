@@ -24,8 +24,10 @@ class GetViewTests(TestCase):
             missing = str(t.root / 'config.toml')
             conf = get_config(config_file_name=missing)
 
-            with t.assertRaises(FileNotFoundError):
+            with t.assertRaises(FileNotFoundError) as caught:
                 get_view(conf, NOW, show_all=False)
+
+            t.assertEqual(caught.exception.filename, missing)
 
         # The search would find each of these files.
         write_config(t.config_home / 'battodo' / 'config.toml', '/user')
@@ -34,5 +36,7 @@ class GetViewTests(TestCase):
             missing = str(t.root / 'gone.toml')
             conf = get_config(config_file_name=missing)
 
-            with t.assertRaises(FileNotFoundError):
+            with t.assertRaises(FileNotFoundError) as caught:
                 get_view(conf, NOW, show_all=False)
+
+            t.assertEqual(caught.exception.filename, missing)
