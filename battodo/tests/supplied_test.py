@@ -11,6 +11,7 @@ from ..supplied import (
     AttributeSegment,
     DescriptionLine,
     LineText,
+    PlainText,
     SuppliedAttributes,
     SuppliedDescription,
     SuppliedEdit,
@@ -202,12 +203,72 @@ class SuppliedTitleTests(TestCase):
     def setUp(t) -> None:
         t.st = SuppliedTitle('A title')
 
-    @patch(f'{SRC}.LineText', autospec=True)
-    def test_checked(t, line_text: MagicMock) -> None:
+    @patch(f'{SRC}.PlainText', autospec=True)
+    def test_checked(t, plain_text: MagicMock) -> None:
         ret = t.st.checked
 
-        line_text.assert_called_once_with('title', 'A title')
-        t.assertIs(ret, line_text.return_value.checked)
+        plain_text.assert_called_once_with('title', 'A title')
+        t.assertIs(ret, plain_text.return_value.checked)
+
+
+class PlainTextTests(TestCase):
+    """Unit tests for battodo.supplied.PlainText."""
+
+    def setUp(t) -> None:
+        t.pt = PlainText('a name', 'A text')
+
+    @patch(f'{SRC}.LineText', autospec=True)
+    def test_checked(t, line_text: MagicMock) -> None:
+        accepted = {
+            'no bracket': 'A text',
+            'a lower-case field name': 'A [p:5] text',
+            'a space before the name': 'A [ P:5] text',
+            'a name with no colon': 'A [P] text',
+            'a longer name': 'A [XP:5] text',
+            'a closing bracket': 'A] text',
+        }
+        for name, text in accepted.items():
+            with t.subTest(name):
+                line_text.reset_mock()
+                line_text.return_value.checked = text
+
+                ret = t.pt.checked
+
+                line_text.assert_called_with('a name', 'A text')
+                t.assertEqual(ret, text)
+
+        refused = {
+            'an empty field': ('A [P:] text', '[P:'),
+            'a field with no end': ('A [P:5 text', '[P:'),
+            'two fields: the first is named': ('A [ID:x] [P:5]', '[ID:'),
+            **{
+                f'the field {field}': (f'A [{field}:5] text', f'[{field}:')
+                for field in (
+                    'P',
+                    'LOE',
+                    'DUE',
+                    'BUMPED',
+                    'ADDED',
+                    'REPEAT',
+                    'TAGS',
+                    'ID',
+                )
+            },
+        }
+        for name, (text, marker) in refused.items():
+            with t.subTest(name):
+                line_text.reset_mock()
+                line_text.return_value.checked = text
+                t.pt._raw_text = text
+
+                with t.assertRaises(ValueError) as caught:
+                    _ = t.pt.checked
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f"a name must hold no field marker '{marker}', "
+                    f"not '{text}'",
+                )
 
 
 class LineTextTests(TestCase):
@@ -670,12 +731,12 @@ class SuppliedFieldsTests(TestCase):
             ret = t.sf._raw_repeat
             t.assertIsNone(ret)
 
-    @patch(f'{SRC}.LineText', autospec=True)
-    def test__tags(t, line_text: MagicMock) -> None:
-        with t.subTest('the tags, on one line'):
+    @patch(f'{SRC}.PlainText', autospec=True)
+    def test__tags(t, plain_text: MagicMock) -> None:
+        with t.subTest('the tags, on one line and with no field'):
             ret = t.sf._tags
-            line_text.assert_called_once_with('TAGS', 'a-tag')
-            t.assertIs(ret, line_text.return_value.checked)
+            plain_text.assert_called_once_with('TAGS', 'a-tag')
+            t.assertIs(ret, plain_text.return_value.checked)
 
         with t.subTest('none given: none'):
             t.sf._raw_fields = {}

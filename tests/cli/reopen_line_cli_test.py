@@ -45,11 +45,11 @@ class ReopenLineTests(TestCase):
                 [],
                 '- [ ]  [P:2] [ID:cl01ab]',
             ),
-            'a field in the new title stays beside the written one': (
-                'A closed task',
+            'a field in the recorded title: it stays': (
+                'A closed [P:3] task',
                 {'P': '2'},
-                ['-p', '5', '--title', 'A new title [P:3] of the task'],
-                '- [ ] A new title [P:3] of the task [P:5] [ID:cl01ab]',
+                [],
+                '- [ ] A closed [P:3] task [P:2] [ID:cl01ab]',
             ),
         }
         for name, (title, fields, options, line) in cases.items():

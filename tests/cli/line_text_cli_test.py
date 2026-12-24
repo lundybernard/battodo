@@ -1,15 +1,18 @@
 """CLI tests for a supplied text that breaks the format of a task line.
 
 A task is one line of its list, so a title, a repeat or tags that would
-split the line are refused. Each test compares the whole output and the
-exit code of each write, and what the write leaves in the source.
+split the line are refused. So are a title or tags that would read back as
+something else. Each test compares the whole output and the exit code of
+each write, and what the write leaves in the source.
 """
 
 from collections.abc import Callable
+from itertools import product
 from json import loads
 from pathlib import Path
 from unittest import TestCase
 
+from tests.integration.lists_test import write
 from tests.integration.refusal_order_test import held
 
 from .cli_runner import run_cli
@@ -23,6 +26,30 @@ LINE_ENDS = ('\n', '\r', '\r\n')
 # U+2028 LINE SEPARATOR and U+0085 NEXT LINE. `str.splitlines` ends a line at
 # each, and the reader of a list does not.
 OTHER_LINE_ENDS = ('\u2028', '\x85')
+# Each field that the reader of a list knows.
+KNOWN_FIELDS = (
+    'P',
+    'LOE',
+    'DUE',
+    'BUMPED',
+    'ADDED',
+    'REPEAT',
+    'TAGS',
+    'ID',
+)
+# Each holds a bracket and no start of a known field.
+OTHER_TITLES = (
+    'Fix [p:5] now',
+    'Fix [Due:5] now',
+    'Fix [ P:5] now',
+    'Fix [P] now',
+    'Fix [XP:5] now',
+    'Fix [WIP] now',
+    'Fix [X:1] now',
+    'Fix [id:abc now',
+    'Fix a]b now]',
+)
+OTHER_TAGS = ('x[p:5', 'x[Due:5', 'x[ P:5', 'x[P', 'x[XP:5', 'x[WIP', 'x[X:1')
 
 
 class LineTextTests(TestCase):
@@ -32,8 +59,8 @@ class LineTextTests(TestCase):
 
     def assert_refused(t, option: str, text: str, refusal: str) -> None:
         """Each write of `text` is refused, and no file changes."""
-        for write, (a_source, args) in writes(option, text).items():
-            with t.subTest(write, option=option, text=text):
+        for name, (a_source, args) in writes(option, text).items():
+            with t.subTest(name, option=option, text=text):
                 source = a_source(t)
                 before = held(source)
 
@@ -74,6 +101,49 @@ class LineTextTests(TestCase):
                 t.assertEqual((err, code), ('', 0))
                 t.assertEqual((shown['title'], shown['tags']), (title, [tag]))
 
+    def test_field_marker(t) -> None:
+        """The start of a known field is refused, closed or not."""
+        forms = ('Fix [P:] now', 'Fix [P: 5] now', '[[P:5]]', 'Fix [P:5 now')
+        texts = {
+            **{f'Fix [{name}:5] now': f'[{name}:' for name in KNOWN_FIELDS},
+            **dict.fromkeys(forms, '[P:'),
+        }
+        options = {'title': 'title', 'tags': 'TAGS'}
+        for (text, marker), (option, name) in product(
+            texts.items(), options.items()
+        ):
+            t.assert_refused(
+                option,
+                text,
+                f'{name} must hold no field marker {marker!r}, not {text!r}',
+            )
+
+    def test_other_bracket(t) -> None:
+        """A bracket that starts no known field reads back whole."""
+        cases = [
+            *(('title', title, title) for title in OTHER_TITLES),
+            *(('tags', tag, [tag]) for tag in OTHER_TAGS),
+        ]
+        for option, text, expected in cases:
+            with t.subTest(option=option, text=text):
+                env = {
+                    'BATTODO_VIEW_SOURCE_DIR': str(a_source_of_an_open_task(t))
+                }
+                args = ['update', 'ta01ab', f'--{option}', text]
+
+                _, err, code = run_cli(args, env)
+                out, *_ = run_cli(['show', 'ta01ab', '--format', 'json'], env)
+
+                t.assertEqual((err, code), ('', 0))
+                t.assertEqual(loads(out)[option], expected)
+
+    def test_bracket_in_a_repeat(t) -> None:
+        """A repeat that holds one is no recurrence."""
+        for text in ('7d[P:3', '7d [LOE:2]', '7d]'):
+            t.assert_refused(
+                'repeat', text, f'unrecognised REPEAT value: {text!r}'
+            )
+
 
 def writes(
     option: str, text: str
@@ -92,5 +162,16 @@ def writes(
             ['add', 'a-list', *added, '--parent', 'ta01ab'],
         ),
         'update': (a_source_of_an_open_task, ['update', 'ta01ab', *named]),
+        'move': (
+            a_source_of_two_lists,
+            ['update', 'ta01ab', *named, '--list', 'b-list'],
+        ),
         'reopen': (a_source_of_a_closed_task, ['update', 'ta01ab', *named]),
     }
+
+
+def a_source_of_two_lists(t: TestCase) -> Path:
+    """A source of an open task in `a-list`, beside an empty `b-list`."""
+    source = a_source_of_an_open_task(t)
+    write(source, 'b-list')
+    return source

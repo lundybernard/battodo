@@ -611,6 +611,14 @@ class AdditionTests(TestCase):
                 'A new\rtask',
                 "title must hold no line break, not 'A new\\rtask'",
             ),
+            'a title with a field': (
+                'A title [P:9]',
+                "title must hold no field marker '[P:', not 'A title [P:9]'",
+            ),
+            'a title with an id': (
+                'A title [ID:x]',
+                "title must hold no field marker '[ID:', not 'A title [ID:x]'",
+            ),
         }
         for name, (title, message) in broken.items():
             with t.subTest(name):
@@ -634,33 +642,21 @@ class AdditionTests(TestCase):
             )
 
         titles = {
-            'a field in the title takes the supplied value, in its place': (
-                'A title [P:9] around it',
-                {'P': '3'},
-                '- [ ] A title [P:3] around it [ADDED:2026-08-08] [ID:nw01ab]',
-            ),
-            'an id in the title gives its place to the new id': (
-                'A title [ID:tt01aa] around it',
-                {},
-                '- [ ] A title [ID:nw01ab] around it [ADDED:2026-08-08]',
-            ),
             'the space before a title stays, the spaces after it go': (
                 ' A spaced title  ',
-                {},
                 '- [ ]  A spaced title [ADDED:2026-08-08] [ID:nw01ab]',
             ),
             'an empty title leaves one space before the stamps': (
                 '',
-                {},
                 '- [ ] [ADDED:2026-08-08] [ID:nw01ab]',
             ),
         }
-        for name, (title, fields, expected) in titles.items():
+        for name, (title, expected) in titles.items():
             with t.subTest(name):
                 t.id_choice.reset_mock()
                 t.id_choice.side_effect = 'nw01ab'
                 added = Addition(
-                    TodoSource(t.source), 'a-list', title, fields, TODAY
+                    TodoSource(t.source), 'a-list', title, {}, TODAY
                 )
 
                 ret = added.entry
@@ -725,40 +721,15 @@ class AdditionTests(TestCase):
 
             t.assertEqual(event.payload['attrs'], {'cost': '45.00'})
 
-        with t.subTest('the snapshot holds a field in the title, no delta'):
-            t.id_choice.reset_mock()
-            t.id_choice.side_effect = 'nw01ab'
+        with t.subTest('no field given: the delta holds the stamps in order'):
             added = Addition(
-                TodoSource(t.source),
-                'a-list',
-                'A title [P:9] around it',
-                {},
-                TODAY,
+                TodoSource(t.source), 'a-list', 'A new task', {}, TODAY
             )
 
             (event,) = added.events
 
             # The journal line keeps the order of the delta.
-            delta = list(event.payload['delta'].items())
-            stamps = [
-                ('ADDED', [None, '2026-08-08']),
-                ('ID', [None, 'nw01ab']),
-            ]
-            t.assertEqual(delta, stamps)
-            # The snapshot title keeps the space on each side of the field.
-            t.assertEqual(
-                event.payload['snapshot'],
-                {
-                    'list': 'a-list',
-                    'title': 'A title  around it',
-                    'done': False,
-                    'fields': {
-                        'P': '9',
-                        'ADDED': '2026-08-08',
-                        'ID': 'nw01ab',
-                    },
-                },
-            )
+            t.assertEqual([*event.payload['delta']], ['ADDED', 'ID'])
 
 
 class SubtaskAdditionTests(TestCase):
@@ -894,6 +865,18 @@ class SubtaskAdditionTests(TestCase):
                 ValueError,
                 'title must hold no line break',
             ),
+            'a title with a field': (
+                subtask(t.source, '9o71lx', title='A title [LOE:9] around it'),
+                ValueError,
+                r"title must hold no field marker '\[LOE:'",
+            ),
+            'a title with an id': (
+                subtask(
+                    t.source, '9o71lx', title='A title [ID:tt01aa] around it'
+                ),
+                ValueError,
+                r"title must hold no field marker '\[ID:'",
+            ),
             'a description line that reads as a heading': (
                 subtask(t.source, '9o71lx', description='## A heading'),
                 ValueError,
@@ -954,17 +937,7 @@ class SubtaskAdditionTests(TestCase):
             )
 
         write_list(t.source, 'a-hand-indented-list', *HAND_INDENTED_TASKS)
-        titled = subtask(
-            t.source,
-            '9o71lx',
-            title='A title [LOE:9] around it',
-            fields={'LOE': '3'},
-        )
         cases = {
-            'a field in the title takes the supplied value, in its place': (
-                titled,
-                '  - [ ] A title [LOE:3] around it [ID:nw01ab]',
-            ),
             'the space before a title stays, the spaces after it go': (
                 subtask(t.source, '9o71lx', title=' A spaced title  '),
                 '  - [ ]  A spaced title [ID:nw01ab]',
@@ -976,12 +949,6 @@ class SubtaskAdditionTests(TestCase):
             'two spaces deeper than a parent that a hand indented by three': (
                 subtask(t.source, 'oi01ab', list_name='a-hand-indented-list'),
                 '     - [ ] A new subtask [ID:nw01ab]',
-            ),
-            'an id in the title gives its place to the new id': (
-                subtask(
-                    t.source, '9o71lx', title='A title [ID:tt01aa] around it'
-                ),
-                '  - [ ] A title [ID:nw01ab] around it',
             ),
         }
         for name, (added, expected) in cases.items():
@@ -1231,6 +1198,22 @@ class UpdateTests(TestCase):
                 update_of(a_task(t.source, '9o71lx', TODAY), {'DUE': 'x'}),
                 "DUE must be an ISO date, not 'x'",
             ),
+            'a title with a field': (
+                update_of(
+                    a_task(t.source, 'A task with no id', TODAY),
+                    {},
+                    title='A new title [P:3] of the task',
+                ),
+                r"title must hold no field marker '\[P:'",
+            ),
+            'a title with an id': (
+                update_of(
+                    a_task(t.source, 'A task with no id', TODAY),
+                    {},
+                    title='A new title [ID:zz99zz]',
+                ),
+                r"title must hold no field marker '\[ID:'",
+            ),
             'the repeat the task carries, and no other change': (
                 update_of(a_task(t.source, 'rr01ab', TODAY), {'REPEAT': '7d'}),
                 'nothing to update',
@@ -1347,34 +1330,24 @@ class UpdateTests(TestCase):
 
     def test_title_as_given(t) -> None:
         """A new title goes on the line whole, before the fields."""
-        # Each case: the named fields, the new title, the line as written.
-        cases = {
-            'a field in the title stays beside the written one': (
-                {'P': '5'},
-                'A new title [P:3] of the task',
-                '- [ ] A new title [P:3] of the task [P:5] [ID:nw01ab]',
-            ),
-            'an id in the title stays beside the drawn one': (
-                {},
-                'A new title [ID:zz99zz]',
-                '- [ ] A new title [ID:zz99zz] [P:2] [ID:nw01ab]',
-            ),
-            'the outer spaces of the title stay': (
-                {},
-                '  A new title ',
-                '- [ ]   A new title  [P:2] [ID:nw01ab]',
-            ),
-        }
-        for name, (fields, title, line) in cases.items():
-            with t.subTest(name):
-                t.id_choice.reset_mock()
-                t.id_choice.side_effect = 'nw01ab'
-                task = a_task(t.source, 'A task with no id', TODAY)
-                titled = update_of(task, fields, title=title)
+        with t.subTest('the outer spaces of the title stay'):
+            t.id_choice.side_effect = 'nw01ab'
+            task = a_task(t.source, 'A task with no id', TODAY)
+            titled = update_of(task, {}, title='  A new title ')
 
-                ret = titled.entry
+            ret = titled.entry
 
-                t.assertEqual(ret, line)
+            t.assertEqual(ret, '- [ ]   A new title  [P:2] [ID:nw01ab]')
+
+        with t.subTest('the text after a cleared field goes too'):
+            line = '- [ ] A [DUE:2026-09-01] task [P:1] [ID:ta01ab]'
+            write_list(t.source, 'a-list', line)
+            task = a_task(t.source, 'ta01ab', TODAY)
+            titled = update_of(task, {'DUE': 'None'}, title='New')
+
+            ret = titled.entry
+
+            t.assertEqual(ret, '- [ ] New [P:1] [ID:ta01ab]')
 
     def test_move(t) -> None:
         """A move writes the list the task joins, then the list it leaves.

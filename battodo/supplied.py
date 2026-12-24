@@ -162,6 +162,30 @@ class SuppliedTitle:
         return LineText('title', self._raw_text).checked
 
 
+class PlainText:
+    """A supplied text on one line that must hold no field.
+
+    `name` names the text in a refusal.
+    """
+
+    def __init__(self, name: str, text: str) -> None:
+        self._name = name
+        self._raw_text = text
+
+    @property
+    def checked(self) -> str:
+        """The text as given.
+
+        Raises
+        ------
+        ValueError
+            The text is refused as a `LineText`, or holds the start of a
+            known field, checked in that order. The parser reads a field
+            wherever one starts on a task line.
+        """
+        raise NotImplementedError
+
+
 class LineText:
     """A supplied text that must hold no line break.
 
