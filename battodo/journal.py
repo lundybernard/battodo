@@ -11,6 +11,7 @@ full task snapshot, so a later authority flip replays state without
 having observed each change.
 """
 
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from fcntl import LOCK_EX, LOCK_UN, flock
 from functools import cached_property
@@ -153,6 +154,45 @@ class Journal:
 
         return event
 
+    def extend(
+        self,
+        events: Sequence['Event'],
+        *,
+        actor: str,
+        source_file: str,
+        occurred_at: str | None = None,
+    ) -> list[dict[str, Any]]:
+        """Append the events in one write, and return their records.
+
+        The records share one `recorded_at`. Holds an advisory exclusive
+        `flock` for the read-then-append, so `seq` and `stream_seq` cannot
+        race a second writer, and fsyncs before releasing.
+
+        Parameters
+        ----------
+        events : Sequence[Event]
+            The events to append, in order.
+        actor : str
+            The writer that the metadata of each record names.
+        source_file : str
+            The list file that the metadata of each record names.
+        occurred_at : str, optional
+            The change time, which applies to every event. None is the
+            time of the write. A record takes a later time when this one
+            is not later than the latest event.
+
+        Returns
+        -------
+        list[dict[str, Any]]
+            The record of each event, in the order of the events.
+
+        Raises
+        ------
+        OSError
+            The journal cannot be opened, read, written, or synced.
+        """
+        raise NotImplementedError
+
     def _forget(self) -> None:
         """Drop the cached text and the events parsed from it."""
         self.__dict__.pop('text', None)
@@ -225,6 +265,16 @@ class Journal:
             ),
             default=None,
         )
+
+    def _take(self, record: dict[str, Any]) -> None:
+        """Add `record` to the lines read, so the next record counts it."""
+        raise NotImplementedError
+
+    def _write_records(
+        self, handle: TextIO, records: list[dict[str, Any]]
+    ) -> None:
+        """Write each record as one JSON line, and sync them to the disk."""
+        raise NotImplementedError
 
     def _write(self, handle: TextIO, event: dict[str, Any]) -> None:
         """Write `event` as one JSON line, and sync it to the disk."""

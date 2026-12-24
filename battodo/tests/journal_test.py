@@ -3,7 +3,14 @@ from datetime import UTC, datetime
 from io import TextIOWrapper
 from pathlib import Path
 from unittest import TestCase
-from unittest.mock import MagicMock, PropertyMock, call, patch, sentinel
+from unittest.mock import (
+    MagicMock,
+    Mock,
+    PropertyMock,
+    call,
+    patch,
+    sentinel,
+)
 
 from ..journal import (
     JOURNAL_DIRNAME,
@@ -11,6 +18,7 @@ from ..journal import (
     LOCK_EX,
     LOCK_UN,
     SCHEMA_VERSION,
+    Event,
     Journal,
     _event,
     new_task_id,
@@ -246,6 +254,112 @@ class JournalTests(TestCase):
             t.assertNotIn('events', t.journal.__dict__)
             t.assertNotIn('_records', t.journal.__dict__)
 
+    @patch.object(Journal, '_write_records', autospec=True)
+    @patch.object(Journal, '_take', autospec=True)
+    @patch.object(Journal, 'next_event', autospec=True)
+    @patch.object(Journal, '_forget', autospec=True)
+    def test_extend(
+        t,
+        forget: MagicMock,
+        next_event: MagicMock,
+        take: MagicMock,
+        write_records: MagicMock,
+    ) -> None:
+        # Each step goes on one record, in order.
+        steps = Mock(
+            spec=['flock', 'forget', 'next_event', 'take', 'write_records']
+        )
+        steps.attach_mock(t.flock, 'flock')
+        steps.attach_mock(forget.mock, 'forget')
+        steps.attach_mock(next_event.mock, 'next_event')
+        steps.attach_mock(take.mock, 'take')
+        steps.attach_mock(write_records.mock, 'write_records')
+        fileno = t.handle.fileno.return_value
+        records = [sentinel.stamp, sentinel.added]
+        next_event.side_effect = records
+        events = [
+            Event('TaskUpdated', 'task/aa', {'delta': {}}),
+            Event('TaskAdded', 'task/bb', {'snapshot': {}}),
+        ]
+        stamp, added = events
+
+        with t.subTest('default parameters'):
+            ret = t.journal.extend(
+                events,
+                actor='agent',
+                source_file='a-list.md',
+                # Default: occurred_at=None,
+            )
+
+            shared = {
+                'actor': 'agent',
+                'source_file': 'a-list.md',
+                'occurred_at': None,
+                'recorded_at': STAMP,
+            }
+            t.assertEqual(ret, records)
+            # One write, under the lock. Each record counts the ones before it.
+            t.assertEqual(
+                steps.mock_calls,
+                [
+                    call.flock(fileno, LOCK_EX),
+                    call.forget(t.journal),
+                    call.next_event(t.journal, *stamp, **shared),
+                    call.take(t.journal, sentinel.stamp),
+                    call.next_event(t.journal, *added, **shared),
+                    call.take(t.journal, sentinel.added),
+                    call.write_records(t.journal, t.handle, records),
+                    call.forget(t.journal),
+                    call.flock(fileno, LOCK_UN),
+                ],
+            )
+
+        with t.subTest('the journal directory is made before the write'):
+            t.file.parent.mkdir.assert_called_once_with(
+                parents=True,
+                exist_ok=True,
+            )
+
+        with t.subTest('the file opens for append, as UTF-8'):
+            t.file.open.assert_called_once_with('a', encoding='utf-8')
+
+        with t.subTest('the clock is read once'):
+            t.datetime.now.assert_called_once_with(UTC)
+
+        with t.subTest('the change time is given, the record time is now'):
+            next_event.reset_mock()
+            next_event.side_effect = [sentinel.stamp]
+
+            t.journal.extend(
+                events[:1],
+                actor='agent',
+                source_file='a-list.md',
+                occurred_at='2026-08-05T18:00:00+00:00',
+            )
+
+            next_event.assert_called_once_with(
+                t.journal,
+                *events[0],
+                **shared | {'occurred_at': '2026-08-05T18:00:00+00:00'},
+            )
+
+        with t.subTest('a failed write drops the read, and frees the lock'):
+            steps.reset_mock()
+            next_event.side_effect = [sentinel.stamp]
+            failure = OSError(28, 'No space left on device')
+            write_records.side_effect = failure
+
+            with t.assertRaises(OSError) as caught:
+                t.journal.extend(
+                    events[:1], actor='agent', source_file='a-list.md'
+                )
+
+            t.assertIs(caught.exception, failure)
+            t.assertEqual(
+                steps.mock_calls[-2:],
+                [call.forget(t.journal), call.flock(fileno, LOCK_UN)],
+            )
+
     @patch.object(Journal, '_ordered_time', autospec=True)
     def test_next_event(t, _ordered_time: MagicMock) -> None:
         _ordered_time.return_value = '2026-08-05T18:00:00+00:00'
@@ -371,6 +485,35 @@ class JournalTests(TestCase):
             ret = t.journal._latest
 
             t.assertEqual(ret, datetime(2026, 8, 5, 17, 30, tzinfo=UTC))
+
+    def test__take(t) -> None:
+        with t.subTest('events that are not read yet stay so'):
+            t.journal._records = []
+            t.journal._take({'seq': 1})
+            t.assertNotIn('events', t.journal.__dict__)
+
+        with t.subTest('events that an earlier read cached are read again'):
+            t.journal._records = [(1, {'seq': 1}), (2, None)]
+            t.journal.events = [{'seq': 1}]
+
+            t.journal._take({'seq': 3})
+
+            t.assertEqual(t.journal.events, [{'seq': 1}, {'seq': 3}])
+            t.assertEqual(t.journal.next_seq, 4)
+
+    def test__write_records(t) -> None:
+        t.journal.text = '{"seq": 1}'
+
+        t.journal._write_records(t.handle, [{'seq': 2}, {'seq': 3}])
+
+        with t.subTest('one write holds each record on a line of its own'):
+            t.handle.write.assert_called_once_with(
+                '\n{"seq": 2}\n{"seq": 3}\n'
+            )
+
+        with t.subTest('and flushed to the disk it claims to be on'):
+            t.handle.flush.assert_called_once_with()
+            t.fsync.assert_called_once_with(t.handle.fileno.return_value)
 
     def test__write(t) -> None:
         t.journal.text = '{"seq": 1}'

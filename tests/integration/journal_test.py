@@ -14,6 +14,7 @@ from unittest.mock import patch
 
 from battodo.journal import (
     SCHEMA_VERSION,
+    Event,
     Journal,
 )
 
@@ -142,6 +143,48 @@ class JournalTests(TestCase):
             )
 
             t.assertEqual(identified['event_id'], 'fixed-uuid')
+
+    def test_extend(t) -> None:
+        events = [
+            Event('TaskUpdated', 'task/aa', {'delta': {}}),
+            Event('TaskAdded', 'task/bb', {'snapshot': {}}),
+            Event('TaskUpdated', 'task/aa', {'delta': {'P': [1, 2]}}),
+        ]
+        # A record, then the start of one that a crash cut.
+        t.journal.path.parent.mkdir()
+        t.journal.path.write_text(f'{json.dumps(ENVELOPE)}\n{{"seq": 2')
+
+        ret = t.journal.extend(events, actor='agent', source_file='a-list.md')
+
+        with t.subTest('each event is a line of its own, after a cut line'):
+            lines = ''.join(f'{json.dumps(record)}\n' for record in ret)
+            t.assertEqual(
+                t.journal.path.read_text(),
+                f'{json.dumps(ENVELOPE)}\n{{"seq": 2\n{lines}',
+            )
+
+        with t.subTest('each record holds its event and the metadata'):
+            held = [
+                (record['type'], record['stream_id'], record['payload'])
+                for record in ret
+            ]
+
+            t.assertEqual(held, events)
+            t.assertEqual(
+                [record['metadata'] for record in ret],
+                [{'actor': 'agent', 'source_file': 'a-list.md'}] * 3,
+            )
+
+        with t.subTest('each record counts the ones before it'):
+            t.assertEqual([record['seq'] for record in ret], [3, 4, 5])
+            t.assertEqual([record['stream_seq'] for record in ret], [1, 1, 2])
+
+        with t.subTest('one record time, and rising change times'):
+            changed = [record['occurred_at'] for record in ret]
+            recorded = {record['recorded_at'] for record in ret}
+
+            t.assertEqual(len(recorded), 1)
+            t.assertEqual(changed, sorted(set(changed)))
 
     def test_text(t) -> None:
         with t.subTest('a journal that is not there is empty text'):
