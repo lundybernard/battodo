@@ -4,8 +4,9 @@ from typing import Any
 from unittest import TestCase
 
 from battodo.lib import complete_item
+from battodo.repeat import RepeatError
 from tests.environment import configured
-from tests.integration.mutate.samples import NOW, a_stepped_source
+from tests.integration.mutate.samples import NOW, a_source, a_stepped_source
 
 
 class CompleteItemTests(TestCase):
@@ -71,4 +72,17 @@ class CompleteItemTests(TestCase):
                 "'A hand-written repeating step': remove its repeat first "
                 "with task 'A hand-written repeating step' update "
                 '--repeat None',
+            )
+
+        with t.subTest('a repeat that does not read is refused'):
+            source = a_source(t)
+            conf = configured({'source_dir': str(source)})
+            odd = source / 'a-list.md'
+            odd.write_text('## Open\n- [ ] An odd one [REPEAT:often]\n')
+
+            with t.assertRaises(RepeatError) as unread:
+                complete_item(conf, NOW, selector='An odd one')
+
+            t.assertEqual(
+                str(unread.exception), "unrecognised REPEAT value: 'often'"
             )

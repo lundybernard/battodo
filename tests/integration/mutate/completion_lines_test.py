@@ -5,7 +5,6 @@ from pathlib import Path
 from unittest import TestCase
 
 from battodo.mutate.completion import CompletionLines
-from battodo.repeat import RepeatError
 
 from .samples import (
     GIVEN_DAY,
@@ -91,15 +90,6 @@ class CompletionLinesTests(TestCase):
                     for ancestry in lines.ancestries
                 ]
                 t.assertEqual(ret, expected)
-
-        with t.subTest('a repeat that does not read is refused'):
-            odd = t.source / 'a-list.md'
-            odd.write_text('## Open\n- [ ] An odd one [REPEAT:often]\n')
-            lines = lines_of(t.source, 'An odd one')
-            (ancestry,) = lines.ancestries
-
-            with t.assertRaisesRegex(RepeatError, "'often'"):
-                _ = lines.gained(ancestry.node)
 
     def test_checked_off(t) -> None:
         cases = {

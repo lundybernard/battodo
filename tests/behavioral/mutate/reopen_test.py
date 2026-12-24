@@ -6,6 +6,7 @@ from unittest import TestCase
 from battodo.journal import Journal
 from battodo.lib import update_item
 from battodo.lists import ListError
+from battodo.selector import SelectionError
 from tests.environment import configured
 from tests.import_script import files
 from tests.integration.mutate.events import (
@@ -107,6 +108,82 @@ class ReopenTests(TestCase):
         t.assertEqual(
             str(caught.exception), "DUE must be an ISO date, not 'x'"
         )
+
+    def test_selector(t) -> None:
+        """A selector that does not name one closed task is refused."""
+        # Each case: the selector, the error, the message.
+        refused: dict[str, tuple[str, type[Exception], str]] = {
+            'a selector that names no task at all': (
+                'nothing',
+                SelectionError,
+                "no open task matches 'nothing'",
+            ),
+            'a title that names several closed tasks': (
+                'twin',
+                ValueError,
+                (
+                    "'twin' matches 2 tasks in the journal:\n"
+                    'tw02cd  2026-08-03  A twin task\n'
+                    'tw01ab  2026-08-01  A twin task'
+                ),
+            ),
+            'a child whose close an old journal keeps on its parent': (
+                'Its fieldless subtask',
+                SelectionError,
+                "no open task matches 'Its fieldless subtask'",
+            ),
+        }
+        for name, (selector, error, message) in refused.items():
+            with t.subTest(name):
+                source = a_closed_source(t)
+                conf: Any = configured({'source_dir': str(source)})
+
+                with t.assertRaises(error) as caught:
+                    update_item(conf, NOW, selector=selector)
+
+                t.assertEqual(str(caught.exception), message)
+
+    def test_lost_line(t) -> None:
+        """The refusal of a closed subtask whose line is lost names its
+        parent.
+        """
+        with t.subTest('a subtask whose line no list and no record holds'):
+            with t.assertRaises(ValueError) as caught:
+                update_item(t.conf, NOW, selector='ls01ab')
+
+            t.assertEqual(
+                str(caught.exception),
+                "'A lost subtask' is a subtask of [ID:lp00ab], and "
+                'no list and no record of a closed task holds its line',
+            )
+
+        with t.subTest('and no parent id: the path of its last event'):
+            source = a_closed_source(t)
+            conf: Any = configured({'source_dir': str(source)})
+            snapshot = {'title': 'A lost step'}
+            moved = {
+                'snapshot': snapshot,
+                'ancestry': 'A task > A lost step',
+            }
+            closed = {
+                'delta': {'done': [False, True]},
+                'snapshot': snapshot,
+                'ancestry': 'A task > A subtask > A lost step',
+            }
+            journal_events(
+                source,
+                ('TaskUpdated', 'task/ls02ab', moved),
+                ('TaskCompleted', 'task/ls02ab', closed),
+            )
+
+            with t.assertRaises(ValueError) as caught:
+                update_item(conf, NOW, selector='ls02ab')
+
+            t.assertEqual(
+                str(caught.exception),
+                "'A lost step' is a subtask of 'A task > A subtask', and "
+                'no list and no record of a closed task holds its line',
+            )
 
     def test_held_line(t) -> None:
         """A subtask opens in the first list that holds its closed line."""
