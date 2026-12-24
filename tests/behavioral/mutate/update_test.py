@@ -25,6 +25,7 @@ from tests.integration.mutate.samples import (
     a_source,
     a_stepped_source,
     an_id_choice,
+    id_on,
     with_lines,
     without,
 )
@@ -312,9 +313,55 @@ class UpdateItemTests(TestCase):
             text = A_LIST.replace(NO_ID_TASK, line)
             t.assertEqual(files(source), {**before, 'a-list': text})
 
+        with t.subTest('a task with no id: the stream of its new id'):
+            source = a_source(t)
+            conf = configured({'source_dir': str(source)})
+
+            ret = update_item(
+                conf, NOW, selector='A subtask of it', due='2026-09-01'
+            )
+
+            (event,) = Journal(source).events
+            line, _ = ret.split('\n')
+            t.assertEqual(event['stream_id'], f'task/{id_on(line)}')
+
+        with t.subTest('a new id, against null'):
+            source = a_source(t)
+            conf = configured({'source_dir': str(source)})
+
+            ret = update_item(
+                conf, NOW, selector='A task with no id', priority='5'
+            )
+
+            (event,) = Journal(source).events
+            line, _ = ret.split('\n')
+            t.assertEqual(
+                event['payload']['delta'],
+                {'P': ['2', '5'], 'ID': [None, id_on(line)]},
+            )
+
         id_choice = an_id_choice(t)
 
+        with t.subTest('a new id goes after the named fields'):
+            id_choice.side_effect = 'nw01ab'
+            source = a_source(t)
+            conf = configured({'source_dir': str(source)})
+
+            update_item(
+                conf, NOW, selector='A task with no id', due='2026-09-01'
+            )
+
+            (event,) = Journal(source).events
+            # The journal line keeps the order of the delta.
+            delta = list(event['payload']['delta'].items())
+            in_order = [
+                ('DUE', [None, '2026-09-01']),
+                ('ID', [None, 'nw01ab']),
+            ]
+            t.assertEqual(delta, in_order)
+
         with t.subTest('a task with no id takes one after its new field'):
+            id_choice.reset_mock()
             id_choice.side_effect = 'nw01ab'
             source = a_source(t)
             conf = configured({'source_dir': str(source)})
@@ -340,6 +387,33 @@ class UpdateItemTests(TestCase):
 
             t.assertEqual(ret, f'{A_TASK}\n{source}/another-list.md')
 
+        with t.subTest('a move: the task as it was, in the list it left'):
+            source = a_source(t)
+            conf = configured({'source_dir': str(source)})
+
+            update_item(
+                conf,
+                NOW,
+                selector='9o71lx',
+                priority='5',
+                list_name='another-list',
+            )
+
+            (event,) = Journal(source).events
+            t.assertEqual(event['payload']['snapshot']['list'], 'a-list')
+
+        with t.subTest('a move: the list it leaves and the list it joins'):
+            source = a_source(t)
+            conf = configured({'source_dir': str(source)})
+
+            update_item(conf, NOW, selector='9o71lx', list_name='another-list')
+
+            (event,) = Journal(source).events
+            t.assertEqual(
+                event['payload']['delta'],
+                {'list': ['a-list', 'another-list']},
+            )
+
     def test_recorded_changes(t) -> None:
         """The event of an update records only what changed."""
         with t.subTest('the list of the task itself is no change'):
@@ -353,3 +427,64 @@ class UpdateItemTests(TestCase):
             (event,) = Journal(source).events
             delta = list(event['payload']['delta'].items())
             t.assertEqual(delta, [('P', ['4', '5'])])
+
+        with t.subTest('a cleared repeat, against null'):
+            source = a_source(t)
+            conf = configured({'source_dir': str(source)})
+
+            update_item(conf, NOW, selector='rr01ab', repeat='None')
+
+            (event,) = Journal(source).events
+            t.assertEqual(event['payload']['delta'], {'REPEAT': ['7d', None]})
+
+        with t.subTest('a value the task holds stays out'):
+            source = a_fielded_source(t)
+            conf = configured({'source_dir': str(source)})
+
+            update_item(
+                conf,
+                NOW,
+                selector='ef01ab',
+                title='A task with every field',
+                priority='2',
+                due='20260901',
+                tags='another-tag',
+                description='A description line, indented by hand.',
+            )
+
+            (event,) = Journal(source).events
+            t.assertEqual(
+                event['payload']['delta'], {'TAGS': ['a-tag', 'another-tag']}
+            )
+
+    def test_recorded_ancestry(t) -> None:
+        """The event of a subtask names each task above it."""
+        with t.subTest('a subtask records where it sits'):
+            source = a_source(t)
+            conf: Any = configured({'source_dir': str(source)})
+
+            update_item(
+                conf, NOW, selector='A subtask of it', due='2026-09-01'
+            )
+
+            (event,) = Journal(source).events
+            t.assertEqual(
+                event['payload']['ancestry'], 'A task > A subtask of it'
+            )
+
+    def test_recorded_attributes(t) -> None:
+        """The event of an update holds the attributes that the call gives."""
+        with t.subTest('the attributes, where any are given'):
+            source = a_source(t)
+            conf: Any = configured({'source_dir': str(source)})
+
+            update_item(
+                conf,
+                NOW,
+                selector='9o71lx',
+                priority='5',
+                attrs='cost=45.00',
+            )
+
+            (event,) = Journal(source).events
+            t.assertEqual(event['payload']['attrs'], {'cost': '45.00'})

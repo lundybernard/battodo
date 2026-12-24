@@ -1,6 +1,5 @@
 """Contract tests for Update, against real files."""
 
-from secrets import choice
 from unittest import TestCase
 
 from battodo.mutate.changeset import Changeset
@@ -15,11 +14,9 @@ from .samples import (
     A_TASK_CHILDREN,
     TODAY,
     TWO_ID_TASKS,
-    a_fielded_source,
     a_source,
     a_task,
     an_id_choice,
-    id_on,
     update_of,
     without,
 )
@@ -171,16 +168,6 @@ class UpdateTests(TestCase):
                 ],
             )
 
-        with t.subTest('a task with no id: the stream of its new id'):
-            child = update_of(
-                a_task(t.source, 'A subtask of it', TODAY),
-                {'DUE': '2026-09-01'},
-            )
-
-            (event,) = child.events
-
-            t.assertEqual(event.stream, f'task/{id_on(child.entry)}')
-
         # The step has two ids. No call of battodo.lib updates an `LOE`.
         with t.subTest('an update keeps both, on the stream of the second'):
             source = source_dir(t)
@@ -197,34 +184,6 @@ class UpdateTests(TestCase):
             )
             t.assertIn(line, text.split('\n'))
             t.assertEqual(event.stream, 'task/id02ab')
-
-        with t.subTest('a subtask records where it sits'):
-            t.up = update_of(
-                a_task(t.source, 'A subtask of it', TODAY),
-                {'DUE': '2026-09-01'},
-            )
-            (event,) = t.up.events
-            t.assertEqual(
-                event.payload['ancestry'], 'A task > A subtask of it'
-            )
-
-        with t.subTest('the attributes, where any are given'):
-            t.up = update_of(
-                a_task(t.source, '9o71lx', TODAY),
-                {'P': '5'},
-                attrs={'cost': '45.00'},
-            )
-            (event,) = t.up.events
-            t.assertEqual(event.payload['attrs'], {'cost': '45.00'})
-
-        with t.subTest('a move: the task as it was, in the list it left'):
-            moved = update_of(
-                a_task(t.source, '9o71lx', TODAY),
-                {'P': '5'},
-                list_name='another-list',
-            )
-            (event,) = moved.events
-            t.assertEqual(event.payload['snapshot']['list'], 'a-list')
 
         # `update_item` names the fields in an order of its own.
         with t.subTest('the fields as named, the id, the texts, the list'):
@@ -251,61 +210,3 @@ class UpdateTests(TestCase):
                 ('list', ['a-list', 'another-list']),
             ]
             t.assertEqual(delta, in_order)
-
-    def test_delta(t) -> None:
-        """The event of an update records each value against the old one."""
-        with t.subTest('a new id goes after the named fields'):
-            t.id_choice.side_effect = 'nw01ab'
-            stamped = update_of(
-                a_task(t.source, 'A task with no id', TODAY),
-                {'DUE': '2026-09-01'},
-            )
-
-            (event,) = stamped.events
-
-            # The journal line keeps the order of the delta.
-            items = list(event.payload['delta'].items())
-            in_order = [
-                ('DUE', [None, '2026-09-01']),
-                ('ID', [None, 'nw01ab']),
-            ]
-            t.assertEqual(items, in_order)
-
-        t.id_choice.side_effect = choice
-        unidentified = update_of(
-            a_task(t.source, 'A task with no id', TODAY),
-            {'P': '5'},
-        )
-        cases = {
-            'a cleared repeat, against null': (
-                update_of(
-                    a_task(t.source, 'rr01ab', TODAY), {'REPEAT': 'None'}
-                ),
-                {'REPEAT': ['7d', None]},
-            ),
-            'a value the task holds stays out': (
-                update_of(
-                    a_task(a_fielded_source(t), 'ef01ab', TODAY),
-                    {'P': '2', 'DUE': '20260901', 'TAGS': 'another-tag'},
-                    title='A task with every field',
-                    description='A description line, indented by hand.',
-                ),
-                {'TAGS': ['a-tag', 'another-tag']},
-            ),
-            'a new id, against null': (
-                unidentified,
-                {'P': ['2', '5'], 'ID': [None, id_on(unidentified.entry)]},
-            ),
-            'a move: the list it leaves and the list it joins': (
-                update_of(
-                    a_task(t.source, '9o71lx', TODAY),
-                    {},
-                    list_name='another-list',
-                ),
-                {'list': ['a-list', 'another-list']},
-            ),
-        }
-        for name, (update, expected) in cases.items():
-            with t.subTest(name):
-                (event,) = update.events
-                t.assertEqual(event.payload['delta'], expected)
