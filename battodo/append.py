@@ -32,6 +32,11 @@ def append_to(path: Path) -> Iterator[FileIO]:
             raise
 
 
+def open_unlinked(path: str, flags: int) -> int:
+    """Open `path`, and follow no symbolic link there, as an `opener` does."""
+    raise NotImplementedError
+
+
 def _cut(handle: FileIO, size: int) -> None:
     """Cut the file back to `size`, and sync the cut to the disk."""
     try:

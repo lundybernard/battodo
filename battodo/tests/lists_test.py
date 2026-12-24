@@ -250,10 +250,13 @@ class TodoSourceTests(TestCase):
 
         t.ts.initialize()
 
-        # The touch keeps the text of a file that is there.
+        # The touch refuses a link too, also one with no target.
         t.assertEqual(
             path.mock_calls,
-            [call.parent.mkdir(parents=True, exist_ok=True), call.touch()],
+            [
+                call.parent.mkdir(parents=True, exist_ok=True),
+                call.touch(exist_ok=False),
+            ],
         )
 
     @patch.object(TodoSource, 'initialized', new_callable=PropertyMock)

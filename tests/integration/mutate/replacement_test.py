@@ -1,4 +1,6 @@
-from os import chown, fstat, getegid, getgroups, umask
+from errno import ELOOP
+from os import chown, fstat, getegid, getgroups, strerror, umask
+from pathlib import Path
 from stat import S_IMODE
 from unittest import TestCase
 
@@ -25,15 +27,20 @@ class ReplacementTests(TestCase):
             t.assertEqual(t.path.read_text(encoding='utf-8'), 'the new text\n')
             t.assertEqual([*t.source.iterdir()], [t.path])
 
-        with t.subTest('a symbolic link stays: the file it names changes'):
+        with t.subTest('a link is refused: it stays, and so does its target'):
             link = t.source / 'a-link.md'
             link.symlink_to(t.path.name)
+            mode = t.path.stat().st_mode
+            refusal = OSError(ELOOP, strerror(ELOOP), str(link))
 
-            Replacement(link, 'the text through the link\n').write()
+            with t.assertRaises(OSError) as caught:
+                Replacement(link, 'the text at the link\n').write()
 
-            written = t.path.read_text(encoding='utf-8')
-            t.assertTrue(link.is_symlink())
-            t.assertEqual(written, 'the text through the link\n')
+            t.assertEqual(str(caught.exception), str(refusal))
+            t.assertEqual({*t.source.iterdir()}, {t.path, link})
+            t.assertEqual(link.readlink(), Path(t.path.name))
+            t.assertEqual(t.path.read_text(encoding='utf-8'), 'the new text\n')
+            t.assertEqual(t.path.stat().st_mode, mode)
 
         with t.subTest('a name of the greatest length'):
             longest = t.source / f'{"a" * 252}.md'

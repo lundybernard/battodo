@@ -1,3 +1,4 @@
+from errno import ELOOP
 from io import BufferedRandom, TextIOWrapper
 from pathlib import Path
 from unittest import TestCase
@@ -242,48 +243,55 @@ class ReplacementTests(TestCase):
     @patch(f'{SRC}.realpath', autospec=True)
     def test__target(t, realpath: MagicMock) -> None:
         del t.rp._target
-        realpath.return_value = '/a-target/the-list.md'
+        realpath.return_value = '/a-target'
 
         ret = t.rp._target
 
-        t.assertEqual(ret, TARGET)
-        realpath.assert_called_once_with(PATH)
+        # The name stays: a link at the path is not resolved.
+        t.assertEqual(ret, Path('/a-target/a-list.md'))
+        realpath.assert_called_once_with(Path('/a-source'))
 
+    @patch(f'{SRC}.open_unlinked', autospec=True)
     @patch(f'{SRC}.fstat', autospec=True)
-    def test__old_status(t, fstat: MagicMock) -> None:
-        target = MagicMock(spec=Path)
-        t.rp._target = target
+    @patch('builtins.open', autospec=True)
+    def test__old_status(
+        t, opened: MagicMock, fstat: MagicMock, open_unlinked: MagicMock
+    ) -> None:
         handle = MagicMock(spec=BufferedRandom)
         handle.fileno.return_value = sentinel.fd
-        target.open.return_value.__enter__.return_value = handle
+        opened.return_value.__enter__.return_value = handle
+        opened.return_value.__exit__.return_value = None
         fstat.return_value = sentinel.status
 
         with t.subTest('the status of the file, opened for update'):
             ret = t.rp._old_status
 
             t.assertIs(ret, sentinel.status)
-            target.open.assert_called_once_with('r+b')
+            opened.assert_called_once_with(TARGET, 'r+b', opener=open_unlinked)
             fstat.assert_called_once_with(sentinel.fd)
 
         with t.subTest('None when no file stands there'):
-            target.reset_mock()
+            opened.reset_mock()
             t.rp.__dict__.pop('_old_status', None)
-            target.open.side_effect = FileNotFoundError
+            opened.side_effect = FileNotFoundError
 
             absent = t.rp._old_status
 
             t.assertIsNone(absent)
 
-        with t.subTest('raises PermissionError when the file is read-only'):
-            target.reset_mock()
-            t.rp.__dict__.pop('_old_status', None)
-            refusal = PermissionError('a read-only file')
-            target.open.side_effect = refusal
+        for refusal in (
+            PermissionError('a read-only file'),
+            OSError(ELOOP, 'a symbolic link'),
+        ):
+            with t.subTest('raises when the open fails', refusal=refusal):
+                opened.reset_mock()
+                t.rp.__dict__.pop('_old_status', None)
+                opened.side_effect = refusal
 
-            with t.assertRaises(PermissionError) as caught:
-                _ = t.rp._old_status
+                with t.assertRaises(type(refusal)) as caught:
+                    _ = t.rp._old_status
 
-            t.assertIs(caught.exception, refusal)
+                t.assertIs(caught.exception, refusal)
 
 
 class OpenPrivateTests(TestCase):

@@ -1,9 +1,10 @@
 from io import FileIO
+from os import O_APPEND, O_NOFOLLOW
 from pathlib import Path
 from unittest import TestCase
 from unittest.mock import MagicMock, call, patch
 
-from ..append import LOCK_EX, append_to, write_all
+from ..append import LOCK_EX, append_to, open_unlinked, write_all
 
 SRC = 'battodo.append'
 
@@ -20,18 +21,22 @@ class AppendToTests(TestCase):
             setattr(t, target, patcher.start())
             t.addCleanup(patcher.stop)
         t.fstat.return_value.st_size = 5
-        t.path = MagicMock(spec=Path)
+        t.path = Path('/a-source/a-file')
         t.handle = MagicMock(spec=FileIO)
-        t.handle.name = Path('/a-source/a-file')
-        opened = t.path.open.return_value
-        opened.__enter__.return_value = t.handle
-        opened.__exit__.return_value = None
+        t.handle.name = t.path
+        patcher = patch('builtins.open', autospec=True)
+        t.open = patcher.start()
+        t.addCleanup(patcher.stop)
+        t.open.return_value.__enter__.return_value = t.handle
+        t.open.return_value.__exit__.return_value = None
 
     def test_append(t) -> None:
         with append_to(t.path) as ret:
             t.assertIs(ret, t.handle)
 
-        t.path.open.assert_called_once_with('ab', buffering=0)
+        t.open.assert_called_once_with(
+            t.path, 'ab', buffering=0, opener=open_unlinked
+        )
         t.flock.assert_called_once_with(t.handle.fileno(), LOCK_EX)
         t.handle.truncate.assert_not_called()
 
@@ -72,6 +77,20 @@ class AppendToTests(TestCase):
                     "failed write: '/a-source/a-file'",
                 )
                 step.side_effect = None
+
+
+class OpenUnlinkedTests(TestCase):
+    """Unit tests for battodo.append.open_unlinked."""
+
+    @patch(f'{SRC}.os_open', autospec=True)
+    def test_flags(t, os_open: MagicMock) -> None:
+        ret = open_unlinked('/a-source/a-file', O_APPEND)
+
+        t.assertIs(ret, os_open.return_value)
+        # The mode of a plain create.
+        os_open.assert_called_once_with(
+            '/a-source/a-file', O_APPEND | O_NOFOLLOW, 0o666
+        )
 
 
 class WriteAllTests(TestCase):

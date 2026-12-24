@@ -705,8 +705,19 @@ class WriteTests(TestCase):
         t.assertFalse(holds_link)
         t.assertEqual(tree(t.backup), t.before)
 
+    def test_dangling_link(t) -> None:
+        """The backup holds the link itself, and the import goes on."""
+        link = t.source / 'a-link.md'
+        link.symlink_to('missing')
+
+        _, err, code = run_script(*t.args)
+
+        t.assertEqual((err, code), ('', None))
+        t.assertEqual((t.backup / link.name).readlink(), Path('missing'))
+        t.assertEqual(journal_texts(t.source), WRITTEN)
+
     def test_change_during_the_run(t) -> None:
-        def copy_and_edit(source: Path, backup: Path) -> None:
+        def copy_and_edit(source: Path, backup: Path, **kwargs: Any) -> None:
             write_files(source, beta=f'{BETA}\n- [ ] Late')
 
         with patch('shutil.copytree', autospec=True) as copy:
