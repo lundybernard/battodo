@@ -26,6 +26,98 @@ ENVELOPE = {
     'metadata': {'actor': 'agent', 'source_file': 'a-list.md'},
     'payload': {},
 }
+# The task that each snapshot of OLD_SHAPES records.
+SNAPSHOT = {
+    'title': 'A task',
+    'done': False,
+    'fields': {'P': '3'},
+    'list': 'a-list',
+}
+CLOSE = {'delta': {'done': [False, True]}, 'snapshot': SNAPSHOT}
+# What each shape holds that the envelope and a record of today do not.
+OLD_SHAPES: dict[str, dict[str, Any]] = {
+    'the retired hash keys': {'prev_hash': None, 'hash': None},
+    'an instant with no fraction': {
+        'occurred_at': '2026-08-05T17:30:01+00:00',
+        'recorded_at': '2026-08-05T17:30:01+00:00',
+    },
+    'an add of the backfill, with no id': {
+        'type': 'TaskAdded',
+        'occurred_at': '2026-08-05T17:30:02.000001+00:00',
+        'payload': {
+            'delta': {'ADDED': [None, '2026-08-05']},
+            'snapshot': SNAPSHOT,
+            'backfilled': True,
+        },
+    },
+    'an id in place of an empty one': {
+        'occurred_at': '2026-08-05T17:30:03.000001+00:00',
+        'payload': {'delta': {'ID': ['', 'aa11aa']}, 'snapshot': SNAPSHOT},
+    },
+    'a close with no day and no ancestry': {
+        'type': 'TaskCompleted',
+        'occurred_at': '2026-08-05T17:30:04.000001+00:00',
+        'payload': CLOSE,
+    },
+    'a close that reschedules, with done true': {
+        'type': 'TaskCompleted',
+        'occurred_at': '2026-08-05T17:30:05.000001+00:00',
+        'payload': {
+            'delta': {
+                'done': [False, True],
+                'DUE': ['2026-08-05', '2026-08-12'],
+            },
+            'snapshot': SNAPSHOT,
+            'ancestry': 'A task',
+        },
+    },
+    'a scratch': {
+        'type': 'TaskScratched',
+        'occurred_at': '2026-08-05T17:30:06.000001+00:00',
+        'payload': {
+            'delta': {'removed': [False, True]},
+            'snapshot': SNAPSHOT,
+            'ancestry': 'A task',
+        },
+    },
+    'the close of a child on the stream of its parent': {
+        'type': 'TaskCompleted',
+        'occurred_at': '2026-08-05T17:30:07.000001+00:00',
+        'payload': CLOSE
+        | {'ancestry': 'A parent > A task', 'checklist_item': True},
+    },
+    'a note with no delta': {
+        'type': 'TaskAnnotated',
+        'occurred_at': '2026-08-05T17:30:08.000001+00:00',
+        'payload': {'snapshot': SNAPSHOT, 'attrs': {'note': 'A note'}},
+    },
+    'a snapshot with no list': {
+        'occurred_at': '2026-08-05T17:30:09.000001+00:00',
+        'payload': {
+            'delta': {'P': ['3', '4']},
+            'snapshot': {'title': 'A task', 'done': False, 'fields': {}},
+        },
+    },
+    'a closed parent that holds a child with no id': {
+        'type': 'TaskCompleted',
+        'occurred_at': '2026-08-05T17:30:10.000001+00:00',
+        'payload': {
+            'delta': {'done': [False, True]},
+            'snapshot': SNAPSHOT
+            | {'children': [{'title': 'A child', 'done': True, 'fields': {}}]},
+            'ancestry': 'A task',
+        },
+    },
+    'a bump, with its field': {
+        'type': 'TaskBumped',
+        'occurred_at': '2026-08-05T17:30:11.000001+00:00',
+        'payload': {
+            'delta': {'P': [3, 4], 'BUMPED': ['2026-08-01', '2026-08-05']},
+            'snapshot': SNAPSHOT
+            | {'fields': {'P': '3', 'BUMPED': '2026-08-01'}},
+        },
+    },
+}
 # The task lines of the list that a replay starts from.
 PARENT = '- [ ] A parent [DUE:2026-10-02] [REPEAT:7d] [ID:parent]'
 CHILD = '  - [ ] A child [ID:child1]'
