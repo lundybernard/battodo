@@ -419,7 +419,7 @@ class SelectionJsonView:
     """A selection laid out as JSON, for an agent to read."""
 
     def __init__(self, selection: Selection) -> None:
-        self.selection = selection
+        self._selection = selection
 
     @property
     def json(self) -> str:
@@ -444,17 +444,17 @@ class SelectionJsonView:
                   "tags": [], "subtasks": 0}]}]}
         """
         return {
-            'date': self.selection.today.isoformat(),
-            'active': sorted(self.selection.active),
-            'categories': [category.data for category in self.categories],
+            'date': self._selection.today.isoformat(),
+            'active': sorted(self._selection.active),
+            'categories': [category.data for category in self._categories],
         }
 
     @property
-    def categories(self) -> list['CategoryJsonView']:
+    def _categories(self) -> list['CategoryJsonView']:
         """The selection's categories, each laid out as JSON."""
         return [
             CategoryJsonView(category)
-            for category in self.selection.categories
+            for category in self._selection.categories
         ]
 
 
@@ -462,7 +462,7 @@ class CategoryJsonView:
     """One category of a selection laid out as JSON."""
 
     def __init__(self, category: Category) -> None:
-        self.category = category
+        self._category = category
 
     @property
     def data(self) -> dict[str, object]:
@@ -474,16 +474,18 @@ class CategoryJsonView:
         the rest.
         """
         return {
-            'name': self.category.name,
-            'hidden': self.category.hidden,
-            'tasks': [row.data for row in self.rows],
+            'name': self._category.name,
+            'hidden': self._category.hidden,
+            'tasks': [row.data for row in self._rows],
         }
 
     @property
-    def rows(self) -> list['RowJsonView']:
+    def _rows(self) -> list['RowJsonView']:
         """The rows the category shows, each laid out as JSON."""
-        name = self.category.name
-        return [RowJsonView(row, name) for row in self.category.shown]
+        return [
+            RowJsonView(row, self._category.name)
+            for row in self._category.shown
+        ]
 
 
 class RowJsonView:
@@ -494,7 +496,7 @@ class RowJsonView:
 
     def __init__(self, row: Row, list_name: str) -> None:
         self._row = row
-        self.list_name = list_name
+        self._list_name = list_name
 
     @property
     def data(self) -> dict[str, object]:
@@ -504,17 +506,16 @@ class RowJsonView:
         `rank` is rounded for display and must not be used to re-sort;
         the array order is the rank order.
         """
-        task = self._row.task
         return {
-            'list': self.list_name,
-            'id': task.task_id,
-            'title': task.title,
+            'list': self._list_name,
+            'id': self._row.task.task_id,
+            'title': self._row.task.title,
             'rank': round(self._row.rank, RANK_PLACES),
             'priority': self._row.priority,
-            'loe': task.loe,
-            'due': task.due,
-            'added': task.added,
-            'repeat': task.repeat,
-            'tags': task.tags,
+            'loe': self._row.task.loe,
+            'due': self._row.task.due,
+            'added': self._row.task.added,
+            'repeat': self._row.task.repeat,
+            'tags': self._row.task.tags,
             'subtasks': self._row.subtasks,
         }

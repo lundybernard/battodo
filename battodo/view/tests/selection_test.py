@@ -569,7 +569,7 @@ class SelectionJsonViewTests(TestCase):
         dumps.assert_called_once_with(data.return_value, indent=2)
         t.assertIs(ret, dumps.return_value)
 
-    @patch.object(SelectionJsonView, 'categories', new_callable=PropertyMock)
+    @patch.object(SelectionJsonView, '_categories', new_callable=PropertyMock)
     def test_data(t, categories: PropertyMock) -> None:
         category = Mock(spec=CategoryJsonView)
         category.data = {'name': 'work'}
@@ -590,12 +590,12 @@ class SelectionJsonViewTests(TestCase):
             t.assertEqual(list(ret), ['date', 'active', 'categories'])
 
     @patch(f'{SRC}.CategoryJsonView', autospec=True)
-    def test_categories(t, category_json_view: MagicMock) -> None:
+    def test__categories(t, category_json_view: MagicMock) -> None:
         first = Mock(spec=Category)
         second = Mock(spec=Category)
         t.selection.categories = [first, second]
 
-        ret = t.sjv.categories
+        ret = t.sjv._categories
 
         # One per category, in the selection's order.
         t.assertEqual(ret, [category_json_view.return_value] * 2)
@@ -614,7 +614,7 @@ class CategoryJsonViewTests(TestCase):
         t.category.hidden = 0
         t.cjv = CategoryJsonView(t.category)
 
-    @patch.object(CategoryJsonView, 'rows', new_callable=PropertyMock)
+    @patch.object(CategoryJsonView, '_rows', new_callable=PropertyMock)
     def test_data(t, rows: PropertyMock) -> None:
         row = Mock(spec=RowJsonView)
         row.data = {'title': 'task'}
@@ -641,12 +641,12 @@ class CategoryJsonViewTests(TestCase):
             )
 
     @patch(f'{SRC}.RowJsonView', autospec=True)
-    def test_rows(t, row_json_view: MagicMock) -> None:
+    def test__rows(t, row_json_view: MagicMock) -> None:
         first = Mock(spec=Row)
         second = Mock(spec=Row)
         t.category.shown = [first, second]
 
-        ret = t.cjv.rows
+        ret = t.cjv._rows
 
         # One per row the category shows, in its order.
         t.assertEqual(ret, [row_json_view.return_value] * 2)
