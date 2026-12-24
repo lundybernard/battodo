@@ -1,4 +1,4 @@
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 from unittest import TestCase
@@ -10,6 +10,7 @@ from ..history import (
     HistoryEntryView,
     HistoryJsonView,
     HistoryView,
+    JournalEvent,
     StreamSelection,
     TaskHistory,
     TaskStream,
@@ -91,20 +92,8 @@ class TaskHistoryTests(TestCase):
         ret = t.th.title
         t.assertEqual(ret, 'A task title')
 
-    @patch(f'{SRC}.HistoryEntry', autospec=True)
-    @patch.object(TaskHistory, '_stream', new_callable=PropertyMock)
-    def test_entries(
-        t, stream: PropertyMock, history_entry: MagicMock
-    ) -> None:
-        stream.return_value = Mock(spec=['own'])
-        stream.return_value.own = [
-            sentinel.added,
-            sentinel.updated,
-            sentinel.completed,
-            sentinel.annotated,
-            sentinel.reopened,
-            sentinel.scratched,
-        ]
+    @patch.object(TaskHistory, '_own_entries', new_callable=PropertyMock)
+    def test_entries(t, own_entries: PropertyMock) -> None:
         added = an_entry('TaskAdded', date(2026, 9, 1), {})
         updated = an_entry('TaskUpdated', date(2026, 9, 2), {'k': 'v'})
         completed = an_entry('TaskCompleted', date(2026, 9, 30), {})
@@ -112,7 +101,7 @@ class TaskHistoryTests(TestCase):
         reopened = an_entry('TaskUpdated', date(2026, 10, 1), {})
         reopened.reopen = True
         scratched = an_entry('TaskScratched', date(2026, 10, 2), {})
-        history_entry.side_effect = [
+        own_entries.return_value = [
             added,
             updated,
             completed,
@@ -123,24 +112,31 @@ class TaskHistoryTests(TestCase):
 
         ret = t.th.entries
 
-        with t.subTest('each event is read in the zone of the history'):
-            history_entry.assert_has_calls(
-                [
-                    call(sentinel.added, sentinel.zone),
-                    call(sentinel.updated, sentinel.zone),
-                    call(sentinel.completed, sentinel.zone),
-                    call(sentinel.annotated, sentinel.zone),
-                    call(sentinel.reopened, sentinel.zone),
-                    call(sentinel.scratched, sentinel.zone),
-                ]
-            )
+        # Newest first by day. In a tie, the later event comes first.
+        t.assertEqual(
+            ret,
+            [scratched, reopened, annotated, completed, updated],
+        )
 
-        with t.subTest('each close, a reopen, an event with attributes'):
-            # Newest first by day. In a tie, the later event comes first.
-            t.assertEqual(
-                ret,
-                [scratched, reopened, annotated, completed, updated],
-            )
+    @patch(f'{SRC}.HistoryEntry', autospec=True)
+    @patch.object(TaskHistory, '_stream', new_callable=PropertyMock)
+    def test__own_entries(
+        t, stream: PropertyMock, history_entry: MagicMock
+    ) -> None:
+        stream.return_value = Mock(spec=['own_events'])
+        stream.return_value.own_events = [sentinel.first, sentinel.last]
+        history_entry.side_effect = [sentinel.shown, sentinel.next]
+
+        ret = t.th._own_entries
+
+        t.assertEqual(ret, [sentinel.shown, sentinel.next])
+        t.assertEqual(
+            history_entry.call_args_list,
+            [
+                call(sentinel.first, sentinel.zone),
+                call(sentinel.last, sentinel.zone),
+            ],
+        )
 
 
 class StreamSelectionTests(TestCase):
@@ -224,162 +220,163 @@ class TaskStreamTests(TestCase):
     """Unit tests for battodo.history.TaskStream."""
 
     def setUp(t) -> None:
-        t.events: list[dict[str, Any]] = [
-            {'payload': {'delta': {}, 'snapshot': {'title': 'A first'}}},
-            {
-                'payload': {
-                    'delta': {'title': ['A second', 'A third']},
-                    'snapshot': {'title': 'A second'},
-                },
-            },
-            {
-                'payload': {
-                    'snapshot': {'title': 'A fieldless subtask'},
-                    'checklist_item': True,
-                },
-            },
-        ]
-        t.ts = TaskStream('task/ab12cd', t.events, ZONE)
+        t.ts = TaskStream('task/ab12cd', [], ZONE)
 
     def test_task_id(t) -> None:
         ret = t.ts.task_id
         t.assertEqual(ret, 'ab12cd')
 
-    @patch.object(TaskStream, 'own', new_callable=PropertyMock)
-    def test_title(t, own: PropertyMock) -> None:
-        cases = {
-            'the snapshot title of the last event of its own': (
-                [{'payload': {'snapshot': {'title': 'A first'}}}],
-                'A first',
-            ),
-            'with its title delta applied': (
-                [t.events[0], t.events[1]],
-                'A third',
-            ),
-            'none without an event of its own': ([], None),
-        }
-        for name, (events, expected) in cases.items():
-            with t.subTest(name):
-                own.return_value = events
-                ret = t.ts.title
-                t.assertEqual(ret, expected)
-
-    @patch(f'{SRC}.HistoryEntry', autospec=True)
-    def test_day(t, history_entry: MagicMock) -> None:
-        ret = t.ts.day
-        history_entry.assert_called_once_with(t.events[-1], ZONE)
-        t.assertIs(ret, history_entry.return_value.day)
-
-    def test_seq(t) -> None:
-        t.events[-1]['seq'] = 7
-        ret = t.ts.seq
-        t.assertEqual(ret, 7)
-
-    @patch.object(TaskStream, 'own', new_callable=PropertyMock)
-    def test_closed(t, own: PropertyMock) -> None:
-        cases = {
-            'a stream with no event of its own': ([], False),
-            'a completion closes the task': (
-                [{'type': 'TaskCompleted', 'payload': {'delta': {}}}],
-                True,
-            ),
-            'a scratch closes it too': (
-                [{'type': 'TaskScratched', 'payload': {'delta': {}}}],
-                True,
-            ),
-            'a completion that reschedules leaves it open': (
-                [
-                    {
-                        'type': 'TaskCompleted',
-                        'payload': {'delta': {'DUE': ['a', 'b']}},
-                    },
-                ],
-                False,
-            ),
-            'a later event of its own reopens it': (
-                [
-                    {'type': 'TaskCompleted', 'payload': {'delta': {}}},
-                    {'type': 'TaskUpdated', 'payload': {'delta': {}}},
-                ],
-                False,
-            ),
-        }
-        for name, (events, expected) in cases.items():
-            with t.subTest(name):
-                own.return_value = events
-                ret = t.ts.closed
-                t.assertIs(ret, expected)
-
-    @patch.object(TaskStream, 'own', new_callable=PropertyMock)
-    def test_snapshot(t, own: PropertyMock) -> None:
-        with t.subTest('the snapshot of the last event of its own'):
-            own.return_value = t.events[:2]
-            ret = t.ts.snapshot
-            t.assertEqual(ret, {'title': 'A second'})
+    @patch.object(TaskStream, '_last_own', new_callable=PropertyMock)
+    def test_title(t, last_own: PropertyMock) -> None:
+        with t.subTest('the title the last event of its own leaves'):
+            last_own.return_value = Mock(spec=['title'], title='A title')
+            ret = t.ts.title
+            t.assertEqual(ret, 'A title')
 
         with t.subTest('none without an event of its own'):
-            own.return_value = []
+            last_own.return_value = None
+            ret = t.ts.title
+            t.assertIsNone(ret)
+
+    @patch.object(TaskStream, 'own_events', new_callable=PropertyMock)
+    def test__last_own(t, own_events: PropertyMock) -> None:
+        with t.subTest('the last event of its own'):
+            own_events.return_value = [sentinel.first, sentinel.last]
+            ret = t.ts._last_own
+            t.assertIs(ret, sentinel.last)
+
+        with t.subTest('none without an event of its own'):
+            own_events.return_value = []
+            ret = t.ts._last_own
+            t.assertIsNone(ret)
+
+    @patch.object(TaskStream, '_events', new_callable=PropertyMock)
+    def test_own_events(t, events: PropertyMock) -> None:
+        added = Mock(spec=['own'], own=True)
+        child_close = Mock(spec=['own'], own=False)
+        noted = Mock(spec=['own'], own=True)
+        events.return_value = [added, child_close, noted]
+
+        ret = t.ts.own_events
+
+        t.assertEqual(ret, [added, noted])
+
+    @patch(f'{SRC}.JournalEvent', autospec=True)
+    def test__events(t, journal_event: MagicMock) -> None:
+        t.ts._raw_events = [sentinel.first_raw, sentinel.last_raw]
+        journal_event.side_effect = [sentinel.first, sentinel.last]
+
+        ret = t.ts._events
+
+        t.assertEqual(ret, [sentinel.first, sentinel.last])
+        t.assertEqual(
+            journal_event.call_args_list,
+            [call(sentinel.first_raw), call(sentinel.last_raw)],
+        )
+
+    @patch(f'{SRC}.HistoryEntry', autospec=True)
+    @patch.object(TaskStream, '_events', new_callable=PropertyMock)
+    def test_day(t, events: PropertyMock, history_entry: MagicMock) -> None:
+        events.return_value = [sentinel.first, sentinel.last]
+
+        ret = t.ts.day
+
+        history_entry.assert_called_once_with(sentinel.last, ZONE)
+        t.assertIs(ret, history_entry.return_value.day)
+
+    @patch.object(TaskStream, '_events', new_callable=PropertyMock)
+    def test_seq(t, events: PropertyMock) -> None:
+        events.return_value = [
+            Mock(spec=['seq'], seq=3),
+            Mock(spec=['seq'], seq=7),
+        ]
+
+        ret = t.ts.seq
+
+        t.assertEqual(ret, 7)
+
+    @patch.object(TaskStream, '_last_own', new_callable=PropertyMock)
+    def test_closed(t, last_own: PropertyMock) -> None:
+        with t.subTest('the last event of its own closes the task'):
+            last_own.return_value = Mock(spec=['closes'], closes=True)
+            ret = t.ts.closed
+            t.assertIs(ret, True)
+
+        with t.subTest('the last event of its own leaves it open'):
+            last_own.return_value = Mock(spec=['closes'], closes=False)
+            ret = t.ts.closed
+            t.assertIs(ret, False)
+
+        with t.subTest('a stream with no event of its own'):
+            last_own.return_value = None
+            ret = t.ts.closed
+            t.assertIs(ret, False)
+
+    @patch.object(TaskStream, '_last_own', new_callable=PropertyMock)
+    def test_snapshot(t, last_own: PropertyMock) -> None:
+        with t.subTest('the snapshot of the last event of its own'):
+            last_own.return_value = Mock(spec=['snapshot'])
+            ret = t.ts.snapshot
+            t.assertIs(ret, last_own.return_value.snapshot)
+
+        with t.subTest('none without an event of its own'):
+            last_own.return_value = None
             ret = t.ts.snapshot
             t.assertIsNone(ret)
 
-    @patch.object(TaskStream, 'own', new_callable=PropertyMock)
-    def test_list_name(t, own: PropertyMock) -> None:
-        own.return_value = [
-            {'payload': {'snapshot': {'list': 'a-list'}}},
-            {'payload': {'snapshot': {'list': 'chores'}}},
+    @patch.object(TaskStream, 'own_events', new_callable=PropertyMock)
+    def test_list_name(t, own_events: PropertyMock) -> None:
+        own_events.return_value = [
+            Mock(spec=['list_name'], list_name='a-list'),
+            Mock(spec=['list_name'], list_name='chores'),
         ]
 
         ret = t.ts.list_name
 
         t.assertEqual(ret, 'chores')
 
-    @patch.object(TaskStream, 'own', new_callable=PropertyMock)
-    def test_nested(t, own: PropertyMock) -> None:
-        cases = {
-            'a path past its own title': (
-                'A subtask',
-                'A task > A subtask',
-                True,
-            ),
-            'its own title alone': ('A subtask', 'A subtask', False),
-            'a title that holds the separator': ('A > B', 'A > B', False),
-            'no ancestry recorded': ('A subtask', None, False),
-        }
-        for name, (title, ancestry, expected) in cases.items():
-            with t.subTest(name):
-                payload: dict[str, Any] = {'snapshot': {'title': title}}
-                if ancestry is not None:
-                    payload['ancestry'] = ancestry
-                own.return_value = [{'payload': payload}]
+    @patch.object(TaskStream, '_last_own', new_callable=PropertyMock)
+    def test_nested(t, last_own: PropertyMock) -> None:
+        with t.subTest('the last event of its own is a subtask'):
+            last_own.return_value = Mock(spec=['nested'], nested=True)
+            ret = t.ts.nested
+            t.assertIs(ret, True)
 
-                ret = t.ts.nested
-
-                t.assertIs(ret, expected)
+        with t.subTest('the last event of its own is a top-level task'):
+            last_own.return_value = Mock(spec=['nested'], nested=False)
+            ret = t.ts.nested
+            t.assertIs(ret, False)
 
         with t.subTest('a stream with no event of its own'):
-            own.return_value = []
+            last_own.return_value = None
             ret = t.ts.nested
-            t.assertFalse(ret)
+            t.assertIs(ret, False)
 
-    @patch.object(TaskStream, 'own', new_callable=PropertyMock)
-    def test_parent_id(t, own: PropertyMock) -> None:
+    @patch.object(TaskStream, 'own_events', new_callable=PropertyMock)
+    def test_parent_id(t, own_events: PropertyMock) -> None:
+        added = Mock(spec=['parent_id'], parent_id='pf11pf')
+        noted = Mock(spec=['parent_id'], parent_id=None)
+
         with t.subTest('the parent its add names'):
-            own.return_value = [
-                {'payload': {'snapshot': {}, 'parent': 'pf11pf'}},
-                {'payload': {'snapshot': {}}},
-            ]
+            own_events.return_value = [noted, added, noted]
             ret = t.ts.parent_id
             t.assertEqual(ret, 'pf11pf')
 
         with t.subTest('none where no event names one'):
-            own.return_value = [{'payload': {'snapshot': {}}}]
+            own_events.return_value = [noted]
             ret = t.ts.parent_id
             t.assertIsNone(ret)
 
-    def test_own(t) -> None:
+    @patch.object(TaskStream, 'own_events', new_callable=PropertyMock)
+    def test_own(t, own_events: PropertyMock) -> None:
+        own_events.return_value = [
+            Mock(spec=['raw'], raw=sentinel.first_raw),
+            Mock(spec=['raw'], raw=sentinel.last_raw),
+        ]
+
         ret = t.ts.own
-        # The close of a child that an old journal keeps on the stream.
-        t.assertEqual(ret, t.events[:2])
+
+        t.assertEqual(ret, [sentinel.first_raw, sentinel.last_raw])
 
 
 def an_entry(kind: str, day: date, attrs: dict[str, str]) -> Mock:
@@ -394,17 +391,16 @@ class HistoryEntryTests(TestCase):
     """Unit tests for battodo.history.HistoryEntry."""
 
     def setUp(t) -> None:
-        t.payload: dict[str, Any] = {}
-        event = {
-            'type': 'TaskCompleted',
-            'occurred_at': '2026-10-02T08:30:00+00:00',
-            'payload': t.payload,
-        }
-        t.he = HistoryEntry(event, ZONE)
+        t.event = Mock(
+            spec=['kind', 'completed_on', 'occurred_at', 'attrs', 'reopen']
+        )
+        t.event.completed_on = None
+        t.event.occurred_at = datetime(2026, 10, 2, 8, 30, tzinfo=UTC)
+        t.he = HistoryEntry(t.event, ZONE)
 
     def test_kind(t) -> None:
         ret = t.he.kind
-        t.assertEqual(ret, 'TaskCompleted')
+        t.assertIs(ret, t.event.kind)
 
     def test_day(t) -> None:
         with t.subTest('the local day of occurred_at, in the zone'):
@@ -417,9 +413,91 @@ class HistoryEntryTests(TestCase):
             t.assertEqual(ret, date(2026, 10, 2))
 
         with t.subTest('the day the completion is for'):
-            t.payload['completed_on'] = '2026-09-30'
+            t.event.completed_on = date(2026, 9, 30)
             ret = t.he.day
             t.assertEqual(ret, date(2026, 9, 30))
+
+    def test_attrs(t) -> None:
+        ret = t.he.attrs
+        t.assertIs(ret, t.event.attrs)
+
+    def test_reopen(t) -> None:
+        ret = t.he.reopen
+        t.assertIs(ret, t.event.reopen)
+
+
+class JournalEventTests(TestCase):
+    """Unit tests for battodo.history.JournalEvent."""
+
+    def setUp(t) -> None:
+        t.payload: dict[str, Any] = {}
+        t.raw = {
+            'seq': 7,
+            'type': 'TaskCompleted',
+            'occurred_at': '2026-10-02T08:30:00+00:00',
+            'payload': t.payload,
+        }
+        t.je = JournalEvent(t.raw)
+
+    def test_raw(t) -> None:
+        ret = t.je.raw
+        t.assertIs(ret, t.raw)
+
+    def test_own(t) -> None:
+        with t.subTest('an event of the task'):
+            ret = t.je.own
+            t.assertIs(ret, True)
+
+        with t.subTest('the close of a child in an old journal'):
+            t.payload['checklist_item'] = True
+            ret = t.je.own
+            t.assertIs(ret, False)
+
+    def test__payload(t) -> None:
+        ret = t.je._payload
+        t.assertIs(ret, t.payload)
+
+    def test_seq(t) -> None:
+        ret = t.je.seq
+        t.assertEqual(ret, 7)
+
+    def test_kind(t) -> None:
+        ret = t.je.kind
+        t.assertEqual(ret, 'TaskCompleted')
+
+    def test_completed_on(t) -> None:
+        with t.subTest('none where the record holds no day'):
+            ret = t.je.completed_on
+            t.assertIsNone(ret)
+
+        with t.subTest('the recorded day'):
+            t.payload['completed_on'] = '2026-09-30'
+            ret = t.je.completed_on
+            t.assertEqual(ret, date(2026, 9, 30))
+
+    def test__raw_completed_on(t) -> None:
+        with t.subTest('absent reads as none'):
+            ret = t.je._raw_completed_on
+            t.assertIsNone(ret)
+
+        with t.subTest('the day as recorded'):
+            t.payload['completed_on'] = '2026-09-30'
+            ret = t.je._raw_completed_on
+            t.assertEqual(ret, '2026-09-30')
+
+    def test_occurred_at(t) -> None:
+        ret = t.je.occurred_at
+        t.assertEqual(ret, datetime(2026, 10, 2, 8, 30, tzinfo=UTC))
+
+    def test_attrs(t) -> None:
+        with t.subTest('absent reads as none'):
+            ret = t.je.attrs
+            t.assertEqual(ret, {})
+
+        with t.subTest('the attributes in recorded order'):
+            t.payload['attrs'] = {'k': 'v', 'a': 'b'}
+            ret = t.je.attrs
+            t.assertEqual(list(ret.items()), [('k', 'v'), ('a', 'b')])
 
     def test_reopen(t) -> None:
         cases: dict[str, tuple[dict[str, Any], bool]] = {
@@ -433,19 +511,143 @@ class HistoryEntryTests(TestCase):
                 t.payload.clear()
                 t.payload.update(payload)
 
-                ret = t.he.reopen
+                ret = t.je.reopen
 
                 t.assertIs(ret, expected)
 
-    def test_attrs(t) -> None:
+    def test__delta(t) -> None:
         with t.subTest('absent reads as none'):
-            ret = t.he.attrs
+            ret = t.je._delta
             t.assertEqual(ret, {})
 
-        with t.subTest('the attributes in recorded order'):
-            t.payload['attrs'] = {'k': 'v', 'a': 'b'}
-            ret = t.he.attrs
-            t.assertEqual(list(ret.items()), [('k', 'v'), ('a', 'b')])
+        with t.subTest('the recorded changes'):
+            t.payload['delta'] = sentinel.delta
+            ret = t.je._delta
+            t.assertIs(ret, sentinel.delta)
+
+    def test_title(t) -> None:
+        snapshot = {'title': 'A first'}
+        cases: dict[str, tuple[dict[str, Any], str]] = {
+            'the snapshot title': ({}, 'A first'),
+            'the title delta applied': (
+                {'delta': {'title': ['A first', 'A second']}},
+                'A second',
+            ),
+        }
+        for name, (payload, expected) in cases.items():
+            with t.subTest(name):
+                t.raw['payload'] = {'snapshot': snapshot, **payload}
+
+                ret = t.je.title
+
+                t.assertEqual(ret, expected)
+
+    def test__title_delta(t) -> None:
+        with t.subTest('none where the event renames nothing'):
+            t.payload['delta'] = {'P': ['1', '2']}
+            ret = t.je._title_delta
+            t.assertIsNone(ret)
+
+        with t.subTest('the old and the new title'):
+            t.payload['delta'] = {'title': ['A first', 'A second']}
+            ret = t.je._title_delta
+            t.assertEqual(ret, ['A first', 'A second'])
+
+    def test__snapshot_title(t) -> None:
+        t.payload['snapshot'] = {'title': 'A first'}
+        ret = t.je._snapshot_title
+        t.assertEqual(ret, 'A first')
+
+    def test_snapshot(t) -> None:
+        t.payload['snapshot'] = sentinel.snapshot
+        ret = t.je.snapshot
+        t.assertIs(ret, sentinel.snapshot)
+
+    def test_closes(t) -> None:
+        reschedule = {'delta': {'DUE': ['a', 'b']}}
+        cases: dict[str, tuple[str, dict[str, Any], bool]] = {
+            'a completion closes the task': ('TaskCompleted', {}, True),
+            'a completion that reschedules leaves it open': (
+                'TaskCompleted',
+                reschedule,
+                False,
+            ),
+            'a scratch closes it': ('TaskScratched', {}, True),
+            'a scratch closes it, whatever its delta': (
+                'TaskScratched',
+                reschedule,
+                True,
+            ),
+            'any other event leaves it open': ('TaskUpdated', {}, False),
+        }
+        for name, (kind, payload, expected) in cases.items():
+            with t.subTest(name):
+                t.raw['type'] = kind
+                t.raw['payload'] = payload
+
+                ret = t.je.closes
+
+                t.assertIs(ret, expected)
+
+    def test_list_name(t) -> None:
+        t.payload['snapshot'] = {'list': 'chores'}
+        ret = t.je.list_name
+        t.assertEqual(ret, 'chores')
+
+    def test_nested(t) -> None:
+        cases: dict[str, tuple[str, dict[str, Any], bool]] = {
+            'a path past its own title': (
+                'A subtask',
+                {'ancestry': 'A task > A subtask'},
+                True,
+            ),
+            'its own title alone': (
+                'A subtask',
+                {'ancestry': 'A subtask'},
+                False,
+            ),
+            'a title that holds the separator': (
+                'A > B',
+                {'ancestry': 'A > B'},
+                False,
+            ),
+            'its own title before a rename': (
+                'A first',
+                {
+                    'ancestry': 'A first',
+                    'delta': {'title': ['A first', 'A second']},
+                },
+                False,
+            ),
+            'no ancestry recorded': ('A subtask', {}, False),
+        }
+        for name, (title, payload, expected) in cases.items():
+            with t.subTest(name):
+                t.raw['payload'] = {'snapshot': {'title': title}, **payload}
+
+                ret = t.je.nested
+
+                t.assertIs(ret, expected)
+
+    def test__ancestry(t) -> None:
+        with t.subTest('absent reads as none'):
+            ret = t.je._ancestry
+            t.assertIsNone(ret)
+
+        with t.subTest('the recorded path'):
+            t.payload['ancestry'] = 'A task > A subtask'
+            ret = t.je._ancestry
+            t.assertEqual(ret, 'A task > A subtask')
+
+    def test_parent_id(t) -> None:
+        with t.subTest('none where the record names no parent'):
+            ret = t.je.parent_id
+            t.assertIsNone(ret)
+
+        with t.subTest('the parent the record names'):
+            t.payload['parent'] = 'pf11pf'
+            ret = t.je.parent_id
+            t.assertEqual(ret, 'pf11pf')
 
 
 class HistoryViewTests(TestCase):

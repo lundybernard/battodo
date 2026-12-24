@@ -26,7 +26,7 @@ from tests.environment import TZ
 
 NOW = datetime(2026, 10, 5, 10, 30, tzinfo=TZ)
 # Each event of the history fixture: type, stream, payload, occurred_at.
-# Every stream but the last holds an event of the task's own.
+# Every stream but task/dd44ee holds an event of the task's own.
 HISTORY = (
     (
         'TaskAdded',
@@ -179,6 +179,43 @@ HISTORY = (
         },
         '2026-08-10T16:00:00+00:00',
     ),
+    (
+        'TaskCompleted',
+        'task/mf44mf',
+        {
+            'delta': {'DUE': ['2026-08-11', '2026-08-18']},
+            'snapshot': {'title': 'Mop a floor', 'list': 'chores'},
+            'ancestry': 'Mop a floor',
+            'completed_on': '2026-08-11',
+        },
+        '2026-08-11T16:00:00+00:00',
+    ),
+    (
+        'TaskUpdated',
+        'task/mg55mg',
+        {
+            'delta': {'title': ['Fix a gate', 'Mend a gate']},
+            'snapshot': {'title': 'Fix a gate', 'list': 'chores'},
+            'ancestry': 'Fix a gate',
+        },
+        '2026-08-12T16:00:00+00:00',
+    ),
+    (
+        'TaskCompleted',
+        'task/dc66dc',
+        {'snapshot': {'title': 'Dust a chair', 'list': 'chores'}},
+        '2026-08-13T16:00:00+00:00',
+    ),
+    (
+        'TaskAdded',
+        'task/sb77sb',
+        {
+            'delta': {},
+            'snapshot': {'title': 'Sand a board', 'list': 'chores'},
+            'parent': 'pf11pf',
+        },
+        '2026-08-14T16:00:00+00:00',
+    ),
 )
 
 # The history of task/ab12cd, as each form lays it out.
@@ -328,6 +365,10 @@ class TaskHistoryTests(TestCase):
                     ('TaskCompleted', date(2026, 8, 8), {}),
                 ],
             ),
+            'a completion that reschedules the task': (
+                'mf44mf',
+                [('TaskCompleted', date(2026, 8, 11), {})],
+            ),
         }
         for name, (selector, expected) in cases.items():
             with t.subTest(name):
@@ -387,6 +428,10 @@ class TaskStreamTests(TestCase):
         t.nails = TaskStream('task/dd44ee', streams['task/dd44ee'], TZ)
         t.fence = TaskStream('task/pf11pf', streams['task/pf11pf'], TZ)
         t.paint = TaskStream('task/bp22bp', streams['task/bp22bp'], TZ)
+        t.floor = TaskStream('task/mf44mf', streams['task/mf44mf'], TZ)
+        t.gate = TaskStream('task/mg55mg', streams['task/mg55mg'], TZ)
+        t.chair = TaskStream('task/dc66dc', streams['task/dc66dc'], TZ)
+        t.board = TaskStream('task/sb77sb', streams['task/sb77sb'], TZ)
 
     def test_task_id(t) -> None:
         ret = t.permit.task_id
@@ -415,6 +460,8 @@ class TaskStreamTests(TestCase):
             'a note after the completion: open': (t.permit, False),
             'a scratch closes the task': (t.fence, True),
             'and so does a completion': (t.paint, True),
+            'a completion that reschedules: open': (t.floor, False),
+            'a completion that records no delta': (t.chair, True),
             'no event of its own: open': (t.nails, False),
         }
         for name, (stream, expected) in cases.items():
@@ -423,8 +470,13 @@ class TaskStreamTests(TestCase):
                 t.assertIs(ret, expected)
 
     def test_snapshot(t) -> None:
-        ret = t.fence.snapshot
-        t.assertEqual(ret, {'title': 'Paint a fence', 'list': 'chores'})
+        with t.subTest('the snapshot of the last event of its own'):
+            ret = t.fence.snapshot
+            t.assertEqual(ret, {'title': 'Paint a fence', 'list': 'chores'})
+
+        with t.subTest('none without an event of its own'):
+            ret = t.nails.snapshot
+            t.assertIsNone(ret)
 
     def test_list_name(t) -> None:
         ret = t.fence.list_name
@@ -437,6 +489,22 @@ class TaskStreamTests(TestCase):
 
         with t.subTest('a top-level task'):
             ret = t.fence.nested
+            t.assertFalse(ret)
+
+        with t.subTest('a top-level task that the event renames'):
+            ret = t.gate.nested
+            t.assertFalse(ret)
+
+        with t.subTest('no ancestry recorded'):
+            ret = t.chair.nested
+            t.assertFalse(ret)
+
+        with t.subTest('the add of a subtask, which records no ancestry'):
+            ret = t.board.nested
+            t.assertFalse(ret)
+
+        with t.subTest('no event of its own'):
+            ret = t.nails.nested
             t.assertFalse(ret)
 
     def test_parent_id(t) -> None:
@@ -509,7 +577,7 @@ class HistoryJsonViewTests(TestCase):
         for name, (selector, expected) in cases.items():
             with t.subTest(name):
                 ret = HistoryJsonView(history_of(t.dir, selector)).json
-                t.assertEqual(json.loads(ret), expected)
+                t.assertEqual(ret, json.dumps(expected, indent=2))
 
 
 def history_source(t: TestCase) -> Path:

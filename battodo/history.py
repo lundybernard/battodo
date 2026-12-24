@@ -3,7 +3,8 @@
 `TaskHistory` resolves a selector against the journal, not the lists,
 so a finished task stays in reach. `StreamSelection` finds the stream a
 selector names among the `TaskStream`s of the journal, one per task.
-`HistoryEntry` holds one entry of the history.
+`HistoryEntry` holds one entry of the history, and `JournalEvent` names
+the values of one event.
 
 Each form is a view that reads the history through its attributes:
 `HistoryView` lays it out as text, and `HistoryJsonView` as JSON.
@@ -96,15 +97,22 @@ class TaskHistory:
         scratch each close the task. Newest first: by day, then the
         later event in the journal first.
         """
-        read = [HistoryEntry(event, self._zone) for event in self._stream.own]
         closes = (COMPLETED_EVENT, SCRATCHED_EVENT)
         listed = [
             entry
-            for entry in read
+            for entry in self._own_entries
                 if entry.kind in closes or entry.reopen or entry.attrs
         ]  # fmt: skip
         newest = reversed(listed)
         return sorted(newest, key=attrgetter('day'), reverse=True)
+
+    @property
+    def _own_entries(self) -> list['HistoryEntry']:
+        """Each event of the task's own as an entry, in journal order."""
+        return [
+            HistoryEntry(event, self._zone)
+            for event in self._stream.own_events
+        ]
 
 
 class StreamSelection:
@@ -166,8 +174,8 @@ class StreamSelection:
 class TaskStream:
     """One task's stream: its events, in journal order (ADR 0014).
 
-    An old journal can also hold the close of a child on the stream,
-    marked `checklist_item`. Every other event is the task's own.
+    An old journal can also hold the close of a child on the stream.
+    Every other event is the task's own.
     """
 
     def __init__(
@@ -177,7 +185,7 @@ class TaskStream:
         zone: tzinfo | None,
     ) -> None:
         self._stream_id = stream_id
-        self._events = events
+        self._raw_events = events
         self._zone = zone
 
     @property
@@ -189,15 +197,28 @@ class TaskStream:
     def title(self) -> str | None:
         """The current title of the task.
 
-        The snapshot title, with the title delta applied, of the last
-        event of the task's own. None when the stream holds none.
+        None when the stream holds no event of the task's own.
         """
-        own = self.own
-        if not own:
-            return None
-        payload = own[-1]['payload']
-        renamed = payload.get('delta', {}).get('title')
-        return renamed[1] if renamed else payload['snapshot']['title']
+        return self._last_own.title if self._last_own else None
+
+    @property
+    def _last_own(self) -> 'JournalEvent | None':
+        """The last event of the task's own, or None."""
+        return next(reversed(self.own_events), None)
+
+    @property
+    def own_events(self) -> list['JournalEvent']:
+        """The events of the task's own, in journal order."""
+        return [
+            event
+            for event in self._events
+                if event.own
+        ]  # fmt: skip
+
+    @property
+    def _events(self) -> list['JournalEvent']:
+        """Every event of the stream, in journal order."""
+        return [JournalEvent(raw) for raw in self._raw_events]
 
     @property
     def day(self) -> date:
@@ -207,82 +228,57 @@ class TaskStream:
     @property
     def seq(self) -> int:
         """The place of the last event in the journal."""
-        return self._events[-1]['seq']
+        return self._events[-1].seq
 
     @property
     def closed(self) -> bool:
-        """Whether the last event of the task's own closes the task.
-
-        A scratch closes it, and so does a completion that does not
-        reschedule it.
-        """
-        own = self.own
-        if not own:
-            return False
-        last = own[-1]
-        if last['type'] == SCRATCHED_EVENT:
-            return True
-        delta = last['payload'].get('delta', {})
-        return last['type'] == COMPLETED_EVENT and 'DUE' not in delta
+        """Whether the last event of the task's own closes the task."""
+        return self._last_own is not None and self._last_own.closes
 
     @property
     def snapshot(self) -> dict[str, Any] | None:
         """The snapshot of the last event of the task's own, or None."""
-        own = self.own
-        return own[-1]['payload']['snapshot'] if own else None
+        return self._last_own.snapshot if self._last_own else None
 
     @property
     def list_name(self) -> str:
         """The list the snapshot of the last event of its own names."""
-        return self.own[-1]['payload']['snapshot']['list']
+        return self.own_events[-1].list_name
 
     @property
     def nested(self) -> bool:
-        """Whether the last event of the task's own places it under another.
-
-        Its ancestry is a path longer than its own title.
-        """
-        own = self.own
-        if not own:
-            return False
-        payload = own[-1]['payload']
-        ancestry = payload.get('ancestry')
-        title = payload['snapshot']['title']
-        return ancestry is not None and ancestry != title
+        """Whether the last event of the task's own places it under another."""
+        return self._last_own is not None and self._last_own.nested
 
     @property
     def parent_id(self) -> str | None:
         """The id of the parent its add names, or None."""
         return next(
             (
-                event['payload']['parent']
-                for event in self.own
-                    if 'parent' in event['payload']
+                event.parent_id
+                for event in self.own_events
+                    if event.parent_id is not None
             ),
             None,
         )  # fmt: skip
 
     @property
     def own(self) -> list[dict[str, Any]]:
-        """The events of the task's own, in journal order."""
-        return [
-            event
-            for event in self._events
-                if not event['payload'].get('checklist_item')
-        ]  # fmt: skip
+        """The raw record of each event of the task's own, in order."""
+        return [event.raw for event in self.own_events]
 
 
 class HistoryEntry:
     """One event of a history: its kind, its day and its attributes."""
 
-    def __init__(self, event: dict[str, Any], zone: tzinfo | None) -> None:
+    def __init__(self, event: 'JournalEvent', zone: tzinfo | None) -> None:
         self._event = event
         self._zone = zone
 
     @property
     def kind(self) -> str:
         """The event type."""
-        return self._event['type']
+        return self._event.kind
 
     @property
     def day(self) -> date:
@@ -292,22 +288,149 @@ class HistoryEntry:
         of `occurred_at` for any other event, and for a close that
         predates `completed_on`.
         """
-        completed_on = self._event['payload'].get('completed_on')
-        if completed_on is not None:
-            return date.fromisoformat(completed_on)
-        occurred = datetime.fromisoformat(self._event['occurred_at'])
-        return occurred.astimezone(self._zone).date()
+        return (
+            self._event.completed_on
+            or self._event.occurred_at.astimezone(self._zone).date()
+        )
 
     @property
     def attrs(self) -> dict[str, str]:
-        """The attributes, in recorded order. Absent reads as none."""
-        return self._event['payload'].get('attrs', {})
+        """The attributes, in recorded order."""
+        return self._event.attrs
 
     @property
     def reopen(self) -> bool:
         """Whether the event reopens the task: done turns false."""
-        delta = self._event['payload'].get('delta', {})
-        return delta.get('done') == [True, False]
+        return self._event.reopen
+
+
+class JournalEvent:
+    """One event of the journal, each value that a reader needs by name.
+
+    `raw` is the record as the journal holds it. A record can lack a
+    payload key, because its event type or its age leaves the key out.
+    """
+
+    def __init__(self, raw: dict[str, Any]) -> None:
+        self.raw = raw
+
+    @property
+    def own(self) -> bool:
+        """Whether the event is the task's own.
+
+        An old journal marks the close of a child with `checklist_item`.
+        """
+        return not self._payload.get('checklist_item')
+
+    @property
+    def _payload(self) -> dict[str, Any]:
+        """The part of the record that its event type shapes."""
+        return self.raw['payload']
+
+    @property
+    def seq(self) -> int:
+        """The place of the event in the journal."""
+        return self.raw['seq']
+
+    @property
+    def kind(self) -> str:
+        """The event type."""
+        return self.raw['type']
+
+    @property
+    def completed_on(self) -> date | None:
+        """The day a close is for, or None where the record holds none."""
+        if self._raw_completed_on is None:
+            return None
+        return date.fromisoformat(self._raw_completed_on)
+
+    @property
+    def _raw_completed_on(self) -> str | None:
+        """The day as the record spells it. Absent reads as none."""
+        return self._payload.get('completed_on')
+
+    @property
+    def occurred_at(self) -> datetime:
+        """The instant of the event."""
+        return datetime.fromisoformat(self.raw['occurred_at'])
+
+    @property
+    def attrs(self) -> dict[str, str]:
+        """The attributes, in recorded order. Absent reads as none."""
+        return self._payload.get('attrs', {})
+
+    @property
+    def reopen(self) -> bool:
+        """Whether the event reopens the task: done turns false."""
+        return self._delta.get('done') == [True, False]
+
+    @property
+    def _delta(self) -> dict[str, Any]:
+        """The old and the new value of each change. Absent reads as none."""
+        return self._payload.get('delta', {})
+
+    @property
+    def title(self) -> str:
+        """The title the event leaves the task with.
+
+        The snapshot title, with the title delta applied.
+        """
+        if self._title_delta:
+            return self._title_delta[1]
+        return self._snapshot_title
+
+    @property
+    def _title_delta(self) -> list[str] | None:
+        """The old and the new title, or None without a rename."""
+        return self._delta.get('title')
+
+    @property
+    def _snapshot_title(self) -> str:
+        """The title as the snapshot records it."""
+        return self.snapshot['title']
+
+    @property
+    def snapshot(self) -> dict[str, Any]:
+        """The task as the event records it."""
+        return self._payload['snapshot']
+
+    @property
+    def closes(self) -> bool:
+        """Whether the event closes the task.
+
+        A scratch closes it, and so does a completion that does not
+        reschedule it.
+        """
+        if self.kind == SCRATCHED_EVENT:
+            return True
+        return self.kind == COMPLETED_EVENT and 'DUE' not in self._delta
+
+    @property
+    def list_name(self) -> str:
+        """The list the snapshot names."""
+        return self.snapshot['list']
+
+    @property
+    def nested(self) -> bool:
+        """Whether the event places the task under another.
+
+        Its ancestry is a path longer than its snapshot title. An event
+        without an ancestry, such as the add of a subtask, reads as not
+        nested.
+        """
+        if self._ancestry is None:
+            return False
+        return self._ancestry != self._snapshot_title
+
+    @property
+    def _ancestry(self) -> str | None:
+        """The path of titles to the task. Absent reads as none."""
+        return self._payload.get('ancestry')
+
+    @property
+    def parent_id(self) -> str | None:
+        """The id of the parent the record names, or None."""
+        return self._payload.get('parent')
 
 
 class HistoryView:
