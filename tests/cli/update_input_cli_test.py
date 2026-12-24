@@ -11,6 +11,7 @@ from battodo.journal import Journal
 from tests.integration.lists_test import source_dir, write
 from tests.integration.mutate_test import a_task_close, journal_events
 
+from .empty_input_cli_test import last_delta
 from .reopen_line_cli_test import a_closed_source, cli_update
 
 
@@ -74,6 +75,27 @@ class UpdateInputTests(TestCase):
             delta,
             '{"P": [null, "1"], "DUE": [null, "2026-09-01"], '
             '"REPEAT": [null, "7d"], "TAGS": [null, "a-tag"]}',
+        )
+
+    def test_order_of_a_clear(t) -> None:
+        """The delta records a cleared field after each field that is set."""
+        source = source_dir(t)
+        path = write(
+            source, 'a-list', '- [ ] A task [DUE:2026-09-01] [ID:ta01ab]'
+        )
+
+        ret = cli_update(source, 'ta01ab', '--due', 'None', '--tags', 'a-tag')
+
+        delta = last_delta(source)
+        line = '- [ ] A task [ID:ta01ab] [TAGS:a-tag]'
+        t.assertEqual(ret, (f'{line}\n{path}\n', '', 0))
+        t.assertEqual(
+            path.read_text(encoding='utf-8'),
+            f'# a-list\n\n## Open\n\n{line}\n',
+        )
+        t.assertEqual(
+            delta,
+            '{"TAGS": [null, "a-tag"], "DUE": ["2026-09-01", null]}',
         )
 
     def test_open_task_first(t) -> None:
