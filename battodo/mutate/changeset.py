@@ -26,9 +26,10 @@ ACTOR = 'agent'
 class Changeset:
     """What one write changes in a source: lists, the log, the journal.
 
-    `lists` holds the text of each list the write changes, by its path.
-    Each event names `path` as its source file. A write object reads its
-    list texts first, so their refusals come first.
+    `lists` holds the text of each list the write changes, by its path,
+    and `lists_read` the text of each one as the command read it. Each
+    event names `path` as its source file. A write object reads its list
+    texts first, so their refusals come first.
     """
 
     def __init__(
@@ -37,11 +38,13 @@ class Changeset:
         events: list['Event'],
         path: Path,
         source: Path,
+        lists_read: dict[Path, str],
     ) -> None:
         self.lists = lists
         self.events = events
         self.path = path
         self.source = source
+        self.lists_read = lists_read
 
     @classmethod
     def from_mutation(cls, mutation: 'Mutation') -> 'Changeset':
@@ -55,7 +58,20 @@ class Changeset:
             mutation.events,
             mutation.path,
             mutation.source,
+            {},
         )
+
+    def refuse_changed(self) -> None:
+        """Refuse a list whose file holds another text than the one read.
+
+        A list that went away, or that no longer decodes, is refused too.
+
+        Raises
+        ------
+        ValueError
+            A list changed. The error names its file.
+        """
+        raise NotImplementedError
 
     def write(self) -> None:
         """Write each list, then the log records, then the events.
@@ -138,6 +154,15 @@ class Mutation(Protocol):
     @property
     def source(self) -> Path:
         """The source directory."""
+
+    @property
+    def lists_read(self) -> dict[Path, str]:
+        """The text of each list the write changes, as read, by its path."""
+
+
+def _text_of(path: Path) -> str | None:
+    """The text of the file at `path`, or None where it holds none."""
+    raise NotImplementedError
 
 
 class Event(NamedTuple):

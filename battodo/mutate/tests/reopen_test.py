@@ -53,6 +53,18 @@ class ReopenTests(TestCase):
 
             path.assert_not_called()
 
+    @patch.object(Reopen, 'path', new_callable=PropertyMock)
+    def test_lists_read(t, path: PropertyMock) -> None:
+        path.return_value = LIST_PATH
+        t.task.source.named.return_value = Mock(
+            spec=['text'], text='the list as read'
+        )
+
+        ret = t.ro.lists_read
+
+        t.task.source.named.assert_called_once_with('a-list')
+        t.assertEqual(ret, {LIST_PATH: 'the list as read'})
+
     def test_source(t) -> None:
         ret = t.ro.source
         t.assertIs(ret, SOURCE)

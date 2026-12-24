@@ -22,14 +22,23 @@ class BackfillTests(TestCase):
         t.bf = Backfill(t.source, TODAY)
 
     def test_write(t) -> None:
-        first, second = MagicMock(spec=['write']), MagicMock(spec=['write'])
-        t.bf.lists = [first, second]
+        lists = MagicMock(spec=['first', 'second'])
+        lists.first = MagicMock(spec=['refuse_changed', 'write'])
+        lists.second = MagicMock(spec=['refuse_changed', 'write'])
+        t.bf.lists = [lists.first, lists.second]
 
         t.bf.write()
 
-        # Each list with a task to stamp writes itself.
-        first.write.assert_called_once_with()
-        second.write.assert_called_once_with()
+        # Every list is checked before the first one writes itself.
+        t.assertEqual(
+            lists.mock_calls,
+            [
+                call.first.refuse_changed(),
+                call.second.refuse_changed(),
+                call.first.write(),
+                call.second.write(),
+            ],
+        )
 
     @patch(f'{SRC}.ListBackfill', autospec=True)
     def test_lists(t, list_backfill: MagicMock) -> None:
@@ -68,6 +77,14 @@ class ListBackfillTests(TestCase):
         t.lb = ListBackfill(t.source, t.path, TODAY)
 
     @patch(f'{SRC}.Changeset', autospec=True)
+    def test_refuse_changed(t, changeset: MagicMock) -> None:
+        t.lb.refuse_changed()
+
+        changeset.from_mutation.assert_called_once_with(t.lb)
+        refuse_changed = changeset.from_mutation.return_value.refuse_changed
+        refuse_changed.assert_called_once_with()
+
+    @patch(f'{SRC}.Changeset', autospec=True)
     def test_write(t, changeset: MagicMock) -> None:
         t.lb.write()
         changeset.from_mutation.assert_called_once_with(t.lb)
@@ -78,6 +95,11 @@ class ListBackfillTests(TestCase):
         text.return_value = sentinel.text
         ret = t.lb.lists
         t.assertEqual(ret, {t.path: sentinel.text})
+
+    def test_lists_read(t) -> None:
+        t.lb.parsed = MagicMock(spec=['text'])
+        ret = t.lb.lists_read
+        t.assertEqual(ret, {t.path: t.lb.parsed.text})
 
     def test_source(t) -> None:
         ret = t.lb.source

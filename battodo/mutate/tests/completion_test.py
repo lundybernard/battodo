@@ -58,6 +58,11 @@ class CompletionTests(TestCase):
 
             path.assert_not_called()
 
+    def test_lists_read(t) -> None:
+        t.task.doc.text = sentinel.text
+        ret = t.co.lists_read
+        t.assertEqual(ret, {LIST_PATH: sentinel.text})
+
     def test_source(t) -> None:
         ret = t.co.source
         t.assertIs(ret, t.task.source.path)

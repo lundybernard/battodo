@@ -77,36 +77,25 @@ class ListChangeTests(TestCase):
         t.assertEqual(unread, [])
         t.assertEqual(out, '')
         t.assertEqual(
-            err, f"[Errno 2] No such file or directory: '{target}'\n"
+            err,
+            f"'{target}' changed after btodo read it: read the list again, "
+            'then repeat the change\n',
         )
         t.assertEqual(code, 1)
         t.assertEqual(held(t.source), before)
 
-    @patch(
-        'battodo.lists.new_task_id',
-        autospec=True,
-        return_value='aa01aa',
-    )
-    def test_heading_removed(t, _new_task_id: object) -> None:
-        """The task lands in the open section that the command read."""
+    def test_heading_removed(t) -> None:
+        """A list that takes no task any more keeps its new text."""
         write(t.source, 'c-list', '- [ ] A closed task [ID:cc03cc]')
         t.run_cli('done', 'cc03cc')
+        before = held(t.source)
         cases = {
-            'add': (
-                ('add', 'a-list', 'A new task'),
-                '- [ ] A new task [ADDED:2026-08-05] [ID:aa01aa]',
-            ),
-            'a move': (
-                ('update', 'bb02bb', '--list', 'a-list'),
-                '- [ ] An open task [ID:bb02bb]',
-            ),
-            'a reopen': (
-                ('update', 'cc03cc', '--list', 'a-list'),
-                '- [ ] A closed task [ID:cc03cc]',
-            ),
+            'add': ('add', 'a-list', 'A new task'),
+            'a move': ('update', 'bb02bb', '--list', 'a-list'),
+            'a reopen': ('update', 'cc03cc', '--list', 'a-list'),
         }
 
-        for label, (args, line) in cases.items():
+        for label, args in cases.items():
             with t.subTest(label):
                 target = write(t.source, 'a-list', '- [ ] A task')
                 unread = [target]
@@ -116,10 +105,16 @@ class ListChangeTests(TestCase):
                     out, err, code = t.run_cli(*args)
 
                 t.assertEqual(unread, [])
-                t.assertEqual(err, '')
-                t.assertEqual(code, 0)
-                t.assertEqual(out, f'{line}\n{target}\n')
+                t.assertEqual(
+                    err,
+                    f"'{target}' changed after btodo read it: read the list "
+                    'again, then repeat the change\n',
+                )
+                t.assertEqual(code, 1)
+                t.assertEqual(out, '')
                 t.assertEqual(
                     target.read_text(encoding='utf-8'),
-                    f'# a-list\n\n## Open\n\n- [ ] A task\n{line}\n',
+                    '# a-list\n\n## Later\n\n- [ ] A task\n',
                 )
+                target.unlink()
+                t.assertEqual(held(t.source), before)

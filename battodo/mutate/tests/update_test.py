@@ -69,6 +69,31 @@ class UpdateTests(TestCase):
             t.assertEqual(str(caught.exception), 'a refused text')
             moved.assert_not_called()
 
+    @patch.object(Update, '_target', new_callable=PropertyMock)
+    def test_lists_read(t, target: PropertyMock) -> None:
+        target.return_value = Mock(
+            spec=['path', 'text'], path=ANOTHER_PATH, text='the list it joins'
+        )
+
+        with t.subTest('a move: the list it leaves, the list it joins'):
+            ret = t.up.lists_read
+            t.assertEqual(
+                ret,
+                {
+                    LIST_PATH: 'the list as read',
+                    ANOTHER_PATH: 'the list it joins',
+                },
+            )
+
+        with t.subTest('no move: the one list'):
+            target.reset_mock()
+            target.return_value.path = LIST_PATH
+            target.return_value.text = 'the list as read'
+
+            ret = t.up.lists_read
+
+            t.assertEqual(ret, {LIST_PATH: 'the list as read'})
+
     def test_source(t) -> None:
         ret = t.up.source
         t.assertIs(ret, SOURCE)

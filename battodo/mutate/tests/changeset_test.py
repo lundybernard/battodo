@@ -15,6 +15,7 @@ from ..changeset import (
     Changeset,
     Event,
     LogEntry,
+    _text_of,
 )
 
 SRC = 'battodo.mutate.changeset'
@@ -24,11 +25,8 @@ class ChangesetTests(TestCase):
     """Unit tests for battodo.mutate.changeset.Changeset."""
 
     def setUp(t) -> None:
-        t.path = MagicMock(spec=Path)
-        t.path.name = 'a-list.md'
-        t.path.read_text.return_value = 'the list as read'
-        t.other = MagicMock(spec=Path)
-        t.other.read_text.return_value = 'the other list as read'
+        t.path = SOURCE / 'a-list.md'
+        t.other = SOURCE / 'another-list.md'
         t.events = [
             Event('TaskUpdated', 'task/pp02cd', sentinel.stamp),
             Event('TaskAdded', 'task/cc03ef', sentinel.added),
@@ -41,27 +39,37 @@ class ChangesetTests(TestCase):
             t.events,
             t.path,
             SOURCE,
+            {
+                t.path: 'the list as read',
+                t.other: 'the other list as read',
+            },
         )
 
     def test_from_mutation(t) -> None:
-        members = ['lists', 'events', 'path', 'source']
-        values = [{LIST_PATH: 'the list'}, t.events, LIST_PATH]
+        members = ['lists', 'events', 'path', 'source', 'lists_read']
+        values = [
+            {LIST_PATH: 'the list'},
+            t.events,
+            LIST_PATH,
+            SOURCE,
+            {LIST_PATH: 'the list as read'},
+        ]
         mutation = MagicMock(spec=members)
         # Each read of the write object goes on one record, in order.
         reads = MagicMock(spec=members)
-        for name, value in zip(members, [*values, SOURCE]):
+        for name, value in zip(members, values):
             read = PropertyMock(return_value=value)
             setattr(type(mutation), name, read)
             reads.attach_mock(read, name)
         every_read = [getattr(call, name)() for name in members]
 
-        with t.subTest('each value, the lists first, the source last'):
+        with t.subTest('each value, the lists first, the texts read last'):
             ret = Changeset.from_mutation(mutation)
 
             t.assertEqual(reads.mock_calls, every_read)
             t.assertEqual(
-                [ret.lists, ret.events, ret.path, ret.source],
-                [*values, SOURCE],
+                [ret.lists, ret.events, ret.path, ret.source, ret.lists_read],
+                values,
             )
 
         refused = {
@@ -80,14 +88,45 @@ class ChangesetTests(TestCase):
                 t.assertEqual(reads.mock_calls, every_read[:count])
                 refusal.side_effect = None
 
+    @patch(f'{SRC}._text_of', autospec=True)
+    def test_refuse_changed(t, text_of: MagicMock) -> None:
+        with t.subTest('each file holds the text read: no refusal'):
+            text_of.side_effect = t.cs.lists_read.get
+
+            t.cs.refuse_changed()
+
+            t.assertEqual(
+                text_of.call_args_list, [call(t.path), call(t.other)]
+            )
+
+        cases = {
+            'another text': 'the text of another writer',
+            'no text': None,
+        }
+        for name, text in cases.items():
+            with t.subTest(name):
+                text_of.reset_mock()
+                text_of.side_effect = ['the list as read', text]
+
+                with t.assertRaises(ValueError) as caught:
+                    t.cs.refuse_changed()
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f"'{t.other}' changed after btodo read it: read the list "
+                    'again, then repeat the change',
+                )
+
     @patch(f'{SRC}.Journal', autospec=True)
     @patch(f'{SRC}.CompletedLog', autospec=True)
     @patch(f'{SRC}.Replacement', autospec=True)
     @patch.object(Changeset, '_changed', new_callable=PropertyMock)
+    @patch.object(Changeset, 'refuse_changed', autospec=True)
     @patch.object(Changeset, '_entries', new_callable=PropertyMock)
     def test_write(
         t,
         entries: PropertyMock,
+        refuse_changed: MagicMock,
         changed: PropertyMock,
         replacement: MagicMock,
         completed_log: MagicMock,
@@ -105,6 +144,7 @@ class ChangesetTests(TestCase):
             return value
 
         entries.side_effect = lambda: read('records', ['a record'])
+        refuse_changed.side_effect = lambda changeset: steps.append('check')
         changed.side_effect = lambda: read('comparison', t.cs.lists)
         listed[t.path].write.side_effect = lambda: steps.append('list')
         listed[t.other].write.side_effect = lambda: steps.append('other')
@@ -120,6 +160,7 @@ class ChangesetTests(TestCase):
                 steps,
                 [
                     'records',
+                    'check',
                     'comparison',
                     'list',
                     'other',
@@ -171,7 +212,9 @@ class ChangesetTests(TestCase):
 
             t.cs.write()
 
-            t.assertEqual(steps, ['records', 'other', 'log', 'event', 'event'])
+            t.assertEqual(
+                steps, ['records', 'check', 'other', 'log', 'event', 'event']
+            )
 
         with t.subTest('a failed write: nothing follows'):
             steps.clear()
@@ -186,6 +229,17 @@ class ChangesetTests(TestCase):
                 t.cs.write()
 
             t.assertIs(caught.exception, failure)
+            t.assertEqual(steps, ['records', 'check'])
+
+        with t.subTest('a changed list: nothing follows'):
+            steps.clear()
+            refusal = ValueError('refused')
+            refuse_changed.side_effect = refusal
+
+            with t.assertRaises(ValueError) as refused:
+                t.cs.write()
+
+            t.assertIs(refused.exception, refusal)
             t.assertEqual(steps, ['records'])
 
     @patch.object(Changeset, '_ordered', new_callable=PropertyMock)
@@ -196,13 +250,13 @@ class ChangesetTests(TestCase):
         ]
         ordered.return_value = in_order
 
-        with t.subTest('each list whose file holds another text, in order'):
+        with t.subTest('each list that was read with another text, in order'):
             ret = t.cs._changed
             t.assertEqual([*ret.items()], in_order)
 
-        with t.subTest('no list whose file holds its text'):
+        with t.subTest('no list that was read with its text'):
             ordered.reset_mock()
-            t.path.read_text.return_value = 'the list as written'
+            t.cs.lists_read[t.path] = 'the list as written'
 
             ret = t.cs._changed
 
@@ -246,6 +300,32 @@ class ChangesetTests(TestCase):
             ret = t.cs._entries
 
             t.assertEqual(ret, [])
+
+
+class TextOfTests(TestCase):
+    """Unit tests for battodo.mutate.changeset._text_of."""
+
+    def test_text(t) -> None:
+        path = Mock(spec=Path)
+        path.read_text.return_value = 'the list on the disk'
+
+        ret = _text_of(path)
+
+        t.assertEqual(ret, 'the list on the disk')
+
+    def test_no_text(t) -> None:
+        cases = {
+            'no file': FileNotFoundError(2, 'No such file or directory'),
+            'no UTF-8': UnicodeDecodeError('utf-8', b'\xff', 0, 1, 'a reason'),
+        }
+        for name, error in cases.items():
+            with t.subTest(name):
+                path = Mock(spec=Path)
+                path.read_text.side_effect = error
+
+                ret = _text_of(path)
+
+                t.assertIsNone(ret)
 
 
 class LogEntryTests(TestCase):

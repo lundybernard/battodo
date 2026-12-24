@@ -57,6 +57,16 @@ class ListBackfill:
         self.path = path
         self.today = today
 
+    def refuse_changed(self) -> None:
+        """Refuse the list if its file changed since the read.
+
+        Raises
+        ------
+        ValueError
+            The list changed. The error names its file.
+        """
+        raise NotImplementedError
+
     def write(self) -> None:
         """Write the list, its log records and its events."""
         Changeset.from_mutation(self).write()
@@ -69,6 +79,11 @@ class ListBackfill:
         """
         text = self.text
         return {self.path: text}
+
+    @property
+    def lists_read(self) -> dict[Path, str]:
+        """The text of the list as read, by its path."""
+        raise NotImplementedError
 
     @property
     def source(self) -> Path:

@@ -73,6 +73,14 @@ class Update:
         return {self._task.path: text, self.path: self._joined.text}
 
     @property
+    def lists_read(self) -> dict[Path, str]:
+        """The text of each list as the source read it, by its path.
+
+        An update that moves no task has one list, so both keys are equal.
+        """
+        raise NotImplementedError
+
+    @property
     def source(self) -> Path:
         """The source directory of the task."""
         return self._task.source.path

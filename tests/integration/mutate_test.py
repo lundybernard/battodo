@@ -3298,14 +3298,16 @@ class ChangesetTests(TestCase):
             Event('TaskUpdated', 'task/zz01ab', {'delta': {}}),
             Event('TaskCompleted', 'task/zz01ab', closed),
         ]
+        other = t.source / 'another-list.md'
         t.cs = Changeset(
             {
                 t.path: 'the list as written\n',
-                t.source / 'another-list.md': 'the other list as written\n',
+                other: 'the other list as written\n',
             },
             t.events,
             t.path,
             t.source,
+            {path: path.read_text() for path in (t.path, other)},
         )
 
     @patch.object(Completion, 'events', new_callable=PropertyMock)
@@ -3318,6 +3320,7 @@ class ChangesetTests(TestCase):
             t.assertEqual(ret.lists, update.lists)
             t.assertEqual(ret.events, update.events)
             t.assertEqual((ret.path, ret.source), (t.path, t.source))
+            t.assertEqual(ret.lists_read, {t.path: A_LIST})
 
         with t.subTest('an error in the events leaves every file as it was'):
             completion_events.side_effect = ValueError('refused')
@@ -3359,7 +3362,8 @@ class ChangesetTests(TestCase):
             path = source / 'a-list.md'
             # A known mtime, so a rewrite shows without a wait.
             utime(path, ns=(0, 0))
-            unchanged = Changeset({path: A_LIST}, t.events, path, source)
+            listed = {path: A_LIST}
+            unchanged = Changeset(listed, t.events, path, source, listed)
 
             unchanged.write()
 

@@ -68,6 +68,11 @@ class Addition:
         return {self.path: text}
 
     @property
+    def lists_read(self) -> dict[Path, str]:
+        """The text of the list as the source read it, by its path."""
+        raise NotImplementedError
+
+    @property
     def source(self) -> Path:
         """The source directory."""
         return self._source.path
@@ -201,6 +206,11 @@ class SubtaskAddition:
         """
         text = self._text
         return {self.path: text}
+
+    @property
+    def lists_read(self) -> dict[Path, str]:
+        """The text of the list as the source read it, by its path."""
+        raise NotImplementedError
 
     @property
     def source(self) -> Path:

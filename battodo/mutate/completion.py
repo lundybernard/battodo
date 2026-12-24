@@ -68,6 +68,11 @@ class Completion:
         return {self.path: text}
 
     @property
+    def lists_read(self) -> dict[Path, str]:
+        """The text of the list as the source read it, by its path."""
+        raise NotImplementedError
+
+    @property
     def source(self) -> Path:
         """The source directory of the task."""
         return self._task.source.path

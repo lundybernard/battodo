@@ -54,6 +54,16 @@ class AdditionTests(TestCase):
 
             path.assert_not_called()
 
+    @patch.object(Addition, '_target', new_callable=PropertyMock)
+    def test_lists_read(t, target: PropertyMock) -> None:
+        target.return_value = Mock(
+            spec=['path', 'text'], path=LIST_PATH, text='the list as read'
+        )
+
+        ret = t.ad.lists_read
+
+        t.assertEqual(ret, {LIST_PATH: 'the list as read'})
+
     def test_source(t) -> None:
         ret = t.ad.source
         t.assertIs(ret, SOURCE)
@@ -234,6 +244,10 @@ class SubtaskAdditionTests(TestCase):
                 _ = t.sa.lists
 
             path.assert_not_called()
+
+    def test_lists_read(t) -> None:
+        ret = t.sa.lists_read
+        t.assertEqual(ret, {ANOTHER_PATH: 'the list as read'})
 
     def test_source(t) -> None:
         ret = t.sa.source
