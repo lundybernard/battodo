@@ -33,6 +33,15 @@ FINISHED_SNAPSHOT = {
     ],
     'list': 'a-list',
 }
+# The finished task as a reopen restores it: closed, each child closed.
+FINISHED_BLOCK = [
+    '- [x] A finished task [P:2] [ADDED:2026-07-01] [ID:ft01ab]',
+    '      Its note.',
+    '  - [x] Its subtask [LOE:1] [ID:fs02cd]',
+    '  - [x] Its fieldless subtask',
+]
+# Where a block restored to `a-list` goes: after its last open entry.
+RESTORED_INDEX = 13
 # Each event of the closed-task journal: type, stream and payload.
 CLOSED_EVENTS = (
     (

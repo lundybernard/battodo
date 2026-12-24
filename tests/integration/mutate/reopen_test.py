@@ -7,8 +7,10 @@ from tests.sources import source_dir
 from tests.sources import write as write_list
 
 from .events import (
+    FINISHED_BLOCK,
     FINISHED_SNAPSHOT,
     HELD_LIST,
+    RESTORED_INDEX,
     a_closed_source,
     a_step_close,
     as_journaled,
@@ -60,17 +62,6 @@ NO_ID_STEPS_SCRATCH = (
         'ancestry': 'A scratched chore',
     },
 )
-
-
-# The finished task as a reopen restores it: closed, each child closed.
-FINISHED_BLOCK = [
-    '- [x] A finished task [P:2] [ADDED:2026-07-01] [ID:ft01ab]',
-    '      Its note.',
-    '  - [x] Its subtask [LOE:1] [ID:fs02cd]',
-    '  - [x] Its fieldless subtask',
-]
-# Where a block restored to `a-list` goes: after its last open entry.
-RESTORED_INDEX = 13
 
 
 class ReopenTests(TestCase):
