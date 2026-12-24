@@ -86,13 +86,15 @@ class AnnotationTests(TestCase):
             t.assertIs(ret, doc)
 
         with t.subTest('an empty note is refused before the task is read'):
+            refuse_empty.reset_mock()
             todo_document.reset_mock()
             task_id.reset_mock()
-            refuse_empty.side_effect = ValueError('nothing to note')
+            refuse_empty.side_effect = ValueError('a refused note')
 
-            with t.assertRaisesRegex(ValueError, 'nothing to note'):
+            with t.assertRaises(ValueError) as caught:
                 _ = t.an._document
 
+            t.assertEqual(str(caught.exception), 'a refused note')
             task_id.assert_not_called()
             todo_document.assert_not_called()
 

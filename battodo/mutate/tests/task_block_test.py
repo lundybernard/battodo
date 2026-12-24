@@ -67,12 +67,14 @@ class TaskBlockTests(TestCase):
             todo_document.assert_called_once_with('  - [ ] A checked title')
 
         with t.subTest('a refused title: the description is not read'):
+            checked_title.reset_mock()
             description_lines.reset_mock()
-            checked_title.side_effect = ValueError('a title')
+            checked_title.side_effect = ValueError('a refused title')
 
-            with t.assertRaisesRegex(ValueError, 'a title'):
+            with t.assertRaises(ValueError) as caught:
                 _ = t.tb.lines
 
+            t.assertEqual(str(caught.exception), 'a refused title')
             description_lines.assert_not_called()
 
     @patch(f'{SRC}.SuppliedTitle', autospec=True)

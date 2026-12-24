@@ -107,7 +107,7 @@ class SuppliedFieldsTests(TestCase):
             t.assertEqual(ret['DUE'], '2026-09-01')
 
         parse_date.return_value = None
-        next_due.side_effect = ValueError('unrecognised REPEAT value')
+        next_due.side_effect = ValueError('a refused recurrence')
         # The tags hold a `]`, so `_tags` refuses a read of them too.
         plain_text.return_value.checked = 'a]tag'
         refused = {
@@ -125,7 +125,7 @@ class SuppliedFieldsTests(TestCase):
             ),
             'a recurrence is read before the tags': (
                 {'TAGS': 'a]tag', 'REPEAT': 'often'},
-                'unrecognised REPEAT value',
+                'a refused recurrence',
             ),
         }
         for name, (fields, message) in refused.items():
@@ -312,23 +312,24 @@ class SuppliedFieldsTests(TestCase):
             t.assertIsNone(ret)
 
         with t.subTest('a recurrence the scheduler cannot read'):
-            t.sf._raw_fields = {'REPEAT': 'often'}
-            next_due.side_effect = ValueError('unrecognised REPEAT value')
-
-            with t.assertRaisesRegex(ValueError, 'unrecognised REPEAT'):
-                _ = t.sf._repeat
-
-        with t.subTest('an empty repeat is refused'):
             next_due.reset_mock()
-            t.sf._raw_fields = {'REPEAT': ''}
-            next_due.side_effect = ValueError("unrecognised REPEAT value: ''")
+            t.sf._raw_fields = {'REPEAT': 'a recurrence'}
+            next_due.side_effect = ValueError('a refused recurrence')
 
             with t.assertRaises(ValueError) as caught:
                 _ = t.sf._repeat
 
-            t.assertEqual(
-                str(caught.exception), "unrecognised REPEAT value: ''"
-            )
+            t.assertEqual(str(caught.exception), 'a refused recurrence')
+
+        with t.subTest('an empty repeat is refused'):
+            next_due.reset_mock()
+            t.sf._raw_fields = {'REPEAT': ''}
+            next_due.side_effect = ValueError('a refused recurrence')
+
+            with t.assertRaises(ValueError) as caught:
+                _ = t.sf._repeat
+
+            t.assertEqual(str(caught.exception), 'a refused recurrence')
 
     def test__raw_repeat(t) -> None:
         with t.subTest('the value as given'):

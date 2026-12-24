@@ -300,12 +300,14 @@ class SubtaskAdditionTests(TestCase):
             t.assertIs(ret, doc)
 
         with t.subTest('a refused block: the list is not read'):
+            block.reset_mock()
             todo_document.reset_mock()
-            block.side_effect = ValueError('a field')
+            block.side_effect = ValueError('a refused block')
 
-            with t.assertRaisesRegex(ValueError, 'a field'):
+            with t.assertRaises(ValueError) as caught:
                 _ = t.sa._document
 
+            t.assertEqual(str(caught.exception), 'a refused block')
             todo_document.assert_not_called()
 
     @patch(f'{SRC}.TaskBlock', autospec=True)
@@ -333,12 +335,14 @@ class SubtaskAdditionTests(TestCase):
             t.assertIs(ret, task_block.return_value)
 
         with t.subTest('the fields are read before the parent'):
+            written.reset_mock()
             indent.reset_mock()
-            written.side_effect = ValueError('a field')
+            written.side_effect = ValueError('a refused field')
 
-            with t.assertRaisesRegex(ValueError, 'a field'):
+            with t.assertRaises(ValueError) as caught:
                 _ = t.sa._block
 
+            t.assertEqual(str(caught.exception), 'a refused field')
             indent.assert_not_called()
 
     @patch.object(SubtaskAddition, '_supplied', new_callable=PropertyMock)
