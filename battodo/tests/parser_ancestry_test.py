@@ -40,7 +40,7 @@ class AncestryTests(TestCase):
             t.assertTrue(ret)
 
         with t.subTest('a top-level task is not'):
-            t.an.tasks = [t.task]
+            t.an._tasks = [t.task]
             ret = t.an.nested
             t.assertFalse(ret)
 
@@ -50,7 +50,7 @@ class AncestryTests(TestCase):
             t.assertEqual(ret, 'A task > A subtask > A fieldless subtask')
 
         with t.subTest('a top-level task has none'):
-            t.an.tasks = [t.task]
+            t.an._tasks = [t.task]
             ret = t.an.nested_path
             t.assertIsNone(ret)
 
