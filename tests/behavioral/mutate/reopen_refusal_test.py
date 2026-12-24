@@ -9,7 +9,7 @@ from battodo.lists import ListError
 from battodo.selector import SelectionError
 from tests.environment import configured
 from tests.events import a_closed_source, journal_events
-from tests.samples import NOW
+from tests.samples import TODAY_MORNING
 from tests.sources import held
 
 
@@ -31,7 +31,11 @@ class ReopenRefusalTests(TestCase):
 
             with t.assertRaises(ValueError) as caught:
                 update_item(
-                    t.conf, NOW, selector='sc01ab', due='x', list_name='wrk'
+                    t.conf,
+                    TODAY_MORNING,
+                    selector='sc01ab',
+                    due='x',
+                    list_name='wrk',
                 )
 
             # The text is read before the list it goes to.
@@ -47,7 +51,7 @@ class ReopenRefusalTests(TestCase):
             before = held(source)
 
             with t.assertRaises(ValueError) as caught:
-                update_item(conf, NOW, selector='ft01ab', due='x')
+                update_item(conf, TODAY_MORNING, selector='ft01ab', due='x')
 
             t.assertEqual(
                 str(caught.exception), "DUE must be an ISO date, not 'x'"
@@ -75,7 +79,7 @@ class ReopenRefusalTests(TestCase):
                 before = held(source)
 
                 with t.assertRaises(ValueError) as caught:
-                    update_item(conf, NOW, **inputs)
+                    update_item(conf, TODAY_MORNING, **inputs)
 
                 t.assertEqual(str(caught.exception), message)
                 t.assertEqual(held(source), before)
@@ -86,7 +90,9 @@ class ReopenRefusalTests(TestCase):
             before = held(source)
 
             with t.assertRaises(ListError) as unlisted:
-                update_item(conf, NOW, selector='ft01ab', list_name='wrk')
+                update_item(
+                    conf, TODAY_MORNING, selector='ft01ab', list_name='wrk'
+                )
 
             t.assertEqual(
                 str(unlisted.exception),
@@ -102,7 +108,7 @@ class ReopenRefusalTests(TestCase):
 
         # The journal raises a ValueError too, with a message of its own.
         with t.assertRaises(ValueError) as caught:
-            update_item(t.conf, NOW, selector='ft01ab', due='x')
+            update_item(t.conf, TODAY_MORNING, selector='ft01ab', due='x')
 
         t.assertEqual(
             str(caught.exception), "DUE must be an ISO date, not 'x'"
@@ -140,7 +146,7 @@ class ReopenRefusalTests(TestCase):
                 before = held(source)
 
                 with t.assertRaises(error) as caught:
-                    update_item(conf, NOW, selector=selector)
+                    update_item(conf, TODAY_MORNING, selector=selector)
 
                 t.assertEqual(str(caught.exception), message)
                 t.assertEqual(held(source), before)
@@ -153,7 +159,7 @@ class ReopenRefusalTests(TestCase):
             before = held(t.source)
 
             with t.assertRaises(ValueError) as caught:
-                update_item(t.conf, NOW, selector='ls01ab')
+                update_item(t.conf, TODAY_MORNING, selector='ls01ab')
 
             t.assertEqual(
                 str(caught.exception),
@@ -183,7 +189,7 @@ class ReopenRefusalTests(TestCase):
             before = held(source)
 
             with t.assertRaises(ValueError) as caught:
-                update_item(conf, NOW, selector='ls02ab')
+                update_item(conf, TODAY_MORNING, selector='ls02ab')
 
             t.assertEqual(
                 str(caught.exception),

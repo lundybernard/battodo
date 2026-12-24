@@ -15,7 +15,7 @@ from battodo.lib import (
 )
 from tests.environment import configured
 from tests.events import a_step_close, journal_events
-from tests.samples import NOW, TWO_ID_TASKS, an_id_choice
+from tests.samples import TODAY_MORNING, TWO_ID_TASKS, an_id_choice
 from tests.sources import source_dir
 from tests.sources import write as write_list
 
@@ -89,7 +89,7 @@ class WrittenIdTests(TestCase):
                 t.id_choice.side_effect = 'nw01ab'
                 source, conf = a_source_of(t, *EMPTY_ID_TASKS)
 
-                write(conf, NOW, selector=selector)
+                write(conf, TODAY_MORNING, selector=selector)
 
                 text = (source / 'a-list.md').read_text(encoding='utf-8')
                 events = Journal(source).events
@@ -104,7 +104,9 @@ class WrittenIdTests(TestCase):
             t.id_choice.side_effect = 'nw01abpa01ab'
             source, conf = a_source_of(t, *EMPTY_ID_TASKS)
 
-            add_subtask(conf, NOW, selector=selector, title='A new subtask')
+            add_subtask(
+                conf, TODAY_MORNING, selector=selector, title='A new subtask'
+            )
 
             stamp, _ = Journal(source).events
             t.assertEqual(stamp['payload']['delta'], {'ID': [None, 'pa01ab']})
@@ -115,7 +117,9 @@ class WrittenIdTests(TestCase):
             source, conf = a_source_of(t, *EMPTY_ID_TASKS)
             journal_events(source, EMPTY_ID_SCRATCH)
 
-            update_item(conf, NOW, selector='sc02ab', with_subtasks=True)
+            update_item(
+                conf, TODAY_MORNING, selector='sc02ab', with_subtasks=True
+            )
 
             text = (source / 'a-list.md').read_text(encoding='utf-8')
             _, _, event = Journal(source).events
@@ -132,7 +136,9 @@ class WrittenIdTests(TestCase):
         with t.subTest('an add below it names it in upper case'):
             source, conf = a_source_of(t, *UPPERCASE_ID_TASKS)
 
-            add_subtask(conf, NOW, selector='UC01AB', title='A new subtask')
+            add_subtask(
+                conf, TODAY_MORNING, selector='UC01AB', title='A new subtask'
+            )
 
             text = (source / 'a-list.md').read_text(encoding='utf-8')
             (event,) = Journal(source).events
@@ -158,7 +164,7 @@ class WrittenIdTests(TestCase):
             with t.subTest(name):
                 source, conf = a_source_of(t, *UPPERCASE_ID_TASKS)
 
-                write(conf, NOW, selector='UC01AB')
+                write(conf, TODAY_MORNING, selector='UC01AB')
 
                 text = (source / 'a-list.md').read_text(encoding='utf-8')
                 (event,) = Journal(source).events
@@ -169,7 +175,7 @@ class WrittenIdTests(TestCase):
             source, conf = a_source_of(t, *UPPERCASE_ID_TASKS)
             journal_events(source, a_step_close('UC02AB'))
 
-            update_item(conf, NOW, selector='UC02AB')
+            update_item(conf, TODAY_MORNING, selector='UC02AB')
 
             text = (source / 'a-list.md').read_text(encoding='utf-8')
             _, event = Journal(source).events
@@ -191,7 +197,10 @@ class WrittenIdTests(TestCase):
             source, conf = a_source_of(t, *TWO_ID_TASKS)
 
             annotate_item(
-                conf, NOW, selector=selector, text='Waiting on the vendor'
+                conf,
+                TODAY_MORNING,
+                selector=selector,
+                text='Waiting on the vendor',
             )
 
             text = (source / 'a-list.md').read_text(encoding='utf-8')
@@ -205,7 +214,9 @@ class WrittenIdTests(TestCase):
             t.id_choice.side_effect = 'nw01ab'
             source, conf = a_source_of(t, *TWO_ID_TASKS)
 
-            add_subtask(conf, NOW, selector=selector, title='A new subtask')
+            add_subtask(
+                conf, TODAY_MORNING, selector=selector, title='A new subtask'
+            )
 
             text = (source / 'a-list.md').read_text(encoding='utf-8')
             (event,) = Journal(source).events
@@ -218,7 +229,7 @@ class WrittenIdTests(TestCase):
             source, conf = a_source_of(t, *TWO_ID_TASKS)
             journal_events(source, a_step_close('id04ab'))
 
-            update_item(conf, NOW, selector='id04ab')
+            update_item(conf, TODAY_MORNING, selector='id04ab')
 
             text = (source / 'a-list.md').read_text(encoding='utf-8')
             _, event = Journal(source).events

@@ -11,7 +11,7 @@ from unittest import TestCase
 
 from battodo.completed import Digest, Record
 from battodo.present import DigestJsonView, DigestView
-from tests.digests import NOW, a_log_source
+from tests.digests import UTC_MORNING, a_log_source
 
 # Lines as btodo wrote them before a record carried attributes, with
 # titles that hold the characters an attribute syntax could claim.
@@ -29,7 +29,7 @@ class DigestTests(TestCase):
 
     def test_records(t) -> None:
         source = a_log_source(t, LEGACY_LOG)
-        digest = Digest(source, NOW, period='week')
+        digest = Digest(source, UTC_MORNING, period='week')
         # A line with no attributes reads back as it always has.
         expected = [
             Record(date(2026, 8, 1), 'work', 'Ship it | today'),
@@ -64,7 +64,7 @@ class DigestViewTests(TestCase):
             '[attrs:{"a-key": "a value"}]\n'
             '2026-07-30 | first-list | DONE | The oldest record [LOE:2]\n',
         )
-        digest = Digest(source, NOW, period='week')
+        digest = Digest(source, UTC_MORNING, period='week')
 
         ret = DigestView(digest).text
 
@@ -90,7 +90,7 @@ class DigestJsonViewTests(TestCase):
         t.source = a_log_source(t)
 
     def test_json(t) -> None:
-        digest = Digest(t.source, NOW, period='week')
+        digest = Digest(t.source, UTC_MORNING, period='week')
 
         ret = loads(DigestJsonView(digest).json)
 

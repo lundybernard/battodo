@@ -16,7 +16,7 @@ from tests.samples import (
     A_TASK,
     FIRST_CHORE,
     LAST_CHORE,
-    NOW,
+    TODAY_MORNING,
 )
 from tests.sources import source_dir
 from tests.sources import write as write_list
@@ -55,7 +55,7 @@ class ReopenRecordTests(TestCase):
             conf: Any = configured({'source_dir': str(source)})
             before = files(source)
 
-            update_item(conf, NOW, selector='cs01ab')
+            update_item(conf, TODAY_MORNING, selector='cs01ab')
 
             text = (
                 '# a-list\n\n## Open\n\n'
@@ -121,7 +121,7 @@ class ReopenRecordTests(TestCase):
                 conf: Any = configured({'source_dir': str(source)})
                 before = files(source)
 
-                update_item(conf, NOW, selector='cs01ab')
+                update_item(conf, TODAY_MORNING, selector='cs01ab')
 
                 text = (
                     '# another-list\n\n## Open\n\n'
@@ -190,7 +190,7 @@ class ReopenRecordTests(TestCase):
                 journal_events(source, a_step_close('cs01ab'), *records)
                 conf: Any = configured({'source_dir': str(source)})
 
-                update_item(conf, NOW, selector=selector)
+                update_item(conf, TODAY_MORNING, selector=selector)
 
                 text = f'# a-list\n\n## Open\n\n{A_TASK}\n{block}'
                 t.assertEqual(files(source), {'a-list': text})

@@ -19,8 +19,8 @@ from tests.samples import (
     DESCRIPTION_LINES,
     FIELDED_LIST,
     NO_ID_TASK,
-    NOW,
     STEPPED_LIST,
+    TODAY_MORNING,
     a_fielded_source,
     a_source,
     a_stepped_source,
@@ -178,7 +178,7 @@ class UpdateItemTests(TestCase):
                 before = held(source)
 
                 with t.assertRaises(error) as caught:
-                    update_item(conf, NOW, **inputs)
+                    update_item(conf, TODAY_MORNING, **inputs)
 
                 t.assertEqual(str(caught.exception), message)
                 t.assertEqual(held(source), before)
@@ -189,7 +189,9 @@ class UpdateItemTests(TestCase):
             before = held(source)
 
             with t.assertRaises(ListError) as unlisted:
-                update_item(conf, NOW, selector='9o71lx', list_name='wrk')
+                update_item(
+                    conf, TODAY_MORNING, selector='9o71lx', list_name='wrk'
+                )
 
             t.assertEqual(
                 str(unlisted.exception),
@@ -206,7 +208,10 @@ class UpdateItemTests(TestCase):
             conf: Any = configured({'source_dir': str(source)})
 
             ret = update_item(
-                conf, NOW, selector='A task with no id', title='  A new title '
+                conf,
+                TODAY_MORNING,
+                selector='A task with no id',
+                title='  A new title ',
             )
 
             line = '- [ ] A new title [P:2] [ID:nw01ab]'
@@ -219,7 +224,7 @@ class UpdateItemTests(TestCase):
             conf = configured({'source_dir': str(source)})
 
             ret = update_item(
-                conf, NOW, selector='ta01ab', due='None', title='New'
+                conf, TODAY_MORNING, selector='ta01ab', due='None', title='New'
             )
 
             line = '- [ ] New [P:1] [ID:ta01ab]'
@@ -321,7 +326,7 @@ class UpdateItemTests(TestCase):
                 conf: Any = configured({'source_dir': str(source)})
                 before = files(source)
 
-                update_item(conf, NOW, **inputs)
+                update_item(conf, TODAY_MORNING, **inputs)
 
                 t.assertEqual(files(source), {**before, **written})
 
@@ -332,7 +337,9 @@ class UpdateItemTests(TestCase):
             conf: Any = configured({'source_dir': str(source)})
             before = files(source)
 
-            update_item(conf, NOW, selector='A task with no id', priority='5')
+            update_item(
+                conf, TODAY_MORNING, selector='A task with no id', priority='5'
+            )
 
             (event,) = Journal(source).events
             _, task_id = event['payload']['delta']['ID']
@@ -345,7 +352,10 @@ class UpdateItemTests(TestCase):
             conf = configured({'source_dir': str(source)})
 
             ret = update_item(
-                conf, NOW, selector='A subtask of it', due='2026-09-01'
+                conf,
+                TODAY_MORNING,
+                selector='A subtask of it',
+                due='2026-09-01',
             )
 
             (event,) = Journal(source).events
@@ -357,7 +367,7 @@ class UpdateItemTests(TestCase):
             conf = configured({'source_dir': str(source)})
 
             ret = update_item(
-                conf, NOW, selector='A task with no id', priority='5'
+                conf, TODAY_MORNING, selector='A task with no id', priority='5'
             )
 
             (event,) = Journal(source).events
@@ -375,7 +385,10 @@ class UpdateItemTests(TestCase):
             conf = configured({'source_dir': str(source)})
 
             update_item(
-                conf, NOW, selector='A task with no id', due='2026-09-01'
+                conf,
+                TODAY_MORNING,
+                selector='A task with no id',
+                due='2026-09-01',
             )
 
             (event,) = Journal(source).events
@@ -395,7 +408,10 @@ class UpdateItemTests(TestCase):
             before = files(source)
 
             update_item(
-                conf, NOW, selector='A task with no id', due='2026-09-01'
+                conf,
+                TODAY_MORNING,
+                selector='A task with no id',
+                due='2026-09-01',
             )
 
             line = f'{NO_ID_TASK} [DUE:2026-09-01] [ID:nw01ab]'
@@ -409,7 +425,10 @@ class UpdateItemTests(TestCase):
             conf: Any = configured({'source_dir': str(source)})
 
             ret = update_item(
-                conf, NOW, selector='9o71lx', list_name='another-list'
+                conf,
+                TODAY_MORNING,
+                selector='9o71lx',
+                list_name='another-list',
             )
 
             t.assertEqual(ret, f'{A_TASK}\n{source}/another-list.md')
@@ -420,7 +439,7 @@ class UpdateItemTests(TestCase):
 
             update_item(
                 conf,
-                NOW,
+                TODAY_MORNING,
                 selector='9o71lx',
                 priority='5',
                 list_name='another-list',
@@ -433,7 +452,12 @@ class UpdateItemTests(TestCase):
             source = a_source(t)
             conf = configured({'source_dir': str(source)})
 
-            update_item(conf, NOW, selector='9o71lx', list_name='another-list')
+            update_item(
+                conf,
+                TODAY_MORNING,
+                selector='9o71lx',
+                list_name='another-list',
+            )
 
             (event,) = Journal(source).events
             t.assertEqual(

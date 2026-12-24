@@ -19,8 +19,8 @@ from tests.import_script import files
 from tests.samples import (
     A_LIST,
     ANOTHER_LIST,
-    NOW,
     STEPS_BELOW,
+    TODAY_MORNING,
     an_id_choice,
     id_on,
     with_lines,
@@ -133,7 +133,7 @@ class ReopenTests(TestCase):
                 conf: Any = configured({'source_dir': str(source)})
                 before = files(source)
 
-                update_item(conf, NOW, **inputs)
+                update_item(conf, TODAY_MORNING, **inputs)
 
                 t.assertEqual(files(source), {**before, list_name: text})
 
@@ -162,7 +162,7 @@ class ReopenTests(TestCase):
                 source = a_closed_source(t)
                 conf: Any = configured({'source_dir': str(source)})
 
-                ret = update_item(conf, NOW, **inputs)
+                ret = update_item(conf, TODAY_MORNING, **inputs)
 
                 t.assertEqual(ret, f'{line}\n{source}/{list_file}')
 
@@ -173,7 +173,9 @@ class ReopenTests(TestCase):
             conf: Any = configured({'source_dir': str(source)})
             before = files(source)
 
-            update_item(conf, NOW, selector='ft01ab', with_subtasks=True)
+            update_item(
+                conf, TODAY_MORNING, selector='ft01ab', with_subtasks=True
+            )
 
             *_, fieldless = Journal(source).events
             _, task_id = fieldless['payload']['delta']['ID']
@@ -235,7 +237,9 @@ class ReopenTests(TestCase):
                 journal_events(source, close)
                 conf = configured({'source_dir': str(source)})
 
-                update_item(conf, NOW, selector=selector, with_subtasks=True)
+                update_item(
+                    conf, TODAY_MORNING, selector=selector, with_subtasks=True
+                )
 
                 t.assertEqual(files(source), {'a-list': text})
                 t.assertEqual(journaled(source), log)
@@ -255,7 +259,7 @@ class ReopenTests(TestCase):
 
         update_item(
             conf,
-            NOW,
+            TODAY_MORNING,
             selector='cs01ab',
             description='A first line.\nA second line.',
             with_subtasks=True,
@@ -297,7 +301,9 @@ class ReopenTests(TestCase):
             conf: Any = configured({'source_dir': str(source)})
             before = Journal(source).events
 
-            update_item(conf, NOW, selector='db03ef', attrs='cost=45.00')
+            update_item(
+                conf, TODAY_MORNING, selector='db03ef', attrs='cost=45.00'
+            )
 
             above, named = Journal(source).events[len(before) :]
             t.assertEqual(
@@ -317,7 +323,9 @@ class ReopenTests(TestCase):
             conf = configured({'source_dir': str(source)})
             before = Journal(source).events
 
-            update_item(conf, NOW, selector='ft01ab', with_subtasks=True)
+            update_item(
+                conf, TODAY_MORNING, selector='ft01ab', with_subtasks=True
+            )
 
             top, below, fieldless = Journal(source).events[len(before) :]
             lines = files(source)['a-list'].split('\n')
@@ -341,7 +349,7 @@ class ReopenTests(TestCase):
             conf = configured({'source_dir': str(source)})
             before = Journal(source).events
 
-            update_item(conf, NOW, selector='fs02cd')
+            update_item(conf, TODAY_MORNING, selector='fs02cd')
 
             top, named = Journal(source).events[len(before) :]
             t.assertEqual(
@@ -355,7 +363,9 @@ class ReopenTests(TestCase):
         with t.subTest('the list of the task itself is no change'):
             before = Journal(t.source).events
 
-            update_item(t.conf, NOW, selector='sc01ab', list_name='a-list')
+            update_item(
+                t.conf, TODAY_MORNING, selector='sc01ab', list_name='a-list'
+            )
 
             (event,) = Journal(t.source).events[len(before) :]
             delta = list(event['payload']['delta'].items())
@@ -368,7 +378,7 @@ class ReopenTests(TestCase):
 
             update_item(
                 conf,
-                NOW,
+                TODAY_MORNING,
                 selector='ce01ab',
                 title='A closed task with every field',
                 priority='2',

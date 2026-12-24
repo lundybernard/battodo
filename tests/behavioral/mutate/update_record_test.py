@@ -7,7 +7,7 @@ from battodo.journal import Journal
 from battodo.lib import update_item
 from tests.environment import configured
 from tests.samples import (
-    NOW,
+    TODAY_MORNING,
     a_fielded_source,
     a_source,
 )
@@ -28,7 +28,11 @@ class UpdateRecordTests(TestCase):
             conf: Any = configured({'source_dir': str(source)})
 
             update_item(
-                conf, NOW, selector='9o71lx', priority='5', list_name='a-list'
+                conf,
+                TODAY_MORNING,
+                selector='9o71lx',
+                priority='5',
+                list_name='a-list',
             )
 
             (event,) = Journal(source).events
@@ -39,7 +43,7 @@ class UpdateRecordTests(TestCase):
             source = a_source(t)
             conf = configured({'source_dir': str(source)})
 
-            update_item(conf, NOW, selector='rr01ab', repeat='None')
+            update_item(conf, TODAY_MORNING, selector='rr01ab', repeat='None')
 
             (event,) = Journal(source).events
             t.assertEqual(event['payload']['delta'], {'REPEAT': ['7d', None]})
@@ -50,7 +54,7 @@ class UpdateRecordTests(TestCase):
 
             update_item(
                 conf,
-                NOW,
+                TODAY_MORNING,
                 selector='ef01ab',
                 title='A task with every field',
                 priority='2',
@@ -71,7 +75,10 @@ class UpdateRecordTests(TestCase):
             conf: Any = configured({'source_dir': str(source)})
 
             update_item(
-                conf, NOW, selector='A subtask of it', due='2026-09-01'
+                conf,
+                TODAY_MORNING,
+                selector='A subtask of it',
+                due='2026-09-01',
             )
 
             (event,) = Journal(source).events
@@ -87,7 +94,7 @@ class UpdateRecordTests(TestCase):
 
             update_item(
                 conf,
-                NOW,
+                TODAY_MORNING,
                 selector='9o71lx',
                 priority='5',
                 attrs='cost=45.00',

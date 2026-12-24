@@ -6,7 +6,7 @@ from unittest import TestCase
 from battodo.lib import annotate_item
 from battodo.selector import SelectionError
 from tests.environment import configured
-from tests.samples import NOW, a_source
+from tests.samples import TODAY_MORNING, a_source
 from tests.sources import held
 
 
@@ -36,7 +36,7 @@ class AnnotateItemTests(TestCase):
                 before = held(t.source)
 
                 with t.assertRaises(error) as caught:
-                    annotate_item(t.conf, NOW, **inputs)
+                    annotate_item(t.conf, TODAY_MORNING, **inputs)
 
                 t.assertEqual(str(caught.exception), message)
                 t.assertEqual(held(t.source), before)

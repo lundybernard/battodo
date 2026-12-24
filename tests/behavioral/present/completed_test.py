@@ -7,7 +7,7 @@ from unittest import TestCase
 
 from battodo.completed import CompletedError, Digest
 from battodo.present import DigestJsonView, DigestView
-from tests.digests import NOW, a_log_source
+from tests.digests import UTC_MORNING, a_log_source
 
 # One record with attributes, its title holding a separator.
 ATTRIBUTED_LOG = """\
@@ -89,7 +89,7 @@ class DigestViewTests(TestCase):
 
 def digest_text(source: Path, period: str) -> str:
     """The text digest of `source` for `period`, at the pinned hour."""
-    return DigestView(Digest(source, NOW, period=period)).text
+    return DigestView(Digest(source, UTC_MORNING, period=period)).text
 
 
 class DigestJsonViewTests(TestCase):
@@ -129,5 +129,5 @@ class DigestJsonViewTests(TestCase):
 
 def digest_data(source: Path) -> dict[str, Any]:
     """The JSON digest of `source` for the week, at the pinned hour."""
-    digest = Digest(source, NOW, period='week')
+    digest = Digest(source, UTC_MORNING, period='week')
     return loads(DigestJsonView(digest).json)

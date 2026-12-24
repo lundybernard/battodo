@@ -6,7 +6,7 @@ from unittest import TestCase
 from battodo.lib import add_item
 from battodo.lists import ListError
 from tests.environment import configured
-from tests.samples import NOW, a_source
+from tests.samples import TODAY_MORNING, a_source
 from tests.sources import held
 
 
@@ -23,7 +23,9 @@ class AddItemTests(TestCase):
             before = held(source)
 
             with t.assertRaises(ListError) as unlisted:
-                add_item(conf, NOW, list_name='a-missing-list', title='X')
+                add_item(
+                    conf, TODAY_MORNING, list_name='a-missing-list', title='X'
+                )
 
             t.assertEqual(
                 str(unlisted.exception),
@@ -40,7 +42,7 @@ class AddItemTests(TestCase):
             with t.assertRaises(ValueError) as caught:
                 add_item(
                     conf,
-                    NOW,
+                    TODAY_MORNING,
                     list_name='a-list',
                     title='A new task',
                     description='A line.\n\nA line.',
@@ -77,7 +79,13 @@ class AddItemTests(TestCase):
                 before = held(source)
 
                 with t.assertRaises(ValueError) as caught:
-                    add_item(conf, NOW, list_name='a-list', title='X', **field)
+                    add_item(
+                        conf,
+                        TODAY_MORNING,
+                        list_name='a-list',
+                        title='X',
+                        **field,
+                    )
 
                 t.assertEqual(str(caught.exception), message)
                 t.assertEqual(held(source), before)
@@ -107,7 +115,9 @@ class AddItemTests(TestCase):
                 before = held(source)
 
                 with t.assertRaises(ValueError) as caught:
-                    add_item(conf, NOW, list_name='a-list', title=title)
+                    add_item(
+                        conf, TODAY_MORNING, list_name='a-list', title=title
+                    )
 
                 t.assertEqual(str(caught.exception), message)
                 t.assertEqual(held(source), before)

@@ -24,7 +24,7 @@ from tests.sources import empty_dir, source_dir
 
 TODAY = date(2026, 8, 8)
 # A clock whose local day is TODAY.
-NOW = datetime.combine(TODAY, time(10, 30), TZ)
+TODAY_MORNING = datetime.combine(TODAY, time(10, 30), TZ)
 # A completion day the user gives, earlier than TODAY.
 GIVEN_DAY = date(2026, 8, 1)
 # A list holding every case the writes tell apart. The titles name the

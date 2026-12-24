@@ -6,7 +6,7 @@ from unittest import TestCase
 from battodo.lib import complete_item
 from battodo.repeat import RepeatError
 from tests.environment import configured
-from tests.samples import NOW, a_source, a_stepped_source
+from tests.samples import TODAY_MORNING, a_source, a_stepped_source
 from tests.sources import held
 
 
@@ -51,7 +51,7 @@ class CompleteItemTests(TestCase):
                 before = held(source)
 
                 with t.assertRaises(ValueError) as caught:
-                    complete_item(conf, NOW, selector=selector)
+                    complete_item(conf, TODAY_MORNING, selector=selector)
 
                 t.assertEqual(str(caught.exception), message)
                 t.assertEqual(held(source), before)
@@ -68,7 +68,9 @@ class CompleteItemTests(TestCase):
             before = held(source)
 
             with t.assertRaises(ValueError) as caught:
-                complete_item(conf, NOW, selector='A recurring chore')
+                complete_item(
+                    conf, TODAY_MORNING, selector='A recurring chore'
+                )
 
             t.assertEqual(
                 str(caught.exception),
@@ -87,7 +89,7 @@ class CompleteItemTests(TestCase):
             before = held(source)
 
             with t.assertRaises(RepeatError) as unread:
-                complete_item(conf, NOW, selector='An odd one')
+                complete_item(conf, TODAY_MORNING, selector='An odd one')
 
             t.assertEqual(
                 str(unread.exception), "unrecognised REPEAT value: 'often'"
