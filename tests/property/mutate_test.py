@@ -1496,9 +1496,6 @@ def restored(
 def recording(before: Source, closed: dict[str, Any]) -> dict[str, Any]:
     """The last close of a top-level task whose snapshot holds the task.
 
-    A subtask with no id draws one at its close, and the record of a
-    parent that closes with it does not hold that id.
-
     Raises
     ------
     ValueError
@@ -1594,7 +1591,8 @@ def completed(
     block. A task with an open repeating subtask is refused. The
     attributes go on the event of the named task. Each closed task that
     keeps its line and gains an id is stamped first, on an event of its
-    own.
+    own. The event of a parent holds each subtask that closed with it
+    under its id.
     """
     attrs = attributes(given)
     on = closing_day(day)
@@ -1644,7 +1642,7 @@ def completed(
                 delta['ADDED'] = [node.added, on.isoformat()]
         payload: dict[str, Any] = {
             'delta': delta,
-            'snapshot': snapshot(node, file),
+            'snapshot': {**closed_state(node, ids), 'list': Path(file).stem},
             'ancestry': path_of(each),
         }
         if attrs and each is ancestry:
@@ -2257,6 +2255,20 @@ def state(task: TaskNode) -> dict[str, Any]:
         found['description'] = '\n'.join(task.description_lines)
     if task.children:
         found['children'] = [state(child) for child in task.children]
+    return found
+
+
+def closed_state(task: TaskNode, ids: dict[int, str]) -> dict[str, Any]:
+    """The task as its close records it: as the file states it, plus `ids`.
+
+    Each task below it that the close finishes takes its id of `ids`, by
+    its line. The task itself takes none, because its stream names it.
+    """
+    found = state(task)
+    for child, below in zip(task.children, found.get('children', [])):
+        below.update(closed_state(child, ids))
+        if child.raw_index in ids:
+            below['fields'] = {**child.fields, 'ID': ids[child.raw_index]}
     return found
 
 

@@ -226,9 +226,18 @@ reopens it under the same id.
   call apply on top. A call with no option reopens it unchanged.
 - Its subtasks come back checked off. `--with-subtasks` opens each of
   them too. A closed subtask reopens with each closed task above it;
-  its siblings keep their state. A subtask with no `[ID:]` whose close
-  also finishes its top-level task does not reopen by name: reopen that
-  task with `--with-subtasks`.
+  its siblings keep their state. A subtask needs no `[ID:]` before its
+  close: `done` gives it one, and it reopens by its title or by that id.
+- `update` refuses a subtask whose line left the list before its
+  top-level task closed: a scratched subtask, or one below a repeating
+  task.
+- `update` also refuses two kinds of subtask below a closed top-level
+  task. Reopen that task with `--with-subtasks` instead:
+  - a subtask that was still open when its line left the list. The
+    refusal is `no open task matches`.
+  - a subtask with no `[ID:]` that an older btodo closed together with
+    the top-level task. The refusal says that `no record of a closed
+    task holds its line`. The subtask comes back under a new id.
 - `--list <list>` reopens a top-level task into that list.
 - `--list <list>` on an open top-level task moves it, its description
   and subtasks with it, to the end of that list. A subtask refuses

@@ -4122,9 +4122,10 @@ def record_of(
 ) -> TaskCompletion:
     """The record of a close of the task `task_id` names, on TODAY."""
     ancestry = Ancestry(a_task(source, task_id, TODAY).ancestry)
+    ids = {ancestry.node.raw_index: task_id}
     gained = recurrence_fields or {}
     return TaskCompletion(
-        ancestry, task_id, gained, TODAY, 'a-list', attrs, scratched
+        ancestry, ids, gained, TODAY, 'a-list', attrs, scratched
     )
 
 

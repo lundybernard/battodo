@@ -9,7 +9,7 @@ fields would reorder the fields of every line it touched.
 
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from functools import cached_property
 from itertools import accumulate, pairwise
@@ -501,7 +501,11 @@ class TaskNode:
             The copy. A task below it that `ids` leaves out keeps its
             fields.
         """
-        raise NotImplementedError
+        children = [child.with_subtask_ids(ids) for child in self.children]
+        for child in children:
+            if child.raw_index in ids:
+                child.fields = {**child.fields, 'ID': ids[child.raw_index]}
+        return replace(self, children=children)
 
     def field_delta(
         self, fields: Mapping[str, str | None]
