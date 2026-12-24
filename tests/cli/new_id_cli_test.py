@@ -10,7 +10,7 @@ from typing import Any
 from unittest import TestCase
 from unittest.mock import patch
 
-from tests.environment import CLOCK, TZ
+from tests.environment import CLOCK, SOURCE_VAR, TZ
 from tests.integration.lists_test import source_dir, write
 from tests.integration.mutate.events import (
     a_parent_close,
@@ -159,7 +159,7 @@ class NewIdTests(TestCase):
 
         ret = run_cli(
             ['add', 'a-list', 'A new task'],
-            {'BATTODO_VIEW_SOURCE_DIR': str(source)},
+            {SOURCE_VAR: str(source)},
         )
 
         line = f'- [ ] A new task [ADDED:2026-08-05] [ID:{FREE}]'
@@ -200,6 +200,6 @@ def a_chore_source(t: TestCase, *lines: str) -> Path:
 def run_on(source: Path, *args: str) -> tuple[tuple[str, str, Any], list[str]]:
     """What `args` prints on `source`, and the id of each new event."""
     known = len(journaled(source))
-    ret = run_cli([*args], {'BATTODO_VIEW_SOURCE_DIR': str(source)})
+    ret = run_cli([*args], {SOURCE_VAR: str(source)})
     added = journaled(source)[known:]
     return ret, [stream.removeprefix('task/') for _, stream in added]

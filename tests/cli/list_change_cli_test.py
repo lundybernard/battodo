@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest import TestCase
 from unittest.mock import patch
 
-from tests.environment import CLOCK, TZ
+from tests.environment import CLOCK, SOURCE_VAR, TZ
 from tests.integration.lists_test import source_dir, write
 from tests.integration.refusal_order_test import held
 
@@ -61,7 +61,7 @@ class ListChangeTests(TestCase):
 
     def run_cli(t, *args: str) -> tuple[str, str, object]:
         """Run `args` against the source."""
-        return run_cli(list(args), {'BATTODO_VIEW_SOURCE_DIR': str(t.source)})
+        return run_cli(list(args), {SOURCE_VAR: str(t.source)})
 
     def test_list_removed(t) -> None:
         """A refused move leaves every file as it was."""

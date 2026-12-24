@@ -11,14 +11,14 @@ from pathlib import Path
 from unittest import TestCase
 from unittest.mock import patch
 
-from tests.environment import CLOCK, TZ
+from tests.environment import CLOCK, SOURCE_VAR, TZ
 
 from .cli_runner import run_cli
 
 DATA = Path(__file__).parent / 'data'
 ENV = {
     'BATTODO_CONFIG_FILE': str(DATA / 'battodo.toml'),
-    'BATTODO_VIEW_SOURCE_DIR': str(DATA / 'todo'),
+    SOURCE_VAR: str(DATA / 'todo'),
     'BATTODO_VIEW_WINDOWS': (
         'chores=tue-thu 9-12, sat 10-21, mon 14-16, fri 14-16, sun 14-16'
     ),

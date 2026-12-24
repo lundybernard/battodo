@@ -8,6 +8,8 @@ from pathlib import Path
 from typing import Any
 from unittest import TestCase
 
+from tests.environment import SOURCE_VAR
+
 from .cli_runner import run_cli
 from .move_failure_cli_test import (
     A_LIST,
@@ -99,4 +101,4 @@ class FailedWriteTests(TestCase):
 
 def run_on(source: Path, *args: str) -> tuple[str, str, Any]:
     """The stdout, the stderr and the exit code of `btodo` on `source`."""
-    return run_cli([*args], {'BATTODO_VIEW_SOURCE_DIR': str(source)})
+    return run_cli([*args], {SOURCE_VAR: str(source)})

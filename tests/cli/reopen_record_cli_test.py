@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 from unittest import TestCase
 
+from tests.environment import SOURCE_VAR
 from tests.integration.lists_test import source_dir, write
 from tests.integration.mutate.events import journal_events
 from tests.integration.mutate.samples import an_id_choice
@@ -263,7 +264,7 @@ class ReopenRecordTests(TestCase):
 
 def cli_done(source: Path, *args: str) -> tuple[str, str, Any]:
     """The stdout, the stderr and the exit code of `btodo done`."""
-    return run_cli(['done', *args], {'BATTODO_VIEW_SOURCE_DIR': str(source)})
+    return run_cli(['done', *args], {SOURCE_VAR: str(source)})
 
 
 def cli_history(source: Path, selector: str) -> tuple[str, list[str]]:
@@ -273,7 +274,7 @@ def cli_history(source: Path, selector: str) -> tuple[str, list[str]]:
     """
     out, err, code = run_cli(
         ['history', selector, '--format', 'json'],
-        {'BATTODO_VIEW_SOURCE_DIR': str(source)},
+        {SOURCE_VAR: str(source)},
     )
     if code:
         return err, []

@@ -16,7 +16,7 @@ from pathlib import Path
 from unittest import TestCase
 from unittest.mock import patch
 
-from tests.environment import CLOCK, TZ
+from tests.environment import CLOCK, SOURCE_VAR, TZ
 
 from .cli_runner import run_cli
 
@@ -26,8 +26,6 @@ GOLDEN_DIR = DATA / 'golden'
 
 # The instant every fixture date is relative to.
 FROZEN = datetime(2026, 8, 5, 10, 30, tzinfo=TZ)
-# The environment outranks any config file in the checkout.
-SOURCE_VAR = 'BATTODO_VIEW_SOURCE_DIR'
 SELECTOR = 'Legacy priority'
 
 

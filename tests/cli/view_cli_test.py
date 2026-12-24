@@ -36,7 +36,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
-from tests.environment import CLOCK, TZ
+from tests.environment import CLOCK, SOURCE_VAR, TZ
 
 from .cli_runner import run_cli
 
@@ -55,8 +55,6 @@ LONGER_HEADING_FILE = DATA / 'longer-heading.md'
 FROZEN = datetime(2026, 8, 5, 10, 30, tzinfo=TZ)
 # The layout reads the terminal width from COLUMNS.
 WIDTH = '80'
-# The environment outranks any config file in the checkout.
-SOURCE_VAR = 'BATTODO_VIEW_SOURCE_DIR'
 TOP_VAR = 'BATTODO_VIEW_TOP'
 ALL_VAR = 'BATTODO_VIEW_ALL'
 FORMAT_VAR = 'BATTODO_FORMAT'

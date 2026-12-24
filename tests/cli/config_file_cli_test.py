@@ -14,7 +14,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
-from tests.environment import CLOCK, TZ
+from tests.environment import CLOCK, SOURCE_VAR, TZ
 from tests.integration.lists_test import write
 
 from .cli_runner import run_cli
@@ -119,7 +119,7 @@ class ConfigEnvironmentTests(TestCase):
     def test_source_dir(t) -> None:
         """The variable wins, then `--env`, `default_env` and the default."""
         file = {'BATTODO_CONFIG_FILE': str(t.config_file)}
-        variable = {'BATTODO_VIEW_SOURCE_DIR': f'{t.home}/variable'}
+        variable = {SOURCE_VAR: f'{t.home}/variable'}
         staging = ('--env', 'staging')
         cases = {
             'default_env names the environment': ((), file, 'dev-list'),

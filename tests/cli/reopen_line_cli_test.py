@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 from unittest import TestCase
 
+from tests.environment import SOURCE_VAR
 from tests.integration.lists_test import source_dir, write
 from tests.integration.mutate.events import a_task_close, journal_events
 
@@ -71,4 +72,4 @@ def a_closed_source(t: TestCase, title: str, fields: dict[str, str]) -> Path:
 
 def cli_update(source: Path, *args: str) -> tuple[str, str, Any]:
     """The stdout, the stderr and the exit code of `btodo update`."""
-    return run_cli(['update', *args], {'BATTODO_VIEW_SOURCE_DIR': str(source)})
+    return run_cli(['update', *args], {SOURCE_VAR: str(source)})

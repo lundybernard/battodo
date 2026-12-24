@@ -7,6 +7,7 @@ from json import loads
 from pathlib import Path
 from unittest import TestCase
 
+from tests.environment import SOURCE_VAR
 from tests.integration.lists_test import source_dir, write
 from tests.integration.mutate.events import a_task_close, journal_events
 
@@ -120,4 +121,4 @@ def a_source(t: TestCase, name: str) -> Path:
 
 def run_on(source: Path, *args: str) -> tuple[str, str, int]:
     """The stdout, the stderr and the exit code of `args` on `source`."""
-    return run_cli([*args], {'BATTODO_VIEW_SOURCE_DIR': str(source)})
+    return run_cli([*args], {SOURCE_VAR: str(source)})

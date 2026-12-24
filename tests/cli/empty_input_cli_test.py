@@ -13,7 +13,7 @@ from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
 from battodo.journal import Journal
-from tests.environment import CLOCK
+from tests.environment import CLOCK, SOURCE_VAR
 from tests.integration.lists_test import source_dir, write
 from tests.integration.mutate.samples import an_id_choice
 from tests.integration.refusal_order_test import held
@@ -52,9 +52,7 @@ class EmptySelectorTests(TestCase):
                     source = a_source(t)
                     before = held(source)
 
-                    ret = run_cli(
-                        args, {'BATTODO_VIEW_SOURCE_DIR': str(source)}
-                    )
+                    ret = run_cli(args, {SOURCE_VAR: str(source)})
 
                     t.assertEqual(ret, ('', refusal, 1))
                     t.assertEqual(held(source), before)
@@ -64,9 +62,7 @@ def a_source_of_an_open_task(t: TestCase) -> Path:
     """A source whose lists and journal hold one task, an open one."""
     source = source_dir(t)
     write(source, 'a-list', '- [ ] A task [P:1] [ID:ta01ab]')
-    run_cli(
-        ['note', 'ta01ab', 'a note'], {'BATTODO_VIEW_SOURCE_DIR': str(source)}
-    )
+    run_cli(['note', 'ta01ab', 'a note'], {SOURCE_VAR: str(source)})
     return source
 
 
@@ -180,7 +176,7 @@ class EmptyValueTests(TestCase):
 
                 ret = run_cli(
                     [*args, '--attrs', ''],
-                    {'BATTODO_VIEW_SOURCE_DIR': str(source)},
+                    {SOURCE_VAR: str(source)},
                 )
 
                 refusal = "attribute must read key=value, not ''\n"
@@ -197,7 +193,7 @@ class EmptyValueTests(TestCase):
 
         ret = run_cli(
             ['add', 'a-list', 'A new task', '--tags', ''],
-            {'BATTODO_VIEW_SOURCE_DIR': str(source)},
+            {SOURCE_VAR: str(source)},
         )
 
         line = '- [ ] A new task [TAGS:] [ADDED:2026-08-05] [ID:nt01ab]'

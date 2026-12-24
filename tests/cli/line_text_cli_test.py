@@ -12,6 +12,7 @@ from json import loads
 from pathlib import Path
 from unittest import TestCase
 
+from tests.environment import SOURCE_VAR
 from tests.integration.lists_test import write
 from tests.integration.refusal_order_test import held
 
@@ -64,7 +65,7 @@ class LineTextTests(TestCase):
                 source = a_source(t)
                 before = held(source)
 
-                ret = run_cli(args, {'BATTODO_VIEW_SOURCE_DIR': str(source)})
+                ret = run_cli(args, {SOURCE_VAR: str(source)})
 
                 t.assertEqual(ret, ('', f'{refusal}\n', 1))
                 t.assertEqual(held(source), before)
@@ -88,9 +89,7 @@ class LineTextTests(TestCase):
         """A title and tags that hold one are accepted and read back whole."""
         for end in OTHER_LINE_ENDS:
             with t.subTest(end=end):
-                env = {
-                    'BATTODO_VIEW_SOURCE_DIR': str(a_source_of_an_open_task(t))
-                }
+                env = {SOURCE_VAR: str(a_source_of_an_open_task(t))}
                 title, tag = f'A{end}title', f'a{end}tag'
                 options = ['--title', title, '--tags', tag]
 
@@ -133,9 +132,7 @@ class LineTextTests(TestCase):
         ]
         for option, text, expected in cases:
             with t.subTest(option=option, text=text):
-                env = {
-                    'BATTODO_VIEW_SOURCE_DIR': str(a_source_of_an_open_task(t))
-                }
+                env = {SOURCE_VAR: str(a_source_of_an_open_task(t))}
                 args = ['update', 'ta01ab', f'--{option}', text]
 
                 _, err, code = run_cli(args, env)

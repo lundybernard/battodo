@@ -19,7 +19,7 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from battodo.journal import Journal
-from tests.environment import CLOCK, TZ
+from tests.environment import CLOCK, SOURCE_VAR, TZ
 
 from .cli_runner import run_cli
 
@@ -27,7 +27,6 @@ FIXTURES = Path(__file__).parent / 'data' / 'todo'
 FROZEN = datetime(2026, 8, 5, 10, 30, tzinfo=TZ)
 # The instant the journal records a write at: still 2026-08-04 in TZ.
 RECORDED = '2026-08-05T03:30:00+00:00'
-SOURCE_VAR = 'BATTODO_VIEW_SOURCE_DIR'
 
 
 class HistoryCommandTests(TestCase):

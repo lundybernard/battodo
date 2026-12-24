@@ -21,6 +21,10 @@ TZ = ZoneInfo('America/Los_Angeles')
 # The `datetime` that a CLI run reads. A test patches it to pin the clock.
 CLOCK = 'battodo.conf.datetime'
 
+# The variable that names the source directory of a run. It outranks any
+# config file in the checkout.
+SOURCE_VAR = 'BATTODO_VIEW_SOURCE_DIR'
+
 # The variables a run reads its configuration from: the environment
 # source of the configuration, and the user config directory.
 CONFIG_PREFIX = 'BATTODO_'

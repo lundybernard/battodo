@@ -6,6 +6,7 @@ of the list and the record in the journal.
 
 from unittest import TestCase
 
+from tests.environment import SOURCE_VAR
 from tests.integration.lists_test import source_dir, write
 from tests.integration.mutate.samples import an_id_choice
 
@@ -36,7 +37,7 @@ class CommandRecordTests(TestCase):
                 '--description',
                 'A first line.\nA second line.',
             ],
-            {'BATTODO_VIEW_SOURCE_DIR': str(source)},
+            {SOURCE_VAR: str(source)},
         )
 
         line = '  - [ ] A step [ID:ns01ab]'
@@ -67,7 +68,7 @@ class CommandRecordTests(TestCase):
 
         ret = run_cli(
             ['note', 'st01ab', 'a note'],
-            {'BATTODO_VIEW_SOURCE_DIR': str(source)},
+            {SOURCE_VAR: str(source)},
         )
 
         line = '  - [ ] A step [ID:st01ab]'

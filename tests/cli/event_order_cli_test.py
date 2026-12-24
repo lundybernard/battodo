@@ -11,10 +11,11 @@ from typing import Any
 from unittest import TestCase
 from unittest.mock import patch
 
+from tests.environment import SOURCE_VAR
+
 from .cli_runner import run_cli
 from .damaged_journal_cli_test import CUT_LINE, RECORD
 
-SOURCE_VAR = 'BATTODO_VIEW_SOURCE_DIR'
 A_LIST = (
     '# Chores\n\n## Open\n\n'
     '- [ ] Clean the house [ID:aa11aa]\n'

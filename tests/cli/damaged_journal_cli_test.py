@@ -12,13 +12,12 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
-from tests.environment import CLOCK, TZ
+from tests.environment import CLOCK, SOURCE_VAR, TZ
 
 from .cli_runner import run_cli
 from .move_failure_cli_test import files
 
 FROZEN = datetime(2026, 8, 5, 10, 30, tzinfo=TZ)
-SOURCE_VAR = 'BATTODO_VIEW_SOURCE_DIR'
 A_LIST = '# Chores\n\n## Open\n\n- [ ] Water the plants [ID:aa11aa]\n'
 # One whole record, without its line end.
 RECORD = (

@@ -11,13 +11,12 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from battodo.journal import Journal
-from tests.environment import CLOCK, TZ
+from tests.environment import CLOCK, SOURCE_VAR, TZ
 from tests.integration.view_test import source_dir, write
 
 from .cli_runner import run_cli
 
 FROZEN = datetime(2026, 8, 5, 10, 30, tzinfo=TZ)
-SOURCE_VAR = 'BATTODO_VIEW_SOURCE_DIR'
 
 # The due date of the fence is empty: its row is the label, then blanks.
 FENCE_TEXT = (

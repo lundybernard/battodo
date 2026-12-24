@@ -8,11 +8,10 @@ from json import loads
 from pathlib import Path
 from unittest import TestCase
 
+from tests.environment import SOURCE_VAR
 from tests.integration.lists_test import source_dir, write
 
 from .cli_runner import run_cli
-
-SOURCE_VAR = 'BATTODO_VIEW_SOURCE_DIR'
 
 
 class NoListsTests(TestCase):
