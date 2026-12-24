@@ -24,7 +24,7 @@ from tests.environment import TZ
 from tests.journals import an_import
 from tests.sources import source_dir
 
-ALPHA = (
+_ALPHA = (
     '# Alpha\n'
     '\n'
     '<!-- a comment -->\n'
@@ -45,7 +45,7 @@ ALPHA = (
     '\n'
     'free text\n'
 )
-BETA = (
+_BETA = (
     '# Beta\n'
     '\n'
     '## Open\n'
@@ -213,8 +213,8 @@ WRITES: list[tuple[str, Any, dict[str, Any]]] = [
 def written_source(t: TestCase) -> Path:
     """A source with the lists `alpha` and `beta`, and no event yet."""
     source = source_dir(t)
-    (source / 'alpha.md').write_text(ALPHA)
-    (source / 'beta.md').write_text(BETA)
+    (source / 'alpha.md').write_text(_ALPHA)
+    (source / 'beta.md').write_text(_BETA)
     return source
 
 
@@ -227,7 +227,7 @@ def write_once(source: Path, write: Any, inputs: dict[str, Any]) -> None:
 
 def recorded(source: Path) -> list[dict[str, Any]]:
     """The import of each list, then each event of the journal."""
-    imports = [an_import('alpha', ALPHA), an_import('beta', BETA)]
+    imports = [an_import('alpha', _ALPHA), an_import('beta', _BETA)]
     return [*imports, *Journal(source).events]
 
 

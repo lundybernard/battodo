@@ -11,7 +11,7 @@ from shutil import copytree
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-PARKED = '<!-- battodo:parked -->'
+_PARKED = '<!-- battodo:parked -->'
 
 
 def source_dir(t: TestCase, lists: Path | None = None) -> Path:
@@ -56,7 +56,7 @@ def write_seven_items(source: Path) -> None:
 
 def write(source: Path, name: str, *items: str, parked: bool = False) -> Path:
     """Write the list `name`, holding `items` in its open section."""
-    marker = f'{PARKED}\n\n' if parked else ''
+    marker = f'{_PARKED}\n\n' if parked else ''
     path = source / f'{name}.md'
     body = '\n'.join(items)
     path.write_text(

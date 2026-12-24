@@ -43,7 +43,7 @@ FINISHED_BLOCK = [
 # Where a block restored to `a-list` goes: after its last open entry.
 RESTORED_INDEX = 13
 # Each event of the closed-task journal: type, stream and payload.
-CLOSED_EVENTS = (
+_CLOSED_EVENTS = (
     (
         'TaskCompleted',
         'task/fs02cd',
@@ -202,11 +202,11 @@ CLOSED_EVENTS = (
 
 
 def a_closed_source(t: TestCase) -> Path:
-    """A source whose journal holds CLOSED_EVENTS, beside HELD_LIST."""
+    """A source whose journal holds _CLOSED_EVENTS, beside HELD_LIST."""
     source = a_source(t)
     held = source / 'a-held-list.md'
     held.write_text(HELD_LIST, encoding='utf-8')
-    journal_events(source, *CLOSED_EVENTS)
+    journal_events(source, *_CLOSED_EVENTS)
     return source
 
 

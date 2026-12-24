@@ -33,7 +33,7 @@ SNAPSHOT = {
     'fields': {'P': '3'},
     'list': 'a-list',
 }
-CLOSE = {'delta': {'done': [False, True]}, 'snapshot': SNAPSHOT}
+_CLOSE = {'delta': {'done': [False, True]}, 'snapshot': SNAPSHOT}
 # What each shape holds that the envelope and a record of today do not.
 OLD_SHAPES: dict[str, dict[str, Any]] = {
     'the retired hash keys': {'prev_hash': None, 'hash': None},
@@ -57,7 +57,7 @@ OLD_SHAPES: dict[str, dict[str, Any]] = {
     'a close with no day and no ancestry': {
         'type': 'TaskCompleted',
         'occurred_at': '2026-08-05T17:30:04.000001+00:00',
-        'payload': CLOSE,
+        'payload': _CLOSE,
     },
     'a close that reschedules, with done true': {
         'type': 'TaskCompleted',
@@ -83,7 +83,7 @@ OLD_SHAPES: dict[str, dict[str, Any]] = {
     'the close of a child on the stream of its parent': {
         'type': 'TaskCompleted',
         'occurred_at': '2026-08-05T17:30:07.000001+00:00',
-        'payload': CLOSE
+        'payload': _CLOSE
         | {'ancestry': 'A parent > A task', 'checklist_item': True},
     },
     'a note with no delta': {

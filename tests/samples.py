@@ -57,13 +57,13 @@ A_TASK_CHILDREN = [
     {'title': 'A fieldless subtask', 'done': False, 'fields': {}},
 ]
 # The attributes of a note.
-A_NOTE = {'note': 'Waiting on the vendor'}
+_A_NOTE = {'note': 'Waiting on the vendor'}
 # A second list, its open section empty.
 ANOTHER_LIST = '# Another list\n\n## Open\n'
 # A list whose task has no id and two fieldless subtasks, so a write to
 # one subtask leaves the task in the list. The titles name the role each
 # line plays.
-NO_ID_PARENT_LIST = (
+_NO_ID_PARENT_LIST = (
     '## Open\n\n- [ ] A parent of subtasks with no id [P:3]\n'
     '  - [ ] A fieldless subtask to write\n'
     '  - [ ] A fieldless subtask that stays open\n'
@@ -128,15 +128,15 @@ def a_task(source: Path, selector: str, today: date) -> Task:
 
 def a_source(t: TestCase) -> Path:
     """A source that holds both lists, removed at the end."""
-    return with_lists(source_dir(t))
+    return _with_lists(source_dir(t))
 
 
 def a_dir_of_lists(t: TestCase) -> Path:
     """Both lists in a directory with no history file."""
-    return with_lists(empty_dir(t))
+    return _with_lists(empty_dir(t))
 
 
-def with_lists(directory: Path) -> Path:
+def _with_lists(directory: Path) -> Path:
     """Write both lists into `directory`, and return it."""
     (directory / 'a-list.md').write_text(A_LIST, encoding='utf-8')
     (directory / 'another-list.md').write_text(ANOTHER_LIST, encoding='utf-8')
@@ -202,7 +202,7 @@ def a_no_id_parent_source(t: TestCase) -> Path:
     """A source directory holding both lists and the no-id parent list."""
     source = a_source(t)
     parent = source / 'a-no-id-parent-list.md'
-    parent.write_text(NO_ID_PARENT_LIST, encoding='utf-8')
+    parent.write_text(_NO_ID_PARENT_LIST, encoding='utf-8')
     return source
 
 
@@ -289,4 +289,4 @@ def scratch_of(
 
 def annotation_of(source: Path, selector: str) -> Annotation:
     """A note on the task `selector` names."""
-    return Annotation(a_task(source, selector, TODAY), A_NOTE)
+    return Annotation(a_task(source, selector, TODAY), _A_NOTE)

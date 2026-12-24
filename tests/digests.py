@@ -13,7 +13,7 @@ from tests.sources import source_dir
 # Wednesday. The week reaches back to 2026-07-30, the month to
 # 2026-08-01.
 UTC_MORNING = datetime(2026, 8, 5, 10, 30, tzinfo=UTC)
-LOG = """\
+_LOG = """\
 # Completed Tasks
 
 <!-- YYYY-MM-DD | CATEGORY | DONE | TITLE [P:N] -->
@@ -25,7 +25,7 @@ LOG = """\
 """
 
 
-def a_log_source(t: TestCase, log: str = LOG) -> Path:
+def a_log_source(t: TestCase, log: str = _LOG) -> Path:
     """A source directory holding `log`, removed when the test ends."""
     source = source_dir(t)
     (source / 'completed.md').write_text(log, encoding='utf-8')

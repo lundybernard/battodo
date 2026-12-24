@@ -36,8 +36,8 @@ SOURCE_VAR = 'BATTODO_SOURCE_DIR'
 
 # The variables a run reads its configuration from: the environment
 # source of the configuration, and the user config directory.
-CONFIG_PREFIX = 'BATTODO_'
-CONFIG_HOME = 'XDG_CONFIG_HOME'
+_CONFIG_PREFIX = 'BATTODO_'
+_CONFIG_HOME = 'XDG_CONFIG_HOME'
 
 
 @contextmanager
@@ -48,7 +48,7 @@ def isolate_environ(values: Mapping[str, str] | None = None) -> Iterator[None]:
     """
     with patch.dict(environ):
         for name in list(environ):
-            if name.startswith(CONFIG_PREFIX) or name == CONFIG_HOME:
+            if name.startswith(_CONFIG_PREFIX) or name == _CONFIG_HOME:
                 del environ[name]
         environ.update(values or {})
         yield
