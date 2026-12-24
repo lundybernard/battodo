@@ -6,6 +6,7 @@ from typing import ClassVar
 from rich.text import Text
 from textual import on
 from textual.app import App, ComposeResult
+from textual.binding import Binding
 from textual.containers import Horizontal, VerticalScroll
 from textual.content import Content
 from textual.screen import Screen
@@ -60,7 +61,7 @@ class RankedScreen(Screen[None]):
     def compose(self) -> ComposeResult:
         yield Header()
         with Horizontal():
-            yield DataTable[Text](id='ranking', cursor_type='row')
+            yield RankingTable(id='ranking', cursor_type='row')
             with VerticalScroll(id='task', can_focus=False):
                 yield Static(id='page')
         yield Static(id='status')
@@ -171,6 +172,19 @@ class RankedScreen(Screen[None]):
             except Refusal as refusal:
                 page = str(refusal)
         self.query_one('#page', Static).update(Content(page))
+
+
+class RankingTable(DataTable[Text]):
+    """The rows of the ranked view, with Vim keys beside the arrow keys."""
+
+    # One label for the four keys keeps the footer within 80 columns.
+    MOVE = Binding.Group('Move', compact=True)
+    BINDINGS: ClassVar = [
+        Binding('j', 'cursor_down', 'Down', group=MOVE),
+        Binding('k', 'cursor_up', 'Up', group=MOVE),
+        Binding('g', 'scroll_top', 'First', group=MOVE),
+        Binding('G', 'scroll_bottom', 'Last', group=MOVE),
+    ]
 
 
 class TaskRow:

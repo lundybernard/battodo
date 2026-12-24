@@ -211,6 +211,62 @@ class TodoAppTests(IsolatedAsyncioTestCase):
             t.assertIn('no todo lists', t.app.screen.sub_title or '')
 
 
+class RankingTableTests(IsolatedAsyncioTestCase):
+    """End-to-end tests for battodo.tui.app.RankingTable."""
+
+    def setUp(t) -> None:
+        t.app, t.source = start_app(t)
+
+    async def test_movement_keys(t) -> None:
+        moves = (
+            ('j moves down', ('j', 'j'), 2),
+            ('k moves up', ('k',), 1),
+            ('G moves to the last task', ('G',), len(SHORT_VIEW) - 1),
+            ('g moves to the first task', ('g',), 0),
+            ('the arrow keys still move', ('down', 'down', 'up'), 1),
+        )
+
+        async with t.app.run_test(size=SIZE) as pilot:
+            table = t.app.screen.query_one(DataTable)
+            for label, keys, row in moves:
+                with t.subTest(label):
+                    await pilot.press(*keys)
+                    t.assertEqual(table.cursor_row, row)
+
+    async def test_footer(t) -> None:
+        async with t.app.run_test(size=(80, 24)) as pilot:
+            await pilot.pause()
+            parts = list(t.app.screen.query('FooterKey, FooterLabel'))
+            texts = [str(part.render()).strip() for part in parts]
+            right = max(part.region.right for part in parts)
+
+        t.assertEqual(
+            ' '.join(texts),
+            'j k g G Move a Add d Done or scratch v Short or full '
+            'r Refresh q Quit',
+        )
+        t.assertLessEqual(right, 80)
+
+    async def test_letters_in_an_input(t) -> None:
+        async with t.app.run_test(size=SIZE) as pilot:
+            table = t.app.screen.query_one(DataTable)
+            await pilot.press('down')
+            for label, key, count in (('add', 'a', 7), ('close', 'd', 1)):
+                with t.subTest(label):
+                    await pilot.press(key)
+                    await pilot.pause()
+                    inputs = list(t.app.screen.query(Input))
+                    for each in inputs:
+                        each.focus()
+                        await pilot.press('j', 'k', 'g', 'G')
+                    values = [each.value for each in inputs]
+                    await pilot.press('escape')
+                    await pilot.pause()
+
+                    t.assertEqual(values, ['jkgG'] * count)
+                    t.assertEqual(table.cursor_row, 1)
+
+
 class AddFormTests(IsolatedAsyncioTestCase):
     """End-to-end tests for battodo.tui.forms.AddForm."""
 
