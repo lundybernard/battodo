@@ -272,11 +272,25 @@ class JournalTests(TestCase):
             t.assertEqual(ret, 1)
 
     def test__write(t) -> None:
-        t.journal._write(t.handle, {'seq': 1})
+        t.journal.text = '{"seq": 1}'
 
-        with t.subTest('the event is written as one JSON line'):
-            t.handle.write.assert_called_once_with('{"seq": 1}\n')
+        t.journal._write(t.handle, {'seq': 2})
+
+        with t.subTest('the event is written as one JSON line of its own'):
+            t.handle.write.assert_called_once_with('\n{"seq": 2}\n')
 
         with t.subTest('and flushed to the disk it claims to be on'):
             t.handle.flush.assert_called_once_with()
             t.fsync.assert_called_once_with(t.handle.fileno.return_value)
+
+    def test__lead(t) -> None:
+        cases = {
+            'nothing before the first record': ('', ''),
+            'nothing after a line end': ('{"seq": 1}\n', ''),
+            'a line end after a line without one': ('{"seq": 1}', '\n'),
+        }
+        for name, (text, expected) in cases.items():
+            with t.subTest(name):
+                t.journal.text = text
+                ret = t.journal._lead
+                t.assertEqual(ret, expected)

@@ -176,6 +176,11 @@ class Journal:
 
     def _write(self, handle: TextIO, event: dict[str, Any]) -> None:
         """Write `event` as one JSON line, and sync it to the disk."""
-        handle.write(dumps(event) + '\n')
+        handle.write(self._lead + dumps(event) + '\n')
         handle.flush()
         fsync(handle.fileno())
+
+    @property
+    def _lead(self) -> str:
+        """What precedes a new line: a line end if the text lacks its last."""
+        return '\n' if self.text and not self.text.endswith('\n') else ''

@@ -109,6 +109,24 @@ class JournalTests(TestCase):
 
             t.assertEqual(nested.events, [written])
 
+        with t.subTest('a last line with no line end keeps its own line'):
+            unended = Journal(t.dir / 'unended')
+            unended.path.parent.mkdir(parents=True)
+            unended.path.write_text('{"stream_id": "task/abc123"}')
+
+            written = unended.append(
+                event_type='TaskAdded',
+                stream_id='task/abc123',
+                payload={},
+                actor='agent',
+                source_file='a-list.md',
+            )
+
+            t.assertEqual(
+                unended.path.read_text(),
+                f'{{"stream_id": "task/abc123"}}\n{json.dumps(written)}\n',
+            )
+
         with (
             t.subTest('the event id comes from the uuid source'),
             patch(f'{SRC}.uuid4', autospec=True, return_value='fixed-uuid'),
