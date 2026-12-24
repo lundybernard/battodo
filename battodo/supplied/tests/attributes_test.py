@@ -1,13 +1,13 @@
 from unittest import TestCase
 from unittest.mock import MagicMock, PropertyMock, patch
 
-from ..supplied import (
+from ..attributes import (
     AttributePair,
     AttributeSegment,
     SuppliedAttributes,
 )
 
-SRC = 'battodo.supplied'
+SRC = 'battodo.supplied.attributes'
 
 
 class SuppliedAttributesTests(TestCase):
@@ -177,7 +177,7 @@ class SuppliedAttributesTests(TestCase):
 
 
 class AttributePairTests(TestCase):
-    """Unit tests for battodo.supplied.AttributePair."""
+    """Unit tests for battodo.supplied.attributes.AttributePair."""
 
     def setUp(t) -> None:
         t.ap = AttributePair('cost', '45.00')
@@ -214,7 +214,7 @@ class AttributePairTests(TestCase):
 
 
 class AttributeSegmentTests(TestCase):
-    """Unit tests for battodo.supplied.AttributeSegment."""
+    """Unit tests for battodo.supplied.attributes.AttributeSegment."""
 
     def setUp(t) -> None:
         t.as_ = AttributeSegment('a_key=a value')
