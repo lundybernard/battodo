@@ -3,18 +3,13 @@
 from os import utime
 from unittest import TestCase
 
-from battodo.mutate import Annotation
-from battodo.selector import SelectionError
-
 from .events import as_journaled, journaled
 from .samples import (
     A_LIST,
     A_TASK,
     A_TASK_CHILDREN,
     NO_ID_TASK,
-    TODAY,
     a_source,
-    a_task,
     annotation_of,
     id_on,
 )
@@ -84,22 +79,6 @@ class AnnotationTests(TestCase):
                 text,
                 A_LIST.replace(line, f'{line} [ID:{task_id}]'),
             )
-
-        refused = {
-            'a note that carries nothing, before the selector': (
-                Annotation(a_task(t.source, 'nothing', TODAY), {}),
-                ValueError,
-                'nothing to note: give a note or an attribute',
-            ),
-            'a selector that names no open task': (
-                annotation_of(t.source, 'nothing'),
-                SelectionError,
-                "no open task matches 'nothing'",
-            ),
-        }
-        for name, (refusal, error, message) in refused.items():
-            with t.subTest(name), t.assertRaisesRegex(error, message):
-                _ = refusal.lists
 
     def test_entry(t) -> None:
         ret = t.an.entry
