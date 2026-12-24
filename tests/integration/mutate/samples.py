@@ -219,7 +219,6 @@ def subtask(
     source: Path,
     parent: str,
     *,
-    list_name: str = 'a-list',
     fields: dict[str, str] | None = None,
     title: str = 'A new subtask',
     description: str | None = None,
@@ -227,7 +226,6 @@ def subtask(
     """A new subtask under the task `parent` names."""
     return SubtaskAddition(
         a_task(source, parent, TODAY),
-        list_name,
         title,
         fields or {},
         description=description,

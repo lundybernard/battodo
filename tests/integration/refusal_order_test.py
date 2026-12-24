@@ -21,6 +21,7 @@ from battodo.conf import GlobalConfig, ViewConfig
 from battodo.journal import Journal
 from battodo.lib import (
     add_item,
+    add_subtask,
     annotate_item,
     complete_item,
     get_completed,
@@ -333,46 +334,30 @@ class RefusalOrderTests(TestCase):
                 )
 
     def test_add_item(t) -> None:
-        with t.subTest(case='a top-level task'):
-            write = partial(add_item, list_name='a-list', title='A new task')
-            fields = [PRIORITY, LOE, DUE, REPEAT, *TAG_RULES]
+        write = partial(add_item, list_name='a-list', title='A new task')
+        fields = [PRIORITY, LOE, DUE, REPEAT, *TAG_RULES]
 
-            t.assert_order(
-                write,
-                [
-                    ATTRS,
-                    NOTE,
-                    t.unknown_list,
-                    *fields,
-                    *TITLE_RULES,
-                    DESCRIPTION,
-                ],
-            )
-            t.assert_order(write, [ATTRS, NOTE, NO_HOME, *fields])
+        t.assert_order(
+            write,
+            [
+                ATTRS,
+                NOTE,
+                t.unknown_list,
+                *fields,
+                *TITLE_RULES,
+                DESCRIPTION,
+            ],
+        )
+        t.assert_order(write, [ATTRS, NOTE, NO_HOME, *fields])
 
-        with t.subTest(case='a subtask'):
-            write = partial(
-                add_item,
-                list_name='a-list',
-                title='A step',
-                parent='ta01aa',
-            )
-            fields = [ROOT_PRIORITY, LOE, DUE, REPEAT, *TAG_RULES]
-            missing = Refusal('parent', {'parent': 'missing'}, MISSING.text)
-            other_list = Refusal(
-                'list of the parent',
-                {'list_name': 'b-list'},
-                "'ta01aa' names a task in a-list.md, not b-list.md",
-            )
-            last = [*TITLE_RULES, DESCRIPTION]
+    def test_add_subtask(t) -> None:
+        write = partial(add_subtask, selector='ta01aa', title='A step')
+        fields = [LOE, DUE, REPEAT, *TAG_RULES]
+        last = [*TITLE_RULES, DESCRIPTION]
 
-            for parent in (missing, EMPTY._replace(inputs={'parent': ''})):
-                t.assert_order(
-                    write,
-                    [ATTRS, NOTE, t.unknown_list, *fields, parent, *last],
-                )
-                t.assert_order(write, [*fields, parent, other_list, *last])
-                t.assert_order(write, [ATTRS, NOTE, NO_HOME, *fields, parent])
+        for selector in (MISSING, EMPTY):
+            t.assert_order(write, [ATTRS, NOTE, *fields, selector, *last])
+            t.assert_order(write, [ATTRS, NOTE, NO_HOME, *fields, selector])
 
     def test_update_item(t) -> None:
         with t.subTest(case='an open task'):

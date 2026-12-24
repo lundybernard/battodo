@@ -99,7 +99,6 @@ class Task:
 
     def add_subtask(
         self,
-        list_name: str,
         title: str,
         fields: dict[str, str],
         description: str | None = None,
@@ -109,8 +108,6 @@ class Task:
 
         Parameters
         ----------
-        list_name : str
-            The name of the list that holds the task.
         title : str
             The title of the subtask.
         fields : dict[str, str]
@@ -129,19 +126,14 @@ class Task:
 
         Raises
         ------
-        ListError
-            `list_name` names no list.
         SelectionError
             The selector does not name exactly one open task.
         ValueError
-            A field is one that only a top-level task carries, or is
-            refused, the task is in another list, or the title or a
-            description line is refused. Each refusal is raised before
-            anything is written.
+            A field, the title or a description line is refused. Each
+            refusal is raised before anything is written.
         """
         addition = SubtaskAddition(
             self,
-            list_name,
             title,
             fields,
             description,

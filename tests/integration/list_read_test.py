@@ -6,7 +6,13 @@ from typing import Any
 from unittest import TestCase
 from unittest.mock import patch
 
-from battodo.lib import add_item, annotate_item, complete_item, update_item
+from battodo.lib import (
+    add_item,
+    add_subtask,
+    annotate_item,
+    complete_item,
+    update_item,
+)
 from tests.integration.lists_test import write
 from tests.integration.refusal_order_test import NOW, configured
 from tests.sources import source_dir
@@ -20,11 +26,14 @@ class ListReadTests(TestCase):
 
         The second read compares the new text with the file.
         """
-        add = partial(add_item, list_name='a-list', title='A new task')
         cases = {
-            'an add writes its list': (add, 2, 1),
+            'an add writes its list': (
+                partial(add_item, list_name='a-list', title='A new task'),
+                2,
+                1,
+            ),
             'a subtask writes the list of its parent': (
-                partial(add, parent='aa01aa'),
+                partial(add_subtask, selector='aa01aa', title='A new task'),
                 2,
                 1,
             ),

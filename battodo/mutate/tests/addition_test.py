@@ -2,7 +2,6 @@ from unittest import TestCase
 from unittest.mock import MagicMock, Mock, PropertyMock, call, patch, sentinel
 
 from ...tests.samples import (
-    ANOTHER_PATH,
     LIST_PATH,
     SOURCE,
     TODAY,
@@ -218,7 +217,7 @@ class SubtaskAdditionTests(TestCase):
     def setUp(t) -> None:
         t.parent = parent_node()
         t.task = named_task(t.parent)
-        t.sa = SubtaskAddition(t.task, 'a-list', 'A new subtask', {'LOE': '2'})
+        t.sa = SubtaskAddition(t.task, 'A new subtask', {'LOE': '2'})
 
     @patch(f'{SRC}.Changeset', autospec=True)
     def test_write(t, changeset: MagicMock) -> None:
@@ -247,7 +246,7 @@ class SubtaskAdditionTests(TestCase):
 
     def test_lists_read(t) -> None:
         ret = t.sa.lists_read
-        t.assertEqual(ret, {ANOTHER_PATH: 'the list as read'})
+        t.assertEqual(ret, {LIST_PATH: 'the list as read'})
 
     def test_source(t) -> None:
         ret = t.sa.source
@@ -255,8 +254,7 @@ class SubtaskAdditionTests(TestCase):
 
     def test_path(t) -> None:
         ret = t.sa.path
-        t.task.source.named.assert_called_once_with('a-list')
-        t.assertIs(ret, ANOTHER_PATH)
+        t.assertIs(ret, LIST_PATH)
 
     @patch.object(SubtaskAddition, '_document', new_callable=PropertyMock)
     def test__text(t, document: PropertyMock) -> None:
@@ -268,10 +266,8 @@ class SubtaskAdditionTests(TestCase):
     @patch.object(SubtaskAddition, '_index', new_callable=PropertyMock)
     @patch.object(SubtaskAddition, '_parent_node', new_callable=PropertyMock)
     @patch.object(SubtaskAddition, '_block', new_callable=PropertyMock)
-    @patch.object(SubtaskAddition, 'path', new_callable=PropertyMock)
     def test__document(
         t,
-        path: PropertyMock,
         block: PropertyMock,
         parent_node: PropertyMock,
         index: PropertyMock,
@@ -284,7 +280,6 @@ class SubtaskAdditionTests(TestCase):
         parent_node.return_value = t.parent
         index.return_value = 4
         doc = todo_document.return_value
-        path.return_value = LIST_PATH
         t.sa._parent_id = Mock(spec=['stamp'])
         steps = Mock(spec=['doc', 'parent_id'])
         steps.attach_mock(doc, 'doc')
@@ -304,25 +299,14 @@ class SubtaskAdditionTests(TestCase):
             )
             t.assertIs(ret, doc)
 
-        with t.subTest('a parent in another list is refused'):
-            path.return_value = ANOTHER_PATH
-
-            with t.assertRaises(ValueError) as caught:
-                _ = t.sa._document
-
-            t.assertEqual(
-                str(caught.exception),
-                "'a selector' names a task in a-list.md, not another-list.md",
-            )
-
-        with t.subTest('the block is read before the list of the parent'):
-            block.reset_mock()
-            path.return_value = ANOTHER_PATH
+        with t.subTest('a refused block: the list is not read'):
+            todo_document.reset_mock()
             block.side_effect = ValueError('a field')
 
-            # The parent is in another list, and its refusal waits.
             with t.assertRaisesRegex(ValueError, 'a field'):
                 _ = t.sa._document
+
+            todo_document.assert_not_called()
 
     @patch(f'{SRC}.TaskBlock', autospec=True)
     @patch.object(SubtaskAddition, '_indent', new_callable=PropertyMock)
@@ -359,28 +343,13 @@ class SubtaskAdditionTests(TestCase):
 
     @patch.object(SubtaskAddition, '_supplied', new_callable=PropertyMock)
     def test__written(t, supplied: PropertyMock) -> None:
-        fields = MagicMock(spec=['refuse_root_fields', 'ordered'])
-        fields.ordered = {'LOE': '5', 'TAGS': 'a-tag'}
-        supplied.return_value = fields
+        """The supplied fields as read, then the id."""
+        supplied.return_value.ordered = {'LOE': '5', 'TAGS': 'a-tag'}
         t.sa._new_id = 'cc03ef'
 
-        with t.subTest('the supplied fields as read, then the id'):
-            ret = t.sa._written
+        ret = t.sa._written
 
-            fields.refuse_root_fields.assert_called_once_with()
-            t.assertEqual(ret, {'LOE': '5', 'TAGS': 'a-tag', 'ID': 'cc03ef'})
-
-        with t.subTest('a field the top-level task owns is refused first'):
-            refused = MagicMock(spec=['refuse_root_fields', 'ordered'])
-            refused.refuse_root_fields.side_effect = ValueError('a P field')
-            ordered = PropertyMock(side_effect=ValueError('a value'))
-            type(refused).ordered = ordered
-            supplied.return_value = refused
-
-            with t.assertRaisesRegex(ValueError, 'a P field'):
-                _ = t.sa._written
-
-            ordered.assert_not_called()
+        t.assertEqual(ret, {'LOE': '5', 'TAGS': 'a-tag', 'ID': 'cc03ef'})
 
     @patch(f'{SRC}.SuppliedFields', autospec=True)
     def test__supplied(t, supplied_fields: MagicMock) -> None:

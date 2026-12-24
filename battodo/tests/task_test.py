@@ -76,14 +76,12 @@ class TaskTests(TestCase):
         addition.return_value = Mock(spec=['write'])
 
         with t.subTest('default parameters: no description, no attributes'):
-            ret = t.tk.add_subtask('a-list', 'A title', sentinel.fields)
+            ret = t.tk.add_subtask('A title', sentinel.fields)
 
             t.assertEqual(
                 addition.mock_calls,
                 [
-                    call(
-                        t.tk, 'a-list', 'A title', sentinel.fields, None, None
-                    ),
+                    call(t.tk, 'A title', sentinel.fields, None, None),
                     call().write(),
                 ],
             )
@@ -93,7 +91,6 @@ class TaskTests(TestCase):
             addition.reset_mock()
 
             ret = t.tk.add_subtask(
-                'a-list',
                 'A title',
                 sentinel.fields,
                 sentinel.description,
@@ -105,7 +102,6 @@ class TaskTests(TestCase):
                 [
                     call(
                         t.tk,
-                        'a-list',
                         'A title',
                         sentinel.fields,
                         sentinel.description,
@@ -121,7 +117,7 @@ class TaskTests(TestCase):
             addition.return_value.write.side_effect = ValueError('refused')
 
             with t.assertRaises(ValueError) as caught:
-                t.tk.add_subtask('a-list', 'A title', sentinel.fields)
+                t.tk.add_subtask('A title', sentinel.fields)
 
             t.assertEqual(str(caught.exception), 'refused')
 

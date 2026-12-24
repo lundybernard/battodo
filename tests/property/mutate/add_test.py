@@ -1,17 +1,16 @@
-"""Property tests for `add_item`."""
+"""Property tests for `add_item` and `add_subtask`."""
 
-from pathlib import Path
 from typing import Any
 from unittest import TestCase
 
 from hypothesis import given
 from hypothesis import strategies as st
 
-from battodo.lib import add_item
+from battodo.lib import add_item, add_subtask
 from battodo.parser import OPEN_HEADING, TodoDocument
 
 from ..strategies import TODAY
-from ..task_test import LIST_FILE, Answer
+from ..task_test import Answer
 from .fields import (
     INDENT,
     SCHEMA_FIELDS,
@@ -20,7 +19,6 @@ from .fields import (
     description_lines,
     list_file,
     refuse_field,
-    refuse_root_fields,
     supplied,
 )
 from .inputs import (
@@ -110,15 +108,20 @@ class AddItemTests(TestCase):
 
         t.assertEqual(ret, expected)
 
+
+class AddSubtaskTests(TestCase):
+    """Property tests for battodo.lib.add_subtask."""
+
+    maxDiff = None
+
     @given(st.data())
     def test_subtask(t, data: st.DataObject) -> None:
         lists = data.draw(source_lists())
         parent = data.draw(list_selectors(lists))
         found = sought(lists, parent)
-        list_name = data.draw(parent_list_names(found))
         title = data.draw(supplied_titles())
-        some_options = either(st.just({}), subtask_options())
-        options = data.draw(some_options)
+        some_options = supplied_options(SUBTASK_OPTIONS)
+        options = data.draw(either(st.just({}), some_options))
         description = data.draw(supplied_descriptions())
         named = described(options, description)
         unnamed = Attributes(None, None)
@@ -128,8 +131,6 @@ class AddItemTests(TestCase):
             added_below,
             before,
             found,
-            parent,
-            list_name,
             title,
             options,
             description,
@@ -139,12 +140,11 @@ class AddItemTests(TestCase):
         with written(before) as directory:
             conf = configuration(directory)
             ret = observed(
-                add_item,
+                add_subtask,
                 conf,
                 directory,
-                list_name=list_name,
+                selector=parent,
                 title=title,
-                parent=parent,
                 **named,
                 attrs=given.text,
                 note=given.note,
@@ -157,15 +157,12 @@ class AddItemTests(TestCase):
         lists = data.draw(source_lists())
         parent = data.draw(list_selectors(lists))
         found = sought(lists, parent)
-        list_name = data.draw(parent_list_names(found))
         title = data.draw(whole_titles())
         before = Source(lists, None, [])
         expected = foreseen(
             added_below,
             before,
             found,
-            parent,
-            list_name,
             title,
             {},
             None,
@@ -175,12 +172,11 @@ class AddItemTests(TestCase):
         with written(before) as directory:
             conf = configuration(directory)
             ret = observed(
-                add_item,
+                add_subtask,
                 conf,
                 directory,
-                list_name=list_name,
+                selector=parent,
                 title=title,
-                parent=parent,
             )
 
         t.assertEqual(ret, expected)
@@ -227,26 +223,9 @@ def block(doc: TodoDocument, index: int, lines: list[str]) -> str:
     return '\n'.join(doc.lines[index : index + 1 + len(lines)])
 
 
-def parent_list_names(found: Answer) -> st.SearchStrategy[str]:
-    """Most draws name the list that holds the parent."""
-    file = LIST_FILE if isinstance(found, str) else found[0]
-    return either(st.just(Path(file).stem), list_names())
-
-
-def subtask_options() -> st.SearchStrategy[dict[str, str]]:
-    """The options of a subtask add.
-
-    One draw in four may offer a field only a top-level task carries.
-    """
-    child = supplied_options(SUBTASK_OPTIONS)
-    return either(child, either(child, supplied_options(ADD_OPTIONS)))
-
-
 def added_below(
     before: Source,
     found: Answer,
-    parent: str,
-    list_name: str,
     title: str,
     options: dict[str, str],
     description: str | None,
@@ -260,13 +239,8 @@ def added_below(
     attributes.
     """
     attrs = attributes(given)
-    name = list_file(before, list_name)
-    fields = supplied(options, ADD_OPTIONS)
-    refuse_root_fields(fields)
-    values = checked(fields)
+    values = checked(supplied(options, SUBTASK_OPTIONS))
     file, text, ancestry = reached(found)
-    if name != file:
-        raise ValueError(f'{parent!r} names a task in {file}, not {name}')
     node = ancestry[-1]
     refuse_field('title', title)
     lines = description_lines(description or '')

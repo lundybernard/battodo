@@ -35,7 +35,6 @@ from .mutate import (
     Addition,
     Backfill,
     Reopen,
-    SubtaskAddition,
     Update,
 )
 from .present import (
@@ -271,7 +270,6 @@ def add_item(
     *,
     list_name: str,
     title: str,
-    parent: str | None = None,
     priority: str | None = None,
     loe: str | None = None,
     due: str | None = None,
@@ -281,7 +279,7 @@ def add_item(
     attrs: str | None = None,
     note: str | None = None,
 ) -> str:
-    """Write the task the inputs describe.
+    """Write a new top-level task to a list.
 
     Only the field inputs that are not None are written.
 
@@ -290,14 +288,11 @@ def add_item(
     conf : Configuration
         The resolved configuration. Only the source directory is read.
     now : datetime
-        The clock, whose local day is the add date. A subtask carries
-        no add date, so none is written for one.
+        The clock, whose local day is the add date.
     list_name : str
         The list that receives the task.
     title : str
         The title of the task.
-    parent : str or None
-        A selector. The task becomes a subtask of the task it names.
     priority, loe, due, repeat, tags : str or None
         The values of the `P`, `LOE`, `DUE`, `REPEAT` and `TAGS`
         fields.
@@ -317,13 +312,10 @@ def add_item(
     ------
     ListError
         `list_name` names no list.
-    SelectionError
-        The parent does not name exactly one open task.
     ValueError
         The attributes do not read, a supplied field is refused, the
-        title or a description line is refused, the parent cannot hold a
-        subtask, or the list changed since the read. Raised before
-        anything is written.
+        title or a description line is refused, or the list changed since
+        the read. Raised before anything is written.
     TimeoutError
         Another process keeps the lock of the source. Raised before
         anything is written.
@@ -338,28 +330,17 @@ def add_item(
             'TAGS': tags,
         }
     )
-    addition: Addition | SubtaskAddition
     with SourceLock.from_config(conf):
-        if parent is None:
-            addition = Addition(
-                TodoSource.from_config(conf),
-                list_name,
-                title,
-                fields,
-                now.date(),
-                description=description,
-                attrs=checked,
-            )
-            addition.write()
-        else:
-            parent_task = Task.from_config(conf, now, selector=parent)
-            addition = parent_task.add_subtask(
-                list_name,
-                title,
-                fields,
-                description=description,
-                attrs=checked,
-            )
+        addition = Addition(
+            TodoSource.from_config(conf),
+            list_name,
+            title,
+            fields,
+            now.date(),
+            description=description,
+            attrs=checked,
+        )
+        addition.write()
     return f'{addition.entry}\n{addition.path}'
 
 
@@ -425,7 +406,6 @@ def add_subtask(
     parent = Task.from_config(conf, now, selector=selector)
     with SourceLock.from_config(conf):
         addition = parent.add_subtask(
-            parent.path.stem,
             title,
             fields,
             description=description,

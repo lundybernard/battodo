@@ -11,7 +11,13 @@ from unittest import TestCase
 
 from battodo.conf import GlobalConfig, ViewConfig
 from battodo.journal import Journal
-from battodo.lib import add_item, annotate_item, complete_item, update_item
+from battodo.lib import (
+    add_item,
+    add_subtask,
+    annotate_item,
+    complete_item,
+    update_item,
+)
 from battodo.list_text import ListText
 from battodo.parser import TodoDocument
 from battodo.projection import Projection
@@ -97,18 +103,13 @@ WRITES: list[tuple[str, Any, dict[str, Any]]] = [
     ),
     (
         'add below a top-level task',
-        add_item,
-        {
-            'list_name': 'alpha',
-            'title': 'One c',
-            'parent': 'one111',
-            'loe': '1',
-        },
+        add_subtask,
+        {'selector': 'one111', 'title': 'One c', 'loe': '1'},
     ),
     (
         'add below a subtask',
-        add_item,
-        {'list_name': 'alpha', 'title': 'Two a deep', 'parent': 'twoa11'},
+        add_subtask,
+        {'selector': 'twoa11', 'title': 'Two a deep'},
     ),
     (
         'change a title',

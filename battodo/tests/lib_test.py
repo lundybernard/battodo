@@ -281,7 +281,6 @@ class AddItemTests(TestCase):
             'Addition',
             'SourceLock',
             'SuppliedAttributes',
-            'Task',
             'TodoSource',
         ]
         for target in patches:
@@ -290,7 +289,6 @@ class AddItemTests(TestCase):
             t.addCleanup(patcher.stop)
         t.source = sentinel.source
         t.TodoSource.from_config.return_value = t.source
-        t.Task.from_config.return_value = t.Task.return_value
         t.addition = t.Addition.return_value
         t.addition.path = Path('~/a-source-dir/a-list.md')
         t.addition.entry = '- [ ] A task title [P:4] [ID:ab12cd]'
@@ -386,61 +384,6 @@ class AddItemTests(TestCase):
         t.assertEqual(args[3], {})
         t.assertIsNone(kwargs['description'])
 
-    def test_subtask(t):
-        # The parent writes the subtask, so a second write here raises.
-        addition = Mock(spec=['path', 'entry'])
-        addition.path = Path('~/a-source-dir/a-list.md')
-        addition.entry = '  - [ ] A subtask title [LOE:2] [ID:cd34ef]'
-        add_subtask = t.Task.return_value.add_subtask
-        add_subtask.return_value = addition
-
-        written = add_item(
-            t.conf,
-            t.now,
-            list_name='a-list',
-            title='A subtask title',
-            parent='9o71lx',
-            loe='2',
-            description='A description',
-        )
-
-        with t.subTest('a parent sends the add to a subtask'):
-            t.Addition.assert_not_called()
-            add_subtask.assert_called_once_with(
-                'a-list',
-                'A subtask title',
-                {'LOE': '2'},
-                description='A description',
-                attrs=t.SuppliedAttributes.return_value.checked,
-            )
-
-        with t.subTest('the parent is the task its selector names'):
-            t.Task.from_config.assert_called_once_with(
-                t.conf, t.now, selector='9o71lx'
-            )
-
-        with t.subTest('the subtask line and its file come back'):
-            t.assertEqual(written, f'{addition.entry}\n{addition.path}')
-
-    def test_empty_parent(t):
-        addition = Mock(spec=['path', 'entry'])
-        addition.path = Path('~/a-source-dir/a-list.md')
-        addition.entry = '  - [ ] A subtask title [ID:cd34ef]'
-        t.Task.return_value.add_subtask.return_value = addition
-
-        written = add_item(
-            t.conf,
-            t.now,
-            list_name='a-list',
-            title='A subtask title',
-            parent='',
-        )
-
-        # An empty text is a selector too: None alone means no parent.
-        t.Task.from_config.assert_called_once_with(t.conf, t.now, selector='')
-        t.assertEqual(written, f'{addition.entry}\n{addition.path}')
-        t.Addition.assert_not_called()
-
 
 class AddSubtaskTests(TestCase):
     """Unit tests for battodo.lib.add_subtask."""
@@ -450,9 +393,7 @@ class AddSubtaskTests(TestCase):
             patcher = patch(f'{SRC}.{target}', autospec=True)
             setattr(t, target, patcher.start())
             t.addCleanup(patcher.stop)
-        t.parent = Mock(
-            spec=['add_subtask', 'path'], path=Path('~/a-source-dir/a-list.md')
-        )
+        t.parent = Mock(spec=['add_subtask'])
         t.Task.from_config.return_value = t.parent
         # The parent writes the subtask, so a second write here raises.
         t.addition = Mock(
@@ -482,7 +423,6 @@ class AddSubtaskTests(TestCase):
             t.conf, t.now, selector='a-parent'
         )
         t.parent.add_subtask.assert_called_once_with(
-            'a-list',
             'A subtask title',
             {
                 'LOE': '2',
@@ -498,7 +438,6 @@ class AddSubtaskTests(TestCase):
         add_subtask(t.conf, t.now, selector='a-parent', title='A title')
 
         t.parent.add_subtask.assert_called_once_with(
-            'a-list',
             'A title',
             {},
             description=None,

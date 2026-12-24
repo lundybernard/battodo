@@ -3,7 +3,6 @@
 from pathlib import Path
 from unittest import TestCase
 
-from battodo.lists import ListError
 from battodo.mutate import SubtaskAddition
 from battodo.selector import SelectionError
 from tests.integration.lists_test import write as write_list
@@ -47,7 +46,6 @@ class SubtaskAdditionTests(TestCase):
         t.id_choice = an_id_choice(t)
         t.sa = SubtaskAddition(
             a_task(t.source, '9o71lx', TODAY),
-            'a-list',
             'A new subtask',
             {'LOE': '2'},
         )
@@ -145,21 +143,6 @@ class SubtaskAdditionTests(TestCase):
             )
 
         refused = {
-            'a list no file carries': (
-                subtask(t.source, '9o71lx', list_name='a-missing-list'),
-                ListError,
-                "no list named 'a-missing-list'",
-            ),
-            'a field only the top-level task carries': (
-                subtask(t.source, '9o71lx', fields={'P': '3'}),
-                ValueError,
-                'P belongs to the top-level task, not to a subtask',
-            ),
-            'a parent in another list': (
-                subtask(t.source, '9o71lx', list_name='another-list'),
-                ValueError,
-                "'9o71lx' names a task in a-list.md, not another-list.md",
-            ),
             'a parent no selector reaches': (
                 subtask(t.source, 'nothing'),
                 SelectionError,
@@ -248,11 +231,11 @@ class SubtaskAdditionTests(TestCase):
                 '  - [ ] A spaced title [ID:nw01ab]',
             ),
             'two spaces deeper than a parent that a hand indented by four': (
-                subtask(t.source, 'hi01ab', list_name='a-hand-indented-list'),
+                subtask(t.source, 'hi01ab'),
                 '      - [ ] A new subtask [ID:nw01ab]',
             ),
             'two spaces deeper than a parent that a hand indented by three': (
-                subtask(t.source, 'oi01ab', list_name='a-hand-indented-list'),
+                subtask(t.source, 'oi01ab'),
                 '     - [ ] A new subtask [ID:nw01ab]',
             ),
         }
@@ -328,7 +311,6 @@ class SubtaskAdditionTests(TestCase):
         with t.subTest('the attributes go on the TaskAdded alone'):
             unidentified = SubtaskAddition(
                 a_task(t.source, 'A task with no id', TODAY),
-                'a-list',
                 'A new subtask',
                 {},
                 attrs={'cost': '45.00'},
@@ -355,8 +337,4 @@ def under_an_empty_id(source: Path) -> SubtaskAddition:
     """A new subtask under a parent whose `[ID:]` holds nothing."""
     list_file = source / 'an-empty-id-list.md'
     list_file.write_text(EMPTY_ID_LIST, encoding='utf-8')
-    return subtask(
-        source,
-        'A task with an empty id',
-        list_name='an-empty-id-list',
-    )
+    return subtask(source, 'A task with an empty id')
