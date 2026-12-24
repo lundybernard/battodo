@@ -267,6 +267,10 @@ class AttributeSegmentTests(TestCase):
         split = {
             'split at the first =': ('sum=1+1=2', ('sum', '1+1=2')),
             'an empty value': ('cost=', ('cost', '')),
+            'spaces round the = stay': (
+                'a_key = a value',
+                ('a_key ', ' a value'),
+            ),
         }
         for name, (text, expected) in split.items():
             with t.subTest(name):
