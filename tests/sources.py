@@ -58,3 +58,12 @@ def write(source: Path, name: str, *items: str, parked: bool = False) -> Path:
         encoding='utf-8',
     )
     return path
+
+
+def held(source: Path) -> dict[str, bytes]:
+    """Every file of the source, by its path."""
+    return {
+        str(path): path.read_bytes()
+        for path in sorted(source.rglob('*'))
+            if path.is_file()
+    }  # fmt: skip

@@ -11,8 +11,7 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from tests.environment import CLOCK, SOURCE_VAR, TZ
-from tests.integration.refusal_order_test import held
-from tests.sources import source_dir, write
+from tests.sources import held, source_dir, write
 
 from .cli_runner import run_cli
 

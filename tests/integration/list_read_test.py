@@ -13,7 +13,8 @@ from battodo.lib import (
     complete_item,
     update_item,
 )
-from tests.integration.refusal_order_test import NOW, configured
+from tests.environment import configured
+from tests.integration.refusal_order_test import NOW
 from tests.sources import source_dir, write
 
 

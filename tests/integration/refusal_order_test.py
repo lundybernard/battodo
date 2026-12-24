@@ -17,7 +17,6 @@ from typing import Any, NamedTuple
 from unittest import TestCase
 
 from battodo.completed import CompletedError
-from battodo.conf import GlobalConfig, ViewConfig
 from battodo.journal import Journal
 from battodo.lib import (
     add_item,
@@ -33,8 +32,8 @@ from battodo.lib import (
 from battodo.lists import ListError, UninitializedError
 from battodo.selector import SelectionError
 from battodo.view.selection import SourceError
-from tests.environment import TZ
-from tests.sources import make_source
+from tests.environment import TZ, configured
+from tests.sources import held, make_source
 from tests.sources import write as write_list
 
 NOW = datetime(2026, 8, 5, 10, 30, tzinfo=TZ)
@@ -559,15 +558,6 @@ REFUSED = (
 )
 
 
-def configured(settings: dict[str, str]) -> GlobalConfig:
-    """The configured values of a run: `settings`, over the defaults."""
-    top = {'source_dir', 'format'} & settings.keys()
-    view = {name: settings[name] for name in settings.keys() - top}
-    return GlobalConfig(
-        ViewConfig(**view), **{name: settings[name] for name in top}
-    )
-
-
 def add_below(source: Path, task_id: str, title: str, parent_id: str) -> None:
     """Record the add of a subtask, which names its parent by id."""
     payload = {
@@ -619,12 +609,3 @@ def record(
         actor='agent',
         source_file='a-list.md',
     )
-
-
-def held(source: Path) -> dict[str, bytes]:
-    """Every file of the source, by its path."""
-    return {
-        str(path): path.read_bytes()
-        for path in sorted(source.rglob('*'))
-            if path.is_file()
-    }  # fmt: skip

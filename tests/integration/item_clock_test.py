@@ -5,8 +5,8 @@ from typing import Any
 from unittest import TestCase
 
 from battodo.lib import get_item
+from tests.environment import configured
 from tests.integration.command_clock_test import EAST, WEST
-from tests.integration.refusal_order_test import configured
 from tests.sources import source_dir, write
 
 

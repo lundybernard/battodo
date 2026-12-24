@@ -7,8 +7,7 @@ source.
 
 from unittest import TestCase
 
-from tests.integration.refusal_order_test import held
-from tests.sources import source_dir, write
+from tests.sources import held, source_dir, write
 
 from .reopen_line_cli_test import cli_update
 

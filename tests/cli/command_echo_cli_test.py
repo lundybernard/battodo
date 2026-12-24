@@ -7,8 +7,7 @@ from unittest import TestCase
 
 from tests.environment import SOURCE_VAR
 from tests.integration.mutate.samples import an_id_choice
-from tests.integration.refusal_order_test import held
-from tests.sources import source_dir, write
+from tests.sources import held, source_dir, write
 
 from .cli_runner import run_cli
 from .reopen_record_cli_test import cli_done
