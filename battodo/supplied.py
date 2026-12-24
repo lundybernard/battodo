@@ -157,12 +157,34 @@ class SuppliedTitle:
         Raises
         ------
         ValueError
-            The title holds a line feed or a carriage return. Either
-            ends the task line when the list is read again.
+            The title is refused as a `LineText`.
+        """
+        return LineText('title', self._raw_text).checked
+
+
+class LineText:
+    """A supplied text that must hold no line break.
+
+    `name` names the text in a refusal.
+    """
+
+    def __init__(self, name: str, text: str) -> None:
+        self._name = name
+        self._raw_text = text
+
+    @property
+    def checked(self) -> str:
+        """The text as given, on one line.
+
+        Raises
+        ------
+        ValueError
+            The text holds a line feed or a carriage return. Either ends
+            a task line when the list is read again.
         """
         if '\n' in self._raw_text or '\r' in self._raw_text:
             raise ValueError(
-                f'title must hold no line break, not {self._raw_text!r}'
+                f'{self._name} must hold no line break, not {self._raw_text!r}'
             )
         return self._raw_text
 
@@ -250,8 +272,8 @@ class DescriptionLine:
 class SuppliedFields:
     """The fields a caller supplies to a write, read before any write.
 
-    Only the values with a grammar btodo depends on are checked: a
-    `TAGS` string is free-form and cannot be wrong.
+    A `TAGS` string is free-form, so it is refused only where it breaks
+    its task line.
     """
 
     def __init__(self, fields: dict[str, str], today: date) -> None:
@@ -275,8 +297,9 @@ class SuppliedFields:
         Raises
         ------
         ValueError
-            A `P`, `LOE`, `DUE` or `REPEAT` is refused, checked in that
-            order. `RepeatError`, a ValueError, covers `REPEAT`.
+            A `P`, `LOE`, `DUE`, `REPEAT` or `TAGS` is refused, checked
+            in that order. `RepeatError`, a ValueError, covers a `REPEAT`
+            that gives no next date.
         """
         return {**self._raw_fields, **self._given}
 
@@ -297,6 +320,7 @@ class SuppliedFields:
             'LOE': self._loe,
             'DUE': self._due,
             'REPEAT': self._repeat,
+            'TAGS': self._tags,
         }
 
     @property
@@ -381,21 +405,43 @@ class SuppliedFields:
 
         Raises
         ------
-        RepeatError
-            The value does not read as a recurrence, or its next date
-            passes the year 9999.
+        ValueError
+            The value does not read as a recurrence, its next date passes
+            the year 9999, or it is refused as a `LineText`, checked in
+            that order. `RepeatError`, a ValueError, covers the first two.
         """
-        if self._raw_repeat is not None:
-            # Validated by scheduling it and throwing the answer away: the
-            # repeat parser is the only definition of a valid spec, and a
-            # refused one must fail before a task carries it.
-            next_due(self._raw_repeat, self._today)
-        return self._raw_repeat
+        if self._raw_repeat is None:
+            return None
+        # Validated by scheduling it and throwing the answer away: the
+        # repeat parser is the only definition of a valid spec, and a
+        # refused one must fail before a task carries it.
+        next_due(self._raw_repeat, self._today)
+        # The repeat parser strips the value, so it reads a line break at
+        # either end.
+        return LineText('REPEAT', self._raw_repeat).checked
 
     @property
     def _raw_repeat(self) -> str | None:
         """The `REPEAT` value as given, or None without one."""
         return self._raw_fields.get('REPEAT')
+
+    @property
+    def _tags(self) -> str | None:
+        """The `TAGS` value, or None without one.
+
+        Raises
+        ------
+        ValueError
+            The value is refused as a `LineText`.
+        """
+        if self._raw_tags is None:
+            return None
+        return LineText('TAGS', self._raw_tags).checked
+
+    @property
+    def _raw_tags(self) -> str | None:
+        """The `TAGS` value as given, or None without one."""
+        return self._raw_fields.get('TAGS')
 
     def refuse_root_fields(self) -> None:
         """Refuse a field that only the top-level task carries.
@@ -492,12 +538,8 @@ class AttributePair:
             )
         if not self._raw_value:
             raise ValueError(f'attribute {self._raw_key!r} must hold a value')
-        if '\n' in self._raw_value or '\r' in self._raw_value:
-            raise ValueError(
-                f'attribute {self._raw_key!r} must hold no line break, '
-                f'not {self._raw_value!r}'
-            )
-        return self._raw_key, self._raw_value
+        text = LineText(f'attribute {self._raw_key!r}', self._raw_value)
+        return self._raw_key, text.checked
 
 
 class AttributeSegment:

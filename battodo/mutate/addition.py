@@ -59,9 +59,10 @@ class Addition:
         ListError
             `list_name` names no discovered list.
         ValueError
-            A supplied `P`, `LOE`, `DUE` or `REPEAT` is refused, the
-            title holds a line break, or a description line is refused.
-            `RepeatError`, a ValueError, covers `REPEAT`.
+            A supplied `P`, `LOE`, `DUE`, `REPEAT` or `TAGS` is refused,
+            the title holds a line break, or a description line is
+            refused. `RepeatError`, a ValueError, covers a `REPEAT` that
+            gives no next date.
         """
         text = self._text
         return {self.path: text}

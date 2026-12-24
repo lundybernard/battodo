@@ -136,6 +136,11 @@ btodo note <selector> [TEXT] [--attrs ATTRS]
   to update" and writes nothing; a closed task still reopens.
 - Give the title without `[FIELD:]` markup. Fields go in through their
   own options.
+- Give a title, a `--repeat` value and a `--tags` value on one line.
+  btodo refuses each that holds a line break, a trailing one included:
+  the command exits 1, writes nothing and prints
+  `<name> must hold no line break, not '<value>'`. `<name>` is `title`,
+  `REPEAT` or `TAGS`. A line break is a line feed or a carriage return.
 - `--description` sets the description of a task: each line of `TEXT`
   becomes one description line under the task. `update --description
   None` clears it, as `update --description ''` does. A subtask takes a

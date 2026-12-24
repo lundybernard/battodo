@@ -10,6 +10,7 @@ from ..supplied import (
     AttributePair,
     AttributeSegment,
     DescriptionLine,
+    LineText,
     SuppliedAttributes,
     SuppliedDescription,
     SuppliedEdit,
@@ -201,27 +202,48 @@ class SuppliedTitleTests(TestCase):
     def setUp(t) -> None:
         t.st = SuppliedTitle('A title')
 
+    @patch(f'{SRC}.LineText', autospec=True)
+    def test_checked(t, line_text: MagicMock) -> None:
+        ret = t.st.checked
+
+        line_text.assert_called_once_with('title', 'A title')
+        t.assertIs(ret, line_text.return_value.checked)
+
+
+class LineTextTests(TestCase):
+    """Unit tests for battodo.supplied.LineText."""
+
+    def setUp(t) -> None:
+        t.lt = LineText('a name', 'A text')
+
     def test_checked(t) -> None:
-        with t.subTest('a title on one line'):
-            ret = t.st.checked
-            t.assertEqual(ret, 'A title')
+        accepted = {
+            'a text on one line, as given': ' A text ',
+            # U+2028 LINE SEPARATOR.
+            'a line end that ends no task line': 'A\u2028text',
+        }
+        for name, text in accepted.items():
+            with t.subTest(name):
+                t.lt._raw_text = text
+                ret = t.lt.checked
+                t.assertEqual(ret, text)
 
         broken = {
             'a line feed': (
-                'A\ntitle',
-                "title must hold no line break, not 'A\\ntitle'",
+                'A\ntext',
+                "a name must hold no line break, not 'A\\ntext'",
             ),
             'a carriage return': (
-                'A\rtitle',
-                "title must hold no line break, not 'A\\rtitle'",
+                'A\rtext',
+                "a name must hold no line break, not 'A\\rtext'",
             ),
         }
         for name, (text, message) in broken.items():
             with t.subTest(name):
-                t.st._raw_text = text
+                t.lt._raw_text = text
 
                 with t.assertRaises(ValueError) as caught:
-                    _ = t.st.checked
+                    _ = t.lt.checked
 
                 t.assertEqual(str(caught.exception), message)
 
@@ -392,7 +414,7 @@ class SuppliedFieldsTests(TestCase):
     def test_given(t, read: PropertyMock) -> None:
         cases = {
             'each value read, none where none is given': (
-                {'P': '3', 'LOE': None, 'DUE': '2026-09-01', 'REPEAT': None},
+                {'P': '3', 'LOE': None, 'DUE': '2026-09-01', 'TAGS': None},
                 {'P': '3', 'DUE': '2026-09-01'},
             ),
             'nothing given: nothing': (
@@ -413,7 +435,13 @@ class SuppliedFieldsTests(TestCase):
             ret = t.sf._read
             t.assertEqual(
                 list(ret.items()),
-                [('P', '3'), ('LOE', None), ('DUE', None), ('REPEAT', None)],
+                [
+                    ('P', '3'),
+                    ('LOE', None),
+                    ('DUE', None),
+                    ('REPEAT', None),
+                    ('TAGS', 'a-tag'),
+                ],
             )
 
         with t.subTest('a due date as the parser reads it'):
@@ -425,7 +453,7 @@ class SuppliedFieldsTests(TestCase):
         parse_date.return_value = None
         next_due.side_effect = ValueError('unrecognised REPEAT value')
         refused = {
-            'a priority is read first, a recurrence last': (
+            'a priority is read first': (
                 {'REPEAT': 'often', 'DUE': 'x', 'LOE': '0', 'P': 'high'},
                 "P must be a whole number, not 'high'",
             ),
@@ -436,6 +464,10 @@ class SuppliedFieldsTests(TestCase):
             'a due date is read before a recurrence': (
                 {'REPEAT': 'often', 'DUE': 'x'},
                 "DUE must be an ISO date, not 'x'",
+            ),
+            'a recurrence is read before the tags': (
+                {'TAGS': 'a\ntag', 'REPEAT': 'often'},
+                'unrecognised REPEAT value',
             ),
         }
         for name, (fields, message) in refused.items():
@@ -599,15 +631,17 @@ class SuppliedFieldsTests(TestCase):
         parse_date.assert_called_once_with('a due date')
         t.assertIs(ret, parse_date.return_value)
 
+    @patch(f'{SRC}.LineText', autospec=True)
     @patch(f'{SRC}.next_due', autospec=True)
-    def test_repeat(t, next_due: MagicMock) -> None:
-        with t.subTest('a recurrence, read against the day'):
+    def test_repeat(t, next_due: MagicMock, line_text: MagicMock) -> None:
+        with t.subTest('a recurrence, read against the day, on one line'):
             t.sf._raw_fields = {'REPEAT': 'a recurrence'}
 
             ret = t.sf._repeat
 
             next_due.assert_called_once_with('a recurrence', TODAY)
-            t.assertEqual(ret, 'a recurrence')
+            line_text.assert_called_once_with('REPEAT', 'a recurrence')
+            t.assertIs(ret, line_text.return_value.checked)
 
         with t.subTest('none given: none, and nothing is read'):
             next_due.reset_mock()
@@ -634,6 +668,29 @@ class SuppliedFieldsTests(TestCase):
         with t.subTest('none given: none'):
             t.sf._raw_fields = {}
             ret = t.sf._raw_repeat
+            t.assertIsNone(ret)
+
+    @patch(f'{SRC}.LineText', autospec=True)
+    def test__tags(t, line_text: MagicMock) -> None:
+        with t.subTest('the tags, on one line'):
+            ret = t.sf._tags
+            line_text.assert_called_once_with('TAGS', 'a-tag')
+            t.assertIs(ret, line_text.return_value.checked)
+
+        with t.subTest('none given: none'):
+            t.sf._raw_fields = {}
+            ret = t.sf._tags
+            t.assertIsNone(ret)
+
+    def test__raw_tags(t) -> None:
+        with t.subTest('the value as given'):
+            t.sf._raw_fields = {'REPEAT': 'a recurrence', 'TAGS': 'the tags'}
+            ret = t.sf._raw_tags
+            t.assertEqual(ret, 'the tags')
+
+        with t.subTest('none given: none'):
+            t.sf._raw_fields = {}
+            ret = t.sf._raw_tags
             t.assertIsNone(ret)
 
     def test_refuse_root_fields(t) -> None:
@@ -839,10 +896,12 @@ class AttributePairTests(TestCase):
     def setUp(t) -> None:
         t.ap = AttributePair('cost', '45.00')
 
-    def test_checked(t) -> None:
-        with t.subTest('the key against its value'):
+    @patch(f'{SRC}.LineText', autospec=True)
+    def test_checked(t, line_text: MagicMock) -> None:
+        with t.subTest('the key against its value, on one line'):
             ret = t.ap.checked
-            t.assertEqual(ret, ('cost', '45.00'))
+            line_text.assert_called_once_with("attribute 'cost'", '45.00')
+            t.assertEqual(ret, ('cost', line_text.return_value.checked))
 
         refused = {
             'a key with a capital': (
@@ -852,14 +911,6 @@ class AttributePairTests(TestCase):
             'an empty value': (
                 ('cost', ''),
                 "attribute 'cost' must hold a value",
-            ),
-            'a value with a line feed': (
-                ('note', 'a\nnote'),
-                "attribute 'note' must hold no line break, not 'a\\nnote'",
-            ),
-            'a value with a carriage return': (
-                ('note', 'a\rnote'),
-                "attribute 'note' must hold no line break, not 'a\\rnote'",
             ),
             'a key is read before its value': (
                 ('Place', ''),

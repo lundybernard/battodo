@@ -123,6 +123,8 @@ REFUSED_LINES = (
     '<!-- A comment -->',
     'A line\rbroken',
 )
+# What a supplied text holds where it breaks its task line.
+LINE_BREAKERS = ('\n', '\r', '\r\n')
 # An attribute key, and the comma-then-key that ends a segment.
 ATTRIBUTE_KEY = r'[a-z][a-z0-9_]*'
 SEPARATOR_RE = re.compile(rf',[ \t]*{ATTRIBUTE_KEY}=')
@@ -536,12 +538,11 @@ def list_names() -> st.SearchStrategy[str]:
 def supplied_titles() -> st.SearchStrategy[str]:
     """A title a caller supplies.
 
-    One draw in four breaks the title across a line feed, a carriage
-    return, or both.
+    One draw in four holds one of `LINE_BREAKERS`.
     """
     broken = st.tuples(
         grammar.titles,
-        st.sampled_from(['\n', '\r', '\r\n']),
+        st.sampled_from(LINE_BREAKERS),
         grammar.titles,
     ).map(''.join)
     return either(grammar.titles, either(grammar.titles, broken))
@@ -864,9 +865,7 @@ def added(
     attrs = attributes(given)
     name = list_file(before, list_name)
     values = checked(supplied(options, ADD_OPTIONS))
-    if 'REPEAT' in values:
-        next_due(values['REPEAT'], TODAY)
-    refuse_line_break(title)
+    refuse_broken_line('title', title)
     lines = description_lines(description or '')
     fields = {
         **ordered(values),
@@ -983,13 +982,11 @@ def added_below(
     fields = supplied(options, ADD_OPTIONS)
     refuse_root_fields(fields)
     values = checked(fields)
-    if 'REPEAT' in values:
-        next_due(values['REPEAT'], TODAY)
     file, text, ancestry = reached(found)
     if name != file:
         raise ValueError(f'{parent!r} names a task in {file}, not {name}')
     node = ancestry[-1]
-    refuse_line_break(title)
+    refuse_broken_line('title', title)
     lines = description_lines(description or '')
     new = new_ids()
     stamped = not node.task_id
@@ -1074,7 +1071,7 @@ def updated(
         *_, ancestry = reached_task(found, list_name, fields)
         values = unheld(values, ancestry[-1])
     if title is not None:
-        refuse_line_break(title)
+        refuse_broken_line('title', title)
         *_, ancestry = reached_task(found, list_name, fields)
         title = None if title.strip() == ancestry[-1].title else title
     lines = updated_lines(description)
@@ -1332,7 +1329,7 @@ def reopened(
         refuse_root_fields(fields)
     left, file, doc = restored(before, closed, list_name)
     if title is not None:
-        refuse_line_break(title)
+        refuse_broken_line('title', title)
     lines = updated_lines(description)
     chains = descend(TodoDocument(doc.text).tasks, [])
     task_id = closed_id(closed)
@@ -1772,7 +1769,8 @@ def option_values(field: str) -> st.SearchStrategy[str]:
     """A value given for `field`.
 
     Three draws in four read as the field; the rest are any field value
-    of the grammar. Half the readable `DUE`, `REPEAT` and `TAGS` draws
+    of the grammar, or a readable one that ends in one of
+    `LINE_BREAKERS`. Half the readable `DUE`, `REPEAT` and `TAGS` draws
     are `None`, which an update reads as a clear. An add refuses it as a
     `DUE` or a `REPEAT`, and writes it as tags.
     """
@@ -1784,7 +1782,9 @@ def option_values(field: str) -> st.SearchStrategy[str]:
         'TAGS': either(grammar.field_values, st.just('None')),
     }
     reads = readable[field]
-    return either(reads, either(reads, grammar.field_values))
+    broken = st.tuples(reads, st.sampled_from(LINE_BREAKERS)).map(''.join)
+    odd = either(grammar.field_values, broken)
+    return either(reads, either(reads, odd))
 
 
 def given_options(options: dict[str, str | None]) -> dict[str, str]:
@@ -1948,8 +1948,10 @@ def checked(fields: dict[str, str]) -> dict[str, str]:
     Raises
     ------
     ValueError
-        A `P`, `LOE` or `DUE` does not read, checked in that order.
+        A `P`, `LOE`, `DUE`, `REPEAT` or `TAGS` does not read, checked
+        in that order.
     """
+    values = dict(fields)
     priority = fields.get('P')
     if priority is not None and not priority.isdecimal():
         raise ValueError(f'P must be a whole number, not {priority!r}')
@@ -1959,12 +1961,17 @@ def checked(fields: dict[str, str]) -> dict[str, str]:
             f'LOE must be a whole number of 1 or more, not {loe!r}'
         )
     due = fields.get('DUE')
-    if due is None:
-        return dict(fields)
-    day = parse_date(due)
-    if day is None:
-        raise ValueError(f'DUE must be an ISO date, not {due!r}')
-    return {**fields, 'DUE': day.isoformat()}
+    if due is not None:
+        day = parse_date(due)
+        if day is None:
+            raise ValueError(f'DUE must be an ISO date, not {due!r}')
+        values['DUE'] = day.isoformat()
+    if 'REPEAT' in fields:
+        next_due(fields['REPEAT'], TODAY)
+        refuse_broken_line('REPEAT', fields['REPEAT'])
+    if 'TAGS' in fields:
+        refuse_broken_line('TAGS', fields['TAGS'])
+    return values
 
 
 def changed(fields: dict[str, str]) -> dict[str, str | None]:
@@ -1973,8 +1980,8 @@ def changed(fields: dict[str, str]) -> dict[str, str | None]:
     Raises
     ------
     ValueError
-        A `P`, `LOE`, `DUE` or `REPEAT` does not read, checked in that
-        order. A `DUE`, `REPEAT` or `TAGS` of None is not read.
+        A field does not read, as in `checked`. A `DUE`, `REPEAT` or
+        `TAGS` of None is not read.
     """
     cleared = [
         name
@@ -1987,9 +1994,6 @@ def changed(fields: dict[str, str]) -> dict[str, str | None]:
             if name not in cleared
     }  # fmt: skip
     values: dict[str, str | None] = {**checked(kept)}
-    repeat = values.get('REPEAT')
-    if repeat is not None:
-        next_due(repeat, TODAY)
     for name in cleared:
         values[name] = None
     return values
@@ -2004,16 +2008,18 @@ def supplied(options: dict[str, str], table: dict[str, str]) -> dict[str, str]:
     }  # fmt: skip
 
 
-def refuse_line_break(title: str) -> None:
-    """Refuse a title that would end its task line.
+def refuse_broken_line(name: str, text: str) -> None:
+    """Refuse a text that would break its task line.
+
+    `name` names the text in the refusal.
 
     Raises
     ------
     ValueError
-        `title` holds a line feed or a carriage return.
+        `text` holds a line feed or a carriage return.
     """
-    if '\n' in title or '\r' in title:
-        raise ValueError(f'title must hold no line break, not {title!r}')
+    if '\n' in text or '\r' in text:
+        raise ValueError(f'{name} must hold no line break, not {text!r}')
 
 
 def updated_lines(description: str | None) -> list[str] | None:
