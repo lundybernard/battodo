@@ -138,7 +138,10 @@ class UpdateCommandTests(TestCase):
             'a clear of fields the task does not carry is no change'
         ):
             t.assertEqual(code, 1)
-            t.assertIn('nothing to update', refusal)
+            t.assertEqual(
+                refusal,
+                'nothing to update: the task already holds each given value\n',
+            )
 
     def test_update_with_attributes(t) -> None:
         t.run_ok(

@@ -1,3 +1,4 @@
+from typing import Any
 from unittest import TestCase
 from unittest.mock import MagicMock, Mock, PropertyMock, call, patch, sentinel
 
@@ -386,6 +387,7 @@ class UpdateTests(TestCase):
 
             t.assertEqual(str(caught.exception), 'a refused change')
 
+    @patch.object(Update, '_no_change', 'the refusal of no change')
     @patch.object(Update, '_edit', new_callable=PropertyMock)
     @patch.object(Update, '_moved', new_callable=PropertyMock)
     def test__checked(t, moved: PropertyMock, edit: PropertyMock) -> None:
@@ -415,11 +417,7 @@ class UpdateTests(TestCase):
             with t.assertRaises(ValueError) as caught:
                 _ = t.up._checked
 
-            t.assertEqual(
-                str(caught.exception),
-                'nothing to update: name a field, a title, a description '
-                'or a list',
-            )
+            t.assertEqual(str(caught.exception), 'the refusal of no change')
 
         # The list is refused beside an edit that changes the task, and each
         # refusal hides the ones above it.
@@ -480,6 +478,30 @@ class UpdateTests(TestCase):
         ancestry.assert_called_once_with([t.parent, child])
         t.assertIs(ret, ancestry.return_value)
 
+    @patch.object(Update, '_names_nothing', new_callable=PropertyMock)
+    def test__no_change(t, names_nothing: PropertyMock) -> None:
+        with t.subTest('no value named: what an update can name'):
+            names_nothing.return_value = True
+
+            ret = t.up._no_change
+
+            t.assertEqual(
+                ret,
+                'nothing to update: name a field, a title, a description '
+                'or a list',
+            )
+
+        with t.subTest('a value named: the task holds it'):
+            names_nothing.reset_mock()
+            names_nothing.return_value = False
+
+            ret = t.up._no_change
+
+            t.assertEqual(
+                ret,
+                'nothing to update: the task already holds each given value',
+            )
+
     @patch(f'{SRC}.TaskId', autospec=True)
     @patch.object(Update, 'node', new_callable=PropertyMock)
     def test__task_id(t, node: PropertyMock, task_id: MagicMock) -> None:
@@ -492,6 +514,35 @@ class UpdateTests(TestCase):
         task_id.assert_called_once_with(t.task.source, sentinel.node)
         t.assertIs(ret, task_id.return_value)
         t.assertIs(again, ret)
+
+    def test__names_nothing(t) -> None:
+        nothing: dict[str, Any] = {
+            'changed': {},
+            'checked_title': None,
+            'checked_description': None,
+            'list_name': None,
+        }
+
+        with t.subTest('no value: names nothing'):
+            t.up._supplied = Mock(spec=[*nothing], **nothing)
+            ret = t.up._names_nothing
+            t.assertIs(ret, True)
+
+        # A clear, no description line and an empty list name are values too.
+        cases: dict[str, dict[str, Any]] = {
+            'a field': {'changed': {'DUE': None}},
+            'a title': {'checked_title': 'A task'},
+            'a description': {'checked_description': []},
+            'a list': {'list_name': ''},
+        }
+        for name, value in cases.items():
+            with t.subTest(f'{name} alone: names something'):
+                supplied = {**nothing, **value}
+                t.up._supplied = Mock(spec=[*nothing], **supplied)
+
+                ret = t.up._names_nothing
+
+                t.assertIs(ret, False)
 
     @patch.object(Update, 'node', new_callable=PropertyMock)
     @patch.object(Update, '_document', new_callable=PropertyMock)

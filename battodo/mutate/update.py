@@ -230,6 +230,11 @@ class Update:
         """The task and every task above it."""
         return Ancestry(self._task.ancestry)
 
+    @property
+    def _no_change(self) -> str:
+        """The refusal of an update that changes nothing, by its cause."""
+        raise NotImplementedError
+
     @cached_property
     def _task_id(self) -> TaskId:
         """The task's id, or a new one.
@@ -237,6 +242,11 @@ class Update:
         Cached: a new id is drawn at random, so every read names one.
         """
         return TaskId(self._task.source, self.node)
+
+    @property
+    def _names_nothing(self) -> bool:
+        """Whether the update names no field, title, description or list."""
+        raise NotImplementedError
 
     @property
     def entry(self) -> str:

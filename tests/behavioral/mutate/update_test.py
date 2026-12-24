@@ -43,10 +43,18 @@ class UpdateItemTests(TestCase):
         nothing = (
             'nothing to update: name a field, a title, a description or a list'
         )
+        unchanged = (
+            'nothing to update: the task already holds each given value'
+        )
         # Each case: the inputs, the error and its message.
         refused: dict[str, tuple[dict[str, Any], type[ValueError], str]] = {
             'an update that names nothing': (
                 {'selector': '9o71lx'},
+                ValueError,
+                nothing,
+            ),
+            'a note alone, which names nothing to change': (
+                {'selector': '9o71lx', 'note': 'A note'},
                 ValueError,
                 nothing,
             ),
@@ -105,17 +113,17 @@ class UpdateItemTests(TestCase):
             'the repeat the task carries, and no other change': (
                 {'selector': 'rr01ab', 'repeat': '7d'},
                 ValueError,
-                nothing,
+                unchanged,
             ),
             'the title the task holds, and no other change': (
                 {'selector': 'ef01ab', 'title': 'A task with every field'},
                 ValueError,
-                nothing,
+                unchanged,
             ),
             'the title the task holds, a trailing space aside': (
                 {'selector': 'ef01ab', 'title': 'A task with every field '},
                 ValueError,
-                nothing,
+                unchanged,
             ),
             'the description the task holds, and no other change': (
                 {
@@ -123,12 +131,22 @@ class UpdateItemTests(TestCase):
                     'description': 'A description line, indented by hand.',
                 },
                 ValueError,
-                nothing,
+                unchanged,
             ),
             'the list the task is in, and no other change': (
                 {'selector': '9o71lx', 'list_name': 'a-list'},
                 ValueError,
-                nothing,
+                unchanged,
+            ),
+            'a clear of fields the task does not carry': (
+                {'selector': '9o71lx', 'due': 'None', 'tags': 'None'},
+                ValueError,
+                unchanged,
+            ),
+            'an empty description on a task with none': (
+                {'selector': 'bb01cd', 'description': ''},
+                ValueError,
+                unchanged,
             ),
             'an open task with its subtasks': (
                 {'selector': '9o71lx', 'with_subtasks': True},

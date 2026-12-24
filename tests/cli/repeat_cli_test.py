@@ -101,7 +101,10 @@ class RepeatCommandTests(TestCase):
 
         with t.subTest('a clear of a task with no repeat changes nothing'):
             t.assertEqual(code, 1)
-            t.assertIn('nothing to update', refusal)
+            t.assertEqual(
+                refusal,
+                'nothing to update: the task already holds each given value\n',
+            )
 
     def test_repeating_subtask(t) -> None:
         t.run_ok(

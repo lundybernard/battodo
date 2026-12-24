@@ -376,6 +376,9 @@ def updated(
             f'{selector!r} names an open task: --with-subtasks reopens a '
             'closed task and its subtasks'
         )
+    # The lines below drop each held value, so this reads the named inputs
+    # first.
+    unnamed = not fields and {title, description, list_name} == {None}
     # Each named input is read, then the task, to tell whether the input
     # changes it.
     values = changed(fields)
@@ -396,8 +399,13 @@ def updated(
     target = None if list_name is None else list_file(before, list_name)
     moves = target is not None and target != reached(found)[0]
     if not values and title is None and lines is None and not moves:
+        if unnamed:
+            raise ValueError(
+                'nothing to update: name a field, a title, a description or '
+                'a list'
+            )
         raise ValueError(
-            'nothing to update: name a field, a title, a description or a list'
+            'nothing to update: the task already holds each given value'
         )
     file, text, ancestry = reached_task(found, list_name, fields)
     node = ancestry[-1]
