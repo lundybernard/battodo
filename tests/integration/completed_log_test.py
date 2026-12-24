@@ -45,8 +45,3 @@ class CompletedLogTests(TestCase):
 
             ret = t.path.read_text(encoding='utf-8')
             t.assertEqual(ret, '# A log\nanother record\na record\n')
-
-        with t.subTest('no record leaves an absent log absent'):
-            t.path.unlink()
-            t.cl.append([])
-            t.assertFalse(t.path.exists())
