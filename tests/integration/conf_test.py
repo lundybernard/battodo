@@ -7,7 +7,6 @@ search order of ADR 0015 is asserted by the value that answers
 
 from datetime import date, datetime
 from os import chdir, environ, getcwd
-from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
@@ -15,8 +14,6 @@ from unittest.mock import patch
 from battodo.conf import get_config, time_zone
 from tests.config_files import enter_search_dirs, write_config
 from tests.environment import isolate_environ
-
-SRC = 'battodo.conf'
 
 ENV_VAR = 'BATTODO_CONFIG_FILE'
 
@@ -28,10 +25,22 @@ class ConfigFileSearchTests(TestCase):
         t.root, t.project, t.config_home = enter_search_dirs(t)
 
     def test_get_config(t) -> None:
-        """Each case adds a location above the last one."""
+        """Neither searched directory holds a file in the first two cases.
+
+        Each later case adds one location, lowest rank first.
+        """
         with t.subTest('no file: the dataclass default answers'):
             conf = get_config()
             t.assertEqual(conf.source_dir, '~/todo')
+
+        # TomlSource imports its TOML parser at the first read, so a
+        # missing parser fails only there. A mocked test cannot see that.
+        config_file = write_config(
+            t.root / 'config.toml', '~/todo-from-config-file'
+        )
+        with t.subTest('the given file is parsed for real'):
+            conf = get_config(config_file_name=config_file)
+            t.assertEqual(conf.source_dir, '~/todo-from-config-file')
 
         write_config(t.config_home / 'battodo' / 'config.toml', '/user')
         with t.subTest('the user config file'):
@@ -58,48 +67,6 @@ class ConfigFileSearchTests(TestCase):
         ):
             conf = get_config(config_file_name=given)
             t.assertEqual(conf.source_dir, '/given')
-
-
-class TomlBackendTests(TestCase):
-    """The config file is read for real: no mocked TomlSource.
-
-    TomlSource imports its TOML parser lazily: importing TomlSource
-    succeeds, and a missing parser fails only at the first read. Mocked
-    tests cannot see that, so this one parses an actual file.
-    """
-
-    def setUp(t):
-        tmp = TemporaryDirectory()
-        t.addCleanup(tmp.cleanup)
-        t.config_file = Path(tmp.name) / 'config.toml'
-
-        # EnvSource outranks the config file: an ambient BATTODO_* var
-        # would answer first and hide whatever the file says. The
-        # search reads the environment too, so the user config
-        # directory is the empty temporary one.
-        t.enterContext(isolate_environ({'XDG_CONFIG_HOME': tmp.name}))
-
-        # The searched working directory is the temporary one as well.
-        cwd = patch(
-            f'{SRC}.Path.cwd',
-            autospec=True,
-            return_value=Path(tmp.name),
-        )
-        cwd.start()
-        t.addCleanup(cwd.stop)
-
-    def test_config_file(t):
-        t.config_file.write_text(
-            '[batconf]\n'
-            'default_env = "test"\n'
-            '\n'
-            '[test.battodo]\n'
-            'source_dir = "~/todo-from-config-file"\n'
-        )
-
-        conf = get_config(config_file_name=str(t.config_file))
-
-        t.assertEqual(conf.source_dir, '~/todo-from-config-file')
 
 
 class TimeZoneTests(TestCase):
