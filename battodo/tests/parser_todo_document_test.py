@@ -172,6 +172,16 @@ class TodoDocumentTests(TestCase):
             ret = t.td._open_bounds
             t.assertEqual(ret, [])
 
+    @patch.object(TodoDocument, '_heading_indices', new_callable=PropertyMock)
+    def test__bounds(t, heading_indices: PropertyMock) -> None:
+        heading_indices.return_value = [0, 2]
+        t.td.lines = ['## Open', '- [ ] First task', '## Done', '']
+
+        ret = t.td._bounds
+
+        # The end of the file bounds the last section.
+        t.assertEqual(ret, [0, 2, 4])
+
     def test_heading_indices(t) -> None:
         with t.subTest('every level-two heading, in file order'):
             ret = t.td._heading_indices

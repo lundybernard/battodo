@@ -11,7 +11,7 @@ class TaskLineTests(TestCase):
 
     def test_checkbox(t) -> None:
         with t.subTest('the checkbox match of the task line'):
-            ret = t.tl.checkbox
+            ret = t.tl._checkbox
             t.assertEqual(
                 ret.groups(), ('  ', 'x', 'A done subtask [LOE:2] [P:1]')
             )
@@ -20,7 +20,7 @@ class TaskLineTests(TestCase):
             t.tl.raw = '      A note line.'
 
             with t.assertRaises(ValueError) as caught:
-                _ = t.tl.checkbox
+                _ = t.tl._checkbox
 
             t.assertEqual(
                 str(caught.exception),

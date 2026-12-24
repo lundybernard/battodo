@@ -51,12 +51,12 @@ class TodoDocument:
     """
 
     def __init__(self, source: str) -> None:
-        self.source = source
+        self._raw_source = source
 
     @cached_property
     def lines(self) -> list[str]:
         """The source text, split into verbatim lines."""
-        return self.source.split('\n')
+        return self._raw_source.split('\n')
 
     @cached_property
     def tasks(self) -> list['TaskNode']:
@@ -94,12 +94,16 @@ class TodoDocument:
         In file order. A section stops at the next `## ` heading or at
         the end of the file.
         """
-        bounds = [*self._heading_indices, len(self.lines)]
         return [
             (start, stop)
-            for start, stop in pairwise(bounds)
+            for start, stop in pairwise(self._bounds)
                 if self.lines[start].strip() == OPEN_HEADING
         ]  # fmt: skip
+
+    @property
+    def _bounds(self) -> list[int]:
+        """The index of every `## ` heading, then the end of the file."""
+        return [*self._heading_indices, len(self.lines)]
 
     @property
     def _heading_indices(self) -> list[int]:
@@ -353,11 +357,8 @@ class TaskNode:
     @property
     def loe(self) -> int | None:
         """The level of effort, or None when the value is unreadable."""
-        value = self.fields.get('LOE')
-        if not value:
-            return None
         try:
-            return int(value)
+            return int(self.fields.get('LOE', ''))
         except ValueError:
             return None
 
@@ -384,12 +385,9 @@ class TaskNode:
 
     @property
     def tags(self) -> list[str]:
-        raw = self.fields.get('TAGS')
-        if not raw:
-            return []
         return [
             tag
-            for tag in raw.split(',')
+            for tag in self.fields.get('TAGS', '').split(',')
                 if tag
         ]  # fmt: skip
 
@@ -443,9 +441,8 @@ class TaskNode:
             'done': self.done,
             'fields': dict(self.fields),
         }
-        description = self.description
-        if description is not None:
-            snapshot['description'] = description
+        if self.description is not None:
+            snapshot['description'] = self.description
         if self.children:
             snapshot['children'] = [child.snapshot for child in self.children]
         return snapshot
@@ -583,12 +580,16 @@ class Section:
 
         A blank line and a `<!--` comment line hold no text.
         """
-        stripped = {index: self.lines[index].strip() for index in self.indices}
         return {
             index: text
-            for index, text in stripped.items()
+            for index, text in self._stripped_lines.items()
                 if text and not text.startswith('<!--')
         }  # fmt: skip
+
+    @property
+    def _stripped_lines(self) -> dict[int, str]:
+        """Each section line without the space around it, by index."""
+        return {index: self.lines[index].strip() for index in self.indices}
 
     @property
     def _stops(self) -> list[int]:
@@ -597,11 +598,15 @@ class Section:
         At the next task line, or at the end of the section for the last
         one.
         """
-        starts = [line.index for line in self._task_lines]
-        return [stop for _, stop in pairwise([*starts, self.end])]
+        return [stop for _, stop in pairwise([*self._starts, self._end])]
 
     @property
-    def end(self) -> int:
+    def _starts(self) -> list[int]:
+        """The index of each task line, in file order."""
+        return [line.index for line in self._task_lines]
+
+    @property
+    def _end(self) -> int:
         """The index after the last line of the section, 0 if it is empty."""
         return max(self.indices, default=-1) + 1
 
@@ -618,8 +623,18 @@ class Section:
         The parent is the nearest earlier task line of the section with
         a lower indent. A task line with none has None.
         """
+        return [
+            max(above, default=None) for above in self._shallower_positions
+        ]
+
+    @property
+    def _shallower_positions(self) -> list[list[int]]:
+        """The positions of the earlier task lines with a lower indent.
+
+        One list per task line, in file order.
+        """
         indents = [line.indent for line in self._task_lines]
-        shallower = [
+        return [
             [
                 above
                 for above in range(position)
@@ -627,7 +642,6 @@ class Section:
             ]
             for position, indent in enumerate(indents)
         ]  # fmt: skip
-        return [max(above, default=None) for above in shallower]
 
 
 @dataclass
@@ -638,7 +652,7 @@ class TaskLine:
     raw: str
 
     @property
-    def checkbox(self) -> re.Match[str]:
+    def _checkbox(self) -> re.Match[str]:
         """The `CHECKBOX_RE` match of the line.
 
         Raises
@@ -651,17 +665,17 @@ class TaskLine:
     @property
     def indent(self) -> int:
         """The width of the indent before the checkbox."""
-        return len(self.checkbox.group(1))
+        return len(self._checkbox.group(1))
 
     @property
     def done(self) -> bool:
         """Whether the box carries an x, in either case."""
-        return self.checkbox.group(2) in 'xX'
+        return self._checkbox.group(2) in 'xX'
 
     @property
     def _body(self) -> str:
         """The text after the checkbox: the title and the fields."""
-        return self.checkbox.group(3)
+        return self._checkbox.group(3)
 
     @property
     def title(self) -> str:
