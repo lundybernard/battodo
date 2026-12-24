@@ -8,7 +8,7 @@ from unittest import TestCase
 from tests.journals import replayed
 from tests.replays import (
     WRITES,
-    files,
+    alpha_beta_texts,
     recorded,
     write_once,
     written_source,
@@ -31,4 +31,4 @@ class WrittenListsTests(TestCase):
 
                 ret = replayed(recorded(t.source))
 
-                t.assertEqual(ret, files(t.source))
+                t.assertEqual(ret, alpha_beta_texts(t.source))

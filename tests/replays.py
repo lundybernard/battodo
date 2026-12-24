@@ -231,8 +231,8 @@ def recorded(source: Path) -> list[dict[str, Any]]:
     return [*imports, *Journal(source).events]
 
 
-def files(source: Path) -> dict[str, str]:
-    """The text of each list file, by the name of the list."""
+def alpha_beta_texts(source: Path) -> dict[str, str]:
+    """The text of the lists `alpha` and `beta`, by the name of the list."""
     return {
         name: (source / f'{name}.md').read_text() for name in ('alpha', 'beta')
     }

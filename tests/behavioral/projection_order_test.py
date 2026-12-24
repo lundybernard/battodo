@@ -6,7 +6,7 @@ from unittest import TestCase
 from tests.journals import replayed
 from tests.replays import (
     WRITES,
-    files,
+    alpha_beta_texts,
     recorded,
     write_once,
     written_source,
@@ -24,7 +24,7 @@ class ShuffledJournalTests(TestCase):
         for _, write, inputs in WRITES:
             write_once(source, write, inputs)
         t.events = recorded(source)
-        t.files = files(source)
+        t.files = alpha_beta_texts(source)
 
     def test_order_of_the_records_has_no_effect(t) -> None:
         middle = len(t.events) // 2
