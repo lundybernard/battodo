@@ -677,7 +677,8 @@ def _keeps(old: str, new: str) -> bool:
     if old == new:
         return True
     gains = _kind(old) == 'T' and new.startswith(old)
-    return gains and bool(NEW_ID_RE.fullmatch(new.removeprefix(old)))
+    added = new.removeprefix(old)
+    return gains and bool(NEW_ID_RE.fullmatch(added))
 
 
 def _kind(line: str) -> str:
