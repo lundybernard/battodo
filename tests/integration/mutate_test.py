@@ -691,29 +691,6 @@ class AdditionTests(TestCase):
                 },
             )
 
-    def test_block(t) -> None:
-        with t.subTest('the task line alone, where it has no description'):
-            ret = t.ad.block
-            t.assertEqual(ret, t.ad.entry)
-
-        with t.subTest('and its description lines under it'):
-            described = described_addition(t.source, DESCRIPTION)
-
-            ret = described.block
-
-            lines = [described.entry, *DESCRIPTION_LINES]
-            t.assertEqual(ret, '\n'.join(lines))
-
-    def test_description_lines(t) -> None:
-        with t.subTest('none, where no description is given'):
-            ret = t.ad.description_lines
-            t.assertEqual(ret, [])
-
-        with t.subTest('the lines of the description, stripped'):
-            described = described_addition(t.source, DESCRIPTION)
-            ret = described.description_lines
-            t.assertEqual(ret, ['A first line.', 'A second line.'])
-
 
 class SubtaskAdditionTests(TestCase):
     """Contract tests for battodo.mutate.SubtaskAddition."""
@@ -847,6 +824,35 @@ class SubtaskAdditionTests(TestCase):
             )
             t.assertEqual(ret, f'## Open\n\n{stamp}\n{unrecorded.entry}\n')
 
+        with t.subTest('a description of one line, in the whole list'):
+            t.id_choice.reset_mock()
+            t.id_choice.side_effect = 'nw01ab'
+            described = subtask(t.source, '9o71lx', description='A line.')
+
+            ret = described.text
+
+            t.assertEqual(
+                ret,
+                """# A list
+
+## Open
+
+- [ ] A task [P:4] [LOE:8] [ADDED:2026-07-06] [ID:9o71lx]
+      A note that stays put.
+  - [ ] A subtask of it [LOE:2]
+  - [ ] A fieldless subtask
+  - [ ] A new subtask [ID:nw01ab]
+        A line.
+- [ ] A task with no id [P:2]
+- [ ] A recurring task [P:3] [DUE:2026-08-05] [REPEAT:7d] [ID:rr01ab]
+  - [ ] A subtask that does not recur [LOE:1]
+
+- [ ] A task between blank lines [P:1] [ID:bb01cd]
+
+## Done
+""",
+            )
+
     def test_entry(t) -> None:
         with t.subTest('the supplied fields, then the id'):
             ret = t.sa.entry
@@ -894,26 +900,6 @@ class SubtaskAdditionTests(TestCase):
                 ret = added.entry
 
                 t.assertEqual(ret, expected)
-
-    def test_block(t) -> None:
-        with t.subTest('the subtask line alone, where it has no description'):
-            ret = t.sa.block
-            t.assertEqual(ret, t.sa.entry)
-
-        with t.subTest('and its description lines under it'):
-            described = subtask(t.source, '9o71lx', description='A line.')
-            ret = described.block
-            t.assertEqual(ret, f'{described.entry}\n        A line.')
-
-    def test_description_lines(t) -> None:
-        with t.subTest('none, where no description is given'):
-            ret = t.sa.description_lines
-            t.assertEqual(ret, [])
-
-        with t.subTest('the lines of the description, stripped'):
-            described = subtask(t.source, '9o71lx', description=DESCRIPTION)
-            ret = described.description_lines
-            t.assertEqual(ret, ['A first line.', 'A second line.'])
 
     def test_events(t) -> None:
         with t.subTest('one TaskAdded, which names the parent by id'):
