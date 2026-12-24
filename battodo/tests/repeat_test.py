@@ -68,7 +68,11 @@ class NextDueTests(TestCase):
             with t.subTest(spec):
                 with t.assertRaises(RepeatError) as caught:
                     next_due(spec, SATURDAY)
-                t.assertIn(repr(spec), str(caught.exception))
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f'unrecognised REPEAT value: {spec!r}',
+                )
 
     def test_last_date(t) -> None:
         eve = date(9999, 12, 30)

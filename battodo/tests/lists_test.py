@@ -11,7 +11,6 @@ from unittest.mock import (
 )
 
 from ..lists import (
-    COUNT_ERROR,
     ListError,
     TodoDocument,
     TodoList,
@@ -385,13 +384,15 @@ class ItemCountTests(TestCase):
 
     def test_rejected(t) -> None:
         for value in ('0', '-1', 'five', ''):
-            with (
-                t.subTest(f'{value!r} is not a count'),
-                t.assertRaises(ValueError) as caught,
-            ):
-                item_count(value)
+            with t.subTest(f'{value!r} is not a count'):
+                with t.assertRaises(ValueError) as caught:
+                    item_count(value)
 
-            t.assertIn(COUNT_ERROR, str(caught.exception))
+                t.assertEqual(
+                    str(caught.exception),
+                    'the item count must be a whole number of 1 or more: '
+                    f'{value}',
+                )
 
 
 class FullViewTests(TestCase):
