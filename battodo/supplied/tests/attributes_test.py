@@ -122,31 +122,42 @@ class SuppliedAttributesTests(TestCase):
             ret = t.sa._pairs
             t.assertEqual(ret, [('a_key', 'a value')])
 
+    @patch(f'{SRC}.AttributeSegment', autospec=True)
     @patch.object(SuppliedAttributes, '_segments', new_callable=PropertyMock)
-    def test_segment_pairs(t, segments: PropertyMock) -> None:
-        with t.subTest('each segment split at its first ='):
-            segments.return_value = ['a_key=a value', 'sum=1+1=2']
+    def test_segment_pairs(
+        t, segments: PropertyMock, attribute_segment: MagicMock
+    ) -> None:
+        segments.return_value = ['a segment', 'other segment']
+        first = Mock(spec=['pair'], pair=('a_key', 'a value'))
+        other = Mock(spec=['pair'], pair=('other_key', 'other value'))
+
+        with t.subTest('the pair of each segment, in the order given'):
+            attribute_segment.side_effect = [first, other]
+
             ret = t.sa._segment_pairs
-            t.assertEqual(ret, [('a_key', 'a value'), ('sum', '1+1=2')])
 
-        refused = {
-            'a segment with no = is refused': (
-                ['a value'],
-                "attribute must read key=value, not 'a value'",
-            ),
-            'an earlier segment is read first': (
-                ['a_key=a value', 'one value', 'another'],
-                "attribute must read key=value, not 'one value'",
-            ),
-        }
-        for name, (found, message) in refused.items():
-            with t.subTest(name):
-                segments.return_value = found
+            t.assertEqual(
+                attribute_segment.mock_calls,
+                [call('a segment'), call('other segment')],
+            )
+            t.assertEqual(
+                ret, [('a_key', 'a value'), ('other_key', 'other value')]
+            )
 
-                with t.assertRaises(ValueError) as caught:
-                    _ = t.sa._segment_pairs
+        with t.subTest('a refused segment: no later segment is read'):
+            segments.reset_mock()
+            attribute_segment.reset_mock()
+            refused = Mock(spec=['pair'])
+            type(refused).pair = PropertyMock(
+                side_effect=ValueError('a refused segment')
+            )
+            attribute_segment.side_effect = [refused, other]
 
-                t.assertEqual(str(caught.exception), message)
+            with t.assertRaises(ValueError) as caught:
+                _ = t.sa._segment_pairs
+
+            t.assertEqual(str(caught.exception), 'a refused segment')
+            t.assertEqual(attribute_segment.mock_calls, [call('a segment')])
 
     def test_segments(t) -> None:
         with t.subTest('the text the write was given'):
@@ -249,11 +260,11 @@ class AttributeSegmentTests(TestCase):
         t.as_ = AttributeSegment('a_key=a value')
 
     def test_pair(t) -> None:
+        with t.subTest('the key against its value'):
+            ret = t.as_.pair
+            t.assertEqual(ret, ('a_key', 'a value'))
+
         split = {
-            'the key against its value': (
-                'a_key=a value',
-                ('a_key', 'a value'),
-            ),
             'split at the first =': ('sum=1+1=2', ('sum', '1+1=2')),
             'an empty value': ('cost=', ('cost', '')),
         }
