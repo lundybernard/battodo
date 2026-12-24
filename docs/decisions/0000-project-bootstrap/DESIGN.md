@@ -325,6 +325,12 @@ not need a `schema_version` bump.
 
 - Appended with `O_APPEND` under an advisory `flock`, `fsync` on write
   (OFK's durability rules 1–2).
+- A command writes its events last, after the lists and the completed
+  log, in one write with one `fsync`. The events share one
+  `recorded_at`, and their `occurred_at` values rise. `backfill` makes
+  one such write for each list.
+- One write is not all or nothing. A crash or a full disk can leave some
+  whole lines and one cut line.
 - Syncthing conflict files are accepted as manual cleanup. No merge
   logic.
 - Per-device log splitting is retired
