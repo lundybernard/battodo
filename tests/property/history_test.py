@@ -12,7 +12,6 @@ from contextlib import contextmanager
 from datetime import UTC, date, datetime, time
 from json import loads
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from typing import Any, NamedTuple
 from unittest import TestCase
 from unittest.mock import Mock
@@ -23,6 +22,7 @@ from hypothesis import strategies as st
 from battodo.lib import get_history
 from tests.environment import TZ
 from tests.integration.journal_test import ENVELOPE, write_journal
+from tests.sources import temporary_source
 
 from .mutate.model import refusal
 
@@ -329,8 +329,7 @@ def journaled(events: list[Recorded]) -> Iterator[Path]:
         }
         for seq, event in enumerate(events, start=1)
     ]
-    with TemporaryDirectory() as tmp:
-        directory = Path(tmp)
+    with temporary_source() as directory:
         write_journal(directory, records)
         yield directory
 

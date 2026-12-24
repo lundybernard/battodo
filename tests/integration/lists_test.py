@@ -6,23 +6,16 @@ the code.
 """
 
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 from battodo.lists import TodoSource, discover_lists
+from tests.sources import source_dir
 
 PARKED = '<!-- battodo:parked -->'
 # A document with a longer heading that starts with `## Open`.
 LONGER_HEADING = '# Longer heading\n\n## Open-prefixed heading\n'
 # A document that shows the list format in a fenced example.
 GUIDE = '# Guide\n\n```markdown\n## Open\n\n- [ ] fenced example task\n```\n'
-
-
-def source_dir(t: TestCase) -> Path:
-    """An empty source directory, removed when the test ends."""
-    tmp = TemporaryDirectory()
-    t.addCleanup(tmp.cleanup)
-    return Path(tmp.name)
 
 
 def write(source: Path, name: str, *items: str, parked: bool = False) -> Path:

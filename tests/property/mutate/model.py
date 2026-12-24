@@ -8,7 +8,6 @@ from itertools import count
 from json import dumps, loads
 from operator import itemgetter
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from typing import Any, NamedTuple
 from unittest.mock import Mock, patch
 
@@ -19,6 +18,7 @@ from battodo.lists import ListError
 from battodo.parser import TaskNode, TodoDocument
 from battodo.selector import SelectionError
 from tests.environment import TZ
+from tests.sources import temporary_source
 
 from ..item_test import item_selectors
 from ..strategies import grammar
@@ -106,8 +106,7 @@ def foreseen(
 @contextmanager
 def written(before: Source) -> Iterator[Path]:
     """A source directory holding the lists, the log and the events."""
-    with TemporaryDirectory() as tmp:
-        directory = Path(tmp)
+    with temporary_source() as directory:
         for name, text in before.lists.items():
             (directory / name).write_text(text, encoding='utf-8')
         if before.log is not None:

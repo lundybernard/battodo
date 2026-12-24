@@ -8,7 +8,6 @@ values; interaction checks stay in the isolation tests beside the code.
 from datetime import datetime
 from json import loads
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 from battodo.item import Item
@@ -16,6 +15,7 @@ from battodo.lists import TodoSource
 from battodo.present import ItemJsonView, ItemView
 from battodo.task import Task
 from tests.environment import TZ
+from tests.sources import source_dir
 
 # Chosen so the rank comes out whole: the task is one month old and one
 # week from due, so the rank is 4 x 1.0 for the due date x 2.0 for age.
@@ -93,7 +93,7 @@ class ItemJsonViewTests(TestCase):
     maxDiff = None
 
     def setUp(t) -> None:
-        t.source = source_dir(t)
+        t.source = a_source(t)
 
     def test_json(t) -> None:
         with t.subTest('the item, its fields, and its children'):
@@ -193,7 +193,7 @@ class ItemViewTests(TestCase):
     maxDiff = None
 
     def setUp(t) -> None:
-        t.source = source_dir(t)
+        t.source = a_source(t)
 
     def test_text(t) -> None:
         with t.subTest('every stored field, the description, the children'):
@@ -221,11 +221,9 @@ class ItemViewTests(TestCase):
             t.assertEqual(ret, CHORE_TEXT)
 
 
-def source_dir(t: TestCase) -> Path:
+def a_source(t: TestCase) -> Path:
     """A source directory holding the list, removed when the test ends."""
-    tmp = TemporaryDirectory()
-    t.addCleanup(tmp.cleanup)
-    source = Path(tmp.name)
+    source = source_dir(t)
     (source / 'work.md').write_text(WORK, encoding='utf-8')
     return source
 

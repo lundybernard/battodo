@@ -10,8 +10,8 @@ from unittest.mock import MagicMock
 
 from battodo.journal import Journal
 from battodo.mutate import Completion
-from tests.integration.lists_test import source_dir
 from tests.integration.lists_test import write as write_list
+from tests.sources import source_dir
 
 from .events import as_journaled, journaled
 from .samples import (

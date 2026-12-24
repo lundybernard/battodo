@@ -6,8 +6,9 @@ from unittest import TestCase
 
 from battodo.lib import get_item
 from tests.integration.command_clock_test import EAST, WEST
-from tests.integration.lists_test import source_dir, write
+from tests.integration.lists_test import write
 from tests.integration.refusal_order_test import configured
+from tests.sources import source_dir
 
 
 class GetItemClockTests(TestCase):

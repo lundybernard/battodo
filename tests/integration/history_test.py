@@ -8,7 +8,6 @@ beside the code.
 import json
 from datetime import date, datetime
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from typing import Any
 from unittest import TestCase
 from unittest.mock import Mock
@@ -23,6 +22,7 @@ from battodo.journal import Journal
 from battodo.present import HistoryJsonView, HistoryView
 from tests.environment import TZ
 from tests.integration.journal_test import ENVELOPE, write_journal
+from tests.sources import source_dir
 
 NOW = datetime(2026, 10, 5, 10, 30, tzinfo=TZ)
 # Each event of the history fixture: type, stream, payload, occurred_at.
@@ -595,9 +595,7 @@ def history_source(t: TestCase) -> Path:
     The records are written as they are, because `Journal.append` raises
     a time that is not later than the time before it.
     """
-    tmp = TemporaryDirectory()
-    t.addCleanup(tmp.cleanup)
-    source = Path(tmp.name)
+    source = source_dir(t)
     records = [
         ENVELOPE
         | {

@@ -4,12 +4,11 @@ Inputs are a real directory holding real todo lists. This layer asserts
 state; interaction checks stay in the isolation tests beside the code.
 """
 
-from pathlib import Path
-from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 from battodo.lists import TodoSource
 from battodo.selector import SelectionError, TaskSelection
+from tests.sources import source_dir
 
 WORK = """# Work
 
@@ -45,9 +44,7 @@ class TaskSelectionTests(TestCase):
     """Contract tests for battodo.selector.TaskSelection."""
 
     def setUp(t) -> None:
-        t.tmp = TemporaryDirectory()
-        t.addCleanup(t.tmp.cleanup)
-        t.dir = Path(t.tmp.name)
+        t.dir = source_dir(t)
         (t.dir / 'work.md').write_text(WORK)
         (t.dir / 'chores.md').write_text(CHORES)
         (t.dir / 'completed.md').write_text(COMPLETED)

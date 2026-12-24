@@ -16,11 +16,11 @@ no record at all.
 
 from datetime import datetime
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
 from tests.environment import CLOCK, SOURCE_VAR, TZ
+from tests.sources import temporary_source
 
 from .cli_runner import run_cli
 
@@ -106,8 +106,8 @@ class CompletedCommandTests(TestCase):
 
     def test_completed_without_a_log(t) -> None:
         """A source with no log is an error a consumer can branch on."""
-        with TemporaryDirectory() as empty:
-            out, err, code = run_cli(['completed'], {SOURCE_VAR: empty})
+        with temporary_source() as empty:
+            out, err, code = run_cli(['completed'], {SOURCE_VAR: str(empty)})
 
         with t.subTest('the message goes to stderr'):
             t.assertEqual(

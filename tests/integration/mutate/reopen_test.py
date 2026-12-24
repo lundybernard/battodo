@@ -5,8 +5,8 @@ from unittest import TestCase
 
 from battodo.journal import Journal
 from battodo.lists import ListError
-from tests.integration.lists_test import source_dir
 from tests.integration.lists_test import write as write_list
+from tests.sources import source_dir
 
 from .events import (
     FINISHED_SNAPSHOT,

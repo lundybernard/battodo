@@ -5,13 +5,12 @@ state; interaction checks stay in the isolation tests beside the code.
 """
 
 from datetime import date
-from pathlib import Path
-from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 from battodo.lists import TodoSource
 from battodo.task import Task
 from tests.environment import TZ
+from tests.sources import source_dir
 
 TODAY = date(2026, 8, 8)
 WORK = """# Work
@@ -31,9 +30,7 @@ class TaskTests(TestCase):
     maxDiff = None
 
     def setUp(t) -> None:
-        tmp = TemporaryDirectory()
-        t.addCleanup(tmp.cleanup)
-        t.source = Path(tmp.name)
+        t.source = source_dir(t)
         t.path = t.source / 'work.md'
         t.path.write_text(WORK, encoding='utf-8')
         t.tk = Task(TodoSource(t.source), '9o71lx', TODAY, TZ)

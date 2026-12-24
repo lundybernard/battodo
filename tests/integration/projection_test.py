@@ -6,7 +6,6 @@ A source here starts from import records that `an_import` builds by hand.
 from datetime import datetime
 from operator import itemgetter
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from typing import Any
 from unittest import TestCase
 
@@ -17,6 +16,7 @@ from battodo.list_text import ListText
 from battodo.parser import TodoDocument
 from battodo.projection import Projection
 from tests.environment import TZ
+from tests.sources import source_dir
 
 ALPHA = (
     '# Alpha\n'
@@ -261,9 +261,7 @@ class WrittenListsTests(TestCase):
 
 def written_source(t: TestCase) -> Path:
     """A source with the lists `alpha` and `beta`, and no journal yet."""
-    tmp = TemporaryDirectory()
-    t.addCleanup(tmp.cleanup)
-    source = Path(tmp.name)
+    source = source_dir(t)
     (source / 'alpha.md').write_text(ALPHA)
     (source / 'beta.md').write_text(BETA)
     return source

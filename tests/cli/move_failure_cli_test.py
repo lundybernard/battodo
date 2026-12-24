@@ -11,8 +11,9 @@ from pathlib import Path
 from resource import RLIMIT_FSIZE, getrlimit, setrlimit
 from unittest import TestCase
 
-from tests.integration.lists_test import source_dir, write
+from tests.integration.lists_test import write
 from tests.integration.mutate.samples import an_id_choice
+from tests.sources import empty_dir
 
 from .close_record_cli_test import records
 from .reopen_line_cli_test import a_closed_source, cli_update
@@ -172,8 +173,8 @@ class MoveFailureTests(TestCase):
 
 
 def a_source(t: TestCase) -> Path:
-    """A source that holds `a-list` and `b-list`, and no journal."""
-    source = source_dir(t)
+    """A directory with no history file, that holds `a-list` and `b-list`."""
+    source = empty_dir(t)
     (source / 'a-list.md').write_text(A_LIST, encoding='utf-8')
     (source / 'b-list.md').write_text(B_LIST, encoding='utf-8')
     return source

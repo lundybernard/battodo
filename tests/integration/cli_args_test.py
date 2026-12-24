@@ -24,6 +24,7 @@ from battodo.journal import Journal
 from battodo.repeat import RepeatError
 from battodo.view import TOP_N
 from tests.environment import CLOCK, SOURCE_VAR, TZ, isolate_environ
+from tests.sources import make_source
 
 FROZEN = datetime(2026, 8, 5, 10, 30, tzinfo=TZ)
 # A day other than the clock's, so a value that leaks in shows.
@@ -204,8 +205,7 @@ class CommandInputTests(TestCase):
         tmp = TemporaryDirectory()
         t.addCleanup(tmp.cleanup)
         t.root = Path(tmp.name)
-        t.source = t.root / 'todo'
-        t.source.mkdir()
+        t.source = make_source(t.root / 'todo')
         (t.source / 'yard.md').write_text(YARD, encoding='utf-8')
 
         patcher = patch(CLOCK, autospec=True)

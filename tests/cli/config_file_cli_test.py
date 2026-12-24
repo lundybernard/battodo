@@ -16,6 +16,7 @@ from unittest.mock import patch
 
 from tests.environment import CLOCK, SOURCE_VAR, TZ
 from tests.integration.lists_test import write
+from tests.sources import make_source
 
 from .cli_runner import run_cli
 
@@ -91,8 +92,7 @@ class ConfigEnvironmentTests(TestCase):
         t.home = Path(tmp.name)
         # `todo` in the home directory is the default source.
         for name in ('todo', 'dev', 'staging', 'variable'):
-            source = t.home / name
-            source.mkdir()
+            source = make_source(t.home / name)
             write(source, f'{name}-list', '- [ ] A task')
         t.config_file = t.home / 'config.toml'
         t.config_file.write_text(

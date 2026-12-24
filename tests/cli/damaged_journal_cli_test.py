@@ -7,12 +7,11 @@ without its line end.
 from collections.abc import Callable
 from datetime import datetime
 from json import dumps, loads
-from pathlib import Path
-from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
 from tests.environment import CLOCK, SOURCE_VAR, TZ
+from tests.sources import source_dir
 
 from .cli_runner import run_cli
 from .move_failure_cli_test import files
@@ -73,9 +72,7 @@ class DamagedJournalTests(TestCase):
     maxDiff = None
 
     def setUp(t) -> None:
-        tmp = TemporaryDirectory()
-        t.addCleanup(tmp.cleanup)
-        t.source = Path(tmp.name)
+        t.source = source_dir(t)
         t.list = t.source / 'chores.md'
         t.list.write_text(A_LIST)
         t.log = t.source / '.journal' / 'log.jsonl'

@@ -6,13 +6,10 @@ values; interaction checks stay in the isolation tests beside the
 code.
 """
 
-from collections.abc import Iterator
-from contextlib import contextmanager
 from datetime import datetime
 from json import loads
 from os import environ
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -22,6 +19,7 @@ from battodo.present import SelectionJsonView, View
 from battodo.rank import DEFAULT_DUE_CURVE, parse_curve
 from battodo.view import Row, Selection
 from tests.environment import TZ
+from tests.sources import source_dir, temporary_source
 
 # Wednesday mid-morning.
 NOW = datetime(2026, 8, 5, 10, 30, tzinfo=TZ)
@@ -30,20 +28,6 @@ PARKED = '<!-- battodo:parked -->'
 # reads first.
 WIDTH = 80
 LONG_TITLE = 'A very long task title that has to be clipped to fit'
-
-
-def source_dir(t: TestCase) -> Path:
-    """An empty source directory, removed when the test ends."""
-    tmp = TemporaryDirectory()
-    t.addCleanup(tmp.cleanup)
-    return Path(tmp.name)
-
-
-@contextmanager
-def empty_source() -> Iterator[Path]:
-    """An empty source directory of its own, for one group of subtests."""
-    with TemporaryDirectory() as tmp:
-        yield Path(tmp)
 
 
 def write(source: Path, name: str, *items: str, parked: bool = False) -> Path:
@@ -84,7 +68,7 @@ class RenderedViewTests(TestCase):
             t.assertIn('The last task of all', out)
 
         # A list gets a table only when it has open items.
-        with empty_source() as source:
+        with temporary_source() as source:
             write(source, 'career')
             write(source, 'events', '- [x] A completed task [P:3]')
             write(source, 'backlog', '- [ ] A visible task [P:2]')
@@ -100,7 +84,7 @@ class RenderedViewTests(TestCase):
             with t.subTest('a list with something to show still renders'):
                 t.assertIn('Backlog', out)
 
-        with empty_source() as source:
+        with temporary_source() as source:
             write(
                 source,
                 'career',
@@ -130,7 +114,7 @@ class RenderedViewTests(TestCase):
                 t.assertIn('Item 7', out)
                 t.assertNotIn('… and', out)
 
-        with empty_source() as source:
+        with temporary_source() as source:
             write(source, 'career', f'- [ ] {LONG_TITLE} [P:3]')
             # The decorator restores the environment when the test ends.
             environ['COLUMNS'] = '60'
@@ -151,7 +135,7 @@ class RenderedViewTests(TestCase):
             with t.subTest('a wide one does not have to'):
                 t.assertIn(LONG_TITLE, wide)
 
-        with empty_source() as source:
+        with temporary_source() as source:
             write(source, 'another-list', '- [ ] A shut category task [P:3]')
             write(source, 'a-list', '- [ ] An open category task [P:2]')
 
@@ -266,7 +250,7 @@ class SelectionJsonViewTests(TestCase):
 
         # Seven days over a 30-day scale is a repeating fraction, so
         # the raw rank has more decimals than the document publishes.
-        with empty_source() as source:
+        with temporary_source() as source:
             write(
                 source,
                 'career',
@@ -282,7 +266,7 @@ class SelectionJsonViewTests(TestCase):
             with t.subTest('which is not the raw computation'):
                 t.assertNotEqual(task['rank'], 1 + 7 / 30)
 
-        with empty_source() as source:
+        with temporary_source() as source:
             write(source, 'career', '- [ ] A single task [P:2]')
             selection = Selection(TodoSource(source), NOW, show_all=False)
             lines = SelectionJsonView(selection).json.split('\n')

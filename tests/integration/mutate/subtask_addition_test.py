@@ -6,8 +6,8 @@ from unittest import TestCase
 from battodo.lists import ListError
 from battodo.mutate import SubtaskAddition
 from battodo.selector import SelectionError
-from tests.integration.lists_test import source_dir
 from tests.integration.lists_test import write as write_list
+from tests.sources import source_dir
 
 from .events import as_journaled, journaled
 from .samples import (

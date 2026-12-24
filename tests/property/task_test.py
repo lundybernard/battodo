@@ -11,7 +11,6 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 from hypothesis import given
@@ -22,6 +21,7 @@ from battodo.parser import TaskNode, TodoDocument
 from battodo.selector import SelectionError
 from battodo.task import Task
 from tests.environment import TZ
+from tests.sources import temporary_source
 
 from .strategies import Node, grammar
 
@@ -129,8 +129,7 @@ def outcome(
 @contextmanager
 def source(text: str) -> Iterator[Path]:
     """A source directory holding `text` as its one list file."""
-    with TemporaryDirectory() as tmp:
-        directory = Path(tmp)
+    with temporary_source() as directory:
         (directory / LIST_FILE).write_text(text, encoding='utf-8')
         yield directory
 

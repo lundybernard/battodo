@@ -7,8 +7,6 @@ under test.
 """
 
 from datetime import date, datetime
-from pathlib import Path
-from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 from hypothesis import given
@@ -20,6 +18,7 @@ from battodo.journal import COMPLETED_EVENT, Event
 from battodo.mutate.changeset import LogEntry
 from battodo.mutate.task_event import TaskEvent
 from battodo.parser import Ancestry, TaskNode
+from tests.sources import temporary_source
 
 from .mutate.fields import SCHEMA_FIELDS
 from .mutate.inputs import ATTRIBUTE_KEY
@@ -47,8 +46,7 @@ class LogEntryTests(TestCase):
         logged = stand_in(titles, fields, day, attrs)
         expected = Record(day, 'a-list', shown(titles), attrs)
 
-        with TemporaryDirectory() as tmp:
-            source = Path(tmp)
+        with temporary_source() as source:
             line = LogEntry(logged).text
             CompletedLog(source).append([line])
             now = datetime.combine(day, datetime.min.time())

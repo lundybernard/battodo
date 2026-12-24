@@ -8,7 +8,8 @@ from json import loads
 from typing import Any
 from unittest import TestCase
 
-from tests.integration.view_test import source_dir, write
+from tests.integration.view_test import write
+from tests.sources import source_dir
 
 from .read_output_cli_test import output, pin_clock
 

@@ -5,7 +5,7 @@ from unittest import TestCase
 from unittest.mock import MagicMock
 
 from battodo.completed_log import CompletedLog
-from tests.integration.lists_test import source_dir
+from tests.sources import source_dir
 
 
 class CompletedLogTests(TestCase):

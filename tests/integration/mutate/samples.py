@@ -3,7 +3,6 @@
 from datetime import date
 from pathlib import Path
 from secrets import choice
-from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
@@ -18,6 +17,7 @@ from battodo.mutate import (
 from battodo.supplied import SuppliedEdit
 from battodo.task import Task
 from tests.environment import TZ
+from tests.sources import empty_dir, source_dir
 
 TODAY = date(2026, 8, 8)
 # A completion day the user gives, earlier than TODAY.
@@ -107,13 +107,20 @@ def a_task(source: Path, selector: str, today: date) -> Task:
 
 
 def a_source(t: TestCase) -> Path:
-    """A source directory holding both lists, removed at the end."""
-    tmp = TemporaryDirectory()
-    t.addCleanup(tmp.cleanup)
-    source = Path(tmp.name)
-    (source / 'a-list.md').write_text(A_LIST, encoding='utf-8')
-    (source / 'another-list.md').write_text(ANOTHER_LIST, encoding='utf-8')
-    return source
+    """A source that holds both lists, removed at the end."""
+    return with_lists(source_dir(t))
+
+
+def a_dir_of_lists(t: TestCase) -> Path:
+    """Both lists in a directory with no history file."""
+    return with_lists(empty_dir(t))
+
+
+def with_lists(directory: Path) -> Path:
+    """Write both lists into `directory`, and return it."""
+    (directory / 'a-list.md').write_text(A_LIST, encoding='utf-8')
+    (directory / 'another-list.md').write_text(ANOTHER_LIST, encoding='utf-8')
+    return directory
 
 
 def an_id_choice(t: TestCase) -> MagicMock:

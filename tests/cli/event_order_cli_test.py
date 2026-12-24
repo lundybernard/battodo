@@ -5,13 +5,12 @@ later than every event before it.
 """
 
 from json import loads
-from pathlib import Path
-from tempfile import TemporaryDirectory
 from typing import Any
 from unittest import TestCase
 from unittest.mock import patch
 
 from tests.environment import SOURCE_VAR
+from tests.sources import source_dir
 
 from .cli_runner import run_cli
 from .damaged_journal_cli_test import CUT_LINE, RECORD
@@ -33,9 +32,7 @@ class EventOrderTests(TestCase):
     """Round-trip tests for `occurred_at` under a clock that a test sets."""
 
     def setUp(t) -> None:
-        tmp = TemporaryDirectory()
-        t.addCleanup(tmp.cleanup)
-        source = Path(tmp.name)
+        source = source_dir(t)
         (source / 'chores.md').write_text(A_LIST)
         t.log = source / '.journal' / 'log.jsonl'
         t.log.parent.mkdir()

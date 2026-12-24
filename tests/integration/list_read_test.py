@@ -7,8 +7,9 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from battodo.lib import add_item, annotate_item, complete_item, update_item
-from tests.integration.lists_test import source_dir, write
+from tests.integration.lists_test import write
 from tests.integration.refusal_order_test import NOW, configured
+from tests.sources import source_dir
 
 
 class ListReadTests(TestCase):

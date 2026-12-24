@@ -34,6 +34,7 @@ from battodo.selector import SelectionError
 from battodo.view.selection import SourceError
 from tests.environment import TZ
 from tests.integration.lists_test import write as write_list
+from tests.sources import make_source
 
 NOW = datetime(2026, 8, 5, 10, 30, tzinfo=TZ)
 A_LIST = """\
@@ -182,17 +183,14 @@ class RefusalOrderTests(TestCase):
         tmp = TemporaryDirectory()
         t.addCleanup(tmp.cleanup)
         t.source = Path(tmp.name) / 'source'
-        t.fixture = Path(tmp.name) / 'fixture'
-        t.fixture.mkdir()
+        t.fixture = make_source(Path(tmp.name) / 'fixture')
         (t.fixture / 'a-list.md').write_text(A_LIST, encoding='utf-8')
         (t.fixture / 'b-list.md').write_text(B_LIST, encoding='utf-8')
         # Three more sources: one of a parked list alone, one of a list with
         # no open task, and one of no list.
-        parked = t.fixture / 'parked'
-        parked.mkdir()
+        parked = make_source(t.fixture / 'parked')
         write_list(parked, 'parked-list', '- [ ] A parked task', parked=True)
-        no_open_task = t.fixture / 'no-open-task'
-        no_open_task.mkdir()
+        no_open_task = make_source(t.fixture / 'no-open-task')
         write_list(no_open_task, 'empty-list')
         (t.fixture / 'no-lists').mkdir()
         close(t.fixture, 'cl01aa', 'A finished task', '2026-08-01')

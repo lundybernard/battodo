@@ -14,7 +14,6 @@ from os import open as os_open
 from pathlib import Path
 from runpy import run_path
 from shutil import copytree, rmtree
-from tempfile import TemporaryDirectory
 from typing import Any, cast
 from unittest import TestCase
 from unittest.mock import MagicMock, patch
@@ -24,6 +23,7 @@ from battodo.list_text import ListText
 from battodo.lists import TodoSource
 from battodo.mutate.replacement import Replacement
 from battodo.projection import Projection
+from tests.sources import empty_dir
 
 from .source_lock_cli_test import SHORT, held
 
@@ -885,10 +885,8 @@ def in_turn(functions: list[Any]) -> Any:
 
 
 def a_source(t: TestCase) -> Path:
-    """An empty source directory, in a directory of its own."""
-    tmp = TemporaryDirectory()
-    t.addCleanup(tmp.cleanup)
-    source = Path(tmp.name).resolve() / 'source'
+    """An empty directory with no history file, in a directory of its own."""
+    source = empty_dir(t).resolve() / 'source'
     source.mkdir()
     return source
 

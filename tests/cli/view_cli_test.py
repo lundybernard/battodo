@@ -31,12 +31,12 @@ format in a fenced example. A test copies it beside the lists.
 from datetime import datetime
 from json import loads
 from pathlib import Path
-from shutil import copy, copytree
-from tempfile import TemporaryDirectory
+from shutil import copy
 from unittest import TestCase
 from unittest.mock import patch
 
 from tests.environment import CLOCK, SOURCE_VAR, TZ
+from tests.sources import empty_dir, source_dir
 
 from .cli_runner import run_cli
 
@@ -172,9 +172,7 @@ class ViewCommandTests(TestCase):
                 t.assertEqual(out, golden(recorded))
 
     def test_view_small_lists(t) -> None:
-        tmp = TemporaryDirectory()
-        t.addCleanup(tmp.cleanup)
-        source = Path(tmp.name)
+        source = source_dir(t)
         a_list = source / 'a-list.md'
         header = (
             'Wednesday 2026-08-05 10:30 — active: career, events, study, work'
@@ -203,10 +201,7 @@ class ViewCommandTests(TestCase):
             t.assertEqual(out, f'{header}\n')
 
     def test_view_fenced_example(t) -> None:
-        tmp = TemporaryDirectory()
-        t.addCleanup(tmp.cleanup)
-        source = Path(tmp.name) / 'todo'
-        copytree(TODO_DIR, source)
+        source = source_dir(t, TODO_DIR)
         copy(GUIDE_FILE, source)
 
         out = t.render('--all', env={SOURCE_VAR: str(source)})
@@ -215,9 +210,7 @@ class ViewCommandTests(TestCase):
         t.assertEqual(out, golden('view_all.txt'))
 
     def test_view_longer_heading(t) -> None:
-        tmp = TemporaryDirectory()
-        t.addCleanup(tmp.cleanup)
-        source = Path(tmp.name)
+        source = empty_dir(t)
         copy(LONGER_HEADING_FILE, source)
         # The temp directory can sit behind a symlink, and the message
         # names the resolved path.

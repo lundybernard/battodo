@@ -9,8 +9,9 @@ from typing import Any
 from unittest import TestCase
 
 from tests.environment import SOURCE_VAR
-from tests.integration.lists_test import source_dir, write
+from tests.integration.lists_test import write
 from tests.integration.mutate.events import a_task_close, journal_events
+from tests.sources import source_dir
 
 from .cli_runner import run_cli
 

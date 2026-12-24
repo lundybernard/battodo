@@ -10,14 +10,21 @@ from battodo.mutate import Completion
 from battodo.mutate.changeset import Changeset
 
 from .events import journaled
-from .samples import A_LIST, TODAY, a_source, a_task, completion_of, update_of
+from .samples import (
+    A_LIST,
+    TODAY,
+    a_dir_of_lists,
+    a_task,
+    completion_of,
+    update_of,
+)
 
 
 class ChangesetTests(TestCase):
     """Contract tests for battodo.mutate.changeset.Changeset."""
 
     def setUp(t) -> None:
-        t.source = a_source(t)
+        t.source = a_dir_of_lists(t)
         t.path = t.source / 'a-list.md'
         closed = {
             'snapshot': {'fields': {}, 'list': 'a-list'},
@@ -88,7 +95,7 @@ class ChangesetTests(TestCase):
                 )
 
         with t.subTest('a list that holds the text already is not written'):
-            source = a_source(t)
+            source = a_dir_of_lists(t)
             path = source / 'a-list.md'
             # A known mtime, so a rewrite shows without a wait.
             utime(path, ns=(0, 0))
@@ -109,7 +116,7 @@ class ChangesetTests(TestCase):
             )
 
         with t.subTest('the journal is last: its error leaves list and log'):
-            source = a_source(t)
+            source = a_dir_of_lists(t)
             # The journal cannot make its directory where a file has its name.
             (source / '.journal').write_text('', encoding='utf-8')
             completion = completion_of(source, 'A subtask that does not')
@@ -123,7 +130,7 @@ class ChangesetTests(TestCase):
             t.assertEqual(logged, '\n'.join(completion.entries) + '\n')
 
         with t.subTest('an error in a log record leaves every file as it was'):
-            source = a_source(t)
+            source = a_dir_of_lists(t)
             # JSON holds no set, so the log record cannot render.
             attrs: dict[str, Any] = {'cost': {'a set'}}
             completion = completion_of(source, '9o71lx', attrs)

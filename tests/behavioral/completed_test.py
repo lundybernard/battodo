@@ -5,14 +5,14 @@ from unittest import TestCase
 
 from battodo.completed import CompletedError, Digest
 from battodo.present import DigestView
-from tests.integration.completed_test import NOW, source_dir
+from tests.integration.completed_test import NOW, a_source
 
 
 class DigestViewTests(TestCase):
     """Behavioral tests for battodo.present.DigestView.text."""
 
     def setUp(t) -> None:
-        t.source = source_dir(t)
+        t.source = a_source(t)
         t.log = t.source / 'completed.md'
 
     def test_week_spans_seven_days(t) -> None:

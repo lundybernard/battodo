@@ -8,11 +8,11 @@ values; interaction checks stay in the isolation tests beside the code.
 from datetime import UTC, date, datetime
 from json import loads
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 from battodo.completed import Digest, Record
 from battodo.present import DigestJsonView
+from tests.sources import source_dir
 
 # Wednesday. The week reaches back to 2026-07-30, the month to
 # 2026-08-01.
@@ -45,11 +45,9 @@ ATTRIBUTED_LOG = """\
 """
 
 
-def source_dir(t: TestCase, log: str = LOG) -> Path:
+def a_source(t: TestCase, log: str = LOG) -> Path:
     """A source directory holding `log`, removed when the test ends."""
-    tmp = TemporaryDirectory()
-    t.addCleanup(tmp.cleanup)
-    source = Path(tmp.name)
+    source = source_dir(t)
     (source / 'completed.md').write_text(log, encoding='utf-8')
     return source
 
@@ -58,7 +56,7 @@ class DigestTests(TestCase):
     """Contract tests for battodo.completed.Digest.records."""
 
     def test_records(t) -> None:
-        source = source_dir(t, LEGACY_LOG)
+        source = a_source(t, LEGACY_LOG)
         digest = Digest(source, NOW, period='week')
 
         ret = digest.records
@@ -88,7 +86,7 @@ class DigestJsonViewTests(TestCase):
     """Contract tests for battodo.present.DigestJsonView.json."""
 
     def setUp(t) -> None:
-        t.source = source_dir(t)
+        t.source = a_source(t)
 
     def test_json(t) -> None:
         digest = Digest(t.source, NOW, period='week')
@@ -121,7 +119,7 @@ class DigestJsonViewTests(TestCase):
             )
 
         with t.subTest('an entry holds the attributes of its record'):
-            source = source_dir(t, ATTRIBUTED_LOG)
+            source = a_source(t, ATTRIBUTED_LOG)
             attributed = Digest(source, NOW, period='week')
 
             found = loads(DigestJsonView(attributed).json)

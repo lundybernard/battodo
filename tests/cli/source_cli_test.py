@@ -9,7 +9,8 @@ from pathlib import Path
 from unittest import TestCase
 
 from tests.environment import SOURCE_VAR
-from tests.integration.lists_test import source_dir, write
+from tests.integration.lists_test import write
+from tests.sources import empty_dir, make_source, source_dir
 
 from .cli_runner import run_cli
 
@@ -21,7 +22,7 @@ class NoListsTests(TestCase):
 
     def setUp(t) -> None:
         # The answer of `view` names the resolved path.
-        t.source = source_dir(t).resolve()
+        t.source = empty_dir(t).resolve()
 
     def assert_answers(t, source: Path, view_text: str) -> None:
         """Run each command on `source`: `backfill` alone succeeds."""
@@ -139,9 +140,8 @@ class SourcePathTests(TestCase):
 
     def setUp(t) -> None:
         # A resolved path, so that each link below is the only one.
-        t.home = source_dir(t).resolve()
-        t.source = t.home / 'todo'
-        t.source.mkdir()
+        t.home = empty_dir(t).resolve()
+        t.source = make_source(t.home / 'todo')
         write(t.source, 'a-list', '- [ ] A task')
         t.empty = t.home / 'empty'
         t.empty.mkdir()

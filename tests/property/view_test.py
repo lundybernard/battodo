@@ -17,7 +17,6 @@ from functools import cached_property
 from json import loads
 from os import environ
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from typing import Any
 from unittest import TestCase
 from unittest.mock import patch
@@ -31,6 +30,7 @@ from battodo.present import SelectionJsonView, View
 from battodo.present.selection import RANK_PLACES
 from battodo.rank import DEFAULT_DUE_CURVE, multiplier, parse_curve, rank
 from battodo.view import TOP_N, Selection
+from tests.sources import temporary_source
 
 from .rank_test import PARENT_LINES, earliest_due
 from .strategies import document, grammar
@@ -135,8 +135,7 @@ def published(lines: list[str]) -> dict[str, Any]:
 @contextmanager
 def source(lines: list[str]) -> Iterator[Path]:
     """A source directory holding `lines` as its one list file."""
-    with TemporaryDirectory() as tmp:
-        directory = Path(tmp)
+    with temporary_source() as directory:
         path = directory / f'{CATEGORY}.md'
         path.write_text(document(lines), encoding='utf-8')
         yield directory

@@ -3,15 +3,14 @@ from stat import S_IMODE
 from unittest import TestCase
 
 from battodo.mutate.replacement import Replacement
-
-from .lists_test import source_dir
+from tests.sources import empty_dir
 
 
 class ReplacementTests(TestCase):
     """Contract tests for battodo.mutate.replacement.Replacement."""
 
     def setUp(t) -> None:
-        t.source = source_dir(t)
+        t.source = empty_dir(t)
         t.path = t.source / 'a-list.md'
         t.path.write_text('the old text\n', encoding='utf-8')
 
