@@ -9,8 +9,7 @@ from typing import Any
 from unittest import TestCase
 
 from tests.environment import SOURCE_VAR
-from tests.events import a_task_close, journal_events
-from tests.sources import source_dir, write
+from tests.events import a_task_close_source
 
 from .cli_runner import run_cli
 
@@ -55,19 +54,11 @@ class ReopenLineTests(TestCase):
         }
         for name, (title, fields, options, line) in cases.items():
             with t.subTest(name):
-                source = a_closed_source(t, title, fields)
+                source = a_task_close_source(t, title, fields)
 
                 ret = cli_update(source, 'cl01ab', *options)
 
                 t.assertEqual(ret, (f'{line}\n{source}/a-list.md\n', '', 0))
-
-
-def a_closed_source(t: TestCase, title: str, fields: dict[str, str]) -> Path:
-    """A source whose journal closes the task cl01ab of `a-list`."""
-    source = source_dir(t)
-    write(source, 'a-list', '- [ ] A task that stays [P:1] [ID:ts01ab]')
-    journal_events(source, a_task_close('cl01ab', title, fields))
-    return source
 
 
 def cli_update(

@@ -14,11 +14,12 @@ from unittest.mock import MagicMock, patch
 
 from battodo.journal import Journal
 from tests.environment import CLOCK, SOURCE_VAR
+from tests.events import a_task_close_source
 from tests.samples import an_id_choice
 from tests.sources import held, source_dir, write
 
 from .cli_runner import run_cli
-from .reopen_line_cli_test import a_closed_source, cli_update
+from .reopen_line_cli_test import cli_update
 from .reopen_record_cli_test import cli_done
 
 
@@ -116,7 +117,7 @@ class EmptyValueTests(TestCase):
 
     def test_title_of_a_closed_task(t) -> None:
         """A closed task opens with one space in place of its title."""
-        source = a_closed_source(t, 'A closed task', {'ID': 'cl01ab'})
+        source = a_task_close_source(t, 'A closed task', {'ID': 'cl01ab'})
         path = source / 'a-list.md'
 
         ret = cli_update(source, 'cl01ab', '--title', '')

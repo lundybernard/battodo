@@ -8,11 +8,11 @@ from json import dumps
 from unittest import TestCase
 
 from battodo.journal import Journal
-from tests.events import a_task_close, journal_events
+from tests.events import a_task_close, a_task_close_source, journal_events
 from tests.sources import source_dir, write
 
 from .empty_input_cli_test import last_delta
-from .reopen_line_cli_test import a_closed_source, cli_update
+from .reopen_line_cli_test import cli_update
 
 
 class UpdateInputTests(TestCase):
@@ -22,7 +22,7 @@ class UpdateInputTests(TestCase):
 
     def test_attributes_of_a_reopen(t) -> None:
         """A reopen records its attributes, and its note after them."""
-        source = a_closed_source(t, 'A closed task', {})
+        source = a_task_close_source(t, 'A closed task', {})
         path = source / 'a-list.md'
 
         ret = cli_update(

@@ -3,11 +3,10 @@
 from unittest import TestCase
 
 from tests.environment import SOURCE_VAR
-from tests.sources import empty_dir, source_dir, write
+from tests.sources import empty_dir, file_texts, source_dir, write
 
 from .cli_runner import run_cli
 from .damaged_journal_cli_test import RECORD
-from .move_failure_cli_test import files
 
 HISTORY = '.journal/log.jsonl'
 
@@ -29,30 +28,30 @@ class InitCommandTests(TestCase):
                 ret = run_cli(['init'], {SOURCE_VAR: str(source)})
 
                 t.assertEqual(ret, (f'initialized {source}\n', '', 0))
-                t.assertEqual(files(source), {HISTORY: ''})
+                t.assertEqual(file_texts(source), {HISTORY: ''})
 
     def test_lists(t) -> None:
         """A directory that holds lists keeps them as they are."""
         source = empty_dir(t).resolve()
         write(source, 'a-list', '- [ ] A task with no id')
-        before = files(source)
+        before = file_texts(source)
 
         ret = run_cli(['init'], {SOURCE_VAR: str(source)})
 
         t.assertEqual(ret, (f'initialized {source}\n', '', 0))
-        t.assertEqual(files(source), before | {HISTORY: ''})
+        t.assertEqual(file_texts(source), before | {HISTORY: ''})
 
     def test_initialized_source(t) -> None:
         """A second `init` changes nothing, and says so."""
         source = source_dir(t).resolve()
         write(source, 'a-list', '- [ ] A task')
         (source / HISTORY).write_text(RECORD, encoding='utf-8')
-        before = files(source)
+        before = file_texts(source)
 
         ret = run_cli(['init'], {SOURCE_VAR: str(source)})
 
         t.assertEqual(ret, (f'{source} is already initialized\n', '', 0))
-        t.assertEqual(files(source), before)
+        t.assertEqual(file_texts(source), before)
 
     def test_relative_path(t) -> None:
         """The answer names the resolved path of the source."""

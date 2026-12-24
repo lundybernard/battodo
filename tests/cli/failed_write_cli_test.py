@@ -9,12 +9,12 @@ from typing import Any
 from unittest import TestCase
 
 from tests.environment import SOURCE_VAR
+from tests.sources import file_texts
 
 from .cli_runner import run_cli
 from .move_failure_cli_test import (
     SOURCE_FILES,
-    a_source,
-    files,
+    a_two_list_source,
     make_read_only,
     no_room,
 )
@@ -38,7 +38,7 @@ class FailedWriteTests(TestCase):
         }
         for name, args in cases.items():
             with t.subTest(name):
-                source = a_source(t)
+                source = a_two_list_source(t)
 
                 with no_room():
                     ret = run_on(source, *args)
@@ -46,7 +46,7 @@ class FailedWriteTests(TestCase):
                 listed = source / 'a-list.md'
                 message = f"[Errno 27] File too large: '{listed}'\n"
                 t.assertEqual(ret, ('', message, 1))
-                t.assertEqual(files(source), SOURCE_FILES)
+                t.assertEqual(file_texts(source), SOURCE_FILES)
 
     def test_bad_title(t) -> None:
         """A list keeps its text when the new text cannot be encoded."""
@@ -75,7 +75,7 @@ class FailedWriteTests(TestCase):
         }
         for name, (args, list_name, position) in cases.items():
             with t.subTest(name):
-                source = a_source(t)
+                source = a_two_list_source(t)
 
                 ret = run_on(source, *args)
 
@@ -84,19 +84,19 @@ class FailedWriteTests(TestCase):
                     f"can't encode character '\\udce9' in position {position}:"
                     ' surrogates not allowed\n'
                 )
-                t.assertEqual(files(source), SOURCE_FILES)
+                t.assertEqual(file_texts(source), SOURCE_FILES)
                 t.assertEqual(ret, ('', message, 1))
 
     def test_read_only_source(t) -> None:
         """A source that takes no new file refuses the write of a list."""
-        source = a_source(t)
+        source = a_two_list_source(t)
         make_read_only(t, source)
 
         ret = run_on(source, 'task', 'ts01ab', 'update', '-p', '2')
 
         listed = source / 'a-list.md'
         message = f"[Errno 13] Permission denied: '{listed}'\n"
-        t.assertEqual(files(source), SOURCE_FILES)
+        t.assertEqual(file_texts(source), SOURCE_FILES)
         t.assertEqual(ret, ('', message, 1))
 
 

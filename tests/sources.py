@@ -73,3 +73,12 @@ def held(source: Path) -> dict[str, bytes]:
         for path in sorted(source.rglob('*'))
             if path.is_file()
     }  # fmt: skip
+
+
+def file_texts(source: Path) -> dict[str, str]:
+    """The text of every file of `source`, by its path below it."""
+    return {
+        str(path.relative_to(source)): path.read_text(encoding='utf-8')
+        for path in source.rglob('*')
+            if path.is_file()
+    }  # fmt: skip

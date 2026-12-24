@@ -7,13 +7,14 @@ of the list and the record in the journal.
 from unittest import TestCase
 
 from tests.environment import SOURCE_VAR
+from tests.events import a_task_close_source
 from tests.samples import an_id_choice
 from tests.sources import source_dir, write
 
 from .cli_runner import run_cli
 from .close_record_cli_test import records
 from .empty_input_cli_test import last_delta
-from .reopen_line_cli_test import a_closed_source, cli_update
+from .reopen_line_cli_test import cli_update
 
 
 class CommandRecordTests(TestCase):
@@ -105,7 +106,7 @@ class CommandRecordTests(TestCase):
 
     def test_delta_of_a_reopen(t) -> None:
         """The opening of a task stands after the change in the delta."""
-        source = a_closed_source(t, 'A closed task', {'ID': 'cl01ab'})
+        source = a_task_close_source(t, 'A closed task', {'ID': 'cl01ab'})
         path = source / 'a-list.md'
 
         ret = cli_update(source, 'cl01ab', '-p', '2')

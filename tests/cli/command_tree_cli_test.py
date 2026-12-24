@@ -5,9 +5,10 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from tests.environment import CLOCK, SOURCE_VAR, TZ
+from tests.sources import file_texts
 
 from .cli_runner import run_cli
-from .move_failure_cli_test import a_source, files
+from .move_failure_cli_test import a_two_list_source
 
 NO_COMMAND = 'the following arguments are required: <command>'
 
@@ -18,7 +19,7 @@ class CommandTreeTests(TestCase):
     maxDiff = None
 
     def setUp(t) -> None:
-        t.source = a_source(t)
+        t.source = a_two_list_source(t)
         t.env = {SOURCE_VAR: str(t.source)}
 
     def test_lines(t) -> None:
@@ -102,7 +103,7 @@ class CommandTreeTests(TestCase):
                 'unrecognized arguments: -p',
             ),
         ]
-        before = files(t.source)
+        before = file_texts(t.source)
 
         for line, refusal in cases:
             with t.subTest(' '.join(line)):
@@ -110,4 +111,4 @@ class CommandTreeTests(TestCase):
 
                 t.assertEqual((out, code), ('', 2))
                 t.assertIn(refusal, err)
-                t.assertEqual(files(t.source), before)
+                t.assertEqual(file_texts(t.source), before)

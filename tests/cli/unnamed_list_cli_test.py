@@ -9,10 +9,9 @@ from unittest import TestCase
 
 from tests.environment import SOURCE_VAR
 from tests.events import a_task_close, journal_events
-from tests.sources import source_dir, write
+from tests.sources import file_texts, source_dir, write
 
 from .cli_runner import run_cli
-from .move_failure_cli_test import files
 
 # The names of the files, without `.md`: the first file is `.md`.
 NAMES = ('', ' ', '.hidden', '.md')
@@ -74,7 +73,7 @@ class UnnamedListTests(TestCase):
             for command, args in cases.items():
                 with t.subTest(command, file=f'{name}.md'):
                     source = a_source(t, name)
-                    before = files(source)
+                    before = file_texts(source)
                     stem = Path(f'{name}.md').stem
 
                     ret = run_on(source, *args(stem))
@@ -84,7 +83,7 @@ class UnnamedListTests(TestCase):
                         'available: a-list\n'
                     )
                     t.assertEqual(ret, ('', refusal, 1))
-                    t.assertEqual(files(source), before)
+                    t.assertEqual(file_texts(source), before)
 
     def test_reopen(t) -> None:
         """A task that closed in the file does not reopen there."""
@@ -95,7 +94,7 @@ class UnnamedListTests(TestCase):
                 close = a_task_close('cl01ab', 'A closed task', {})
                 close[2]['snapshot']['list'] = stem
                 journal_events(source, close)
-                before = files(source)
+                before = file_texts(source)
 
                 ret = run_on(source, 'task', 'cl01ab', 'update')
 
@@ -103,18 +102,18 @@ class UnnamedListTests(TestCase):
                     f'no list named {stem!r} in {source}; available: a-list\n'
                 )
                 t.assertEqual(ret, ('', refusal, 1))
-                t.assertEqual(files(source), before)
+                t.assertEqual(file_texts(source), before)
 
     def test_backfill(t) -> None:
         for name in NAMES:
             with t.subTest('the file is not stamped', file=f'{name}.md'):
                 source = a_source(t, name)
-                before = files(source)
+                before = file_texts(source)
 
                 ret = run_on(source, 'backfill')
 
                 t.assertEqual(ret, ('nothing to backfill\n', '', 0))
-                t.assertEqual(files(source), before)
+                t.assertEqual(file_texts(source), before)
 
 
 def a_source(t: TestCase, name: str) -> Path:

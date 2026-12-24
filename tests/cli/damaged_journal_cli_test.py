@@ -11,10 +11,9 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from tests.environment import CLOCK, SOURCE_VAR, TZ
-from tests.sources import source_dir
+from tests.sources import file_texts, source_dir
 
 from .cli_runner import run_cli
-from .move_failure_cli_test import files
 
 FROZEN = datetime(2026, 8, 5, 10, 30, tzinfo=TZ)
 A_LIST = '# Chores\n\n## Open\n\n- [ ] Water the plants [ID:aa11aa]\n'
@@ -189,7 +188,7 @@ class DamagedJournalTests(TestCase):
                     run_cli(args, t.env)
                 records = t.log.read_text().splitlines()
                 t.log.write_text(damage(*records))
-                before = files(t.source)
+                before = file_texts(t.source)
 
                 out, err, code = run_cli(['task', selector, 'update'], t.env)
 
@@ -200,7 +199,7 @@ class DamagedJournalTests(TestCase):
                     f'lines of {t.log} are unreadable: 2\n',
                 )
                 t.assertEqual((out, code), ('', 1))
-                t.assertEqual(files(t.source), before)
+                t.assertEqual(file_texts(t.source), before)
 
     def test_history(t) -> None:
         t.log.write_text(f'{RECORD}\n{CUT_LINE}\n{CLOSE}\n{CUT_LINE}\n')

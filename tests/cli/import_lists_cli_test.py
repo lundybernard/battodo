@@ -31,7 +31,7 @@ from tests.import_script import (
 )
 from tests.sources import empty_dir
 
-from .source_lock_cli_test import SHORT, held
+from .source_lock_cli_test import SHORT, locked
 
 # A list with each line that the import changes, and each that it keeps.
 ALPHA = """# Alpha
@@ -196,7 +196,7 @@ class DryRunTests(TestCase):
     def test_held_lock(t) -> None:
         write_files(t.source, alpha=ALPHA)
 
-        with held(t.source):
+        with locked(t.source):
             ret = run_script(str(t.source))
 
         refusal = (

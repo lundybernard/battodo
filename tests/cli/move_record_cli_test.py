@@ -6,11 +6,12 @@ the whole output, the text of each list and each event of the journal.
 
 from unittest import TestCase
 
+from tests.events import a_task_close_source
 from tests.samples import an_id_choice
 from tests.sources import source_dir, write
 
 from .close_record_cli_test import records
-from .reopen_line_cli_test import a_closed_source, cli_update
+from .reopen_line_cli_test import cli_update
 
 
 class MoveRecordTests(TestCase):
@@ -87,7 +88,7 @@ class MoveRecordTests(TestCase):
 
     def test_closed_task(t) -> None:
         """The list stands after the field in the delta of a reopen."""
-        source = a_closed_source(t, 'A closed task', {'ID': 'cl01ab'})
+        source = a_task_close_source(t, 'A closed task', {'ID': 'cl01ab'})
         left = source / 'a-list.md'
         other = '- [ ] A task of the other list [ID:ol01ab]'
         joined = write(source, 'b-list', other)

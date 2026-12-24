@@ -1,4 +1,4 @@
-"""The shared journal events, and a source that holds them."""
+"""The shared journal events, and the sources that hold them."""
 
 from pathlib import Path
 from typing import Any
@@ -6,6 +6,7 @@ from unittest import TestCase
 
 from battodo.journal import Event, Journal
 from tests.samples import a_source
+from tests.sources import source_dir, write
 
 # A list whose top-level task keeps a closed subtask, and a closed
 # subtask below that. The titles name the role each line plays.
@@ -206,6 +207,16 @@ def a_closed_source(t: TestCase) -> Path:
     held = source / 'a-held-list.md'
     held.write_text(HELD_LIST, encoding='utf-8')
     journal_events(source, *CLOSED_EVENTS)
+    return source
+
+
+def a_task_close_source(
+    t: TestCase, title: str, fields: dict[str, str]
+) -> Path:
+    """A source whose journal closes the task cl01ab of `a-list`."""
+    source = source_dir(t)
+    write(source, 'a-list', '- [ ] A task that stays [P:1] [ID:ts01ab]')
+    journal_events(source, a_task_close('cl01ab', title, fields))
     return source
 
 

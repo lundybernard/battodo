@@ -10,11 +10,10 @@ from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
 from tests.environment import CLOCK, SOURCE_VAR
-from tests.sources import empty_dir, make_source, source_dir, write
+from tests.sources import empty_dir, file_texts, make_source, source_dir, write
 
 from .cli_runner import run_cli
 from .damaged_journal_cli_test import RECORD
-from .move_failure_cli_test import files
 from .view_cli_test import FROZEN
 
 SHOW = ('task', 'a task', 'show')
@@ -58,7 +57,7 @@ class NoListsTests(TestCase):
             'a missing directory': t.source / 'missing',
             'a directory of lists with no history': lists,
         }
-        before = files(t.source)
+        before = file_texts(t.source)
 
         for case, source in cases.items():
             env = {SOURCE_VAR: str(source)}
@@ -71,7 +70,7 @@ class NoListsTests(TestCase):
                     ret = run_cli(list(args), env)
                     t.assertEqual(ret, ('', refusal, 1))
 
-        t.assertEqual(files(t.source), before)
+        t.assertEqual(file_texts(t.source), before)
         t.assertFalse((t.source / 'missing').exists())
 
     def test_no_task(t) -> None:
@@ -105,7 +104,7 @@ class NoListsTests(TestCase):
             t.assertEqual(code, 0)
             t.assertEqual(err, '')
 
-        t.assertEqual(files(source), {'.journal/log.jsonl': ''})
+        t.assertEqual(file_texts(source), {'.journal/log.jsonl': ''})
 
     @patch(CLOCK, autospec=True)
     def test_new_source(t, clock: MagicMock) -> None:

@@ -11,11 +11,12 @@ from pathlib import Path
 from resource import RLIMIT_FSIZE, getrlimit, setrlimit
 from unittest import TestCase
 
+from tests.events import a_task_close_source
 from tests.samples import an_id_choice
-from tests.sources import source_dir, write
+from tests.sources import file_texts, source_dir, write
 
 from .close_record_cli_test import records
-from .reopen_line_cli_test import a_closed_source, cli_update
+from .reopen_line_cli_test import cli_update
 
 A_LIST = """\
 # a-list
@@ -35,7 +36,7 @@ B_LIST = """\
 
 - [ ] A task of the other list [ID:ol01ab]
 """
-# Every file of `a_source`, by its path: the history holds no event.
+# Every file of `a_two_list_source`, by its path: the history holds no event.
 SOURCE_FILES = {
     '.journal/log.jsonl': '',
     'a-list.md': A_LIST,
@@ -65,7 +66,7 @@ class MoveFailureTests(TestCase):
         }
         for name, (args, list_name) in cases.items():
             with t.subTest(name):
-                source = a_source(t)
+                source = a_two_list_source(t)
                 joined = source / f'{list_name}.md'
                 make_read_only(t, joined)
 
@@ -73,7 +74,7 @@ class MoveFailureTests(TestCase):
 
                 message = f"[Errno 13] Permission denied: '{joined}'\n"
                 t.assertEqual(ret, ('', message, 1))
-                t.assertEqual(files(source), SOURCE_FILES)
+                t.assertEqual(file_texts(source), SOURCE_FILES)
 
     def test_unwritable_source(t) -> None:
         """The list the task leaves refuses the write.
@@ -115,7 +116,7 @@ class MoveFailureTests(TestCase):
             with t.subTest(name):
                 id_choice.reset_mock()
                 id_choice.side_effect = 'ni01ab'
-                source = a_source(t)
+                source = a_two_list_source(t)
                 left = source / 'a-list.md'
                 make_read_only(t, left)
 
@@ -124,36 +125,36 @@ class MoveFailureTests(TestCase):
                 message = f"[Errno 13] Permission denied: '{left}'\n"
                 t.assertEqual(ret, ('', message, 1))
                 t.assertEqual(
-                    files(source), SOURCE_FILES | {'b-list.md': joined}
+                    file_texts(source), SOURCE_FILES | {'b-list.md': joined}
                 )
 
     def test_no_room(t) -> None:
         """The list the task joins runs out of room: no file changes."""
-        source = a_source(t)
+        source = a_two_list_source(t)
         joined = source / 'b-list.md'
 
         with no_room():
             ret = cli_update(source, 'tm01ab', '--list', 'b-list')
 
         t.assertEqual(ret, ('', f"[Errno 27] File too large: '{joined}'\n", 1))
-        t.assertEqual(files(source), SOURCE_FILES)
+        t.assertEqual(file_texts(source), SOURCE_FILES)
 
     def test_closed_task(t) -> None:
         """A reopen in another list writes that list alone."""
         with t.subTest('the list the task joins refuses: no file changes'):
-            source = a_closed_source(t, 'A closed task', {'ID': 'cl01ab'})
+            source = a_task_close_source(t, 'A closed task', {'ID': 'cl01ab'})
             joined = write(source, 'b-list', '- [ ] A task of the other list')
-            before = files(source)
+            before = file_texts(source)
             make_read_only(t, joined)
 
             ret = cli_update(source, 'cl01ab', '--list', 'b-list')
 
             message = f"[Errno 13] Permission denied: '{joined}'\n"
             t.assertEqual(ret, ('', message, 1))
-            t.assertEqual(files(source), before)
+            t.assertEqual(file_texts(source), before)
 
         with t.subTest('the list the task left refuses: the task reopens'):
-            source = a_closed_source(t, 'A closed task', {'ID': 'cl01ab'})
+            source = a_task_close_source(t, 'A closed task', {'ID': 'cl01ab'})
             joined = write(source, 'b-list', '- [ ] A task of the other list')
             make_read_only(t, source / 'a-list.md')
 
@@ -173,21 +174,12 @@ class MoveFailureTests(TestCase):
             )
 
 
-def a_source(t: TestCase) -> Path:
+def a_two_list_source(t: TestCase) -> Path:
     """A source with no event, that holds `a-list` and `b-list`."""
     source = source_dir(t)
     (source / 'a-list.md').write_text(A_LIST, encoding='utf-8')
     (source / 'b-list.md').write_text(B_LIST, encoding='utf-8')
     return source
-
-
-def files(source: Path) -> dict[str, str]:
-    """The text of every file of `source`, by its path below it."""
-    return {
-        str(path.relative_to(source)): path.read_text(encoding='utf-8')
-        for path in source.rglob('*')
-            if path.is_file()
-    }  # fmt: skip
 
 
 def make_read_only(t: TestCase, path: Path) -> None:

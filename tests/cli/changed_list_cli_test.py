@@ -15,9 +15,10 @@ from unittest.mock import patch
 from battodo.mutate.changeset import Changeset
 from battodo.mutate.replacement import Replacement
 from tests.events import a_task_close, journal_events
+from tests.sources import file_texts
 
 from .failed_write_cli_test import run_on
-from .move_failure_cli_test import a_source, files
+from .move_failure_cli_test import a_two_list_source
 
 OTHER_LINE = '- [ ] A task of another writer [ID:aw01ab]\n'
 LIST_NAMES = ['a-list.md', 'b-list.md']
@@ -49,26 +50,28 @@ class ChangedListTests(TestCase):
         }
         for name, (args, list_name) in cases.items():
             with t.subTest(name):
-                source = a_closed_source(t)
+                source = a_closed_two_list_source(t)
                 changed = source / f'{list_name}.md'
-                before = files(source)
+                before = file_texts(source)
 
                 with another_writer(add_line, changed):
                     ret = run_on(source, *args)
 
                 text = before[changed.name] + OTHER_LINE
                 t.assertEqual(ret, ('', refusal(changed), 1))
-                t.assertEqual(files(source), {**before, changed.name: text})
+                t.assertEqual(
+                    file_texts(source), {**before, changed.name: text}
+                )
 
     def test_changed_between_writes(t) -> None:
         """`backfill` stops at the list, and a second run stamps the rest."""
-        source = a_source(t)
+        source = a_two_list_source(t)
         changed = source / 'b-list.md'
-        before = files(source)
+        before = file_texts(source)
 
         with another_writer(add_line, changed, (Replacement, 'write')):
             ret = run_on(source, 'backfill')
-        stopped = files(source)
+        stopped = file_texts(source)
 
         text = before['b-list.md'] + OTHER_LINE
         t.assertEqual(ret, ('', refusal(changed), 1))
@@ -77,7 +80,7 @@ class ChangedListTests(TestCase):
 
         # The second run starts from the lists that the first one leaves.
         ret = run_on(source, 'backfill')
-        after = files(source)
+        after = file_texts(source)
 
         t.assertEqual(ret, ('b-list.md: stamped 2\n', '', 0))
         t.assertEqual(after['a-list.md'], stopped['a-list.md'])
@@ -98,7 +101,7 @@ class ChangedListTests(TestCase):
         }
         for name, (change, names) in cases.items():
             with t.subTest(name):
-                source = a_source(t)
+                source = a_two_list_source(t)
                 changed = source / 'a-list.md'
 
                 with another_writer(change, changed):
@@ -110,24 +113,24 @@ class ChangedListTests(TestCase):
 
     def test_other_list(t) -> None:
         """A change to a list that the command does not write is no refusal."""
-        source = a_source(t)
+        source = a_two_list_source(t)
         other = source / 'b-list.md'
-        before = files(source)
+        before = file_texts(source)
 
         with another_writer(add_line, other):
             _, err, code = run_on(
                 source, 'task', 'ts01ab', 'update', '-p', '2'
             )
 
-        after = files(source)
+        after = file_texts(source)
         t.assertEqual((err, code), ('', 0))
         t.assertEqual(after['b-list.md'], before['b-list.md'] + OTHER_LINE)
         t.assertIn('A task that stays [P:2]', after['a-list.md'])
 
 
-def a_closed_source(t: TestCase) -> Path:
+def a_closed_two_list_source(t: TestCase) -> Path:
     """Two lists, and a journal that closes the task cl01ab of `a-list`."""
-    source = a_source(t)
+    source = a_two_list_source(t)
     journal_events(
         source, a_task_close('cl01ab', 'A closed', {'ID': 'cl01ab'})
     )

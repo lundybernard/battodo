@@ -16,10 +16,10 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from tests.environment import CLOCK, TZ
+from tests.sources import file_texts
 
-from .changed_list_cli_test import OTHER_LINE, a_closed_source
+from .changed_list_cli_test import OTHER_LINE, a_closed_two_list_source
 from .failed_write_cli_test import run_on
-from .move_failure_cli_test import files
 
 FROZEN = datetime(2026, 8, 5, 10, 30, tzinfo=TZ)
 # A wait that ends soon, in seconds.
@@ -51,10 +51,10 @@ class SourceLockTests(TestCase):
         }
         for name, args in cases.items():
             with t.subTest(name):
-                source = a_closed_source(t)
-                before = files(source)
+                source = a_closed_two_list_source(t)
+                before = file_texts(source)
 
-                with held(source):
+                with locked(source):
                     ret = run_on(source, *args)
 
                 message = (
@@ -62,7 +62,7 @@ class SourceLockTests(TestCase):
                     'run the command again\n'
                 )
                 t.assertEqual(ret, ('', message, 1))
-                t.assertEqual(files(source), before)
+                t.assertEqual(file_texts(source), before)
 
     def test_freed(t) -> None:
         """A command that waits works on what the other command wrote."""
@@ -82,10 +82,10 @@ class SourceLockTests(TestCase):
         }
         for name, (args, written) in cases.items():
             with t.subTest(name):
-                source = a_closed_source(t)
+                source = a_closed_two_list_source(t)
                 listed = source / 'a-list.md'
 
-                with held_during_a_write(source, listed):
+                with locked_during_a_write(source, listed):
                     _, err, code = run_on(source, *args)
 
                 text = listed.read_text(encoding='utf-8')
@@ -95,7 +95,7 @@ class SourceLockTests(TestCase):
 
     def test_read_commands(t) -> None:
         """A read command answers while another process holds the lock."""
-        source = a_closed_source(t)
+        source = a_closed_two_list_source(t)
         run_on(source, 'task', 'ts01ab', 'done')
         commands = [
             ['view'],
@@ -107,7 +107,7 @@ class SourceLockTests(TestCase):
             with t.subTest(args[-1]):
                 free = run_on(source, *args)
 
-                with held(source):
+                with locked(source):
                     ret = run_on(source, *args)
 
                 t.assertEqual(ret, free)
@@ -115,7 +115,7 @@ class SourceLockTests(TestCase):
 
 
 @contextmanager
-def held(source: Path) -> Iterator[None]:
+def locked(source: Path) -> Iterator[None]:
     """Hold the lock on `source`, as another process does."""
     descriptor = os_open(source, O_RDONLY)
     flock(descriptor, LOCK_EX)
@@ -126,7 +126,7 @@ def held(source: Path) -> Iterator[None]:
 
 
 @contextmanager
-def held_during_a_write(source: Path, listed: Path) -> Iterator[None]:
+def locked_during_a_write(source: Path, listed: Path) -> Iterator[None]:
     """Hold the lock for a command that read `listed`, and writes it soon.
 
     The write frees the lock, inside the wait of the command under test.
