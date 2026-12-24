@@ -23,11 +23,6 @@ SWITCHES = ('false', 'true')
 PARKED_MARKER = 'battodo:parked'
 
 
-def discover_lists(directory: Path) -> list[Path]:
-    """The file of every todo list in `directory`, as TodoSource reads it."""
-    return [todo.path for todo in TodoSource(directory).lists]
-
-
 class TodoSource:
     """The todo lists and the journal of one source directory, read once.
 

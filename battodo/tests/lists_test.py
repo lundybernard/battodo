@@ -18,7 +18,6 @@ from ..lists import (
     TodoSource,
     UninitializedError,
     category_order,
-    discover_lists,
     full_view,
     item_count,
     source_path,
@@ -47,23 +46,6 @@ def a_list(name: str) -> Mock:
     todo = Mock(spec=['name'])
     todo.name = name
     return todo
-
-
-class DiscoverListsTests(TestCase):
-    """Unit tests for battodo.lists.discover_lists."""
-
-    @patch(f'{SRC}.TodoSource', autospec=True)
-    def test_paths(t, todo_source: MagicMock) -> None:
-        todo_source.return_value.lists = [
-            Mock(spec=['path'], path=path)
-            for path in (sentinel.path, sentinel.another_path)
-        ]
-
-        ret = discover_lists(sentinel.directory)
-
-        # The source decides which files are lists, and their order.
-        todo_source.assert_called_once_with(sentinel.directory)
-        t.assertEqual(ret, [sentinel.path, sentinel.another_path])
 
 
 class TodoSourceTests(TestCase):

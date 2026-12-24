@@ -257,7 +257,7 @@ class TodoDocument:
         ------
         StopIteration
             There is no `## Open` heading. Carrying one is what makes a
-            file a todo list at all, so `discover_lists` has already
+            file a todo list at all, so `TodoSource.lists` has already
             ruled this out for every caller that goes through it.
         """
         index = self.open_end
