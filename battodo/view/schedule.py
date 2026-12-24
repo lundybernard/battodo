@@ -1,6 +1,8 @@
 """The schedule of a view: when each category is open (ADR 0018)."""
 
 import re
+from datetime import datetime
+from functools import cached_property
 from typing import NamedTuple
 
 from ..repeat import WEEKDAYS
@@ -17,6 +19,66 @@ DAY_HOURS = 24
 ENTRY_ERROR = 'a view.windows entry must read <category>=<window>'
 WINDOW_ERROR = 'a view.windows window must read <days> <start>-<end>'
 NAME_ERROR = 'view.windows names a category twice'
+
+
+class Schedule:
+    """The windows and the always-open names of a view, read at one moment."""
+
+    def __init__(
+        self,
+        now: datetime,
+        *,
+        windows: str,
+        always_active: str,
+    ) -> None:
+        self._now = now
+        self._raw_windows = windows
+        self._raw_always_active = always_active
+
+    @property
+    def active(self) -> set[str]:
+        """The categories open at `now`: the always-open names, and each
+        category with a window that holds now.
+        """
+        raise NotImplementedError
+
+    @property
+    def _always_open(self) -> set[str]:
+        """The categories no window shuts."""
+        raise NotImplementedError
+
+    @property
+    def _in_window(self) -> set[str]:
+        """The categories with a window that holds now."""
+        raise NotImplementedError
+
+    @cached_property
+    def _windows(self) -> dict[str, list['Window']]:
+        """The windows of each category that has any.
+
+        Raises
+        ------
+        ValueError
+            The configured windows do not read.
+        """
+        raise NotImplementedError
+
+    @property
+    def _day(self) -> int:
+        """Which day of the week the clock falls on. Monday is 0."""
+        raise NotImplementedError
+
+    @property
+    def _hour(self) -> int:
+        """The hour of the day the clock reads."""
+        raise NotImplementedError
+
+    def shuts(self, category: str) -> bool:
+        """Whether `category` has windows and is not active.
+
+        A category with no window has no window to be outside of.
+        """
+        raise NotImplementedError
 
 
 def parse_windows(text: str) -> dict[str, list['Window']]:

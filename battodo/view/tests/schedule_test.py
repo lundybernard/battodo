@@ -1,10 +1,104 @@
+from datetime import datetime, timedelta, timezone
 from unittest import TestCase
+from unittest.mock import MagicMock, PropertyMock, patch, sentinel
 
 from ..schedule import (
+    Schedule,
     Window,
     parse_window,
     parse_windows,
 )
+
+SRC = 'battodo.view.schedule'
+
+
+class ScheduleTests(TestCase):
+    """Unit tests for battodo.view.schedule.Schedule."""
+
+    def setUp(t) -> None:
+        # A Wednesday, the third day of the week. It is Thursday in UTC.
+        zone = timezone(timedelta(hours=-7))
+        t.s = Schedule(
+            datetime(2026, 8, 5, 20, 30, tzinfo=zone),
+            windows='some-windows',
+            always_active='',
+        )
+
+    @patch.object(Schedule, '_in_window', new_callable=PropertyMock)
+    def test_active(t, in_window: PropertyMock) -> None:
+        with t.subTest('a category with a window that holds now is active'):
+            in_window.return_value = {'a-list'}
+            ret = t.s.active
+            t.assertEqual(ret, {'a-list'})
+
+        with t.subTest('an always-open name is active beside it'):
+            in_window.reset_mock()
+            in_window.return_value = {'a-list'}
+            t.s._raw_always_active = 'another-list'
+
+            ret = t.s.active
+
+            t.assertEqual(ret, {'a-list', 'another-list'})
+
+    def test__always_open(t) -> None:
+        with t.subTest('an empty text names no category'):
+            ret = t.s._always_open
+            t.assertEqual(ret, set())
+
+        with t.subTest('each name of the list, spaces and empties aside'):
+            t.s._raw_always_active = ' a-list,another-list , '
+            ret = t.s._always_open
+            t.assertEqual(ret, {'a-list', 'another-list'})
+
+    def test__in_window(t) -> None:
+        now, later = Window(2, 2, 20, 21), Window(3, 6, 20, 21)
+        cases: dict[str, tuple[list[Window], set[str]]] = {
+            'a window that holds now opens its category': ([now], {'a-list'}),
+            'one of several windows is enough': ([later, now], {'a-list'}),
+            'a window of later days does not open it': ([later], set()),
+        }
+
+        for name, (windows, expected) in cases.items():
+            with t.subTest(name):
+                t.s._windows = {'a-list': windows}
+                ret = t.s._in_window
+                t.assertEqual(ret, expected)
+
+    @patch(f'{SRC}.parse_windows', autospec=True)
+    def test__windows(t, parse_windows: MagicMock) -> None:
+        # Two reads: the text is decoded once.
+        ret = t.s._windows
+        t.assertIs(ret, parse_windows.return_value)
+
+        again = t.s._windows
+        t.assertIs(again, ret)
+        parse_windows.assert_called_once_with('some-windows')
+
+    def test__day(t) -> None:
+        ret = t.s._day
+        t.assertEqual(ret, 2)
+
+    def test__hour(t) -> None:
+        ret = t.s._hour
+        t.assertEqual(ret, 20)
+
+    @patch.object(Schedule, 'active', new_callable=PropertyMock)
+    def test_shuts(t, active: PropertyMock) -> None:
+        active.return_value = {'an-active-list'}
+        t.s._windows = {
+            'an-active-list': [sentinel.window],
+            'a-shut-list': [sentinel.window],
+        }
+        cases = {
+            'a category outside its windows is shut': ('a-shut-list', True),
+            'an active category is not shut': ('an-active-list', False),
+            'a category with no window is not shut': ('another-list', False),
+        }
+
+        for name, (category, expected) in cases.items():
+            with t.subTest(name):
+                ret = t.s.shuts(category)
+                t.assertEqual(ret, expected)
 
 
 class ParseWindowsTests(TestCase):
