@@ -1,3 +1,5 @@
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 from unittest import TestCase
@@ -150,29 +152,38 @@ class ChangesetTests(TestCase):
             steps.append(step)
             return value
 
+        @contextmanager
+        def appended(step: str) -> Iterator[None]:
+            steps.append(step)
+            try:
+                yield
+            except OSError:
+                steps.append(f'no {step}')
+                raise
+
         entries.side_effect = lambda: read('records', ['a record'])
         refuse_changed.side_effect = lambda changeset: steps.append('check')
         changed.side_effect = lambda: read('comparison', t.cs._lists)
         listed[t.path].write.side_effect = lambda: steps.append('list')
         listed[t.other].write.side_effect = lambda: steps.append('other')
         log = completed_log.return_value
-        log.append.side_effect = lambda entries: steps.append('log')
-        extend = journal.return_value.extend
-        extend.side_effect = lambda *args, **kwargs: steps.append('events')
+        log.appended.side_effect = lambda entries: appended('log')
+        extended = journal.return_value.extended
+        extended.side_effect = lambda *args, **kwargs: appended('events')
 
         t.cs.write()
 
-        with t.subTest('each read, each list, the log, then the events'):
+        with t.subTest('each check, the events, the log, then each list'):
             t.assertEqual(
                 steps,
                 [
                     'records',
                     'check',
+                    'events',
+                    'log',
                     'comparison',
                     'list',
                     'other',
-                    'log',
-                    'events',
                 ],
             )
 
@@ -187,11 +198,11 @@ class ChangesetTests(TestCase):
 
         with t.subTest('the log of the source takes the records'):
             completed_log.assert_called_once_with(SOURCE)
-            log.append.assert_called_once_with(['a record'])
+            log.appended.assert_called_once_with(['a record'])
 
         with t.subTest('one write of the events names the agent and the list'):
             journal.assert_called_once_with(SOURCE)
-            extend.assert_called_once_with(
+            extended.assert_called_once_with(
                 t.events, actor='agent', source_file='a-list.md'
             )
 
@@ -204,10 +215,10 @@ class ChangesetTests(TestCase):
             t.cs.write()
 
             t.assertEqual(
-                steps, ['records', 'check', 'other', 'log', 'events']
+                steps, ['records', 'check', 'events', 'log', 'other']
             )
 
-        with t.subTest('a failed write: nothing follows'):
+        with t.subTest('a failed list: the log and the events go again'):
             changed.reset_mock()
             listed[t.other].write.reset_mock()
             steps.clear()
@@ -222,7 +233,10 @@ class ChangesetTests(TestCase):
                 t.cs.write()
 
             t.assertIs(caught.exception, failure)
-            t.assertEqual(steps, ['records', 'check'])
+            t.assertEqual(
+                steps,
+                ['records', 'check', 'events', 'log', 'no log', 'no events'],
+            )
 
         with t.subTest('a changed list: nothing follows'):
             refuse_changed.reset_mock()

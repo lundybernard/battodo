@@ -129,14 +129,15 @@ class MoveFailureTests(TestCase):
                 )
 
     def test_no_room(t) -> None:
-        """The list the task joins runs out of room: no file changes."""
+        """The journal runs out of room: no file changes."""
         source = a_two_list_source(t)
-        joined = source / 'b-list.md'
+        journal = source / '.journal' / 'log.jsonl'
 
         with no_room():
             ret = cli_update(source, 'tm01ab', '--list', 'b-list')
 
-        t.assertEqual(ret, ('', f"[Errno 27] File too large: '{joined}'\n", 1))
+        message = f"[Errno 27] File too large: '{journal}'\n"
+        t.assertEqual(ret, ('', message, 1))
         t.assertEqual(file_texts(source), SOURCE_FILES)
 
     def test_closed_task(t) -> None:

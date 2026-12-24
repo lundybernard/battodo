@@ -1,7 +1,6 @@
-from io import TextIOWrapper
 from pathlib import Path
 from unittest import TestCase
-from unittest.mock import MagicMock, PropertyMock, patch
+from unittest.mock import MagicMock, PropertyMock, call, patch, sentinel
 
 from ..completed_log import CompletedLog
 from .samples import SOURCE
@@ -43,24 +42,29 @@ class CompletedLogTests(TestCase):
             t.assertEqual(ret, '')
             log.read_text.assert_not_called()
 
-    @patch.object(CompletedLog, 'lead', new_callable=PropertyMock)
-    @patch.object(CompletedLog, 'path', new_callable=PropertyMock)
-    def test_append(t, path: PropertyMock, lead: PropertyMock) -> None:
-        log = MagicMock(spec=Path)
-        handle = MagicMock(spec=TextIOWrapper)
-        log.open.return_value.__enter__.return_value = handle
-        path.return_value = log
-        lead.return_value = '\n'
+    @patch('battodo.completed_log.write_all', autospec=True)
+    @patch('battodo.completed_log.append_to', autospec=True)
+    @patch.object(CompletedLog, 'lead', '\n')
+    def test_appended(t, append_to: MagicMock, write_all: MagicMock) -> None:
+        opened = append_to.return_value
+        opened.__enter__.return_value = sentinel.handle
+        opened.__exit__.return_value = None
 
-        with t.subTest('the entries, after the lead, one per line'):
-            t.cl.append(['a record', 'another record'])
+        with t.subTest('the entries, after the lead, before the block'):
+            with t.cl.appended(['a record', 'another record']):
+                before_block = [*write_all.mock_calls]
+                opened.__exit__.assert_not_called()
 
-            log.open.assert_called_once_with('a', encoding='utf-8')
-            handle.write.assert_called_once_with(
-                '\na record\nanother record\n'
-            )
+            text = '\na record\nanother record\n'
+            t.assertEqual(before_block, [call(sentinel.handle, text)])
+            append_to.assert_called_once_with(SOURCE / 'completed.md')
 
-        with t.subTest('no entry: the log is not opened'):
-            log.open.reset_mock()
-            t.cl.append([])
-            log.open.assert_not_called()
+        with t.subTest('no entry: the block runs, and the log stays closed'):
+            append_to.reset_mock()
+            ran = []
+
+            with t.cl.appended([]):
+                ran.append('the block')
+
+            t.assertEqual(ran, ['the block'])
+            append_to.assert_not_called()

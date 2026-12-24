@@ -29,7 +29,7 @@ class FailedWriteTests(TestCase):
     maxDiff = None
 
     def test_no_room(t) -> None:
-        """A list that runs out of room keeps its text."""
+        """A source that runs out of room keeps each file."""
         cases = {
             'add': ['list', 'a-list', 'add', 'A new task'],
             'done': ['task', 'ts01ab', 'done'],
@@ -43,8 +43,9 @@ class FailedWriteTests(TestCase):
                 with no_room():
                     ret = run_on(source, *args)
 
-                listed = source / 'a-list.md'
-                message = f"[Errno 27] File too large: '{listed}'\n"
+                # The journal is the first file that a command writes.
+                journal = source / '.journal' / 'log.jsonl'
+                message = f"[Errno 27] File too large: '{journal}'\n"
                 t.assertEqual(ret, ('', message, 1))
                 t.assertEqual(file_texts(source), SOURCE_FILES)
 

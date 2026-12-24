@@ -185,9 +185,12 @@ btodo task <selector> note [TEXT] [--attrs ATTRS]
 ```
 
 - `<list>` is a filename stem: `chores` for `chores.md`.
-- A write replaces a list file as a whole. When the write of a list
-  fails, btodo exits 1, names the list file, and leaves its old text as
-  it was.
+- A command writes the journal, then the completed log for a close, then
+  the list. When one of them fails, btodo exits 1, prints the error, and
+  leaves each file as it was, so the same command works once the cause is
+  gone. A move between two lists can differ; see
+  [Reopen and move](#reopen-and-move). `backfill` keeps the stamps of the
+  lists that it wrote before the failure.
 - One write command at a time works on a source directory. Another one
   waits up to 5 seconds for it. Then it exits 1, writes nothing, and
   says `'<source>' is in use by another btodo: run the command again`.

@@ -79,16 +79,17 @@ class Changeset:
                 )
 
     def write(self) -> None:
-        """Write each list, then the log records, then the events.
+        """Write the events, then the log records, then each list.
 
         A list that holds its text already is not written, so file sync
-        sees no change. A failed write stops every write after it, so the
-        journal records no change that the lists do not hold.
+        sees no change. A failed write takes the events and the records
+        out again, so the journal records no change that the lists do not
+        hold.
 
         Raises
         ------
         OSError
-            A file cannot be read or written. The error of a list write
+            A file cannot be read, written or synced. The error of a write
             names its file.
         ValueError
             A list changed since the read, or a text cannot be encoded or
@@ -97,12 +98,14 @@ class Changeset:
         # Read before the first write, so an error changes no file.
         entries = self._entries
         self.refuse_changed()
-        for path, text in self._changed.items():
-            Replacement(path, text).write()
-        CompletedLog(self._source).append(entries)
-        Journal(self._source).extend(
-            self._events, actor=ACTOR, source_file=self._path.name
-        )
+        with (
+            Journal(self._source).extended(
+                self._events, actor=ACTOR, source_file=self._path.name
+            ),
+            CompletedLog(self._source).appended(entries),
+        ):
+            for path, text in self._changed.items():
+                Replacement(path, text).write()
 
     @property
     def _entries(self) -> list[str]:

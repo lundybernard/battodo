@@ -4,8 +4,11 @@ A write appends a record to the log, and a digest reads the records back.
 Both read the names from here.
 """
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from pathlib import Path
+
+from .append import append_to, write_all
 
 COMPLETED_LOG = 'completed.md'
 # Opens the attribute block that ends a completed-log record.
@@ -31,13 +34,22 @@ class CompletedLog:
         existing = self.path.read_text() if self.path.exists() else ''
         return '\n' if existing and not existing.endswith('\n') else ''
 
-    def append(self, entries: Sequence[str]) -> None:
-        """Append `entries`, one per line.
+    @contextmanager
+    def appended(self, entries: Sequence[str]) -> Iterator[None]:
+        """Append `entries`, one per line, then run the block.
 
+        An error of the write or of the block takes the entries out again.
         No entry leaves the log as it was, absent or not.
+
+        Raises
+        ------
+        OSError
+            The log cannot be opened, read or written.
         """
         if not entries:
+            yield
             return
-        lead = self.lead
-        with self.path.open('a', encoding='utf-8') as handle:
-            handle.write(lead + '\n'.join(entries) + '\n')
+        text = self.lead + '\n'.join(entries) + '\n'
+        with append_to(self.path) as handle:
+            write_all(handle, text)
+            yield
