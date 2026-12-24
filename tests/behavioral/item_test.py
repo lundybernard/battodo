@@ -20,14 +20,14 @@ class GetItemTests(TestCase):
         # Each case: the selector, the message.
         refused = {
             'nothing open matches': (
-                'Pack tools',
-                "no open task matches 'Pack tools'",
+                'A closed step',
+                "no open task matches 'A closed step'",
             ),
             'more than one does': (
-                'the',
+                'one of',
                 (
-                    "'the' matches 3 open tasks: 'Water the plants', "
-                    "'Chip the brush', 'Sand the rails'"
+                    "'one of' matches 3 open tasks: 'The top one of three', "
+                    "'A nested one of three', 'The low one of three'"
                 ),
             ),
         }

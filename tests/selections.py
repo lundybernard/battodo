@@ -13,10 +13,10 @@ _WORK = """# Work
 
 ## Open
 
-- [ ] Deck rebuild [P:4] [ID:9o71lx]
-  - [ ] Chip the brush [LOE:2]
-    - [ ] Sand the rails
-  - [x] Pack tools [LOE:1] [ID:pck001]
+- [ ] A parent task [P:4] [ID:pt01ab]
+  - [ ] A nested one of three [LOE:2]
+    - [ ] The low one of three
+  - [x] A closed step [LOE:1] [ID:cs01ab]
 - [ ] Bare [P:2]
 
 ## Done
@@ -26,16 +26,16 @@ _CHORES = """# Chores
 
 ## Open
 
-- [ ] Chase invoice 9o71lx [P:1]
-- [ ] Follow up on pck001 [P:2]
-- [ ] Water the plants [P:3] [ID:wtr001]
+- [ ] A quote of pt01ab [P:1]
+- [ ] A quote of cs01ab [P:2]
+- [ ] The top one of three [P:3] [ID:to01ab]
 
 ## Done
 """
 
 _COMPLETED = """# Completed Tasks
 
-2026-07-27 | work | DONE | Deck rebuild > Pack tools [LOE:1]
+2026-07-27 | work | DONE | A parent task > A closed step [LOE:1]
 """
 
 
