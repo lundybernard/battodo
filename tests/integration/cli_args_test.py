@@ -237,7 +237,7 @@ class CommandInputTests(TestCase):
 
     @patch('battodo.lists.new_task_id', autospec=True)
     def test_add(t, new_task_id: MagicMock):
-        new_task_id.return_value = 'nw01id'
+        new_task_id.side_effect = (f'nw{n:02}id' for n in range(1, 6))
         listed = t.source / 'yard.md'
 
         with t.subTest('BATTODO_PARENT does not reach add'):
@@ -259,7 +259,7 @@ class CommandInputTests(TestCase):
 
             t.assertEqual(
                 ret,
-                f'- [ ] Mow lawn [ADDED:2026-08-05] [ID:nw01id]\n{listed}\n',
+                f'- [ ] Mow lawn [ADDED:2026-08-05] [ID:nw02id]\n{listed}\n',
             )
 
         with t.subTest('--repeat reaches a subtask'):
@@ -278,7 +278,7 @@ class CommandInputTests(TestCase):
 
             t.assertEqual(
                 ret,
-                f'  - [ ] Water the beds [REPEAT:7d] [ID:nw01id]\n{listed}\n',
+                f'  - [ ] Water the beds [REPEAT:7d] [ID:nw03id]\n{listed}\n',
             )
 
         with t.subTest('--attrs and --note reach the event'):

@@ -36,6 +36,7 @@ class TodoSource:
 
     def __init__(self, directory: Path) -> None:
         self._directory = directory
+        self._drawn_ids: set[str] = set()
 
     @classmethod
     def from_config(cls, conf: Configuration) -> 'TodoSource':
@@ -116,6 +117,11 @@ class TodoSource:
     def draw_task_id(self) -> str:
         """Draw a new id for a task of the source."""
         return new_task_id()
+
+    @property
+    def _taken_ids(self) -> set[str]:
+        """Each id that the lists or the journal hold, or this source drew."""
+        raise NotImplementedError
 
 
 class TodoList:

@@ -210,10 +210,43 @@ class TodoSourceTests(TestCase):
         t.assertEqual(ret, 'a-list, another-list')
 
     @patch(f'{SRC}.new_task_id', autospec=True)
-    def test_draw_task_id(t, new_task_id: MagicMock) -> None:
-        ret = t.ts.draw_task_id()
-        t.assertIs(ret, new_task_id.return_value)
-        new_task_id.assert_called_once_with()
+    @patch.object(TodoSource, '_taken_ids', new_callable=PropertyMock)
+    def test_draw_task_id(
+        t, taken_ids: PropertyMock, new_task_id: MagicMock
+    ) -> None:
+        taken_ids.return_value = {'ta01ab', 'ta02ab'}
+
+        with t.subTest('a free id is kept for the draws that follow'):
+            new_task_id.side_effect = ['fr01ab']
+
+            ret = t.ts.draw_task_id()
+
+            t.assertEqual(ret, 'fr01ab')
+            t.assertEqual(t.ts._drawn_ids, {'fr01ab'})
+
+        with t.subTest('a taken id is drawn again, until one is free'):
+            new_task_id.reset_mock()
+            new_task_id.side_effect = ['ta01ab', 'ta02ab', 'fr02ab']
+
+            ret = t.ts.draw_task_id()
+
+            t.assertEqual(ret, 'fr02ab')
+
+    def test__taken_ids(t) -> None:
+        t.ts._drawn_ids = {'dr01ab'}
+        t.ts.journal = Mock(spec=['task_ids'], task_ids={'jo01ab', 'li01ab'})
+        t.ts.lists = [
+            Mock(
+                spec=['document'],
+                document=Mock(spec=['task_ids'], task_ids=task_ids),
+            )
+            for task_ids in ({'li01ab'}, {'li02ab', 'li03ab'})
+        ]
+
+        ret = t.ts._taken_ids
+
+        # Drawn before, in the journal, and in each list.
+        t.assertEqual(ret, {'dr01ab', 'jo01ab', 'li01ab', 'li02ab', 'li03ab'})
 
 
 class TodoListTests(TestCase):

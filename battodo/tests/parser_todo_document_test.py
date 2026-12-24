@@ -1,5 +1,5 @@
 from unittest import TestCase
-from unittest.mock import PropertyMock, patch
+from unittest.mock import Mock, PropertyMock, patch
 
 from ..parser import Section, TaskNode, TodoDocument
 
@@ -287,6 +287,19 @@ class TodoDocumentTests(TestCase):
 
         # Each top-level task's ancestries, joined in file order.
         t.assertEqual(ret, [[first], [second], [second, below]])
+
+    @patch.object(TodoDocument, 'ancestries', new_callable=PropertyMock)
+    def test_task_ids(t, ancestries: PropertyMock) -> None:
+        parent, child, bare, empty = (
+            Mock(spec=['task_id'], task_id=task_id)
+            for task_id in ('pa01ab', 'ch01ab', None, '')
+        )
+        ancestries.return_value = [[parent], [parent, child], [bare], [empty]]
+
+        ret = t.td.task_ids
+
+        # An `[ID:]` with nothing in it is no id.
+        t.assertEqual(ret, {'pa01ab', 'ch01ab'})
 
     def test_text(t) -> None:
         with t.subTest('the source, byte for byte, until a method writes'):

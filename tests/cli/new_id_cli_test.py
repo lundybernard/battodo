@@ -1,0 +1,207 @@
+"""CLI tests for a new id that repeats an id of the source.
+
+The draw gives an id that is taken, then a free one. Each test reads which
+stream the journal records. One test makes the journal unreadable instead.
+"""
+
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+from unittest import TestCase
+from unittest.mock import patch
+
+from tests.environment import CLOCK, TZ
+from tests.integration.lists_test import source_dir, write
+from tests.integration.mutate_test import (
+    a_parent_close,
+    a_task_close,
+    an_id_choice,
+    journal_events,
+    journaled,
+)
+from tests.integration.refusal_order_test import held
+
+from .cli_runner import run_cli
+
+FROZEN = datetime(2026, 8, 5, 10, 30, tzinfo=TZ)
+TAKEN = 'ta01ab'
+FREE = 'fr01ab'
+LAST = 'la01ab'
+CHORE = '- [ ] A chore [ADDED:2026-08-01] [ID:ch01ab]'
+NO_ID_TASK = '- [ ] A task with no id'
+HOLDER = f'- [ ] A holder [ADDED:2026-08-01] [ID:{TAKEN}]'
+
+
+class NewIdTests(TestCase):
+    """CLI tests for each command that draws an id."""
+
+    maxDiff = None
+
+    def setUp(t) -> None:
+        patcher = patch(CLOCK, autospec=True)
+        patcher.start().now.return_value = FROZEN
+        t.addCleanup(patcher.stop)
+        t.id_choice = an_id_choice(t)
+        t.id_choice.side_effect = TAKEN + FREE
+
+    def test_add(t) -> None:
+        for place, source in taken_sources(t).items():
+            with t.subTest(place):
+                t.id_choice.reset_mock()
+                t.id_choice.side_effect = TAKEN + FREE
+
+                ret, streams = run_on(source, 'add', 'a-list', 'A new task')
+
+                line = f'- [ ] A new task [ADDED:2026-08-05] [ID:{FREE}]'
+                t.assertEqual(ret, (f'{line}\n{source}/a-list.md\n', '', 0))
+                t.assertEqual(streams, [FREE])
+
+    def test_add_parent(t) -> None:
+        source = a_chore_source(t, HOLDER)
+
+        ret, streams = run_on(
+            source, 'add', 'a-list', 'A new step', '--parent', 'ch01ab'
+        )
+
+        line = f'  - [ ] A new step [ID:{FREE}]'
+        t.assertEqual(ret, (f'{line}\n{source}/a-list.md\n', '', 0))
+        t.assertEqual(streams, [FREE])
+
+    def test_note(t) -> None:
+        source = a_chore_source(t, HOLDER)
+
+        ret, streams = run_on(source, 'note', 'no id', 'a note')
+
+        line = f'{NO_ID_TASK} [ID:{FREE}]'
+        t.assertEqual(ret, (f'{line}\n{source}/a-list.md\n', '', 0))
+        # The stamp of the id, then the note.
+        t.assertEqual(streams, [FREE, FREE])
+
+    def test_update(t) -> None:
+        source = a_chore_source(t, HOLDER)
+
+        ret, streams = run_on(source, 'update', 'no id', '-p', '2')
+
+        line = f'{NO_ID_TASK} [P:2] [ID:{FREE}]'
+        t.assertEqual(ret, (f'{line}\n{source}/a-list.md\n', '', 0))
+        t.assertEqual(streams, [FREE])
+
+    def test_reopen(t) -> None:
+        """A reopen draws an id for a subtask that its record holds bare."""
+        source = a_chore_source(t, HOLDER)
+        step = {'title': 'A closed step', 'done': True, 'fields': {}}
+        journal_events(source, a_parent_close('cl01ab', 'A closed task', step))
+
+        ret, streams = run_on(source, 'update', 'cl01ab', '--with-subtasks')
+
+        line = '- [ ] A closed task [P:1] [ID:cl01ab]'
+        t.assertEqual(ret, (f'{line}\n{source}/a-list.md\n', '', 0))
+        t.assertEqual(streams, ['cl01ab', FREE])
+
+    def test_done(t) -> None:
+        source = a_chore_source(t, HOLDER)
+
+        ret, streams = run_on(source, 'done', 'no id')
+
+        entry = '2026-08-05 | a-list | DONE | A task with no id\n'
+        t.assertEqual(ret, (entry, '', 0))
+        t.assertEqual(streams, [FREE])
+
+    def test_backfill(t) -> None:
+        source = a_chore_source(t, HOLDER)
+
+        ret, streams = run_on(source, 'backfill')
+
+        t.assertEqual(ret, ('a-list.md: stamped 1\n', '', 0))
+        t.assertEqual(streams, [FREE])
+
+    def test_ids_of_one_command(t) -> None:
+        """An id that a command draws is taken for its next draw."""
+        steps = {
+            'title': 'A closed step',
+            'done': True,
+            'fields': {},
+            'children': [{'title': 'Its step', 'done': True, 'fields': {}}],
+        }
+        # Each case: the command, and the stream of each event it records.
+        cases = {
+            # The subtask draws before its parent, whose stamp leads.
+            'a subtask and its parent': (
+                ['add', 'a-list', 'A new step', '--parent', 'no id'],
+                [LAST, FREE],
+            ),
+            'a cascade, deepest first': (['done', 'bare step'], [FREE, LAST]),
+            'the tasks of two lists': (['backfill'], [FREE, LAST]),
+            'the subtasks of a reopen': (
+                ['update', 'cl01ab', '--with-subtasks'],
+                ['cl01ab', FREE, LAST],
+            ),
+        }
+        for name, (args, expected) in cases.items():
+            with t.subTest(name):
+                t.id_choice.reset_mock()
+                t.id_choice.side_effect = FREE + FREE + LAST
+                source = source_dir(t)
+                write(source, 'a-list', NO_ID_TASK)
+                write(source, 'b-list', '- [ ] A chore', '  - [ ] A bare step')
+                journal_events(source, a_parent_close('cl01ab', 'Done', steps))
+
+                (_, err, code), streams = run_on(source, *args)
+
+                t.assertEqual((err, code), ('', 0))
+                t.assertEqual(streams, expected)
+
+    def test_unreadable_journal(t) -> None:
+        """The error of the read stops an add before its first write."""
+        source = a_chore_source(t)
+        log = source / '.journal' / 'log.jsonl'
+        log.parent.mkdir()
+        log.write_text('{"seq": 1\n', encoding='utf-8')
+        before = held(source)
+
+        ret = run_cli(
+            ['add', 'a-list', 'A new task'],
+            {'BATTODO_VIEW_SOURCE_DIR': str(source)},
+        )
+
+        error = "Expecting ',' delimiter: line 1 column 10 (char 9)\n"
+        t.assertEqual(ret, ('', error, 1))
+        t.assertEqual(held(source), before)
+
+
+def taken_sources(t: TestCase) -> dict[str, Path]:
+    """A source for each place where TAKEN lives, by the place."""
+    parent = '- [ ] A parent [ADDED:2026-08-01]'
+    child, step = '  - [ ] A child', f'    - [ ] A holder [ID:{TAKEN}]'
+    sources = {
+        'an open task of the list': a_chore_source(t, HOLDER),
+        'a subtask two levels down': a_chore_source(t, parent, child, step),
+        'a checked-off subtask': a_chore_source(
+            t, parent, f'  - [x] A holder [ID:{TAKEN}]'
+        ),
+        'another list': a_chore_source(t),
+        'a parked list': a_chore_source(t),
+        'a closed task, in the journal alone': a_chore_source(t),
+    }
+    write(sources['another list'], 'b-list', HOLDER)
+    write(sources['a parked list'], 'b-list', HOLDER, parked=True)
+    journal_events(
+        sources['a closed task, in the journal alone'],
+        a_task_close(TAKEN, 'A closed task', {'ID': TAKEN}),
+    )
+    return sources
+
+
+def a_chore_source(t: TestCase, *lines: str) -> Path:
+    """A source whose `a-list` holds CHORE, NO_ID_TASK, then `lines`."""
+    source = source_dir(t)
+    write(source, 'a-list', CHORE, NO_ID_TASK, *lines)
+    return source
+
+
+def run_on(source: Path, *args: str) -> tuple[tuple[str, str, Any], list[str]]:
+    """What `args` prints on `source`, and the id of each new event."""
+    known = len(journaled(source))
+    ret = run_cli([*args], {'BATTODO_VIEW_SOURCE_DIR': str(source)})
+    added = journaled(source)[known:]
+    return ret, [stream.removeprefix('task/') for _, stream in added]

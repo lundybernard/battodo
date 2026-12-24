@@ -85,6 +85,11 @@ class Journal:
             streams.setdefault(event['stream_id'], []).append(event)
         return streams
 
+    @property
+    def task_ids(self) -> set[str]:
+        """The id of each task that has a stream, a closed one included."""
+        raise NotImplementedError
+
     def append(
         self,
         event_type: str,

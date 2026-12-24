@@ -2,7 +2,7 @@ import json
 from io import TextIOWrapper
 from pathlib import Path
 from unittest import TestCase
-from unittest.mock import MagicMock, patch, sentinel
+from unittest.mock import MagicMock, PropertyMock, patch, sentinel
 
 from ..journal import (
     JOURNAL_DIRNAME,
@@ -137,6 +137,12 @@ class JournalTests(TestCase):
                 ('task/aa', [{'seq': 2, 'stream_id': 'task/aa'}]),
             ],
         )
+
+    @patch.object(Journal, 'streams', new_callable=PropertyMock)
+    def test_task_ids(t, streams: PropertyMock) -> None:
+        streams.return_value = {'task/bb': [], 'task/aa': []}
+        ret = t.journal.task_ids
+        t.assertEqual(ret, {'aa', 'bb'})
 
     def test_append(t) -> None:
         # A stale read: the file has gained an event since.

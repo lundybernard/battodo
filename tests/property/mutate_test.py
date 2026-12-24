@@ -939,7 +939,7 @@ def observed(
     `inputs` are the command inputs `write` takes beside `conf`.
     """
     with patch('battodo.lists.new_task_id', autospec=True) as new_task_id:
-        new_task_id.side_effect = new_ids()
+        new_task_id.side_effect = drawn_ids(held(directory))
         try:
             answer = write(conf, NOW, **inputs)
         except REFUSALS as error:
@@ -947,6 +947,25 @@ def observed(
     named = answer.replace(str(directory), SOURCE)
     after = held(directory)
     return canonical(Outcome(named, after))
+
+
+def drawn_ids(before: Source) -> Iterator[str]:
+    """Each of `new_ids`, and before each one every id in use by then.
+
+    Those are the ids that `before` holds and the new ids drawn so far. A
+    write skips them, so the ids that it takes are those of `new_ids`.
+    """
+    used = [
+        ancestry[-1].task_id
+        for *_, ancestry in placed(before.lists)
+            if ancestry[-1].task_id
+    ]  # fmt: skip
+    used.extend(
+        event['stream_id'].removeprefix('task/') for event in before.events
+    )
+    for new_id in new_ids():
+        yield from (*used, new_id)
+        used.append(new_id)
 
 
 def target_names(found: Answer) -> st.SearchStrategy[str]:

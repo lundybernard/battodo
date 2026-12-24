@@ -168,6 +168,11 @@ class TodoDocument:
         ]  # fmt: skip
 
     @property
+    def task_ids(self) -> set[str]:
+        """The id of each open task and of each subtask at any depth."""
+        raise NotImplementedError
+
+    @property
     def text(self) -> str:
         """The list as it stands; the source until a method writes."""
         return '\n'.join(self.lines)

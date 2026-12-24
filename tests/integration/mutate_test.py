@@ -491,9 +491,8 @@ class AdditionTests(TestCase):
             t.assertEqual({t.source / 'a-list.md': written}, t.ad.lists)
             t.assertEqual(journaled(t.source), as_journaled(t.ad.events))
 
-        with t.subTest('an id in use is written again, and names two tasks'):
+        with t.subTest('an id in use is drawn again, and names one task'):
             t.id_choice.reset_mock()
-            # A second id follows, so a new draw fails on the assertion.
             t.id_choice.side_effect = '9o71lxnw01ab'
             source = a_source(t)
             title = 'A task that draws an id in use'
@@ -501,17 +500,12 @@ class AdditionTests(TestCase):
 
             added.write()
 
-            t.assertEqual(journaled(source), [('TaskAdded', 'task/9o71lx')])
+            t.assertEqual(journaled(source), [('TaskAdded', 'task/nw01ab')])
 
             # A second cycle reads the id back from the written list.
-            with t.assertRaises(SelectionError) as refused:
-                _ = a_task(source, '9o71lx', TODAY).node
+            node = a_task(source, '9o71lx', TODAY).node
 
-            t.assertEqual(
-                str(refused.exception),
-                "'9o71lx' matches 2 open tasks: 'A task', "
-                "'A task that draws an id in use'",
-            )
+            t.assertEqual(node.title, 'A task')
 
     def test_path(t) -> None:
         with t.subTest('the list whose file the name stems'):
