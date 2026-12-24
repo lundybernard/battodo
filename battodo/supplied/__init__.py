@@ -10,8 +10,8 @@ the source as it was.
 import re
 from datetime import date
 
-from .parser import CHECKBOX_RE, FIELD_START_RE, SCHEMA_FIELDS, parse_date
-from .repeat import next_due
+from ..parser import CHECKBOX_RE, FIELD_START_RE, SCHEMA_FIELDS, parse_date
+from ..repeat import next_due
 
 # The fields a top-level task owns. SCHEMA.md gives a subtask no `P` of
 # its own, because only a top-level task is ranked.
