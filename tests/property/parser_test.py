@@ -70,6 +70,20 @@ class TodoDocumentTests(TestCase):
 
         t.assertEqual(len(ret), len(lines))
 
+    @example(title='Task title [some-tag] more', field_run=' [LOE:2]')
+    @given(grammar.bracket_titles, grammar.fields)
+    def test_bracketed_text_stays_in_the_title(
+        t, title: str, field_run: str
+    ) -> None:
+        plain = TodoDocument(document([f'- [ ] plain{field_run}']))
+        expected = plain.tasks[0].fields
+        doc = TodoDocument(document([f'- [ ] {title}{field_run}']))
+
+        ret = doc.tasks[0]
+
+        t.assertEqual(ret.title, title.strip())
+        t.assertEqual(ret.fields, expected)
+
     @given(grammar.documents)
     def test_open_section_reads_back(t, case: tuple[str, list[Node]]) -> None:
         source, expected = case
