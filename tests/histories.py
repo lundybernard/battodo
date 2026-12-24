@@ -15,7 +15,7 @@ from tests.sources import source_dir
 
 # Each event of the history fixture: type, stream, payload, occurred_at.
 # Every stream but task/dd44ee holds an event of the task's own.
-HISTORY = (
+_HISTORY = (
     (
         'TaskAdded',
         'task/ab12cd',
@@ -208,7 +208,7 @@ HISTORY = (
 
 
 def history_source(t: TestCase) -> Path:
-    """A source whose journal holds HISTORY, removed when the test ends.
+    """A source whose journal holds _HISTORY, removed when the test ends.
 
     The records are written as they are, because `Journal.append` raises
     a time that is not later than the time before it.
@@ -224,7 +224,7 @@ def history_source(t: TestCase) -> Path:
             'occurred_at': occurred_at,
         }
         for seq, (event_type, stream_id, payload, occurred_at) in enumerate(
-            HISTORY, start=1
+            _HISTORY, start=1
         )
     ]
     write_journal(source, records)

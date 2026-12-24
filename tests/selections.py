@@ -9,7 +9,7 @@ from unittest import TestCase
 
 from tests.sources import source_dir
 
-WORK = """# Work
+_WORK = """# Work
 
 ## Open
 
@@ -22,7 +22,7 @@ WORK = """# Work
 ## Done
 """
 
-CHORES = """# Chores
+_CHORES = """# Chores
 
 ## Open
 
@@ -33,7 +33,7 @@ CHORES = """# Chores
 ## Done
 """
 
-COMPLETED = """# Completed Tasks
+_COMPLETED = """# Completed Tasks
 
 2026-07-27 | work | DONE | Deck rebuild > Pack tools [LOE:1]
 """
@@ -42,7 +42,7 @@ COMPLETED = """# Completed Tasks
 def a_source(t: TestCase) -> Path:
     """A source that holds the three files, removed when the test ends."""
     source = source_dir(t)
-    (source / 'work.md').write_text(WORK)
-    (source / 'chores.md').write_text(CHORES)
-    (source / 'completed.md').write_text(COMPLETED)
+    (source / 'work.md').write_text(_WORK)
+    (source / 'chores.md').write_text(_CHORES)
+    (source / 'completed.md').write_text(_COMPLETED)
     return source

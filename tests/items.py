@@ -15,7 +15,7 @@ from tests.sources import source_dir
 
 # The rank of the first task comes out whole: at NOW it is one month old
 # and one week from due, so it ranks 4 x 1.0 for the due date x 2.0 for age.
-WORK = """# Work
+_WORK = """# Work
 
 ## Open
 
@@ -36,7 +36,7 @@ WORK = """# Work
 def a_source(t: TestCase) -> Path:
     """A source directory holding the list, removed when the test ends."""
     source = source_dir(t)
-    (source / 'work.md').write_text(WORK, encoding='utf-8')
+    (source / 'work.md').write_text(_WORK, encoding='utf-8')
     return source
 
 
