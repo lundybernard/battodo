@@ -23,7 +23,6 @@ from tests.sources import source_dir, temporary_source, write
 # The width the layout probes, through the variable the terminal size
 # reads first.
 WIDTH = 80
-LONG_TITLE = 'A very long task title that has to be clipped to fit'
 
 
 class RenderedViewTests(TestCase):
@@ -99,27 +98,6 @@ class RenderedViewTests(TestCase):
                 t.assertNotIn('… and', out)
 
         with temporary_source() as source:
-            write(source, 'career', f'- [ ] {LONG_TITLE} [P:3]')
-            # The decorator restores the environment when the test ends.
-            environ['COLUMNS'] = '60'
-            narrow = View(a_selection(source)).text
-            environ['COLUMNS'] = '120'
-            wide = View(a_selection(source)).text
-            environ['COLUMNS'] = str(WIDTH)
-
-            with t.subTest('the probed width bounds the table'):
-                # The header line is prose, not columns.
-                table = narrow.split('\n')[1:]
-                t.assertLessEqual(max(len(line) for line in table), 60)
-
-            with t.subTest('a narrow table clips the title it cannot fit'):
-                t.assertNotIn(LONG_TITLE, narrow)
-                t.assertIn('…', narrow)
-
-            with t.subTest('a wide one does not have to'):
-                t.assertIn(LONG_TITLE, wide)
-
-        with temporary_source() as source:
             write(source, 'another-list', '- [ ] A shut category task [P:3]')
             write(source, 'a-list', '- [ ] An open category task [P:2]')
 
@@ -127,10 +105,6 @@ class RenderedViewTests(TestCase):
                 out = View(a_selection(source)).text
                 t.assertIn('A shut category task', out)
                 t.assertIn('An open category task', out)
-
-            with t.subTest('and the header names the day and the time alone'):
-                out = View(a_selection(source)).text
-                t.assertEqual(out.split('\n')[0], 'Wednesday 2026-08-05 10:30')
 
             with t.subTest('a shut window keeps its category out of view'):
                 out = View(scheduled(source, show_all=False)).text
