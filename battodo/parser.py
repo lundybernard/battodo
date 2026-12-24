@@ -485,6 +485,24 @@ class TaskNode:
         """
         return {**self.snapshot, 'list': list_name}
 
+    def with_subtask_ids(self, ids: Mapping[int, str]) -> 'TaskNode':
+        """A copy of the task, each task below it with its id in `ids`.
+
+        Parameters
+        ----------
+        ids : Mapping[int, str]
+            The id of each task that takes one, by its line. The copy
+            keeps the fields of the task itself, also where `ids` names
+            its line.
+
+        Returns
+        -------
+        TaskNode
+            The copy. A task below it that `ids` leaves out keeps its
+            fields.
+        """
+        raise NotImplementedError
+
     def field_delta(
         self, fields: Mapping[str, str | None]
     ) -> dict[str, list[str | None]]:

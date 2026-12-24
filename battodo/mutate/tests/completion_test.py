@@ -257,7 +257,7 @@ class CompletionTests(TestCase):
                 [
                     call(
                         below,
-                        'zz01ab',
+                        lines.ids,
                         sentinel.below,
                         GIVEN_DAY,
                         'a-list',
@@ -266,7 +266,7 @@ class CompletionTests(TestCase):
                     ),
                     call(
                         top,
-                        '9o71lx',
+                        lines.ids,
                         sentinel.top,
                         GIVEN_DAY,
                         'a-list',
@@ -286,7 +286,7 @@ class CompletionTests(TestCase):
             _ = t.co._completions
 
             task_completion.assert_called_once_with(
-                below, 'zz01ab', {}, GIVEN_DAY, 'a-list', sentinel.attrs, True
+                below, lines.ids, {}, GIVEN_DAY, 'a-list', sentinel.attrs, True
             )
 
         with t.subTest('new ancestries on each read: the attributes stay'):
@@ -781,7 +781,7 @@ class TaskCompletionTests(TestCase):
         t.node = parent_node()
         t.tc = TaskCompletion(
             ancestry_of(t.node, path='a path'),
-            '9o71lx',
+            {3: 'zz01ab', 1: '9o71lx'},
             {},
             GIVEN_DAY,
             'a-list',
@@ -791,14 +791,20 @@ class TaskCompletionTests(TestCase):
 
     @patch(f'{SRC}.TaskEvent', autospec=True)
     @patch.object(TaskCompletion, '_delta', new_callable=PropertyMock)
+    @patch.object(TaskCompletion, '_recorded', new_callable=PropertyMock)
+    @patch.object(TaskCompletion, '_own_id', new_callable=PropertyMock)
     @patch.object(TaskCompletion, '_event_type', new_callable=PropertyMock)
     def test_event(
         t,
         event_type: PropertyMock,
+        own_id: PropertyMock,
+        recorded: PropertyMock,
         delta: PropertyMock,
         task_event: MagicMock,
     ) -> None:
         event_type.return_value = 'an event type'
+        own_id.return_value = 'an id'
+        recorded.return_value = sentinel.recorded
         delta.return_value = sentinel.delta
         t.tc._attrs = {'cost': '45.00'}
 
@@ -807,8 +813,8 @@ class TaskCompletionTests(TestCase):
         # The close of a top-level task records its path too.
         task_event.assert_called_once_with(
             'an event type',
-            '9o71lx',
-            t.node,
+            'an id',
+            sentinel.recorded,
             'a-list',
             delta=sentinel.delta,
             path='a path',
@@ -826,6 +832,21 @@ class TaskCompletionTests(TestCase):
             t.tc._scratched = True
             ret = t.tc._event_type
             t.assertEqual(ret, 'TaskScratched')
+
+    def test__own_id(t) -> None:
+        ret = t.tc._own_id
+        t.assertEqual(ret, '9o71lx')
+
+    def test__recorded(t) -> None:
+        named = Mock(spec=['with_subtask_ids'])
+        t.tc._ancestry = ancestry_of(t.node, named)
+
+        ret = t.tc._recorded
+
+        named.with_subtask_ids.assert_called_once_with(
+            {3: 'zz01ab', 1: '9o71lx'}
+        )
+        t.assertIs(ret, named.with_subtask_ids.return_value)
 
     @patch.object(TaskCompletion, '_gained', new_callable=PropertyMock)
     @patch.object(TaskCompletion, '_change', new_callable=PropertyMock)

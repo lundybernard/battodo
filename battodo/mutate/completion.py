@@ -461,6 +461,20 @@ class TaskCompletion:
         return SCRATCHED_EVENT if self._scratched else COMPLETED_EVENT
 
     @property
+    def _own_id(self) -> str:
+        """The id of the task, which names its stream."""
+        raise NotImplementedError
+
+    @property
+    def _recorded(self) -> TaskNode:
+        """The task as it was, each subtask with the id the close gives it.
+
+        The line of the subtask can go with the close. A reopen then finds
+        it by its id in this record.
+        """
+        raise NotImplementedError
+
+    @property
     def _delta(self) -> dict[str, list[Any]]:
         """The done or the removal, then each field the task gains."""
         return {**self._change, **self._gained}

@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import date
 from typing import Any
 from unittest import TestCase
@@ -352,6 +353,48 @@ class TaskNodeTests(TestCase):
         ret = t.tk.listed_snapshot('a-list')
 
         t.assertEqual(ret, {'title': 'A task', 'list': 'a-list'})
+
+    def test_with_subtask_ids(t) -> None:
+        below = TaskNode(
+            raw_index=4,
+            indent=4,
+            done=False,
+            title='A step below',
+            fields={},
+        )
+        step = TaskNode(
+            raw_index=3,
+            indent=2,
+            done=False,
+            title='A step with an empty id',
+            fields={'ID': '', 'LOE': '1'},
+            children=[below],
+        )
+        left_out = TaskNode(
+            raw_index=5,
+            indent=2,
+            done=True,
+            title='A step that the ids leave out',
+            fields={'LOE': '1'},
+        )
+        t.tk.children = [step, left_out]
+
+        ret = t.tk.with_subtask_ids({2: 'tk01ab', 3: 'st02cd', 4: 'be03ef'})
+
+        with t.subTest('each task below takes its id, at any depth'):
+            identified = replace(
+                step,
+                fields={'ID': 'st02cd', 'LOE': '1'},
+                children=[replace(below, fields={'ID': 'be03ef'})],
+            )
+            t.assertEqual(ret, replace(t.tk, children=[identified, left_out]))
+
+        with t.subTest('a new id takes the place of an empty one'):
+            t.assertEqual([*ret.children[0].fields], ['ID', 'LOE'])
+
+        with t.subTest('the task that it copies stays as it is'):
+            t.assertEqual(step.fields, {'ID': '', 'LOE': '1'})
+            t.assertEqual(below.fields, {})
 
     def test_field_delta(t) -> None:
         t.tk.fields = {'P': '2', 'DUE': '2026-08-01', 'ID': ''}
