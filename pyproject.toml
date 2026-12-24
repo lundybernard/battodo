@@ -178,13 +178,13 @@ _oracle = "python -m unittest discover --top-level-directory tests --start-direc
 ruff = "*"
 
 [tool.pixi.feature.lint.tasks]
-_lint = "ruff check battodo tests && ruff format --check battodo tests"
+_lint = "ruff check battodo scripts tests && ruff format --check battodo scripts tests"
 
 [tool.pixi.feature.typecheck.dependencies]
 mypy = "*"
 
 [tool.pixi.feature.typecheck.tasks]
-_typecheck = "mypy battodo tests"
+_typecheck = "mypy battodo scripts tests"
 
 # Mutation testing: the structural answer to a 100%-coverage suite that
 # still ships bugs (docs/lessons/). mutmut 3 drives pytest in-process —
@@ -304,6 +304,12 @@ cache_dir = ".cache/mypy"
 # strict = true is the goal; the imported template code needs a full
 # annotation pass first (74 errors under --strict). Tracked in
 # docs/lessons/project-template.md.
+
+# scripts/mutmut_properties.py imports these two. Only the mutation
+# environment holds them.
+[[tool.mypy.overrides]]
+module = ["libcst.*", "mutmut.*"]
+ignore_missing_imports = true
 
 # === Ruff === #
 [tool.ruff]
