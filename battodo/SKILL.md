@@ -27,6 +27,10 @@ description: Operate the btodo todo-list CLI — read ranked views, add, update,
   command. A due date scales the priority: a task a month or more from
   its due date ranks at half, and the factor rises through the due date
   and past it.
+- A parent ranks by the earliest of its own `DUE` and the `DUE` of each
+  open subtask, at any depth. A checked-off subtask does not count, and
+  neither does a date that does not read. btodo never writes that date
+  to the parent.
 - A view shows every open task, a recurring task before its due date
   included. To mark a task as wanted at once, give it today's date as
   `--due`. `DUE` takes a date only.
@@ -46,6 +50,11 @@ btodo show <selector> --format json
 btodo history <selector> [--format text|json]
 btodo completed [today|week|month] [--format text|json]
 ```
+
+The text form of `view` shows the date that a parent ranks by. `(+)`
+after it marks the date of a subtask: `update --due` on the parent does
+not move it later, so update the subtask. The text form of `show` prints
+each `DUE` as stored.
 
 `show --format json` carries `description` on the item and on each
 entry of `subtasks`: the description lines joined by `\n`, or `null`

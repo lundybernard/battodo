@@ -73,6 +73,11 @@ long the item has waited. Nothing is written to keep that current; see
 [ADR 0005](docs/decisions/0000-project-bootstrap/0005-computed-rank.md)
 and [ADR 0026](docs/decisions/0026-due-date-factor.md).
 
+A task with subtasks ranks by the earliest date in its block: its own
+`DUE`, or that of an open subtask at any depth. `view` shows that date,
+and marks the date of a subtask with `(+)`, as in `OVERDUE (+)`. The file
+keeps the `DUE` of the task as written.
+
 A view shows every open item. A recurring task shows from the day it is
 rescheduled: it ranks low while its due date is far off and climbs as
 the date comes near. `done` moves its `[ADDED:]` to the completion day,
@@ -283,10 +288,10 @@ date, `0` is the due date, and a positive day is past it. Between two
 points the factor runs in a straight line. Before the first point it
 holds the first factor, and after the last point it holds the last
 factor. Each point names a day of its own, and a factor is a number of
-0 or more. A task with no due date takes a factor of 1. The default ranks
-a task a month or more ahead at half, a week ahead at 1, due today at 2,
-and two weeks late at 4. A value that does not decode stops the command
-with exit 1 and names the bad point.
+0 or more. A task takes a factor of 1 when neither it nor an open subtask
+has a due date. The default ranks a task a month or more ahead at half, a
+week ahead at 1, due today at 2, and two weeks late at 4. A value that
+does not decode stops the command with exit 1 and names the bad point.
 
 `view.windows` names categories separated by `;`, each as
 `<category>=<window>`, with more windows after commas. A window is

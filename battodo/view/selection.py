@@ -272,7 +272,7 @@ class Row:
         """Rank descending, then nearest due, undated last, then title."""
         return (
             -self.rank,
-            self.task.due or NO_DUE_SORTS_LAST,
+            self.task.earliest_due or NO_DUE_SORTS_LAST,
             self.task.title,
         )
 
@@ -302,8 +302,8 @@ class Row:
 
     @cached_property
     def parsed_due(self) -> date | None:
-        """The stored due date as a date, or None if it cannot be read."""
-        return parse_date(self.task.due)
+        """The earliest due date as a date, or None if none can be read."""
+        return parse_date(self.task.earliest_due)
 
 
 class SelectionJsonView:

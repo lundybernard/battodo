@@ -30,6 +30,7 @@ from battodo.parser import TaskNode, TodoDocument, parse_date
 from battodo.rank import DEFAULT_DUE_CURVE, multiplier, parse_curve, rank
 from battodo.view import RANK_PLACES, TOP_N, Selection, SelectionJsonView, View
 
+from .rank_test import PARENT_LINES, earliest_due
 from .strategies import document, grammar
 
 # Wednesday mid-morning: the work window is open and the chores window
@@ -107,7 +108,7 @@ PARKED_LINES = [
 ]
 # The list files every case runs before the generated ones, in the
 # order they run.
-FIXED_LIST_FILES = [KNOWN_LINES, ABRIDGED_LINES, PARKED_LINES]
+FIXED_LIST_FILES = [KNOWN_LINES, ABRIDGED_LINES, PARKED_LINES, PARENT_LINES]
 
 LIST_FILES = st.lists(grammar.task_lines, max_size=8)
 
@@ -206,12 +207,12 @@ class WrittenList:
 
     @cached_property
     def ranked(self) -> list[TaskNode]:
-        """The held tasks: rank descending, then due, then title."""
+        """The held tasks: rank descending, then earliest due, then title."""
         return sorted(
             self.held,
             key=lambda task: (
                 -rank(task, TODAY, CURVE),
-                task.due or NO_DUE,
+                earliest_due(task) or NO_DUE,
                 task.title,
             ),
         )
@@ -253,13 +254,18 @@ def badge(task: TaskNode) -> str:
 
 
 def due_label(task: TaskNode) -> str:
-    """How a table labels the due date of `task` on the day of NOW."""
-    due = parse_date(task.due)
+    """How a table labels the earliest date of `task` on the day of NOW.
+
+    A date that is not that of `task` itself takes a mark.
+    """
+    text = earliest_due(task)
+    mark = '' if text == task.due else ' (+)'
+    due = parse_date(text)
     if due is not None and due < TODAY:
-        return 'OVERDUE'
+        return f'OVERDUE{mark}'
     if due == TODAY:
-        return 'TODAY'
-    return task.due or ''
+        return f'TODAY{mark}'
+    return f'{text or ""}{mark}'
 
 
 class RenderedTable:

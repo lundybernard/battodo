@@ -377,12 +377,18 @@ class TaskNode:
         At any depth, and as its line holds it. On a tie, the text of
         the task itself. Where no date can be read, the stored `due`.
         """
-        raise NotImplementedError
+        return min(
+            self._readable_dues, key=date.fromisoformat, default=self.due
+        )
 
     @property
     def _readable_dues(self) -> list[str]:
         """Each `DUE` that reads as a date, that of the task first."""
-        raise NotImplementedError
+        return [
+            task.due
+            for task in (self, *self._open_subtasks)
+                if task.due and parse_date(task.due)
+        ]  # fmt: skip
 
     @property
     def _open_subtasks(self) -> list['TaskNode']:

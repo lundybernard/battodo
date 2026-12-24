@@ -103,7 +103,8 @@ class RowView:
     """One row of a selection laid out as the cells of a table line.
 
     `RowJsonView` publishes the same row's stored fields verbatim. This
-    view labels the due date and marks the open children.
+    view labels the earliest due date, and marks the open children and a
+    date that a subtask holds.
     """
 
     def __init__(self, row: Row) -> None:
@@ -117,7 +118,7 @@ class RowView:
             f'{self._row.priority:.1f}',
             self._loe,
             f'{self._row.task.title}{self._badge}',
-            self._due_label,
+            f'{self._due_label}{self._due_mark}',
         )
 
     @property
@@ -138,22 +139,22 @@ class RowView:
 
     @property
     def _due_label(self) -> str:
-        """How the due date reads in a table: a label, or the date.
+        """How the earliest due date reads in a table: a label, or the date.
 
         Named apart from the stored `due` field, which `RowJsonView`
         publishes verbatim.
         """
-        if self._row.task.due is None:
+        if self._row.task.earliest_due is None:
             return ''
         if self._row.parsed_due is None:
             # A due value that does not parse as a date, such as the
             # placeholder `YYYY-MM-DD`, shows as written.
-            return self._row.task.due
+            return self._row.task.earliest_due
         if self._row.parsed_due < self._row.today:
             return 'OVERDUE'
         if self._row.parsed_due == self._row.today:
             return 'TODAY'
-        return self._row.task.due
+        return self._row.task.earliest_due
 
     @property
     def _due_mark(self) -> str:
@@ -161,4 +162,6 @@ class RowView:
 
         `update --due` on the task does not move such a date.
         """
-        raise NotImplementedError
+        if self._row.task.earliest_due == self._row.task.due:
+            return ''
+        return ' (+)'

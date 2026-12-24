@@ -2,7 +2,8 @@
 
 Each case ranks one task with a drawn due date. The expected factor
 derives from the drawn date and the curve, never from the code under
-test.
+test. `test_subtasks` instead compares each task of a drawn list with a
+task that holds the earliest date alone.
 """
 
 from datetime import date, timedelta
@@ -11,7 +12,7 @@ from unittest import TestCase
 from hypothesis import example, given
 from hypothesis import strategies as st
 
-from battodo.parser import TaskNode
+from battodo.parser import TaskNode, TodoDocument, parse_date
 from battodo.rank import (
     DEFAULT_DUE_CURVE,
     Curve,
@@ -20,7 +21,8 @@ from battodo.rank import (
     rank,
 )
 
-from .strategies import NEARBY, TODAY, grammar
+from .parser_test import walk
+from .strategies import NEARBY, TODAY, Node, grammar
 
 # The curve a task ranks on when the configuration names none.
 CURVE = parse_curve(DEFAULT_DUE_CURVE)
@@ -28,6 +30,17 @@ CURVE = parse_curve(DEFAULT_DUE_CURVE)
 CURVE_DAYS = st.integers(min_value=-400, max_value=400)
 # The factors a drawn curve takes.
 CURVE_FACTORS = st.floats(min_value=0, max_value=10)
+# Parents whose earliest date is that of an open subtask, that of a task
+# below a closed one, and their own. A closed subtask holds an earlier one.
+PARENT_LINES = [
+    '- [ ] A parent with no date',
+    '  - [ ] A dated step [DUE:2026-08-05]',
+    '- [ ] A parent due later [DUE:2026-09-01]',
+    '  - [x] A closed step [DUE:2026-08-01]',
+    '    - [ ] A step below it [DUE:2026-08-04]',
+    '- [ ] A parent due first [DUE:2026-08-04]',
+    '  - [ ] A later step [DUE:2026-08-20]',
+]
 
 
 class DueFactorTests(TestCase):
@@ -70,6 +83,19 @@ class DueFactorTests(TestCase):
         # stands on a curve whose factors do not fall.
         t.assertLessEqual(*ret)
 
+    @given(grammar.documents)
+    @example(drawn=('## Open\n' + '\n'.join(PARENT_LINES), []))
+    def test_subtasks(t, drawn: tuple[str, list[Node]]) -> None:
+        text, _ = drawn
+        tasks = TodoDocument(text).tasks
+        alone = [dated_task(earliest_due(task) or '') for task in tasks]
+
+        ret = [due_factor(task, TODAY, CURVE) for task in tasks]
+        expected = [due_factor(task, TODAY, CURVE) for task in alone]
+
+        # A parent takes the factor of a lone task with its earliest date.
+        t.assertEqual(ret, expected)
+
 
 class RankTests(TestCase):
     """Property tests for battodo.rank.rank."""
@@ -92,6 +118,22 @@ class RankTests(TestCase):
 
         # Every other field held, a higher P never ranks lower.
         t.assertLessEqual(*ret)
+
+
+def earliest_due(task: TaskNode) -> str | None:
+    """The earliest date that `task` and its open subtasks hold.
+
+    The stored `DUE` of `task` where no date can be read. The sort is
+    stable, so the text of `task` leads the texts of the same date.
+    """
+    steps = [step for step in walk(task.children) if not step.done]
+    dated = [
+        (parsed, holder.due)
+        for holder in (task, *steps)
+            if (parsed := parse_date(holder.due)) is not None
+    ]  # fmt: skip
+    dated.sort(key=lambda pair: pair[0])
+    return dated[0][1] if dated else task.due
 
 
 def prioritized_task(priority: int, due: str, added: str) -> TaskNode:
