@@ -1,6 +1,5 @@
-from pathlib import Path
 from unittest import TestCase
-from unittest.mock import MagicMock, PropertyMock, call, patch, sentinel
+from unittest.mock import MagicMock, Mock, PropertyMock, call, patch, sentinel
 
 from ...tests.samples import (
     ANOTHER_PATH,
@@ -73,14 +72,16 @@ class AdditionTests(TestCase):
         ret = t.ad.source
         t.assertIs(ret, SOURCE)
 
-    def test_path(t) -> None:
-        # Two reads: the name is looked up once.
+    @patch.object(Addition, '_target', new_callable=PropertyMock)
+    def test_path(t, target: PropertyMock) -> None:
+        target.return_value = Mock(spec=['path'], path=LIST_PATH)
         ret = t.ad.path
-        t.assertIs(ret, ANOTHER_PATH)
+        t.assertIs(ret, LIST_PATH)
 
-        again = t.ad.path
-        t.assertIs(again, ret)
+    def test__target(t) -> None:
+        ret = t.ad._target
         t.source.named.assert_called_once_with('a-list')
+        t.assertIs(ret, t.source.named.return_value)
 
     @patch.object(Addition, 'document', new_callable=PropertyMock)
     def test_text(t, document: PropertyMock) -> None:
@@ -93,27 +94,29 @@ class AdditionTests(TestCase):
     @patch.object(Addition, 'description_lines', new_callable=PropertyMock)
     @patch.object(Addition, 'index', new_callable=PropertyMock)
     @patch.object(Addition, 'written', new_callable=PropertyMock)
+    @patch.object(Addition, '_target', new_callable=PropertyMock)
     def test_document(
         t,
+        target: PropertyMock,
         written: PropertyMock,
         index: PropertyMock,
         description_lines: PropertyMock,
         todo_document: MagicMock,
         supplied_title: MagicMock,
     ) -> None:
+        target.return_value = Mock(spec=['text'], text='the list as read')
         written.return_value = sentinel.written
         index.return_value = 4
         description_lines.return_value = sentinel.description_lines
         supplied_title.return_value.checked = 'A checked title'
         doc = todo_document.return_value
-        t.ad.parsed = MagicMock(spec=['text'])
 
         ret = t.ad.document
 
         # The bare line goes in last in Open, then its fields go on,
         # then its description lines go under it.
         supplied_title.assert_called_once_with('A new task')
-        todo_document.assert_called_once_with(t.ad.parsed.text)
+        todo_document.assert_called_once_with('the list as read')
         t.assertEqual(
             doc.method_calls,
             [
@@ -124,22 +127,10 @@ class AdditionTests(TestCase):
         )
         t.assertIs(ret, doc)
 
-    @patch(f'{SRC}.TodoDocument', autospec=True)
-    def test_parsed(t, todo_document: MagicMock) -> None:
-        # Two reads: one read of the file answers every property.
-        t.ad.path = MagicMock(spec=Path)
-
-        ret = t.ad.parsed
-        todo_document.assert_called_once_with(t.ad.path.read_text.return_value)
-        t.assertIs(ret, todo_document.return_value)
-
-        again = t.ad.parsed
-        t.assertIs(again, ret)
-        t.ad.path.read_text.assert_called_once_with()
-
-    def test_index(t) -> None:
-        t.ad.parsed = MagicMock(spec=['open_end'])
-        t.ad.parsed.open_end = 9
+    @patch.object(Addition, '_target', new_callable=PropertyMock)
+    def test_index(t, target: PropertyMock) -> None:
+        document = Mock(spec=['open_end'], open_end=9)
+        target.return_value = Mock(spec=['document'], document=document)
 
         ret = t.ad.index
 
@@ -233,6 +224,7 @@ class AdditionTests(TestCase):
     @patch.object(Addition, 'written', new_callable=PropertyMock)
     @patch.object(Addition, 'block', new_callable=PropertyMock)
     @patch.object(Addition, 'entry', new_callable=PropertyMock)
+    @patch.object(Addition, 'path', LIST_PATH)
     def test_events(
         t,
         entry: PropertyMock,
@@ -244,7 +236,6 @@ class AdditionTests(TestCase):
         block.return_value = 'the block as written'
         written.return_value = sentinel.written
         t.ad.attrs = sentinel.attrs
-        t.ad.path = LIST_PATH
 
         ret = t.ad.events
 
@@ -297,13 +288,9 @@ class SubtaskAdditionTests(TestCase):
         t.assertIs(ret, SOURCE)
 
     def test_path(t) -> None:
-        # Two reads: the name is looked up once.
         ret = t.sa.path
-        t.assertIs(ret, ANOTHER_PATH)
-
-        again = t.sa.path
-        t.assertIs(again, ret)
         t.task.source.named.assert_called_once_with('a-list')
+        t.assertIs(ret, ANOTHER_PATH)
 
     @patch.object(SubtaskAddition, 'document', new_callable=PropertyMock)
     def test_text(t, document: PropertyMock) -> None:
@@ -323,8 +310,10 @@ class SubtaskAdditionTests(TestCase):
     @patch.object(SubtaskAddition, 'node', new_callable=PropertyMock)
     @patch.object(SubtaskAddition, 'stamped', new_callable=PropertyMock)
     @patch.object(SubtaskAddition, 'written', new_callable=PropertyMock)
+    @patch.object(SubtaskAddition, 'path', new_callable=PropertyMock)
     def test_document(
         t,
+        path: PropertyMock,
         written: PropertyMock,
         stamped: PropertyMock,
         node: PropertyMock,
@@ -342,7 +331,7 @@ class SubtaskAdditionTests(TestCase):
         description_lines.return_value = sentinel.description_lines
         supplied_title.return_value.checked = 'A checked title'
         doc = todo_document.return_value
-        t.sa.path = LIST_PATH
+        path.return_value = LIST_PATH
         t.sa.parent_id = 'pp02cd'
 
         with t.subTest('the subtask goes in at its index, its fields on it'):
@@ -372,7 +361,7 @@ class SubtaskAdditionTests(TestCase):
             )
 
         with t.subTest('a parent in another list is refused'):
-            t.sa.path = ANOTHER_PATH
+            path.return_value = ANOTHER_PATH
 
             with t.assertRaises(ValueError) as caught:
                 _ = t.sa.document
@@ -575,6 +564,7 @@ class SubtaskAdditionTests(TestCase):
     @patch(f'{SRC}.AddedLine', autospec=True)
     @patch.object(SubtaskAddition, 'written', new_callable=PropertyMock)
     @patch.object(SubtaskAddition, 'block', new_callable=PropertyMock)
+    @patch.object(SubtaskAddition, 'path', LIST_PATH)
     def test__added(
         t,
         block: PropertyMock,
@@ -585,7 +575,6 @@ class SubtaskAdditionTests(TestCase):
         written.return_value = sentinel.written
         t.sa.parent_id = '9o71lx'
         t.sa.attrs = sentinel.attrs
-        t.sa.path = LIST_PATH
 
         ret = t.sa._added
 
@@ -601,10 +590,10 @@ class SubtaskAdditionTests(TestCase):
 
     @patch(f'{SRC}.IdAssignment', autospec=True)
     @patch.object(SubtaskAddition, 'node', new_callable=PropertyMock)
+    @patch.object(SubtaskAddition, 'path', LIST_PATH)
     def test_stamp(t, node: PropertyMock, id_assignment: MagicMock) -> None:
         node.return_value = bare_node()
         t.sa.parent_id = 'pp02cd'
-        t.sa.path = LIST_PATH
 
         ret = t.sa.stamp
 

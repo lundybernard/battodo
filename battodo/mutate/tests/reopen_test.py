@@ -1,4 +1,3 @@
-from pathlib import Path
 from typing import Any
 from unittest import TestCase
 from unittest.mock import MagicMock, Mock, PropertyMock, call, patch, sentinel
@@ -261,15 +260,21 @@ class ReopenTests(TestCase):
             t.ro.refuse_nested_changes()
             refuse_root_fields.assert_called_once_with()
 
+    @patch.object(Reopen, '_target', new_callable=PropertyMock)
+    def test_path(t, target: PropertyMock) -> None:
+        target.return_value = Mock(spec=['path'], path=LIST_PATH)
+        ret = t.ro.path
+        t.assertIs(ret, LIST_PATH)
+
     @patch.object(Reopen, 'record', new_callable=PropertyMock)
     @patch.object(Reopen, 'held', new_callable=PropertyMock)
-    def test_path(t, held: PropertyMock, record: PropertyMock) -> None:
+    def test__target(t, held: PropertyMock, record: PropertyMock) -> None:
         record.return_value = Mock(spec=['list_name'], list_name='a-list')
 
         with t.subTest('the list that holds the line of a subtask'):
-            held.return_value = LIST_PATH
-            ret = t.ro.path
-            t.assertIs(ret, LIST_PATH)
+            held.return_value = sentinel.held
+            ret = t.ro._target
+            t.assertIs(ret, sentinel.held)
 
         held.return_value = None
         cases = {
@@ -279,13 +284,16 @@ class ReopenTests(TestCase):
         for name, (list_name, expected) in cases.items():
             with t.subTest(name):
                 t.task.source.reset_mock()
-                t.ro.__dict__.pop('path', None)
+                t.ro.__dict__.pop('_target', None)
                 t.ro.list_name = list_name
 
-                ret = t.ro.path
+                # Two reads: the list is looked for once.
+                ret = t.ro._target
+                again = t.ro._target
 
                 t.task.source.named.assert_called_once_with(expected)
-                t.assertIs(ret, ANOTHER_PATH)
+                t.assertIs(ret, t.task.source.named.return_value)
+                t.assertIs(again, ret)
 
     @patch.object(Reopen, 'stream', new_callable=PropertyMock)
     def test_held(t, stream: PropertyMock) -> None:
@@ -300,20 +308,17 @@ class ReopenTests(TestCase):
             Mock(spec=['ancestries'], ancestries=ancestries)
             for ancestries in ([], [[parent], [parent, done]])
         )
+        holder = Mock(spec=['document'], document=another)
         t.task.source = Mock(spec=['lists'])
         t.task.source.lists = [
-            Mock(spec=['path', 'document'], path=LIST_PATH, document=listed),
-            Mock(
-                spec=['path', 'document'],
-                path=ANOTHER_PATH,
-                document=another,
-            ),
+            Mock(spec=['document'], document=listed),
+            holder,
         ]
 
         with t.subTest('the list that holds the closed line, at any depth'):
             stream.return_value.nested = True
             ret = t.ro.held
-            t.assertIs(ret, ANOTHER_PATH)
+            t.assertIs(ret, holder)
 
         with t.subTest('an open line with the id is not a closed one'):
             done.done = False
@@ -401,15 +406,15 @@ class ReopenTests(TestCase):
     @patch(f'{SRC}.TodoDocument', autospec=True)
     @patch.object(Reopen, 'recorded', new_callable=PropertyMock)
     @patch.object(Reopen, 'held', new_callable=PropertyMock)
+    @patch.object(Reopen, '_target', new_callable=PropertyMock)
     def test_restored(
         t,
+        target: PropertyMock,
         held: PropertyMock,
         recorded: PropertyMock,
         todo_document: MagicMock,
     ) -> None:
-        path = MagicMock(spec=Path)
-        path.read_text.return_value = 'the list as read'
-        t.ro.path = path
+        target.return_value = Mock(spec=['text'], text='the list as read')
         recorded.return_value = MagicMock(spec=['lines'])
         recorded.return_value.lines = ['the task line', 'its child line']
         doc = todo_document.return_value
@@ -432,7 +437,7 @@ class ReopenTests(TestCase):
         with t.subTest('a list that holds the line: the list as read'):
             t.ro.__dict__.pop('restored', None)
             doc.reset_mock()
-            held.return_value = path
+            held.return_value = target.return_value
 
             ret = t.ro.restored
 
@@ -779,8 +784,12 @@ class ReopenTests(TestCase):
         record.return_value = Mock(spec=['list_name'], list_name='a-list')
 
         with t.subTest('the list that holds the line of a subtask'):
-            held.return_value = ANOTHER_PATH
+            # `name` as a keyword would name the mock itself.
+            held.return_value = Mock(spec=['name'])
+            held.return_value.name = 'another-list'
+
             ret = t.ro.list_left
+
             t.assertEqual(ret, 'another-list')
 
         with t.subTest('or else the list the record names'):

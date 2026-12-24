@@ -1,5 +1,6 @@
 from io import TextIOWrapper
 from pathlib import Path
+from typing import Any
 from unittest import TestCase
 from unittest.mock import MagicMock, PropertyMock, call, patch, sentinel
 
@@ -135,15 +136,23 @@ class ChangesetTests(TestCase):
 
     @patch(f'{SRC}.Journal', autospec=True)
     @patch(f'{SRC}.CompletedLog', autospec=True)
+    @patch.object(Changeset, '_changed', new_callable=PropertyMock)
     @patch.object(Changeset, '_entries', new_callable=PropertyMock)
     def test_write(
         t,
         entries: PropertyMock,
+        changed: PropertyMock,
         completed_log: MagicMock,
         journal: MagicMock,
     ) -> None:
-        entries.return_value = ['a record']
         steps: list[str] = []
+
+        def read(step: str, value: Any) -> Any:
+            steps.append(step)
+            return value
+
+        entries.side_effect = lambda: read('records', ['a record'])
+        changed.side_effect = lambda: read('comparison', t.cs.lists)
         t.path.write_text.side_effect = lambda text: steps.append('list')
         t.other.write_text.side_effect = lambda text: steps.append('other')
         log = completed_log.return_value
@@ -153,11 +162,21 @@ class ChangesetTests(TestCase):
 
         t.cs.write()
 
-        with t.subTest('each list, then the log, then each event'):
-            t.assertEqual(steps, ['list', 'other', 'log', 'event', 'event'])
+        with t.subTest('each read, each list, the log, then each event'):
+            t.assertEqual(
+                steps,
+                [
+                    'records',
+                    'comparison',
+                    'list',
+                    'other',
+                    'log',
+                    'event',
+                    'event',
+                ],
+            )
 
         with t.subTest('each text goes to its list file'):
-            t.path.read_text.assert_called_once_with()
             t.path.write_text.assert_called_once_with('the list as written')
             t.other.write_text.assert_called_once_with(
                 'the other list as written'
@@ -189,14 +208,24 @@ class ChangesetTests(TestCase):
                 ],
             )
 
-        with t.subTest('the text as read: the list file is left alone'):
-            # A second write, to a file that holds the text already.
+        with t.subTest('a list that does not change is left alone'):
             steps.clear()
-            t.path.read_text.return_value = 'the list as written'
+            changed.side_effect = None
+            changed.return_value = {t.other: 'the other list as written'}
 
             t.cs.write()
 
-            t.assertEqual(steps, ['other', 'log', 'event', 'event'])
+            t.assertEqual(steps, ['records', 'other', 'log', 'event', 'event'])
+
+    def test__changed(t) -> None:
+        with t.subTest('each list whose file holds another text'):
+            ret = t.cs._changed
+            t.assertEqual(ret, t.cs.lists)
+
+        with t.subTest('no list whose file holds its text'):
+            t.path.read_text.return_value = 'the list as written'
+            ret = t.cs._changed
+            t.assertEqual(ret, {t.other: 'the other list as written'})
 
     @patch(f'{SRC}.LogEntry', autospec=True)
     def test__entries(t, log_entry: MagicMock) -> None:

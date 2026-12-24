@@ -202,12 +202,12 @@ class TodoListTests(TestCase):
 
     def test_parked(t) -> None:
         with t.subTest('a list that holds the marker'):
-            t.tl._text = '# A list\n\n<!-- battodo:parked -->\n'
+            t.tl.text = '# A list\n\n<!-- battodo:parked -->\n'
             ret = t.tl.parked
             t.assertIs(ret, True)
 
         with t.subTest('a list without it'):
-            t.tl._text = '# A list\n'
+            t.tl.text = '# A list\n'
             ret = t.tl.parked
             t.assertIs(ret, False)
 

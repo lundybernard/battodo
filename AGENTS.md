@@ -105,6 +105,21 @@ Python before 3.14 evaluates it at import. A configuration dataclass
 keeps real-class annotations, because batconf reads them, so its field
 classes stand above it.
 
+### One object answers from one snapshot
+
+`TodoSource` reads the lists and the journal once. Read both through it, and
+build a new `TodoSource` for the state after a write. Append events through
+a `Journal` that the write builds, never through the journal of the source,
+because an append drops what that journal read. Cache a property only where
+performance or the value, such as a random draw or a file read, requires a
+single read (ADR 0017). Two classes read a list file again: `ListBackfill`,
+and `Changeset`, which compares every list that it writes with its file
+before the first write.
+
+**Why:** the write itself, or another program, can change a file between two
+reads. Two properties that each read the file then disagree. A cache with
+neither reason can go stale, and nothing reports it.
+
 ## Working rules
 
 - Work on a feature branch, never on `main`. A maintainer reviews each

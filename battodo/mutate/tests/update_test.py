@@ -1,6 +1,5 @@
-from pathlib import Path
 from unittest import TestCase
-from unittest.mock import MagicMock, PropertyMock, call, patch, sentinel
+from unittest.mock import MagicMock, Mock, PropertyMock, call, patch, sentinel
 
 from ...tests.samples import (
     ANOTHER_PATH,
@@ -36,6 +35,7 @@ class UpdateTests(TestCase):
     @patch.object(Update, 'joined', new_callable=PropertyMock)
     @patch.object(Update, 'moved', new_callable=PropertyMock)
     @patch.object(Update, 'text', new_callable=PropertyMock)
+    @patch.object(Update, 'path', ANOTHER_PATH)
     def test_lists(
         t,
         text: PropertyMock,
@@ -44,7 +44,6 @@ class UpdateTests(TestCase):
     ) -> None:
         text.return_value = sentinel.text
         joined.return_value = MagicMock(spec=['text'], text=sentinel.joined)
-        t.up.path = ANOTHER_PATH
 
         with t.subTest('the list that holds the task'):
             moved.return_value = False
@@ -65,27 +64,42 @@ class UpdateTests(TestCase):
         ret = t.up.source
         t.assertIs(ret, SOURCE)
 
-    def test_path(t) -> None:
+    @patch.object(Update, '_target', new_callable=PropertyMock)
+    def test_path(t, target: PropertyMock) -> None:
+        target.return_value = Mock(spec=['path'], path=ANOTHER_PATH)
+        ret = t.up.path
+        t.assertIs(ret, ANOTHER_PATH)
+
+    @patch.object(Update, '_target_name', new_callable=PropertyMock)
+    def test__target(t, target_name: PropertyMock) -> None:
+        target_name.return_value = 'another-list'
+
+        ret = t.up._target
+
+        t.task.source.named.assert_called_once_with('another-list')
+        t.assertIs(ret, t.task.source.named.return_value)
+
+    def test__target_name(t) -> None:
         with t.subTest('the list that holds the task'):
-            ret = t.up.path
-            t.assertIs(ret, t.task.path)
+            ret = t.up._target_name
+            t.assertEqual(ret, 'a-list')
 
-        with t.subTest('the list the update names'):
-            t.up = Update(t.task, {}, list_name='another-list')
+        # An empty name is a name too, and the source refuses it.
+        for name in ('another-list', ''):
+            with t.subTest('the list the update names', name=name):
+                t.up.list_name = name
+                ret = t.up._target_name
+                t.assertEqual(ret, name)
 
-            ret = t.up.path
-
-            t.task.source.named.assert_called_once_with('another-list')
-            t.assertIs(ret, ANOTHER_PATH)
-
-    def test_moved(t) -> None:
+    @patch.object(Update, 'path', new_callable=PropertyMock)
+    def test_moved(t, path: PropertyMock) -> None:
         with t.subTest('a task that stays in its list'):
-            t.up.path = LIST_PATH
+            path.return_value = LIST_PATH
             ret = t.up.moved
             t.assertFalse(ret)
 
         with t.subTest('a task bound for another list'):
-            t.up.path = ANOTHER_PATH
+            path.return_value = ANOTHER_PATH
             ret = t.up.moved
             t.assertTrue(ret)
 
@@ -216,12 +230,18 @@ class UpdateTests(TestCase):
         )
 
     @patch(f'{SRC}.TodoDocument', autospec=True)
+    @patch.object(Update, '_target', new_callable=PropertyMock)
     @patch.object(Update, 'block', new_callable=PropertyMock)
-    def test_joined(t, block: PropertyMock, todo_document: MagicMock) -> None:
+    def test_joined(
+        t,
+        block: PropertyMock,
+        target: PropertyMock,
+        todo_document: MagicMock,
+    ) -> None:
         block.return_value = ['the task line', 'its child line']
-        path = MagicMock(spec=Path)
-        path.read_text.return_value = 'the other list as read'
-        t.up.path = path
+        target.return_value = Mock(
+            spec=['text'], text='the other list as read'
+        )
         doc = todo_document.return_value
 
         ret = t.up.joined
@@ -501,6 +521,7 @@ class UpdateTests(TestCase):
     @patch.object(Update, 'ancestry', new_callable=PropertyMock)
     @patch.object(Update, 'node', new_callable=PropertyMock)
     @patch.object(Update, 'delta', new_callable=PropertyMock)
+    @patch.object(Update, 'path', ANOTHER_PATH)
     def test_events(
         t,
         delta: PropertyMock,
@@ -514,11 +535,10 @@ class UpdateTests(TestCase):
         ancestry.return_value.nested_path = 'a path'
         t.up.task_id = '9o71lx'
         t.up.attrs = {'cost': '45.00'}
-        # The list the task joins, which the event does not name.
-        t.up.path = ANOTHER_PATH
 
         ret = t.up.events
 
+        # The event names the list the task leaves, not the one it joins.
         task_event.assert_called_once_with(
             'TaskUpdated',
             '9o71lx',
@@ -534,6 +554,7 @@ class UpdateTests(TestCase):
     @patch.object(Update, 'edit', new_callable=PropertyMock)
     @patch.object(Update, 'node', new_callable=PropertyMock)
     @patch.object(Update, 'written', new_callable=PropertyMock)
+    @patch.object(Update, 'path', ANOTHER_PATH)
     def test_delta(
         t,
         written: PropertyMock,
@@ -558,7 +579,6 @@ class UpdateTests(TestCase):
         with t.subTest('a move, from the list it leaves to the one it joins'):
             edit_delta.return_value = {}
             moved.return_value = True
-            t.up.path = ANOTHER_PATH
 
             ret = t.up.delta
 

@@ -108,7 +108,7 @@ class TodoList:
 
     def __init__(self, path: Path, text: str) -> None:
         self.path = path
-        self._text = text
+        self.text = text
 
     @property
     def name(self) -> str:
@@ -121,12 +121,12 @@ class TodoList:
 
         Part of the snapshot: a writer edits a document of its own.
         """
-        return TodoDocument(self._text)
+        return TodoDocument(self.text)
 
     @property
     def parked(self) -> bool:
         """Whether the list opts out of views."""
-        return PARKED_MARKER in self._text
+        return PARKED_MARKER in self.text
 
     @property
     def order(self) -> tuple[int, str]:

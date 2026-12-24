@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from ..journal import ADDED_EVENT, new_task_id
-from ..lists import TodoSource
+from ..lists import TodoList, TodoSource
 from ..parser import OPEN_HEADING, TaskNode, TodoDocument
 from ..supplied import SuppliedDescription, SuppliedFields, SuppliedTitle
 from ..task import Task
@@ -62,18 +62,21 @@ class Addition:
         """The source directory."""
         return self._source.path
 
-    @cached_property
+    @property
     def path(self) -> Path:
         """The discovered list whose filename stem is `list_name`.
-
-        Cached: the source is one snapshot, so the answer never changes.
 
         Raises
         ------
         ListError
             No discovered list carries that stem.
         """
-        return self._source.named(self.list_name).path
+        return self._target.path
+
+    @property
+    def _target(self) -> TodoList:
+        """The list that `list_name` names, as the source read it."""
+        return self._source.named(self.list_name)
 
     @property
     def text(self) -> str:
@@ -96,7 +99,7 @@ class Addition:
 
         Its description lines go under it.
         """
-        doc = TodoDocument(self.parsed.text)
+        doc = TodoDocument(self._target.text)
         written = self.written
         title = SuppliedTitle(self.title).checked
         description_lines = self.description_lines
@@ -104,14 +107,6 @@ class Addition:
         doc.set_fields(self.index, written)
         doc.insert_description(self.index, description_lines)
         return doc
-
-    @cached_property
-    def parsed(self) -> TodoDocument:
-        """The list as read.
-
-        Cached: one read of the file answers every property.
-        """
-        return TodoDocument(self.path.read_text())
 
     @property
     def written(self) -> dict[str, str]:
@@ -147,7 +142,7 @@ class Addition:
     @property
     def index(self) -> int:
         """Where the task lands: last in the open section."""
-        return self.parsed.open_end
+        return self._target.document.open_end
 
     @cached_property
     def task_id(self) -> str:
@@ -220,11 +215,9 @@ class SubtaskAddition:
         """The source directory of the parent."""
         return self.parent.source.path
 
-    @cached_property
+    @property
     def path(self) -> Path:
         """The discovered list whose filename stem is `list_name`.
-
-        Cached: the source is one snapshot, so the answer never changes.
 
         Raises
         ------

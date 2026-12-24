@@ -7,6 +7,7 @@ from typing import Any
 
 from ..history import StreamSelection, TaskStream
 from ..journal import UPDATED_EVENT, new_task_id
+from ..lists import TodoList
 from ..parser import (
     ANCESTRY_SEPARATOR,
     DESCRIPTION_INDENT,
@@ -198,27 +199,34 @@ class Reopen:
             )
         self.edit.refuse_root_fields()
 
-    @cached_property
+    @property
     def path(self) -> Path:
         """The list the task opens in.
 
         The list that holds the line of a subtask. Otherwise the list
-        `list_name` names, or else the list the record names. Cached:
-        the source is one snapshot, so the answer never changes.
+        `list_name` names, or else the list the record names.
 
         Raises
         ------
         ListError
             The name is not a discovered list.
         """
+        return self._target.path
+
+    @cached_property
+    def _target(self) -> TodoList:
+        """The list the task opens in, as the source read it.
+
+        Cached: `held` builds every stream of the journal again.
+        """
         held = self.held
         if held is not None:
             return held
         name = self.list_name or self.record.list_name
-        return self.task.source.named(name).path
+        return self.task.source.named(name)
 
     @property
-    def held(self) -> Path | None:
+    def held(self) -> TodoList | None:
         """The list that holds the closed line of a subtask, or None.
 
         The lists are the ones the source holds.
@@ -228,7 +236,7 @@ class Reopen:
             return None
         return next(
             (
-                todo.path
+                todo
                 for todo in self.task.source.lists
                 for ancestry in todo.document.ancestries
                     if ancestry[-1].done
@@ -281,10 +289,10 @@ class Reopen:
     def restored(self) -> TodoDocument:
         """The list as read, the recorded block last in its open section.
 
-        Cached: the write changes the list this reads. The document
-        edits a copy.
+        Cached: `held` and `recorded` build every stream of the journal
+        again. The document edits a copy.
         """
-        doc = TodoDocument(self.path.read_text())
+        doc = TodoDocument(self._target.text)
         if self.held is not None:
             return doc
         for line in self.recorded.lines:
@@ -450,7 +458,7 @@ class Reopen:
         """The list the task was in before the reopen, by its name."""
         held = self.held
         if held is not None:
-            return held.stem
+            return held.name
         return self.record.list_name
 
 

@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from ..journal import UPDATED_EVENT, new_task_id
+from ..lists import TodoList
 from ..parser import Ancestry, TaskNode, TodoDocument
 from ..supplied import SuppliedEdit
 from ..task import Task
@@ -60,21 +61,30 @@ class Update:
         """The source directory of the task."""
         return self.task.source.path
 
-    @cached_property
+    @property
     def path(self) -> Path:
         """The list file that holds the task once it is written.
 
-        The list `list_name` names, or else the list of the task. Cached:
-        the source is one snapshot, so the answer never changes.
+        The list `list_name` names, or else the list of the task.
 
         Raises
         ------
         ListError
             `list_name` names no discovered list.
         """
+        return self._target.path
+
+    @property
+    def _target(self) -> TodoList:
+        """The list that holds the task once it is written, as read."""
+        return self.task.source.named(self._target_name)
+
+    @property
+    def _target_name(self) -> str:
+        """The name the update gives, or else the name of the task's list."""
         if self.list_name is None:
-            return self.task.path
-        return self.task.source.named(self.list_name).path
+            return self.task.path.stem
+        return self.list_name
 
     @property
     def moved(self) -> bool:
@@ -150,7 +160,7 @@ class Update:
         ListError
             `list_name` names no discovered list.
         """
-        doc = TodoDocument(self.path.read_text())
+        doc = TodoDocument(self._target.text)
         for line in self.block:
             doc.append_open(line)
         return doc
