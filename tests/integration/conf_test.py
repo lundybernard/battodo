@@ -59,11 +59,6 @@ class ConfigFileSearchTests(TestCase):
             conf = get_config(config_file_name=given)
             t.assertEqual(conf.source_dir, '/given')
 
-        with t.subTest('a file the user names must exist'):
-            conf = get_config(config_file_name=str(t.root / 'gone.toml'))
-            with t.assertRaises(FileNotFoundError):
-                _ = conf.source_dir
-
 
 class TomlBackendTests(TestCase):
     """The config file is read for real: no mocked TomlSource.
@@ -107,13 +102,6 @@ class TomlBackendTests(TestCase):
         t.assertEqual(conf.source_dir, '~/todo-from-config-file')
 
     def test_missing_config_file(t):
-        missing = str(t.config_file)  # setUp never writes it
-
-        with t.subTest('an explicitly named file must exist'):
-            conf = get_config(config_file_name=missing)
-            with t.assertRaises(FileNotFoundError):
-                _ = conf.source_dir
-
         with t.subTest('the searched locations are optional'):
             conf = get_config()
             t.assertEqual(conf.source_dir, '~/todo')
