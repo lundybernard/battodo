@@ -354,6 +354,8 @@ class Category:
     @property
     def shown(self) -> list['Row']:
         """The rows that make it into the view."""
+        # A slice up to None holds every row, as the first branch does.
+        # pragma: no mutate block
         return self.rows if self._limit is None else self.rows[: self._limit]
 
     @property

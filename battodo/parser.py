@@ -270,12 +270,14 @@ class TodoDocument:
         """
         start, stop = next(iter(self._open_bounds))
         # The heading at `start` is non-blank, so an empty section appends
-        # directly under it.
+        # directly under it. A range from 0 gives the same maximum.
+        # pragma: no mutate start
         last = max(
             index
             for index in range(start, stop)
                 if self.lines[index].strip()
         )  # fmt: skip
+        # pragma: no mutate end
         return last + 1
 
     def insert(self, index: int, line: str) -> None:
@@ -358,7 +360,8 @@ class TaskNode:
     def loe(self) -> int | None:
         """The level of effort, or None when the value is unreadable."""
         try:
-            return int(self.fields.get('LOE', ''))
+            # Any text that `int` refuses gives the same None.
+            return int(self.fields.get('LOE', ''))  # pragma: no mutate
         except ValueError:
             return None
 
@@ -670,7 +673,8 @@ class TaskLine:
     @property
     def done(self) -> bool:
         """Whether the box carries an x, in either case."""
-        return self._checkbox.group(2) in 'xX'
+        # The box holds one character, so `XXxXXX` accepts the same boxes.
+        return self._checkbox.group(2) in 'xX'  # pragma: no mutate
 
     @property
     def _body(self) -> str:
