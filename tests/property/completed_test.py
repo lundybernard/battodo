@@ -58,8 +58,8 @@ class LogEntryTests(TestCase):
 def record_titles() -> st.SearchStrategy[str]:
     """A title, rich in the text an attribute syntax could claim.
 
-    No piece holds a closing bracket, so no title ends the line as an
-    attribute block would.
+    No bracket of a piece closes an attribute block, so no title ends
+    the line as one would.
     """
     pieces = st.one_of(st.sampled_from(CLAIMED), grammar.titles)
     titles = st.lists(pieces, min_size=1, max_size=4).map(''.join)

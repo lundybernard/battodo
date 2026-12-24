@@ -26,6 +26,11 @@ from battodo.repeat import WEEKDAYS
 TODAY = date(2026, 8, 5)
 # How far either side of TODAY a nearby date falls.
 NEARBY = timedelta(days=100)
+# How a bracketed text that names a field starts.
+FIELD_MARKS = tuple(f'{name}:' for name in FIELD_NAMES)
+# How a line below a task starts when it is no note: a heading, a
+# comment, or a task line.
+OTHER_MARKS = ('#', '<!--', '- [ ]', '- [x]', '- [X]')
 
 
 # `Node` leads the classes: the annotations below it name this type, and
@@ -74,15 +79,56 @@ class Grammar:
 
     @cached_property
     def titles(self) -> st.SearchStrategy[str]:
-        """A title holds no brackets, so a field never hides inside it."""
+        """A title: plain text, or text around a bracketed text.
+
+        The two forms draw as one strategy, so a `one_of` that holds
+        this one gives a title the weight of one branch, not two.
+        """
+        forms = [self.plain_titles, self.bracket_titles]
+        return st.sampled_from(forms).flatmap(lambda form: form)
+
+    @cached_property
+    def plain_titles(self) -> st.SearchStrategy[str]:
+        """A title that holds no bracket."""
+        return self.plain_text(max_size=16).filter(str.strip)
+
+    @cached_property
+    def bracket_titles(self) -> st.SearchStrategy[str]:
+        """A title that holds one bracketed text, which names no field."""
+        return st.builds(
+            '{}[{}]{}'.format,
+            self.plain_text(max_size=4),
+            self.bracketed,
+            self.plain_text(max_size=4),
+        )
+
+    @cached_property
+    def bracketed(self) -> st.SearchStrategy[str]:
+        """The text between two brackets, which names no field.
+
+        Text that short seldom comes close to a field, so three near
+        misses are drawn apart: a field name with no colon, a field name
+        in lower case, and a field name after a space.
+        """
+        names = st.sampled_from(FIELD_NAMES)
+        lower_names = names.map(str.lower)
+        text = self.plain_text(max_size=6)
+        return st.one_of(
+            text,
+            names,
+            st.builds('{}:{}'.format, lower_names, text),
+            st.builds(' {}:{}'.format, names, text),
+        ).filter(lambda inner: not inner.startswith(FIELD_MARKS))
+
+    def plain_text(self, max_size: int) -> st.SearchStrategy[str]:
+        """Text on one line that holds no bracket."""
         return st.text(
             alphabet=st.characters(
                 codec='utf-8',
                 exclude_characters='[]\n\r',
             ),
-            min_size=1,
-            max_size=16,
-        ).filter(str.strip)
+            max_size=max_size,
+        )
 
     @cached_property
     def comments(self) -> st.SearchStrategy[str]:
@@ -144,12 +190,12 @@ class Grammar:
 
     @cached_property
     def notes(self) -> st.SearchStrategy[str]:
-        """A note is indented text, never a heading and never a comment."""
+        """A note is indented text, never a heading, comment, or task."""
         return st.builds(
             note_line,
             st.integers(min_value=2, max_value=6),
             self.titles.filter(
-                lambda text: not text.strip().startswith(('#', '<!--'))
+                lambda text: not text.strip().startswith(OTHER_MARKS)
             ),
         )
 

@@ -50,7 +50,7 @@ from battodo.supplied import SuppliedAttributes
 from tests.environment import TZ
 
 from .item_test import item_selectors
-from .strategies import NEARBY, TODAY, grammar
+from .strategies import NEARBY, OTHER_MARKS, TODAY, grammar
 from .task_test import LIST_FILE, Answer, descend, outcome
 
 # The clock every write runs at. Its day is TODAY.
@@ -67,8 +67,9 @@ MUTATE = (
     'battodo.mutate.backfill',
     'battodo.mutate.task_id',
 )
-# A new id as the stand-in draws it. No drawn text holds one: a title
-# holds no bracket, and a drawn field value is shorter.
+# A new id as the stand-in draws it. No drawn text holds one: at most
+# four characters of a title come before its bracket, and a drawn field
+# value is shorter.
 NEW_ID = 'fresh[{:04}'
 NEW_ID_RE = re.compile(r'fresh\[\d{4,}')
 # The event fields that differ on every run.
@@ -765,7 +766,7 @@ def description_texts() -> st.SearchStrategy[str]:
         str.__add__,
         st.sampled_from(['', ' ', '    ']),
         grammar.titles.filter(
-            lambda text: not text.strip().startswith(('#', '<!--'))
+            lambda text: not text.strip().startswith(OTHER_MARKS)
         ),
     )
 
