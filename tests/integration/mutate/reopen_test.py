@@ -22,7 +22,6 @@ from .samples import (
     LAST_CHORE,
     STEPS_BELOW,
     an_id_choice,
-    id_on,
     reopen_of,
     with_lines,
 )
@@ -97,6 +96,7 @@ class ReopenTests(TestCase):
             '- [ ] A finished task [P:5] [ADDED:2026-07-01] [ID:ft01ab]',
         )
 
+    # No call of battodo.lib updates an `LOE`.
     def test_steps_below(t) -> None:
         """A reopen with its subtasks opens each closed one in file order.
 
@@ -187,71 +187,6 @@ class ReopenTests(TestCase):
                     ),
                 ],
             )
-
-        with t.subTest(
-            'each closed task above a subtask opens, outermost first'
-        ):
-            step = reopen_of(t.source, 'db03ef', attrs={'cost': '45.00'})
-
-            above, named = step.events
-
-            t.assertEqual(
-                (above.stream, above.payload['delta']),
-                ('task/ds02cd', {'done': [True, False]}),
-            )
-            t.assertEqual(
-                above.payload['ancestry'],
-                'A task with a closed step > A closed step',
-            )
-            t.assertEqual(named.stream, 'task/db03ef')
-            t.assertEqual(named.payload['attrs'], {'cost': '45.00'})
-            t.assertEqual(named.payload['snapshot']['list'], 'a-held-list')
-
-        with t.subTest('with its subtasks, each opens on its own stream'):
-            whole = reopen_of(t.source, 'ft01ab', with_subtasks=True)
-
-            top, below, fieldless = whole.events
-            (text,) = whole.lists.values()
-
-            # The subtask with no field is the last line of the block.
-            task_id = id_on(text.split('\n')[RESTORED_INDEX + 3])
-            t.assertEqual(
-                [top.stream, below.stream, fieldless.stream],
-                ['task/ft01ab', 'task/fs02cd', f'task/{task_id}'],
-            )
-            t.assertEqual(below.payload['delta'], {'done': [True, False]})
-            t.assertEqual(
-                fieldless.payload['delta'],
-                {'ID': [None, task_id], 'done': [True, False]},
-            )
-            t.assertEqual(
-                below.payload['ancestry'],
-                'A finished task > Its subtask',
-            )
-
-        with t.subTest('a value it holds is no change, and it still opens'):
-            kept = reopen_of(
-                t.source,
-                'ce01ab',
-                {'P': '2', 'DUE': '20260901', 'REPEAT': '7d', 'TAGS': 'a-tag'},
-                title='A closed task with every field',
-                description='Its description.',
-            )
-
-            (event,) = kept.events
-
-            t.assertEqual(event.payload['delta'], {'done': [True, False]})
-
-        with t.subTest('a subtask in a record opens its top-level task'):
-            child = reopen_of(t.source, 'fs02cd')
-
-            top, named = child.events
-
-            t.assertEqual(
-                [top.stream, named.stream],
-                ['task/ft01ab', 'task/fs02cd'],
-            )
-            t.assertEqual(named.payload['delta'], {'done': [True, False]})
 
         # `update_item` names the fields in an order of its own.
         with t.subTest('the fields, the texts, the list, the opening'):

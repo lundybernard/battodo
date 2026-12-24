@@ -22,6 +22,7 @@ from tests.integration.mutate.samples import (
     NOW,
     STEPS_BELOW,
     an_id_choice,
+    id_on,
     with_lines,
 )
 from tests.sources import source_dir
@@ -285,6 +286,70 @@ class ReopenTests(TestCase):
         ]
         t.assertEqual(streams, in_order)
 
+    def test_recorded_openings(t) -> None:
+        """A reopen records each task that it opens, outermost first."""
+        opening = {'done': [True, False]}
+
+        with t.subTest(
+            'each closed task above a subtask opens, outermost first'
+        ):
+            source = a_closed_source(t)
+            conf: Any = configured({'source_dir': str(source)})
+            before = Journal(source).events
+
+            update_item(conf, NOW, selector='db03ef', attrs='cost=45.00')
+
+            above, named = Journal(source).events[len(before) :]
+            t.assertEqual(
+                (above['stream_id'], above['payload']['delta']),
+                ('task/ds02cd', opening),
+            )
+            t.assertEqual(
+                above['payload']['ancestry'],
+                'A task with a closed step > A closed step',
+            )
+            t.assertEqual(named['stream_id'], 'task/db03ef')
+            t.assertEqual(named['payload']['attrs'], {'cost': '45.00'})
+            t.assertEqual(named['payload']['snapshot']['list'], 'a-held-list')
+
+        with t.subTest('with its subtasks, each opens on its own stream'):
+            source = a_closed_source(t)
+            conf = configured({'source_dir': str(source)})
+            before = Journal(source).events
+
+            update_item(conf, NOW, selector='ft01ab', with_subtasks=True)
+
+            top, below, fieldless = Journal(source).events[len(before) :]
+            lines = files(source)['a-list'].split('\n')
+            # The subtask with no field is the last line of the block.
+            task_id = id_on(lines[RESTORED_INDEX + 3])
+            t.assertEqual(
+                [top['stream_id'], below['stream_id'], fieldless['stream_id']],
+                ['task/ft01ab', 'task/fs02cd', f'task/{task_id}'],
+            )
+            t.assertEqual(below['payload']['delta'], opening)
+            t.assertEqual(
+                fieldless['payload']['delta'],
+                {'ID': [None, task_id], **opening},
+            )
+            t.assertEqual(
+                below['payload']['ancestry'], 'A finished task > Its subtask'
+            )
+
+        with t.subTest('a subtask in a record opens its top-level task'):
+            source = a_closed_source(t)
+            conf = configured({'source_dir': str(source)})
+            before = Journal(source).events
+
+            update_item(conf, NOW, selector='fs02cd')
+
+            top, named = Journal(source).events[len(before) :]
+            t.assertEqual(
+                [top['stream_id'], named['stream_id']],
+                ['task/ft01ab', 'task/fs02cd'],
+            )
+            t.assertEqual(named['payload']['delta'], opening)
+
     def test_recorded_changes(t) -> None:
         """The event of a reopen records only what changed."""
         with t.subTest('the list of the task itself is no change'):
@@ -295,3 +360,23 @@ class ReopenTests(TestCase):
             (event,) = Journal(t.source).events[len(before) :]
             delta = list(event['payload']['delta'].items())
             t.assertEqual(delta, [('done', [True, False])])
+
+        with t.subTest('a value it holds is no change, and it still opens'):
+            source = a_closed_source(t)
+            conf: Any = configured({'source_dir': str(source)})
+            before = Journal(source).events
+
+            update_item(
+                conf,
+                NOW,
+                selector='ce01ab',
+                title='A closed task with every field',
+                priority='2',
+                due='20260901',
+                repeat='7d',
+                tags='a-tag',
+                description='Its description.',
+            )
+
+            (event,) = Journal(source).events[len(before) :]
+            t.assertEqual(event['payload']['delta'], {'done': [True, False]})
