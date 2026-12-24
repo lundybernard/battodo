@@ -249,6 +249,42 @@ class ReopenCommandTests(TestCase):
         work = (t.source / 'work.md').read_text(encoding='utf-8')
         t.assertIn(f'  - [ ] {title} [ID:{task_id}]\n', work)
 
+    def test_reopen_subtask_closed_with_its_parent(t) -> None:
+        """A subtask whose close finishes its parent keeps no line.
+
+        The subtask has no id before the close, so the record of the
+        parent does not hold the new one. The subtask does not open by
+        name, and the parent brings it back under a second id.
+        """
+        errands = t.source / 'errands.md'
+        errands.write_text(
+            '## Open\n\n- [ ] Finished parent\n  - [ ] Last open subtask\n',
+            encoding='utf-8',
+        )
+        t.run_ok('done', 'Last open subtask')
+        closed, _ = Journal(t.source).events
+
+        with t.subTest('the subtask is refused by name'):
+            out, err, code = run_cli(['update', 'Last open subtask'], t.env)
+
+            t.assertEqual((out, code), ('', 1))
+            t.assertEqual(
+                err,
+                "'Last open subtask' is a subtask of 'Finished parent', and "
+                'no list and no record of a closed task holds its line\n',
+            )
+
+        with t.subTest('the parent restores it under a second id'):
+            t.run_ok('update', 'Finished parent', '--with-subtasks')
+
+            restored = Journal(t.source).events[-1]
+            task_id = restored['stream_id'].removeprefix('task/')
+            t.assertNotEqual(restored['stream_id'], closed['stream_id'])
+            t.assertIn(
+                f'  - [ ] Last open subtask [ID:{task_id}]\n',
+                errands.read_text(encoding='utf-8'),
+            )
+
     def test_reopen_rejected(t) -> None:
         """A rejected reopen reports on stderr and writes nothing."""
         for _ in range(2):
