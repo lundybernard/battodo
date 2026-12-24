@@ -1,25 +1,23 @@
-"""Contract tests for the id of a task that a write names."""
+"""Behavioral tests for the id of a task that a write names."""
 
+from collections.abc import Callable
+from functools import partial
+from pathlib import Path
 from typing import Any
 from unittest import TestCase
 
 from battodo.journal import Journal
-from battodo.mutate.changeset import Mutation
+from battodo.lib import (
+    add_subtask,
+    annotate_item,
+    complete_item,
+    update_item,
+)
+from tests.environment import configured
+from tests.integration.mutate.events import a_step_close, journal_events
+from tests.integration.mutate.samples import NOW, TWO_ID_TASKS, an_id_choice
 from tests.sources import source_dir
 from tests.sources import write as write_list
-
-from .events import a_step_close, journal_events
-from .samples import (
-    TODAY,
-    TWO_ID_TASKS,
-    a_task,
-    an_id_choice,
-    annotation_of,
-    completion_of,
-    reopen_of,
-    subtask,
-    update_of,
-)
 
 # The scratch of a task whose closed subtask has an `[ID:]` that holds
 # nothing: type, stream and payload.
@@ -57,58 +55,56 @@ UPPERCASE_ID_TASKS = (
 
 
 class WrittenIdTests(TestCase):
-    """Contract tests for the id of a task that a battodo.mutate write names."""
+    """Behavioral tests for the id of a task that a battodo.lib call names."""
 
     maxDiff = None
 
     def setUp(t) -> None:
-        t.source = source_dir(t)
         t.id_choice = an_id_choice(t)
 
     def test_empty_id(t) -> None:
         """A write gives a new id to a task whose `[ID:]` holds nothing."""
-        write_list(t.source, 'a-list', *EMPTY_ID_TASKS)
         selector = 'A step with an empty id'
-        task = a_task(t.source, selector, TODAY)
-        updated = update_of(task, {'DUE': '2026-09-01'})
-        cases: dict[str, tuple[Mutation, str, list[Any]]] = {
+        # Each case: the call, the line it writes, the delta of the id.
+        cases: dict[str, tuple[Callable[..., str], str, list[Any]]] = {
             'a note records the empty id as null': (
-                annotation_of(t.source, selector),
+                partial(annotate_item, text='Waiting on the vendor'),
                 '  - [ ] A step with an empty id [ID:nw01ab]',
                 [None, 'nw01ab'],
             ),
             'an update records the empty id as ""': (
-                updated,
+                partial(update_item, due='2026-09-01'),
                 '  - [ ] A step with an empty id [ID:nw01ab] [DUE:2026-09-01]',
                 ['', 'nw01ab'],
             ),
             'a completion records the empty id as null': (
-                completion_of(t.source, selector),
+                complete_item,
                 '  - [x] A step with an empty id [ID:nw01ab]',
                 [None, 'nw01ab'],
             ),
         }
-        for name, (mutation, line, id_delta) in cases.items():
+        for name, (write, line, id_delta) in cases.items():
             with t.subTest(name):
                 t.id_choice.reset_mock()
                 t.id_choice.side_effect = 'nw01ab'
+                source, conf = a_source_of(t, *EMPTY_ID_TASKS)
 
-                (text,) = mutation.lists.values()
-                events = mutation.events
+                write(conf, NOW, selector=selector)
 
-                streams = {event.stream for event in events}
+                text = (source / 'a-list.md').read_text(encoding='utf-8')
+                events = Journal(source).events
+                streams = {event['stream_id'] for event in events}
                 t.assertIn(line, text.split('\n'))
                 t.assertEqual(streams, {'task/nw01ab'})
-                t.assertEqual(events[0].payload['delta']['ID'], id_delta)
+                t.assertEqual(events[0]['payload']['delta']['ID'], id_delta)
 
         with t.subTest('an add below it records the empty id as null'):
             t.id_choice.reset_mock()
             # A write draws the id of the new task before the parent's.
             t.id_choice.side_effect = 'nw01abpa01ab'
-            source = source_dir(t)
-            write_list(source, 'a-list', *EMPTY_ID_TASKS)
+            source, conf = a_source_of(t, *EMPTY_ID_TASKS)
 
-            subtask(source, selector).write()
+            add_subtask(conf, NOW, selector=selector, title='A new subtask')
 
             stamp, _ = Journal(source).events
             t.assertEqual(stamp['payload']['delta'], {'ID': [None, 'pa01ab']})
@@ -116,64 +112,67 @@ class WrittenIdTests(TestCase):
         with t.subTest('a reopen with subtasks records the empty id as null'):
             t.id_choice.reset_mock()
             t.id_choice.side_effect = 'nw01ab'
-            journal_events(t.source, EMPTY_ID_SCRATCH)
-            reopened = reopen_of(t.source, 'sc02ab', with_subtasks=True)
+            source, conf = a_source_of(t, *EMPTY_ID_TASKS)
+            journal_events(source, EMPTY_ID_SCRATCH)
 
-            (text,) = reopened.lists.values()
-            _, event = reopened.events
+            update_item(conf, NOW, selector='sc02ab', with_subtasks=True)
 
+            text = (source / 'a-list.md').read_text(encoding='utf-8')
+            _, _, event = Journal(source).events
             line = '  - [ ] A closed step with an empty id [ID:nw01ab]'
             # The journal line keeps the order of the delta.
-            delta = list(event.payload['delta'].items())
+            delta = list(event['payload']['delta'].items())
             in_order = [('ID', [None, 'nw01ab']), ('done', [True, False])]
             t.assertIn(line, text.split('\n'))
-            t.assertEqual(event.stream, 'task/nw01ab')
+            t.assertEqual(event['stream_id'], 'task/nw01ab')
             t.assertEqual(delta, in_order)
 
     def test_uppercase_id(t) -> None:
         """A write keeps an id in upper case, on the line and in the event."""
-        write_list(t.source, 'a-list', *UPPERCASE_ID_TASKS)
-
         with t.subTest('an add below it names it in upper case'):
-            added = subtask(t.source, 'UC01AB')
+            source, conf = a_source_of(t, *UPPERCASE_ID_TASKS)
 
-            (text,) = added.lists.values()
-            (event,) = added.events
+            add_subtask(conf, NOW, selector='UC01AB', title='A new subtask')
 
+            text = (source / 'a-list.md').read_text(encoding='utf-8')
+            (event,) = Journal(source).events
             t.assertIn('  - [ ] A step [LOE:1] [ID:UC01AB]', text.split('\n'))
-            t.assertEqual(event.payload['parent'], 'UC01AB')
+            t.assertEqual(event['payload']['parent'], 'UC01AB')
 
-        task = a_task(t.source, 'UC01AB', TODAY)
-        updated = update_of(task, {'DUE': '2026-09-01'})
-        cases: dict[str, tuple[Mutation, str]] = {
+        # Each case: the call, the line it writes.
+        cases: dict[str, tuple[Callable[..., str], str]] = {
             'a note keeps the upper case': (
-                annotation_of(t.source, 'UC01AB'),
+                partial(annotate_item, text='Waiting on the vendor'),
                 '  - [ ] A step [LOE:1] [ID:UC01AB]',
             ),
             'an update keeps the upper case': (
-                updated,
+                partial(update_item, due='2026-09-01'),
                 '  - [ ] A step [LOE:1] [ID:UC01AB] [DUE:2026-09-01]',
             ),
             'a completion keeps the upper case': (
-                completion_of(t.source, 'UC01AB'),
+                complete_item,
                 '  - [x] A step [LOE:1] [ID:UC01AB]',
             ),
         }
-        for name, (mutation, line) in cases.items():
+        for name, (write, line) in cases.items():
             with t.subTest(name):
-                (text,) = mutation.lists.values()
-                (event,) = mutation.events
+                source, conf = a_source_of(t, *UPPERCASE_ID_TASKS)
 
+                write(conf, NOW, selector='UC01AB')
+
+                text = (source / 'a-list.md').read_text(encoding='utf-8')
+                (event,) = Journal(source).events
                 t.assertIn(line, text.split('\n'))
-                t.assertEqual(event.stream, 'task/UC01AB')
+                t.assertEqual(event['stream_id'], 'task/UC01AB')
 
         with t.subTest('a reopen keeps the upper case'):
-            journal_events(t.source, a_step_close('UC02AB'))
-            reopened = reopen_of(t.source, 'UC02AB')
+            source, conf = a_source_of(t, *UPPERCASE_ID_TASKS)
+            journal_events(source, a_step_close('UC02AB'))
 
-            (text,) = reopened.lists.values()
-            (event,) = reopened.events
+            update_item(conf, NOW, selector='UC02AB')
 
+            text = (source / 'a-list.md').read_text(encoding='utf-8')
+            _, event = Journal(source).events
             t.assertEqual(
                 text,
                 '# a-list\n\n## Open\n\n'
@@ -182,56 +181,57 @@ class WrittenIdTests(TestCase):
                 '  - [ ] A step that stays open [ID:so01ab]\n'
                 '  - [ ] A closed step [ID:UC02AB]\n',
             )
-            t.assertEqual(event.stream, 'task/UC02AB')
+            t.assertEqual(event['stream_id'], 'task/UC02AB')
 
     def test_two_ids(t) -> None:
-        """Each write but a completion keeps two ids, and names the second."""
-        write_list(t.source, 'a-list', *TWO_ID_TASKS)
+        """A note, an add and a reopen keep two ids, and name the second."""
         selector = 'A step with two ids'
 
         with t.subTest('a note leaves the line, on the stream of the second'):
-            noted = annotation_of(t.source, selector)
+            source, conf = a_source_of(t, *TWO_ID_TASKS)
 
-            (text,) = noted.lists.values()
-            (event,) = noted.events
+            annotate_item(
+                conf, NOW, selector=selector, text='Waiting on the vendor'
+            )
 
+            text = (source / 'a-list.md').read_text(encoding='utf-8')
+            (event,) = Journal(source).events
             line = '  - [ ] A step with two ids [ID:id01ab] [ID:id02ab]'
             t.assertIn(line, text.split('\n'))
-            t.assertEqual(event.stream, 'task/id02ab')
+            t.assertEqual(event['stream_id'], 'task/id02ab')
 
         with t.subTest('an add below it names the second as its parent'):
             t.id_choice.reset_mock()
             t.id_choice.side_effect = 'nw01ab'
-            added = subtask(t.source, selector)
+            source, conf = a_source_of(t, *TWO_ID_TASKS)
 
-            (text,) = added.lists.values()
-            (event,) = added.events
+            add_subtask(conf, NOW, selector=selector, title='A new subtask')
 
+            text = (source / 'a-list.md').read_text(encoding='utf-8')
+            (event,) = Journal(source).events
             line = '  - [ ] A step with two ids [ID:id01ab] [ID:id02ab]'
             t.assertIn(line, text.split('\n'))
-            t.assertEqual(event.stream, 'task/nw01ab')
-            t.assertEqual(event.payload['parent'], 'id02ab')
-
-        with t.subTest('an update keeps both, on the stream of the second'):
-            task = a_task(t.source, selector, TODAY)
-            updated = update_of(task, {'LOE': '2'})
-
-            (text,) = updated.lists.values()
-            (event,) = updated.events
-
-            line = (
-                '  - [ ] A step with two ids [ID:id01ab] [ID:id02ab] [LOE:2]'
-            )
-            t.assertIn(line, text.split('\n'))
-            t.assertEqual(event.stream, 'task/id02ab')
+            t.assertEqual(event['stream_id'], 'task/nw01ab')
+            t.assertEqual(event['payload']['parent'], 'id02ab')
 
         with t.subTest('a reopen keeps both, on the stream of the second'):
-            journal_events(t.source, a_step_close('id04ab'))
-            reopened = reopen_of(t.source, 'id04ab')
+            source, conf = a_source_of(t, *TWO_ID_TASKS)
+            journal_events(source, a_step_close('id04ab'))
 
-            (text,) = reopened.lists.values()
-            (event,) = reopened.events
+            update_item(conf, NOW, selector='id04ab')
 
+            text = (source / 'a-list.md').read_text(encoding='utf-8')
+            _, event = Journal(source).events
             line = '  - [ ] A closed step [ID:id03ab] [ID:id04ab]'
             t.assertIn(line, text.split('\n'))
-            t.assertEqual(event.stream, 'task/id04ab')
+            t.assertEqual(event['stream_id'], 'task/id04ab')
+
+
+def a_source_of(t: TestCase, *tasks: str) -> tuple[Path, Any]:
+    """A source whose `a-list` holds `tasks`, and its configuration.
+
+    Each case takes a new one, because a write changes the source.
+    """
+    source = source_dir(t)
+    write_list(source, 'a-list', *tasks)
+    return source, configured({'source_dir': str(source)})

@@ -7,6 +7,7 @@ from unittest import TestCase
 from battodo.mutate import Update
 from battodo.mutate.changeset import Changeset
 from battodo.selector import SelectionError
+from tests.sources import source_dir
 from tests.sources import write as write_list
 
 from .events import as_journaled, journaled
@@ -21,6 +22,7 @@ from .samples import (
     NO_ID_TASK,
     STEPPED_LIST,
     TODAY,
+    TWO_ID_TASKS,
     a_fielded_source,
     a_source,
     a_stepped_source,
@@ -327,6 +329,23 @@ class UpdateTests(TestCase):
             (event,) = child.events
 
             t.assertEqual(event.stream, f'task/{id_on(child.entry)}')
+
+        # The step has two ids. No call of battodo.lib updates an `LOE`.
+        with t.subTest('an update keeps both, on the stream of the second'):
+            source = source_dir(t)
+            write_list(source, 'a-list', *TWO_ID_TASKS)
+            updated = update_of(
+                a_task(source, 'A step with two ids', TODAY), {'LOE': '2'}
+            )
+
+            (text,) = updated.lists.values()
+            (event,) = updated.events
+
+            line = (
+                '  - [ ] A step with two ids [ID:id01ab] [ID:id02ab] [LOE:2]'
+            )
+            t.assertIn(line, text.split('\n'))
+            t.assertEqual(event.stream, 'task/id02ab')
 
         with t.subTest('a subtask records where it sits'):
             t.up = update_of(
