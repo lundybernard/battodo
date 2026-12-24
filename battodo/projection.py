@@ -10,13 +10,13 @@ from functools import cached_property
 from operator import attrgetter
 from typing import Any
 
-from .history import JournalEvent
 from .journal import (
     ADDED_EVENT,
     COMPLETED_EVENT,
     SCRATCHED_EVENT,
     UPDATED_EVENT,
 )
+from .journal_event import JournalEvent
 from .parser import FIELD_NAMES, OPEN_HEADING
 
 # The type of the event that records the full state of one list.
