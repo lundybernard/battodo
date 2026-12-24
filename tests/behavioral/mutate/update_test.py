@@ -305,6 +305,15 @@ class UpdateItemTests(TestCase):
                     ),
                 },
             ),
+            'a backslash in the tags is written as given': (
+                a_fielded_source,
+                {'selector': 'ef01ab', 'tags': r'a\nb'},
+                {
+                    'a-fielded-list': FIELDED_LIST.replace(
+                        '[TAGS:a-tag]', r'[TAGS:a\nb]'
+                    ),
+                },
+            ),
         }
         for name, (make_source, inputs, written) in cases.items():
             with t.subTest(name):
