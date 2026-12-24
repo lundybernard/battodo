@@ -1,12 +1,6 @@
 """Contract tests for Completion, against real files."""
 
-from functools import partial
-from itertools import chain
-from pathlib import Path
-from secrets import choice
-from string import ascii_lowercase
 from unittest import TestCase
-from unittest.mock import MagicMock
 
 from battodo.journal import Journal
 from battodo.mutate import Completion
@@ -19,7 +13,6 @@ from .samples import (
     A_LIST,
     GIVEN_DAY,
     STEPPED_LIST,
-    TODAY,
     TWO_ID_TASKS,
     a_no_id_parent_source,
     a_source,
@@ -27,6 +20,8 @@ from .samples import (
     a_task,
     an_id_choice,
     completion_of,
+    next_id,
+    scratch_of,
     without,
 )
 
@@ -44,14 +39,6 @@ RESCHEDULED_RECURRENCE = (
     '- [ ] A described recurring task [DUE:2026-08-15] [REPEAT:7d] '
     '[ID:dr01ab] [ADDED:2026-08-08]\n'
     '      A description line.\n'
-)
-# Two nested subtasks with no id, where the close of the inner one closes
-# the outer one.
-UNSTAMPED_TASKS = (
-    '- [ ] A chore [P:1] [ID:oc02ab]',
-    '  - [ ] An outer step',
-    '    - [ ] An inner step',
-    '  - [ ] A step that stays open [ID:so02ab]',
 )
 # Nested steps with no id. The titles name the role each line plays.
 NO_ID_STEPS = (
@@ -409,206 +396,3 @@ class CompletionTests(TestCase):
             ret = completed.entries
 
             t.assertEqual(ret, ['2026-08-08 | a-list | DONE | '])
-
-    def test_events(t) -> None:
-        with t.subTest('one TaskCompleted a completion, deepest first'):
-            next_id(t.id_choice, 'st01ab')
-            completed = completion_of(t.source, 'A subtask that does not')
-
-            events = completed.events
-
-            t.assertEqual(
-                as_journaled(events),
-                [
-                    ('TaskCompleted', 'task/st01ab'),
-                    ('TaskCompleted', 'task/rr01ab'),
-                ],
-            )
-
-        with t.subTest('a recurrence records its next due date and ADDED'):
-            completed = completion_of(t.source, 'A subtask that does not')
-
-            _, ret = completed.events
-
-            t.assertEqual(
-                ret.payload['delta'],
-                {
-                    'done': [False, True],
-                    'DUE': ['2026-08-05', '2026-08-15'],
-                    'ADDED': [None, '2026-08-08'],
-                },
-            )
-
-        with t.subTest('a repeating subtask records its next due date alone'):
-            completed = completion_of(a_stepped_source(t), 'rs01ab')
-
-            (ret,) = completed.events
-
-            t.assertEqual(
-                ret.payload['delta'],
-                {'done': [False, True], 'DUE': ['2026-08-05', '2026-08-15']},
-            )
-
-        with t.subTest('a fieldless subtask is stamped, then closed'):
-            next_id(t.id_choice, 'fs01ab')
-            completed = completion_of(t.source, 'A fieldless subtask')
-
-            events = completed.events
-
-            snapshot = {
-                'title': 'A fieldless subtask',
-                'done': False,
-                'fields': {},
-                'list': 'a-list',
-            }
-            t.assertEqual(
-                events,
-                [
-                    (
-                        'TaskUpdated',
-                        'task/fs01ab',
-                        {
-                            'delta': {'ID': [None, 'fs01ab']},
-                            'snapshot': snapshot,
-                        },
-                    ),
-                    (
-                        'TaskCompleted',
-                        'task/fs01ab',
-                        {
-                            'delta': {'done': [False, True]},
-                            'snapshot': snapshot,
-                            'ancestry': 'A task > A fieldless subtask',
-                            'completed_on': '2026-08-08',
-                        },
-                    ),
-                ],
-            )
-
-        with t.subTest('the attributes go on the named task alone'):
-            completed = completion_of(
-                t.source,
-                'A subtask that does not',
-                attrs={'cost': '45.00'},
-            )
-
-            child, parent = completed.events
-
-            t.assertEqual(child.payload['attrs'], {'cost': '45.00'})
-            t.assertNotIn('attrs', parent.payload)
-
-        with t.subTest('a fieldless subtask carries its attributes'):
-            completed = completion_of(
-                t.source,
-                'A fieldless subtask',
-                attrs={'note': 'a note'},
-            )
-
-            _, ret = completed.events
-
-            t.assertEqual(ret.payload['attrs'], {'note': 'a note'})
-
-        with t.subTest('a scratch: one TaskScratched, on its stream'):
-            scratched = scratch_of(t.source, '9o71lx', attrs={'cost': '0'})
-
-            (ret,) = scratched.events
-
-            t.assertEqual(
-                (ret.type, ret.stream), ('TaskScratched', 'task/9o71lx')
-            )
-            t.assertEqual(ret.payload['delta'], {'removed': [False, True]})
-            t.assertEqual(ret.payload['attrs'], {'cost': '0'})
-
-        with t.subTest('a scratched task with no id takes no stamp'):
-            # Its line goes, so no line keeps the new id.
-            next_id(t.id_choice, 'sc01ab')
-            scratched = scratch_of(t.source, 'A task with no id')
-
-            (ret,) = scratched.events
-
-            t.assertEqual(ret.stream, 'task/sc01ab')
-
-        with t.subTest('a scratched fieldless subtask: a stream of its own'):
-            next_id(t.id_choice, 'fs01ab')
-            scratched = scratch_of(
-                a_no_id_parent_source(t), 'A fieldless subtask to write'
-            )
-
-            (ret,) = scratched.events
-
-            t.assertEqual(
-                (ret.type, ret.stream), ('TaskScratched', 'task/fs01ab')
-            )
-
-        with t.subTest('a task with no title records its empty path'):
-            held = t.source / 'a-list.md'
-            held.write_text('## Open\n- [ ] [ID:un01aa]\n', encoding='utf-8')
-            completed = completion_of(t.source, 'un01aa')
-
-            (ret,) = completed.events
-
-            t.assertEqual(
-                ret.payload,
-                {
-                    'delta': {'done': [False, True]},
-                    'snapshot': {
-                        'title': '',
-                        'done': False,
-                        'fields': {'ID': 'un01aa'},
-                        'list': 'a-list',
-                    },
-                    'ancestry': '',
-                    'completed_on': '2026-08-08',
-                },
-            )
-
-        with t.subTest('each stamp before each close, deepest first'):
-            t.id_choice.reset_mock()
-            t.id_choice.side_effect = 'in01abou01ab'
-            write_list(t.source, 'an-unstamped-list', *UNSTAMPED_TASKS)
-            completed = completion_of(t.source, 'An inner step')
-
-            events = completed.events
-
-            recorded = [
-                (event.type, event.stream, event.payload['snapshot']['title'])
-                for event in events
-            ]
-            t.assertEqual(
-                recorded,
-                [
-                    ('TaskUpdated', 'task/in01ab', 'An inner step'),
-                    ('TaskUpdated', 'task/ou01ab', 'An outer step'),
-                    ('TaskCompleted', 'task/in01ab', 'An inner step'),
-                    ('TaskCompleted', 'task/ou01ab', 'An outer step'),
-                ],
-            )
-
-        with t.subTest('a line with two ids: the stream of the second'):
-            write_list(t.source, 'a-two-id-list', *TWO_ID_TASKS)
-            completed = completion_of(t.source, 'A step with two ids')
-
-            events = completed.events
-
-            t.assertEqual(
-                as_journaled(events),
-                [('TaskCompleted', 'task/id02ab')],
-            )
-
-
-def next_id(id_choice: MagicMock, task_id: str) -> None:
-    """Make `task_id` the next new id. Each id after it is random."""
-    id_choice.reset_mock()
-    id_choice.side_effect = chain(
-        task_id, iter(partial(choice, ascii_lowercase), None)
-    )
-
-
-def scratch_of(
-    source: Path,
-    selector: str,
-    attrs: dict[str, str] | None = None,
-) -> Completion:
-    """The scratch of the task `selector` names."""
-    task = a_task(source, selector, TODAY)
-    return Completion(task, attrs=attrs, scratched=True)

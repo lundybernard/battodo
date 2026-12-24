@@ -1,8 +1,11 @@
 """The shared lists, sources and writes."""
 
 from datetime import date, datetime, time
+from functools import partial
+from itertools import chain
 from pathlib import Path
 from secrets import choice
+from string import ascii_lowercase
 from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
@@ -153,6 +156,14 @@ def an_id_choice(t: TestCase) -> MagicMock:
     return patcher.start()
 
 
+def next_id(id_choice: MagicMock, task_id: str) -> None:
+    """Make `task_id` the next new id. Each id after it is random."""
+    id_choice.reset_mock()
+    id_choice.side_effect = chain(
+        task_id, iter(partial(choice, ascii_lowercase), None)
+    )
+
+
 def reopen_of(
     source: Path,
     selector: str,
@@ -264,6 +275,16 @@ def completion_of(
 ) -> Completion:
     """The completion of the task `selector` names."""
     return Completion(a_task(source, selector, TODAY), attrs=attrs)
+
+
+def scratch_of(
+    source: Path,
+    selector: str,
+    attrs: dict[str, str] | None = None,
+) -> Completion:
+    """The scratch of the task `selector` names."""
+    task = a_task(source, selector, TODAY)
+    return Completion(task, attrs=attrs, scratched=True)
 
 
 def annotation_of(source: Path, selector: str) -> Annotation:
