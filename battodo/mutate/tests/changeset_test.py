@@ -150,12 +150,12 @@ class ChangesetTests(TestCase):
         listed[t.other].write.side_effect = lambda: steps.append('other')
         log = completed_log.return_value
         log.append.side_effect = lambda entries: steps.append('log')
-        appended = journal.return_value.append
-        appended.side_effect = lambda *args, **kwargs: steps.append('event')
+        extend = journal.return_value.extend
+        extend.side_effect = lambda *args, **kwargs: steps.append('events')
 
         t.cs.write()
 
-        with t.subTest('each read, each list, the log, then each event'):
+        with t.subTest('each read, each list, the log, then the events'):
             t.assertEqual(
                 steps,
                 [
@@ -165,8 +165,7 @@ class ChangesetTests(TestCase):
                     'list',
                     'other',
                     'log',
-                    'event',
-                    'event',
+                    'events',
                 ],
             )
 
@@ -183,26 +182,10 @@ class ChangesetTests(TestCase):
             completed_log.assert_called_once_with(SOURCE)
             log.append.assert_called_once_with(['a record'])
 
-        with t.subTest('one append an event, naming the agent and the list'):
+        with t.subTest('one write of the events names the agent and the list'):
             journal.assert_called_once_with(SOURCE)
-            t.assertEqual(
-                appended.call_args_list,
-                [
-                    call(
-                        'TaskUpdated',
-                        'task/pp02cd',
-                        sentinel.stamp,
-                        actor='agent',
-                        source_file='a-list.md',
-                    ),
-                    call(
-                        'TaskAdded',
-                        'task/cc03ef',
-                        sentinel.added,
-                        actor='agent',
-                        source_file='a-list.md',
-                    ),
-                ],
+            extend.assert_called_once_with(
+                t.events, actor='agent', source_file='a-list.md'
             )
 
         with t.subTest('a list that does not change is left alone'):
@@ -213,7 +196,7 @@ class ChangesetTests(TestCase):
             t.cs.write()
 
             t.assertEqual(
-                steps, ['records', 'check', 'other', 'log', 'event', 'event']
+                steps, ['records', 'check', 'other', 'log', 'events']
             )
 
         with t.subTest('a failed write: nothing follows'):

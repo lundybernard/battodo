@@ -3,7 +3,7 @@
 from os import utime
 from typing import Any
 from unittest import TestCase
-from unittest.mock import PropertyMock, patch
+from unittest.mock import MagicMock, PropertyMock, patch
 
 from battodo.journal import Event, Journal
 from battodo.mutate import Completion
@@ -135,3 +135,9 @@ class ChangesetTests(TestCase):
             t.assertEqual(written, A_LIST)
             t.assertFalse((source / 'completed.md').exists())
             t.assertFalse((source / '.journal').exists())
+
+    @patch('battodo.journal.fsync', autospec=True)
+    def test_journal_sync(t, sync: MagicMock) -> None:
+        """The journal is synced once for all the events."""
+        t.cs.write()
+        t.assertEqual(sync.call_count, 1)
