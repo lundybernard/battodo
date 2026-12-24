@@ -670,35 +670,47 @@ class HistoryViewTests(TestCase):
         t.history.title = 'A task title'
         t.hv = HistoryView(t.history)
 
-    @patch.object(HistoryView, '_entries', new_callable=PropertyMock)
-    @patch.object(HistoryView, '_header', new_callable=PropertyMock)
-    def test_text(t, header: PropertyMock, entries: PropertyMock) -> None:
-        header.return_value = 'A header'
-
-        with t.subTest('the header, then the lines of each entry'):
-            entries.return_value = [
-                Mock(spec=['lines'], lines=['  a day', '    k=v']),
-                Mock(spec=['lines'], lines=['  another day']),
-            ]
-
+    @patch.object(HistoryView, '_entry_lines', new_callable=PropertyMock)
+    @patch.object(HistoryView, '_header', 'A header')
+    def test_text(t, entry_lines: PropertyMock) -> None:
+        with t.subTest('the header, then the lines of the entries'):
+            entry_lines.return_value = ['  a day', '    k=v']
             ret = t.hv.text
-
-            t.assertEqual(ret, 'A header\n  a day\n    k=v\n  another day')
+            t.assertEqual(ret, 'A header\n  a day\n    k=v')
 
         with t.subTest('a history with no entries is its header'):
-            entries.return_value = []
+            entry_lines.reset_mock()
+            entry_lines.return_value = []
+
             ret = t.hv.text
+
             t.assertEqual(ret, 'A header')
 
+    @patch.object(HistoryView, '_marker', 'the marker')
     def test_header(t) -> None:
         with t.subTest('the title, then the id'):
             ret = t.hv._header
-            t.assertEqual(ret, 'A task title [ID:ab12cd]')
+            t.assertEqual(ret, 'A task title the marker')
 
         with t.subTest('the id alone where no title is recorded'):
             t.history.title = None
             ret = t.hv._header
-            t.assertEqual(ret, '[ID:ab12cd]')
+            t.assertEqual(ret, 'the marker')
+
+    @patch.object(HistoryView, '_entries', new_callable=PropertyMock)
+    def test__entry_lines(t, entries: PropertyMock) -> None:
+        entries.return_value = [
+            Mock(spec=['lines'], lines=['  a day', '    k=v']),
+            Mock(spec=['lines'], lines=['  another day']),
+        ]
+
+        ret = t.hv._entry_lines
+
+        t.assertEqual(ret, ['  a day', '    k=v', '  another day'])
+
+    def test__marker(t) -> None:
+        ret = t.hv._marker
+        t.assertEqual(ret, '[ID:ab12cd]')
 
     @patch(f'{SRC}.HistoryEntryView', autospec=True)
     def test_entries(t, history_entry_view: MagicMock) -> None:
@@ -723,10 +735,11 @@ class HistoryEntryViewTests(TestCase):
         t.entry.attrs = {}
         t.hev = HistoryEntryView(t.entry)
 
+    @patch.object(HistoryEntryView, '_day', 'the day')
     def test_lines(t) -> None:
         with t.subTest('the day and the kind'):
             ret = t.hev.lines
-            t.assertEqual(ret, ['  2026-09-30  TaskCompleted'])
+            t.assertEqual(ret, ['  the day  TaskCompleted'])
 
         with t.subTest('then each attribute, in recorded order'):
             t.entry.attrs = {'place': 'Main St, Suite 4', 'cost': '45.00'}
@@ -736,11 +749,15 @@ class HistoryEntryViewTests(TestCase):
             t.assertEqual(
                 ret,
                 [
-                    '  2026-09-30  TaskCompleted',
+                    '  the day  TaskCompleted',
                     '    place=Main St, Suite 4',
                     '    cost=45.00',
                 ],
             )
+
+    def test__day(t) -> None:
+        ret = t.hev._day
+        t.assertEqual(ret, '2026-09-30')
 
 
 class HistoryJsonViewTests(TestCase):

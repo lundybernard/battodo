@@ -66,9 +66,12 @@ class TaskHistory:
         """The id of the task: its stream id after `task/`."""
         return self._stream.task_id
 
-    @property
+    @cached_property
     def _stream(self) -> 'TaskStream':
         """The stream the selector names.
+
+        Cached: each view reads it several times, and each search builds
+        every stream of the journal.
 
         Raises
         ------
@@ -460,17 +463,28 @@ class HistoryView:
     @property
     def text(self) -> str:
         """The header, then each entry. Without a trailing newline."""
-        lines = [self._header]
-        for entry in self._entries:
-            lines.extend(entry.lines)
-        return '\n'.join(lines)
+        return '\n'.join([self._header, *self._entry_lines])
 
     @property
     def _header(self) -> str:
         """The title of the task and its `[ID:]`, or the `[ID:]` alone."""
-        marker = f'[ID:{self._history.task_id}]'
-        title = self._history.title
-        return f'{title} {marker}' if title else marker
+        if not self._history.title:
+            return self._marker
+        return f'{self._history.title} {self._marker}'
+
+    @property
+    def _entry_lines(self) -> list[str]:
+        """The lines of each entry, in the order of the entries."""
+        return [
+            line
+            for entry in self._entries
+            for line in entry.lines
+        ]  # fmt: skip
+
+    @property
+    def _marker(self) -> str:
+        """The `[ID:]` of the task."""
+        return f'[ID:{self._history.task_id}]'
 
     @property
     def _entries(self) -> list['HistoryEntryView']:
@@ -487,14 +501,18 @@ class HistoryEntryView:
     @property
     def lines(self) -> list[str]:
         """The day and the kind, then one `key=value` line each."""
-        day = self._entry.day.isoformat()
         return [
-            f'{INDENT}{day}{INDENT}{self._entry.kind}',
+            f'{INDENT}{self._day}{INDENT}{self._entry.kind}',
             *(
                 f'{INDENT * 2}{key}={value}'
                 for key, value in self._entry.attrs.items()
             ),
         ]
+
+    @property
+    def _day(self) -> str:
+        """The day of the entry, as an ISO date."""
+        return self._entry.day.isoformat()
 
 
 class HistoryJsonView:
