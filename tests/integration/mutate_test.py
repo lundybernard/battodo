@@ -9,10 +9,11 @@ the isolation tests beside the code.
 from datetime import date
 from os import utime
 from pathlib import Path
+from secrets import choice
 from tempfile import TemporaryDirectory
 from typing import Any
 from unittest import TestCase
-from unittest.mock import PropertyMock, patch
+from unittest.mock import MagicMock, PropertyMock, patch
 
 from battodo.journal import Journal
 from battodo.lists import ListError, TodoSource
@@ -30,12 +31,15 @@ from battodo.mutate import (
     TaskCompletion,
     Update,
 )
+from battodo.mutate.changeset import Mutation
 from battodo.parser import Ancestry, TodoDocument
 from battodo.repeat import RepeatError
 from battodo.selector import SelectionError
 from battodo.supplied import SuppliedEdit
 from battodo.task import Task
 from tests.environment import TZ
+from tests.integration.lists_test import source_dir
+from tests.integration.lists_test import write as write_list
 
 TODAY = date(2026, 8, 8)
 # A completion day the user gives, earlier than TODAY.
@@ -102,6 +106,62 @@ NO_ID_PARENT_LIST = (
     '## Open\n\n- [ ] A parent of subtasks with no id [P:3]\n'
     '  - [ ] A fieldless subtask to write\n'
     '  - [ ] A fieldless subtask that stays open\n'
+)
+# Two subtasks that a hand edit indented by four and by three spaces, each
+# below its parent.
+HAND_INDENTED_TASKS = (
+    '- [ ] A parent of a hand-indented subtask [P:1] [ID:hp02ab]',
+    '    - [ ] A hand-indented subtask [ID:hi01ab]',
+    '- [ ] A parent of an oddly indented subtask [P:1] [ID:op01ab]',
+    '   - [ ] An oddly indented subtask [ID:oi01ab]',
+)
+# The scratch of a task whose closed subtask has an `[ID:]` that holds
+# nothing: type, stream and payload.
+EMPTY_ID_STEP = {
+    'title': 'A closed step with an empty id',
+    'done': True,
+    'fields': {'ID': ''},
+}
+SCRATCH_PAYLOAD = {
+    'delta': {'removed': [False, True]},
+    'snapshot': {
+        'title': 'A scratched chore',
+        'done': False,
+        'fields': {'P': '1', 'ID': 'sc02ab'},
+        'children': [EMPTY_ID_STEP],
+        'list': 'a-list',
+    },
+    'ancestry': 'A scratched chore',
+}
+EMPTY_ID_SCRATCH = ('TaskScratched', 'task/sc02ab', SCRATCH_PAYLOAD)
+# An open subtask with an `[ID:]` that holds nothing.
+EMPTY_ID_TASKS = (
+    '- [ ] An open chore [P:1] [ID:oc01ab]',
+    '  - [ ] A step with an empty id [ID:]',
+    '  - [ ] A step that stays open [ID:so01ab]',
+)
+# An open and a closed subtask, each with an id that a hand edit wrote in
+# upper case.
+UPPERCASE_ID_TASKS = (
+    '- [ ] A chore [P:1] [ID:oc01ab]',
+    '  - [ ] A step [LOE:1] [ID:UC01AB]',
+    '  - [ ] A step that stays open [ID:so01ab]',
+    '  - [x] A closed step [ID:UC02AB]',
+)
+# An open and a closed subtask, each with two ids on its line.
+TWO_ID_TASKS = (
+    '- [ ] A chore [P:1] [ID:oc01ab]',
+    '  - [ ] A step with two ids [ID:id01ab] [ID:id02ab]',
+    '  - [ ] A step that stays open [ID:so01ab]',
+    '  - [x] A closed step [ID:id03ab] [ID:id04ab]',
+)
+# Two nested subtasks with no id, where the close of the inner one closes
+# the outer one.
+UNSTAMPED_TASKS = (
+    '- [ ] A chore [P:1] [ID:oc02ab]',
+    '  - [ ] An outer step',
+    '    - [ ] An inner step',
+    '  - [ ] A step that stays open [ID:so02ab]',
 )
 # The fields the recurring task rr01ab gains at its completion on TODAY.
 RR01AB_GAINED = {'DUE': '2026-08-15', 'ADDED': '2026-08-08'}
@@ -344,6 +404,7 @@ class AdditionTests(TestCase):
 
     def setUp(t) -> None:
         t.source = a_source(t)
+        t.id_choice = an_id_choice(t)
         t.ad = Addition(
             TodoSource(t.source),
             'a-list',
@@ -353,13 +414,34 @@ class AdditionTests(TestCase):
         )
 
     def test_write(t) -> None:
-        t.ad.write()
+        with t.subTest('the list and the journal hold its values'):
+            t.ad.write()
 
-        written = (t.source / 'a-list.md').read_text(encoding='utf-8')
+            written = (t.source / 'a-list.md').read_text(encoding='utf-8')
+            t.assertEqual(written, t.ad.text)
+            t.assertEqual(journaled(t.source), as_journaled(t.ad.events))
 
-        # The list holds the text the add derives, the journal its event.
-        t.assertEqual(written, t.ad.text)
-        t.assertEqual(journaled(t.source), as_journaled(t.ad.events))
+        with t.subTest('an id in use is written again, and names two tasks'):
+            t.id_choice.reset_mock()
+            # A second id follows, so a new draw fails on the assertion.
+            t.id_choice.side_effect = '9o71lxnw01ab'
+            source = a_source(t)
+            title = 'A task that draws an id in use'
+            added = Addition(TodoSource(source), 'a-list', title, {}, TODAY)
+
+            added.write()
+
+            t.assertEqual(journaled(source), [('TaskAdded', 'task/9o71lx')])
+
+            # A second cycle reads the id back from the written list.
+            with t.assertRaises(SelectionError) as refused:
+                _ = a_task(source, '9o71lx', TODAY).node
+
+            t.assertEqual(
+                str(refused.exception),
+                "'9o71lx' matches 2 open tasks: 'A task', "
+                "'A task that draws an id in use'",
+            )
 
     def test_lists(t) -> None:
         ret = t.ad.lists
@@ -473,13 +555,48 @@ class AdditionTests(TestCase):
                 t.assertEqual(str(caught.exception), message)
 
     def test_entry(t) -> None:
-        ret = t.ad.entry
-        # The supplied fields in SCHEMA.md order, then the stamps.
-        t.assertRegex(
-            ret,
-            r'^- \[ \] A new task \[P:3\] \[TAGS:a-tag\] '
-            r'\[ADDED:2026-08-08\] \[ID:[0-9a-z]{6}\]$',
-        )
+        with t.subTest('the supplied fields, then the stamps'):
+            ret = t.ad.entry
+            # The supplied fields in SCHEMA.md order, then the stamps.
+            t.assertRegex(
+                ret,
+                r'^- \[ \] A new task \[P:3\] \[TAGS:a-tag\] '
+                r'\[ADDED:2026-08-08\] \[ID:[0-9a-z]{6}\]$',
+            )
+
+        titles = {
+            'a field in the title takes the supplied value, in its place': (
+                'A title [P:9] around it',
+                {'P': '3'},
+                '- [ ] A title [P:3] around it [ADDED:2026-08-08] [ID:nw01ab]',
+            ),
+            'an id in the title gives its place to the new id': (
+                'A title [ID:tt01aa] around it',
+                {},
+                '- [ ] A title [ID:nw01ab] around it [ADDED:2026-08-08]',
+            ),
+            'the space before a title stays, the spaces after it go': (
+                ' A spaced title  ',
+                {},
+                '- [ ]  A spaced title [ADDED:2026-08-08] [ID:nw01ab]',
+            ),
+            'an empty title leaves one space before the stamps': (
+                '',
+                {},
+                '- [ ] [ADDED:2026-08-08] [ID:nw01ab]',
+            ),
+        }
+        for name, (title, fields, expected) in titles.items():
+            with t.subTest(name):
+                t.id_choice.reset_mock()
+                t.id_choice.side_effect = 'nw01ab'
+                added = Addition(
+                    TodoSource(t.source), 'a-list', title, fields, TODAY
+                )
+
+                ret = added.entry
+
+                t.assertEqual(ret, expected)
 
     def test_events(t) -> None:
         with t.subTest('one TaskAdded, on the stream of the new task'):
@@ -539,6 +656,41 @@ class AdditionTests(TestCase):
 
             t.assertEqual(event.payload['attrs'], {'cost': '45.00'})
 
+        with t.subTest('the snapshot holds a field in the title, no delta'):
+            t.id_choice.reset_mock()
+            t.id_choice.side_effect = 'nw01ab'
+            added = Addition(
+                TodoSource(t.source),
+                'a-list',
+                'A title [P:9] around it',
+                {},
+                TODAY,
+            )
+
+            (event,) = added.events
+
+            # The journal line keeps the order of the delta.
+            delta = list(event.payload['delta'].items())
+            stamps = [
+                ('ADDED', [None, '2026-08-08']),
+                ('ID', [None, 'nw01ab']),
+            ]
+            t.assertEqual(delta, stamps)
+            # The snapshot title keeps the space on each side of the field.
+            t.assertEqual(
+                event.payload['snapshot'],
+                {
+                    'list': 'a-list',
+                    'title': 'A title  around it',
+                    'done': False,
+                    'fields': {
+                        'P': '9',
+                        'ADDED': '2026-08-08',
+                        'ID': 'nw01ab',
+                    },
+                },
+            )
+
     def test_block(t) -> None:
         with t.subTest('the task line alone, where it has no description'):
             ret = t.ad.block
@@ -570,6 +722,7 @@ class SubtaskAdditionTests(TestCase):
 
     def setUp(t) -> None:
         t.source = a_source(t)
+        t.id_choice = an_id_choice(t)
         t.sa = SubtaskAddition(
             a_task(t.source, '9o71lx', TODAY),
             'a-list',
@@ -695,8 +848,52 @@ class SubtaskAdditionTests(TestCase):
             t.assertEqual(ret, f'## Open\n\n{stamp}\n{unrecorded.entry}\n')
 
     def test_entry(t) -> None:
-        ret = t.sa.entry
-        t.assertRegex(ret, r'^  - \[ \] A new subtask \[LOE:2\] \[ID:\w{6}\]$')
+        with t.subTest('the supplied fields, then the id'):
+            ret = t.sa.entry
+            t.assertRegex(
+                ret,
+                r'^  - \[ \] A new subtask \[LOE:2\] \[ID:\w{6}\]$',
+            )
+
+        write_list(t.source, 'a-hand-indented-list', *HAND_INDENTED_TASKS)
+        titled = subtask(
+            t.source,
+            '9o71lx',
+            title='A title [LOE:9] around it',
+            fields={'LOE': '3'},
+        )
+        cases = {
+            'a field in the title takes the supplied value, in its place': (
+                titled,
+                '  - [ ] A title [LOE:3] around it [ID:nw01ab]',
+            ),
+            'the space before a title stays, the spaces after it go': (
+                subtask(t.source, '9o71lx', title=' A spaced title  '),
+                '  - [ ]  A spaced title [ID:nw01ab]',
+            ),
+            'two spaces deeper than a parent that a hand indented by four': (
+                subtask(t.source, 'hi01ab', list_name='a-hand-indented-list'),
+                '      - [ ] A new subtask [ID:nw01ab]',
+            ),
+            'two spaces deeper than a parent that a hand indented by three': (
+                subtask(t.source, 'oi01ab', list_name='a-hand-indented-list'),
+                '     - [ ] A new subtask [ID:nw01ab]',
+            ),
+            'an id in the title gives its place to the new id': (
+                subtask(
+                    t.source, '9o71lx', title='A title [ID:tt01aa] around it'
+                ),
+                '  - [ ] A title [ID:nw01ab] around it',
+            ),
+        }
+        for name, (added, expected) in cases.items():
+            with t.subTest(name):
+                t.id_choice.reset_mock()
+                t.id_choice.side_effect = 'nw01ab'
+
+                ret = added.entry
+
+                t.assertEqual(ret, expected)
 
     def test_block(t) -> None:
         with t.subTest('the subtask line alone, where it has no description'):
@@ -811,6 +1008,7 @@ class UpdateTests(TestCase):
 
     def setUp(t) -> None:
         t.source = a_source(t)
+        t.id_choice = an_id_choice(t)
         t.up = Update(
             a_task(t.source, '9o71lx', TODAY),
             {'P': '5', 'DUE': '2026-09-01'},
@@ -841,6 +1039,19 @@ class UpdateTests(TestCase):
             ret = unidentified.text
 
             line = f'- [ ] A task with no id [P:5] [ID:{unidentified.task_id}]'
+            t.assertEqual(ret, A_LIST.replace(NO_ID_TASK, line))
+
+        with t.subTest('a task with no id takes one after its new field'):
+            t.id_choice.reset_mock()
+            t.id_choice.side_effect = 'nw01ab'
+            unidentified = Update(
+                a_task(t.source, 'A task with no id', TODAY),
+                {'DUE': '2026-09-01'},
+            )
+
+            ret = unidentified.text
+
+            line = f'{NO_ID_TASK} [DUE:2026-09-01] [ID:nw01ab]'
             t.assertEqual(ret, A_LIST.replace(NO_ID_TASK, line))
 
         with t.subTest('a description replaces the description lines'):
@@ -1126,6 +1337,24 @@ class UpdateTests(TestCase):
             t.assertEqual(event.payload['snapshot']['list'], 'a-list')
 
     def test_delta(t) -> None:
+        with t.subTest('a new id goes after the named fields'):
+            t.id_choice.side_effect = 'nw01ab'
+            stamped = Update(
+                a_task(t.source, 'A task with no id', TODAY),
+                {'DUE': '2026-09-01'},
+            )
+
+            ret = stamped.delta
+
+            # The journal line keeps the order of the delta.
+            items = list(ret.items())
+            in_order = [
+                ('DUE', [None, '2026-09-01']),
+                ('ID', [None, 'nw01ab']),
+            ]
+            t.assertEqual(items, in_order)
+
+        t.id_choice.side_effect = choice
         unidentified = Update(
             a_task(t.source, 'A task with no id', TODAY),
             {'P': '5'},
@@ -1499,6 +1728,7 @@ class CompletionTests(TestCase):
 
     def setUp(t) -> None:
         t.source = a_source(t)
+        t.id_choice = an_id_choice(t)
 
     def test_write(t) -> None:
         with t.subTest('the list, the log and the journal hold its values'):
@@ -1651,6 +1881,30 @@ class CompletionTests(TestCase):
             scratched = scratch_of(a_source(t), 'rr01ab')
             ret = scratched.text
             t.assertEqual(ret, without(A_LIST, 9, 10))
+
+        with t.subTest('a recurrence with no id takes one after its ADDED'):
+            t.id_choice.reset_mock()
+            t.id_choice.side_effect = 'nw01ab'
+            task_line = '- [ ] A recurrence with no id [REPEAT:7d]'
+            write_list(t.source, 'a-no-id-list', task_line)
+            completed = completion_of(t.source, 'A recurrence with no id')
+
+            ret = completed.text
+
+            line = (
+                '- [ ] A recurrence with no id [REPEAT:7d] [DUE:2026-08-15] '
+                '[ADDED:2026-08-08] [ID:nw01ab]'
+            )
+            t.assertIn(line, ret.split('\n'))
+
+        with t.subTest('the second of two ids replaces the first'):
+            write_list(t.source, 'a-two-id-list', *TWO_ID_TASKS)
+            completed = completion_of(t.source, 'A step with two ids')
+
+            ret = completed.text
+
+            line = '  - [x] A step with two ids [ID:id02ab] [ID:id02ab]'
+            t.assertIn(line, ret.split('\n'))
 
     def test_refuse_repeating_subtask(t) -> None:
         with t.subTest('a task that a repeating subtask holds open'):
@@ -1941,6 +2195,39 @@ class CompletionTests(TestCase):
                 },
             )
 
+        with t.subTest('each stamp before each close, deepest first'):
+            t.id_choice.reset_mock()
+            t.id_choice.side_effect = 'in01abou01ab'
+            write_list(t.source, 'an-unstamped-list', *UNSTAMPED_TASKS)
+            completed = completion_of(t.source, 'An inner step')
+
+            events = completed.events
+
+            recorded = [
+                (event.type, event.stream, event.payload['snapshot']['title'])
+                for event in events
+            ]
+            t.assertEqual(
+                recorded,
+                [
+                    ('TaskUpdated', 'task/in01ab', 'An inner step'),
+                    ('TaskUpdated', 'task/ou01ab', 'An outer step'),
+                    ('TaskCompleted', 'task/in01ab', 'An inner step'),
+                    ('TaskCompleted', 'task/ou01ab', 'An outer step'),
+                ],
+            )
+
+        with t.subTest('a line with two ids: the stream of the second'):
+            write_list(t.source, 'a-two-id-list', *TWO_ID_TASKS)
+            completed = completion_of(t.source, 'A step with two ids')
+
+            events = completed.events
+
+            t.assertEqual(
+                as_journaled(events),
+                [('TaskCompleted', 'task/id02ab')],
+            )
+
 
 class AnnotationTests(TestCase):
     """Contract tests for battodo.mutate.Annotation."""
@@ -2086,6 +2373,184 @@ class AnnotationTests(TestCase):
                 annotated.payload['ancestry'],
                 'A task > A subtask of it',
             )
+
+
+class WrittenIdTests(TestCase):
+    """Contract tests for the id of a task that a battodo.mutate write names."""
+
+    maxDiff = None
+
+    def setUp(t) -> None:
+        t.source = source_dir(t)
+        t.id_choice = an_id_choice(t)
+
+    def test_empty_id(t) -> None:
+        """A write gives a new id to a task whose `[ID:]` holds nothing."""
+        write_list(t.source, 'a-list', *EMPTY_ID_TASKS)
+        selector = 'A step with an empty id'
+        task = a_task(t.source, selector, TODAY)
+        updated = Update(task, {'DUE': '2026-09-01'})
+        cases: dict[str, tuple[Mutation, str, list[Any]]] = {
+            'a note records the empty id as null': (
+                annotation_of(t.source, selector),
+                '  - [ ] A step with an empty id [ID:nw01ab]',
+                [None, 'nw01ab'],
+            ),
+            'an update records the empty id as ""': (
+                updated,
+                '  - [ ] A step with an empty id [ID:nw01ab] [DUE:2026-09-01]',
+                ['', 'nw01ab'],
+            ),
+            'a completion records the empty id as null': (
+                completion_of(t.source, selector),
+                '  - [x] A step with an empty id [ID:nw01ab]',
+                [None, 'nw01ab'],
+            ),
+        }
+        for name, (mutation, line, id_delta) in cases.items():
+            with t.subTest(name):
+                t.id_choice.reset_mock()
+                t.id_choice.side_effect = 'nw01ab'
+
+                (text,) = mutation.lists.values()
+                events = mutation.events
+
+                streams = {event.stream for event in events}
+                t.assertIn(line, text.split('\n'))
+                t.assertEqual(streams, {'task/nw01ab'})
+                t.assertEqual(events[0].payload['delta']['ID'], id_delta)
+
+        with t.subTest('an add below it records the empty id as null'):
+            t.id_choice.reset_mock()
+            t.id_choice.side_effect = 'pa01abnw01ab'
+            added = subtask(t.source, selector)
+
+            stamp, _ = added.events
+
+            t.assertEqual(stamp.payload['delta'], {'ID': [None, 'pa01ab']})
+
+        with t.subTest('a reopen with subtasks records the empty id as null'):
+            t.id_choice.reset_mock()
+            t.id_choice.side_effect = 'nw01ab'
+            journal_events(t.source, EMPTY_ID_SCRATCH)
+            reopened = reopen_of(t.source, 'sc02ab', with_subtasks=True)
+
+            (text,) = reopened.lists.values()
+            _, event = reopened.events
+
+            line = '  - [ ] A closed step with an empty id [ID:nw01ab]'
+            # The journal line keeps the order of the delta.
+            delta = list(event.payload['delta'].items())
+            in_order = [('ID', [None, 'nw01ab']), ('done', [True, False])]
+            t.assertIn(line, text.split('\n'))
+            t.assertEqual(event.stream, 'task/nw01ab')
+            t.assertEqual(delta, in_order)
+
+    def test_uppercase_id(t) -> None:
+        """A write keeps an id in upper case, on the line and in the event."""
+        write_list(t.source, 'a-list', *UPPERCASE_ID_TASKS)
+
+        with t.subTest('an add below it names it in upper case'):
+            added = subtask(t.source, 'UC01AB')
+
+            (text,) = added.lists.values()
+            (event,) = added.events
+
+            t.assertIn('  - [ ] A step [LOE:1] [ID:UC01AB]', text.split('\n'))
+            t.assertEqual(event.payload['parent'], 'UC01AB')
+
+        task = a_task(t.source, 'UC01AB', TODAY)
+        updated = Update(task, {'DUE': '2026-09-01'})
+        cases: dict[str, tuple[Mutation, str]] = {
+            'a note keeps the upper case': (
+                annotation_of(t.source, 'UC01AB'),
+                '  - [ ] A step [LOE:1] [ID:UC01AB]',
+            ),
+            'an update keeps the upper case': (
+                updated,
+                '  - [ ] A step [LOE:1] [ID:UC01AB] [DUE:2026-09-01]',
+            ),
+            'a completion keeps the upper case': (
+                completion_of(t.source, 'UC01AB'),
+                '  - [x] A step [LOE:1] [ID:UC01AB]',
+            ),
+        }
+        for name, (mutation, line) in cases.items():
+            with t.subTest(name):
+                (text,) = mutation.lists.values()
+                (event,) = mutation.events
+
+                t.assertIn(line, text.split('\n'))
+                t.assertEqual(event.stream, 'task/UC01AB')
+
+        with t.subTest('a reopen keeps the upper case'):
+            journal_events(t.source, a_step_close('UC02AB'))
+            reopened = reopen_of(t.source, 'UC02AB')
+
+            (text,) = reopened.lists.values()
+            (event,) = reopened.events
+
+            t.assertEqual(
+                text,
+                '# a-list\n\n## Open\n\n'
+                '- [ ] A chore [P:1] [ID:oc01ab]\n'
+                '  - [ ] A step [LOE:1] [ID:UC01AB]\n'
+                '  - [ ] A step that stays open [ID:so01ab]\n'
+                '  - [ ] A closed step [ID:UC02AB]\n',
+            )
+            t.assertEqual(event.stream, 'task/UC02AB')
+
+    def test_two_ids(t) -> None:
+        """Each write but a completion keeps two ids, and names the second."""
+        write_list(t.source, 'a-list', *TWO_ID_TASKS)
+        selector = 'A step with two ids'
+
+        with t.subTest('a note leaves the line, on the stream of the second'):
+            noted = annotation_of(t.source, selector)
+
+            (text,) = noted.lists.values()
+            (event,) = noted.events
+
+            line = '  - [ ] A step with two ids [ID:id01ab] [ID:id02ab]'
+            t.assertIn(line, text.split('\n'))
+            t.assertEqual(event.stream, 'task/id02ab')
+
+        with t.subTest('an add below it names the second as its parent'):
+            t.id_choice.reset_mock()
+            t.id_choice.side_effect = 'nw01ab'
+            added = subtask(t.source, selector)
+
+            (text,) = added.lists.values()
+            (event,) = added.events
+
+            line = '  - [ ] A step with two ids [ID:id01ab] [ID:id02ab]'
+            t.assertIn(line, text.split('\n'))
+            t.assertEqual(event.stream, 'task/nw01ab')
+            t.assertEqual(event.payload['parent'], 'id02ab')
+
+        with t.subTest('an update keeps both, on the stream of the second'):
+            task = a_task(t.source, selector, TODAY)
+            updated = Update(task, {'LOE': '2'})
+
+            (text,) = updated.lists.values()
+            (event,) = updated.events
+
+            line = (
+                '  - [ ] A step with two ids [ID:id01ab] [ID:id02ab] [LOE:2]'
+            )
+            t.assertIn(line, text.split('\n'))
+            t.assertEqual(event.stream, 'task/id02ab')
+
+        with t.subTest('a reopen keeps both, on the stream of the second'):
+            journal_events(t.source, a_step_close('id04ab'))
+            reopened = reopen_of(t.source, 'id04ab')
+
+            (text,) = reopened.lists.values()
+            (event,) = reopened.events
+
+            line = '  - [ ] A closed step [ID:id03ab] [ID:id04ab]'
+            t.assertIn(line, text.split('\n'))
+            t.assertEqual(event.stream, 'task/id04ab')
 
 
 class BackfillTests(TestCase):
@@ -2857,13 +3322,32 @@ def a_source(t: TestCase) -> Path:
     return source
 
 
+def an_id_choice(t: TestCase) -> MagicMock:
+    """The choice of each character of a new id, at random until set.
+
+    A test sets its `side_effect` to the characters of the ids it draws.
+    The patch sits below `new_task_id`, so it holds for every write.
+    """
+    patcher = patch(
+        'battodo.journal.choice', autospec=True, side_effect=choice
+    )
+    t.addCleanup(patcher.stop)
+    return patcher.start()
+
+
 def a_closed_source(t: TestCase) -> Path:
     """A source whose journal holds CLOSED_EVENTS, beside HELD_LIST."""
     source = a_source(t)
     held = source / 'a-held-list.md'
     held.write_text(HELD_LIST, encoding='utf-8')
+    journal_events(source, *CLOSED_EVENTS)
+    return source
+
+
+def journal_events(source: Path, *events: tuple[str, str, Any]) -> None:
+    """Append each of `events`, a type, a stream and a payload, in order."""
     journal = Journal(source)
-    for event_type, stream_id, payload in CLOSED_EVENTS:
+    for event_type, stream_id, payload in events:
         journal.append(
             event_type,
             stream_id,
@@ -2871,7 +3355,22 @@ def a_closed_source(t: TestCase) -> Path:
             actor='agent',
             source_file='a-list.md',
         )
-    return source
+
+
+def a_step_close(step_id: str) -> tuple[str, str, Any]:
+    """The close of 'A closed step', a subtask whose id is `step_id`."""
+    snapshot = {
+        'title': 'A closed step',
+        'done': False,
+        'fields': {'ID': step_id},
+        'list': 'a-list',
+    }
+    payload = {
+        'delta': {'done': [False, True]},
+        'snapshot': snapshot,
+        'ancestry': 'A chore > A closed step',
+    }
+    return 'TaskCompleted', f'task/{step_id}', payload
 
 
 def reopen_of(
