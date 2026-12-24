@@ -13,7 +13,7 @@ class AddSubtaskTests(TestCase):
     """Behavioral tests for battodo.lib.add_subtask."""
 
     def test_refusals(t) -> None:
-        # Each case: the inputs, the error, a pattern of its message.
+        # Each case: the inputs, the error, the message.
         refused: dict[str, tuple[dict[str, str], type[Exception], str]] = {
             'a parent no selector reaches': (
                 {'selector': 'nothing', 'title': 'A new subtask'},
@@ -23,12 +23,15 @@ class AddSubtaskTests(TestCase):
             'a title with a line break': (
                 {'selector': '9o71lx', 'title': 'A new\nsubtask'},
                 ValueError,
-                'title must hold no line break',
+                "title must hold no line break, not 'A new\\nsubtask'",
             ),
             'a title with a field': (
                 {'selector': '9o71lx', 'title': 'A title [LOE:9] around it'},
                 ValueError,
-                r"title must hold no field marker '\[LOE:'",
+                (
+                    "title must hold no field marker '[LOE:', "
+                    "not 'A title [LOE:9] around it'"
+                ),
             ),
             'a title with an id': (
                 {
@@ -36,7 +39,10 @@ class AddSubtaskTests(TestCase):
                     'title': 'A title [ID:tt01aa] around it',
                 },
                 ValueError,
-                r"title must hold no field marker '\[ID:'",
+                (
+                    "title must hold no field marker '[ID:', "
+                    "not 'A title [ID:tt01aa] around it'"
+                ),
             ),
             'a description line that reads as a heading': (
                 {
@@ -54,5 +60,7 @@ class AddSubtaskTests(TestCase):
                 source = a_source(t)
                 conf: Any = configured({'source_dir': str(source)})
 
-                with t.assertRaisesRegex(error, message):
+                with t.assertRaises(error) as caught:
                     add_subtask(conf, NOW, **inputs)
+
+                t.assertEqual(str(caught.exception), message)

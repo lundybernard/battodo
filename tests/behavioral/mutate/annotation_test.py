@@ -17,7 +17,7 @@ class AnnotateItemTests(TestCase):
         t.conf: Any = configured({'source_dir': str(source)})
 
     def test_refusals(t) -> None:
-        # Each case: the inputs, the error, a pattern of its message.
+        # Each case: the inputs, the error, the message.
         refused: dict[str, tuple[dict[str, str], type[Exception], str]] = {
             'a note that carries nothing, before the selector': (
                 {'selector': 'nothing'},
@@ -31,5 +31,8 @@ class AnnotateItemTests(TestCase):
             ),
         }
         for name, (inputs, error, message) in refused.items():
-            with t.subTest(name), t.assertRaisesRegex(error, message):
-                annotate_item(t.conf, NOW, **inputs)
+            with t.subTest(name):
+                with t.assertRaises(error) as caught:
+                    annotate_item(t.conf, NOW, **inputs)
+
+                t.assertEqual(str(caught.exception), message)

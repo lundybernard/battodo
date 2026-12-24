@@ -55,12 +55,15 @@ class ReopenTests(TestCase):
         with t.subTest('a refused value and a missing list: the value first'):
             before = journaled(t.source)
 
-            with t.assertRaisesRegex(ValueError, 'DUE must be an ISO date'):
+            with t.assertRaises(ValueError) as caught:
                 update_item(
                     t.conf, NOW, selector='sc01ab', due='x', list_name='wrk'
                 )
 
             # The text is read before the list it goes to.
+            t.assertEqual(
+                str(caught.exception), "DUE must be an ISO date, not 'x'"
+            )
             t.assertEqual(journaled(t.source), before)
 
         with t.subTest('a value that does not read is refused'):
@@ -68,18 +71,25 @@ class ReopenTests(TestCase):
             source = a_closed_source(t)
             conf: Any = configured({'source_dir': str(source)})
 
-            with t.assertRaisesRegex(ValueError, 'DUE must be an ISO date'):
+            with t.assertRaises(ValueError) as caught:
                 update_item(conf, NOW, selector='ft01ab', due='x')
 
-        # Each case: the inputs, a pattern of the message.
+            t.assertEqual(
+                str(caught.exception), "DUE must be an ISO date, not 'x'"
+            )
+
+        # Each case: the inputs, the message.
         refused: dict[str, tuple[dict[str, Any], str]] = {
             'a list for a subtask': (
                 {'selector': 'fs02cd', 'list_name': 'a-list'},
-                "'Its subtask' is a subtask: --list moves a top-level task",
+                (
+                    "'Its subtask' is a subtask: --list moves a top-level "
+                    'task, and its subtasks with it'
+                ),
             ),
             'a field only the top-level task carries, on a subtask': (
                 {'selector': 'db03ef', 'priority': '3'},
-                'P belongs to the top-level task',
+                'P belongs to the top-level task, not to a subtask',
             ),
         }
         for name, (inputs, message) in refused.items():
@@ -87,15 +97,23 @@ class ReopenTests(TestCase):
                 source = a_closed_source(t)
                 conf = configured({'source_dir': str(source)})
 
-                with t.assertRaisesRegex(ValueError, message):
+                with t.assertRaises(ValueError) as caught:
                     update_item(conf, NOW, **inputs)
+
+                t.assertEqual(str(caught.exception), message)
 
         with t.subTest('a list that is not there is refused'):
             source = a_closed_source(t)
             conf = configured({'source_dir': str(source)})
 
-            with t.assertRaisesRegex(ListError, "no list named 'wrk'"):
+            with t.assertRaises(ListError) as unlisted:
                 update_item(conf, NOW, selector='ft01ab', list_name='wrk')
+
+            t.assertEqual(
+                str(unlisted.exception),
+                f"no list named 'wrk' in {source}; "
+                'available: a-held-list, a-list, another-list',
+            )
 
     def test_unreadable_journal(t) -> None:
         """A value that does not read is refused before the journal."""
