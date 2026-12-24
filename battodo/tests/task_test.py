@@ -114,12 +114,14 @@ class TaskTests(TestCase):
 
         with t.subTest('a refused write: the refusal goes on'):
             addition.reset_mock()
-            addition.return_value.write.side_effect = ValueError('refused')
+            addition.return_value.write.side_effect = ValueError(
+                'a refused addition'
+            )
 
             with t.assertRaises(ValueError) as caught:
                 t.tk.add_subtask('A title', sentinel.fields)
 
-            t.assertEqual(str(caught.exception), 'refused')
+            t.assertEqual(str(caught.exception), 'a refused addition')
 
     @patch(f'{SRC}.Annotation', autospec=True)
     def test_annotate(t, annotation: MagicMock) -> None:
@@ -137,12 +139,14 @@ class TaskTests(TestCase):
 
         with t.subTest('a refused write: the refusal goes on'):
             annotation.reset_mock()
-            annotation.return_value.write.side_effect = ValueError('refused')
+            annotation.return_value.write.side_effect = ValueError(
+                'a refused annotation'
+            )
 
             with t.assertRaises(ValueError) as caught:
                 t.tk.annotate(sentinel.attrs)
 
-            t.assertEqual(str(caught.exception), 'refused')
+            t.assertEqual(str(caught.exception), 'a refused annotation')
 
     @patch(f'{SRC}.Completion', autospec=True)
     def test_complete(t, completion: MagicMock) -> None:
@@ -174,12 +178,14 @@ class TaskTests(TestCase):
 
         with t.subTest('a refused write: the refusal goes on'):
             completion.reset_mock()
-            completion.return_value.write.side_effect = ValueError('refused')
+            completion.return_value.write.side_effect = ValueError(
+                'a refused completion'
+            )
 
             with t.assertRaises(ValueError) as caught:
                 t.tk.complete()
 
-            t.assertEqual(str(caught.exception), 'refused')
+            t.assertEqual(str(caught.exception), 'a refused completion')
 
     @patch(f'{SRC}.Update', autospec=True)
     def test_update(t, update: MagicMock) -> None:
@@ -231,12 +237,14 @@ class TaskTests(TestCase):
 
         with t.subTest('a refused write: the refusal goes on'):
             update.reset_mock()
-            update.return_value.write.side_effect = ValueError('refused')
+            update.return_value.write.side_effect = ValueError(
+                'a refused update'
+            )
 
             with t.assertRaises(ValueError) as caught:
                 t.tk.update(sentinel.edit)
 
-            t.assertEqual(str(caught.exception), 'refused')
+            t.assertEqual(str(caught.exception), 'a refused update')
 
     @patch(f'{SRC}.Reopen', autospec=True)
     def test_reopen(t, reopen: MagicMock) -> None:
@@ -275,12 +283,14 @@ class TaskTests(TestCase):
 
         with t.subTest('a refused write: the refusal goes on'):
             reopen.reset_mock()
-            reopen.return_value.write.side_effect = ValueError('refused')
+            reopen.return_value.write.side_effect = ValueError(
+                'a refused reopen'
+            )
 
             with t.assertRaises(ValueError) as caught:
                 t.tk.reopen(sentinel.edit)
 
-            t.assertEqual(str(caught.exception), 'refused')
+            t.assertEqual(str(caught.exception), 'a refused reopen')
 
     def test_path(t):
         t.tk.selection = t.selection

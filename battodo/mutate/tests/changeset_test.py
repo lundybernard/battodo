@@ -223,7 +223,7 @@ class ChangesetTests(TestCase):
 
         with t.subTest('a changed list: nothing follows'):
             steps.clear()
-            refusal = ValueError('refused')
+            refusal = ValueError('a refused list')
             refuse_changed.side_effect = refusal
 
             with t.assertRaises(ValueError) as refused:

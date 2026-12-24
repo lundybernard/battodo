@@ -429,12 +429,14 @@ class RestorationTests(TestCase):
         with t.subTest('a refused journal raises before a stream is read'):
             from_journal.reset_mock()
             refuse_unreadable_lines.reset_mock()
-            refuse_unreadable_lines.side_effect = ValueError('refused')
+            refuse_unreadable_lines.side_effect = ValueError(
+                'a refused journal'
+            )
 
             with t.assertRaises(ValueError) as caught:
                 _ = t.rs._streams
 
-            t.assertEqual(str(caught.exception), 'refused')
+            t.assertEqual(str(caught.exception), 'a refused journal')
             from_journal.assert_not_called()
 
     def test__refuse_unreadable_lines(t) -> None:

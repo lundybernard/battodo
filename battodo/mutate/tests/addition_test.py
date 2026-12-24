@@ -142,7 +142,7 @@ class AdditionTests(TestCase):
         with t.subTest('a refused document: it is not read'):
             block.reset_mock()
             document.reset_mock()
-            document.side_effect = ValueError('refused')
+            document.side_effect = ValueError('a refused document')
 
             ret = t.ad.entry
 
@@ -431,7 +431,7 @@ class SubtaskAdditionTests(TestCase):
         with t.subTest('a refused document: it is not read'):
             block.reset_mock()
             document.reset_mock()
-            document.side_effect = ValueError('refused')
+            document.side_effect = ValueError('a refused document')
 
             ret = t.sa.entry
 
