@@ -74,11 +74,18 @@ class SuppliedFieldsTests(TestCase):
                 ret = t.sf._given
                 t.assertEqual(ret, expected)
 
+    @patch(f'{SRC}.PlainText', autospec=True)
     @patch(f'{SRC}.parse_date', autospec=True)
     @patch(f'{SRC}.next_due', autospec=True)
-    def test_read(t, next_due: MagicMock, parse_date: MagicMock) -> None:
+    def test_read(
+        t, next_due: MagicMock, parse_date: MagicMock, plain_text: MagicMock
+    ) -> None:
         with t.subTest('each field in order, None where none is given'):
+            plain_text.return_value.checked = 'the read tags'
+
             ret = t.sf._read
+
+            plain_text.assert_called_with('TAGS', 'a-tag')
             t.assertEqual(
                 list(ret.items()),
                 [
@@ -86,18 +93,23 @@ class SuppliedFieldsTests(TestCase):
                     ('LOE', None),
                     ('DUE', None),
                     ('REPEAT', None),
-                    ('TAGS', 'a-tag'),
+                    ('TAGS', 'the read tags'),
                 ],
             )
 
         with t.subTest('a due date as the parser reads it'):
+            plain_text.reset_mock()
             t.sf._raw_fields = {'DUE': 'a due date'}
             parse_date.return_value = date(2026, 9, 1)
+
             ret = t.sf._read
+
             t.assertEqual(ret['DUE'], '2026-09-01')
 
         parse_date.return_value = None
         next_due.side_effect = ValueError('unrecognised REPEAT value')
+        # The tags hold a `]`, so `_tags` refuses a read of them too.
+        plain_text.return_value.checked = 'a]tag'
         refused = {
             'a priority is read first': (
                 {'REPEAT': 'often', 'DUE': 'x', 'LOE': '0', 'P': 'high'},
@@ -112,12 +124,13 @@ class SuppliedFieldsTests(TestCase):
                 "DUE must be an ISO date, not 'x'",
             ),
             'a recurrence is read before the tags': (
-                {'TAGS': 'a\ntag', 'REPEAT': 'often'},
+                {'TAGS': 'a]tag', 'REPEAT': 'often'},
                 'unrecognised REPEAT value',
             ),
         }
         for name, (fields, message) in refused.items():
             with t.subTest(name):
+                plain_text.reset_mock()
                 t.sf._raw_fields = fields
 
                 with t.assertRaises(ValueError) as caught:
