@@ -15,45 +15,47 @@ class SuppliedEditTests(TestCase):
             {'P': '5'}, 'A new title', 'A line.', TODAY, list_name=None
         )
 
-    @patch('battodo.supplied.fields.next_due', autospec=True)
-    def test_changed(t, next_due: MagicMock) -> None:
+    @patch(f'{SRC}.SuppliedFields', autospec=True)
+    def test_changed(t, supplied_fields: MagicMock) -> None:
         with t.subTest('no clear: the fields, each value read'):
-            ret = t.se.changed
-            t.assertEqual(ret, {'P': '5'})
-
-        with t.subTest('a repeat is read as add reads it'):
-            t.se._raw_fields = {'REPEAT': '14d'}
+            supplied_fields.return_value.checked = {'P': 'a read priority'}
 
             ret = t.se.changed
 
-            next_due.assert_called_once_with('14d', TODAY)
-            t.assertEqual(ret, {'REPEAT': '14d'})
+            supplied_fields.assert_called_once_with({'P': '5'}, TODAY)
+            t.assertEqual(ret, {'P': 'a read priority'})
 
         with t.subTest('a repeat of None clears the field, unread'):
-            next_due.reset_mock()
+            supplied_fields.reset_mock()
+            supplied_fields.return_value.checked = {'P': 'a read priority'}
             t.se._raw_fields = {'P': '3', 'REPEAT': 'None'}
 
             ret = t.se.changed
 
-            next_due.assert_not_called()
-            t.assertEqual(ret, {'P': '3', 'REPEAT': None})
+            supplied_fields.assert_called_once_with({'P': '3'}, TODAY)
+            t.assertEqual(ret, {'P': 'a read priority', 'REPEAT': None})
 
-        with t.subTest('an empty repeat is no clear: the read refuses it'):
+        with t.subTest('an empty repeat is no clear: it is read'):
+            supplied_fields.reset_mock()
+            supplied_fields.return_value.checked = {'REPEAT': 'a read repeat'}
             t.se._raw_fields = {'REPEAT': ''}
-            next_due.side_effect = ValueError("unrecognised REPEAT value: ''")
 
-            with t.assertRaises(ValueError) as caught:
-                _ = t.se.changed
+            ret = t.se.changed
 
-            t.assertEqual(
-                str(caught.exception), "unrecognised REPEAT value: ''"
-            )
+            supplied_fields.assert_called_once_with({'REPEAT': ''}, TODAY)
+            t.assertEqual(ret, {'REPEAT': 'a read repeat'})
 
         with t.subTest('a due date and tags of None clear each field'):
-            next_due.side_effect = None
+            supplied_fields.reset_mock()
+            supplied_fields.return_value.checked = {'P': 'a read priority'}
             t.se._raw_fields = {'P': '3', 'DUE': 'None', 'TAGS': 'None'}
+
             ret = t.se.changed
-            t.assertEqual(ret, {'P': '3', 'DUE': None, 'TAGS': None})
+
+            supplied_fields.assert_called_once_with({'P': '3'}, TODAY)
+            t.assertEqual(
+                ret, {'P': 'a read priority', 'DUE': None, 'TAGS': None}
+            )
 
     def test_cleared(t) -> None:
         with t.subTest('none, where no field names the clear token'):
