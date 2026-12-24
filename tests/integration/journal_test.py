@@ -112,7 +112,7 @@ class JournalTests(TestCase):
         with t.subTest('a last line with no line end keeps its own line'):
             unended = Journal(t.dir / 'unended')
             unended.path.parent.mkdir(parents=True)
-            unended.path.write_text('{"stream_id": "task/abc123"}')
+            unended.path.write_text(json.dumps(ENVELOPE))
 
             written = unended.append(
                 event_type='TaskAdded',
@@ -124,7 +124,7 @@ class JournalTests(TestCase):
 
             t.assertEqual(
                 unended.path.read_text(),
-                f'{{"stream_id": "task/abc123"}}\n{json.dumps(written)}\n',
+                f'{json.dumps(ENVELOPE)}\n{json.dumps(written)}\n',
             )
 
         with (

@@ -18,6 +18,8 @@ from ..journal import (
 SRC = 'battodo.journal'
 # The instant the mocked clock reports.
 STAMP = '2026-08-05T17:30:00+00:00'
+# The least that a line holds to be an event.
+EVENT = {'stream_id': 'task/aa', 'occurred_at': STAMP}
 
 
 class NewTaskIdTests(TestCase):
@@ -42,17 +44,22 @@ class EventTests(TestCase):
     """Unit tests for battodo.journal._event."""
 
     def test_object(t) -> None:
-        ret = _event('{"stream_id": "task/aa"}')
-        t.assertEqual(ret, {'stream_id': 'task/aa'})
+        ret = _event(json.dumps(EVENT))
+        t.assertEqual(ret, EVENT)
 
     def test_unreadable_line(t) -> None:
+        whole = json.dumps(EVENT)
         cases = {
-            'a cut line': '{"seq": 1, "event',
-            'two records on one line': '{"seq": 1}{"seq": 2}',
+            'a cut line': whole[:-1],
+            'two records on one line': whole + whole,
             'a value that is no object': '5',
-            'an object with no stream': '{"seq": 1}',
+            'an object with no stream': json.dumps({'occurred_at': STAMP}),
             # A byte that is not UTF-8, as `Journal.text` holds it.
-            'a byte that is not UTF-8': '{"stream_id": "\udcff"}',
+            'a byte that is not UTF-8': whole.replace('aa', '\udcff'),
+            'an object with no time': '{"stream_id": "task/aa"}',
+            'a time that is no text': json.dumps(EVENT | {'occurred_at': 5}),
+            'a time that does not parse': whole.replace(STAMP, 'soon'),
+            'a time with no offset': whole.replace('+00:00', ''),
         }
         for name, line in cases.items():
             with t.subTest(f'{name}: none'):
@@ -193,8 +200,9 @@ class JournalTests(TestCase):
         t.journal.events = [{'stream_id': 'task/aa'}]
         t.journal._records = [(1, {'stream_id': 'task/aa'})]
         t.file.exists.return_value = True
+        line = json.dumps(EVENT)
         t.file.read_text.return_value = (
-            '{"stream_id": "task/aa"}\n{"stream_id": "task/bb"}\n'
+            f'{line}\n{line.replace("task/aa", "task/bb")}\n'
         )
 
         ret = t.journal.append(

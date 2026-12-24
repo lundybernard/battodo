@@ -252,6 +252,9 @@ class DamagedJournalTests(TestCase):
             'NUL bytes': b'\0' * 32,
             'a value that is no object': b'5',
             'an object that is no event': b'{}',
+            'a record with no time': RECORD.encode().replace(b'occ', b'c'),
+            'a time without its day': RECORD.encode().replace(b'08-04T', b''),
+            'a time with no offset': RECORD.encode().replace(b'+00:00', b''),
         }
         for name, line in damage.items():
             with t.subTest(f'{name}: the line is skipped'):
