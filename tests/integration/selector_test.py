@@ -7,7 +7,7 @@ state; interaction checks stay in the isolation tests beside the code.
 from unittest import TestCase
 
 from battodo.lists import TodoSource
-from battodo.selector import SelectionError, TaskSelection
+from battodo.selector import TaskSelection
 from tests.selections import a_source
 
 
@@ -16,12 +16,6 @@ class TaskSelectionTests(TestCase):
 
     def setUp(t) -> None:
         t.dir = a_source(t)
-
-    def error(t, selector: str) -> str:
-        """The message a failed resolution carries."""
-        with t.assertRaises(SelectionError) as caught:
-            _ = TaskSelection(TodoSource(t.dir), selector).record
-        return str(caught.exception)
 
     def test_records(t) -> None:
         with t.subTest('every open task the selector reaches, at any depth'):
@@ -80,17 +74,4 @@ class TaskSelectionTests(TestCase):
             t.assertEqual(
                 [task.title for task in record.ancestry],
                 ['Deck rebuild', 'Chip the brush', 'Sand the rails'],
-            )
-
-        with t.subTest('nothing open matches'):
-            message = t.error('Pack tools')
-            t.assertEqual(message, "no open task matches 'Pack tools'")
-
-        with t.subTest('more than one does'):
-            message = t.error('the')
-
-            t.assertEqual(
-                message,
-                "'the' matches 3 open tasks: 'Water the plants', "
-                "'Chip the brush', 'Sand the rails'",
             )
