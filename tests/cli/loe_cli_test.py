@@ -11,20 +11,18 @@ writes nothing, and journals no event.
 from datetime import datetime
 from json import loads
 from pathlib import Path
-from shutil import copytree
-from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
 from battodo.journal import Journal
-from tests.environment import CLOCK, TZ
+from tests.environment import CLOCK, SOURCE_VAR, TZ
+from tests.sources import source_dir
 
 from .cli_runner import run_cli
 
 FIXTURES = Path(__file__).parent / 'data' / 'todo'
 FROZEN = datetime(2026, 8, 5, 10, 30, tzinfo=TZ)
-SOURCE_VAR = 'BATTODO_VIEW_SOURCE_DIR'
-TITLE = 'Rebuild the deck'
+TITLE = 'A new task'
 
 
 class LevelOfEffortCommandTests(TestCase):
@@ -33,10 +31,7 @@ class LevelOfEffortCommandTests(TestCase):
     maxDiff = None
 
     def setUp(t) -> None:
-        tmp = TemporaryDirectory()
-        t.addCleanup(tmp.cleanup)
-        t.source = Path(tmp.name) / 'todo'
-        copytree(FIXTURES, t.source)
+        t.source = source_dir(t, FIXTURES)
         t.env = {SOURCE_VAR: str(t.source)}
 
         patcher = patch(CLOCK, autospec=True)
@@ -48,13 +43,15 @@ class LevelOfEffortCommandTests(TestCase):
         """A whole number above 8 is written, and reads back as given."""
         # Two cycles: `add` writes the value, and `show` reads it back.
         echoed, err, code = run_cli(
-            ['add', 'work', TITLE, '--loe', '13'], t.env
+            ['list', 'work', 'add', TITLE, '--loe', '13'], t.env
         )
 
         t.assertEqual((err, code), ('', 0))
         t.assertIn(f'- [ ] {TITLE} [LOE:13] [ADDED:2026-08-05] [ID:', echoed)
 
-        shown, err, code = run_cli(['show', TITLE, '--format', 'json'], t.env)
+        shown, err, code = run_cli(
+            ['task', TITLE, 'show', '--format', 'json'], t.env
+        )
 
         t.assertEqual((err, code), ('', 0))
         t.assertEqual(loads(shown)['loe'], 13)
@@ -75,7 +72,9 @@ class LevelOfEffortCommandTests(TestCase):
 
         for name, (loe, message) in cases.items():
             with t.subTest(name):
-                ret = run_cli(['add', 'work', TITLE, '--loe', loe], t.env)
+                ret = run_cli(
+                    ['list', 'work', 'add', TITLE, '--loe', loe], t.env
+                )
 
                 t.assertEqual(ret, ('', message, 1))
                 t.assertEqual(

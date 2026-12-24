@@ -1,0 +1,10 @@
+usage: btodo task <selector> note [-h] [--attrs ATTRS] [text]
+
+record a note on an open task; the task does not change
+
+positional arguments:
+  text           the note; the attribute note
+
+options:
+  -h, --help     show this help message and exit
+  --attrs ATTRS  attributes of the note: key=value, ...; a key is a lowercase identifier, a value may hold commas and =

@@ -1,0 +1,20 @@
+usage: btodo task [-h] <selector> <command> ...
+
+act on one task
+
+positional arguments:
+  <selector>  the task's [ID:] value, or part of its title
+
+options:
+  -h, --help  show this help message and exit
+
+commands:
+  for details on a command, write --help after it
+
+  <command>
+    show      for details use task <selector> show --help
+    history   for details use task <selector> history --help
+    update    for details use task <selector> update --help
+    done      for details use task <selector> done --help
+    note      for details use task <selector> note --help
+    add       for details use task <selector> add --help

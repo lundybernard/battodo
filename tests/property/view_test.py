@@ -17,7 +17,6 @@ from functools import cached_property
 from json import loads
 from os import environ
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from typing import Any
 from unittest import TestCase
 from unittest.mock import patch
@@ -27,9 +26,13 @@ from hypothesis import strategies as st
 
 from battodo.lists import TodoSource
 from battodo.parser import TaskNode, TodoDocument, parse_date
+from battodo.present import SelectionJsonView, View
+from battodo.present.selection import RANK_PLACES
 from battodo.rank import DEFAULT_DUE_CURVE, multiplier, parse_curve, rank
-from battodo.view import RANK_PLACES, TOP_N, Selection, SelectionJsonView, View
+from battodo.view import TOP_N, Selection
+from tests.sources import temporary_source
 
+from .rank_test import PARENT_LINES, earliest_due
 from .strategies import document, grammar
 
 # Wednesday mid-morning: the work window is open and the chores window
@@ -61,6 +64,7 @@ TASK_FIELDS = [
     'priority',
     'loe',
     'due',
+    'earliest_due',
     'added',
     'repeat',
     'tags',
@@ -107,7 +111,7 @@ PARKED_LINES = [
 ]
 # The list files every case runs before the generated ones, in the
 # order they run.
-FIXED_LIST_FILES = [KNOWN_LINES, ABRIDGED_LINES, PARKED_LINES]
+FIXED_LIST_FILES = [KNOWN_LINES, ABRIDGED_LINES, PARKED_LINES, PARENT_LINES]
 
 LIST_FILES = st.lists(grammar.task_lines, max_size=8)
 
@@ -131,8 +135,7 @@ def published(lines: list[str]) -> dict[str, Any]:
 @contextmanager
 def source(lines: list[str]) -> Iterator[Path]:
     """A source directory holding `lines` as its one list file."""
-    with TemporaryDirectory() as tmp:
-        directory = Path(tmp)
+    with temporary_source() as directory:
         path = directory / f'{CATEGORY}.md'
         path.write_text(document(lines), encoding='utf-8')
         yield directory
@@ -206,12 +209,12 @@ class WrittenList:
 
     @cached_property
     def ranked(self) -> list[TaskNode]:
-        """The held tasks: rank descending, then due, then title."""
+        """The held tasks: rank descending, then earliest due, then title."""
         return sorted(
             self.held,
             key=lambda task: (
                 -rank(task, TODAY, CURVE),
-                task.due or NO_DUE,
+                earliest_due(task) or NO_DUE,
                 task.title,
             ),
         )
@@ -240,6 +243,14 @@ class WrittenList:
         """The top-level tasks of the list file."""
         return TodoDocument(self.text).tasks
 
+    @cached_property
+    def note(self) -> list[str]:
+        """The lines that close a view of a list file with no open task.
+
+        A parked list file counts its open tasks here.
+        """
+        return [] if self.open_tasks else ['', 'no items']
+
 
 def open_children(task: TaskNode) -> int:
     """How many children of `task` are still open, at the next depth."""
@@ -253,13 +264,18 @@ def badge(task: TaskNode) -> str:
 
 
 def due_label(task: TaskNode) -> str:
-    """How a table labels the due date of `task` on the day of NOW."""
-    due = parse_date(task.due)
+    """How a table labels the earliest date of `task` on the day of NOW.
+
+    A date that is not that of `task` itself takes a mark.
+    """
+    text = earliest_due(task)
+    mark = '' if text == task.due else ' (+)'
+    due = parse_date(text)
     if due is not None and due < TODAY:
-        return 'OVERDUE'
+        return f'OVERDUE{mark}'
     if due == TODAY:
-        return 'TODAY'
-    return task.due or ''
+        return f'TODAY{mark}'
+    return f'{text or ""}{mark}'
 
 
 class RenderedTable:
@@ -314,7 +330,7 @@ def headings(out: list[str]) -> list[str]:
 
 
 class SelectionJsonViewTests(TestCase):
-    """Property tests for battodo.view.SelectionJsonView.json."""
+    """Property tests for battodo.present.SelectionJsonView.json."""
 
     maxDiff = None
 
@@ -324,7 +340,8 @@ class SelectionJsonViewTests(TestCase):
 
         t.assertEqual(list(ret), ['date', 'active', 'categories'])
         t.assertEqual(ret['date'], NOW.date().isoformat())
-        t.assertEqual(ret['active'], sorted(set(ret['active'])))
+        distinct = set(ret['active'])
+        t.assertEqual(ret['active'], sorted(distinct))
 
         categories = ret['categories']
         shown = shown_tasks(ret)
@@ -349,6 +366,7 @@ class SelectionJsonViewTests(TestCase):
         categories = ret['categories']
         shown = shown_tasks(ret)
         hidden = sum(category['hidden'] for category in categories)
+        accounted = len(shown) + hidden
 
         # The case writes one list file, so a view of it publishes one
         # category at most. What that category holds is the whole
@@ -357,9 +375,9 @@ class SelectionJsonViewTests(TestCase):
         # A category with nothing open is left out altogether, and one
         # holding anything back is filled to the limit first.
         t.assertEqual(bool(shown), bool(categories))
-        t.assertEqual(len(shown), min(len(shown) + hidden, TOP_N))
+        t.assertEqual(len(shown), min(accounted, TOP_N))
         # A category accounts for no more than the case wrote open.
-        t.assertLessEqual(len(shown) + hidden, open_lines(lines))
+        t.assertLessEqual(accounted, open_lines(lines))
 
     @fuzz
     def test_task_rank(t, lines: list[str]) -> None:
@@ -393,13 +411,15 @@ class SelectionJsonViewTests(TestCase):
 
         ret = published(lines)
 
-        order = [(task['title'], task['due']) for task in shown_tasks(ret)]
+        order = [
+            (task['title'], task['earliest_due']) for task in shown_tasks(ret)
+        ]
 
-        # Most drawn tasks share a rank, so the due date and the title
-        # decide their order.
+        # Most drawn tasks share a rank, so the earliest due date and the
+        # title decide their order.
         t.assertEqual(
             order,
-            [(task.title, task.due) for task in written.shown],
+            [(task.title, earliest_due(task)) for task in written.shown],
         )
 
     @fuzz
@@ -421,21 +441,23 @@ class SelectionJsonViewTests(TestCase):
 
         ret = published(lines)
 
+        shown = shown_tasks(ret)
         hidden = sum(category['hidden'] for category in ret['categories'])
 
         # Every open task is shown or counted, a recurrence due after
         # today included.
-        t.assertEqual(len(shown_tasks(ret)) + hidden, len(written.held))
+        t.assertEqual(len(shown) + hidden, len(written.held))
 
 
 class ViewTests(TestCase):
-    """Property tests for battodo.view.View.text."""
+    """Property tests for battodo.present.View.text."""
 
     maxDiff = None
 
     @fuzz
     @patch.dict(environ, {'COLUMNS': str(WIDTH)})
     def test_text(t, lines: list[str]) -> None:
+        written = WrittenList(lines)
         with source(lines) as directory:
             selection = Selection(TodoSource(directory), NOW, show_all=False)
             publication = loads(SelectionJsonView(selection).json)
@@ -450,18 +472,19 @@ class ViewTests(TestCase):
         t.assertEqual(out[0], header)
 
         categories = publication['categories']
-
-        t.assertEqual(
-            [heading.strip(f'{RULE} ') for heading in headings(out)],
-            [CATEGORY.capitalize()] * len(categories),
-        )
         # A table is a blank line, a heading, the column names, a line
         # per task shown, and one more where it holds tasks back.
         spent = sum(
             3 + len(category['tasks']) + bool(category['hidden'])
             for category in categories
         )
-        t.assertEqual(len(out), 1 + spent)
+        tables, rest = out[: 1 + spent], out[1 + spent :]
+
+        t.assertEqual(
+            [heading.strip(f'{RULE} ') for heading in headings(tables)],
+            [CATEGORY.capitalize()] * len(categories),
+        )
+        t.assertEqual(rest, written.note)
         t.assertEqual([line for line in out if len(line) > WIDTH], [])
 
     @fuzz

@@ -5,7 +5,8 @@
 # non-editable `pixi global` tool, as a user does. It then runs the unit
 # tests that the installed package ships, the integration, behavioral, and
 # cli suites of <rev>, and the btodo and btd entry points against that
-# install. The check reads the commit, not the uncommitted changes.
+# install. The cli suite runs a script of <rev> against that install too.
+# The check reads the commit, not the uncommitted changes.
 #
 # The install, its global manifest, and the test files go to a temporary
 # directory, which the script removes on exit and on HUP, INT, or TERM.
@@ -47,7 +48,7 @@ pixi global install --git "file://$repo" --rev "$rev" \
 python="$PIXI_HOME/envs/battodo/bin/python"
 site=$("$python" -I -c \
 	'import sysconfig; print(sysconfig.get_path("purelib"))')
-git archive --output="$work/tree.tar" "$rev" pyproject.toml tests
+git archive --output="$work/tree.tar" "$rev" pyproject.toml scripts tests
 mkdir "$work/tree"
 tar -xf "$work/tree.tar" -C "$work/tree"
 

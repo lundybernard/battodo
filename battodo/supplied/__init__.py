@@ -1,0 +1,18 @@
+"""The values a caller supplies to a write, read before any write.
+
+Each class reads one supplied input and refuses a value that does not
+read: the fields, title, description and list an update names, a title,
+a description, the fields of a task, and the attributes of an event. A
+write object reads them before it writes anything, so a refusal leaves
+the source as it was.
+
+The package re-exports the names of its modules that production code
+outside it reads. A test imports any other name from the module that
+defines it.
+"""
+
+from .attributes import SuppliedAttributes
+from .description import SuppliedDescription
+from .edit import SuppliedEdit
+from .fields import SuppliedFields
+from .text import SuppliedTitle

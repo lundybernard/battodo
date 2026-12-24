@@ -1,89 +1,32 @@
-from io import TextIOWrapper
 from pathlib import Path
 from typing import Any
 from unittest import TestCase
-from unittest.mock import MagicMock, PropertyMock, call, patch, sentinel
+from unittest.mock import (
+    MagicMock,
+    Mock,
+    PropertyMock,
+    call,
+    patch,
+    sentinel,
+)
 
 from ...tests.samples import LIST_PATH, SOURCE
 from ..changeset import (
     Changeset,
-    CompletedLog,
     Event,
     LogEntry,
+    _text_of,
 )
 
 SRC = 'battodo.mutate.changeset'
 
 
-class CompletedLogTests(TestCase):
-    """Unit tests for battodo.mutate.CompletedLog."""
-
-    def setUp(t) -> None:
-        t.cl = CompletedLog(SOURCE)
-
-    def test_path(t) -> None:
-        ret = t.cl.path
-        t.assertEqual(ret, SOURCE / 'completed.md')
-
-    @patch.object(CompletedLog, 'path', new_callable=PropertyMock)
-    def test_lead(t, path: PropertyMock) -> None:
-        log = MagicMock(spec=Path)
-        log.exists.return_value = True
-        path.return_value = log
-
-        cases = {
-            'a log that ends on a newline': ('# A log\n', ''),
-            'an empty log': ('', ''),
-            'a log that ends mid-line gains a newline': ('# A log', '\n'),
-        }
-        for name, (text, expected) in cases.items():
-            with t.subTest(name):
-                log.read_text.return_value = text
-                ret = t.cl.lead
-                t.assertEqual(ret, expected)
-
-        with t.subTest('a log that is not there yet'):
-            log.exists.return_value = False
-            log.read_text.reset_mock()
-
-            ret = t.cl.lead
-
-            t.assertEqual(ret, '')
-            log.read_text.assert_not_called()
-
-    @patch.object(CompletedLog, 'lead', new_callable=PropertyMock)
-    @patch.object(CompletedLog, 'path', new_callable=PropertyMock)
-    def test_append(t, path: PropertyMock, lead: PropertyMock) -> None:
-        log = MagicMock(spec=Path)
-        handle = MagicMock(spec=TextIOWrapper)
-        log.open.return_value.__enter__.return_value = handle
-        path.return_value = log
-        lead.return_value = '\n'
-
-        with t.subTest('the entries, after the lead, one per line'):
-            t.cl.append(['a record', 'another record'])
-
-            log.open.assert_called_once_with('a', encoding='utf-8')
-            handle.write.assert_called_once_with(
-                '\na record\nanother record\n'
-            )
-
-        with t.subTest('no entry: the log is not opened'):
-            log.open.reset_mock()
-            t.cl.append([])
-            log.open.assert_not_called()
-
-
 class ChangesetTests(TestCase):
-    """Unit tests for battodo.mutate.Changeset."""
+    """Unit tests for battodo.mutate.changeset.Changeset."""
 
     def setUp(t) -> None:
-        t.path = MagicMock(spec=Path)
-        t.path.name = 'a-list.md'
-        t.path.read_text.return_value = 'the list as read'
-        named = {'__str__.return_value': 'another-list.md'}
-        t.other = MagicMock(spec=Path, **named)
-        t.other.read_text.return_value = 'the other list as read'
+        t.path = SOURCE / 'a-list.md'
+        t.other = SOURCE / 'another-list.md'
         t.events = [
             Event('TaskUpdated', 'task/pp02cd', sentinel.stamp),
             Event('TaskAdded', 'task/cc03ef', sentinel.added),
@@ -96,146 +39,201 @@ class ChangesetTests(TestCase):
             t.events,
             t.path,
             SOURCE,
+            {
+                t.path: 'the list as read',
+                t.other: 'the other list as read',
+            },
         )
 
     def test_from_mutation(t) -> None:
-        members = ['lists', 'events', 'path', 'source']
-        values = [{LIST_PATH: 'the list'}, t.events, LIST_PATH]
+        members = ['lists', 'events', 'path', 'source', 'lists_read']
+        values = [
+            {LIST_PATH: 'the list'},
+            t.events,
+            LIST_PATH,
+            SOURCE,
+            {LIST_PATH: 'the list as read'},
+        ]
         mutation = MagicMock(spec=members)
         # Each read of the write object goes on one record, in order.
         reads = MagicMock(spec=members)
-        for name, value in zip(members, [*values, SOURCE]):
+        for name, value in zip(members, values):
             read = PropertyMock(return_value=value)
             setattr(type(mutation), name, read)
             reads.attach_mock(read, name)
         every_read = [getattr(call, name)() for name in members]
 
-        with t.subTest('each value, the lists first, the source last'):
+        with t.subTest('each value, the lists first, the texts read last'):
             ret = Changeset.from_mutation(mutation)
 
             t.assertEqual(reads.mock_calls, every_read)
             t.assertEqual(
-                [ret.lists, ret.events, ret.path, ret.source],
-                [*values, SOURCE],
+                [
+                    ret._lists,
+                    ret._events,
+                    ret._path,
+                    ret._source,
+                    ret._lists_read,
+                ],
+                values,
             )
 
         refused = {
-            'a refused list: nothing else is read': 1,
-            'a refused event: nothing after it is read': 2,
+            'nothing else is read': (1, 'a refused list'),
+            'nothing after it is read': (2, 'a refused event'),
         }
-        for name, count in refused.items():
-            with t.subTest(name):
+        for name, (count, message) in refused.items():
+            with t.subTest(f'{message}: {name}'):
                 reads.reset_mock()
                 refusal = getattr(reads, members[count - 1])
-                refusal.side_effect = ValueError('refused')
+                refusal.side_effect = ValueError(message)
 
-                with t.assertRaises(ValueError):
+                with t.assertRaises(ValueError) as caught:
                     Changeset.from_mutation(mutation)
 
+                t.assertEqual(str(caught.exception), message)
                 t.assertEqual(reads.mock_calls, every_read[:count])
                 refusal.side_effect = None
 
+    @patch(f'{SRC}._text_of', autospec=True)
+    def test_refuse_changed(t, text_of: MagicMock) -> None:
+        with t.subTest('each file holds the text read: no refusal'):
+            text_of.side_effect = t.cs._lists_read.get
+
+            t.cs.refuse_changed()
+
+            t.assertEqual(
+                text_of.call_args_list, [call(t.path), call(t.other)]
+            )
+
+        cases = {
+            'another text': 'the text of another writer',
+            'no text': None,
+        }
+        for name, text in cases.items():
+            with t.subTest(name):
+                text_of.reset_mock()
+                text_of.side_effect = ['the list as read', text]
+
+                with t.assertRaises(ValueError) as caught:
+                    t.cs.refuse_changed()
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f"'{t.other}' changed after btodo read it: read the list "
+                    'again, then repeat the change',
+                )
+
     @patch(f'{SRC}.Journal', autospec=True)
     @patch(f'{SRC}.CompletedLog', autospec=True)
+    @patch(f'{SRC}.Replacement', autospec=True)
     @patch.object(Changeset, '_changed', new_callable=PropertyMock)
+    @patch.object(Changeset, 'refuse_changed', autospec=True)
     @patch.object(Changeset, '_entries', new_callable=PropertyMock)
     def test_write(
         t,
         entries: PropertyMock,
+        refuse_changed: MagicMock,
         changed: PropertyMock,
+        replacement: MagicMock,
         completed_log: MagicMock,
         journal: MagicMock,
     ) -> None:
         steps: list[str] = []
+        listed = {
+            t.path: Mock(spec=['write']),
+            t.other: Mock(spec=['write']),
+        }
+        replacement.side_effect = lambda path, text: listed[path]
 
         def read(step: str, value: Any) -> Any:
             steps.append(step)
             return value
 
         entries.side_effect = lambda: read('records', ['a record'])
-        changed.side_effect = lambda: read('comparison', t.cs.lists)
-        t.path.write_text.side_effect = lambda text: steps.append('list')
-        t.other.write_text.side_effect = lambda text: steps.append('other')
+        refuse_changed.side_effect = lambda changeset: steps.append('check')
+        changed.side_effect = lambda: read('comparison', t.cs._lists)
+        listed[t.path].write.side_effect = lambda: steps.append('list')
+        listed[t.other].write.side_effect = lambda: steps.append('other')
         log = completed_log.return_value
         log.append.side_effect = lambda entries: steps.append('log')
-        appended = journal.return_value.append
-        appended.side_effect = lambda *args, **kwargs: steps.append('event')
+        extend = journal.return_value.extend
+        extend.side_effect = lambda *args, **kwargs: steps.append('events')
 
         t.cs.write()
 
-        with t.subTest('each read, each list, the log, then each event'):
+        with t.subTest('each read, each list, the log, then the events'):
             t.assertEqual(
                 steps,
                 [
                     'records',
+                    'check',
                     'comparison',
                     'list',
                     'other',
                     'log',
-                    'event',
-                    'event',
+                    'events',
                 ],
             )
 
-        with t.subTest('each text goes to its list file'):
-            t.path.write_text.assert_called_once_with('the list as written')
-            t.other.write_text.assert_called_once_with(
-                'the other list as written'
+        with t.subTest('each text replaces its list file'):
+            t.assertEqual(
+                replacement.call_args_list,
+                [
+                    call(t.path, 'the list as written'),
+                    call(t.other, 'the other list as written'),
+                ],
             )
 
         with t.subTest('the log of the source takes the records'):
             completed_log.assert_called_once_with(SOURCE)
             log.append.assert_called_once_with(['a record'])
 
-        with t.subTest('one append an event, naming the agent and the list'):
+        with t.subTest('one write of the events names the agent and the list'):
             journal.assert_called_once_with(SOURCE)
-            t.assertEqual(
-                appended.call_args_list,
-                [
-                    call(
-                        'TaskUpdated',
-                        'task/pp02cd',
-                        sentinel.stamp,
-                        actor='agent',
-                        source_file='a-list.md',
-                    ),
-                    call(
-                        'TaskAdded',
-                        'task/cc03ef',
-                        sentinel.added,
-                        actor='agent',
-                        source_file='a-list.md',
-                    ),
-                ],
+            extend.assert_called_once_with(
+                t.events, actor='agent', source_file='a-list.md'
             )
 
         with t.subTest('a list that does not change is left alone'):
+            changed.reset_mock()
             steps.clear()
             changed.side_effect = None
             changed.return_value = {t.other: 'the other list as written'}
 
             t.cs.write()
 
-            t.assertEqual(steps, ['records', 'other', 'log', 'event', 'event'])
+            t.assertEqual(
+                steps, ['records', 'check', 'other', 'log', 'events']
+            )
 
-        with t.subTest('a failed write names its file, and nothing follows'):
-            t.other.write_text.reset_mock()
+        with t.subTest('a failed write: nothing follows'):
+            changed.reset_mock()
+            listed[t.other].write.reset_mock()
             steps.clear()
             changed.return_value = {
                 t.other: 'the other list as written',
                 t.path: 'the list as written',
             }
             failure = OSError(28, 'No space left on device')
-            t.other.write_text.side_effect = failure
+            listed[t.other].write.side_effect = failure
 
             with t.assertRaises(OSError) as caught:
                 t.cs.write()
 
             t.assertIs(caught.exception, failure)
-            t.assertEqual(
-                str(caught.exception),
-                "[Errno 28] No space left on device: 'another-list.md'",
-            )
+            t.assertEqual(steps, ['records', 'check'])
+
+        with t.subTest('a changed list: nothing follows'):
+            refuse_changed.reset_mock()
+            steps.clear()
+            refusal = ValueError('a refused list')
+            refuse_changed.side_effect = refusal
+
+            with t.assertRaises(ValueError) as refused:
+                t.cs.write()
+
+            t.assertIs(refused.exception, refusal)
             t.assertEqual(steps, ['records'])
 
     @patch.object(Changeset, '_ordered', new_callable=PropertyMock)
@@ -246,13 +244,13 @@ class ChangesetTests(TestCase):
         ]
         ordered.return_value = in_order
 
-        with t.subTest('each list whose file holds another text, in order'):
+        with t.subTest('each list that was read with another text, in order'):
             ret = t.cs._changed
             t.assertEqual([*ret.items()], in_order)
 
-        with t.subTest('no list whose file holds its text'):
+        with t.subTest('no list that was read with its text'):
             ordered.reset_mock()
-            t.path.read_text.return_value = 'the list as written'
+            t.cs._lists_read[t.path] = 'the list as written'
 
             ret = t.cs._changed
 
@@ -264,7 +262,7 @@ class ChangesetTests(TestCase):
             (t.other, 'the other list'),
             (sentinel.third, 'the third list'),
         ]
-        t.cs.lists = dict([*others, at_path])
+        t.cs._lists = dict([*others, at_path])
 
         ret = t.cs._ordered
 
@@ -278,7 +276,7 @@ class ChangesetTests(TestCase):
         with t.subTest('a record of each close, in the order of the events'):
             done = Event('TaskCompleted', 'task/cc03ef', sentinel.done)
             scratched = Event('TaskScratched', 'task/pp02cd', sentinel.gone)
-            t.cs.events = [t.events[0], done, scratched]
+            t.cs._events = [t.events[0], done, scratched]
 
             ret = t.cs._entries
 
@@ -291,15 +289,43 @@ class ChangesetTests(TestCase):
         with t.subTest('no other event takes a record'):
             log_entry.reset_mock()
             others = ['TaskAdded', 'TaskUpdated', 'TaskAnnotated']
-            t.cs.events = [Event(other, 'task/pp02cd', {}) for other in others]
+            t.cs._events = [
+                Event(other, 'task/pp02cd', {}) for other in others
+            ]
 
             ret = t.cs._entries
 
             t.assertEqual(ret, [])
 
 
+class TextOfTests(TestCase):
+    """Unit tests for battodo.mutate.changeset._text_of."""
+
+    def test_text(t) -> None:
+        path = Mock(spec=Path)
+        path.read_text.return_value = 'the list on the disk'
+
+        ret = _text_of(path)
+
+        t.assertEqual(ret, 'the list on the disk')
+
+    def test_no_text(t) -> None:
+        cases = {
+            'no file': FileNotFoundError(2, 'No such file or directory'),
+            'no UTF-8': UnicodeDecodeError('utf-8', b'\xff', 0, 1, 'a reason'),
+        }
+        for name, error in cases.items():
+            with t.subTest(name):
+                path = Mock(spec=Path)
+                path.read_text.side_effect = error
+
+                ret = _text_of(path)
+
+                t.assertIsNone(ret)
+
+
 class LogEntryTests(TestCase):
-    """Unit tests for battodo.mutate.LogEntry."""
+    """Unit tests for battodo.mutate.changeset.LogEntry."""
 
     def setUp(t) -> None:
         t.payload = {
@@ -342,6 +368,8 @@ class LogEntryTests(TestCase):
         }
         for name, (shown, block, expected) in cases.items():
             with t.subTest(name):
+                fields.reset_mock()
+                attributes.reset_mock()
                 fields.return_value = shown
                 attributes.return_value = block
 
@@ -377,15 +405,16 @@ class LogEntryTests(TestCase):
 
         with t.subTest('a JSON object in a block of its own'):
             t.payload['attrs'] = {
-                'cost': '45.00',
-                'note': 'Paid] "cash", cost=5',
+                'a_number': '4.50',
+                'note': 'A note] "quoted", a_key=5',
             }
 
             ret = t.le._attributes
 
             t.assertEqual(
                 ret,
-                '[attrs:{"cost": "45.00", "note": "Paid] \\"cash\\", cost=5"}]',
+                '[attrs:{"a_number": "4.50", '
+                '"note": "A note] \\"quoted\\", a_key=5"}]',
             )
 
         with t.subTest('in ASCII, so no character can break the line'):

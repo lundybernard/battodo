@@ -5,8 +5,9 @@ from pathlib import Path
 from typing import Any
 
 from ..history import StreamSelection, TaskStream
+from ..journal import Journal
 from ..lists import TodoList
-from ..parser import ANCESTRY_SEPARATOR, TaskNode, TodoDocument
+from ..parser import TaskNode, TodoDocument
 from ..selector import SelectionError
 from .recorded_task import RecordedTask
 from .task_reference import TaskReference
@@ -32,8 +33,9 @@ class Restoration:
         Raises
         ------
         ValueError
-            The selector names several closed tasks, or no list and no
-            record holds the line of a subtask.
+            The journal has an unreadable line, the selector names
+            several closed tasks, or no list and no record holds the
+            line of a subtask.
         SelectionError
             The selector names no closed task.
         ListError
@@ -99,8 +101,9 @@ class Restoration:
         Raises
         ------
         ValueError
-            The selector names several closed tasks, or no list and no
-            record holds the line of a subtask.
+            The journal has an unreadable line, the selector names
+            several closed tasks, or no list and no record holds the
+            line of a subtask.
         SelectionError
             The selector names no closed task.
         """
@@ -118,7 +121,8 @@ class Restoration:
         Raises
         ------
         ValueError
-            The selector names several closed tasks.
+            The journal has an unreadable line, or the selector names
+            several closed tasks.
         SelectionError
             The selector names no closed task.
         """
@@ -189,7 +193,7 @@ class Restoration:
         """The parent of a subtask: its `[ID:]`, or else its path."""
         if self.stream.parent_id:
             return f'[ID:{self.stream.parent_id}]'
-        return repr(self._parent_path)
+        return repr(self.stream.parent_path)
 
     @property
     def _closed_streams(self) -> list[TaskStream]:
@@ -201,24 +205,34 @@ class Restoration:
         ]  # fmt: skip
 
     @property
-    def _parent_path(self) -> str:
-        """The path of the parent, as the last event of a subtask has it."""
-        return self._last_payload['ancestry'].removesuffix(
-            f'{ANCESTRY_SEPARATOR}{self._last_payload["snapshot"]["title"]}'
+    def _streams(self) -> list[TaskStream]:
+        """Every task stream of the journal of the source.
+
+        Raises
+        ------
+        ValueError
+            The journal has an unreadable line.
+        """
+        self._refuse_unreadable_lines()
+        return TaskStream.from_journal(self._journal, self._task.zone)
+
+    def _refuse_unreadable_lines(self) -> None:
+        """Refuse a journal that has an unreadable line.
+
+        The line can hold an event of any task, so no record is certain.
+        """
+        if not self._journal.unreadable:
+            return
+        raise ValueError(
+            f'no open task matches {self._task.selector!r}; a reopen reads '
+            f'the journal, and these lines of {self._journal.path} are '
+            f'unreadable: {self._journal.unreadable}'
         )
 
     @property
-    def _streams(self) -> list[TaskStream]:
-        """Every stream of the journal of the source."""
-        return [
-            TaskStream(stream_id, events, self._task.zone)
-            for stream_id, events in self._task.source.journal.streams.items()
-        ]
-
-    @property
-    def _last_payload(self) -> dict[str, Any]:
-        """The payload of the last event of the task's own."""
-        return self.stream.own[-1]['payload']
+    def _journal(self) -> Journal:
+        """The journal of the source."""
+        return self._task.source.journal
 
     @property
     def path(self) -> Path:
@@ -227,8 +241,9 @@ class Restoration:
         Raises
         ------
         ValueError
-            The selector names several closed tasks, or no list is named,
-            and no list and no record holds the line of a subtask.
+            The journal has an unreadable line, the selector names
+            several closed tasks, or no list is named, and no list and no
+            record holds the line of a subtask.
         SelectionError
             The selector names no closed task.
         ListError
@@ -244,8 +259,9 @@ class Restoration:
         Raises
         ------
         ValueError
-            The selector names several closed tasks, or no list and no
-            record holds the line of a subtask.
+            The journal has an unreadable line, the selector names
+            several closed tasks, or no list and no record holds the
+            line of a subtask.
         SelectionError
             The selector names no closed task.
         ListError
@@ -263,8 +279,9 @@ class Restoration:
         Raises
         ------
         ValueError
-            The selector names several closed tasks, or no list and no
-            record holds the line of a subtask.
+            The journal has an unreadable line, the selector names
+            several closed tasks, or no list and no record holds the
+            line of a subtask.
         SelectionError
             The selector names no closed task.
         ListError

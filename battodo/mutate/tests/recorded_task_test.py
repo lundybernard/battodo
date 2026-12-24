@@ -14,7 +14,7 @@ class RecordedTaskTests(TestCase):
         t.snapshot: dict[str, Any] = {
             'title': 'A task',
             'done': False,
-            'fields': {'P': '4', 'ID': '9o71lx'},
+            'fields': {'P': '4', 'ID': '1t01ab'},
         }
         t.rt = RecordedTask(t.snapshot, 1)
 
@@ -50,12 +50,12 @@ class RecordedTaskTests(TestCase):
     def test__line(t) -> None:
         with t.subTest('checked off, whatever the record says'):
             ret = t.rt._line
-            t.assertEqual(ret, '  - [x] A task [P:4] [ID:9o71lx]')
+            t.assertEqual(ret, '  - [x] A task [P:4] [ID:1t01ab]')
 
-        with t.subTest('an empty title keeps both spaces around it'):
+        with t.subTest('an empty title leaves one space'):
             t.snapshot['title'] = ''
             ret = t.rt._line
-            t.assertEqual(ret, '  - [x]  [P:4] [ID:9o71lx]')
+            t.assertEqual(ret, '  - [x] [P:4] [ID:1t01ab]')
 
     def test__indent(t) -> None:
         for depth, indent in {0: '', 1: '  ', 2: '    '}.items():
@@ -67,12 +67,12 @@ class RecordedTaskTests(TestCase):
     def test__fields(t) -> None:
         with t.subTest('each field, in recorded order'):
             ret = t.rt._fields
-            t.assertEqual(ret, ' [P:4] [ID:9o71lx]')
+            t.assertEqual(ret, ' [P:4] [ID:1t01ab]')
 
         with t.subTest('an empty value keeps its field'):
-            t.snapshot['fields'] = {'P': '', 'ID': '9o71lx'}
+            t.snapshot['fields'] = {'P': '', 'ID': 'ta01ab'}
             ret = t.rt._fields
-            t.assertEqual(ret, ' [P:] [ID:9o71lx]')
+            t.assertEqual(ret, ' [P:] [ID:ta01ab]')
 
         with t.subTest('nothing without a field'):
             t.snapshot['fields'] = {}
@@ -134,7 +134,7 @@ class RecordedTaskTests(TestCase):
             t.assertEqual(ret, [recorded_task.return_value])
 
     @patch.object(RecordedTask, '_children', new_callable=PropertyMock)
-    @patch.object(RecordedTask, '_own_ids', {'9o71lx'})
+    @patch.object(RecordedTask, '_own_ids', {'ta01ab'})
     def test_ids(t, children: PropertyMock) -> None:
         with t.subTest('its own id and each below it'):
             children.return_value = [
@@ -144,7 +144,7 @@ class RecordedTaskTests(TestCase):
 
             ret = t.rt.ids
 
-            t.assertEqual(ret, {'9o71lx', 'cc03ef', 'gc04gh', 'sc05ij'})
+            t.assertEqual(ret, {'ta01ab', 'cc03ef', 'gc04gh', 'sc05ij'})
 
         with t.subTest('no task below it: its own id'):
             children.reset_mock()
@@ -152,12 +152,12 @@ class RecordedTaskTests(TestCase):
 
             ret = t.rt.ids
 
-            t.assertEqual(ret, {'9o71lx'})
+            t.assertEqual(ret, {'ta01ab'})
 
     def test__own_ids(t) -> None:
         with t.subTest('the id of the task'):
             ret = t.rt._own_ids
-            t.assertEqual(ret, {'9o71lx'})
+            t.assertEqual(ret, {'1t01ab'})
 
         for name, fields in {
             'no id': {'P': '4'},

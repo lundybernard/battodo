@@ -33,12 +33,17 @@ class RecordedTask:
     @property
     def _line(self) -> str:
         """The task line, checked off, its fields in recorded order."""
-        return f'{self._indent}- [x] {self._snapshot["title"]}{self._fields}'
+        return f'{self._indent}- [x] {self._body}'
 
     @property
     def _indent(self) -> str:
         """The indent of the task line."""
         return ' ' * (self._depth * SUBTASK_INDENT)
+
+    @property
+    def _body(self) -> str:
+        """The title and the fields, without a space for an empty title."""
+        return f'{self._snapshot["title"]}{self._fields}'.strip()
 
     @property
     def _fields(self) -> str:

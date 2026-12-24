@@ -61,3 +61,11 @@ elsewhere also keeps discovery and visibility separate: parked means
   traversal must pick one; mutations follow discovery.
 - **SCHEMA.md gains a third unknown construct**, alongside `ADDED` and
   `ID` — ADR 0005 covers why the live spec is not edited here.
+
+## Amendment — 2026-12-23
+
+After the journal becomes the authority, the journal holds the parked
+marker, and a hand edit of the marker no longer counts
+([ADR 0009](../0008-journal-authority/0009-journal-becomes-authoritative.md),
+as amended on 2026-12-23). The word "Hand-editable" in Option 1 then no
+longer holds. A parked list still stays out of views.

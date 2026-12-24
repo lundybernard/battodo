@@ -1,4 +1,4 @@
-usage: btodo [<args>] <command>
+usage: btodo [-h] [-v] [--debug] [-c CONFIG_FILE] [-e CONFIG_ENV] <command> ...
 
 Utility for executing various btodo tasks
 
@@ -12,16 +12,13 @@ options:
                         specify the remote environment to use from the config file
 
 commands:
-  for additional details on each command use: "btodo {command name} --help"
+  for details on a command, write --help after it
 
-  {view,add,show,history,update,done,note,backfill,completed,skill}
+  <command>
     view                for details use view --help
-    add                 for details use add --help
-    show                for details use show --help
-    history             for details use history --help
-    update              for details use update --help
-    done                for details use done --help
-    note                for details use note --help
+    task                for details use task --help
+    list                for details use list --help
     backfill            for details use backfill --help
     completed           for details use completed --help
+    init                for details use init --help
     skill               for details use skill --help

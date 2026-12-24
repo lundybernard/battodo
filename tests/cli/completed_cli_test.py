@@ -16,11 +16,11 @@ no record at all.
 
 from datetime import datetime
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
-from tests.environment import CLOCK, TZ
+from tests.environment import CLOCK, SOURCE_VAR, TZ
+from tests.sources import temporary_source
 
 from .cli_runner import run_cli
 
@@ -31,8 +31,6 @@ GOLDEN_DIR = DATA / 'golden'
 # Wednesday. The week reaches back to 2026-07-30, the month to
 # 2026-08-01.
 FROZEN = datetime(2026, 8, 5, 10, 30, tzinfo=TZ)
-# The environment outranks any config file in the checkout.
-SOURCE_VAR = 'BATTODO_VIEW_SOURCE_DIR'
 
 
 def golden(name: str) -> str:
@@ -108,8 +106,8 @@ class CompletedCommandTests(TestCase):
 
     def test_completed_without_a_log(t) -> None:
         """A source with no log is an error a consumer can branch on."""
-        with TemporaryDirectory() as empty:
-            out, err, code = run_cli(['completed'], {SOURCE_VAR: empty})
+        with temporary_source() as empty:
+            out, err, code = run_cli(['completed'], {SOURCE_VAR: str(empty)})
 
         with t.subTest('the message goes to stderr'):
             t.assertEqual(

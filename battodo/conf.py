@@ -35,11 +35,7 @@ ZONE_ERROR = 'unknown time zone in view.time_zone'
 
 @dataclass
 class ViewConfig:
-    """What a view reads, and how much of it a view shows.
-
-    One source for now; `source_dir` becomes a list of sources once
-    ADR 0004 settles the discovery/merge semantics of composable
-    sources.
+    """How much of a source a view shows, and in which order.
 
     Every value is a string: the environment source carries nothing
     else, so a consumer decodes what it needs. `top` is read as an
@@ -52,7 +48,6 @@ class ViewConfig:
     schedules nothing, so every category shows.
     """
 
-    source_dir: str = '~/todo'
     top: str = str(TOP_N)
     all: str = 'false'
     rank_due_curve: str = DEFAULT_DUE_CURVE
@@ -65,12 +60,17 @@ class ViewConfig:
 class GlobalConfig:
     """What the application reads outside any one command.
 
+    `source_dir` is the directory of the lists and their history. One
+    source for now; it becomes a list of sources once ADR 0004 settles
+    the discovery/merge semantics of composable sources.
+
     `loglevel` names a level for the standard library logger. Its
     default silences every record below an error. `format` names the
     form of the output: text for a terminal, json for an agent.
     """
 
     view: ViewConfig
+    source_dir: str = '~/todo'
     loglevel: str = 'ERROR'
     format: str = 'text'
 

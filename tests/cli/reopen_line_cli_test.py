@@ -8,8 +8,8 @@ from pathlib import Path
 from typing import Any
 from unittest import TestCase
 
-from tests.integration.lists_test import source_dir, write
-from tests.integration.mutate_test import a_task_close, journal_events
+from tests.environment import SOURCE_VAR
+from tests.events import a_task_close_source
 
 from .cli_runner import run_cli
 
@@ -39,36 +39,31 @@ class ReopenLineTests(TestCase):
                 [],
                 '- [ ] A closed task [ID:cl01ab] [P:2]',
             ),
-            'an empty recorded title: both spaces stay': (
+            'an empty recorded title: it leaves one space': (
                 '',
                 {'P': '2'},
                 [],
-                '- [ ]  [P:2] [ID:cl01ab]',
+                '- [ ] [P:2] [ID:cl01ab]',
             ),
-            'a field in the new title stays beside the written one': (
-                'A closed task',
+            'a field in the recorded title: it stays': (
+                'A closed [P:3] task',
                 {'P': '2'},
-                ['-p', '5', '--title', 'A new title [P:3] of the task'],
-                '- [ ] A new title [P:3] of the task [P:5] [ID:cl01ab]',
+                [],
+                '- [ ] A closed [P:3] task [P:2] [ID:cl01ab]',
             ),
         }
         for name, (title, fields, options, line) in cases.items():
             with t.subTest(name):
-                source = a_closed_source(t, title, fields)
+                source = a_task_close_source(t, title, fields)
 
                 ret = cli_update(source, 'cl01ab', *options)
 
                 t.assertEqual(ret, (f'{line}\n{source}/a-list.md\n', '', 0))
 
 
-def a_closed_source(t: TestCase, title: str, fields: dict[str, str]) -> Path:
-    """A source whose journal closes the task cl01ab of `a-list`."""
-    source = source_dir(t)
-    write(source, 'a-list', '- [ ] A task that stays [P:1] [ID:ts01ab]')
-    journal_events(source, a_task_close('cl01ab', title, fields))
-    return source
-
-
-def cli_update(source: Path, *args: str) -> tuple[str, str, Any]:
-    """The stdout, the stderr and the exit code of `btodo update`."""
-    return run_cli(['update', *args], {'BATTODO_VIEW_SOURCE_DIR': str(source)})
+def cli_update(
+    source: Path, selector: str, *args: str
+) -> tuple[str, str, Any]:
+    """The stdout, the stderr and the exit code of an update of one task."""
+    line = ['task', selector, 'update', *args]
+    return run_cli(line, {SOURCE_VAR: str(source)})

@@ -63,18 +63,21 @@ class Grammar:
         Done.
         """
         lines = [f'# {draw(grammar.titles)}']
-        lines.extend(draw(st.lists(grammar.comments, max_size=2)))
+        comments = draw(st.lists(grammar.comments, max_size=2))
+        lines.extend(comments)
         lines.extend(draw(grammar.blank_runs))
         lines.append(OPEN_HEADING)
         lines.extend(draw(grammar.blank_runs))
 
-        nodes = draw(st.lists(Level(0, grammar).nodes, max_size=6))
+        top_level = Level(0, grammar)
+        nodes = draw(st.lists(top_level.nodes, max_size=6))
         for node in nodes:
             grammar.write_node(draw, lines, node)
 
         if draw(st.booleans()):
             lines.append('## Done')
-            lines.extend(draw(st.lists(grammar.task_lines, max_size=3)))
+            done_lines = draw(st.lists(grammar.task_lines, max_size=3))
+            lines.extend(done_lines)
         return '\n'.join(lines) + '\n', nodes
 
     @cached_property
@@ -178,10 +181,7 @@ class Grammar:
     @cached_property
     def fields(self) -> st.SearchStrategy[str]:
         """Zero to four fields, each written as the parser's pattern."""
-        return st.lists(
-            st.tuples(st.sampled_from(FIELD_NAMES), self.field_values),
-            max_size=4,
-        ).map(
+        return st.lists(self._field_pairs, max_size=4).map(
             lambda pairs: ''.join(
                 f' [{name}:{value}]'
                 for name, value in pairs  # nofmt
@@ -194,9 +194,19 @@ class Grammar:
         return st.builds(
             note_line,
             st.integers(min_value=2, max_value=6),
-            self.titles.filter(
-                lambda text: not text.strip().startswith(OTHER_MARKS)
-            ),
+            self.note_texts,
+        )
+
+    @cached_property
+    def _field_pairs(self) -> st.SearchStrategy[tuple[str, str]]:
+        """The name of one field, and its value."""
+        return st.tuples(st.sampled_from(FIELD_NAMES), self.field_values)
+
+    @cached_property
+    def note_texts(self) -> st.SearchStrategy[str]:
+        """A title that does not read as a heading, comment, or task."""
+        return self.titles.filter(
+            lambda text: not text.strip().startswith(OTHER_MARKS)
         )
 
     @cached_property
@@ -212,13 +222,7 @@ class Grammar:
         """
         return st.one_of(
             st.just(''),
-            st.text(
-                alphabet=st.characters(
-                    codec='utf-8',
-                    exclude_characters=']\n\r',
-                ),
-                max_size=8,
-            ),
+            self._field_texts,
             st.dates().map(date.isoformat),
             st.dates(
                 min_value=TODAY - NEARBY,
@@ -226,6 +230,17 @@ class Grammar:
             ).map(date.isoformat),
             st.integers(min_value=0, max_value=130).map(str),
             self.repeats,
+        )
+
+    @cached_property
+    def _field_texts(self) -> st.SearchStrategy[str]:
+        """Text on one line that holds no closing bracket."""
+        return st.text(
+            alphabet=st.characters(
+                codec='utf-8',
+                exclude_characters=']\n\r',
+            ),
+            max_size=8,
         )
 
     @cached_property

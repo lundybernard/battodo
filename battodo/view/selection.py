@@ -1,11 +1,7 @@
 """Decide what a view shows: which lists, which tasks, in what order.
 
-Layout has no say in what is chosen: the table module reads this one,
-and never the other way about. The machine-readable form (README.md,
-"Machine-readable output") lives here as `SelectionJsonView`, which
-reads a selection through its attributes. The table's `RowView` and
-the published form read the same row, so the two never derive a task
-apart.
+Layout has no say in what is chosen: the presenters of a selection read
+this module, and never the other way about.
 
 A view holds every open top-level item. A due date far ahead lowers an
 item's rank instead of hiding it (ADR 0026).
@@ -15,11 +11,9 @@ stored priority, which is what lets the table show a rank at all: the
 file states no order of its own.
 """
 
-import re
 from datetime import date, datetime
 from functools import cached_property
-from json import dumps
-from typing import NamedTuple
+from itertools import repeat
 
 from batconf import Configuration
 
@@ -31,7 +25,7 @@ from ..lists import (
 )
 from ..parser import OPEN_HEADING, TaskNode, parse_date
 from ..rank import DEFAULT_DUE_CURVE, Curve, multiplier, parse_curve, rank
-from ..repeat import WEEKDAYS
+from .schedule import Schedule
 
 
 class SourceError(Exception):
@@ -39,26 +33,14 @@ class SourceError(Exception):
 
     Raised rather than rendering an empty view, which reads as
     "nothing to do" instead of "I looked in the wrong place". The
-    message always carries the resolved path.
+    message always carries the resolved path. A new source, with an
+    empty history, is no error.
     """
 
 
 NO_DUE_SORTS_LAST = 'zzzz'
 # A view shows this many items of a category before it starts abridging.
 TOP_N = 5
-RANK_PLACES = 2
-# A window names a day or a run of days, then a span of whole hours.
-WINDOW_RE = re.compile(
-    rf'(?P<first>{"|".join(WEEKDAYS)})'
-    rf'(?:\s*-\s*(?P<last>{"|".join(WEEKDAYS)}))?'
-    r'\s+(?P<start>\d{1,2})\s*-\s*(?P<end>\d{1,2})',
-    re.IGNORECASE,
-)
-# A window's end hour can reach the end of the day, and no further.
-DAY_HOURS = 24
-ENTRY_ERROR = 'a view.windows entry must read <category>=<window>'
-WINDOW_ERROR = 'a view.windows window must read <days> <start>-<end>'
-NAME_ERROR = 'view.windows names a category twice'
 
 
 class Selection:
@@ -77,11 +59,11 @@ class Selection:
     ) -> None:
         self._source = source
         self.now = now
-        self.show_all = show_all
+        self._show_all = show_all
         self._top_n = top_n
-        self.rank_due_curve = rank_due_curve
-        self._windows = windows
-        self._always_active = always_active
+        self._raw_curve = rank_due_curve
+        self._raw_windows = windows
+        self._raw_always_active = always_active
 
     @classmethod
     def from_config(
@@ -96,8 +78,8 @@ class Selection:
         Every configuration value is a string, so the item count is
         decoded by `item_count`, and `view.all` by `full_view`.
         `show_all` shows every item whatever `view.all` holds. The
-        due-date curve is decoded once, by `_curve`, and the schedule by
-        `_schedule` and `_always_open`.
+        due-date curve and the schedule stay text until a read decodes
+        them.
 
         Raises
         ------
@@ -126,50 +108,21 @@ class Selection:
     @property
     def _limit(self) -> int | None:
         """How many items a category may show; None for all of them."""
-        return None if self.show_all else self._top_n
+        return None if self._show_all else self._top_n
+
+    @property
+    def active(self) -> set[str]:
+        """The categories open at `now`."""
+        return self._schedule.active
 
     @cached_property
-    def active(self) -> set[str]:
-        """The categories open at `now`: the always-open names, and each
-        category with a window that holds now.
-        """
-        return set(self._always_open) | self._scheduled
-
-    @property
-    def _always_open(self) -> frozenset[str]:
-        """The categories no window shuts."""
-        names = {part.strip() for part in self._always_active.split(',')}
-        return frozenset(names - {''})
-
-    @property
-    def _scheduled(self) -> set[str]:
-        """The schedule categories with a window that holds now."""
-        return {
-            name
-            for name, windows in self._schedule.items()
-                if any(window.holds(self.day, self._hour) for window in windows)
-        }  # fmt: skip
-
-    @property
-    def _schedule(self) -> dict[str, list['Window']]:
-        """The windows of each category the view schedules.
-
-        Raises
-        ------
-        ValueError
-            The configured windows do not read.
-        """
-        return parse_windows(self._windows)
-
-    @property
-    def day(self) -> int:
-        """Which day of the week the clock falls on. Monday is 0."""
-        return self.now.weekday()
-
-    @property
-    def _hour(self) -> int:
-        """The hour of the day the clock reads."""
-        return self.now.hour
+    def _schedule(self) -> Schedule:
+        """The schedule of the categories, read at `now`."""
+        return Schedule(
+            self.now,
+            windows=self._raw_windows,
+            always_active=self._raw_always_active,
+        )
 
     @cached_property
     def _lists(self) -> list[TodoList]:
@@ -178,26 +131,20 @@ class Selection:
         Raises
         ------
         SourceError
-            The source directory is missing, or holds no todo lists.
+            The source holds no todo lists, and its history is not
+            empty.
         """
-        if not self._resolved.lists:
-            raise SourceError(self._refusal)
+        if not self._resolved.lists and not self._resolved.unused:
+            raise SourceError(
+                f'no todo lists (no file with a "{OPEN_HEADING}" heading) '
+                f'in: {self._resolved.path}'
+            )
         return sorted(self._resolved.lists, key=lambda todo: todo.order)
 
     @cached_property
     def _resolved(self) -> TodoSource:
         """The source at its resolved path, which a view reads and names."""
         return TodoSource(self._source.path.resolve())
-
-    @property
-    def _refusal(self) -> str:
-        """Why the source yields no list: it is missing, or holds none."""
-        if not self._resolved.path.is_dir():
-            return f'todo source directory not found: {self._resolved.path}'
-        return (
-            f'no todo lists (no file with a "{OPEN_HEADING}" heading) '
-            f'in: {self._resolved.path}'
-        )
 
     @cached_property
     def _curve(self) -> Curve:
@@ -208,7 +155,7 @@ class Selection:
         ValueError
             The configured curve does not decode.
         """
-        return parse_curve(self.rank_due_curve)
+        return parse_curve(self._raw_curve)
 
     def _shows(self, todo: TodoList) -> bool:
         """Whether `todo` has any place in this view.
@@ -221,9 +168,8 @@ class Selection:
         Opting out is not a window, and nothing reopens it: a parked
         list stays out of every view.
         """
-        scheduled = todo.name in self._schedule
-        shut = scheduled and todo.name not in self.active
-        if shut and not self.show_all:
+        shut = self._schedule.shuts(todo.name)
+        if shut and not self._show_all:
             return False
         return not todo.parked
 
@@ -237,81 +183,24 @@ class Selection:
         ]  # fmt: skip
 
     @property
+    def empty(self) -> bool:
+        """Whether no list has an open top-level item.
+
+        A list that the view does not show counts too.
+        """
+        return not any(category.rows for category in self._every_category)
+
+    @cached_property
     def _every_category(self) -> list['Category']:
         """A category per list, in display order, shown or not.
 
-        Each list takes the curve, so a curve that does not decode is
-        refused even where the view shows no list.
+        A curve that does not decode is refused even where the source
+        holds no list. A refusal of the lists comes first.
         """
         return [
-            Category(todo, self.today, self._curve, self._limit)
-            for todo in self._lists
+            Category(todo, self.today, curve, self._limit)
+            for todo, curve in zip(self._lists, repeat(self._curve))
         ]
-
-
-def parse_windows(text: str) -> dict[str, list['Window']]:
-    """Decode the windows of each category from `text`.
-
-    Parameters
-    ----------
-    text : str
-        `<category>=<window>[, <window>]...` entries, separated by `;`.
-        An empty text schedules nothing.
-
-    Raises
-    ------
-    ValueError
-        An entry or a window does not read, or two entries name the
-        same category.
-    """
-    schedule: dict[str, list[Window]] = {}
-    entries = text.split(';') if text.strip() else []
-    for entry in entries:
-        name, mark, spans = (part.strip() for part in entry.partition('='))
-        if not (name and mark and spans):
-            raise ValueError(f'{ENTRY_ERROR}: {entry.strip()!r}')
-        if name in schedule:
-            raise ValueError(f'{NAME_ERROR}: {name!r}')
-        schedule[name] = [parse_window(span) for span in spans.split(',')]
-    return schedule
-
-
-def parse_window(text: str) -> 'Window':
-    """Decode one `<days> <start>-<end>` window.
-
-    Raises
-    ------
-    ValueError
-        The window does not read, its days run backwards, or its hours
-        do not fall inside one day.
-    """
-    token = text.strip()
-    found = WINDOW_RE.fullmatch(token)
-    if found is None:
-        raise ValueError(f'{WINDOW_ERROR}: {token!r}')
-    last_day = found['last'] or found['first']
-    first = WEEKDAYS.index(found['first'].lower())
-    last = WEEKDAYS.index(last_day.lower())
-    start, end = int(found['start']), int(found['end'])
-    if first > last or not start < end <= DAY_HOURS:
-        raise ValueError(f'{WINDOW_ERROR}: {token!r}')
-    return Window(first, last, start, end)
-
-
-class Window(NamedTuple):
-    """The hours a category is open on a run of days of the week.
-
-    Days count from Monday as 0. `end` is the first hour past the window.
-    """
-
-    first: int
-    last: int
-    start: int
-    end: int
-
-    def holds(self, day: int, hour: int) -> bool:
-        """Whether the window is open on `day` at `hour`."""
-        return self.first <= day <= self.last and self.start <= hour < self.end
 
 
 class Category:
@@ -354,6 +243,8 @@ class Category:
     @property
     def shown(self) -> list['Row']:
         """The rows that make it into the view."""
+        # A slice up to None holds every row, as the first branch does.
+        # pragma: no mutate block
         return self.rows if self._limit is None else self.rows[: self._limit]
 
     @property
@@ -365,8 +256,8 @@ class Category:
 class Row:
     """One task as a view carries it: its rank, priority and children.
 
-    `RowView` lays the row out as a table line, and `RowJsonView`
-    publishes the task's record from the same values.
+    The text form and the JSON form of a view both read the task from
+    these values.
     """
 
     def __init__(self, task: TaskNode, today: date, curve: Curve) -> None:
@@ -379,7 +270,7 @@ class Row:
         """Rank descending, then nearest due, undated last, then title."""
         return (
             -self.rank,
-            self.task.due or NO_DUE_SORTS_LAST,
+            self.task.earliest_due or NO_DUE_SORTS_LAST,
             self.task.title,
         )
 
@@ -396,10 +287,10 @@ class Row:
     @cached_property
     def subtasks(self) -> int:
         """How many of the task's children are still open."""
-        return len(self.children)
+        return len(self._open_children)
 
     @cached_property
-    def children(self) -> list[TaskNode]:
+    def _open_children(self) -> list[TaskNode]:
         """The task's incomplete children."""
         return [
             child
@@ -409,110 +300,5 @@ class Row:
 
     @cached_property
     def parsed_due(self) -> date | None:
-        """The stored due date as a date, or None if it cannot be read."""
-        return parse_date(self.task.due)
-
-
-class SelectionJsonView:
-    """A selection laid out as JSON, for an agent to read."""
-
-    def __init__(self, selection: Selection) -> None:
-        self.selection = selection
-
-    @property
-    def json(self) -> str:
-        """`_data` as a JSON document, indented for a person to read too.
-
-        The schema is a contract for agents; see `_data` for its shape.
-        """
-        return dumps(self._data, indent=2)
-
-    @property
-    def _data(self) -> dict[str, object]:
-        """The machine-readable form of the selection.
-
-        Shaped as::
-
-            {"date": "2026-08-05",
-             "active": ["career", "events", "study", "work"],
-             "categories": [{"name": "work", "hidden": 2, "tasks": [
-                 {"list": "work", "id": null, "title": "...", "rank": 6.0,
-                  "priority": 2.0, "loe": null, "due": null,
-                  "added": "2026-05-10", "repeat": null,
-                  "tags": [], "subtasks": 0}]}]}
-        """
-        return {
-            'date': self.selection.today.isoformat(),
-            'active': sorted(self.selection.active),
-            'categories': [category.data for category in self.categories],
-        }
-
-    @property
-    def categories(self) -> list['CategoryJsonView']:
-        """The selection's categories, each laid out as JSON."""
-        return [
-            CategoryJsonView(category)
-            for category in self.selection.categories
-        ]
-
-
-class CategoryJsonView:
-    """One category of a selection laid out as JSON."""
-
-    def __init__(self, category: Category) -> None:
-        self.category = category
-
-    @property
-    def data(self) -> dict[str, object]:
-        """The category as `SelectionJsonView._data` records it.
-
-        `hidden` is how many of the category's open items the view
-        leaves out. Without it an abridged document reads exactly like
-        a complete one, and a reader has no way of knowing to ask for
-        the rest.
-        """
-        return {
-            'name': self.category.name,
-            'hidden': self.category.hidden,
-            'tasks': [row.data for row in self.rows],
-        }
-
-    @property
-    def rows(self) -> list['RowJsonView']:
-        """The rows the category shows, each laid out as JSON."""
-        name = self.category.name
-        return [RowJsonView(row, name) for row in self.category.shown]
-
-
-class RowJsonView:
-    """One task of a selection laid out as JSON.
-
-    `list_name` is the name of the category that shows the row.
-    """
-
-    def __init__(self, row: Row, list_name: str) -> None:
-        self._row = row
-        self.list_name = list_name
-
-    @property
-    def data(self) -> dict[str, object]:
-        """The task as `CategoryJsonView.data` records it.
-
-        Stored fields are carried verbatim -- no OVERDUE/TODAY labels.
-        `rank` is rounded for display and must not be used to re-sort;
-        the array order is the rank order.
-        """
-        task = self._row.task
-        return {
-            'list': self.list_name,
-            'id': task.task_id,
-            'title': task.title,
-            'rank': round(self._row.rank, RANK_PLACES),
-            'priority': self._row.priority,
-            'loe': task.loe,
-            'due': task.due,
-            'added': task.added,
-            'repeat': task.repeat,
-            'tags': task.tags,
-            'subtasks': self._row.subtasks,
-        }
+        """The earliest due date as a date, or None if none can be read."""
+        return parse_date(self.task.earliest_due)

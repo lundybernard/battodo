@@ -16,12 +16,14 @@ from unittest import TestCase
 from hypothesis import given
 from hypothesis import strategies as st
 
-from battodo.item import Item, ItemJsonView, ItemView
+from battodo.item import Item
 from battodo.parser import TaskNode, TodoDocument
+from battodo.present import ItemJsonView, ItemView
+from battodo.present.selection import RANK_PLACES
 from battodo.rank import DEFAULT_DUE_CURVE, multiplier, parse_curve, rank
 from battodo.selector import SelectionError
-from battodo.view import RANK_PLACES
 
+from .rank_test import earliest_due
 from .strategies import TODAY, Node, grammar
 from .task_test import Answer, a_task, descend, outcome, selectors, source
 
@@ -32,7 +34,7 @@ CURVE = parse_curve(DEFAULT_DUE_CURVE)
 
 
 class ItemJsonViewTests(TestCase):
-    """Property tests for battodo.item.ItemJsonView.json."""
+    """Property tests for battodo.present.ItemJsonView.json."""
 
     maxDiff = None
 
@@ -54,7 +56,7 @@ class ItemJsonViewTests(TestCase):
 
 
 class ItemViewTests(TestCase):
-    """Property tests for battodo.item.ItemView.text."""
+    """Property tests for battodo.present.ItemView.text."""
 
     maxDiff = None
 
@@ -117,6 +119,7 @@ def record(name: str, task: TaskNode) -> dict[str, Any]:
         'priority': multiplier(task),
         'loe': task.loe,
         'due': task.due,
+        'earliest_due': earliest_due(task),
         'added': task.added,
         'repeat': task.repeat,
         'tags': task.tags,
@@ -133,6 +136,7 @@ def child_record(task: TaskNode) -> dict[str, Any]:
         'done': task.done,
         'loe': task.loe,
         'due': task.due,
+        'earliest_due': earliest_due(task),
         'repeat': task.repeat,
         'tags': task.tags,
         'description': '\n'.join(task.description_lines) or None,

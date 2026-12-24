@@ -65,6 +65,7 @@ class RestorationTests(TestCase):
 
         with t.subTest('a list that holds the line: the list as read'):
             todo_document.reset_mock()
+            holder.reset_mock()
             t.rs.__dict__.pop('_document', None)
             holder.return_value = target.return_value
 
@@ -75,6 +76,8 @@ class RestorationTests(TestCase):
             t.assertIs(ret, doc)
 
         with t.subTest('a refused list raises before the record is read'):
+            holder.reset_mock()
+            target.reset_mock()
             t.rs.__dict__.pop('_document', None)
             holder.return_value = None
             target.side_effect = ValueError('the list is refused')
@@ -116,6 +119,7 @@ class RestorationTests(TestCase):
 
         with t.subTest('a list named: the one the task left is not read'):
             named.reset_mock()
+            list_left.reset_mock()
             t.rs._list_name = 'a-named-list'
             list_left.side_effect = ValueError('no record holds the task')
 
@@ -239,6 +243,7 @@ class RestorationTests(TestCase):
             t.assertIs(again, sentinel.stream)
 
         with t.subTest('no closed task either: refused as no open task'):
+            selection.reset_mock()
             t.rs.__dict__.pop('stream', None)
             selection.return_value.candidates = []
 
@@ -261,6 +266,7 @@ class RestorationTests(TestCase):
         }
         for name, (snapshot, expected) in cases.items():
             with t.subTest(name):
+                record.reset_mock()
                 record.return_value = Mock(
                     spec=['snapshot'], snapshot=snapshot
                 )
@@ -290,6 +296,7 @@ class RestorationTests(TestCase):
         }
         for name, (recorded, expected) in cases.items():
             with t.subTest(name):
+                snapshot.reset_mock()
                 snapshot.return_value = {'fields': recorded}
                 as_recorded = dict(recorded)
 
@@ -299,7 +306,7 @@ class RestorationTests(TestCase):
                 # The event of the journal stays as it is.
                 t.assertEqual(recorded, as_recorded)
 
-    @patch.object(Restoration, '_parent', '[ID:pf11pf]')
+    @patch.object(Restoration, '_parent', '[ID:pt01ab]')
     @patch.object(Restoration, '_records', new_callable=PropertyMock)
     @patch.object(Restoration, 'stream', new_callable=PropertyMock)
     def test__record(t, stream: PropertyMock, records: PropertyMock) -> None:
@@ -322,7 +329,7 @@ class RestorationTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                "'A subtask' is a subtask of [ID:pf11pf], and no list and "
+                "'A subtask' is a subtask of [ID:pt01ab], and no list and "
                 'no record of a closed task holds its line',
             )
 
@@ -380,17 +387,19 @@ class RestorationTests(TestCase):
             ],
         )
 
-    @patch.object(Restoration, '_parent_path', 'A task > A step')
     @patch.object(Restoration, 'stream', new_callable=PropertyMock)
     def test__parent(t, stream: PropertyMock) -> None:
         cases = {
-            'the id its add names': ('pf11pf', '[ID:pf11pf]'),
+            'the id its add names': ('pt01ab', '[ID:pt01ab]'),
             'or else its path': (None, "'A task > A step'"),
         }
         for name, (parent_id, expected) in cases.items():
             with t.subTest(name):
+                stream.reset_mock()
                 stream.return_value = Mock(
-                    spec=['parent_id'], parent_id=parent_id
+                    spec=['parent_id', 'parent_path'],
+                    parent_id=parent_id,
+                    parent_path='A task > A step',
                 )
 
                 ret = t.rs._parent
@@ -409,61 +418,55 @@ class RestorationTests(TestCase):
 
         t.assertEqual(ret, [first, last])
 
-    @patch.object(Restoration, '_last_payload', new_callable=PropertyMock)
-    def test__parent_path(t, last_payload: PropertyMock) -> None:
-        cases = {
-            'the path without the title of the subtask': (
-                'A task > A step > A subtask',
-                'A task > A step',
-            ),
-            'a parent with the same title stays in it': (
-                'A task > A subtask > A subtask',
-                'A task > A subtask',
-            ),
-        }
-        for name, (ancestry, expected) in cases.items():
-            with t.subTest(name):
-                last_payload.return_value = {
-                    'snapshot': {'title': 'A subtask'},
-                    'ancestry': ancestry,
-                }
-
-                ret = t.rs._parent_path
-
-                t.assertEqual(ret, expected)
-
+    @patch.object(Restoration, '_refuse_unreadable_lines', autospec=True)
     @patch(f'{SRC}.TaskStream', autospec=True)
-    def test__streams(t, task_stream: MagicMock) -> None:
+    def test__streams(
+        t, task_stream: MagicMock, refuse_unreadable_lines: MagicMock
+    ) -> None:
+        t.task.source.journal = sentinel.journal
+        from_journal = task_stream.from_journal
+
+        with t.subTest('every stream of the journal'):
+            ret = t.rs._streams
+
+            from_journal.assert_called_once_with(
+                sentinel.journal, sentinel.zone
+            )
+            t.assertIs(ret, from_journal.return_value)
+
+        with t.subTest('a refused journal raises before a stream is read'):
+            from_journal.reset_mock()
+            refuse_unreadable_lines.reset_mock()
+            refuse_unreadable_lines.side_effect = ValueError(
+                'a refused journal'
+            )
+
+            with t.assertRaises(ValueError) as caught:
+                _ = t.rs._streams
+
+            t.assertEqual(str(caught.exception), 'a refused journal')
+            from_journal.assert_not_called()
+
+    def test__refuse_unreadable_lines(t) -> None:
         t.task.source.journal = Mock(
-            spec=['streams'],
-            streams={
-                'task/aa': sentinel.aa_events,
-                'task/bb': sentinel.bb_events,
-            },
-        )
-        task_stream.side_effect = [sentinel.aa, sentinel.bb]
-
-        ret = t.rs._streams
-
-        t.assertEqual(ret, [sentinel.aa, sentinel.bb])
-        t.assertEqual(
-            task_stream.call_args_list,
-            [
-                call('task/aa', sentinel.aa_events, sentinel.zone),
-                call('task/bb', sentinel.bb_events, sentinel.zone),
-            ],
+            spec=['path', 'unreadable'], path='a-journal'
         )
 
-    @patch.object(Restoration, 'stream', new_callable=PropertyMock)
-    def test__last_payload(t, stream: PropertyMock) -> None:
-        stream.return_value = Mock(
-            spec=['own'],
-            own=[{'payload': sentinel.first}, {'payload': sentinel.last}],
-        )
+        with t.subTest('a whole journal passes'):
+            t.task.source.journal.unreadable = ''
+            t.rs._refuse_unreadable_lines()
 
-        ret = t.rs._last_payload
+        with t.subTest('refused, with the journal and the lines named'):
+            t.task.source.journal.unreadable = '2, 5'
 
-        t.assertIs(ret, sentinel.last)
+            with t.assertRaises(ValueError) as caught:
+                t.rs._refuse_unreadable_lines()
+
+            t.assertEqual(
+                str(caught.exception),
+                "no open task matches 'a selector'; a reopen reads the "
+                'journal, and these lines of a-journal are unreadable: 2, 5',
+            )
 
     @patch.object(Restoration, '_target', new_callable=PropertyMock)
     def test_path(t, target: PropertyMock) -> None:
@@ -509,6 +512,7 @@ class RestorationTests(TestCase):
         }
         for name, (ancestries, expected) in cases.items():
             with t.subTest(name):
+                document.reset_mock()
                 document.return_value = Mock(
                     spec=['ancestries'], ancestries=ancestries
                 )

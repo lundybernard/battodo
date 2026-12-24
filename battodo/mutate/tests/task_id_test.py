@@ -2,7 +2,7 @@ from typing import Any
 from unittest import TestCase
 from unittest.mock import MagicMock, Mock, PropertyMock, call, patch, sentinel
 
-from ...tests.samples import bare_node
+from ...tests.samples import a_source, bare_node
 from ..task_id import TaskId
 
 SRC = 'battodo.mutate.task_id'
@@ -13,14 +13,14 @@ class TaskIdTests(TestCase):
 
     def setUp(t) -> None:
         t.node = bare_node()
-        t.ti = TaskId(t.node)
+        t.source = a_source()
+        t.ti = TaskId(t.source, t.node)
 
-    @patch(f'{SRC}.new_task_id', autospec=True)
-    def test_value(t, new_task_id: MagicMock) -> None:
+    def test_value(t) -> None:
         cases: dict[str, tuple[dict[str, str], str, list[Any]]] = {
             'the id on the line, and none is drawn': (
-                {'P': '4', 'ID': '9o71lx'},
-                '9o71lx',
+                {'P': '4', 'ID': '1t01ab'},
+                '1t01ab',
                 [],
             ),
             'an id in upper case stays in upper case': (
@@ -37,8 +37,8 @@ class TaskIdTests(TestCase):
         }
         for name, (fields, expected, draws) in cases.items():
             with t.subTest(name):
-                new_task_id.reset_mock()
-                new_task_id.return_value = 'nw01ab'
+                t.source.draw_task_id.reset_mock()
+                t.source.draw_task_id.return_value = 'nw01ab'
                 t.ti.__dict__.pop('value', None)
                 t.node.fields = fields
 
@@ -48,11 +48,11 @@ class TaskIdTests(TestCase):
 
                 t.assertEqual(ret, expected)
                 t.assertEqual(again, expected)
-                t.assertEqual(new_task_id.mock_calls, draws)
+                t.assertEqual(t.source.draw_task_id.mock_calls, draws)
 
     def test_new(t) -> None:
         cases = {
-            'an id on the line is not new': ({'ID': '9o71lx'}, False),
+            'an id on the line is not new': ({'ID': '1t01ab'}, False),
             'an id in upper case is not new': ({'ID': 'UC01AB'}, False),
             'a line with no id takes a new one': ({'P': '2'}, True),
             'a line with an empty id takes a new one': ({'ID': ''}, True),
@@ -114,7 +114,7 @@ class TaskIdTests(TestCase):
     def test_delta(t) -> None:
         t.ti.value = 'nw01ab'
         cases: dict[str, tuple[dict[str, str], dict[str, list[Any]]]] = {
-            'an id on the line: no change': ({'ID': '9o71lx'}, {}),
+            'an id on the line: no change': ({'ID': '1t01ab'}, {}),
             'no id: the new id against null': (
                 {'P': '2'},
                 {'ID': [None, 'nw01ab']},

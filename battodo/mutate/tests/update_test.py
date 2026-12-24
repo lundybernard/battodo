@@ -1,3 +1,4 @@
+from typing import Any
 from unittest import TestCase
 from unittest.mock import MagicMock, Mock, PropertyMock, call, patch, sentinel
 
@@ -69,6 +70,31 @@ class UpdateTests(TestCase):
             t.assertEqual(str(caught.exception), 'a refused text')
             moved.assert_not_called()
 
+    @patch.object(Update, '_target', new_callable=PropertyMock)
+    def test_lists_read(t, target: PropertyMock) -> None:
+        target.return_value = Mock(
+            spec=['path', 'text'], path=ANOTHER_PATH, text='the list it joins'
+        )
+
+        with t.subTest('a move: the list it leaves, the list it joins'):
+            ret = t.up.lists_read
+            t.assertEqual(
+                ret,
+                {
+                    LIST_PATH: 'the list as read',
+                    ANOTHER_PATH: 'the list it joins',
+                },
+            )
+
+        with t.subTest('no move: the one list'):
+            target.reset_mock()
+            target.return_value.path = LIST_PATH
+            target.return_value.text = 'the list as read'
+
+            ret = t.up.lists_read
+
+            t.assertEqual(ret, {LIST_PATH: 'the list as read'})
+
     def test_source(t) -> None:
         ret = t.up.source
         t.assertIs(ret, SOURCE)
@@ -120,20 +146,14 @@ class UpdateTests(TestCase):
 
                 t.assertIs(ret, True)
 
-        cases = {
-            'a name in another case: moved': ('a-list.md', 'A-list.md'),
-            'another file of the same name: moved': ('.md.md', '.md'),
-        }
-        for name, (left, joined) in cases.items():
-            with t.subTest(name):
-                path.reset_mock()
-                t.supplied.list_name = 'the-list-named'
-                t.task.path = LIST_PATH.with_name(left)
-                path.return_value = LIST_PATH.with_name(joined)
+        with t.subTest('a name in another case: moved'):
+            path.reset_mock()
+            t.supplied.list_name = 'the-list-named'
+            path.return_value = LIST_PATH.with_name('A-list.md')
 
-                ret = t.up._moved
+            ret = t.up._moved
 
-                t.assertIs(ret, True)
+            t.assertIs(ret, True)
 
         with t.subTest('an unknown list is refused'):
             path.reset_mock()
@@ -367,6 +387,7 @@ class UpdateTests(TestCase):
 
             t.assertEqual(str(caught.exception), 'a refused change')
 
+    @patch.object(Update, '_no_change', 'the refusal of no change')
     @patch.object(Update, '_edit', new_callable=PropertyMock)
     @patch.object(Update, '_moved', new_callable=PropertyMock)
     def test__checked(t, moved: PropertyMock, edit: PropertyMock) -> None:
@@ -396,11 +417,7 @@ class UpdateTests(TestCase):
             with t.assertRaises(ValueError) as caught:
                 _ = t.up._checked
 
-            t.assertEqual(
-                str(caught.exception),
-                'nothing to update: name a field, a title, a description '
-                'or a list',
-            )
+            t.assertEqual(str(caught.exception), 'the refusal of no change')
 
         # The list is refused beside an edit that changes the task, and each
         # refusal hides the ones above it.
@@ -461,6 +478,30 @@ class UpdateTests(TestCase):
         ancestry.assert_called_once_with([t.parent, child])
         t.assertIs(ret, ancestry.return_value)
 
+    @patch.object(Update, '_names_nothing', new_callable=PropertyMock)
+    def test__no_change(t, names_nothing: PropertyMock) -> None:
+        with t.subTest('no value named: what an update can name'):
+            names_nothing.return_value = True
+
+            ret = t.up._no_change
+
+            t.assertEqual(
+                ret,
+                'nothing to update: name a field, a title, a description '
+                'or a list',
+            )
+
+        with t.subTest('a value named: the task holds it'):
+            names_nothing.reset_mock()
+            names_nothing.return_value = False
+
+            ret = t.up._no_change
+
+            t.assertEqual(
+                ret,
+                'nothing to update: the task already holds each given value',
+            )
+
     @patch(f'{SRC}.TaskId', autospec=True)
     @patch.object(Update, 'node', new_callable=PropertyMock)
     def test__task_id(t, node: PropertyMock, task_id: MagicMock) -> None:
@@ -470,9 +511,38 @@ class UpdateTests(TestCase):
         ret = t.up._task_id
         again = t.up._task_id
 
-        task_id.assert_called_once_with(sentinel.node)
+        task_id.assert_called_once_with(t.task.source, sentinel.node)
         t.assertIs(ret, task_id.return_value)
         t.assertIs(again, ret)
+
+    def test__names_nothing(t) -> None:
+        nothing: dict[str, Any] = {
+            'changed': {},
+            'checked_title': None,
+            'checked_description': None,
+            'list_name': None,
+        }
+
+        with t.subTest('no value: names nothing'):
+            t.up._supplied = Mock(spec=[*nothing], **nothing)
+            ret = t.up._names_nothing
+            t.assertIs(ret, True)
+
+        # A clear, no description line and an empty list name are values too.
+        cases: dict[str, dict[str, Any]] = {
+            'a field': {'changed': {'DUE': None}},
+            'a title': {'checked_title': 'A task'},
+            'a description': {'checked_description': []},
+            'a list': {'list_name': ''},
+        }
+        for name, value in cases.items():
+            with t.subTest(f'{name} alone: names something'):
+                supplied = {**nothing, **value}
+                t.up._supplied = Mock(spec=[*nothing], **supplied)
+
+                ret = t.up._names_nothing
+
+                t.assertIs(ret, False)
 
     @patch.object(Update, 'node', new_callable=PropertyMock)
     @patch.object(Update, '_document', new_callable=PropertyMock)
@@ -502,7 +572,7 @@ class UpdateTests(TestCase):
         ancestry.return_value = MagicMock(spec=['nested_path'])
         ancestry.return_value.nested_path = 'a path'
         t.up._task_id = Mock(spec=['value'], value='pp02cd')
-        t.up._attrs = {'cost': '45.00'}
+        t.up._attrs = {'a_key': 'a value'}
 
         ret = t.up.events
 
@@ -514,7 +584,7 @@ class UpdateTests(TestCase):
             'a-list',
             delta=sentinel.delta,
             path='a path',
-            attrs={'cost': '45.00'},
+            attrs={'a_key': 'a value'},
         )
         t.assertEqual(ret, [task_event.return_value.event])
 
@@ -555,15 +625,12 @@ class UpdateTests(TestCase):
             ret = t.up._list_change
             t.assertIsNone(ret)
 
-        # Two files can share one name, so equal names can be a move.
-        cases = {'another-list': ANOTHER_PATH, 'a-list': LIST_PATH}
-        for joined, joined_path in cases.items():
-            with t.subTest('a move: the list left, the one joined', to=joined):
-                moved.reset_mock()
-                path.reset_mock()
-                moved.return_value = True
-                path.return_value = joined_path
+        with t.subTest('a move: the list left, the one joined'):
+            moved.reset_mock()
+            path.reset_mock()
+            moved.return_value = True
+            path.return_value = ANOTHER_PATH
 
-                ret = t.up._list_change
+            ret = t.up._list_change
 
-                t.assertEqual(ret, ('a-list', joined))
+            t.assertEqual(ret, ('a-list', 'another-list'))

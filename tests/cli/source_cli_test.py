@@ -7,12 +7,33 @@ directory, and compares what the command answers.
 from json import loads
 from pathlib import Path
 from unittest import TestCase
+from unittest.mock import MagicMock, patch
 
-from tests.integration.lists_test import source_dir, write
+from tests.environment import CLOCK, SOURCE_VAR
+from tests.sources import empty_dir, file_texts, make_source, source_dir, write
 
 from .cli_runner import run_cli
+from .damaged_journal_cli_test import RECORD
+from .view_cli_test import FROZEN
 
-SOURCE_VAR = 'BATTODO_VIEW_SOURCE_DIR'
+SHOW = ('task', 'a task', 'show')
+HISTORY = ('task', 'a task', 'history')
+ADD = ('list', 'a-list', 'add', 'A task')
+UPDATE = ('task', 'a task', 'update', '--priority', '1')
+DONE = ('task', 'a task', 'done')
+NOTE = ('task', 'a task', 'note', 'A note')
+ADD_BELOW = ('task', 'a task', 'add', 'A step')
+COMPLETED = ('completed',)
+SOURCE_COMMANDS = (
+    SHOW,
+    HISTORY,
+    ADD,
+    UPDATE,
+    DONE,
+    NOTE,
+    ADD_BELOW,
+    COMPLETED,
+)
 
 
 class NoListsTests(TestCase):
@@ -22,27 +43,54 @@ class NoListsTests(TestCase):
 
     def setUp(t) -> None:
         # The answer of `view` names the resolved path.
-        t.source = source_dir(t).resolve()
+        t.source = empty_dir(t).resolve()
 
-    def assert_answers(t, source: Path, view_text: str) -> None:
-        """Run each command on `source`: `backfill` alone succeeds."""
+    def test_no_source(t) -> None:
+        """Each command refuses a directory that is no source.
+
+        The refusal names `init`, and no command writes.
+        """
+        lists = t.source / 'lists'
+        lists.mkdir()
+        write(lists, 'a-list', '- [ ] A task')
+        cases = {
+            'a missing directory': t.source / 'missing',
+            'a directory of lists with no history': lists,
+        }
+        before = file_texts(t.source)
+
+        for case, source in cases.items():
+            env = {SOURCE_VAR: str(source)}
+            refusal = (
+                f"'{source}' is not a btodo source: run btodo init, or "
+                'correct source_dir\n'
+            )
+            for args in (*SOURCE_COMMANDS, ('view',), ('backfill',)):
+                with t.subTest(args=args, case=case):
+                    ret = run_cli(list(args), env)
+                    t.assertEqual(ret, ('', refusal, 1))
+
+        t.assertEqual(file_texts(t.source), before)
+        t.assertFalse((t.source / 'missing').exists())
+
+    def test_no_task(t) -> None:
+        """On a new source, `view` and `backfill` alone succeed."""
+        source = make_source(t.source)
         env = {SOURCE_VAR: str(source)}
         no_task = "no open task matches 'a task'"
         refusals = {
-            ('view',): view_text,
-            ('show', 'a task'): no_task,
-            ('history', 'a task'): "no task in the journal matches 'a task'",
-            ('add', 'a-list', 'A task'): (
-                f"no list named 'a-list' in {source}; available: "
-            ),
-            ('update', 'a task', '--priority', '1'): no_task,
-            ('done', 'a task'): no_task,
-            ('note', 'a task', 'A note'): no_task,
-            ('completed',): f'completed log not found: {source}/completed.md',
+            SHOW: no_task,
+            HISTORY: "no task in the journal matches 'a task'",
+            ADD: f"no list named 'a-list' in {source}; available: ",
+            UPDATE: no_task,
+            DONE: no_task,
+            NOTE: no_task,
+            ADD_BELOW: no_task,
+            COMPLETED: f'completed log not found: {source}/completed.md',
         }
 
         for args, text in refusals.items():
-            with t.subTest(args[0]):
+            with t.subTest(args=args):
                 out, err, code = run_cli(list(args), env)
 
                 t.assertEqual(err, f'{text}\n')
@@ -56,26 +104,47 @@ class NoListsTests(TestCase):
             t.assertEqual(code, 0)
             t.assertEqual(err, '')
 
-    def test_answers(t) -> None:
-        """`view` alone reports the directory, and no command writes."""
-        with t.subTest(case='a missing directory'):
-            missing = t.source / 'missing'
+        t.assertEqual(file_texts(source), {'.journal/log.jsonl': ''})
 
-            t.assert_answers(
-                missing, f'todo source directory not found: {missing}'
-            )
+    @patch(CLOCK, autospec=True)
+    def test_new_source(t, clock: MagicMock) -> None:
+        """`view` shows no items until the history holds an event."""
+        clock.now.return_value = FROZEN
+        no_items = ('Wednesday 2026-08-05 10:30\n\nno items\n', '', 0)
+        env = {SOURCE_VAR: str(t.source)}
+        run_cli(['init'], env)
 
-            t.assertFalse(missing.exists())
+        with t.subTest('the text form'):
+            ret = run_cli(['view'], env)
+            t.assertEqual(ret, no_items)
 
-        with t.subTest(case='an empty directory'):
-            t.assert_answers(
-                t.source,
+        with t.subTest('a file without the heading is no list'):
+            path = t.source / 'a-list.md'
+            path.write_text('## open\n\n- [ ] A task\n', encoding='utf-8')
+
+            ret = run_cli(['view'], env)
+            path.unlink()
+
+            t.assertEqual(ret, no_items)
+
+        with t.subTest('the JSON form'):
+            out, err, code = run_cli(['view', '--format', 'json'], env)
+
+            t.assertEqual(loads(out)['categories'], [])
+            t.assertEqual(err, '')
+            t.assertEqual(code, 0)
+
+        with t.subTest('events and no list: the lists are gone'):
+            history = t.source / '.journal' / 'log.jsonl'
+            history.write_text(RECORD, encoding='utf-8')
+
+            ret = run_cli(['view'], env)
+
+            refusal = (
                 'no todo lists (no file with a "## Open" heading) '
-                f'in: {t.source}',
+                f'in: {t.source}\n'
             )
-
-            written = list(t.source.iterdir())
-            t.assertEqual(written, [])
+            t.assertEqual(ret, ('', refusal, 1))
 
 
 class ListOrderTests(TestCase):
@@ -97,16 +166,16 @@ class ListOrderTests(TestCase):
     def test_messages(t) -> None:
         """A message holds the lists in the order of their file paths."""
         refusals = {
-            ('add', 'no-list', 'A task'): (
+            ('list', 'no-list', 'add', 'A task'): (
                 f"no list named 'no-list' in {t.source}; available: a-b, a, b"
             ),
-            ('show', 'twin'): (
+            ('task', 'twin', 'show'): (
                 "'twin' matches 2 open tasks: 'A twin in a-b', 'A twin in a'"
             ),
         }
 
         for args, text in refusals.items():
-            with t.subTest(args[0]):
+            with t.subTest(args=args):
                 out, err, code = run_cli(list(args), t.env)
 
                 t.assertEqual(err, f'{text}\n')
@@ -140,9 +209,8 @@ class SourcePathTests(TestCase):
 
     def setUp(t) -> None:
         # A resolved path, so that each link below is the only one.
-        t.home = source_dir(t).resolve()
-        t.source = t.home / 'todo'
-        t.source.mkdir()
+        t.home = empty_dir(t).resolve()
+        t.source = make_source(t.home / 'todo')
         write(t.source, 'a-list', '- [ ] A task')
         t.empty = t.home / 'empty'
         t.empty.mkdir()
@@ -154,28 +222,28 @@ class SourcePathTests(TestCase):
     def assert_named(t, source: str, named: Path) -> None:
         """Run each command but `view` on `source`: a path shows `named`."""
         refusals = {
-            ('add', 'no-list', 'A new task'): (
+            ('list', 'no-list', 'add', 'A new task'): (
                 f"no list named 'no-list' in {named}; available: a-list"
             ),
             # The completion below writes the first log.
             ('completed',): f'completed log not found: {named}/completed.md',
         }
         writes = (
-            ('add', 'a-list', 'A new item'),
-            ('update', 'a task', '--priority', '1'),
-            ('note', 'a task', 'A note'),
+            ('list', 'a-list', 'add', 'A new item'),
+            ('task', 'a task', 'update', '--priority', '1'),
+            ('task', 'a task', 'note', 'A note'),
         )
         # These name no path. `history` reads the events of the writes
         # above, and `completed` reads the log that `done` writes.
         others = (
-            ('show', 'a task'),
-            ('history', 'a task'),
-            ('done', 'a task'),
+            ('task', 'a task', 'show'),
+            ('task', 'a task', 'history'),
+            ('task', 'a task', 'done'),
             ('completed',),
         )
 
         for args, text in refusals.items():
-            with t.subTest(f'{args[0]} refuses'):
+            with t.subTest('refuses', args=args):
                 out, err, code = t.run_on(source, *args)
 
                 t.assertEqual(err, f'{text}\n')
@@ -183,7 +251,7 @@ class SourcePathTests(TestCase):
                 t.assertEqual(out, '')
 
         for args in writes:
-            with t.subTest(f'{args[0]} names the list file'):
+            with t.subTest('names the list file', args=args):
                 out, err, code = t.run_on(source, *args)
 
                 t.assertEqual(out.splitlines()[-1], f'{named}/a-list.md')
@@ -191,7 +259,7 @@ class SourcePathTests(TestCase):
                 t.assertEqual(err, '')
 
         for args in others:
-            with t.subTest(f'{args[0]} reads the source'):
+            with t.subTest('reads the source', args=args):
                 out, err, code = t.run_on(source, *args)
 
                 t.assertIn('A task', out)
@@ -219,17 +287,11 @@ class SourcePathTests(TestCase):
         """Each command reads `~` as home, and a named path shows home."""
         t.assert_named('~/todo', t.source)
 
-        with t.subTest('view names a directory with no lists'):
+        with t.subTest('view names a directory that is no source'):
             t.assert_view_refuses(
                 '~/empty',
-                'no todo lists (no file with a "## Open" heading) '
-                f'in: {t.empty}',
-            )
-
-        with t.subTest('view names a missing directory'):
-            t.assert_view_refuses(
-                '~/missing',
-                f'todo source directory not found: {t.home}/missing',
+                f"'{t.empty}' is not a btodo source: run btodo init, or "
+                'correct source_dir',
             )
 
     def test_symbolic_link(t) -> None:
@@ -243,18 +305,16 @@ class SourcePathTests(TestCase):
 
         t.assert_named(str(link), link)
 
-        with t.subTest('view names a directory with no lists'):
-            t.assert_view_refuses(
-                str(empty_link),
-                'no todo lists (no file with a "## Open" heading) '
-                f'in: {t.empty}',
-            )
-
-        with t.subTest('view names a missing directory'):
-            t.assert_view_refuses(
-                str(dangling),
-                f'todo source directory not found: {t.home}/missing',
-            )
+        for path, target in (
+            (empty_link, t.empty),
+            (dangling, t.home / 'missing'),
+        ):
+            with t.subTest(f'view names the target of {path.name}'):
+                t.assert_view_refuses(
+                    str(path),
+                    f"'{target}' is not a btodo source: run btodo init, or "
+                    'correct source_dir',
+                )
 
         with t.subTest('view names an unreadable list below the target'):
             (t.source / 'folder.md').mkdir()
@@ -290,7 +350,7 @@ class ParkedListTests(TestCase):
 
     def test_show(t) -> None:
         """A selector finds an open task of a parked list."""
-        out, err, code = run_cli(['show', 'parked task'], t.env)
+        out, err, code = run_cli(['task', 'parked task', 'show'], t.env)
 
         t.assertEqual(err, '')
         t.assertEqual(code, 0)
@@ -305,7 +365,9 @@ class ParkedListTests(TestCase):
 
     def test_add(t) -> None:
         """`add` writes the task into the parked list that it names."""
-        out, err, code = run_cli(['add', 'parked-list', 'A new task'], t.env)
+        out, err, code = run_cli(
+            ['list', 'parked-list', 'add', 'A new task'], t.env
+        )
 
         t.assertEqual(err, '')
         t.assertEqual(code, 0)

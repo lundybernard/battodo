@@ -8,10 +8,11 @@ from json import dumps
 from unittest import TestCase
 
 from battodo.journal import Journal
-from tests.integration.lists_test import source_dir, write
-from tests.integration.mutate_test import a_task_close, journal_events
+from tests.events import a_task_close, a_task_close_source, journal_events
+from tests.sources import source_dir, write
 
-from .reopen_line_cli_test import a_closed_source, cli_update
+from .empty_input_cli_test import last_delta
+from .reopen_line_cli_test import cli_update
 
 
 class UpdateInputTests(TestCase):
@@ -21,11 +22,11 @@ class UpdateInputTests(TestCase):
 
     def test_attributes_of_a_reopen(t) -> None:
         """A reopen records its attributes, and its note after them."""
-        source = a_closed_source(t, 'A closed task', {})
+        source = a_task_close_source(t, 'A closed task', {})
         path = source / 'a-list.md'
 
         ret = cli_update(
-            source, 'cl01ab', '--note', 'a note', '--attrs', 'cost=1'
+            source, 'cl01ab', '--note', 'a note', '--attrs', 'a_key=1'
         )
 
         # As JSON text, because two equal dicts can differ in their order.
@@ -37,7 +38,7 @@ class UpdateInputTests(TestCase):
             '# a-list\n\n## Open\n\n'
             f'- [ ] A task that stays [P:1] [ID:ts01ab]\n{line}\n',
         )
-        t.assertEqual(attrs, '{"cost": "1", "note": "a note"}')
+        t.assertEqual(attrs, '{"a_key": "1", "note": "a note"}')
 
     def test_order_of_new_fields(t) -> None:
         """Four new fields take one order, not the order of the options.
@@ -74,6 +75,27 @@ class UpdateInputTests(TestCase):
             delta,
             '{"P": [null, "1"], "DUE": [null, "2026-09-01"], '
             '"REPEAT": [null, "7d"], "TAGS": [null, "a-tag"]}',
+        )
+
+    def test_order_of_a_clear(t) -> None:
+        """The delta records a cleared field after each field that is set."""
+        source = source_dir(t)
+        path = write(
+            source, 'a-list', '- [ ] A task [DUE:2026-09-01] [ID:ta01ab]'
+        )
+
+        ret = cli_update(source, 'ta01ab', '--due', 'None', '--tags', 'a-tag')
+
+        delta = last_delta(source)
+        line = '- [ ] A task [ID:ta01ab] [TAGS:a-tag]'
+        t.assertEqual(ret, (f'{line}\n{path}\n', '', 0))
+        t.assertEqual(
+            path.read_text(encoding='utf-8'),
+            f'# a-list\n\n## Open\n\n{line}\n',
+        )
+        t.assertEqual(
+            delta,
+            '{"TAGS": [null, "a-tag"], "DUE": ["2026-09-01", null]}',
         )
 
     def test_open_task_first(t) -> None:

@@ -98,3 +98,16 @@ it belongs over the sorted, merged view, not over file order.
   union merge replaces it.
 - The envelope diverges from OpenFrameKeeper's on the hash fields. The
   event vocabulary is still shared.
+
+## Amendment — 2026-12-23
+
+**Only `btodo merge` may change the order of the lines in a journal, and
+it changes only the order.** Each record keeps its bytes, and a backup of
+the journal comes first (#150). A merge that only appended the missing
+records would leave two copies with the same records in a different
+order, and the sync would report a conflict again.
+
+This rule limits the words "written back over the file" and "rewriting"
+in the Decision: a merge moves whole records and edits none. The "next
+reconcile" that restores the order is a run of `btodo merge`. The set
+union by `event_id` stands.

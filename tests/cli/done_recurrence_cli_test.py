@@ -7,7 +7,7 @@ the whole text of the list, the completed log, and each journal event.
 from pathlib import Path
 from unittest import TestCase
 
-from tests.integration.lists_test import source_dir, write
+from tests.sources import source_dir, write
 
 from .close_record_cli_test import records
 from .reopen_record_cli_test import cli_done
@@ -36,12 +36,12 @@ class DoneRecurrenceTests(TestCase):
         The attributes go to the step alone.
         """
         ret = cli_done(
-            t.source, 'ls01ab', '--date', '2026-08-05', '--attrs', 'cost=1'
+            t.source, 'ls01ab', '--date', '2026-08-05', '--attrs', 'a_key=1'
         )
 
         log = (
             '2026-08-05 | a-list | DONE | A chore > A last open step '
-            '[attrs:{"cost": "1"}]\n'
+            '[attrs:{"a_key": "1"}]\n'
             '2026-08-05 | a-list | DONE | A chore [REPEAT:7d]\n'
         )
         step = (
@@ -49,7 +49,7 @@ class DoneRecurrenceTests(TestCase):
             '"snapshot": {"title": "A last open step", "done": false, '
             '"fields": {"ID": "ls01ab"}, "list": "a-list"}, '
             '"ancestry": "A chore > A last open step", '
-            '"attrs": {"cost": "1"}, "completed_on": "2026-08-05"}'
+            '"attrs": {"a_key": "1"}, "completed_on": "2026-08-05"}'
         )
         chore = (
             '{"delta": {"done": [false, true], "DUE": [null, "2026-08-12"], '

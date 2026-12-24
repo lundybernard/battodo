@@ -1,6 +1,7 @@
 """The todo lists of a source directory: which files, and how they show.
 
-A file is a todo list if it holds an `## Open` heading (ADR 0004).
+A file is a todo list if it holds an `## Open` heading (ADR 0004), and
+its name is not blank and does not start with a dot.
 Every reader of a source directory finds its lists here.
 """
 
@@ -9,7 +10,7 @@ from pathlib import Path
 
 from batconf import Configuration
 
-from .journal import Journal
+from .journal import Journal, new_task_id
 from .parser import TodoDocument
 
 CATEGORY_ORDER = ['work', 'chores', 'study', 'career', 'events']
@@ -22,11 +23,6 @@ SWITCHES = ('false', 'true')
 PARKED_MARKER = 'battodo:parked'
 
 
-def discover_lists(directory: Path) -> list[Path]:
-    """The file of every todo list in `directory`, as TodoSource reads it."""
-    return [todo.path for todo in TodoSource(directory).lists]
-
-
 class TodoSource:
     """The todo lists and the journal of one source directory, read once.
 
@@ -35,23 +31,55 @@ class TodoSource:
 
     def __init__(self, directory: Path) -> None:
         self._directory = directory
+        self._drawn_ids: set[str] = set()
 
     @classmethod
     def from_config(cls, conf: Configuration) -> 'TodoSource':
-        """Build the source that a resolved configuration names."""
-        return cls(Path(conf.view.source_dir))
+        """Build the source that a resolved configuration names.
+
+        Raises
+        ------
+        ValueError
+            The configuration names the source by an old name.
+        UninitializedError
+            The directory holds no history file.
+        """
+        source = cls(source_path(conf))
+        if not source.initialized:
+            raise UninitializedError(
+                f"'{source.path.resolve()}' is not a btodo source: run btodo "
+                'init, or correct source_dir'
+            )
+        return source
 
     @property
     def path(self) -> Path:
         """The source directory, `~` expanded."""
         return self._directory.expanduser()
 
+    @property
+    def initialized(self) -> bool:
+        """Whether the directory holds a history file, the mark of a source."""
+        # A path can step back from a directory that is missing.
+        return self.journal.path.resolve().exists()
+
+    def initialize(self) -> None:
+        """Create the directory and an empty history file, where missing."""
+        self.journal.path.parent.mkdir(parents=True, exist_ok=True)
+        self.journal.path.touch()
+
+    @property
+    def unused(self) -> bool:
+        """Whether the directory is initialized, and its history is empty."""
+        return self.initialized and not self.journal.text
+
     @cached_property
     def lists(self) -> list['TodoList']:
         """Every todo list, by file path.
 
-        A file is a list if it holds a `## Open` heading outside fenced
-        code. Parked lists are included: a write must still reach them.
+        A file is a list if `paths` does not skip its name, and it holds
+        a `## Open` heading outside fenced code. Parked lists are
+        included: a write must still reach them.
         """
         return [
             todo
@@ -61,15 +89,24 @@ class TodoSource:
 
     @property
     def _files(self) -> list['TodoList']:
-        """Every markdown file of the source, read."""
-        return [TodoList(path, path.read_text()) for path in self._paths]
+        """Every file that can be a list by its name, read."""
+        return [TodoList(path, path.read_text()) for path in self.paths]
 
     @property
-    def _paths(self) -> list[Path]:
-        """Every markdown file of the source; none if it is missing."""
+    def paths(self) -> list[Path]:
+        """Every markdown file that can be a list by its name.
+
+        A name that starts with a dot, or is blank before `.md`, is
+        skipped. The result is empty where the source is missing.
+        """
         if not self.path.is_dir():
             return []
-        return sorted(self.path.glob('*.md'))
+        return sorted(
+            path
+            for path in self.path.glob('*.md')
+                if path.stem.strip()
+                and not path.stem.startswith('.')
+        )  # fmt: skip
 
     @cached_property
     def journal(self) -> Journal:
@@ -101,6 +138,46 @@ class TodoSource:
     def _names(self) -> str:
         """The name of every list, as a refusal lists them."""
         return ', '.join(todo.name for todo in self.lists)
+
+    def draw_task_id(self) -> str:
+        """Draw a new id for a task of the source. No task there holds it."""
+        task_id = new_task_id()
+        while task_id in self._taken_ids:
+            task_id = new_task_id()
+        self._drawn_ids.add(task_id)
+        return task_id
+
+    @property
+    def _taken_ids(self) -> set[str]:
+        """Each id that the lists or the journal hold, or this source drew."""
+        return self.journal.task_ids.union(
+            self._drawn_ids,
+            *(todo.document.task_ids for todo in self.lists),
+        )
+
+
+class UninitializedError(Exception):
+    """The configured directory holds no history file, so it is no source.
+
+    The path can be wrong, so btodo creates nothing there without `init`.
+    """
+
+
+def source_path(conf: Configuration) -> Path:
+    """The source directory that a resolved configuration names.
+
+    Raises
+    ------
+    ValueError
+        The configuration names the source by an old name. Without the
+        refusal, the run reads the default directory.
+    """
+    if hasattr(conf.view, 'source_dir'):
+        raise ValueError(
+            'view.source_dir is now source_dir, and BATTODO_VIEW_SOURCE_DIR '
+            'is now BATTODO_SOURCE_DIR: rename it'
+        )
+    return Path(conf.source_dir)
 
 
 class TodoList:
@@ -137,7 +214,7 @@ class TodoList:
 class ListError(Exception):
     """No list in the source directory carries that name.
 
-    Raised rather than creating the file: `btodo add` writes to lists
+    Raised rather than creating the file: an add writes to lists
     the user already keeps, and a typo that silently spawns `wrk.md`
     hides the task instead of filing it.
     """

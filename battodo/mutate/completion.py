@@ -6,10 +6,11 @@ from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
-from ..journal import COMPLETED_EVENT, SCRATCHED_EVENT
+from ..journal import COMPLETED_EVENT, SCRATCHED_EVENT, Event
+from ..lists import TodoSource
 from ..parser import Ancestry, TaskNode, TodoDocument
 from ..repeat import next_due
-from .changeset import Changeset, Event, LogEntry
+from .changeset import Changeset, LogEntry
 from .task_event import TaskEvent
 from .task_id import TaskId
 from .task_reference import TaskReference
@@ -67,6 +68,11 @@ class Completion:
         return {self.path: text}
 
     @property
+    def lists_read(self) -> dict[Path, str]:
+        """The text of the list as the source read it, by its path."""
+        return {self.path: self._task.doc.text}
+
+    @property
     def source(self) -> Path:
         """The source directory of the task."""
         return self._task.source.path
@@ -97,8 +103,8 @@ class Completion:
             return
         raise ValueError(
             f'{self._task.node.title!r} has a repeating subtask, '
-            f'{self._subtask_name}: remove its repeat first with update '
-            f'{self._subtask_selector} --repeat None'
+            f'{self._subtask_name}: remove its repeat first with task '
+            f'{self._subtask_selector} update --repeat None'
         )
 
     @property
@@ -136,6 +142,7 @@ class Completion:
         Cached: they draw new ids, and the events name the same ones.
         """
         return CompletionLines(
+            self._task.source,
             self._task.ancestry,
             self._completed_on,
             self._scratched,
@@ -198,7 +205,7 @@ class Completion:
         return [
             TaskCompletion(
                 ancestry,
-                self._lines.ids[ancestry.node.raw_index],
+                self._lines.ids,
                 self._lines.gained(ancestry.node),
                 self._completed_on,
                 self.path.stem,
@@ -212,17 +219,19 @@ class Completion:
 class CompletionLines:
     """The lines a close edits: stamped, checked off, or dropped.
 
-    `ancestry` holds the named task and every task above it, outermost
-    first. `day` is the day the close is for. `scratched` marks a close
-    that completes nothing.
+    `source` draws each new id. `ancestry` holds the named task and every
+    task above it, outermost first. `day` is the day the close is for.
+    `scratched` marks a close that completes nothing.
     """
 
     def __init__(
         self,
+        source: TodoSource,
         ancestry: list[TaskNode],
         day: date,
         scratched: bool = False,
     ) -> None:
+        self._source = source
         self._ancestry = ancestry
         self._day = day
         self._scratched = scratched
@@ -368,7 +377,7 @@ class CompletionLines:
         Deepest first. Cached: each one holds the id that it draws.
         """
         return {
-            ancestry.node.raw_index: TaskId(ancestry.node)
+            ancestry.node.raw_index: TaskId(self._source, ancestry.node)
             for ancestry in self.ancestries
         }
 
@@ -406,7 +415,8 @@ class CompletionLines:
 class TaskCompletion:
     """One task a completion finishes, as its `TaskCompleted` records it.
 
-    `task_id` names its stream, also where the task had no `[ID:]`.
+    `ids` holds the id of each task the close finishes, by its line. The
+    id of the task names its stream, also where the task had no `[ID:]`.
     `recurrence_fields` holds the fields that a task the completion
     reschedules gains, and is empty for every other task. `day` is the
     day the completion is for, and `list_name` the stem of the list that
@@ -418,7 +428,7 @@ class TaskCompletion:
     def __init__(
         self,
         ancestry: Ancestry,
-        task_id: str,
+        ids: dict[int, str],
         recurrence_fields: dict[str, str],
         day: date,
         list_name: str,
@@ -426,7 +436,7 @@ class TaskCompletion:
         scratched: bool = False,
     ) -> None:
         self._ancestry = ancestry
-        self._task_id = task_id
+        self._ids = ids
         self._recurrence_fields = recurrence_fields
         self._day = day
         self._list_name = list_name
@@ -442,8 +452,8 @@ class TaskCompletion:
         """
         return TaskEvent(
             self._event_type,
-            self._task_id,
-            self._ancestry.node,
+            self._own_id,
+            self._recorded,
             self._list_name,
             delta=self._delta,
             path=self._ancestry.path,
@@ -455,6 +465,20 @@ class TaskCompletion:
     def _event_type(self) -> str:
         """The type of the close: a completion or a scratch."""
         return SCRATCHED_EVENT if self._scratched else COMPLETED_EVENT
+
+    @property
+    def _own_id(self) -> str:
+        """The id of the task, which names its stream."""
+        return self._ids[self._ancestry.node.raw_index]
+
+    @property
+    def _recorded(self) -> TaskNode:
+        """The task as it was, each subtask with the id the close gives it.
+
+        The line of the subtask can go with the close. A reopen then finds
+        it by its id in this record.
+        """
+        return self._ancestry.node.with_subtask_ids(self._ids)
 
     @property
     def _delta(self) -> dict[str, list[Any]]:

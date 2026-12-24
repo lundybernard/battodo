@@ -1,5 +1,6 @@
 from datetime import date
 from unittest import TestCase
+from unittest.mock import PropertyMock, patch
 
 from ..rank import (
     DEFAULT_DUE_CURVE,
@@ -67,7 +68,8 @@ class MultiplierTests(TestCase):
             t.assertEqual(folded, sorted(folded))
 
         with t.subTest('and no two legacy values fold on to one'):
-            t.assertEqual(len(set(folded)), len(folded))
+            distinct = set(folded)
+            t.assertEqual(len(distinct), len(folded))
 
 
 class AgeScoreTests(TestCase):
@@ -134,6 +136,16 @@ class DueFactorTests(TestCase):
                 t.tk.fields = {} if value is None else {'DUE': value}
                 ret = due_factor(t.tk, TODAY, CURVE)
                 t.assertAlmostEqual(ret, expected)
+
+    @patch.object(TaskNode, 'earliest_due', new_callable=PropertyMock)
+    def test_earliest_due(t, earliest_due: PropertyMock) -> None:
+        # The stored date is the floor, and the earliest one is today.
+        t.tk.fields = {'DUE': '2026-09-08'}
+        earliest_due.return_value = '2026-08-08'
+
+        ret = due_factor(t.tk, TODAY, CURVE)
+
+        t.assertAlmostEqual(ret, 2.0)
 
     def test_one_point(t) -> None:
         for value in ('2026-09-08', '2026-08-08', '2026-07-24'):

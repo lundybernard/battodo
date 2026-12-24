@@ -25,29 +25,40 @@ btodo --help
 ## Usage
 
 ```bash
+btodo init              # start a new source in the configured directory
+                        # then write the first list: <list>.md with ## Open
 btodo view              # open items for the currently active categories
 btodo view --top 10     # ten items a category, rather than the default five
 btodo view --all        # every open item, and every category, active or not
 btodo view --format json  # the same view as JSON, for agents
-btodo show permit       # one task: its fields, description and subtasks
-btodo add chores 'Renew the parking permit' --due 2026-10-01
-btodo add chores 'Find the old sticker' --parent permit  # a subtask
-btodo add chores 'Check the mail' --parent permit --repeat 7d  # it repeats
-btodo update permit -p 2 --due 2026-10-15  # new field values
-btodo update permit --description 'Bring the old permit.'
-btodo update permit --list errands  # move it, its subtasks with it
-btodo update permit --repeat 90d  # set or change its repeat
-btodo update permit --repeat None  # and clear it again
-btodo note permit 'Called the office'  # a note; the task does not change
-btodo done permit       # complete the task and log it to completed.md
-btodo done permit --date 2026-10-01  # log it under the day it finished
-btodo done permit --scratch --note 'Moved'  # log it as SCRATCHED
-btodo update 3usdig --due 2026-11-01  # reopen a closed task by its id
-btodo history permit    # closes, reopens and attributes, newest first
+btodo list chores add 'Renew the parking permit' --due 2026-10-01
+btodo task permit show  # one task: its fields, description and subtasks
+btodo task permit add 'Find the old sticker'  # a subtask
+btodo task permit add 'Check the mail' --repeat 7d  # it repeats
+btodo task permit update -p 2 --due 2026-10-15  # new field values
+btodo task permit update --description 'Bring the old permit.'
+btodo task permit update --list errands  # move it, its subtasks with it
+btodo task permit update --repeat 90d  # set or change its repeat
+btodo task permit update --repeat None  # and clear it again
+btodo task permit note 'Called the office'  # a note; the task does not change
+btodo task permit done  # complete the task and log it to completed.md
+btodo task permit done --date 2026-10-01  # log it under the day it finished
+btodo task permit done --scratch --note 'Moved'  # log it as SCRATCHED
+btodo task 3usdig update --due 2026-11-01  # reopen a closed task by its id
+btodo task permit history  # closes, reopens and attributes, newest first
 btodo completed month   # the DONE records since the first of the month
 btodo backfill          # one-time migration: stamp [ADDED:today] where missing
 btodo skill             # the agent manual, as this install holds it
 ```
+
+A command on one task or one list names it first: `btodo task <selector>
+<command>`, `btodo list <list> add`
+([ADR 0032](docs/decisions/0032-commands-by-task-and-list.md)). The order
+of the words matters: `btodo task update done` closes the task that
+matches `update`. The flat commands, such as `btodo show permit`, exit 2
+and write nothing.
+[SKILL.md](battodo/SKILL.md#old-command-lines) lists each one beside its
+new form.
 
 `None` is the clear token of `update`: `--due None`, `--repeat None` and
 `--tags None` remove that field, and `--description None` the
@@ -63,7 +74,8 @@ leaves it open, so its parent stays open too. `done` on the parent
 exits 1 and names the repeating subtask until its repeat is cleared
 ([ADR 0029](docs/decisions/0029-subtask-repeat.md)).
 
-`btodo <command> --help` lists the options of each command.
+`--help` after a command lists its options: `btodo view --help`,
+`btodo task permit update --help`.
 [SKILL.md](battodo/SKILL.md) states the rules and the refusals of each command
 for an agent.
 
@@ -73,14 +85,24 @@ long the item has waited. Nothing is written to keep that current; see
 [ADR 0005](docs/decisions/0000-project-bootstrap/0005-computed-rank.md)
 and [ADR 0026](docs/decisions/0026-due-date-factor.md).
 
+A task with subtasks ranks by the earliest date in its block: its own
+`DUE`, or that of an open subtask at any depth. `view` shows that date,
+and marks the date of a subtask with `(+)`, as in `OVERDUE (+)`. The file
+keeps the `DUE` of the task as written.
+
 A view shows every open item. A recurring task shows from the day it is
 rescheduled: it ranks low while its due date is far off and climbs as
 the date comes near. `done` moves its `[ADDED:]` to the completion day,
 so its wait starts again; its `[ID:]` and its history stay.
 
+The source directory needs the history that `btodo init` starts. Each
+other command that reads the source refuses a directory without one
+([ADR 0031](docs/decisions/0031-history-file-marks-a-source.md)).
+
 Every markdown file in the source directory with an `## Open` heading
 is a list. An `## Open` line inside fenced code is an example, not a
-heading, so a guide to the format can sit beside the lists.
+heading, so a guide to the format can sit beside the lists. `btodo`
+skips a file whose name starts with a dot, or is blank before `.md`.
 
 A list opts out of views by carrying `<!-- battodo:parked -->` anywhere
 in the file. It stays discoverable, so migrations still reach it, and
@@ -94,8 +116,8 @@ journal event of the task the command names records them in
 ([ADR 0020](docs/decisions/0019-event-attributes/0020-event-attribute-map.md)).
 
 ```bash
-btodo done permit --attrs 'confirmation=A1B2C3, place=Main St, Suite 4'
-btodo done permit --note 'Renewed online'
+btodo task permit done --attrs 'confirmation=A1B2C3, place=Main St, Suite 4'
+btodo task permit done --note 'Renewed online'
 ```
 
 `--attrs` takes `key=value` segments, and a value may hold commas and
@@ -121,9 +143,9 @@ record carries none.
 ([ADR 0023](docs/decisions/0019-event-attributes/0023-note-event.md)).
 
 ```bash
-btodo note permit 'Waiting on the office'
-btodo note permit 'Called the office' --attrs 'contact=Sam, ext. 4'
-btodo note permit --attrs 'quote=45.00'
+btodo task permit note 'Waiting on the office'
+btodo task permit note 'Called the office' --attrs 'contact=Sam, ext. 4'
+btodo task permit note --attrs 'quote=45.00'
 ```
 
 `TEXT` enters as the key `note`, beside the `--attrs` grammar above,
@@ -140,10 +162,10 @@ refuses.
 its id, so `history` reads its whole life as one task.
 
 ```bash
-btodo done permit --date 2026-10-01
-btodo update 3usdig --due 2026-11-01  # back in its list, open
-btodo update 3usdig --list errands    # or back in another list
-btodo update 3usdig --with-subtasks   # and its subtasks open too
+btodo task permit done --date 2026-10-01
+btodo task 3usdig update --due 2026-11-01  # back in its list, open
+btodo task 3usdig update --list errands    # or back in another list
+btodo task 3usdig update --with-subtasks   # and its subtasks open too
 ```
 
 `update` reaches an open task first. When none answers the selector, it
@@ -168,11 +190,11 @@ and every other event that carries attributes, from the journal
 ([ADR 0022](docs/decisions/0019-event-attributes/0022-history-command.md)).
 
 ```bash
-btodo done permit --date 2026-09-01
-btodo note permit 'Waiting on the office'
-btodo done permit --date 2026-10-01 \
+btodo task permit done --date 2026-09-01
+btodo task permit note 'Waiting on the office'
+btodo task permit done --date 2026-10-01 \
   --attrs 'confirmation=A1B2C3, place=Main St, Suite 4'
-btodo history permit
+btodo task permit history
 ```
 
 ```text
@@ -219,6 +241,7 @@ JSON document, so an agent never has to scrape the table:
           "priority": 2.0,
           "loe": 3,
           "due": "2026-08-07",
+          "earliest_due": "2026-08-07",
           "added": "2026-05-10",
           "repeat": null,
           "tags": ["admin"],
@@ -232,6 +255,8 @@ JSON document, so an agent never has to scrape the table:
 
 Fields carry the stored values verbatim: `due` is the date as written,
 never an `OVERDUE`/`TODAY` label, and an absent field is `null`.
+`earliest_due` is the date that the table shows. It repeats `due` unless
+the date of an open subtask takes its place.
 `priority` is `P` folded on to the 0–5 multiplier scale (ADR 0005) —
 the number the text view prints in its `P` column. `rank` is rounded
 for display; each task array is already in rank order, so read the
@@ -255,7 +280,7 @@ A command input, such as a selector or `--date`, is not configuration:
 it comes from the command line only
 ([ADR 0024](docs/decisions/0024-cli-inputs-config-and-command.md)).
 
-- `view.source_dir` — the directory the lists are read from. `~/todo`.
+- `source_dir` — the directory the lists are read from. `~/todo`.
 - `view.top` — how many items a category shows. `5`, and `--top` on the
   command line overrides it.
 - `view.all` — whether `view` shows every open item and every category,
@@ -282,10 +307,10 @@ date, `0` is the due date, and a positive day is past it. Between two
 points the factor runs in a straight line. Before the first point it
 holds the first factor, and after the last point it holds the last
 factor. Each point names a day of its own, and a factor is a number of
-0 or more. A task with no due date takes a factor of 1. The default ranks
-a task a month or more ahead at half, a week ahead at 1, due today at 2,
-and two weeks late at 4. A value that does not decode stops the command
-with exit 1 and names the bad point.
+0 or more. A task takes a factor of 1 when neither it nor an open subtask
+has a due date. The default ranks a task a month or more ahead at half, a
+week ahead at 1, due today at 2, and two weeks late at 4. A value that
+does not decode stops the command with exit 1 and names the bad point.
 
 `view.windows` names categories separated by `;`, each as
 `<category>=<window>`, with more windows after commas. A window is
@@ -322,8 +347,10 @@ A config file names an environment, then holds the same paths under it:
 [batconf]
 default_env = "personal"
 
-[personal.battodo.view]
+[personal.battodo]
 source_dir = "~/todo"
+
+[personal.battodo.view]
 top = "10"
 ```
 
@@ -352,10 +379,10 @@ giving each its own table:
 [batconf]
 default_env = "dev"
 
-[dev.battodo.view]
+[dev.battodo]
 source_dir = "/path/to/dev/todo"
 
-[staging.battodo.view]
+[staging.battodo]
 source_dir = "/path/to/staging/todo"
 ```
 
@@ -364,11 +391,18 @@ btodo view                # default_env: the dev lists
 btodo --env staging view  # the staging lists
 ```
 
-`BATTODO_VIEW_SOURCE_DIR` wins over both, so unset it before you rely on
+`BATTODO_SOURCE_DIR` wins over both, so unset it before you rely on
 `--env`. Two setups fall back to `~/todo` without a word: `--env` when
-btodo finds no config file, and an environment whose table leaves
-`source_dir` out or empty. With a config file, a misspelled environment stops with
-exit 1.
+btodo finds no config file, and an environment whose battodo table leaves
+`source_dir` out or empty. In an environment that holds no battodo table,
+btodo runs on the defaults, exits 0, and prints one log line of the
+configuration library that does not name the source. With a config file, a
+misspelled environment stops with exit 1.
+
+The item was `view.source_dir`, and the variable
+`BATTODO_VIEW_SOURCE_DIR`. btodo refuses both old names, because a run
+that ignores one reads `~/todo`
+([ADR 0033](docs/decisions/0033-source-dir-at-the-top-level.md)).
 
 ## Development
 
@@ -378,7 +412,7 @@ The source directory defaults to `~/todo`. Override it through batconf's
 environment source — the variable is the config path in caps:
 
 ```bash
-export BATTODO_VIEW_SOURCE_DIR=/path/to/battodo/sandbox/todo
+export BATTODO_SOURCE_DIR=/path/to/battodo/sandbox/todo
 btodo view
 ```
 
@@ -407,3 +441,26 @@ pixi run lint         # ruff check + ruff format --check
 
 Tests are stdlib `unittest`. Unit tests live beside the code they cover,
 under `battodo/**/tests/`.
+
+### Importing the lists into the journal
+
+The owner of a source runs this script one time, when the journal becomes
+the authority
+([ADR 0012](docs/decisions/0008-journal-authority/0012-optional-per-project-tool.md)).
+Do the dry run first. It prints each change and writes nothing:
+
+```bash
+pixi run -- scripts/import_lists.py <source>
+pixi run -- scripts/import_lists.py <source> --write --backup <new-dir>
+```
+
+- The script holds the lock of the source until it ends. A `btodo` command
+  that writes waits for the lock, and it refuses only when the wait ends
+  first. An editor or a sync tool takes no lock, so a change that one makes
+  during the run can be lost.
+- Put the backup outside a directory that a sync tool copies.
+- Where a refusal names a line, edit at or below that line by hand, then run
+  again.
+- After a stop during the write, run again with a new backup directory. If
+  that run refuses the journal, restore the backup first: delete `.journal/`
+  in the source, then copy the backup over it.

@@ -1,8 +1,14 @@
 from pathlib import Path
 from unittest import TestCase
-from unittest.mock import MagicMock, PropertyMock, call, patch, sentinel
+from unittest.mock import MagicMock, Mock, PropertyMock, call, patch, sentinel
 
-from ...tests.samples import ANOTHER_PATH, LIST_PATH, SOURCE, TODAY, bare_node
+from ...tests.samples import (
+    ANOTHER_PATH,
+    LIST_PATH,
+    TODAY,
+    a_source,
+    bare_node,
+)
 from ..backfill import Backfill, Event, ListBackfill, TaskNode
 
 SRC = 'battodo.mutate.backfill'
@@ -12,26 +18,34 @@ class BackfillTests(TestCase):
     """Unit tests for battodo.mutate.Backfill."""
 
     def setUp(t) -> None:
-        t.bf = Backfill(SOURCE, TODAY)
+        t.source = Mock(spec=['lists'])
+        t.bf = Backfill(t.source, TODAY)
 
     def test_write(t) -> None:
-        first, second = MagicMock(spec=['write']), MagicMock(spec=['write'])
-        t.bf.lists = [first, second]
+        lists = MagicMock(spec=['first', 'second'])
+        lists.first = MagicMock(spec=['refuse_changed', 'write'])
+        lists.second = MagicMock(spec=['refuse_changed', 'write'])
+        t.bf.lists = [lists.first, lists.second]
 
         t.bf.write()
 
-        # Each list with a task to stamp writes itself.
-        first.write.assert_called_once_with()
-        second.write.assert_called_once_with()
+        # Every list is checked before the first one writes itself.
+        t.assertEqual(
+            lists.mock_calls,
+            [
+                call.first.refuse_changed(),
+                call.second.refuse_changed(),
+                call.first.write(),
+                call.second.write(),
+            ],
+        )
 
     @patch(f'{SRC}.ListBackfill', autospec=True)
-    @patch(f'{SRC}.discover_lists', autospec=True)
-    def test_lists(
-        t,
-        discover_lists: MagicMock,
-        list_backfill: MagicMock,
-    ) -> None:
-        discover_lists.return_value = [ANOTHER_PATH, LIST_PATH]
+    def test_lists(t, list_backfill: MagicMock) -> None:
+        t.source.lists = [
+            Mock(spec=['path'], path=path)
+            for path in (ANOTHER_PATH, LIST_PATH)
+        ]
         dated = MagicMock(spec=['tasks'])
         dated.tasks = []
         undated = MagicMock(spec=['tasks'])
@@ -41,16 +55,17 @@ class BackfillTests(TestCase):
         # Two reads: the write changes the lists the report reads after.
         # Each discovered list, read on the day; only one has a task.
         ret = t.bf.lists
-        discover_lists.assert_called_once_with(SOURCE)
         t.assertEqual(
             list_backfill.call_args_list,
-            [call(ANOTHER_PATH, TODAY), call(LIST_PATH, TODAY)],
+            [
+                call(t.source, ANOTHER_PATH, TODAY),
+                call(t.source, LIST_PATH, TODAY),
+            ],
         )
         t.assertEqual(ret, [undated])
 
         again = t.bf.lists
         t.assertIs(again, ret)
-        discover_lists.assert_called_once_with(SOURCE)
 
 
 class ListBackfillTests(TestCase):
@@ -58,7 +73,16 @@ class ListBackfillTests(TestCase):
 
     def setUp(t) -> None:
         t.path = MagicMock(spec=Path)
-        t.lb = ListBackfill(t.path, TODAY)
+        t.source = a_source()
+        t.lb = ListBackfill(t.source, t.path, TODAY)
+
+    @patch(f'{SRC}.Changeset', autospec=True)
+    def test_refuse_changed(t, changeset: MagicMock) -> None:
+        t.lb.refuse_changed()
+
+        changeset.from_mutation.assert_called_once_with(t.lb)
+        refuse_changed = changeset.from_mutation.return_value.refuse_changed
+        refuse_changed.assert_called_once_with()
 
     @patch(f'{SRC}.Changeset', autospec=True)
     def test_write(t, changeset: MagicMock) -> None:
@@ -71,6 +95,11 @@ class ListBackfillTests(TestCase):
         text.return_value = sentinel.text
         ret = t.lb.lists
         t.assertEqual(ret, {t.path: sentinel.text})
+
+    def test_lists_read(t) -> None:
+        t.lb.parsed = MagicMock(spec=['text'])
+        ret = t.lb.lists_read
+        t.assertEqual(ret, {t.path: t.lb.parsed.text})
 
     def test_source(t) -> None:
         ret = t.lb.source
@@ -146,19 +175,18 @@ class ListBackfillTests(TestCase):
         # The tasks that take an add date, in file order.
         t.assertEqual(ret, [undated])
 
-    @patch(f'{SRC}.new_task_id', autospec=True)
     @patch.object(ListBackfill, 'tasks', new_callable=PropertyMock)
-    def test_ids(t, tasks: PropertyMock, new_task_id: MagicMock) -> None:
+    def test_ids(t, tasks: PropertyMock) -> None:
         # Two reads: an id drawn at random must name one task.
         tasks.return_value = [bare_node(), undated_due_node()]
-        new_task_id.return_value = 'zz01ab'
+        t.source.draw_task_id.return_value = 'zz01ab'
 
         ret = t.lb.ids
         t.assertEqual(ret, {1: 'zz01ab', 6: 'ud05ef'})
 
         again = t.lb.ids
         t.assertIs(again, ret)
-        new_task_id.assert_called_once_with()
+        t.source.draw_task_id.assert_called_once_with()
 
     def test_entries(t) -> None:
         ret = t.lb.entries

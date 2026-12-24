@@ -7,12 +7,12 @@ output and the exit code.
 from pathlib import Path
 from unittest import TestCase
 
-from tests.integration.lists_test import source_dir, write
-from tests.integration.mutate_test import (
+from tests.events import (
     a_step_close,
     a_task_close,
     journal_events,
 )
+from tests.sources import source_dir, write
 
 from .reopen_line_cli_test import cli_update
 

@@ -2,8 +2,8 @@
 
 from typing import Any
 
+from ..journal import Event
 from ..parser import TaskNode
-from .changeset import Event
 
 
 class TaskEvent:

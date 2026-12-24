@@ -6,13 +6,15 @@ of the list and the record in the journal.
 
 from unittest import TestCase
 
-from tests.integration.lists_test import source_dir, write
-from tests.integration.mutate_test import an_id_choice
+from tests.environment import SOURCE_VAR
+from tests.events import a_task_close_source
+from tests.samples import an_id_choice
+from tests.sources import source_dir, write
 
 from .cli_runner import run_cli
 from .close_record_cli_test import records
 from .empty_input_cli_test import last_delta
-from .reopen_line_cli_test import a_closed_source, cli_update
+from .reopen_line_cli_test import cli_update
 
 
 class CommandRecordTests(TestCase):
@@ -28,15 +30,14 @@ class CommandRecordTests(TestCase):
 
         ret = run_cli(
             [
-                'add',
-                'a-list',
-                'A step',
-                '--parent',
+                'task',
                 'ch01ab',
+                'add',
+                'A step',
                 '--description',
                 'A first line.\nA second line.',
             ],
-            {'BATTODO_VIEW_SOURCE_DIR': str(source)},
+            {SOURCE_VAR: str(source)},
         )
 
         line = '  - [ ] A step [ID:ns01ab]'
@@ -66,8 +67,8 @@ class CommandRecordTests(TestCase):
         )
 
         ret = run_cli(
-            ['note', 'st01ab', 'a note'],
-            {'BATTODO_VIEW_SOURCE_DIR': str(source)},
+            ['task', 'st01ab', 'note', 'a note'],
+            {SOURCE_VAR: str(source)},
         )
 
         line = '  - [ ] A step [ID:st01ab]'
@@ -105,7 +106,7 @@ class CommandRecordTests(TestCase):
 
     def test_delta_of_a_reopen(t) -> None:
         """The opening of a task stands after the change in the delta."""
-        source = a_closed_source(t, 'A closed task', {'ID': 'cl01ab'})
+        source = a_task_close_source(t, 'A closed task', {'ID': 'cl01ab'})
         path = source / 'a-list.md'
 
         ret = cli_update(source, 'cl01ab', '-p', '2')

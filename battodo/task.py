@@ -55,8 +55,8 @@ class Task:
 
     A `Task` takes one write, and a caller builds a new `Task` for the
     next one. A `Task` reads its selection once, so a second verb does
-    not see what the first one wrote, and can drop it from the list file
-    without an error.
+    not see what the first one wrote. It refuses the list that the first
+    one changed.
     """
 
     def __init__(
@@ -99,7 +99,6 @@ class Task:
 
     def add_subtask(
         self,
-        list_name: str,
         title: str,
         fields: dict[str, str],
         description: str | None = None,
@@ -109,8 +108,6 @@ class Task:
 
         Parameters
         ----------
-        list_name : str
-            The name of the list that holds the task.
         title : str
             The title of the subtask.
         fields : dict[str, str]
@@ -129,19 +126,14 @@ class Task:
 
         Raises
         ------
-        ListError
-            `list_name` names no list.
         SelectionError
             The selector does not name exactly one open task.
         ValueError
-            A field is one that only a top-level task carries, or is
-            refused, the task is in another list, the title holds a line
-            break, or a description line is refused. Each refusal is
-            raised before anything is written.
+            A field, the title or a description line is refused. Each
+            refusal is raised before anything is written.
         """
         addition = SubtaskAddition(
             self,
-            list_name,
             title,
             fields,
             description,
@@ -244,9 +236,9 @@ class Task:
             The edit names a list that does not exist.
         ValueError
             `with_subtasks` is set, the edit changes nothing, a field
-            is refused, the title holds a line break, a description
-            line is refused, or the task cannot take the edit. Each
-            refusal is raised before anything is written.
+            is refused, the title or a description line is refused, or
+            the task cannot take the edit. Each refusal is raised before
+            anything is written.
         """
         update = Update(self, edit, attrs, with_subtasks)
         update.write()
@@ -288,11 +280,11 @@ class Task:
             The edit names a list that does not exist, or names none and
             the list that the task left does not exist.
         ValueError
-            The selector names several closed tasks, a field is
-            refused, the title holds a line break, a description line is
-            refused, the task cannot take the edit, or no list and no
-            record holds the line of a subtask. Each refusal is raised
-            before anything is written.
+            The journal has an unreadable line, the selector names
+            several closed tasks, a field is refused, the title or a
+            description line is refused, the task cannot take the edit,
+            or no list and no record holds the line of a subtask. Each
+            refusal is raised before anything is written.
         """
         reopen = Reopen(self, edit, attrs, with_subtasks)
         reopen.write()

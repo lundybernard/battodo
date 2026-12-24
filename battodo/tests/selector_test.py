@@ -149,7 +149,7 @@ class TaskRecordTests(TestCase):
         )
 
     def test_task(t) -> None:
-        ret = t.record.task
+        ret = t.record._task
         t.assertIs(ret, t.task)
 
     def test_task_id(t) -> None:

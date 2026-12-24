@@ -6,24 +6,22 @@ The fixture lists are copied to a temporary directory first: `add` and
 
 `-p` takes a whole number that `int` reads. A superscript digit is not
 one, so `add` and `update` refuse it, write nothing, and journal no event.
-`add --help` states the priority of a task with no `-p`.
+The help of `list <list> add` states the priority of a task with no `-p`.
 """
 
 from datetime import datetime
 from pathlib import Path
-from shutil import copytree
-from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
 from battodo.journal import Journal
-from tests.environment import CLOCK, TZ
+from tests.environment import CLOCK, SOURCE_VAR, TZ
+from tests.sources import source_dir
 
 from .cli_runner import run_cli
 
 FIXTURES = Path(__file__).parent / 'data' / 'todo'
 FROZEN = datetime(2026, 8, 5, 10, 30, tzinfo=TZ)
-SOURCE_VAR = 'BATTODO_VIEW_SOURCE_DIR'
 
 
 class PriorityCommandTests(TestCase):
@@ -32,10 +30,7 @@ class PriorityCommandTests(TestCase):
     maxDiff = None
 
     def setUp(t) -> None:
-        tmp = TemporaryDirectory()
-        t.addCleanup(tmp.cleanup)
-        t.source = Path(tmp.name) / 'todo'
-        copytree(FIXTURES, t.source)
+        t.source = source_dir(t, FIXTURES)
         t.env = {SOURCE_VAR: str(t.source)}
 
         patcher = patch(CLOCK, autospec=True)
@@ -45,7 +40,9 @@ class PriorityCommandTests(TestCase):
 
     def test_add_help(t) -> None:
         # The width keeps the help of the option on one line.
-        ret, _, code = run_cli(['add', '--help'], t.env | {'COLUMNS': '200'})
+        ret, _, code = run_cli(
+            ['list', 'work', 'add', '--help'], t.env | {'COLUMNS': '200'}
+        )
 
         t.assertIn(
             'priority multiplier, 0 and up; absent reads as the neutral 1\n',
@@ -56,13 +53,13 @@ class PriorityCommandTests(TestCase):
     def test_priority_refused(t) -> None:
         """A superscript digit reports on stderr and writes nothing."""
         commands = (
-            ('add', 'work', 'Rx refill', '-p', '²'),
-            ('update', 'Overdue task', '-p', '²'),
+            ('list', 'work', 'add', 'A new task', '-p', '²'),
+            ('task', 'Overdue task', 'update', '-p', '²'),
         )
         original = (t.source / 'work.md').read_text(encoding='utf-8')
 
         for args in commands:
-            with t.subTest(command=args[0]):
+            with t.subTest(command=args[2]):
                 ret = run_cli(list(args), t.env)
 
                 t.assertEqual(

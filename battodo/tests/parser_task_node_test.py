@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import date
 from typing import Any
 from unittest import TestCase
@@ -52,6 +53,52 @@ class TaskNodeTests(TestCase):
             t.tk.fields = {}
             ret = t.tk.due
             t.assertIsNone(ret)
+
+    @patch.object(TaskNode, '_readable_dues', new_callable=PropertyMock)
+    def test_earliest_due(t, readable_dues: PropertyMock) -> None:
+        with t.subTest('the earliest date'):
+            readable_dues.return_value = ['2026-01-02', '2026-01-01']
+            ret = t.tk.earliest_due
+            t.assertEqual(ret, '2026-01-01')
+
+        with t.subTest('the first text of one date in two forms'):
+            readable_dues.return_value = ['20260101', '2026-01-01']
+            ret = t.tk.earliest_due
+            t.assertEqual(ret, '20260101')
+
+        with t.subTest('the stored text where no date can be read'):
+            readable_dues.return_value = []
+            t.tk.fields = {'DUE': 'YYYY-MM-DD'}
+
+            ret = t.tk.earliest_due
+
+            t.assertEqual(ret, 'YYYY-MM-DD')
+
+        with t.subTest('absent where the task has no due date either'):
+            readable_dues.return_value = []
+            t.tk.fields = {}
+
+            ret = t.tk.earliest_due
+
+            t.assertIsNone(ret)
+
+    @patch.object(TaskNode, '_open_subtasks', new_callable=PropertyMock)
+    def test__readable_dues(t, open_subtasks: PropertyMock) -> None:
+        open_subtasks.return_value = [
+            Mock(spec=['due'], due='2026-01-01'),
+            Mock(spec=['due'], due=None),
+            Mock(spec=['due'], due='YYYY-MM-DD'),
+        ]
+
+        with t.subTest('the date of the task, then those of its subtasks'):
+            t.tk.fields = {'DUE': '2026-01-02'}
+            ret = t.tk._readable_dues
+            t.assertEqual(ret, ['2026-01-02', '2026-01-01'])
+
+        with t.subTest('a task with no due date adds none'):
+            t.tk.fields = {}
+            ret = t.tk._readable_dues
+            t.assertEqual(ret, ['2026-01-01'])
 
     def test_added(t) -> None:
         with t.subTest('the field reads back as it stands'):
@@ -147,6 +194,39 @@ class TaskNodeTests(TestCase):
             ret = t.tk.repeating_subtasks
 
             t.assertEqual(ret, [])
+
+    def test__open_subtasks(t) -> None:
+        below = TaskNode(
+            raw_index=4,
+            indent=4,
+            done=False,
+            title='An open step below a closed one',
+            fields={},
+        )
+        closed = TaskNode(
+            raw_index=3,
+            indent=2,
+            done=True,
+            title='A closed step',
+            fields={},
+            children=[below],
+        )
+        last = TaskNode(
+            raw_index=5,
+            indent=2,
+            done=False,
+            title='A last step',
+            fields={},
+        )
+
+        with t.subTest('a task with no subtask has none'):
+            ret = t.tk._open_subtasks
+            t.assertEqual(ret, [])
+
+        with t.subTest('each open one, at any depth, in file order'):
+            t.tk.children = [closed, last]
+            ret = t.tk._open_subtasks
+            t.assertEqual(ret, [below, last])
 
     def test_block(t) -> None:
         with t.subTest('a task alone owns its own line'):
@@ -273,6 +353,48 @@ class TaskNodeTests(TestCase):
         ret = t.tk.listed_snapshot('a-list')
 
         t.assertEqual(ret, {'title': 'A task', 'list': 'a-list'})
+
+    def test_with_subtask_ids(t) -> None:
+        below = TaskNode(
+            raw_index=4,
+            indent=4,
+            done=False,
+            title='A step below',
+            fields={},
+        )
+        step = TaskNode(
+            raw_index=3,
+            indent=2,
+            done=False,
+            title='A step with an empty id',
+            fields={'ID': '', 'LOE': '1'},
+            children=[below],
+        )
+        left_out = TaskNode(
+            raw_index=5,
+            indent=2,
+            done=True,
+            title='A step that the ids leave out',
+            fields={'LOE': '1'},
+        )
+        t.tk.children = [step, left_out]
+
+        ret = t.tk.with_subtask_ids({2: 'tk01ab', 3: 'st02cd', 4: 'be03ef'})
+
+        with t.subTest('each task below takes its id, at any depth'):
+            identified = replace(
+                step,
+                fields={'ID': 'st02cd', 'LOE': '1'},
+                children=[replace(below, fields={'ID': 'be03ef'})],
+            )
+            t.assertEqual(ret, replace(t.tk, children=[identified, left_out]))
+
+        with t.subTest('a new id takes the place of an empty one'):
+            t.assertEqual([*ret.children[0].fields], ['ID', 'LOE'])
+
+        with t.subTest('the task that it copies stays as it is'):
+            t.assertEqual(step.fields, {'ID': '', 'LOE': '1'})
+            t.assertEqual(below.fields, {})
 
     def test_field_delta(t) -> None:
         t.tk.fields = {'P': '2', 'DUE': '2026-08-01', 'ID': ''}

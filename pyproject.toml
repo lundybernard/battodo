@@ -178,13 +178,13 @@ _oracle = "python -m unittest discover --top-level-directory tests --start-direc
 ruff = "*"
 
 [tool.pixi.feature.lint.tasks]
-_lint = "ruff check battodo tests && ruff format --check battodo tests"
+_lint = "ruff check battodo scripts tests && ruff format --check battodo scripts tests"
 
 [tool.pixi.feature.typecheck.dependencies]
 mypy = "*"
 
 [tool.pixi.feature.typecheck.tasks]
-_typecheck = "mypy battodo tests"
+_typecheck = "mypy battodo scripts tests"
 
 # Mutation testing: the structural answer to a 100%-coverage suite that
 # still ships bugs (docs/lessons/). mutmut 3 drives pytest in-process —
@@ -194,19 +194,22 @@ _typecheck = "mypy battodo tests"
 pytest = "*"
 
 [tool.pixi.feature.mutation.pypi-dependencies]
-mutmut = ">=3.6"
+# scripts/mutmut_properties.py replaces two functions of mutmut 3.8.
+# `pixi update` obeys this bound: check for mutmut 3.9 by hand.
+mutmut = ">=3.8,<3.9"
 
 [tool.pixi.feature.mutation.tasks]
 # Files mutmut does NOT mutate get re-copied unconditionally every run,
 # and the copy chmods its destination — EPERM when the existing copy
 # belongs to another user. Pre-delete them: the
-# do_not_mutate set plus pyproject.toml and the top-level tests/, both
-# of which mutmut always copies.
+# do_not_mutate set plus pyproject.toml, the also_copy set and the
+# top-level tests/, each of which mutmut always copies.
 # Test directories are swept by name rather than listed one by one, so
 # a new test package needs no update here.
 # The mutated sources under mutants/battodo are skipped if they already
 # exist, so they stay put as the incremental cache.
-_mutate = "rm -rf mutants/pyproject.toml mutants/tests mutants/battodo/_version.py mutants/battodo/messages.py && find mutants/battodo -type d -name tests -prune -exec rm -rf '{}' + 2>/dev/null; mutmut run"
+# Plain mutmut 3.8 makes no mutant for a property, so the script runs it.
+_mutate = "rm -rf mutants/pyproject.toml mutants/scripts mutants/tests mutants/battodo/_version.py mutants/battodo/messages.py && find mutants/battodo -type d -name tests -prune -exec rm -rf '{}' + 2>/dev/null; scripts/mutmut_properties.py run"
 
 # Interpreter-only features: one per CPython in requires-python. They
 # carry no tools — pair one with `test` to get that version's suite.
@@ -273,6 +276,8 @@ skip_empty = true
 
 [tool.mutmut]
 source_paths = ["battodo"]
+# The cli suite runs a script, and mutmut runs the suites in mutants/.
+also_copy = ["scripts"]
 # Patterns are fnmatch against the path. Tests are the oracle, not the
 # subject. _version.py is build-time metadata the coverage gate omits
 # too — nothing imports it at runtime, so its mutants are unkillable by
@@ -301,6 +306,12 @@ cache_dir = ".cache/mypy"
 # strict = true is the goal; the imported template code needs a full
 # annotation pass first (74 errors under --strict). Tracked in
 # docs/lessons/project-template.md.
+
+# scripts/mutmut_properties.py imports these two. Only the mutation
+# environment holds them.
+[[tool.mypy.overrides]]
+module = ["libcst.*", "mutmut.*"]
+ignore_missing_imports = true
 
 # === Ruff === #
 [tool.ruff]

@@ -90,3 +90,47 @@ authority to escape.
   removes it from the read path.
 - A project that exports and removes btd keeps its history only in the
   exported history file; re-adopting later means bootstrapping fresh.
+
+## Amendment — 2026-12-23
+
+The owner ruled on two points of the bootstrap (#150).
+
+**The existing lists move into the journal through a one-time migration
+that the owner runs, not through a feature of the tool.** The migration
+is a script with a dry run and a backup. The tool gets no import command,
+and `btodo init` changes nothing on an initialized directory. Only one
+source directory exists, so the migration does not cover a second host, a
+second run, or a later user who has lists and no journal.
+
+This rule replaces four texts:
+
+- "Bootstrap imports an existing markdown todo directory as genesis
+  events" in the Decision;
+- `bootstrap` as a part of the CLI surface, in the second Consequence;
+- the third Consequence, on the markdown importer;
+- "re-adopting later means bootstrapping fresh" in the last Consequence.
+
+The export and the exit guarantee stand.
+
+**The migration drops each blank line between two tasks, and the hint
+line `<!-- Add items here ... -->`.** The dry run shows each one. Any
+other line between two tasks that belongs to no task stops the script,
+which names the list. A generated list has no place for such a line, and
+the stop keeps the migration from losing its text. This rule completes
+the ADR, which does not say what the import drops.
+
+## Amendment — 2026-12-24
+
+The owner ruled on a directory that has no history (#226).
+
+**The configured source directory needs a history.** btodo refuses a
+`source_dir` that holds no history file, and the error names `init`
+([ADR 0031](../0031-history-file-marks-a-source.md)). For that directory,
+this rule replaces "Lists that have not adopted btd are **read-only
+markdown** — merged into views, never journaled" in the Decision. btodo
+does not show its lists before `init`.
+
+The case of a directory that a source includes stays open. No
+configuration can name one today. The design of the include list (#224)
+decides whether such a directory shows read-only without a history, as
+the Decision says, or needs one too.

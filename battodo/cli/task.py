@@ -1,8 +1,12 @@
-"""The commands that act on one task: each function builds one."""
+"""The noun `task`, and the commands that act on one task.
+
+Each public function builds one of them.
+"""
 
 from argparse import ArgumentParser
 
 from ..lib import (
+    add_subtask,
     annotate_item,
     complete_item,
     get_history,
@@ -10,77 +14,83 @@ from ..lib import (
     update_item,
 )
 from ..messages import MESSAGES
-from .command import Command
-from .options import output_form
+from .command import Command, Noun
+from .options import new_task, output_form
 
 
-def show() -> Command:
-    return Command('show', get_item, _selector('show'), output_form())
+def task() -> Noun:
+    # The help lists the commands in this order.
+    commands = (show(), history(), update(), done(), note(), add())
+    return Noun('task', _selector(), *commands)
 
 
-def _selector(command: str) -> ArgumentParser:
-    """The argument that names the task, with the texts of one command."""
+def _selector() -> ArgumentParser:
+    """The argument that names the task."""
     parser = ArgumentParser(add_help=False)
     parser.add_argument(
         'selector',
-        metavar=MESSAGES[f'{command}.selector.metavar'],
-        help=MESSAGES[f'{command}.selector.help'],
+        metavar=MESSAGES['task.selector.metavar'],
+        help=MESSAGES['task.selector.help'],
     )
     return parser
 
 
+def show() -> Command:
+    return Command('task.show', get_item, output_form())
+
+
 def history() -> Command:
-    return Command('history', get_history, _selector('history'), output_form())
+    return Command('task.history', get_history, output_form())
 
 
 def update() -> Command:
-    return Command(
-        'update', update_item, _selector('update'), _update_arguments()
-    )
+    return Command('task.update', update_item, _update_arguments())
 
 
 def _update_arguments() -> ArgumentParser:
     parser = ArgumentParser(add_help=False)
     parser.add_argument(
-        '-p', '--priority', help=MESSAGES['update.priority.help']
+        '-p', '--priority', help=MESSAGES['task.update.priority.help']
     )
-    parser.add_argument('--due', help=MESSAGES['update.due.help'])
-    parser.add_argument('--repeat', help=MESSAGES['update.repeat.help'])
-    parser.add_argument('--tags', help=MESSAGES['update.tags.help'])
-    parser.add_argument('--title', help=MESSAGES['update.title.help'])
+    parser.add_argument('--due', help=MESSAGES['task.update.due.help'])
+    parser.add_argument('--repeat', help=MESSAGES['task.update.repeat.help'])
+    parser.add_argument('--tags', help=MESSAGES['task.update.tags.help'])
+    parser.add_argument('--title', help=MESSAGES['task.update.title.help'])
     parser.add_argument(
-        '--description', help=MESSAGES['update.description.help']
+        '--description', help=MESSAGES['task.update.description.help']
     )
-    parser.add_argument('--attrs', help=MESSAGES['update.attrs.help'])
-    parser.add_argument('--note', help=MESSAGES['update.note.help'])
+    parser.add_argument('--attrs', help=MESSAGES['task.update.attrs.help'])
+    parser.add_argument('--note', help=MESSAGES['task.update.note.help'])
     parser.add_argument(
-        '--list', dest='list_name', help=MESSAGES['update.list.help']
+        '--list', dest='list_name', help=MESSAGES['task.update.list.help']
     )
     parser.add_argument(
         '--with-subtasks',
         action='store_true',
-        help=MESSAGES['update.with_subtasks.help'],
+        help=MESSAGES['task.update.with_subtasks.help'],
     )
     return parser
 
 
 def done() -> Command:
-    return Command('done', complete_item, _selector('done'), _done_arguments())
+    return Command('task.done', complete_item, _done_arguments())
 
 
 def _done_arguments() -> ArgumentParser:
     parser = ArgumentParser(add_help=False)
-    parser.add_argument('--date', help=MESSAGES['done.date.help'])
+    parser.add_argument('--date', help=MESSAGES['task.done.date.help'])
     parser.add_argument(
-        '--scratch', action='store_true', help=MESSAGES['done.scratch.help']
+        '--scratch',
+        action='store_true',
+        help=MESSAGES['task.done.scratch.help'],
     )
-    parser.add_argument('--attrs', help=MESSAGES['done.attrs.help'])
-    parser.add_argument('--note', help=MESSAGES['done.note.help'])
+    parser.add_argument('--attrs', help=MESSAGES['task.done.attrs.help'])
+    parser.add_argument('--note', help=MESSAGES['task.done.note.help'])
     return parser
 
 
 def note() -> Command:
-    return Command('note', annotate_item, _selector('note'), _note_arguments())
+    return Command('task.note', annotate_item, _note_arguments())
 
 
 def _note_arguments() -> ArgumentParser:
@@ -88,8 +98,12 @@ def _note_arguments() -> ArgumentParser:
     parser.add_argument(
         'text',
         nargs='?',
-        metavar=MESSAGES['note.text.metavar'],
-        help=MESSAGES['note.text.help'],
+        metavar=MESSAGES['task.note.text.metavar'],
+        help=MESSAGES['task.note.text.help'],
     )
-    parser.add_argument('--attrs', help=MESSAGES['note.attrs.help'])
+    parser.add_argument('--attrs', help=MESSAGES['task.note.attrs.help'])
     return parser
+
+
+def add() -> Command:
+    return Command('task.add', add_subtask, new_task())

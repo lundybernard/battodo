@@ -11,6 +11,9 @@ curve is below 1 far ahead of the due date, rises through the due date,
 and caps when the item is long overdue. Every term is *bounded*, so no
 item outgrows its priority.
 
+The due date of an item is the earliest of its own and those of its open
+subtasks.
+
 Every field is read tolerantly. These files are typed into by hand and
 carry placeholders such as `[DUE:YYYY-MM-DD]`; an unreadable field
 contributes nothing and never raises.
@@ -76,12 +79,13 @@ def multiplier(task: TaskNode) -> float:
 
 
 def due_factor(task: TaskNode, today: date, curve: Curve) -> float:
-    """How the due date scales the rank, read off `curve`.
+    """How the earliest due date scales the rank, read off `curve`.
 
     Parameters
     ----------
     task : TaskNode
-        Any task; `DUE` may be absent or unreadable.
+        Any task; its `DUE` and those of its subtasks may be absent or
+        unreadable.
     today : date
         The day the rank is for.
     curve : Curve
@@ -91,9 +95,9 @@ def due_factor(task: TaskNode, today: date, curve: Curve) -> float:
     -------
     float
         1.0 for a task with no readable due date. Otherwise the curve's
-        factor at today minus the due date.
+        factor at today minus the earliest due date.
     """
-    due = parse_date(task.due)
+    due = parse_date(task.earliest_due)
     if due is None:
         return UNDATED_FACTOR
     days = max((today - due).days, curve[0][0])

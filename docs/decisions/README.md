@@ -25,3 +25,6 @@ stands for; its component ADRs take the following numbers.
 | [0028](0028-update-repeat.md) | update sets, changes and clears a repeat | Accepted |
 | [0029](0029-subtask-repeat.md) | A subtask may repeat, and keeps its parent open | Accepted |
 | [0030](0030-every-child-is-a-subtask.md) | Every indented child is a subtask | Accepted |
+| [0031](0031-history-file-marks-a-source.md) | The history file marks a source | Accepted |
+| [0032](0032-commands-by-task-and-list.md) | The commands stand under the task or the list they act on | Accepted |
+| [0033](0033-source-dir-at-the-top-level.md) | `source_dir` is a top-level configuration item | Accepted |

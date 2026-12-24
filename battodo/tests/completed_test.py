@@ -1,20 +1,12 @@
 from datetime import UTC, date, datetime
 from pathlib import Path
 from unittest import TestCase
-from unittest.mock import MagicMock, Mock, PropertyMock, call, patch, sentinel
+from unittest.mock import MagicMock, Mock, patch, sentinel
 
 from ..completed import (
     CompletedError,
     Digest,
-    DigestJsonView,
-    DigestView,
-    Group,
-    GroupJsonView,
-    GroupView,
-    PageSection,
     Record,
-    RecordJsonView,
-    RecordView,
     read_attributes,
     read_record,
     split_attributes,
@@ -151,8 +143,8 @@ class DigestTests(TestCase):
             # may hold any other line break. The title shows it as the
             # space it collapses to.
             t.log.read_text.return_value = (
-                '2026-08-05 | work | DONE | Pay\u2028the bill\n'
-                '2026-08-05 | work | DONE | Fix\x85it\n'
+                '2026-08-05 | work | DONE | A line\u2028break\n'
+                '2026-08-05 | work | DONE | A next\x85line\n'
             )
             digest = Digest(t.directory, NOW, period='today')
 
@@ -160,7 +152,7 @@ class DigestTests(TestCase):
 
             t.assertEqual(
                 [found.title for found in ret],
-                ['Pay the bill', 'Fix it'],
+                ['A line break', 'A next line'],
             )
 
     def test_groups(t) -> None:
@@ -200,16 +192,16 @@ class DigestFromConfigTests(TestCase):
     The decode from configuration values to what a digest takes.
     """
 
-    def setUp(t) -> None:
-        t.conf = Mock(spec=['view'])
-        t.conf.view = Mock(spec=['source_dir'])
-        t.conf.view.source_dir = '~/a-source-dir'
+    @patch(f'{SRC}.TodoSource', autospec=True)
+    def test_from_config(t, todo_source: MagicMock) -> None:
+        source = Mock(spec=['path'], path=Path('a-source-dir'))
+        todo_source.from_config.return_value = source
 
-    def test_from_config(t) -> None:
-        digest = Digest.from_config(t.conf, NOW, period='month')
+        digest = Digest.from_config(sentinel.conf, NOW, period='month')
 
-        with t.subTest('the source directory is left unexpanded'):
-            t.assertEqual(digest._directory, Path('~/a-source-dir'))
+        with t.subTest('the directory is the one of the source'):
+            t.assertEqual(digest._directory, Path('a-source-dir'))
+            todo_source.from_config.assert_called_once_with(sentinel.conf)
 
         with t.subTest('the clock is the one it was given'):
             t.assertEqual(digest._now, NOW)
@@ -222,42 +214,36 @@ class ReadRecordTests(TestCase):
     """Unit tests for battodo.completed.read_record."""
 
     def test_record(t) -> None:
+        expected = Record(date(2026, 8, 4), 'chores', 'A completed task')
         ret = read_record('2026-08-04 | chores | DONE | A completed task')
-
-        t.assertEqual(
-            ret,
-            Record(date(2026, 8, 4), 'chores', 'A completed task'),
-        )
+        t.assertEqual(ret, expected)
 
     def test_title(t) -> None:
         titles = {
             'the title keeps its ancestry, and loses its fields': (
-                '2026-08-04 | work | DONE | Deck > Chip [LOE:2] [P:4]',
-                'Deck > Chip',
+                '2026-08-04 | work | DONE | A parent > A record [LOE:2] [P:4]',
+                'A parent > A record',
             ),
             'a field inside a title leaves no gap behind': (
-                '2026-08-04 | work | DONE | Ship [P:4] it',
-                'Ship it',
+                '2026-08-04 | work | DONE | A split [P:4] title',
+                'A split title',
             ),
             'a separator inside a title is part of the title': (
-                '2026-08-04 | work | DONE | Ship it | today',
-                'Ship it | today',
+                '2026-08-04 | work | DONE | A title | its rest',
+                'A title | its rest',
             ),
         }
 
         for name, (line, title) in titles.items():
             with t.subTest(name):
+                expected = Record(date(2026, 8, 4), 'work', title)
                 ret = read_record(line)
-
-                t.assertEqual(
-                    ret,
-                    Record(date(2026, 8, 4), 'work', title),
-                )
+                t.assertEqual(ret, expected)
 
     def test_skipped(t) -> None:
         skipped = {
             'an abandoned task is no completion': (
-                '2026-08-04 | work | SCRATCHED | Drop it'
+                '2026-08-04 | work | SCRATCHED | A scratched record'
             ),
             'a comment carries no date': (
                 '<!-- YYYY-MM-DD | CATEGORY | DONE | TITLE -->'
@@ -274,16 +260,19 @@ class ReadRecordTests(TestCase):
 
     def test_attributes(t) -> None:
         line = (
-            '2026-08-04 | work | DONE | Deck > Chip [LOE:2] '
-            '[attrs:{"cost": "45.00"}]'
+            '2026-08-04 | work | DONE | A parent > A record [LOE:2] '
+            '[attrs:{"a_key": "a value"}]'
+        )
+        expected = Record(
+            date(2026, 8, 4),
+            'work',
+            'A parent > A record',
+            {'a_key': 'a value'},
         )
 
         ret = read_record(line)
 
-        t.assertEqual(
-            ret,
-            Record(date(2026, 8, 4), 'work', 'Deck > Chip', {'cost': '45.00'}),
-        )
+        t.assertEqual(ret, expected)
 
 
 class SplitAttributesTests(TestCase):
@@ -292,16 +281,16 @@ class SplitAttributesTests(TestCase):
     def test_block(t) -> None:
         cases = {
             'the block after the fields leaves the text': (
-                'Ship | it, x=1 [P:4] [attrs:{"cost": "45.00"}]',
-                ('Ship | it, x=1 [P:4] ', {'cost': '45.00'}),
+                'A title | its rest, x=1 [P:4] [attrs:{"a_key": "a value"}]',
+                ('A title | its rest, x=1 [P:4] ', {'a_key': 'a value'}),
             ),
             'a value may hold the mark and a bracket': (
-                'Ship [attrs:{"note": "[attrs:{} ]"}]',
-                ('Ship ', {'note': '[attrs:{} ]'}),
+                'A title [attrs:{"note": "[attrs:{} ]"}]',
+                ('A title ', {'note': '[attrs:{} ]'}),
             ),
             'a mark in the text before the block stays text': (
-                'Read [attrs:{"a": "b"} later [attrs:{"cost": "4"}]',
-                ('Read [attrs:{"a": "b"} later ', {'cost': '4'}),
+                'Read [attrs:{"a": "b"} later [attrs:{"a_key": "4"}]',
+                ('Read [attrs:{"a": "b"} later ', {'a_key': '4'}),
             ),
         }
 
@@ -312,7 +301,7 @@ class SplitAttributesTests(TestCase):
 
     def test_text(t) -> None:
         cases = {
-            'a text with no mark': 'Ship it [P:4]',
+            'a text with no mark': 'A title [P:4]',
             'a mark that opens no block': 'Keep [attrs:x] as text',
             'a block that is not the end of the text': (
                 'Read [attrs:{"a": "b"}] later'
@@ -329,310 +318,18 @@ class ReadAttributesTests(TestCase):
     """Unit tests for battodo.completed.read_attributes."""
 
     def test_attributes(t) -> None:
-        ret = read_attributes('{"cost": "45.00", "note": "Paid]"}]')
-        t.assertEqual(ret, {'cost': '45.00', 'note': 'Paid]'})
+        ret = read_attributes('{"a_key": "a value", "note": "A note]"}]')
+        t.assertEqual(ret, {'a_key': 'a value', 'note': 'A note]'})
 
     def test_unread(t) -> None:
         cases = {
-            'no closing bracket': '{"cost": "45.00"}',
-            'no JSON before it': '{cost=45.00}]',
-            'JSON that is not an object': '["cost"]]',
-            'a value that is not text': '{"cost": 45}]',
+            'no closing bracket': '{"a_key": "a value"}',
+            'no JSON before it': '{a_key=a value}]',
+            'JSON that is not an object': '["a_key"]]',
+            'a value that is not text': '{"a_key": 45}]',
         }
 
         for name, block in cases.items():
             with t.subTest(name):
                 ret = read_attributes(block)
                 t.assertIsNone(ret)
-
-
-class DigestViewTests(TestCase):
-    """Unit tests for battodo.completed.DigestView."""
-
-    def setUp(t) -> None:
-        t.records = [
-            Record(date(2026, 7, 30), 'work', 'A record of the week'),
-            Record(
-                date(2026, 8, 2),
-                'unlisted',
-                'A record of another category',
-            ),
-        ]
-        t.digest = Mock(spec=Digest)
-        t.digest.period = 'week'
-        t.digest.start = date(2026, 7, 30)
-        t.digest.end = TODAY
-        t.digest.records = t.records
-        t.digest.groups = [
-            Group('work', t.records[:1]),
-            Group('unlisted', t.records[1:]),
-        ]
-
-        t.v = DigestView(t.digest)
-
-    def test_span(t) -> None:
-        with t.subTest('the first day and the last'):
-            ret = t.v._span
-            t.assertEqual(ret, '2026-07-30 to 2026-08-05')
-
-        with t.subTest('a single day reads as one date'):
-            t.digest.start = TODAY
-            ret = t.v._span
-            t.assertEqual(ret, '2026-08-05')
-
-    def test_header(t) -> None:
-        ret = t.v._header
-
-        t.assertEqual(
-            ret,
-            'Completed week: 2026-07-30 to 2026-08-05 — 2 done',
-        )
-
-    @patch.object(DigestView, '_page', new_callable=PropertyMock)
-    def test_text(t, page: PropertyMock) -> None:
-        ret = t.v.text
-        t.assertIs(ret, page.return_value.text)
-
-    @patch(f'{SRC}.Page', autospec=True)
-    @patch.object(DigestView, '_sections', new_callable=PropertyMock)
-    @patch.object(DigestView, '_header', new_callable=PropertyMock)
-    def test_page(
-        t,
-        header: PropertyMock,
-        sections: PropertyMock,
-        page: MagicMock,
-    ) -> None:
-        ret = t.v._page
-
-        page.assert_called_once_with(
-            header.return_value,
-            ('DATE', 'TASK'),
-            ('<', '<'),
-            sections.return_value,
-        )
-        t.assertIs(ret, page.return_value)
-
-    @patch(f'{SRC}.GroupView', autospec=True)
-    def test_sections(t, group_view: MagicMock) -> None:
-        ret = t.v._sections
-
-        # One per group, in the digest's order.
-        t.assertEqual(ret, [group_view.return_value.section] * 2)
-        t.assertEqual(
-            group_view.call_args_list,
-            [call(group) for group in t.digest.groups],
-        )
-
-
-class GroupViewTests(TestCase):
-    """Unit tests for battodo.completed.GroupView."""
-
-    def setUp(t) -> None:
-        t.group = Mock(spec=Group)
-        t.group.name = 'a-category'
-        t.gv = GroupView(t.group)
-
-    @patch.object(GroupView, '_rows', new_callable=PropertyMock)
-    def test_section(t, rows: PropertyMock) -> None:
-        ret = t.gv.section
-        t.assertEqual(ret, PageSection('a-category', rows.return_value))
-
-    @patch(f'{SRC}.RecordView', autospec=True)
-    def test_rows(t, record_view: MagicMock) -> None:
-        first = Mock(spec=Record)
-        second = Mock(spec=Record)
-        t.group.records = [first, second]
-
-        ret = t.gv._rows
-
-        # The cells of each record, in the group's order.
-        t.assertEqual(ret, [record_view.return_value.cells] * 2)
-        t.assertEqual(
-            record_view.call_args_list,
-            [call(first), call(second)],
-        )
-
-
-class RecordViewTests(TestCase):
-    """Unit tests for battodo.completed.RecordView."""
-
-    def setUp(t) -> None:
-        t.record = Record(date(2026, 8, 4), 'chores', 'A parent > A record')
-        t.rv = RecordView(t.record)
-
-    @patch.object(RecordView, '_task', new_callable=PropertyMock)
-    def test_cells(t, task: PropertyMock) -> None:
-        task.return_value = 'A task cell'
-        ret = t.rv.cells
-        t.assertEqual(ret, ('2026-08-04', 'A task cell'))
-
-    @patch.object(RecordView, '_attributes', new_callable=PropertyMock)
-    def test_task(t, attributes: PropertyMock) -> None:
-        with t.subTest('the title alone'):
-            attributes.return_value = ''
-            ret = t.rv._task
-            t.assertEqual(ret, 'A parent > A record')
-
-        with t.subTest('the attributes follow the title'):
-            attributes.reset_mock()
-            attributes.return_value = 'cost=45.00'
-            ret = t.rv._task
-            t.assertEqual(ret, 'A parent > A record cost=45.00')
-
-    @patch.object(RecordView, '_pairs', new_callable=PropertyMock)
-    def test_attributes(t, pairs: PropertyMock) -> None:
-        with t.subTest('none'):
-            pairs.return_value = []
-            ret = t.rv._attributes
-            t.assertEqual(ret, '')
-
-        with t.subTest('each after the last'):
-            pairs.reset_mock()
-            pairs.return_value = ['a-key=a-value', 'cost=45.00']
-            ret = t.rv._attributes
-            t.assertEqual(ret, 'a-key=a-value, cost=45.00')
-
-    def test_pairs(t) -> None:
-        with t.subTest('none'):
-            ret = t.rv._pairs
-            t.assertEqual(ret, [])
-
-        with t.subTest('each as key=value, in the order logged'):
-            t.rv._record = Record(
-                date(2026, 8, 4),
-                'chores',
-                'A parent > A record',
-                {'place': 'Main St, Suite 4', 'cost': '45.00'},
-            )
-
-            ret = t.rv._pairs
-
-            t.assertEqual(ret, ['place=Main St, Suite 4', 'cost=45.00'])
-
-    def test_record(t) -> None:
-        ret = t.rv._record
-        t.assertIs(ret, t.record)
-
-
-class DigestJsonViewTests(TestCase):
-    """Unit tests for battodo.completed.DigestJsonView."""
-
-    def setUp(t) -> None:
-        t.digest = Mock(spec=Digest)
-        t.digest.period = 'week'
-        t.digest.start = date(2026, 7, 30)
-        t.digest.end = TODAY
-        t.digest.records = [sentinel.record] * 3
-        t.djv = DigestJsonView(t.digest)
-
-    @patch(f'{SRC}.dumps', autospec=True)
-    @patch.object(DigestJsonView, '_data', new_callable=PropertyMock)
-    def test_json(t, data: PropertyMock, dumps: MagicMock) -> None:
-        ret = t.djv.json
-        # Serialized, indented for a person to read too.
-        dumps.assert_called_once_with(data.return_value, indent=2)
-        t.assertIs(ret, dumps.return_value)
-
-    @patch.object(DigestJsonView, '_groups', new_callable=PropertyMock)
-    def test_data(t, groups: PropertyMock) -> None:
-        group = Mock(spec=GroupJsonView)
-        group.data = {'name': 'work'}
-        groups.return_value = [group]
-
-        ret = t.djv._data
-
-        # A digest abridges nothing: the total counts every record.
-        t.assertEqual(
-            ret,
-            {
-                'period': 'week',
-                'start': '2026-07-30',
-                'end': '2026-08-05',
-                'total': 3,
-                'categories': [{'name': 'work'}],
-            },
-        )
-
-    @patch(f'{SRC}.GroupJsonView', autospec=True)
-    def test_groups(t, group_json_view: MagicMock) -> None:
-        first = Mock(spec=Group)
-        second = Mock(spec=Group)
-        t.digest.groups = [first, second]
-
-        ret = t.djv._groups
-
-        # One per group, in the digest's order.
-        t.assertEqual(ret, [group_json_view.return_value] * 2)
-        t.assertEqual(
-            group_json_view.call_args_list,
-            [call(first), call(second)],
-        )
-
-
-class GroupJsonViewTests(TestCase):
-    """Unit tests for battodo.completed.GroupJsonView."""
-
-    def setUp(t) -> None:
-        t.group = Mock(spec=Group)
-        t.group.name = 'side-quests'
-        t.gjv = GroupJsonView(t.group)
-
-    @patch.object(GroupJsonView, '_records', new_callable=PropertyMock)
-    def test_data(t, records: PropertyMock) -> None:
-        record = Mock(spec=RecordJsonView)
-        record.data = {'title': 'A record'}
-        records.return_value = [record]
-
-        ret = t.gjv.data
-
-        t.assertEqual(
-            ret,
-            {'name': 'side-quests', 'entries': [{'title': 'A record'}]},
-        )
-
-    @patch(f'{SRC}.RecordJsonView', autospec=True)
-    def test_records(t, record_json_view: MagicMock) -> None:
-        first = Mock(spec=Record)
-        second = Mock(spec=Record)
-        t.group.records = [first, second]
-
-        ret = t.gjv._records
-
-        # One per record, in the group's order.
-        t.assertEqual(ret, [record_json_view.return_value] * 2)
-        t.assertEqual(
-            record_json_view.call_args_list,
-            [call(first), call(second)],
-        )
-
-
-class RecordJsonViewTests(TestCase):
-    """Unit tests for battodo.completed.RecordJsonView."""
-
-    def setUp(t) -> None:
-        t.record = Record(date(2026, 8, 4), 'chores', 'A parent > A record')
-        t.rjv = RecordJsonView(t.record)
-
-    def test_data(t) -> None:
-        with t.subTest('a record without attributes holds an empty map'):
-            ret = t.rjv.data
-            t.assertEqual(
-                ret,
-                {
-                    'date': '2026-08-04',
-                    'title': 'A parent > A record',
-                    'attrs': {},
-                },
-            )
-
-        with t.subTest('and one with them holds each'):
-            t.rjv._record = Record(
-                date(2026, 8, 4),
-                'chores',
-                'A parent > A record',
-                {'cost': '45.00'},
-            )
-
-            ret = t.rjv.data
-
-            t.assertEqual(ret['attrs'], {'cost': '45.00'})

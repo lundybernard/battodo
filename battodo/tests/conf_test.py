@@ -108,6 +108,7 @@ class GetConfigTests(TestCase):
 
         conf = get_config(t.GlobalConfig)
 
+        # The type is the whole fact: `getattr` with a default needs it.
         with t.assertRaises(AttributeError):
             _ = conf._sir_not_appearing_in_this_film
 
@@ -164,7 +165,7 @@ class ConfigFileTests(TestCase):
         # it in the process.
         Path_.side_effect = Path
         Path_.home.return_value = Path('/user')
-        Path_.cwd.return_value = Path('/work')
+        Path_.cwd.return_value = Path('/project')
 
         with t.subTest('the user config directory is the XDG default'):
             ret = t.cf._candidates
@@ -172,7 +173,7 @@ class ConfigFileTests(TestCase):
             t.assertEqual(
                 ret,
                 (
-                    Path('/work/battodo.toml'),
+                    Path('/project/battodo.toml'),
                     Path('/user/.config/battodo/config.toml'),
                 ),
             )
@@ -186,7 +187,7 @@ class ConfigFileTests(TestCase):
             t.assertEqual(
                 ret,
                 (
-                    Path('/work/battodo.toml'),
+                    Path('/project/battodo.toml'),
                     Path('/xdg/battodo/config.toml'),
                 ),
             )
@@ -234,13 +235,13 @@ class ConfigFileTests(TestCase):
 
         with t.subTest('a file the search found is optional'):
             cf = ConfigFile()
-            cf._path = '/work/battodo.toml'
+            cf._path = '/project/battodo.toml'
 
             ret = cf.source
 
             t.assertEqual(ret, TomlSource.return_value)
             TomlSource.assert_called_with(
-                '/work/battodo.toml',
+                '/project/battodo.toml',
                 config_env=None,
                 missing_file_option='ignore',
             )

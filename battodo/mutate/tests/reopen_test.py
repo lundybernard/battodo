@@ -45,13 +45,27 @@ class ReopenTests(TestCase):
             t.assertEqual(ret, {LIST_PATH: sentinel.text})
 
         with t.subTest('a refused text: the path is not read'):
+            text.reset_mock()
             path.reset_mock()
-            text.side_effect = ValueError('refused')
+            text.side_effect = ValueError('a refused text')
 
-            with t.assertRaises(ValueError):
+            with t.assertRaises(ValueError) as caught:
                 _ = t.ro.lists
 
+            t.assertEqual(str(caught.exception), 'a refused text')
             path.assert_not_called()
+
+    @patch.object(Reopen, 'path', new_callable=PropertyMock)
+    def test_lists_read(t, path: PropertyMock) -> None:
+        path.return_value = LIST_PATH
+        t.task.source.named.return_value = Mock(
+            spec=['text'], text='the list as read'
+        )
+
+        ret = t.ro.lists_read
+
+        t.task.source.named.assert_called_once_with('a-list')
+        t.assertEqual(ret, {LIST_PATH: 'the list as read'})
 
     def test_source(t) -> None:
         ret = t.ro.source
@@ -183,7 +197,10 @@ class ReopenTests(TestCase):
         ret = t.ro._task_ids
         again = t.ro._task_ids
 
-        t.assertEqual(task_id.call_args_list, [call(parent), call(child)])
+        t.assertEqual(
+            task_id.call_args_list,
+            [call(t.task.source, parent), call(t.task.source, child)],
+        )
         t.assertEqual(ret, {1: sentinel.top, 4: sentinel.below})
         t.assertIs(again, ret)
 
@@ -299,7 +316,7 @@ class ReopenTests(TestCase):
             Mock(spec=['event'], event=sentinel.top_event),
             Mock(spec=['event'], event=sentinel.named_event),
         ]
-        t.ro._attrs = {'cost': '45.00'}
+        t.ro._attrs = {'a_key': 'a value'}
 
         ret = t.ro.events
 
@@ -314,7 +331,7 @@ class ReopenTests(TestCase):
                     sentinel.named_id,
                     'the-list-left',
                     {'P': ['4', '5']},
-                    {'cost': '45.00'},
+                    {'a_key': 'a value'},
                 ),
             ],
         )
@@ -372,17 +389,6 @@ class ReopenTests(TestCase):
 
                 t.assertEqual(ret, ('a-list', joined))
 
-        with t.subTest('another file of the name it left: None'):
-            path.reset_mock()
-            restoration.reset_mock()
-            # The file of the list it left is `.md.md`.
-            restoration.return_value.list_left = '.md'
-            path.return_value = LIST_PATH.with_name('.md')
-
-            ret = t.ro._list_change
-
-            t.assertIsNone(ret)
-
 
 class OpenedTaskTests(TestCase):
     """Unit tests for battodo.mutate.reopen.OpenedTask."""
@@ -400,7 +406,7 @@ class OpenedTaskTests(TestCase):
     def test_event(t, delta: PropertyMock, task_event: MagicMock) -> None:
         delta.return_value = sentinel.delta
         t.ot._ancestry = ancestry_of(parent_node(), t.node, path='a path')
-        t.ot._attrs = {'cost': '45.00'}
+        t.ot._attrs = {'a_key': 'a value'}
 
         ret = t.ot.event
 
@@ -411,7 +417,7 @@ class OpenedTaskTests(TestCase):
             'a-list',
             delta=sentinel.delta,
             path='a path',
-            attrs={'cost': '45.00'},
+            attrs={'a_key': 'a value'},
         )
         t.assertIs(ret, task_event.return_value.event)
 
@@ -425,24 +431,20 @@ class OpenedTaskTests(TestCase):
 
             ret = t.ot._delta
 
-            t.assertEqual(
-                list(ret.items()),
-                [('P', ['4', '5']), ('done', [True, False])],
-            )
+            in_order = [('P', ['4', '5']), ('done', [True, False])]
+            t.assertEqual([*ret.items()], in_order)
 
         with t.subTest('a task with no id takes one before the opening'):
             t.task_id.delta = {'ID': [None, 'pp02cd']}
 
             ret = t.ot._delta
 
-            t.assertEqual(
-                list(ret.items()),
-                [
-                    ('P', ['4', '5']),
-                    ('ID', [None, 'pp02cd']),
-                    ('done', [True, False]),
-                ],
-            )
+            in_order = [
+                ('P', ['4', '5']),
+                ('ID', [None, 'pp02cd']),
+                ('done', [True, False]),
+            ]
+            t.assertEqual([*ret.items()], in_order)
             # The changes that the reopen gives stay as they were.
             t.assertEqual(t.ot._raw_delta, {'P': ['4', '5']})
 

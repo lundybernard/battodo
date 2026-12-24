@@ -50,13 +50,20 @@ class CompletionTests(TestCase):
             t.assertEqual(ret, {LIST_PATH: sentinel.text})
 
         with t.subTest('a refused text: the path is not read'):
+            text.reset_mock()
             path.reset_mock()
-            text.side_effect = ValueError('refused')
+            text.side_effect = ValueError('a refused text')
 
-            with t.assertRaises(ValueError):
+            with t.assertRaises(ValueError) as caught:
                 _ = t.co.lists
 
+            t.assertEqual(str(caught.exception), 'a refused text')
             path.assert_not_called()
+
+    def test_lists_read(t) -> None:
+        t.task.doc.text = sentinel.text
+        ret = t.co.lists_read
+        t.assertEqual(ret, {LIST_PATH: sentinel.text})
 
     def test_source(t) -> None:
         ret = t.co.source
@@ -82,12 +89,15 @@ class CompletionTests(TestCase):
             t.assertIs(ret, document.return_value.text)
 
         with t.subTest('a refused completion reads no document'):
+            refuse_repeating_subtask.reset_mock()
             document.reset_mock()
-            refuse_repeating_subtask.side_effect = ValueError('refused')
+            refusal = ValueError('a refused completion')
+            refuse_repeating_subtask.side_effect = refusal
 
-            with t.assertRaises(ValueError):
+            with t.assertRaises(ValueError) as caught:
                 _ = t.co._text
 
+            t.assertEqual(str(caught.exception), 'a refused completion')
             document.assert_not_called()
 
     @patch.object(Completion, '_subtask_selector', new_callable=PropertyMock)
@@ -109,6 +119,7 @@ class CompletionTests(TestCase):
             t.co._refuse_repeating_subtask()
 
         with t.subTest('a repeating subtask: refused, with what clears it'):
+            repeating.reset_mock()
             repeating.return_value = [t.child]
 
             with t.assertRaises(ValueError) as caught:
@@ -117,7 +128,7 @@ class CompletionTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 "'A task' has a repeating subtask, a name: remove its repeat "
-                'first with update a-selector --repeat None',
+                'first with task a-selector update --repeat None',
             )
 
         with t.subTest('a scratch, which completes nothing'):
@@ -170,7 +181,7 @@ class CompletionTests(TestCase):
     @patch(f'{SRC}.TodoDocument', autospec=True)
     def test__document(t, todo_document: MagicMock) -> None:
         t.co._lines = MagicMock(spec=['stamps', 'checked_off', 'dropped'])
-        t.co._lines.stamps = {3: {'ID': 'zz01ab'}, 1: {'ID': '9o71lx'}}
+        t.co._lines.stamps = {3: {'ID': 'zz01ab'}, 1: {'ID': 'ta01ab'}}
         t.co._lines.checked_off = [3, 1]
         t.co._lines.dropped = {5}
         doc = todo_document.return_value
@@ -183,7 +194,7 @@ class CompletionTests(TestCase):
             doc.method_calls,
             [
                 call.set_fields(3, {'ID': 'zz01ab'}),
-                call.set_fields(1, {'ID': '9o71lx'}),
+                call.set_fields(1, {'ID': 'ta01ab'}),
                 call.mark_done(3),
                 call.mark_done(1),
                 call.drop({5}),
@@ -197,7 +208,9 @@ class CompletionTests(TestCase):
         ret = t.co._lines
         again = t.co._lines
 
-        completion_lines.assert_called_once_with(t.task.ancestry, TODAY, False)
+        completion_lines.assert_called_once_with(
+            t.task.source, t.task.ancestry, TODAY, False
+        )
         t.assertIs(ret, completion_lines.return_value)
         t.assertIs(again, ret)
 
@@ -234,7 +247,7 @@ class CompletionTests(TestCase):
         below, top = ancestry_of(t.parent, t.child), ancestry_of(t.parent)
         lines = MagicMock(spec=['ancestries', 'ids', 'gained'])
         lines.ancestries = [below, top]
-        lines.ids = {3: 'zz01ab', 1: '9o71lx'}
+        lines.ids = {3: 'zz01ab', 1: 'ta01ab'}
         t.co._lines = lines
         completed_on.return_value = GIVEN_DAY
         t.co._attrs = sentinel.attrs
@@ -255,7 +268,7 @@ class CompletionTests(TestCase):
                 [
                     call(
                         below,
-                        'zz01ab',
+                        lines.ids,
                         sentinel.below,
                         GIVEN_DAY,
                         'a-list',
@@ -264,7 +277,7 @@ class CompletionTests(TestCase):
                     ),
                     call(
                         top,
-                        '9o71lx',
+                        lines.ids,
                         sentinel.top,
                         GIVEN_DAY,
                         'a-list',
@@ -277,6 +290,7 @@ class CompletionTests(TestCase):
 
         with t.subTest('a scratch marks each one scratched'):
             task_completion.reset_mock()
+            lines.gained.reset_mock()
             lines.gained.side_effect = [{}]
             lines.ancestries = [below]
             t.co._scratched = True
@@ -284,12 +298,13 @@ class CompletionTests(TestCase):
             _ = t.co._completions
 
             task_completion.assert_called_once_with(
-                below, 'zz01ab', {}, GIVEN_DAY, 'a-list', sentinel.attrs, True
+                below, lines.ids, {}, GIVEN_DAY, 'a-list', sentinel.attrs, True
             )
 
         with t.subTest('new ancestries on each read: the attributes stay'):
             # The last case, because the new property stays on this mock.
             task_completion.reset_mock()
+            lines.gained.reset_mock()
             lines.gained.side_effect = [{}, {}]
             type(lines).ancestries = PropertyMock(
                 side_effect=lambda: [
@@ -345,13 +360,13 @@ class CompletionTests(TestCase):
 
 
 class CompletionLinesTests(TestCase):
-    """Unit tests for battodo.mutate.CompletionLines."""
+    """Unit tests for battodo.mutate.completion.CompletionLines."""
 
     def setUp(t) -> None:
         t.child = child_node()
         t.parent = parent_node()
         t.parent.children = [t.child, done_child_node()]
-        t.cl = CompletionLines([t.parent, t.child], GIVEN_DAY)
+        t.cl = CompletionLines(sentinel.source, [t.parent, t.child], GIVEN_DAY)
 
     @patch.object(CompletionLines, '_kept', new_callable=PropertyMock)
     @patch.object(CompletionLines, 'ids', new_callable=PropertyMock)
@@ -362,7 +377,7 @@ class CompletionLinesTests(TestCase):
         ids: PropertyMock,
         kept: PropertyMock,
     ) -> None:
-        ids.return_value = {5: 'gc05ab', 3: 'zz01ab', 1: '9o71lx'}
+        ids.return_value = {5: 'gc05ab', 3: 'zz01ab', 1: '1t01ab'}
 
         with t.subTest('each kept line: the fields it gains, then its id'):
             kept.return_value = [
@@ -382,11 +397,12 @@ class CompletionLinesTests(TestCase):
             # The line takes its new fields in this order.
             t.assertEqual(
                 [*ret[1].items()],
-                [('DUE', 'a day'), ('ADDED', 'its day'), ('ID', '9o71lx')],
+                [('DUE', 'a day'), ('ADDED', 'its day'), ('ID', '1t01ab')],
             )
 
         with t.subTest('a block that goes: nothing'):
             gained.reset_mock()
+            kept.reset_mock()
             kept.return_value = []
 
             ret = t.cl.stamps
@@ -402,7 +418,7 @@ class CompletionLinesTests(TestCase):
         root_done: PropertyMock,
         next_due: MagicMock,
     ) -> None:
-        t.parent.fields = {'P': '3', 'REPEAT': '7d', 'ID': '9o71lx'}
+        t.parent.fields = {'P': '3', 'REPEAT': '7d', 'ID': 'ta01ab'}
         t.child.fields = {'REPEAT': '3d'}
         next_due.return_value = date(2026, 8, 15)
 
@@ -421,6 +437,8 @@ class CompletionLinesTests(TestCase):
 
         with t.subTest('a recurrence with a DUE: next due from the close'):
             next_due.reset_mock()
+            recurrence.reset_mock()
+            root_done.reset_mock()
             t.parent.fields = {'REPEAT': '7d', 'DUE': '2026-07-25'}
 
             ret = t.cl.gained(t.parent)
@@ -430,11 +448,16 @@ class CompletionLinesTests(TestCase):
 
         with t.subTest('a task that is not the recurrence: nothing'):
             next_due.reset_mock()
+            recurrence.reset_mock()
+
             ret = t.cl.gained(t.child)
+
             t.assertEqual(ret, {})
 
         with t.subTest('a repeating subtask: its next due date alone'):
             next_due.reset_mock()
+            recurrence.reset_mock()
+            root_done.reset_mock()
             recurrence.return_value = t.child
             root_done.return_value = False
 
@@ -445,6 +468,7 @@ class CompletionLinesTests(TestCase):
 
         with t.subTest('a close without a recurrence: nothing'):
             next_due.reset_mock()
+            recurrence.reset_mock()
             recurrence.return_value = None
 
             ret = t.cl.gained(t.child)
@@ -506,13 +530,19 @@ class CompletionLinesTests(TestCase):
             t.assertEqual(ret, [below, child, top])
 
         with t.subTest('a recurrence: it alone, as its children go'):
+            dropped.reset_mock()
             dropped.return_value = {3, 4, 5}
+
             ret = t.cl._kept
+
             t.assertEqual(ret, [top])
 
         with t.subTest('a block that goes: none'):
+            dropped.reset_mock()
             dropped.return_value = {1, 2, 3, 4, 5}
+
             ret = t.cl._kept
+
             t.assertEqual(ret, [])
 
     @patch.object(CompletionLines, '_recurrence', new_callable=PropertyMock)
@@ -530,16 +560,25 @@ class CompletionLinesTests(TestCase):
             t.assertEqual(ret, set())
 
         with t.subTest('a finished block: every line of it'):
+            root_done.reset_mock()
+            recurrence.reset_mock()
             root_done.return_value = True
+
             ret = t.cl.dropped
+
             t.assertEqual(ret, {1, 2, 3, 4})
 
         with t.subTest('a recurrence: its children, not it or its notes'):
+            recurrence.reset_mock()
             recurrence.return_value = t.parent
+
             ret = t.cl.dropped
+
             t.assertEqual(ret, {3, 4})
 
         with t.subTest('a repeating subtask: its children'):
+            root_done.reset_mock()
+            recurrence.reset_mock()
             root_done.return_value = False
             step = child_node()
             step.children = [grandchild_node()]
@@ -550,6 +589,7 @@ class CompletionLinesTests(TestCase):
             t.assertEqual(ret, {5})
 
         with t.subTest('a scratch: the block of the named task'):
+            recurrence.reset_mock()
             recurrence.return_value = None
             t.cl._scratched = True
 
@@ -565,6 +605,7 @@ class CompletionLinesTests(TestCase):
             t.assertFalse(ret)
 
         with t.subTest('one that reaches it'):
+            ancestries.reset_mock()
             ancestries.return_value = [
                 ancestry_of(t.parent, t.child),
                 ancestry_of(t.parent),
@@ -615,7 +656,7 @@ class CompletionLinesTests(TestCase):
         with t.subTest('a task that keeps its id: the other id alone'):
             stamps.reset_mock()
             top.new = False
-            stamps.return_value = {3: {'ID': 'cc03ef'}, 1: {'ID': '9o71lx'}}
+            stamps.return_value = {3: {'ID': 'cc03ef'}, 1: {'ID': 'ta01ab'}}
 
             ret = t.cl.assigned
 
@@ -638,7 +679,10 @@ class CompletionLinesTests(TestCase):
         ret = t.cl._task_ids
         again = t.cl._task_ids
 
-        t.assertEqual(task_id.call_args_list, [call(t.child), call(t.parent)])
+        t.assertEqual(
+            task_id.call_args_list,
+            [call(sentinel.source, t.child), call(sentinel.source, t.parent)],
+        )
         t.assertEqual(
             [*ret.items()],
             [(3, sentinel.below), (1, sentinel.top)],
@@ -656,6 +700,7 @@ class CompletionLinesTests(TestCase):
             t.assertIs(ret, t.child)
 
         with t.subTest('the top-level task, where the cascade reaches it'):
+            ancestries.reset_mock()
             t.parent.fields = {'REPEAT': '7d'}
             ancestries.return_value = [
                 ancestry_of(t.parent, t.child),
@@ -667,11 +712,15 @@ class CompletionLinesTests(TestCase):
             t.assertIs(ret, t.parent)
 
         with t.subTest('none where the last task finished does not repeat'):
+            ancestries.reset_mock()
             t.parent.fields = {'P': '4'}
+
             ret = t.cl._recurrence
+
             t.assertIsNone(ret)
 
         with t.subTest('none for a scratch, which reschedules nothing'):
+            ancestries.reset_mock()
             ancestries.return_value = [ancestry_of(t.parent, t.child)]
             t.cl._scratched = True
 
@@ -707,8 +756,11 @@ class CompletionLinesTests(TestCase):
         }
         for name, (count, expected) in cases.items():
             with t.subTest(name):
+                still_open.reset_mock()
                 still_open.return_value = count
+
                 ret = t.cl.ancestries
+
                 t.assertEqual(ret, expected)
 
     @patch.object(CompletionLines, '_stops', new_callable=PropertyMock)
@@ -720,8 +772,11 @@ class CompletionLinesTests(TestCase):
         }
         for name, (found, expected) in cases.items():
             with t.subTest(name):
+                stops.reset_mock()
                 stops.return_value = found
+
                 ret = t.cl._still_open
+
                 t.assertEqual(ret, expected)
 
         with t.subTest('a scratch: each task above stays open, unread'):
@@ -770,13 +825,13 @@ class CompletionLinesTests(TestCase):
 
 
 class TaskCompletionTests(TestCase):
-    """Unit tests for battodo.mutate.TaskCompletion."""
+    """Unit tests for battodo.mutate.completion.TaskCompletion."""
 
     def setUp(t) -> None:
         t.node = parent_node()
         t.tc = TaskCompletion(
             ancestry_of(t.node, path='a path'),
-            '9o71lx',
+            {3: 'zz01ab', 1: '1t01ab'},
             {},
             GIVEN_DAY,
             'a-list',
@@ -786,28 +841,34 @@ class TaskCompletionTests(TestCase):
 
     @patch(f'{SRC}.TaskEvent', autospec=True)
     @patch.object(TaskCompletion, '_delta', new_callable=PropertyMock)
+    @patch.object(TaskCompletion, '_recorded', new_callable=PropertyMock)
+    @patch.object(TaskCompletion, '_own_id', new_callable=PropertyMock)
     @patch.object(TaskCompletion, '_event_type', new_callable=PropertyMock)
     def test_event(
         t,
         event_type: PropertyMock,
+        own_id: PropertyMock,
+        recorded: PropertyMock,
         delta: PropertyMock,
         task_event: MagicMock,
     ) -> None:
         event_type.return_value = 'an event type'
+        own_id.return_value = 'an id'
+        recorded.return_value = sentinel.recorded
         delta.return_value = sentinel.delta
-        t.tc._attrs = {'cost': '45.00'}
+        t.tc._attrs = {'a_key': 'a value'}
 
         ret = t.tc.event
 
         # The close of a top-level task records its path too.
         task_event.assert_called_once_with(
             'an event type',
-            '9o71lx',
-            t.node,
+            'an id',
+            sentinel.recorded,
             'a-list',
             delta=sentinel.delta,
             path='a path',
-            attrs={'cost': '45.00'},
+            attrs={'a_key': 'a value'},
             details={'completed_on': '2026-08-01'},
         )
         t.assertIs(ret, task_event.return_value.event)
@@ -821,6 +882,21 @@ class TaskCompletionTests(TestCase):
             t.tc._scratched = True
             ret = t.tc._event_type
             t.assertEqual(ret, 'TaskScratched')
+
+    def test__own_id(t) -> None:
+        ret = t.tc._own_id
+        t.assertEqual(ret, '1t01ab')
+
+    def test__recorded(t) -> None:
+        named = Mock(spec=['with_subtask_ids'])
+        t.tc._ancestry = ancestry_of(t.node, named)
+
+        ret = t.tc._recorded
+
+        named.with_subtask_ids.assert_called_once_with(
+            {3: 'zz01ab', 1: '1t01ab'}
+        )
+        t.assertIs(ret, named.with_subtask_ids.return_value)
 
     @patch.object(TaskCompletion, '_gained', new_callable=PropertyMock)
     @patch.object(TaskCompletion, '_change', new_callable=PropertyMock)

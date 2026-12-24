@@ -12,20 +12,18 @@ it and then clears it, and the journal records each step.
 from datetime import datetime
 from json import loads
 from pathlib import Path
-from shutil import copytree
-from tempfile import TemporaryDirectory
 from typing import Any
 from unittest import TestCase
 from unittest.mock import patch
 
 from battodo.journal import Journal
-from tests.environment import CLOCK, TZ
+from tests.environment import CLOCK, SOURCE_VAR, TZ
+from tests.sources import source_dir
 
 from .cli_runner import run_cli
 
 FIXTURES = Path(__file__).parent / 'data' / 'todo'
 FROZEN = datetime(2026, 8, 5, 10, 30, tzinfo=TZ)
-SOURCE_VAR = 'BATTODO_VIEW_SOURCE_DIR'
 TITLE = 'A repeating task'
 DESCRIPTION = 'A first description line.\nA second description line.'
 CHANGED = 'A changed description line.'
@@ -37,10 +35,7 @@ class DescriptionCommandTests(TestCase):
     maxDiff = None
 
     def setUp(t) -> None:
-        tmp = TemporaryDirectory()
-        t.addCleanup(tmp.cleanup)
-        t.source = Path(tmp.name) / 'todo'
-        copytree(FIXTURES, t.source)
+        t.source = source_dir(t, FIXTURES)
         t.env = {SOURCE_VAR: str(t.source)}
 
         patcher = patch(CLOCK, autospec=True)
@@ -56,12 +51,13 @@ class DescriptionCommandTests(TestCase):
         return out
 
     def show(t, selector: str) -> dict[str, Any]:
-        return loads(t.run_ok('show', selector, '--format', 'json'))
+        return loads(t.run_ok('task', selector, 'show', '--format', 'json'))
 
     def test_description(t) -> None:
         t.run_ok(
-            'add',
+            'list',
             'work',
+            'add',
             TITLE,
             '--repeat',
             '7d',
@@ -82,27 +78,27 @@ class DescriptionCommandTests(TestCase):
             t.assertEqual(added['description'], DESCRIPTION)
 
         with t.subTest('and shows it as a row'):
-            rendered = t.run_ok('show', TITLE)
+            rendered = t.run_ok('task', TITLE, 'show')
             t.assertIn(
                 '  description  A first description line.\n'
                 '               A second description line.\n',
                 rendered,
             )
 
-        t.run_ok('done', TITLE)
+        t.run_ok('task', TITLE, 'done')
 
         with t.subTest('a completion of a repeating task keeps it'):
             rescheduled = t.show(TITLE)
             t.assertEqual(rescheduled['due'], '2026-08-12')
             t.assertEqual(rescheduled['description'], DESCRIPTION)
 
-        t.run_ok('update', TITLE, '--description', CHANGED)
+        t.run_ok('task', TITLE, 'update', '--description', CHANGED)
 
         with t.subTest('update changes it'):
             changed = t.show(TITLE)
             t.assertEqual(changed['description'], CHANGED)
 
-        t.run_ok('update', TITLE, '--description', '')
+        t.run_ok('task', TITLE, 'update', '--description', '')
 
         with t.subTest('and an empty description clears it'):
             cleared = t.show(TITLE)
@@ -142,10 +138,16 @@ class DescriptionCommandTests(TestCase):
 
         for name, (description, named) in cases.items():
             for args in (
-                ('add', 'work', TITLE, '--description', description),
-                ('update', 'Overdue task', '--description', description),
+                ('list', 'work', 'add', TITLE, '--description', description),
+                (
+                    'task',
+                    'Overdue task',
+                    'update',
+                    '--description',
+                    description,
+                ),
             ):
-                with t.subTest(name, command=args[0]):
+                with t.subTest(name, command=args[2]):
                     out, err, code = run_cli(list(args), t.env)
 
                     t.assertEqual(code, 1)
@@ -164,7 +166,7 @@ class DescriptionCommandTests(TestCase):
         title = 'Open fieldless subtask'
 
         out, err, code = run_cli(
-            ['update', title, '--description', 'A line.'], t.env
+            ['task', title, 'update', '--description', 'A line.'], t.env
         )
 
         t.assertEqual((err, code), ('', 0))

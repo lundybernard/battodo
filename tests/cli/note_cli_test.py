@@ -12,20 +12,18 @@ note it again by the id the first note stamped.
 from datetime import datetime
 from json import loads
 from pathlib import Path
-from shutil import copytree
-from tempfile import TemporaryDirectory
 from typing import Any
 from unittest import TestCase
 from unittest.mock import patch
 
 from battodo.journal import Journal
-from tests.environment import CLOCK, TZ
+from tests.environment import CLOCK, SOURCE_VAR, TZ
+from tests.sources import source_dir
 
 from .cli_runner import run_cli
 
 FIXTURES = Path(__file__).parent / 'data' / 'todo'
 FROZEN = datetime(2026, 8, 5, 10, 30, tzinfo=TZ)
-SOURCE_VAR = 'BATTODO_VIEW_SOURCE_DIR'
 SELECTOR = 'Legacy priority'
 
 
@@ -35,10 +33,7 @@ class NoteCommandTests(TestCase):
     maxDiff = None
 
     def setUp(t) -> None:
-        tmp = TemporaryDirectory()
-        t.addCleanup(tmp.cleanup)
-        t.source = Path(tmp.name) / 'todo'
-        copytree(FIXTURES, t.source)
+        t.source = source_dir(t, FIXTURES)
         t.env = {SOURCE_VAR: str(t.source)}
 
         patcher = patch(CLOCK, autospec=True)
@@ -54,17 +49,18 @@ class NoteCommandTests(TestCase):
         return out
 
     def show(t, selector: str) -> dict[str, Any]:
-        return loads(t.run_ok('show', selector, '--format', 'json'))
+        return loads(t.run_ok('task', selector, 'show', '--format', 'json'))
 
     def test_note(t) -> None:
         before = t.show(SELECTOR)
 
         echoed = t.run_ok(
-            'note',
+            'task',
             SELECTOR,
-            'Waiting on the vendor',
+            'note',
+            'A note',
             '--attrs',
-            'contact=a value, with a comma',
+            'a_key=a value, with a comma',
         )
 
         after = t.show(SELECTOR)
@@ -85,8 +81,8 @@ class NoteCommandTests(TestCase):
             t.assertEqual(
                 annotated['payload']['attrs'],
                 {
-                    'contact': 'a value, with a comma',
-                    'note': 'Waiting on the vendor',
+                    'a_key': 'a value, with a comma',
+                    'note': 'A note',
                 },
             )
 
@@ -95,7 +91,7 @@ class NoteCommandTests(TestCase):
             t.assertEqual({**after, 'id': None}, before)
 
         with t.subTest('a second note by id stamps nothing'):
-            t.run_ok('note', task_id, 'Vendor replied')
+            t.run_ok('task', task_id, 'note', 'A second note')
 
             events = Journal(t.source).events
             t.assertEqual(len(events), 3)
@@ -103,28 +99,34 @@ class NoteCommandTests(TestCase):
 
     def test_note_fieldless_subtask(t) -> None:
         """A subtask with no field is stamped, then noted."""
-        t.run_ok('note', 'Open fieldless subtask', 'Started')
+        t.run_ok('task', 'Open fieldless subtask', 'note', 'A note')
 
         stamp, annotated = Journal(t.source).events
         ((_, task_id),) = stamp['payload']['delta'].values()
         t.assertEqual(annotated['stream_id'], f'task/{task_id}')
-        t.assertEqual(annotated['payload']['attrs'], {'note': 'Started'})
+        t.assertEqual(annotated['payload']['attrs'], {'note': 'A note'})
 
     def test_note_rejected(t) -> None:
         """A rejected note reports on stderr and writes nothing."""
         cases = {
-            'a note with no text and no attributes': ('note', SELECTOR),
-            'a done task is out of reach': (
+            'a note with no text and no attributes': (
+                'task',
+                SELECTOR,
                 'note',
+            ),
+            'a done task is out of reach': (
+                'task',
                 'Completed task',
-                'Started',
+                'note',
+                'A note',
             ),
             'a note given twice never reaches the file': (
-                'note',
+                'task',
                 SELECTOR,
-                'Waiting',
+                'note',
+                'A note',
                 '--attrs',
-                'note=Waiting',
+                'note=A note',
             ),
         }
         original = (t.source / 'work.md').read_text(encoding='utf-8')

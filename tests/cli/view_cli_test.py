@@ -31,12 +31,12 @@ format in a fenced example. A test copies it beside the lists.
 from datetime import datetime
 from json import loads
 from pathlib import Path
-from shutil import copy, copytree
-from tempfile import TemporaryDirectory
+from shutil import copy
 from unittest import TestCase
 from unittest.mock import patch
 
-from tests.environment import CLOCK, TZ
+from tests.environment import CLOCK, SOURCE_VAR, TZ
+from tests.sources import source_dir
 
 from .cli_runner import run_cli
 
@@ -55,8 +55,6 @@ LONGER_HEADING_FILE = DATA / 'longer-heading.md'
 FROZEN = datetime(2026, 8, 5, 10, 30, tzinfo=TZ)
 # The layout reads the terminal width from COLUMNS.
 WIDTH = '80'
-# The environment outranks any config file in the checkout.
-SOURCE_VAR = 'BATTODO_VIEW_SOURCE_DIR'
 TOP_VAR = 'BATTODO_VIEW_TOP'
 ALL_VAR = 'BATTODO_VIEW_ALL'
 FORMAT_VAR = 'BATTODO_FORMAT'
@@ -174,9 +172,7 @@ class ViewCommandTests(TestCase):
                 t.assertEqual(out, golden(recorded))
 
     def test_view_small_lists(t) -> None:
-        tmp = TemporaryDirectory()
-        t.addCleanup(tmp.cleanup)
-        source = Path(tmp.name)
+        source = source_dir(t)
         a_list = source / 'a-list.md'
         header = (
             'Wednesday 2026-08-05 10:30 — active: career, events, study, work'
@@ -199,16 +195,13 @@ class ViewCommandTests(TestCase):
                 '   3.0  3.0       A task\n',
             )
 
-        with t.subTest('a list with no open item leaves the header alone'):
+        with t.subTest('a list with no open item shows no items'):
             a_list.write_text('# A list\n\n## Open\n', encoding='utf-8')
             out = t.render(env={SOURCE_VAR: str(source)})
-            t.assertEqual(out, f'{header}\n')
+            t.assertEqual(out, f'{header}\n\nno items\n')
 
     def test_view_fenced_example(t) -> None:
-        tmp = TemporaryDirectory()
-        t.addCleanup(tmp.cleanup)
-        source = Path(tmp.name) / 'todo'
-        copytree(TODO_DIR, source)
+        source = source_dir(t, TODO_DIR)
         copy(GUIDE_FILE, source)
 
         out = t.render('--all', env={SOURCE_VAR: str(source)})
@@ -217,26 +210,13 @@ class ViewCommandTests(TestCase):
         t.assertEqual(out, golden('view_all.txt'))
 
     def test_view_longer_heading(t) -> None:
-        tmp = TemporaryDirectory()
-        t.addCleanup(tmp.cleanup)
-        source = Path(tmp.name)
+        """A heading that only starts with Open makes no list."""
+        source = source_dir(t)
         copy(LONGER_HEADING_FILE, source)
-        # The temp directory can sit behind a symlink, and the message
-        # names the resolved path.
-        resolved = source.resolve()
 
-        out, err, code = t.cli(env={SOURCE_VAR: str(source)})
+        out = t.render(env={SOURCE_VAR: str(source)})
 
-        with t.subTest('a heading that only starts with Open makes no list'):
-            t.assertEqual(
-                err,
-                'no todo lists (no file with a "## Open" heading) '
-                f'in: {resolved}\n',
-            )
-            t.assertEqual(code, 1)
-
-        with t.subTest('and the run writes no view'):
-            t.assertEqual(out, '')
+        t.assertEqual(out.splitlines()[1:], ['', 'no items'])
 
     def test_view_top_is_configured(t) -> None:
         with t.subTest('the environment sets the count'):

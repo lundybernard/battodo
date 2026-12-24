@@ -38,13 +38,20 @@ class AnnotationTests(TestCase):
             t.assertEqual(ret, {LIST_PATH: sentinel.text})
 
         with t.subTest('a refused text: the path is not read'):
+            text.reset_mock()
             path.reset_mock()
-            text.side_effect = ValueError('refused')
+            text.side_effect = ValueError('a refused text')
 
-            with t.assertRaises(ValueError):
+            with t.assertRaises(ValueError) as caught:
                 _ = t.an.lists
 
+            t.assertEqual(str(caught.exception), 'a refused text')
             path.assert_not_called()
+
+    def test_lists_read(t) -> None:
+        t.task.doc.text = sentinel.text
+        ret = t.an.lists_read
+        t.assertEqual(ret, {LIST_PATH: sentinel.text})
 
     def test_source(t) -> None:
         ret = t.an.source
@@ -81,13 +88,15 @@ class AnnotationTests(TestCase):
             t.assertIs(ret, doc)
 
         with t.subTest('an empty note is refused before the task is read'):
+            refuse_empty.reset_mock()
             todo_document.reset_mock()
             task_id.reset_mock()
-            refuse_empty.side_effect = ValueError('nothing to note')
+            refuse_empty.side_effect = ValueError('a refused note')
 
-            with t.assertRaisesRegex(ValueError, 'nothing to note'):
+            with t.assertRaises(ValueError) as caught:
                 _ = t.an._document
 
+            t.assertEqual(str(caught.exception), 'a refused note')
             task_id.assert_not_called()
             todo_document.assert_not_called()
 
@@ -120,7 +129,7 @@ class AnnotationTests(TestCase):
         ret = t.an._task_id
         again = t.an._task_id
 
-        task_id.assert_called_once_with(sentinel.node)
+        task_id.assert_called_once_with(t.task.source, sentinel.node)
         t.assertIs(ret, task_id.return_value)
         t.assertIs(again, ret)
 

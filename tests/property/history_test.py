@@ -12,7 +12,6 @@ from contextlib import contextmanager
 from datetime import UTC, date, datetime, time
 from json import loads
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from typing import Any, NamedTuple
 from unittest import TestCase
 from unittest.mock import Mock
@@ -20,11 +19,12 @@ from unittest.mock import Mock
 from hypothesis import given
 from hypothesis import strategies as st
 
-from battodo.journal import Journal
 from battodo.lib import get_history
 from tests.environment import TZ
+from tests.journals import ENVELOPE, write_journal
+from tests.sources import temporary_source
 
-from .mutate_test import refusal
+from .mutate.model import refusal
 
 # The clock every read runs at. Its zone decides each local day.
 NOW = datetime(2026, 10, 5, 10, 30, tzinfo=TZ)
@@ -117,9 +117,10 @@ def recorded_events(draw: st.DrawFn) -> Recorded:
     attrs = {} if child else draw(attribute_maps(noted))
     if attrs:
         payload['attrs'] = attrs
+    midnight = time()
     instants = st.datetimes(
-        datetime.combine(EARLIEST, time()),
-        datetime.combine(LATEST, time()),
+        datetime.combine(EARLIEST, midnight),
+        datetime.combine(LATEST, midnight),
         timezones=st.just(UTC),
     )
     occurred_at = draw(instants)
@@ -166,8 +167,10 @@ def event_titles(event: Recorded) -> list[str]:
 @st.composite
 def title_parts(draw: st.DrawFn, title: str) -> str:
     """A part of `title`, in either case."""
-    start = draw(st.integers(0, len(title) - 1))
-    end = draw(st.integers(start + 1, len(title)))
+    starts = st.integers(0, len(title) - 1)
+    start = draw(starts)
+    ends = st.integers(start + 1, len(title))
+    end = draw(ends)
     part = title[start:end]
     return part.swapcase() if draw(st.booleans()) else part
 
@@ -313,27 +316,32 @@ def day_of(event: Recorded) -> date:
 
 @contextmanager
 def journaled(events: list[Recorded]) -> Iterator[Path]:
-    """A source directory whose journal holds `events`, in order."""
-    with TemporaryDirectory() as tmp:
-        directory = Path(tmp)
-        journal = Journal(directory)
-        for event in events:
-            journal.append(
-                event.type,
-                f'task/{event.task_id}',
-                event.payload,
-                actor='agent',
-                source_file='a-list.md',
-                occurred_at=event.occurred_at.isoformat(),
-            )
+    """A source directory whose journal holds `events`, in order.
+
+    The records are written as they are, because an old journal can hold
+    times that go back, and `Journal.append` raises such a time.
+    """
+    records = [
+        ENVELOPE
+        | {
+            'seq': seq,
+            'type': event.type,
+            'stream_id': f'task/{event.task_id}',
+            'payload': event.payload,
+            'occurred_at': event.occurred_at.isoformat(),
+        }
+        for seq, event in enumerate(events, start=1)
+    ]
+    with temporary_source() as directory:
+        write_journal(directory, records)
         yield directory
 
 
 def observed(directory: Path, selector: str, form: str) -> Any:
     """What `get_history` answers in `form`: JSON read back, or text."""
-    conf = Mock(spec=['view', 'format'])
-    conf.view = Mock(spec=['source_dir'])
-    conf.view.source_dir = str(directory)
+    conf = Mock(spec=['view', 'source_dir', 'format'])
+    conf.view = Mock(spec=[])
+    conf.source_dir = str(directory)
     conf.format = form
     try:
         answer = get_history(conf, NOW, selector=selector)

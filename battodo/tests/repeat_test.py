@@ -48,6 +48,14 @@ class NextDueTests(TestCase):
             ('monthly:1', date(2026, 12, 20)): date(2027, 1, 1),
             # Short month clamps to its last day.
             ('monthly:31', date(2026, 1, 31)): date(2026, 2, 28),
+            ('monthly:31', date(2027, 2, 27)): date(2027, 2, 28),
+            # Completed on the last day of a short month: next month.
+            ('monthly:29', date(2027, 2, 28)): date(2027, 3, 29),
+            ('monthly:30', date(2027, 2, 28)): date(2027, 3, 30),
+            ('monthly:31', date(2027, 2, 28)): date(2027, 3, 31),
+            ('monthly:30', date(2028, 2, 29)): date(2028, 3, 30),
+            ('monthly:31', date(2028, 2, 29)): date(2028, 3, 31),
+            ('monthly:31', date(2027, 4, 30)): date(2027, 5, 31),
         }
 
         for (spec, completed), expected in cases.items():
@@ -60,7 +68,11 @@ class NextDueTests(TestCase):
             with t.subTest(spec):
                 with t.assertRaises(RepeatError) as caught:
                     next_due(spec, SATURDAY)
-                t.assertIn(repr(spec), str(caught.exception))
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f'unrecognised REPEAT value: {spec!r}',
+                )
 
     def test_last_date(t) -> None:
         eve = date(9999, 12, 30)

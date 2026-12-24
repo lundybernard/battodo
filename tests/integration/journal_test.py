@@ -13,8 +13,10 @@ from unittest.mock import patch
 
 from battodo.journal import (
     SCHEMA_VERSION,
+    Event,
     Journal,
 )
+from tests.journals import ENVELOPE, OLD_SHAPES, write_journal
 
 SRC = 'battodo.journal'
 
@@ -72,9 +74,9 @@ class JournalTests(TestCase):
             t.assertTrue(event['recorded_at'].endswith('+00:00'))
             t.assertEqual(event['occurred_at'], event['recorded_at'])
 
-        with t.subTest('explicit occurred_at is preserved'):
-            other = t.append(occurred_at='2020-01-01T00:00:00+00:00')
-            t.assertEqual(other['occurred_at'], '2020-01-01T00:00:00+00:00')
+        with t.subTest('explicit later occurred_at is preserved'):
+            other = t.append(occurred_at='2100-01-01T00:00:00+00:00')
+            t.assertEqual(other['occurred_at'], '2100-01-01T00:00:00+00:00')
             t.assertNotEqual(other['recorded_at'], other['occurred_at'])
 
         with t.subTest('one json object per line'):
@@ -108,6 +110,24 @@ class JournalTests(TestCase):
 
             t.assertEqual(nested.events, [written])
 
+        with t.subTest('a last line with no line end keeps its own line'):
+            unended = Journal(t.dir / 'unended')
+            unended.path.parent.mkdir(parents=True)
+            unended.path.write_text(json.dumps(ENVELOPE))
+
+            written = unended.append(
+                event_type='TaskAdded',
+                stream_id='task/abc123',
+                payload={},
+                actor='agent',
+                source_file='a-list.md',
+            )
+
+            t.assertEqual(
+                unended.path.read_text(),
+                f'{json.dumps(ENVELOPE)}\n{json.dumps(written)}\n',
+            )
+
         with (
             t.subTest('the event id comes from the uuid source'),
             patch(f'{SRC}.uuid4', autospec=True, return_value='fixed-uuid'),
@@ -123,6 +143,49 @@ class JournalTests(TestCase):
             )
 
             t.assertEqual(identified['event_id'], 'fixed-uuid')
+
+    def test_extend(t) -> None:
+        events = [
+            Event('TaskUpdated', 'task/aa', {'delta': {}}),
+            Event('TaskAdded', 'task/bb', {'snapshot': {}}),
+            Event('TaskUpdated', 'task/aa', {'delta': {'P': [1, 2]}}),
+        ]
+        # A record, then the start of one that a crash cut.
+        t.journal.path.parent.mkdir()
+        t.journal.path.write_text(f'{json.dumps(ENVELOPE)}\n{{"seq": 2')
+
+        ret = t.journal.extend(events, actor='agent', source_file='a-list.md')
+
+        with t.subTest('each event is a line of its own, after a cut line'):
+            lines = ''.join(f'{json.dumps(record)}\n' for record in ret)
+            t.assertEqual(
+                t.journal.path.read_text(),
+                f'{json.dumps(ENVELOPE)}\n{{"seq": 2\n{lines}',
+            )
+
+        with t.subTest('each record holds its event and the metadata'):
+            held = [
+                (record['type'], record['stream_id'], record['payload'])
+                for record in ret
+            ]
+
+            t.assertEqual(held, events)
+            t.assertEqual(
+                [record['metadata'] for record in ret],
+                [{'actor': 'agent', 'source_file': 'a-list.md'}] * 3,
+            )
+
+        with t.subTest('each record counts the ones before it'):
+            t.assertEqual([record['seq'] for record in ret], [3, 4, 5])
+            t.assertEqual([record['stream_seq'] for record in ret], [1, 1, 2])
+
+        with t.subTest('one record time, and rising change times'):
+            changed = [record['occurred_at'] for record in ret]
+            recorded = {record['recorded_at'] for record in ret}
+            rising = sorted(set(changed))
+
+            t.assertEqual(len(recorded), 1)
+            t.assertEqual(changed, rising)
 
     def test_text(t) -> None:
         with t.subTest('a journal that is not there is empty text'):
@@ -153,10 +216,13 @@ class JournalTests(TestCase):
         with t.subTest('a blank line is not an event'):
             with t.journal.path.open('a') as handle:
                 handle.write('\n')
+            journal = Journal(t.dir)
 
-            ret = Journal(t.dir).events
+            ret = journal.events
+            unreadable = journal.unreadable
 
             t.assertEqual(len(ret), 2)
+            t.assertEqual(unreadable, '')
 
         with t.subTest('a write from elsewhere does not reach a read object'):
             Journal(t.dir).append(
@@ -170,15 +236,6 @@ class JournalTests(TestCase):
             ret = t.journal.events
 
             t.assertEqual(len(ret), 2)
-
-        with t.subTest('an entry carrying the retired hash fields reads'):
-            legacy = {'type': 'TaskAdded', 'prev_hash': None, 'hash': None}
-            with t.journal.path.open('a') as handle:
-                handle.write(json.dumps(legacy) + '\n')
-
-            ret = Journal(t.dir).events
-
-            t.assertEqual(ret[-1], legacy)
 
     def test_streams(t) -> None:
         t.append(stream_id='task/bb')
@@ -199,3 +256,41 @@ class JournalTests(TestCase):
             },
         )
         t.assertEqual(list(ret), ['task/bb', 'task/aa'])
+
+
+class OldRecordTests(TestCase):
+    """Contract tests for battodo.journal.Journal.events, on old records.
+
+    A journal can hold each shape that an earlier btodo wrote.
+    """
+
+    maxDiff = None
+
+    def test_events(t) -> None:
+        tmp = TemporaryDirectory()
+        t.addCleanup(tmp.cleanup)
+        source = Path(tmp.name)
+        cases = {
+            f'{name}: reads as written': [ENVELOPE | shape]
+            for name, shape in OLD_SHAPES.items()
+        }
+        cases['the records of each shape keep their order'] = [
+            ENVELOPE | shape for shape in OLD_SHAPES.values()
+        ]
+        # One command writes several records in one millisecond. Each id
+        # sorts against the order of the lines.
+        cases['the records of one millisecond keep their order'] = [
+            ENVELOPE | {'event_id': event_id, 'occurred_at': instant}
+            for event_id, instant in (
+                ('ffff-3', '2026-08-05T17:30:00+00:00'),
+                ('ffff-2', '2026-08-05T17:30:00.000400+00:00'),
+                ('ffff-1', '2026-08-05T17:30:00.000900+00:00'),
+            )
+        ]
+        for name, records in cases.items():
+            with t.subTest(name):
+                write_journal(source, records)
+
+                ret = Journal(source).events
+
+                t.assertEqual(ret, records)

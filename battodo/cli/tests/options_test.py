@@ -1,8 +1,9 @@
 from contextlib import redirect_stderr
 from io import StringIO
+from shlex import split
 from unittest import TestCase
 
-from ..options import output_form
+from ..options import new_task, output_form
 
 
 class OutputFormTests(TestCase):
@@ -37,3 +38,54 @@ class OutputFormTests(TestCase):
             parser.parse_args(['--format', 'xml'])
 
         t.assertEqual(caught.exception.code, 2)
+
+
+class NewTaskTests(TestCase):
+    """Unit tests for battodo.cli.options.new_task."""
+
+    def test_defaults(t) -> None:
+        parser = new_task()
+
+        ret = parser.parse_args(['a-title'])
+
+        t.assertEqual(
+            vars(ret),
+            {
+                'title': 'a-title',
+                'loe': None,
+                'due': None,
+                'repeat': None,
+                'tags': None,
+                'description': None,
+                'attrs': None,
+                'note': None,
+            },
+        )
+
+    def test_every_argument(t) -> None:
+        parser = new_task()
+        line = (
+            'a-title --loe 2 --due a-day --repeat 7d --tags a,b '
+            '--description a-text --attrs k=v --note a-note'
+        )
+
+        ret = parser.parse_args(split(line))
+
+        t.assertEqual(
+            vars(ret),
+            {
+                'title': 'a-title',
+                'loe': '2',
+                'due': 'a-day',
+                'repeat': '7d',
+                'tags': 'a,b',
+                'description': 'a-text',
+                'attrs': 'k=v',
+                'note': 'a-note',
+            },
+        )
+
+    def test_add_help(t) -> None:
+        """argparse refuses a parent that has its own `--help`."""
+        ret = new_task()
+        t.assertIs(ret.add_help, False)

@@ -13,13 +13,13 @@ from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
 from battodo.journal import Journal
-from tests.environment import CLOCK
-from tests.integration.lists_test import source_dir, write
-from tests.integration.mutate_test import an_id_choice
-from tests.integration.refusal_order_test import held
+from tests.environment import CLOCK, SOURCE_VAR
+from tests.events import a_task_close_source
+from tests.samples import an_id_choice
+from tests.sources import held, source_dir, write
 
 from .cli_runner import run_cli
-from .reopen_line_cli_test import a_closed_source, cli_update
+from .reopen_line_cli_test import cli_update
 from .reopen_record_cli_test import cli_done
 
 
@@ -52,9 +52,7 @@ class EmptySelectorTests(TestCase):
                     source = a_source(t)
                     before = held(source)
 
-                    ret = run_cli(
-                        args, {'BATTODO_VIEW_SOURCE_DIR': str(source)}
-                    )
+                    ret = run_cli(args, {SOURCE_VAR: str(source)})
 
                     t.assertEqual(ret, ('', refusal, 1))
                     t.assertEqual(held(source), before)
@@ -64,9 +62,7 @@ def a_source_of_an_open_task(t: TestCase) -> Path:
     """A source whose lists and journal hold one task, an open one."""
     source = source_dir(t)
     write(source, 'a-list', '- [ ] A task [P:1] [ID:ta01ab]')
-    run_cli(
-        ['note', 'ta01ab', 'a note'], {'BATTODO_VIEW_SOURCE_DIR': str(source)}
-    )
+    run_cli(['task', 'ta01ab', 'note', 'a note'], {SOURCE_VAR: str(source)})
     return source
 
 
@@ -79,7 +75,7 @@ def a_source_of_a_closed_task(t: TestCase) -> Path:
 
 
 def a_source_of_no_task(t: TestCase) -> Path:
-    """A source of a list with no task, and no journal."""
+    """A source of a list with no task, and an empty journal."""
     source = source_dir(t)
     write(source, 'a-list')
     return source
@@ -88,14 +84,14 @@ def a_source_of_no_task(t: TestCase) -> Path:
 def calls(selector: str) -> dict[str, list[str]]:
     """The arguments of a call of each command, by the name of its case."""
     return {
-        'show: refused': ['show', selector],
-        'history: refused': ['history', selector],
-        'add: refused': ['add', 'a-list', 'A step', '--parent', selector],
-        'update: refused': ['update', selector, '-p', '2'],
-        'update with no option: refused': ['update', selector],
-        'done: refused': ['done', selector, '--date', '2026-08-05'],
-        'done --scratch: refused': ['done', selector, '--scratch'],
-        'note: refused': ['note', selector, 'a note'],
+        'show: refused': ['task', selector, 'show'],
+        'history: refused': ['task', selector, 'history'],
+        'add: refused': ['task', selector, 'add', 'A step'],
+        'update: refused': ['task', selector, 'update', '-p', '2'],
+        'update with no option: refused': ['task', selector, 'update'],
+        'done: refused': ['task', selector, 'done', '--date', '2026-08-05'],
+        'done --scratch: refused': ['task', selector, 'done', '--scratch'],
+        'note: refused': ['task', selector, 'note', 'a note'],
     }
 
 
@@ -105,13 +101,13 @@ class EmptyValueTests(TestCase):
     maxDiff = None
 
     def test_title_of_an_open_task(t) -> None:
-        """An empty title takes the place of the title: both spaces stay."""
+        """An empty title leaves one space before the fields."""
         source = source_dir(t)
         path = write(source, 'a-list', '- [ ] A task [P:1] [ID:ta01ab]')
 
         ret = cli_update(source, 'ta01ab', '--title', '')
 
-        line = '- [ ]  [P:1] [ID:ta01ab]'
+        line = '- [ ] [P:1] [ID:ta01ab]'
         t.assertEqual(ret, (f'{line}\n{path}\n', '', 0))
         t.assertEqual(
             path.read_text(encoding='utf-8'),
@@ -120,13 +116,13 @@ class EmptyValueTests(TestCase):
         t.assertEqual(last_delta(source), '{"title": ["A task", ""]}')
 
     def test_title_of_a_closed_task(t) -> None:
-        """A closed task opens with an empty title: both spaces stay."""
-        source = a_closed_source(t, 'A closed task', {'ID': 'cl01ab'})
+        """A closed task opens with one space in place of its title."""
+        source = a_task_close_source(t, 'A closed task', {'ID': 'cl01ab'})
         path = source / 'a-list.md'
 
         ret = cli_update(source, 'cl01ab', '--title', '')
 
-        line = '- [ ]  [ID:cl01ab]'
+        line = '- [ ] [ID:cl01ab]'
         t.assertEqual(ret, (f'{line}\n{path}\n', '', 0))
         t.assertEqual(
             path.read_text(encoding='utf-8'),
@@ -167,10 +163,16 @@ class EmptyValueTests(TestCase):
     def test_attributes(t) -> None:
         """Empty attributes are refused as a segment that does not read."""
         cases = {
-            'add: refused': ['add', 'a-list', 'A new task'],
-            'update: refused': ['update', 'ta01ab', '-p', '2'],
-            'done: refused': ['done', 'ta01ab', '--date', '2026-08-05'],
-            'note: refused': ['note', 'ta01ab', 'a note'],
+            'add: refused': ['list', 'a-list', 'add', 'A new task'],
+            'update: refused': ['task', 'ta01ab', 'update', '-p', '2'],
+            'done: refused': [
+                'task',
+                'ta01ab',
+                'done',
+                '--date',
+                '2026-08-05',
+            ],
+            'note: refused': ['task', 'ta01ab', 'note', 'a note'],
         }
         for name, args in cases.items():
             with t.subTest(name):
@@ -180,7 +182,7 @@ class EmptyValueTests(TestCase):
 
                 ret = run_cli(
                     [*args, '--attrs', ''],
-                    {'BATTODO_VIEW_SOURCE_DIR': str(source)},
+                    {SOURCE_VAR: str(source)},
                 )
 
                 refusal = "attribute must read key=value, not ''\n"
@@ -196,8 +198,8 @@ class EmptyValueTests(TestCase):
         path = write(source, 'a-list', '- [ ] A task [P:1] [ID:ta01ab]')
 
         ret = run_cli(
-            ['add', 'a-list', 'A new task', '--tags', ''],
-            {'BATTODO_VIEW_SOURCE_DIR': str(source)},
+            ['list', 'a-list', 'add', 'A new task', '--tags', ''],
+            {SOURCE_VAR: str(source)},
         )
 
         line = '- [ ] A new task [TAGS:] [ADDED:2026-08-05] [ID:nt01ab]'

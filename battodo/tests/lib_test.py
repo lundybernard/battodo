@@ -1,18 +1,23 @@
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 from unittest import TestCase
-from unittest.mock import Mock, patch, sentinel
+from unittest.mock import DEFAULT, Mock, patch, sentinel
 
 from ..lib import (
     add_item,
+    add_subtask,
     annotate_item,
     backfill_items,
     complete_item,
     get_completed,
     get_history,
     get_item,
+    get_journal_warning,
     get_manual,
     get_view,
+    init_source,
     update_item,
 )
 
@@ -31,6 +36,34 @@ MANUAL_FILE = (
     '\n'
     'The last line.\n'
 )
+
+
+class GetJournalWarningTests(TestCase):
+    """Unit tests for battodo.lib.get_journal_warning."""
+
+    def setUp(t):
+        patcher = patch(f'{SRC}.TodoSource', autospec=True)
+        t.TodoSource = patcher.start()
+        t.addCleanup(patcher.stop)
+        t.journal = Mock(spec=['path', 'unreadable'], path=Path('a-journal'))
+        t.TodoSource.from_config.return_value = Mock(
+            spec=['journal'], journal=t.journal
+        )
+
+    def test_unreadable_lines(t):
+        t.journal.unreadable = '2, 5'
+
+        ret = get_journal_warning(sentinel.conf)
+
+        t.assertEqual(
+            ret, 'warning: a-journal: skipped each unreadable line: 2, 5'
+        )
+        t.TodoSource.from_config.assert_called_once_with(sentinel.conf)
+
+    def test_whole_journal(t):
+        t.journal.unreadable = ''
+        ret = get_journal_warning(sentinel.conf)
+        t.assertIsNone(ret)
 
 
 class GetViewTests(TestCase):
@@ -246,8 +279,8 @@ class AddItemTests(TestCase):
     def setUp(t):
         patches = [
             'Addition',
+            'SourceLock',
             'SuppliedAttributes',
-            'Task',
             'TodoSource',
         ]
         for target in patches:
@@ -256,7 +289,6 @@ class AddItemTests(TestCase):
             t.addCleanup(patcher.stop)
         t.source = sentinel.source
         t.TodoSource.from_config.return_value = t.source
-        t.Task.from_config.return_value = t.Task.return_value
         t.addition = t.Addition.return_value
         t.addition.path = Path('~/a-source-dir/a-list.md')
         t.addition.entry = '- [ ] A task title [P:4] [ID:ab12cd]'
@@ -301,11 +333,11 @@ class AddItemTests(TestCase):
                 t.conf,
                 t.now,
                 **t.inputs,
-                attrs='cost=45.00',
+                attrs='a_key=a value',
                 note='a note',
             )
             t.SuppliedAttributes.assert_called_once_with(
-                'cost=45.00', 'a note'
+                'a_key=a value', 'a note'
             )
 
         with t.subTest('left off, both are None'):
@@ -317,12 +349,26 @@ class AddItemTests(TestCase):
 
         with t.subTest('a refusal comes before the add is built'):
             t.Addition.reset_mock()
-            t.SuppliedAttributes.side_effect = ValueError('refused')
+            t.SuppliedAttributes.reset_mock()
+            t.SuppliedAttributes.side_effect = ValueError(
+                'a refused attribute'
+            )
 
-            with t.assertRaises(ValueError):
+            with t.assertRaises(ValueError) as caught:
                 add_item(t.conf, t.now, **t.inputs)
 
+            t.assertEqual(str(caught.exception), 'a refused attribute')
             t.Addition.assert_not_called()
+
+    def test_locked(t):
+        steps = locked_steps(
+            t.SourceLock, t.TodoSource.from_config, t.addition.write
+        )
+
+        add_item(t.conf, t.now, **t.inputs)
+
+        t.SourceLock.from_config.assert_called_once_with(t.conf)
+        t.assertEqual(steps, ['lock', 'source', 'write', 'free'])
 
     def test_written(t):
         add_item(t.conf, t.now, **t.inputs)
@@ -342,60 +388,104 @@ class AddItemTests(TestCase):
         t.assertEqual(args[3], {})
         t.assertIsNone(kwargs['description'])
 
-    def test_subtask(t):
-        # The parent writes the subtask, so a second write here raises.
-        addition = Mock(spec=['path', 'entry'])
-        addition.path = Path('~/a-source-dir/a-list.md')
-        addition.entry = '  - [ ] A subtask title [LOE:2] [ID:cd34ef]'
-        add_subtask = t.Task.return_value.add_subtask
-        add_subtask.return_value = addition
 
-        written = add_item(
+class AddSubtaskTests(TestCase):
+    """Unit tests for battodo.lib.add_subtask."""
+
+    def setUp(t):
+        for target in ('SourceLock', 'SuppliedAttributes', 'Task'):
+            patcher = patch(f'{SRC}.{target}', autospec=True)
+            setattr(t, target, patcher.start())
+            t.addCleanup(patcher.stop)
+        t.parent = Mock(spec=['add_subtask'])
+        t.Task.from_config.return_value = t.parent
+        # The parent writes the subtask, so a second write here raises.
+        t.addition = Mock(
+            spec=['path', 'entry'],
+            path=Path('~/a-source-dir/a-list.md'),
+            entry='  - [ ] A subtask title [LOE:2] [ID:cd34ef]',
+        )
+        t.parent.add_subtask.return_value = t.addition
+        t.now = sentinel.now
+        t.conf = sentinel.conf
+
+    def test_forwarded(t):
+        ret = add_subtask(
             t.conf,
             t.now,
-            list_name='a-list',
+            selector='a-parent',
             title='A subtask title',
-            parent='9o71lx',
             loe='2',
+            due='2026-09-01',
+            repeat='15d',
+            tags='yard,summer',
             description='A description',
         )
 
-        with t.subTest('a parent sends the add to a subtask'):
-            t.Addition.assert_not_called()
-            add_subtask.assert_called_once_with(
-                'a-list',
-                'A subtask title',
-                {'LOE': '2'},
-                description='A description',
-                attrs=t.SuppliedAttributes.return_value.checked,
-            )
-
-        with t.subTest('the parent is the task its selector names'):
-            t.Task.from_config.assert_called_once_with(
-                t.conf, t.now, selector='9o71lx'
-            )
-
-        with t.subTest('the subtask line and its file come back'):
-            t.assertEqual(written, f'{addition.entry}\n{addition.path}')
-
-    def test_empty_parent(t):
-        addition = Mock(spec=['path', 'entry'])
-        addition.path = Path('~/a-source-dir/a-list.md')
-        addition.entry = '  - [ ] A subtask title [ID:cd34ef]'
-        t.Task.return_value.add_subtask.return_value = addition
-
-        written = add_item(
-            t.conf,
-            t.now,
-            list_name='a-list',
-            title='A subtask title',
-            parent='',
+        t.assertEqual(ret, f'{t.addition.entry}\n{t.addition.path}')
+        t.Task.from_config.assert_called_once_with(
+            t.conf, t.now, selector='a-parent'
+        )
+        t.parent.add_subtask.assert_called_once_with(
+            'A subtask title',
+            {
+                'LOE': '2',
+                'DUE': '2026-09-01',
+                'REPEAT': '15d',
+                'TAGS': 'yard,summer',
+            },
+            description='A description',
+            attrs=t.SuppliedAttributes.return_value.checked,
         )
 
-        # An empty text is a selector too: None alone means no parent.
-        t.Task.from_config.assert_called_once_with(t.conf, t.now, selector='')
-        t.assertEqual(written, f'{addition.entry}\n{addition.path}')
-        t.Addition.assert_not_called()
+    def test_no_fields(t):
+        add_subtask(t.conf, t.now, selector='a-parent', title='A title')
+
+        t.parent.add_subtask.assert_called_once_with(
+            'A title',
+            {},
+            description=None,
+            attrs=t.SuppliedAttributes.return_value.checked,
+        )
+        t.SuppliedAttributes.assert_called_once_with(None, None)
+
+    def test_attributes(t):
+        with t.subTest('the attribute inputs are read'):
+            add_subtask(
+                t.conf,
+                t.now,
+                selector='a-parent',
+                title='A title',
+                attrs='a_key=a value',
+                note='a note',
+            )
+            t.SuppliedAttributes.assert_called_once_with(
+                'a_key=a value', 'a note'
+            )
+
+        with t.subTest('a refusal comes before the parent is read'):
+            t.Task.from_config.reset_mock()
+            t.SuppliedAttributes.reset_mock()
+            t.SuppliedAttributes.side_effect = ValueError(
+                'a refused attribute'
+            )
+
+            with t.assertRaises(ValueError) as caught:
+                add_subtask(t.conf, t.now, selector='a-parent', title='A')
+
+            t.assertEqual(str(caught.exception), 'a refused attribute')
+            t.Task.from_config.assert_not_called()
+
+    def test_locked(t):
+        steps = locked_steps(
+            t.SourceLock, t.Task.from_config, t.parent.add_subtask
+        )
+
+        add_subtask(t.conf, t.now, selector='a-parent', title='A title')
+
+        t.SourceLock.from_config.assert_called_once_with(t.conf)
+        # The task reads no list before the lock.
+        t.assertEqual(steps, ['source', 'lock', 'write', 'free'])
 
 
 class UpdateItemTests(TestCase):
@@ -404,6 +494,7 @@ class UpdateItemTests(TestCase):
     def setUp(t):
         patches = [
             'Task',
+            'SourceLock',
             'SuppliedAttributes',
             'SuppliedEdit',
         ]
@@ -462,11 +553,11 @@ class UpdateItemTests(TestCase):
                 t.conf,
                 t.now,
                 **t.inputs,
-                attrs='cost=45.00',
+                attrs='a_key=a value',
                 note='a note',
             )
             t.SuppliedAttributes.assert_called_once_with(
-                'cost=45.00', 'a note'
+                'a_key=a value', 'a note'
             )
 
         with t.subTest('left off, both are None'):
@@ -478,12 +569,24 @@ class UpdateItemTests(TestCase):
 
         with t.subTest('a refusal comes before the task is built'):
             t.Task.from_config.reset_mock()
-            t.SuppliedAttributes.side_effect = ValueError('refused')
+            t.SuppliedAttributes.reset_mock()
+            t.SuppliedAttributes.side_effect = ValueError(
+                'a refused attribute'
+            )
 
-            with t.assertRaises(ValueError):
+            with t.assertRaises(ValueError) as caught:
                 update_item(t.conf, t.now, **t.inputs)
 
+            t.assertEqual(str(caught.exception), 'a refused attribute')
             t.Task.from_config.assert_not_called()
+
+    def test_locked(t):
+        steps = locked_steps(t.SourceLock, t.Task.from_config, t.task.update)
+
+        update_item(t.conf, t.now, **t.inputs)
+
+        t.SourceLock.from_config.assert_called_once_with(t.conf)
+        t.assertEqual(steps, ['source', 'lock', 'write', 'free'])
 
     def test_result(t):
         written = update_item(t.conf, t.now, **t.inputs)
@@ -543,7 +646,7 @@ class CompleteItemTests(TestCase):
     """Unit tests for battodo.lib.complete_item."""
 
     def setUp(t):
-        patches = ['Task', 'SuppliedAttributes']
+        patches = ['Task', 'SourceLock', 'SuppliedAttributes']
         for target in patches:
             patcher = patch(f'{SRC}.{target}', autospec=True)
             setattr(t, target, patcher.start())
@@ -578,6 +681,14 @@ class CompleteItemTests(TestCase):
             '2026-08-08 | a-list | DONE | A parent',
         )
 
+    def test_locked(t):
+        steps = locked_steps(t.SourceLock, t.Task.from_config, t.task.complete)
+
+        complete_item(t.conf, t.now, selector='a selector')
+
+        t.SourceLock.from_config.assert_called_once_with(t.conf)
+        t.assertEqual(steps, ['source', 'lock', 'write', 'free'])
+
     def test_task(t):
         complete_item(t.conf, t.now, selector='a selector', date='a date')
 
@@ -597,6 +708,7 @@ class CompleteItemTests(TestCase):
 
         with t.subTest('a date left off is None'):
             t.Task.from_config.reset_mock()
+            t.SuppliedAttributes.reset_mock()
 
             complete_item(t.conf, t.now, selector='a selector')
 
@@ -609,6 +721,7 @@ class CompleteItemTests(TestCase):
 
         with t.subTest('a scratch closes the task without completing it'):
             t.task.complete.reset_mock()
+            t.SuppliedAttributes.reset_mock()
 
             complete_item(t.conf, t.now, selector='a selector', scratch=True)
 
@@ -623,11 +736,11 @@ class CompleteItemTests(TestCase):
                 t.conf,
                 t.now,
                 selector='a selector',
-                attrs='cost=45.00',
+                attrs='a_key=a value',
                 note='a note',
             )
             t.SuppliedAttributes.assert_called_once_with(
-                'cost=45.00', 'a note'
+                'a_key=a value', 'a note'
             )
 
         with t.subTest('left off, both are None'):
@@ -639,11 +752,15 @@ class CompleteItemTests(TestCase):
 
         with t.subTest('a refusal comes before the task is built'):
             t.Task.from_config.reset_mock()
-            t.SuppliedAttributes.side_effect = ValueError('refused')
+            t.SuppliedAttributes.reset_mock()
+            t.SuppliedAttributes.side_effect = ValueError(
+                'a refused attribute'
+            )
 
-            with t.assertRaises(ValueError):
+            with t.assertRaises(ValueError) as caught:
                 complete_item(t.conf, t.now, selector='a selector')
 
+            t.assertEqual(str(caught.exception), 'a refused attribute')
             t.Task.from_config.assert_not_called()
 
 
@@ -651,7 +768,7 @@ class AnnotateItemTests(TestCase):
     """Unit tests for battodo.lib.annotate_item."""
 
     def setUp(t):
-        patches = ['Task', 'SuppliedAttributes']
+        patches = ['Task', 'SourceLock', 'SuppliedAttributes']
         for target in patches:
             patcher = patch(f'{SRC}.{target}', autospec=True)
             setattr(t, target, patcher.start())
@@ -666,6 +783,14 @@ class AnnotateItemTests(TestCase):
 
         t.now = sentinel.now
         t.conf = sentinel.conf
+
+    def test_locked(t):
+        steps = locked_steps(t.SourceLock, t.Task.from_config, t.annotate)
+
+        annotate_item(t.conf, t.now, selector='a selector', text='a note')
+
+        t.SourceLock.from_config.assert_called_once_with(t.conf)
+        t.assertEqual(steps, ['source', 'lock', 'write', 'free'])
 
     def test_forwarded(t):
         annotate_item(t.conf, t.now, selector='a selector', text='a note')
@@ -684,10 +809,10 @@ class AnnotateItemTests(TestCase):
                 t.now,
                 selector='a selector',
                 text='a note',
-                attrs='cost=45.00',
+                attrs='a_key=a value',
             )
             t.SuppliedAttributes.assert_called_once_with(
-                'cost=45.00', 'a note'
+                'a_key=a value', 'a note'
             )
 
         with t.subTest('left off, both are None'):
@@ -697,11 +822,15 @@ class AnnotateItemTests(TestCase):
 
         with t.subTest('a refusal comes before the task is built'):
             t.Task.from_config.reset_mock()
-            t.SuppliedAttributes.side_effect = ValueError('refused')
+            t.SuppliedAttributes.reset_mock()
+            t.SuppliedAttributes.side_effect = ValueError(
+                'a refused attribute'
+            )
 
-            with t.assertRaises(ValueError):
+            with t.assertRaises(ValueError) as caught:
                 annotate_item(t.conf, t.now, selector='a selector')
 
+            t.assertEqual(str(caught.exception), 'a refused attribute')
             t.Task.from_config.assert_not_called()
 
     def test_result(t):
@@ -719,12 +848,12 @@ class BackfillItemsTests(TestCase):
     """Unit tests for battodo.lib.backfill_items."""
 
     def setUp(t):
-        patches = ['Backfill', 'TodoSource']
+        patches = ['Backfill', 'SourceLock', 'TodoSource']
         for target in patches:
             patcher = patch(f'{SRC}.{target}', autospec=True)
             setattr(t, target, patcher.start())
             t.addCleanup(patcher.stop)
-        t.source = Mock(spec=['path'])
+        t.source = sentinel.source
         t.TodoSource.from_config.return_value = t.source
         t.backfill = t.Backfill.return_value
         t.backfill.lists = []
@@ -747,7 +876,17 @@ class BackfillItemsTests(TestCase):
     def test_forwarded(t):
         backfill_items(t.conf, t.now)
         t.TodoSource.from_config.assert_called_once_with(t.conf)
-        t.Backfill.assert_called_once_with(t.source.path, t.today)
+        t.Backfill.assert_called_once_with(t.source, t.today)
+
+    def test_locked(t):
+        steps = locked_steps(
+            t.SourceLock, t.TodoSource.from_config, t.backfill.write
+        )
+
+        backfill_items(t.conf, t.now)
+
+        t.SourceLock.from_config.assert_called_once_with(t.conf)
+        t.assertEqual(steps, ['source', 'lock', 'write', 'free'])
 
     def test_written(t):
         backfill_items(t.conf, t.now)
@@ -758,12 +897,68 @@ class BackfillItemsTests(TestCase):
         t.assertEqual(ret, 'nothing to backfill')
 
 
+def locked_steps(source_lock: Mock, build: Mock, write: Mock) -> list[str]:
+    """The steps of a write command, each added as its mock is called.
+
+    `build` makes the source or the task, which reads the lists later.
+    """
+    steps: list[str] = []
+
+    def step(name: str) -> Callable[..., Any]:
+        def record(*_args: object, **_kwargs: object) -> Any:
+            steps.append(name)
+            return DEFAULT
+
+        return record
+
+    lock = source_lock.from_config.return_value = source_lock.return_value
+    lock.__enter__.side_effect = step('lock')
+    build.side_effect = step('source')
+    write.side_effect = step('write')
+    lock.__exit__.side_effect = step('free')
+    return steps
+
+
 def stamped(name: str, count: int) -> Mock:
     """A list backfill: its file, and the tasks it stamps."""
     backfill = Mock(spec=['path', 'tasks'])
     backfill.path = Path(name)
     backfill.tasks = [sentinel.task] * count
     return backfill
+
+
+class InitSourceTests(TestCase):
+    """Unit tests for battodo.lib.init_source."""
+
+    def setUp(t):
+        for target in ('TodoSource', 'source_path'):
+            patcher = patch(f'{SRC}.{target}', autospec=True)
+            setattr(t, target, patcher.start())
+            t.addCleanup(patcher.stop)
+        t.source = Mock(
+            spec=['path', 'initialized', 'initialize'], path=Mock(spec=Path)
+        )
+        t.source.path.resolve.return_value = Path('/a-source')
+        t.TodoSource.return_value = t.source
+
+    def test_new_source(t):
+        t.source.initialized = False
+
+        ret = init_source(sentinel.conf)
+
+        t.assertEqual(ret, 'initialized /a-source')
+        t.source.initialize.assert_called_once_with()
+        # Not `from_config`, which refuses a directory that is no source.
+        t.TodoSource.assert_called_once_with(t.source_path.return_value)
+        t.source_path.assert_called_once_with(sentinel.conf)
+
+    def test_initialized_source(t):
+        t.source.initialized = True
+
+        ret = init_source(sentinel.conf)
+
+        t.assertEqual(ret, '/a-source is already initialized')
+        t.source.initialize.assert_not_called()
 
 
 class GetManualTests(TestCase):

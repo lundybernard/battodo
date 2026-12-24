@@ -10,8 +10,7 @@ class TaskBlock:
     """A new task as its list holds it: the task line, then its description.
 
     `fields` holds the fields to set, the id included. They go on the task
-    line in their order, but one that the title already holds is replaced
-    where it stands. `indent` is the space before the box.
+    line in their order. `indent` is the space before the box.
     """
 
     def __init__(
@@ -46,19 +45,16 @@ class TaskBlock:
         Raises
         ------
         ValueError
-            The title holds a line break, or a description line is
-            refused.
+            The title or a description line is refused.
         """
         doc = TodoDocument(f'{self._indent}- [ ] {self._checked_title}')
-        # The title can hold a field. `set_fields` replaces it there, and
-        # a joined text would hold it twice.
         doc.set_fields(0, self._fields)
         doc.insert_description(0, self._description_lines)
         return doc.lines
 
     @property
     def _checked_title(self) -> str:
-        """The title, whole on its task line."""
+        """The title, read."""
         return SuppliedTitle(self._raw_title).checked
 
     @property
@@ -83,8 +79,5 @@ class TaskBlock:
 
     @property
     def delta(self) -> dict[str, list[Any]]:
-        """Each field in `fields`, against nothing.
-
-        A field that only the title holds is not in it.
-        """
+        """Each field in `fields`, against nothing."""
         return {name: [None, value] for name, value in self._fields.items()}

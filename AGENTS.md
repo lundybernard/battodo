@@ -15,9 +15,12 @@ project template, so its design rules are stricter than its size suggests.
 - `docs/lessons/`: the informal findings log.
 - `battodo/cli/`: the argparse parsers and the `BATCLI` boundary.
 - `battodo/lib.py`: the boundary layer that every UI imports.
+- `battodo/present/`: the presenters, one text form and one JSON form per
+  domain object. A presenter imports no UI module.
 - `battodo/logconf.py`: the logging wiring that `cli/main.py` applies at
   import.
 - `battodo/conf.py`: the batconf configuration dataclasses and `get_config`.
+- `scripts/import_lists.py`: the one-time import of the lists into the journal.
 
 ## Design rules
 
@@ -147,11 +150,18 @@ neither reason can go stale, and nothing reports it.
   `mutants/` before the run, because it still maps the tests to the old
   name. Then read `pixi run -e mutation mutmut results`, because exit
   code 0 does not prove that no mutant survives.
+- The `mutate` task runs mutmut through `scripts/mutmut_properties.py`,
+  so the gate covers the body of a `@property` and of a
+  `@cached_property`. Start each run through the task, and remove a
+  `mutants/` that plain mutmut wrote: mutmut reuses its files, which hold
+  no mutant for a property.
 - A statement holds at most two nested calls, whether it fits one line
   or wraps. An expression holds at most three levels of brackets of any
   kind, call parentheses included. A deeper inner value becomes its own
   `@property`, or a local name in the cases that the named-intermediate
   rule above keeps.
+- A module or test file targets 500 lines and stays under 1000. Past the
+  target, split it along class seams, and split its tests with it.
 - Docstrings use the numpydoc sections `Parameters`, `Returns`, and
   `Raises` with underline headers, as `battodo/lib.py` does.
 - A code comment states the one constraint that the code cannot show, in
@@ -202,7 +212,8 @@ neither reason can go stale, and nothing reports it.
   - `tests/behavioral/`: the BDD suite. It covers the behaviour of the
     public API, its edge cases, its error handling, and its refusals. A
     solo class, which exposes one public property such as `.text`, gets
-    one test method per behaviour here.
+    one test method per behaviour here. The presenter tests live in
+    `tests/behavioral/present/`.
   - `tests/integration/`: the happy path where the parts meet. One test
     method per property, with a `subTest` per code path. An integration
     test may read a private attribute whose value depends on an

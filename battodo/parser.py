@@ -9,7 +9,7 @@ fields would reorder the fields of every line it touched.
 
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from functools import cached_property
 from itertools import accumulate, pairwise
@@ -25,7 +25,8 @@ FIELD_NAMES: tuple[str, ...] = (
     'TAGS',
     'ID',
 )
-FIELD_RE = re.compile(rf'\[({"|".join(FIELD_NAMES)}):([^\]]*)\]')
+FIELD_START_RE = re.compile(rf'\[({"|".join(FIELD_NAMES)}):')
+FIELD_RE = re.compile(rf'{FIELD_START_RE.pattern}([^\]]*)\]')
 CHECKBOX_RE = re.compile(r'^(\s*)- \[([ xX])\]\s?(.*)$')
 OPEN_HEADING = '## Open'
 FENCE_RE = re.compile(r'`{3,}|~{3,}')
@@ -167,6 +168,15 @@ class TodoDocument:
         ]  # fmt: skip
 
     @property
+    def task_ids(self) -> set[str]:
+        """The id of each open task and of each subtask at any depth."""
+        return {
+            task.task_id
+            for *_, task in self.ancestries
+                if task.task_id
+        }  # fmt: skip
+
+    @property
     def text(self) -> str:
         """The list as it stands; the source until a method writes."""
         return '\n'.join(self.lines)
@@ -231,7 +241,7 @@ class TodoDocument:
         indent, mark, body = _match_checkbox(self.lines[index]).groups()
         found = FIELD_RE.search(body)
         tail = body[found.start() :] if found else ''
-        edited = f'{indent}- [{mark}] {f"{title} {tail}".rstrip()}'
+        edited = f'{indent}- [{mark}] {f"{title} {tail}".strip()}'
         self.lines[index] = edited
         return edited
 
@@ -247,7 +257,7 @@ class TodoDocument:
         ------
         StopIteration
             There is no `## Open` heading. Carrying one is what makes a
-            file a todo list at all, so `discover_lists` has already
+            file a todo list at all, so `TodoSource.lists` has already
             ruled this out for every caller that goes through it.
         """
         index = self.open_end
@@ -270,12 +280,14 @@ class TodoDocument:
         """
         start, stop = next(iter(self._open_bounds))
         # The heading at `start` is non-blank, so an empty section appends
-        # directly under it.
+        # directly under it. A range from 0 gives the same maximum.
+        # pragma: no mutate start
         last = max(
             index
             for index in range(start, stop)
                 if self.lines[index].strip()
         )  # fmt: skip
+        # pragma: no mutate end
         return last + 1
 
     def insert(self, index: int, line: str) -> None:
@@ -358,13 +370,46 @@ class TaskNode:
     def loe(self) -> int | None:
         """The level of effort, or None when the value is unreadable."""
         try:
-            return int(self.fields.get('LOE', ''))
+            # Any text that `int` refuses gives the same None.
+            return int(self.fields.get('LOE', ''))  # pragma: no mutate
         except ValueError:
             return None
 
     @property
     def due(self) -> str | None:
         return self.fields.get('DUE')
+
+    @property
+    def earliest_due(self) -> str | None:
+        """The earliest `DUE` of the task and of its open subtasks.
+
+        At any depth, and as its line holds it. On a tie, the text of
+        the task itself. Where no date can be read, the stored `due`.
+        """
+        return min(
+            self._readable_dues, key=date.fromisoformat, default=self.due
+        )
+
+    @property
+    def _readable_dues(self) -> list[str]:
+        """Each `DUE` that reads as a date, that of the task first."""
+        return [
+            task.due
+            for task in (self, *self._open_subtasks)
+                if task.due and parse_date(task.due)
+        ]  # fmt: skip
+
+    @property
+    def _open_subtasks(self) -> list['TaskNode']:
+        """The open tasks below this one, at any depth, in file order.
+
+        An open task below a closed one counts.
+        """
+        return [
+            ancestry[-1]
+            for ancestry in self.ancestries[1:]
+                if not ancestry[-1].done
+        ]  # fmt: skip
 
     @property
     def added(self) -> str | None:
@@ -416,12 +461,7 @@ class TaskNode:
 
         In file order. A `[REPEAT:]` with nothing in it is no repeat.
         """
-        found = []
-        for child in self.children:
-            if child.repeat and not child.done:
-                found.append(child)
-            found.extend(child.repeating_subtasks)
-        return found
+        return [task for task in self._open_subtasks if task.repeat]
 
     @property
     def description(self) -> str | None:
@@ -453,6 +493,28 @@ class TaskNode:
         A journal event names the list of its task by the filename stem.
         """
         return {**self.snapshot, 'list': list_name}
+
+    def with_subtask_ids(self, ids: Mapping[int, str]) -> 'TaskNode':
+        """A copy of the task, each task below it with its id in `ids`.
+
+        Parameters
+        ----------
+        ids : Mapping[int, str]
+            The id of each task that takes one, by its line. The copy
+            keeps the fields of the task itself, also where `ids` names
+            its line.
+
+        Returns
+        -------
+        TaskNode
+            The copy. A task below it that `ids` leaves out keeps its
+            fields.
+        """
+        children = [child.with_subtask_ids(ids) for child in self.children]
+        for child in children:
+            if child.raw_index in ids:
+                child.fields = {**child.fields, 'ID': ids[child.raw_index]}
+        return replace(self, children=children)
 
     def field_delta(
         self, fields: Mapping[str, str | None]
@@ -670,7 +732,8 @@ class TaskLine:
     @property
     def done(self) -> bool:
         """Whether the box carries an x, in either case."""
-        return self._checkbox.group(2) in 'xX'
+        # The box holds one character, so `XXxXXX` accepts the same boxes.
+        return self._checkbox.group(2) in 'xX'  # pragma: no mutate
 
     @property
     def _body(self) -> str:
@@ -707,17 +770,17 @@ class Ancestry:
     """A task and every task above it, outermost first."""
 
     def __init__(self, tasks: list[TaskNode]) -> None:
-        self.tasks = tasks
+        self._tasks = tasks
 
     @property
     def node(self) -> TaskNode:
         """The task the ancestry ends at."""
-        return self.tasks[-1]
+        return self._tasks[-1]
 
     @property
     def nested(self) -> bool:
         """Whether the task sits below another task, at any depth."""
-        return len(self.tasks) > 1
+        return len(self._tasks) > 1
 
     @property
     def nested_path(self) -> str | None:
@@ -731,4 +794,4 @@ class Ancestry:
     @property
     def path(self) -> str:
         """The `Parent > Child` path SCHEMA.md logs a nested task under."""
-        return ANCESTRY_SEPARATOR.join(task.title for task in self.tasks)
+        return ANCESTRY_SEPARATOR.join(task.title for task in self._tasks)

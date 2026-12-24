@@ -1,4 +1,4 @@
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime
 from pathlib import Path
 from unittest import TestCase
 from unittest.mock import MagicMock, Mock, PropertyMock, call, patch, sentinel
@@ -6,37 +6,13 @@ from unittest.mock import MagicMock, Mock, PropertyMock, call, patch, sentinel
 from ..selection import (
     TOP_N,
     Category,
-    CategoryJsonView,
     Row,
-    RowJsonView,
     Selection,
-    SelectionJsonView,
     SourceError,
-    Window,
-    parse_window,
-    parse_windows,
 )
 
 SRC = 'battodo.view.selection'
 TODAY = date(2026, 8, 5)
-# A Monday, so a weekday number added to it names that day.
-WEEK_START = date(2026, 8, 3)
-# A schedule as a config file writes it, and the names it keeps open.
-SCHEDULE = 'a-list=mon-fri 9-17; another-list=mon-fri 17-21, sat-sun 10-20'
-ALWAYS = 'a-third-list, a-fourth-list'
-# The windows of SCHEDULE as a table: the category, the weekday numbers
-# it opens on, and the hours it stays open on them.
-WINDOWS = (
-    ('a-list', range(5), range(9, 17)),
-    ('another-list', range(5), range(17, 21)),
-    ('another-list', range(5, 7), range(10, 20)),
-)
-# Every hour of one week. A sweep over it names the day and the hour.
-HOURS = [
-    (day, hour)
-    for day in range(7)
-    for hour in range(24)
-]  # fmt: skip
 
 
 class SelectionTests(TestCase):
@@ -74,31 +50,9 @@ class SelectionTests(TestCase):
             t.assertEqual(ret, 2)
 
         with t.subTest('asking for everything lifts the limit'):
-            t.s.show_all = True
+            t.s._show_all = True
             ret = t.s._limit
             t.assertIsNone(ret)
-
-    def test__refusal(t) -> None:
-        resolved = Mock(spec=['path'], path=MagicMock(spec=Path))
-        resolved.path.__str__.return_value = '/a-source'
-        t.s._resolved = resolved
-
-        with t.subTest('a directory that is not there'):
-            resolved.path.is_dir.return_value = False
-            ret = t.s._refusal
-            t.assertEqual(ret, 'todo source directory not found: /a-source')
-
-        with t.subTest('a directory that holds no todo list'):
-            resolved.reset_mock()
-            resolved.path.is_dir.return_value = True
-
-            ret = t.s._refusal
-
-            t.assertEqual(
-                ret,
-                'no todo lists (no file with a "## Open" heading) '
-                'in: /a-source',
-            )
 
     @patch(f'{SRC}.TodoSource', autospec=True)
     def test__resolved(t, todo_source: MagicMock) -> None:
@@ -112,57 +66,33 @@ class SelectionTests(TestCase):
         t.assertIs(again, ret)
         todo_source.assert_called_once_with(t.source.path.resolve.return_value)
 
-    @patch.object(Selection, '_scheduled', new_callable=PropertyMock)
-    def test_active(t, scheduled: PropertyMock) -> None:
-        t.s._always_active = ALWAYS
-        scheduled.return_value = {'a-list'}
-
+    def test_active(t) -> None:
+        t.s._schedule = Mock(spec=['active'], active={'a-list'})
         ret = t.s.active
+        t.assertEqual(ret, {'a-list'})
 
-        t.assertEqual(ret, {'a-list', 'a-third-list', 'a-fourth-list'})
-
-    def test_always_open(t) -> None:
-        with t.subTest('no name is always open by default'):
-            ret = t.s._always_open
-            t.assertEqual(ret, frozenset())
-
-        with t.subTest('each name of the list, spaces and empties aside'):
-            t.s._always_active = ' a-list,another-list , '
-            ret = t.s._always_open
-            t.assertEqual(ret, frozenset({'a-list', 'another-list'}))
-
-    def test_scheduled(t) -> None:
-        with t.subTest('an empty schedule opens no category'):
-            ret = t.s._scheduled
-            t.assertEqual(ret, set())
-
-        for day, hour in HOURS:
-            with t.subTest(day=day, hour=hour):
-                t.s._windows = SCHEDULE
-                t.s.now = at_hour(day, hour)
-
-                ret = t.s._scheduled
-
-                t.assertEqual(ret, scheduled_at(day, hour))
-
-    def test_schedule(t) -> None:
-        with t.subTest('no category is scheduled by default'):
+    @patch(f'{SRC}.Schedule', autospec=True)
+    def test__schedule(t, schedule: MagicMock) -> None:
+        with t.subTest('no windows and no always-open names by default'):
             ret = t.s._schedule
-            t.assertEqual(ret, {})
 
-        with t.subTest('the configured windows, read'):
-            t.s._windows = 'a-list=mon 9-10'
-            ret = t.s._schedule
-            t.assertEqual(ret, {'a-list': [Window(0, 0, 9, 10)]})
+            t.assertIs(ret, schedule.return_value)
+            schedule.assert_called_once_with(
+                t.s.now, windows='', always_active=''
+            )
 
-    def test_day(t) -> None:
-        # 2026-08-05 is a Wednesday, the third day of the week.
-        ret = t.s.day
-        t.assertEqual(ret, 2)
+        with t.subTest('the configured text, in one schedule for two reads'):
+            schedule.reset_mock()
+            t.s.__dict__.pop('_schedule', None)
+            t.s._raw_windows = 'some-windows'
+            t.s._raw_always_active = 'some-names'
 
-    def test_hour(t) -> None:
-        ret = t.s._hour
-        t.assertEqual(ret, 10)
+            first, second = t.s._schedule, t.s._schedule
+
+            t.assertIs(first, second)
+            schedule.assert_called_once_with(
+                t.s.now, windows='some-windows', always_active='some-names'
+            )
 
     @patch(f'{SRC}.parse_curve', autospec=True)
     def test_curve(t, parse_curve: MagicMock) -> None:
@@ -172,16 +102,23 @@ class SelectionTests(TestCase):
         t.assertIs(ret, parse_curve.return_value)
         parse_curve.assert_called_once_with('-30:0.5, -7:1.0, 0:2.0, 14:4.0')
 
-    @patch.object(Selection, '_refusal', new_callable=PropertyMock)
-    def test__lists(t, refusal: PropertyMock) -> None:
-        refusal.return_value = 'the reason'
-        t.s._resolved = Mock(spec=['lists'], lists=[])
+    def test__lists(t) -> None:
+        t.s._resolved = Mock(
+            spec=['lists', 'path', 'unused'],
+            lists=[],
+            path=Path('/a-source'),
+            unused=False,
+        )
 
         with t.subTest('a source that yields no list is an error'):
             with t.assertRaises(SourceError) as caught:
                 _ = t.s._lists
 
-            t.assertEqual(str(caught.exception), 'the reason')
+            t.assertEqual(
+                str(caught.exception),
+                'no todo lists (no file with a "## Open" heading) '
+                'in: /a-source',
+            )
 
         with t.subTest('every list of the source, in display order'):
             later, earlier = t.todo('study'), t.todo('work')
@@ -192,33 +129,32 @@ class SelectionTests(TestCase):
 
             t.assertEqual(ret, [earlier, later])
 
+        with t.subTest(
+            'a source with an empty history and no list is no error'
+        ):
+            t.s.__dict__.pop('_lists', None)
+            t.s._resolved.lists = []
+            t.s._resolved.unused = True
+
+            ret = t.s._lists
+
+            t.assertEqual(ret, [])
+
     def test__shows(t) -> None:
-        t.s._windows = 'a-list=mon 9-10; another-list=tue 9-10'
-        t.s.active = {'a-list'}
+        t.s._schedule = Mock(spec=['shuts'])
+        t.s._schedule.shuts.side_effect = lambda name: name == 'another-list'
 
         cases = {
-            'a scheduled category that is active shows': (
+            'a category that the schedule does not shut shows': (
                 t.todo('a-list'),
                 True,
             ),
-            'a scheduled category that is not active does not': (
+            'a category that the schedule shuts does not': (
                 t.todo('another-list'),
                 False,
             ),
-            'a category with no window has no window to be outside': (
-                t.todo('a-third-list'),
-                True,
-            ),
-            'and neither does a named one': (
-                t.todo('career'),
-                True,
-            ),
             'a list that opted out never shows': (
                 t.todo('a-list', parked=True),
-                False,
-            ),
-            'and opting out beats having no window': (
-                t.todo('a-third-list', parked=True),
                 False,
             ),
         }
@@ -227,7 +163,7 @@ class SelectionTests(TestCase):
                 ret = t.s._shows(found)
                 t.assertEqual(ret, expected)
 
-        t.s.show_all = True
+        t.s._show_all = True
         everything = {
             'asking for everything reaches past a shut window': (
                 t.todo('another-list'),
@@ -270,6 +206,24 @@ class SelectionTests(TestCase):
         # Neither a list the view does not show, nor one with no open task.
         t.assertEqual(ret, [shown])
 
+    @patch.object(Selection, '_every_category', new_callable=PropertyMock)
+    def test_empty(t, every_category: PropertyMock) -> None:
+        cases = {
+            'no list': ([], True),
+            'lists with no open item': ([[], []], True),
+            'one list with an open item': ([[], [sentinel.row]], False),
+        }
+        for name, (every_rows, expected) in cases.items():
+            with t.subTest(name):
+                every_category.reset_mock()
+                every_category.return_value = [
+                    Mock(spec=['rows'], rows=rows) for rows in every_rows
+                ]
+
+                ret = t.s.empty
+
+                t.assertEqual(ret, expected)
+
     @patch(f'{SRC}.Category', autospec=True)
     def test__every_category(t, category: MagicMock) -> None:
         listed, parked = t.todo('a-list'), t.todo('another-list', parked=True)
@@ -297,14 +251,16 @@ class SelectionFromConfigTests(TestCase):
     """
 
     full_view: MagicMock
+    item_count: MagicMock
     TodoSource: MagicMock
 
     def setUp(t) -> None:
-        for target in ('full_view', 'TodoSource'):
+        for target in ('full_view', 'item_count', 'TodoSource'):
             patcher = patch(f'{SRC}.{target}', autospec=True)
             setattr(t, target, patcher.start())
             t.addCleanup(patcher.stop)
         t.full_view.return_value = False
+        t.item_count.return_value = 2
         t.TodoSource.from_config.return_value = sentinel.source
 
         t.now = at('2026-08-05T10:30')
@@ -335,32 +291,46 @@ class SelectionFromConfigTests(TestCase):
             t.assertEqual(selection.now, t.now)
 
         with t.subTest('the count is read as a number'):
+            t.item_count.assert_called_once_with('2')
             t.assertEqual(selection._top_n, 2)
 
         with t.subTest('the flag is the one given'):
-            t.assertTrue(selection.show_all)
+            t.assertTrue(selection._show_all)
 
         with t.subTest('view.all is decoded, also under the flag'):
             t.full_view.assert_called_once_with('false')
 
         with t.subTest('the curve is carried as written'):
-            t.assertEqual(selection.rank_due_curve, 'a-curve')
+            t.assertEqual(selection._raw_curve, 'a-curve')
 
         with t.subTest('and so are the schedule fields'):
-            t.assertEqual(selection._windows, 'some-windows')
-            t.assertEqual(selection._always_active, 'some-names')
+            t.assertEqual(selection._raw_windows, 'some-windows')
+            t.assertEqual(selection._raw_always_active, 'some-names')
 
         with t.subTest('a decoded true shows every item without the flag'):
+            t.TodoSource.reset_mock()
+            t.full_view.reset_mock()
+            t.item_count.reset_mock()
             t.full_view.return_value = True
+
             shown = Selection.from_config(t.conf, t.now, show_all=False)
-            t.assertTrue(shown.show_all)
+
+            t.assertTrue(shown._show_all)
 
         with t.subTest('a decoded false leaves the choice to the flag'):
+            t.TodoSource.reset_mock()
+            t.full_view.reset_mock()
+            t.item_count.reset_mock()
             t.full_view.return_value = False
+
             abridged = Selection.from_config(t.conf, t.now, show_all=False)
-            t.assertFalse(abridged.show_all)
+
+            t.assertFalse(abridged._show_all)
 
         with t.subTest('a schedule field the lookup cannot find is empty'):
+            t.TodoSource.reset_mock()
+            t.full_view.reset_mock()
+            t.item_count.reset_mock()
             t.conf.view = Mock(spec=['top', 'all', 'rank_due_curve'])
             t.conf.view.top = '2'
             t.conf.view.all = 'false'
@@ -368,13 +338,19 @@ class SelectionFromConfigTests(TestCase):
 
             unset = Selection.from_config(t.conf, t.now, show_all=True)
 
-            t.assertEqual(unset._windows, '')
-            t.assertEqual(unset._always_active, '')
+            t.assertEqual(unset._raw_windows, '')
+            t.assertEqual(unset._raw_always_active, '')
 
-        with t.subTest('a count below one is refused'):
-            t.conf.view.top = '0'
-            with t.assertRaises(ValueError):
+        with t.subTest('a refused count is passed on'):
+            t.TodoSource.reset_mock()
+            t.full_view.reset_mock()
+            t.item_count.reset_mock()
+            t.item_count.side_effect = ValueError('a refused count')
+
+            with t.assertRaises(ValueError) as caught:
                 Selection.from_config(t.conf, t.now, show_all=False)
+
+            t.assertEqual(str(caught.exception), 'a refused count')
 
 
 class CategoryTests(TestCase):
@@ -403,6 +379,7 @@ class CategoryTests(TestCase):
             t.assertEqual(ret, [high, low])
 
         with t.subTest('a list with nothing open comes back empty'):
+            open_rows.reset_mock()
             t.c.__dict__.pop('rows', None)
             open_rows.return_value = []
 
@@ -477,9 +454,9 @@ class RowTests(TestCase):
         t.multiplier.return_value = 3.0
         t.parse_date.return_value = None
 
-        t.task = Mock(spec=['title', 'due', 'children'])
+        t.task = Mock(spec=['title', 'earliest_due', 'children'])
         t.task.title = 'A task'
-        t.task.due = None
+        t.task.earliest_due = None
         t.task.children = []
 
         t.r = Row(t.task, TODAY, sentinel.curve)
@@ -489,9 +466,9 @@ class RowTests(TestCase):
             ret = t.r.key
             t.assertEqual(ret, (-4.25, 'zzzz', 'A task'))
 
-        with t.subTest('a stored date takes the place the marker held'):
+        with t.subTest('the earliest date takes the place the marker held'):
             t.r.__dict__.pop('key', None)
-            t.task.due = '2026-08-20'
+            t.task.earliest_due = '2026-08-20'
 
             ret = t.r.key
 
@@ -516,27 +493,27 @@ class RowTests(TestCase):
 
         with t.subTest('otherwise the open children are counted'):
             t.r.__dict__.pop('subtasks', None)
-            t.r.children = [sentinel.child, sentinel.child]
+            t.r._open_children = [sentinel.child, sentinel.child]
 
             ret = t.r.subtasks
 
             t.assertEqual(ret, 2)
 
-    def test_children(t) -> None:
+    def test__open_children(t) -> None:
         finished, open_child = Mock(spec=['done']), Mock(spec=['done'])
         finished.done = True
         open_child.done = False
         t.task.children = [finished, open_child]
 
-        ret = t.r.children
+        ret = t.r._open_children
 
         # A finished child does not count.
         t.assertEqual(ret, [open_child])
 
     def test_parsed_due(t) -> None:
-        with t.subTest('a stored date is read through the parser'):
+        with t.subTest('the earliest date is read through the parser'):
             t.parse_date.return_value = date(2026, 8, 20)
-            t.task.due = '2026-08-20'
+            t.task.earliest_due = '2026-08-20'
 
             ret = t.r.parsed_due
 
@@ -544,6 +521,7 @@ class RowTests(TestCase):
             t.parse_date.assert_called_once_with('2026-08-20')
 
         with t.subTest('and one the parser cannot read comes back empty'):
+            t.parse_date.reset_mock()
             t.r.__dict__.pop('parsed_due', None)
             t.parse_date.return_value = None
 
@@ -552,344 +530,8 @@ class RowTests(TestCase):
             t.assertIsNone(ret)
 
 
-class SelectionJsonViewTests(TestCase):
-    """Unit tests for battodo.view.selection.SelectionJsonView."""
-
-    def setUp(t) -> None:
-        t.selection = Mock(spec=Selection)
-        t.selection.today = TODAY
-        t.selection.active = {'work', 'career'}
-        t.sjv = SelectionJsonView(t.selection)
-
-    @patch(f'{SRC}.dumps', autospec=True)
-    @patch.object(SelectionJsonView, '_data', new_callable=PropertyMock)
-    def test_json(t, data: PropertyMock, dumps: MagicMock) -> None:
-        ret = t.sjv.json
-        # Serialized, indented for a person to read too.
-        dumps.assert_called_once_with(data.return_value, indent=2)
-        t.assertIs(ret, dumps.return_value)
-
-    @patch.object(SelectionJsonView, 'categories', new_callable=PropertyMock)
-    def test_data(t, categories: PropertyMock) -> None:
-        category = Mock(spec=CategoryJsonView)
-        category.data = {'name': 'work'}
-        categories.return_value = [category]
-
-        ret = t.sjv._data
-
-        with t.subTest('the day is recorded in its stored form'):
-            t.assertEqual(ret['date'], '2026-08-05')
-
-        with t.subTest('the active set reads in a settled order'):
-            t.assertEqual(ret['active'], ['career', 'work'])
-
-        with t.subTest('each category as its own view records it'):
-            t.assertEqual(ret['categories'], [{'name': 'work'}])
-
-        with t.subTest('the keys are the documented ones, in order'):
-            t.assertEqual(list(ret), ['date', 'active', 'categories'])
-
-    @patch(f'{SRC}.CategoryJsonView', autospec=True)
-    def test_categories(t, category_json_view: MagicMock) -> None:
-        first = Mock(spec=Category)
-        second = Mock(spec=Category)
-        t.selection.categories = [first, second]
-
-        ret = t.sjv.categories
-
-        # One per category, in the selection's order.
-        t.assertEqual(ret, [category_json_view.return_value] * 2)
-        t.assertEqual(
-            category_json_view.call_args_list,
-            [call(first), call(second)],
-        )
-
-
-class CategoryJsonViewTests(TestCase):
-    """Unit tests for battodo.view.selection.CategoryJsonView."""
-
-    def setUp(t) -> None:
-        t.category = Mock(spec=Category)
-        t.category.name = 'work'
-        t.category.hidden = 0
-        t.cjv = CategoryJsonView(t.category)
-
-    @patch.object(CategoryJsonView, 'rows', new_callable=PropertyMock)
-    def test_data(t, rows: PropertyMock) -> None:
-        row = Mock(spec=RowJsonView)
-        row.data = {'title': 'task'}
-        rows.return_value = [row]
-
-        with t.subTest('a category carries its name and its tasks'):
-            ret = t.cjv.data
-            t.assertEqual(
-                ret,
-                {'name': 'work', 'hidden': 0, 'tasks': [{'title': 'task'}]},
-            )
-
-        with t.subTest('and it says how many it is holding back'):
-            # Without the count, an abridged document reads exactly like
-            # a complete one, and a reader cannot tell it should ask for
-            # the rest.
-            t.category.hidden = 4
-
-            ret = t.cjv.data
-
-            t.assertEqual(
-                ret,
-                {'name': 'work', 'hidden': 4, 'tasks': [{'title': 'task'}]},
-            )
-
-    @patch(f'{SRC}.RowJsonView', autospec=True)
-    def test_rows(t, row_json_view: MagicMock) -> None:
-        first = Mock(spec=Row)
-        second = Mock(spec=Row)
-        t.category.shown = [first, second]
-
-        ret = t.cjv.rows
-
-        # One per row the category shows, in its order.
-        t.assertEqual(ret, [row_json_view.return_value] * 2)
-        t.assertEqual(
-            row_json_view.call_args_list,
-            [call(first, 'work'), call(second, 'work')],
-        )
-
-
-class RowJsonViewTests(TestCase):
-    """Unit tests for battodo.view.selection.RowJsonView."""
-
-    def setUp(t) -> None:
-        t.task = Mock(
-            spec=[
-                'task_id',
-                'title',
-                'loe',
-                'due',
-                'added',
-                'repeat',
-                'tags',
-            ]
-        )
-        t.task.task_id = 'ab12cd'
-        t.task.title = 'A task'
-        t.task.loe = 2
-        t.task.due = None
-        t.task.added = '2026-07-29'
-        t.task.repeat = None
-        t.task.tags = ['home']
-
-        t.row = Mock(spec=Row)
-        t.row.task = t.task
-        t.row.rank = 4.25
-        t.row.priority = 3.0
-        t.row.subtasks = 0
-        t.rjv = RowJsonView(t.row, 'work')
-
-    def test_data(t) -> None:
-        with t.subTest('every stored field is carried through verbatim'):
-            ret = t.rjv.data
-            t.assertEqual(
-                ret,
-                {
-                    'list': 'work',
-                    'id': 'ab12cd',
-                    'title': 'A task',
-                    'rank': 4.25,
-                    'priority': 3.0,
-                    'loe': 2,
-                    'due': None,
-                    'added': '2026-07-29',
-                    'repeat': None,
-                    'tags': ['home'],
-                    'subtasks': 0,
-                },
-            )
-
-        with t.subTest('a rank is published to two decimal places'):
-            t.row.rank = 1 + 7 / 30
-
-            ret = t.rjv.data
-
-            t.assertEqual(ret['rank'], 1.23)
-
-        with t.subTest('the due date keeps its stored form, unlabelled'):
-            t.task.due = '2026-08-04'
-            ret = t.rjv.data
-            t.assertEqual(ret['due'], '2026-08-04')
-
-        with t.subTest('and open children are counted, not nested'):
-            t.row.subtasks = 2
-
-            ret = t.rjv.data
-
-            t.assertEqual(ret['subtasks'], 2)
-
-
-class ParseWindowsTests(TestCase):
-    """Unit tests for battodo.view.selection.parse_windows."""
-
-    def test_schedule(t) -> None:
-        cases = {
-            'an empty text schedules nothing': ('', {}),
-            'and so does one of spaces alone': ('  ', {}),
-            'one category, one window': (
-                'a-list=mon-fri 9-17',
-                {'a-list': [Window(0, 4, 9, 17)]},
-            ),
-            'spaces around the separators are read past': (
-                ' a-list = mon 9-10 , tue 11-12 ; another-list=sat-sun 10-20',
-                {
-                    'a-list': [Window(0, 0, 9, 10), Window(1, 1, 11, 12)],
-                    'another-list': [Window(5, 6, 10, 20)],
-                },
-            ),
-        }
-
-        for name, (text, expected) in cases.items():
-            with t.subTest(name):
-                ret = parse_windows(text)
-                t.assertEqual(ret, expected)
-
-    def test_refused(t) -> None:
-        cases = {
-            'an entry with no window': (
-                'a-list',
-                (
-                    'a view.windows entry must read <category>=<window>: '
-                    "'a-list'"
-                ),
-            ),
-            'an entry with no category': (
-                '=mon 9-10',
-                (
-                    'a view.windows entry must read <category>=<window>: '
-                    "'=mon 9-10'"
-                ),
-            ),
-            'an entry with nothing after the mark': (
-                'a-list=',
-                (
-                    'a view.windows entry must read <category>=<window>: '
-                    "'a-list='"
-                ),
-            ),
-            'an empty entry after the last separator': (
-                'a-list=mon 9-10;',
-                "a view.windows entry must read <category>=<window>: ''",
-            ),
-            'a category named twice': (
-                'a-list=mon 9-10; a-list=tue 9-10',
-                "view.windows names a category twice: 'a-list'",
-            ),
-            'a second mark belongs to the windows': (
-                'a-list=mon 9-10=x',
-                (
-                    'a view.windows window must read <days> <start>-<end>: '
-                    "'mon 9-10=x'"
-                ),
-            ),
-            'a window that does not read': (
-                'a-list=someday 9-10',
-                (
-                    'a view.windows window must read <days> <start>-<end>: '
-                    "'someday 9-10'"
-                ),
-            ),
-        }
-
-        for name, (text, message) in cases.items():
-            with t.subTest(name):
-                with t.assertRaises(ValueError) as caught:
-                    parse_windows(text)
-
-                t.assertEqual(str(caught.exception), message)
-
-
-class ParseWindowTests(TestCase):
-    """Unit tests for battodo.view.selection.parse_window."""
-
-    def test_window(t) -> None:
-        cases = {
-            'one day': ('mon 9-17', Window(0, 0, 9, 17)),
-            'a run of days, in any case': (
-                'MON-Fri 9-17',
-                Window(0, 4, 9, 17),
-            ),
-            'spaces around the separators': (
-                ' sat - sun  10 - 20 ',
-                Window(5, 6, 10, 20),
-            ),
-            'the whole of one day': ('sun 0-24', Window(6, 6, 0, 24)),
-        }
-
-        for name, (text, expected) in cases.items():
-            with t.subTest(name):
-                ret = parse_window(text)
-                t.assertEqual(ret, expected)
-
-    def test_refused(t) -> None:
-        cases = {
-            'a day the week does not have': 'someday 9-10',
-            'no hours': 'mon',
-            'no end hour': 'mon 9',
-            'text after the hours': 'mon 9-10 later',
-            'no space between the days and the hours': 'mon9-10',
-            'days that run backwards': 'fri-mon 9-17',
-            'hours that run past midnight': 'mon 22-2',
-            'an empty span of hours': 'mon 9-9',
-            'an hour past the end of the day': 'mon 0-25',
-        }
-
-        for name, text in cases.items():
-            with t.subTest(name):
-                with t.assertRaises(ValueError) as caught:
-                    parse_window(text)
-
-                t.assertEqual(
-                    str(caught.exception),
-                    'a view.windows window must read <days> <start>-<end>: '
-                    f'{text!r}',
-                )
-
-
-class WindowTests(TestCase):
-    """Unit tests for battodo.view.selection.Window."""
-
-    def setUp(t) -> None:
-        t.w = Window(0, 4, 9, 17)
-
-    def test_holds(t) -> None:
-        cases = {
-            'its first day at its first hour': (0, 9, True),
-            'its last day at its last hour': (4, 16, True),
-            'the end hour is past the window': (0, 17, False),
-            'an hour before it opens': (0, 8, False),
-            'a day after its last': (5, 10, False),
-        }
-
-        for name, (day, hour, expected) in cases.items():
-            with t.subTest(name):
-                ret = t.w.holds(day, hour)
-                t.assertEqual(ret, expected)
-
-
 def at(iso: str) -> datetime:
     return datetime.fromisoformat(iso)
-
-
-def at_hour(day: int, hour: int) -> datetime:
-    """The instant `hour` o'clock falls on, `day` days into the week."""
-    return datetime.combine(WEEK_START + timedelta(days=day), time(hour))
-
-
-def scheduled_at(day: int, hour: int) -> set[str]:
-    """The SCHEDULE categories with a window that holds `day` at `hour`."""
-    return {
-        name
-        for name, days, hours in WINDOWS
-            if day in days and hour in hours
-    }  # fmt: skip
 
 
 def stored(

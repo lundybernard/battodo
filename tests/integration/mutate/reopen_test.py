@@ -1,0 +1,215 @@
+"""Contract tests for Reopen, against real files."""
+
+from unittest import TestCase
+
+from battodo.journal import Journal
+from tests.events import (
+    FINISHED_BLOCK,
+    FINISHED_SNAPSHOT,
+    RESTORED_INDEX,
+    a_closed_source,
+    a_step_close,
+    as_journaled,
+    journal_events,
+    journaled,
+)
+from tests.samples import (
+    A_LIST,
+    FIRST_CHORE,
+    LAST_CHORE,
+    STEPS_BELOW,
+    an_id_choice,
+    reopen_of,
+    with_lines,
+)
+from tests.sources import source_dir
+from tests.sources import write as write_list
+
+
+class ReopenTests(TestCase):
+    """Contract tests for battodo.mutate.Reopen."""
+
+    maxDiff = None
+
+    def setUp(t) -> None:
+        t.source = a_closed_source(t)
+        t.id_choice = an_id_choice(t)
+        t.ro = reopen_of(t.source, 'ft01ab', {'P': '5'})
+
+    def test_write(t) -> None:
+        with t.subTest('the list and the journal take its values'):
+            line = '- [ ] A finished task [P:5] [ADDED:2026-07-01] [ID:ft01ab]'
+            text = with_lines(
+                A_LIST, RESTORED_INDEX, [line, *FINISHED_BLOCK[1:]]
+            )
+            # Read before the write: once written, the task is open.
+            events = t.ro.events
+            before = journaled(t.source)
+
+            t.ro.write()
+
+            written = (t.source / 'a-list.md').read_text(encoding='utf-8')
+            # The journal holds the events of the reopen after the events it
+            # read.
+            t.assertEqual(written, text)
+            t.assertEqual(journaled(t.source), before + as_journaled(events))
+
+    def test_lists(t) -> None:
+        with t.subTest('a top-level task, open, its children closed'):
+            entry = FINISHED_BLOCK[0].replace('[x]', '[ ]')
+            opened = [entry.replace('[P:2]', '[P:5]'), *FINISHED_BLOCK[1:]]
+
+            (written,) = t.ro.lists.values()
+
+            t.assertEqual(written, with_lines(A_LIST, RESTORED_INDEX, opened))
+
+        # `update_item` reads the selector as the open step, and refuses a
+        # call that changes nothing.
+        with t.subTest('an open line in the first list: the second list'):
+            source = source_dir(t)
+            open_step = '  - [ ] An open step [ID:cs01ab]'
+            closed_step = '  - [x] A closed step [ID:cs01ab]'
+            write_list(source, 'a-list', FIRST_CHORE, open_step)
+            write_list(source, 'another-list', LAST_CHORE, closed_step)
+            journal_events(source, a_step_close('cs01ab'))
+            reopen = reopen_of(source, 'cs01ab')
+
+            ret = reopen.lists
+
+            text = (
+                '# another-list\n\n## Open\n\n'
+                '- [ ] A last chore [P:1] [ID:lc01ab]\n'
+                '  - [ ] A closed step [ID:cs01ab]\n'
+            )
+            t.assertEqual(ret, {source / 'another-list.md': text})
+
+    def test_path(t) -> None:
+        with t.subTest('the list its record names'):
+            ret = t.ro.path
+            t.assertEqual(ret, t.source / 'a-list.md')
+
+    def test_entry(t) -> None:
+        ret = t.ro.entry
+        t.assertEqual(
+            ret,
+            '- [ ] A finished task [P:5] [ADDED:2026-07-01] [ID:ft01ab]',
+        )
+
+    # No call of battodo.lib updates an `LOE`.
+    def test_steps_below(t) -> None:
+        """A reopen with its subtasks opens each closed one in file order.
+
+        A new id goes to each step that has none, in the same order. Only
+        the event of the named step carries the changes and the note.
+        """
+        # Four spare ids follow, so that a new draw on each read fails on an
+        # assertion: the list and the events would each draw all four.
+        t.id_choice.side_effect = 'fi01abde01abun01abla01ab' + 'nw01ab' * 4
+        source = source_dir(t)
+        write_list(source, 'a-list', *STEPS_BELOW)
+        journal_events(source, a_step_close('cs01ab'))
+        reopen = reopen_of(
+            source,
+            'cs01ab',
+            {'LOE': '2'},
+            attrs={'note': 'A note'},
+            with_subtasks=True,
+        )
+
+        reopen.write()
+
+        written = (source / 'a-list.md').read_text(encoding='utf-8')
+        text = (
+            '# a-list\n\n## Open\n\n'
+            '- [ ] A chore [P:1] [ID:oc05ab]\n'
+            '  - [ ] A closed step [ID:cs01ab] [LOE:2]\n'
+            '    - [ ] A first step below it [ID:fi01ab]\n'
+            '      - [ ] A deeper step [ID:de01ab]\n'
+            '    - [ ] A step that is open [ID:so05ab]\n'
+            '      - [ ] A step under an open one [ID:un01ab]\n'
+            '    - [ ] A last step below it [ID:la01ab]\n'
+            '  - [x] A step beside it\n'
+        )
+        t.assertEqual(written, text)
+        _, *opened = Journal(source).events
+        records = [
+            (
+                event['stream_id'],
+                list(event['payload']['delta'].items()),
+                event['payload'].get('attrs'),
+            )
+            for event in opened
+        ]
+        done = ('done', [True, False])
+        in_order = [
+            (
+                'task/cs01ab',
+                [('LOE', [None, '2']), done],
+                {'note': 'A note'},
+            ),
+            ('task/fi01ab', [('ID', [None, 'fi01ab']), done], None),
+            ('task/de01ab', [('ID', [None, 'de01ab']), done], None),
+            ('task/un01ab', [('ID', [None, 'un01ab']), done], None),
+            ('task/la01ab', [('ID', [None, 'la01ab']), done], None),
+        ]
+        t.assertEqual(records, in_order)
+
+    def test_events(t) -> None:
+        restored = {
+            **FINISHED_SNAPSHOT,
+            'done': True,
+            'children': [
+                {
+                    'title': 'Its subtask',
+                    'done': True,
+                    'fields': {'LOE': '1', 'ID': 'fs02cd'},
+                },
+                {'title': 'Its fieldless subtask', 'done': True, 'fields': {}},
+            ],
+        }
+
+        with t.subTest('one TaskUpdated: the opening and the changes'):
+            ret = t.ro.events
+            t.assertEqual(
+                ret,
+                [
+                    (
+                        'TaskUpdated',
+                        'task/ft01ab',
+                        {
+                            'delta': {
+                                'P': ['2', '5'],
+                                'done': [True, False],
+                            },
+                            'snapshot': restored,
+                        },
+                    ),
+                ],
+            )
+
+        # `update_item` names the fields in an order of its own.
+        with t.subTest('the fields, the texts, the list, the opening'):
+            changed = reopen_of(
+                t.source,
+                'sc01ab',
+                {'DUE': '2026-09-01', 'P': '5'},
+                title='A renamed task',
+                description='A new note.',
+                list_name='another-list',
+            )
+
+            (event,) = changed.events
+
+            # The journal line keeps the order of the delta.
+            delta = list(event.payload['delta'].items())
+            in_order = [
+                ('DUE', [None, '2026-09-01']),
+                ('P', ['1', '5']),
+                ('title', ['A scratched task', 'A renamed task']),
+                ('description', [None, 'A new note.']),
+                ('list', ['a-list', 'another-list']),
+                ('done', [True, False]),
+            ]
+            t.assertEqual(delta, in_order)
+            # The snapshot names the list that the task leaves.
+            t.assertEqual(event.payload['snapshot']['list'], 'a-list')

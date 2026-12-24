@@ -1,0 +1,15 @@
+usage: btodo list [-h] <list> <command> ...
+
+act on one list
+
+positional arguments:
+  <list>      the list's filename stem, e.g. chores for chores.md
+
+options:
+  -h, --help  show this help message and exit
+
+commands:
+  for details on a command, write --help after it
+
+  <command>
+    add       for details use list <list> add --help

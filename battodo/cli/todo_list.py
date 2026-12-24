@@ -1,35 +1,39 @@
-"""The command that acts on one list."""
+"""The noun `list`, and the command that acts on one list.
+
+Each public function builds one of them.
+"""
 
 from argparse import ArgumentParser
 
 from ..lib import add_item
 from ..messages import MESSAGES
-from .command import Command
+from .command import Command, Noun
+from .options import new_task
 
 
-def add() -> Command:
-    return Command('add', add_item, _add_arguments())
+def todo_list() -> Noun:
+    return Noun('list', _list_name(), add())
 
 
-def _add_arguments() -> ArgumentParser:
+def _list_name() -> ArgumentParser:
+    """The argument that names the list."""
     parser = ArgumentParser(add_help=False)
     parser.add_argument(
         'list_name',
-        metavar=MESSAGES['add.list.metavar'],
-        help=MESSAGES['add.list.help'],
+        metavar=MESSAGES['list.name.metavar'],
+        help=MESSAGES['list.name.help'],
     )
+    return parser
+
+
+def add() -> Command:
+    return Command('list.add', add_item, _priority(), new_task())
+
+
+def _priority() -> ArgumentParser:
+    """The option that a subtask does not take."""
+    parser = ArgumentParser(add_help=False)
     parser.add_argument(
-        'title',
-        metavar=MESSAGES['add.title.metavar'],
-        help=MESSAGES['add.title.help'],
+        '-p', '--priority', help=MESSAGES['list.add.priority.help']
     )
-    parser.add_argument('-p', '--priority', help=MESSAGES['add.priority.help'])
-    parser.add_argument('--loe', help=MESSAGES['add.loe.help'])
-    parser.add_argument('--due', help=MESSAGES['add.due.help'])
-    parser.add_argument('--repeat', help=MESSAGES['add.repeat.help'])
-    parser.add_argument('--tags', help=MESSAGES['add.tags.help'])
-    parser.add_argument('--parent', help=MESSAGES['add.parent.help'])
-    parser.add_argument('--description', help=MESSAGES['add.description.help'])
-    parser.add_argument('--attrs', help=MESSAGES['add.attrs.help'])
-    parser.add_argument('--note', help=MESSAGES['add.note.help'])
     return parser

@@ -11,48 +11,49 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from battodo.journal import Journal
-from tests.environment import CLOCK, TZ
-from tests.integration.view_test import source_dir, write
+from tests.environment import CLOCK, SOURCE_VAR, TZ
+from tests.sources import source_dir, write
 
 from .cli_runner import run_cli
 
 FROZEN = datetime(2026, 8, 5, 10, 30, tzinfo=TZ)
-SOURCE_VAR = 'BATTODO_VIEW_SOURCE_DIR'
 
-# The due date of the fence is empty: its row is the label, then blanks.
-FENCE_TEXT = (
-    'Paint a fence\n'
+# The due date of the task is empty: its row is the label, then blanks.
+ZEROED_TEXT = (
+    'A zeroed task\n'
     '  list  chores\n'
-    '  id    pf01ab\n'
+    '  id    zt01ab\n'
     '  rank  2.0\n'
     '  P     2.0\n'
     '  LOE   0\n'
     '  DUE   \n'
     '  subtasks\n'
-    '    [ ] Pick a colour [LOE:0] [DUE:] [ID:pc01ab]\n'
-    '    [ ] Sand a board\n'
+    '    [ ] A zeroed subtask, undated [LOE:0] [DUE:] [ID:zs01ab]\n'
+    '    [ ] The fieldless subtask\n'
 )
-FENCE_JSON = """\
+ZEROED_JSON = """\
 {
   "list": "chores",
-  "id": "pf01ab",
-  "title": "Paint a fence",
+  "id": "zt01ab",
+  "title": "A zeroed task",
   "done": false,
   "rank": 2.0,
   "priority": 2.0,
   "loe": 0,
   "due": "",
+  "earliest_due": "",
   "added": null,
   "repeat": null,
   "tags": [],
   "description": null,
   "subtasks": [
     {
-      "id": "pc01ab",
-      "title": "Pick a colour",
+      "id": "zs01ab",
+      "title": "A zeroed subtask, undated",
       "done": false,
       "loe": 0,
       "due": "",
+      "earliest_due": "",
       "repeat": null,
       "tags": [],
       "description": null,
@@ -60,10 +61,11 @@ FENCE_JSON = """\
     },
     {
       "id": null,
-      "title": "Sand a board",
+      "title": "The fieldless subtask",
       "done": false,
       "loe": null,
       "due": null,
+      "earliest_due": null,
       "repeat": null,
       "tags": [],
       "description": null,
@@ -98,6 +100,7 @@ UNSIZED_JSON = """\
           "priority": 2.0,
           "loe": 0,
           "due": "",
+          "earliest_due": "",
           "added": null,
           "repeat": null,
           "tags": [],
@@ -111,6 +114,7 @@ UNSIZED_JSON = """\
           "priority": 1.0,
           "loe": null,
           "due": null,
+          "earliest_due": null,
           "added": null,
           "repeat": null,
           "tags": [],
@@ -156,11 +160,12 @@ ACCENT_VIEW = r"""{
         {
           "list": "chores",
           "id": "ct01ab",
-          "title": "Order a caf\u00e9 table",
+          "title": "A caf\u00e9 task",
           "rank": 1.0,
           "priority": 1.0,
           "loe": null,
           "due": null,
+          "earliest_due": null,
           "added": null,
           "repeat": null,
           "tags": [],
@@ -174,12 +179,13 @@ ACCENT_VIEW = r"""{
 ACCENT_SHOW = r"""{
   "list": "chores",
   "id": "ct01ab",
-  "title": "Order a caf\u00e9 table",
+  "title": "A caf\u00e9 task",
   "done": false,
   "rank": 1.0,
   "priority": 1.0,
   "loe": null,
   "due": null,
+  "earliest_due": null,
   "added": null,
   "repeat": null,
   "tags": [],
@@ -189,13 +195,13 @@ ACCENT_SHOW = r"""{
 """
 ACCENT_HISTORY = r"""{
   "id": "ct01ab",
-  "title": "Order a caf\u00e9 table",
+  "title": "A caf\u00e9 task",
   "entries": [
     {
       "kind": "TaskAnnotated",
       "day": "2026-08-04",
       "attrs": {
-        "note": "Ask the caf\u00e9"
+        "note": "A caf\u00e9 note"
       }
     }
   ]
@@ -212,7 +218,7 @@ ACCENT_COMPLETED = r"""{
       "entries": [
         {
           "date": "2026-08-04",
-          "title": "Book a caf\u00e9 table",
+          "title": "A caf\u00e9 record",
           "attrs": {}
         }
       ]
@@ -235,18 +241,20 @@ class EmptyFieldTests(TestCase):
         write(
             t.source,
             'chores',
-            '- [ ] Paint a fence [P:2] [LOE:0] [DUE:] [ID:pf01ab]',
-            '  - [ ] Pick a colour [LOE:0] [DUE:] [ID:pc01ab]',
-            '  - [ ] Sand a board',
+            '- [ ] A zeroed task [P:2] [LOE:0] [DUE:] [ID:zt01ab]',
+            '  - [ ] A zeroed subtask, undated [LOE:0] [DUE:] [ID:zs01ab]',
+            '  - [ ] The fieldless subtask',
         )
 
         with t.subTest('the text shows both, on the task and on its step'):
-            ret = output(t, t.source, 'show', 'pf01ab')
-            t.assertEqual(ret, FENCE_TEXT)
+            ret = output(t, t.source, 'task', 'zt01ab', 'show')
+            t.assertEqual(ret, ZEROED_TEXT)
 
         with t.subTest('the document holds 0 and an empty text, not null'):
-            ret = output(t, t.source, 'show', 'pf01ab', '--format', 'json')
-            t.assertEqual(ret, FENCE_JSON)
+            ret = output(
+                t, t.source, 'task', 'zt01ab', 'show', '--format', 'json'
+            )
+            t.assertEqual(ret, ZEROED_JSON)
 
     def test_view(t) -> None:
         write(
@@ -307,17 +315,17 @@ class TieTests(TestCase):
     def test_history(t) -> None:
         # An update has the later hour: no order by kind or by hour passes.
         update = {'kind': 'TaskUpdated', 'time': '20:00'}
-        annotate(t.source, 'pf01ab', 'Paint a fence', 'A first note')
-        annotate(t.source, 'pg02ab', 'Paint a gate', 'A note', **update)
-        annotate(t.source, 'pf01ab', 'Paint a fence', 'An update', **update)
-        annotate(t.source, 'pw03ab', 'Paint a wall', 'A note')
-        annotate(t.source, 'pf01ab', 'Paint a fence', 'A third note')
+        annotate(t.source, 'tt01ab', 'Tied task 1', 'A first note')
+        annotate(t.source, 'tt02ab', 'Tied task 2', 'A note', **update)
+        annotate(t.source, 'tt01ab', 'Tied task 1', 'An update', **update)
+        annotate(t.source, 'tt03ab', 'Tied task 3', 'A note')
+        annotate(t.source, 'tt01ab', 'Tied task 1', 'A third note')
 
         with t.subTest('entries of one day: the last recorded first'):
-            ret = output(t, t.source, 'history', 'pf01ab')
+            ret = output(t, t.source, 'task', 'tt01ab', 'history')
             t.assertEqual(
                 ret,
-                'Paint a fence [ID:pf01ab]\n'
+                'Tied task 1 [ID:tt01ab]\n'
                 '  2026-08-04  TaskAnnotated\n'
                 '    note=A third note\n'
                 '  2026-08-04  TaskUpdated\n'
@@ -327,13 +335,13 @@ class TieTests(TestCase):
             )
 
         with t.subTest('tasks of one day: the last recorded first'):
-            ret = refusal(t, t.source, 'history', 'paint')
+            ret = refusal(t, t.source, 'task', 'tied', 'history')
             t.assertEqual(
                 ret,
-                "'paint' matches 3 tasks in the journal:\n"
-                'pf01ab  2026-08-04  Paint a fence\n'
-                'pw03ab  2026-08-04  Paint a wall\n'
-                'pg02ab  2026-08-04  Paint a gate\n',
+                "'tied' matches 3 tasks in the journal:\n"
+                'tt01ab  2026-08-04  Tied task 1\n'
+                'tt03ab  2026-08-04  Tied task 3\n'
+                'tt02ab  2026-08-04  Tied task 2\n',
             )
 
 
@@ -345,19 +353,19 @@ class AccentTests(TestCase):
     def setUp(t) -> None:
         pin_clock(t)
         t.source = source_dir(t)
-        write(t.source, 'chores', '- [ ] Order a café table [ID:ct01ab]')
+        write(t.source, 'chores', '- [ ] A café task [ID:ct01ab]')
         (t.source / 'completed.md').write_text(
-            '2026-08-04 | chores | DONE | Book a café table\n',
+            '2026-08-04 | chores | DONE | A café record\n',
             encoding='utf-8',
         )
-        annotate(t.source, 'ct01ab', 'Order a café table', 'Ask the café')
+        annotate(t.source, 'ct01ab', 'A café task', 'A café note')
 
     def test_json(t) -> None:
         cases = {
             'view writes an escape': (('view',), ACCENT_VIEW),
-            'show writes an escape': (('show', 'ct01ab'), ACCENT_SHOW),
+            'show writes an escape': (('task', 'ct01ab', 'show'), ACCENT_SHOW),
             'history writes an escape': (
-                ('history', 'ct01ab'),
+                ('task', 'ct01ab', 'history'),
                 ACCENT_HISTORY,
             ),
             'completed writes an escape': (('completed',), ACCENT_COMPLETED),
@@ -376,17 +384,18 @@ class UndecodableListTests(TestCase):
 
     def setUp(t) -> None:
         t.source = source_dir(t)
-        write(t.source, 'chores', '- [ ] Sand a board [ID:sb01ab]')
+        write(t.source, 'chores', '- [ ] A readable task [ID:rt01ab]')
         (t.source / 'work.md').write_bytes(
-            b'## Open\n\n- [ ] Order a caf\xe9 table\n'
+            b'## Open\n\n- [ ] A caf\xe9 task\n'
         )
 
     def test_refusal(t) -> None:
         cases = {
             'view shows no list': ('view',),
             'show finds no task, not even in the other list': (
+                'task',
+                'rt01ab',
                 'show',
-                'sb01ab',
             ),
         }
 
@@ -395,7 +404,7 @@ class UndecodableListTests(TestCase):
                 ret = refusal(t, t.source, *args)
                 t.assertEqual(
                     ret,
-                    "'utf-8' codec can't decode byte 0xe9 in position 26: "
+                    "'utf-8' codec can't decode byte 0xe9 in position 20: "
                     'invalid continuation byte\n',
                 )
 
@@ -424,14 +433,19 @@ def annotate(
     time: str = '19:00',
 ) -> None:
     """Record a note on a task in the journal, at `time` UTC on 2026-08-04."""
-    Journal(source).append(
+    journal = Journal(source)
+    event = journal.append(
         kind,
         f'task/{task_id}',
         {'snapshot': {'title': title}, 'attrs': {'note': note}},
         actor='agent',
         source_file='chores.md',
-        occurred_at=f'2026-08-04T{time}:00+00:00',
     )
+    # `append` raises a time that goes back, so the file takes `time` here.
+    records = journal.text.replace(
+        event['occurred_at'], f'2026-08-04T{time}:00+00:00'
+    )
+    journal.path.write_text(records)
 
 
 def refusal(t: TestCase, source: Path, *args: str) -> str:

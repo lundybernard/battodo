@@ -11,15 +11,15 @@ from unittest.mock import (
 )
 
 from ..lists import (
-    COUNT_ERROR,
     ListError,
     TodoDocument,
     TodoList,
     TodoSource,
+    UninitializedError,
     category_order,
-    discover_lists,
     full_view,
     item_count,
+    source_path,
 )
 
 SRC = 'battodo.lists'
@@ -47,23 +47,6 @@ def a_list(name: str) -> Mock:
     return todo
 
 
-class DiscoverListsTests(TestCase):
-    """Unit tests for battodo.lists.discover_lists."""
-
-    @patch(f'{SRC}.TodoSource', autospec=True)
-    def test_paths(t, todo_source: MagicMock) -> None:
-        todo_source.return_value.lists = [
-            Mock(spec=['path'], path=path)
-            for path in (sentinel.path, sentinel.another_path)
-        ]
-
-        ret = discover_lists(sentinel.directory)
-
-        # The source decides which files are lists, and their order.
-        todo_source.assert_called_once_with(sentinel.directory)
-        t.assertEqual(ret, [sentinel.path, sentinel.another_path])
-
-
 class TodoSourceTests(TestCase):
     """Unit tests for battodo.lists.TodoSource."""
 
@@ -73,18 +56,77 @@ class TodoSourceTests(TestCase):
         t.directory.expanduser.return_value = t.path
         t.ts = TodoSource(t.directory)
 
-    def test_from_config(t) -> None:
-        conf = Mock(spec=['view'])
-        conf.view = Mock(spec=['source_dir'], source_dir='~/a-source-dir')
+    @patch.object(TodoSource, 'initialized', new_callable=PropertyMock)
+    @patch(f'{SRC}.source_path', autospec=True)
+    def test_from_config(
+        t, source_path: MagicMock, initialized: PropertyMock
+    ) -> None:
+        source_path.return_value = t.directory
 
-        ret = TodoSource.from_config(conf)
+        with t.subTest('an initialized directory'):
+            initialized.return_value = True
 
-        # Unexpanded, so an unknown home directory is no refusal here.
-        t.assertEqual(ret._directory, Path('~/a-source-dir'))
+            ret = TodoSource.from_config(sentinel.conf)
+
+            t.assertIs(ret._directory, t.directory)
+            source_path.assert_called_once_with(sentinel.conf)
+
+        with t.subTest('raises UninitializedError where it is not'):
+            source_path.reset_mock()
+            initialized.reset_mock()
+            initialized.return_value = False
+            t.path.resolve.return_value = Path('/a-directory')
+
+            with t.assertRaises(UninitializedError) as caught:
+                TodoSource.from_config(sentinel.conf)
+
+            t.assertEqual(
+                str(caught.exception),
+                "'/a-directory' is not a btodo source: run btodo init, or "
+                'correct source_dir',
+            )
 
     def test_path(t) -> None:
         ret = t.ts.path
         t.assertIs(ret, t.path)
+
+    def test_initialized(t) -> None:
+        path = Mock(spec=Path)
+        t.ts.journal = Mock(spec=['path'], path=path)
+
+        ret = t.ts.initialized
+
+        # The resolved path: a source can step back from a missing directory.
+        t.assertIs(ret, path.resolve.return_value.exists.return_value)
+
+    def test_initialize(t) -> None:
+        path = MagicMock(spec=Path)
+        t.ts.journal = Mock(spec=['path'], path=path)
+
+        t.ts.initialize()
+
+        # The touch keeps the text of a file that is there.
+        t.assertEqual(
+            path.mock_calls,
+            [call.parent.mkdir(parents=True, exist_ok=True), call.touch()],
+        )
+
+    @patch.object(TodoSource, 'initialized', new_callable=PropertyMock)
+    def test_unused(t, initialized: PropertyMock) -> None:
+        cases = {
+            'an empty history': (True, '', True),
+            'a history that holds text': (True, 'an event', False),
+            'no history file': (False, '', False),
+        }
+        for name, (marked, text, expected) in cases.items():
+            with t.subTest(name):
+                initialized.reset_mock()
+                initialized.return_value = marked
+                t.ts.journal = Mock(spec=['text'], text=text)
+
+                ret = t.ts.unused
+
+                t.assertEqual(ret, expected)
 
     @patch.object(TodoSource, '_files', new_callable=PropertyMock)
     def test_lists(t, files: PropertyMock) -> None:
@@ -104,7 +146,7 @@ class TodoSourceTests(TestCase):
             files.assert_called_once_with()
 
     @patch(f'{SRC}.TodoList', autospec=True)
-    @patch.object(TodoSource, '_paths', new_callable=PropertyMock)
+    @patch.object(TodoSource, 'paths', new_callable=PropertyMock)
     def test__files(t, paths: PropertyMock, todo_list: MagicMock) -> None:
         paths.return_value = [md('a-list text'), md('another-list text')]
         todo_list.side_effect = [sentinel.a_list, sentinel.another_list]
@@ -120,24 +162,54 @@ class TodoSourceTests(TestCase):
             ],
         )
 
-    def test__paths(t) -> None:
+    def test_paths(t) -> None:
         dashed, plain = Path('/a-source/a-b.md'), Path('/a-source/a.md')
         t.path.glob.return_value = [plain, dashed]
 
         with t.subTest('each markdown file, sorted by its path'):
             t.path.is_dir.return_value = True
 
-            ret = t.ts._paths
+            ret = t.ts.paths
 
             # By path, `a-b.md` leads. By name, `a` would.
             t.assertEqual(ret, [dashed, plain])
             t.path.glob.assert_called_once_with('*.md')
 
+        listed = {
+            'a space and a dot inside the name': 'a list.old.md',
+            'white space before the name': ' a.md',
+            'white space before a dot': ' .a.md',
+        }
+        for name, file in listed.items():
+            with t.subTest(f'{name}: listed'):
+                t.path.reset_mock()
+                path = Path('/a-source', file)
+                t.path.glob.return_value = [path]
+
+                ret = t.ts.paths
+
+                t.assertEqual(ret, [path])
+
+        skipped = {
+            'a name that starts with a dot': '.hidden.md',
+            'a name of ASCII white space alone': ' \t.md',
+            # U+00A0, the no-break space.
+            'a name of other white space alone': '\xa0.md',
+        }
+        for name, file in skipped.items():
+            with t.subTest(f'{name}: skipped'):
+                t.path.reset_mock()
+                t.path.glob.return_value = [plain, Path('/a-source', file)]
+
+                ret = t.ts.paths
+
+                t.assertEqual(ret, [plain])
+
         with t.subTest('none, where the directory is missing'):
             t.path.reset_mock()
             t.path.is_dir.return_value = False
 
-            ret = t.ts._paths
+            ret = t.ts.paths
 
             t.assertEqual(ret, [])
 
@@ -178,6 +250,71 @@ class TodoSourceTests(TestCase):
         t.ts.lists = [a_list('a-list'), a_list('another-list')]
         ret = t.ts._names
         t.assertEqual(ret, 'a-list, another-list')
+
+    @patch(f'{SRC}.new_task_id', autospec=True)
+    @patch.object(TodoSource, '_taken_ids', new_callable=PropertyMock)
+    def test_draw_task_id(
+        t, taken_ids: PropertyMock, new_task_id: MagicMock
+    ) -> None:
+        taken_ids.return_value = {'ta01ab', 'ta02ab'}
+
+        with t.subTest('a free id is kept for the draws that follow'):
+            new_task_id.side_effect = ['fr01ab']
+
+            ret = t.ts.draw_task_id()
+
+            t.assertEqual(ret, 'fr01ab')
+            t.assertEqual(t.ts._drawn_ids, {'fr01ab'})
+
+        with t.subTest('a taken id is drawn again, until one is free'):
+            new_task_id.reset_mock()
+            new_task_id.side_effect = ['ta01ab', 'ta02ab', 'fr02ab']
+
+            ret = t.ts.draw_task_id()
+
+            t.assertEqual(ret, 'fr02ab')
+
+    def test__taken_ids(t) -> None:
+        t.ts._drawn_ids = {'dr01ab'}
+        t.ts.journal = Mock(spec=['task_ids'], task_ids={'jo01ab', 'li01ab'})
+        t.ts.lists = [
+            Mock(
+                spec=['document'],
+                document=Mock(spec=['task_ids'], task_ids=task_ids),
+            )
+            for task_ids in ({'li01ab'}, {'li02ab', 'li03ab'})
+        ]
+
+        ret = t.ts._taken_ids
+
+        # Drawn before, in the journal, and in each list.
+        t.assertEqual(ret, {'dr01ab', 'jo01ab', 'li01ab', 'li02ab', 'li03ab'})
+
+
+class SourcePathTests(TestCase):
+    """Unit tests for battodo.lists.source_path."""
+
+    def setUp(t) -> None:
+        t.conf = Mock(spec=['source_dir', 'view'], source_dir='~/a-source-dir')
+
+    def test_configured_path(t) -> None:
+        t.conf.view = Mock(spec=[])
+
+        ret = source_path(t.conf)
+
+        t.assertEqual(ret, Path('~/a-source-dir'))
+
+    def test_old_name(t) -> None:
+        t.conf.view = Mock(spec=['source_dir'], source_dir='~/a-source-dir')
+
+        with t.assertRaises(ValueError) as caught:
+            source_path(t.conf)
+
+        t.assertEqual(
+            str(caught.exception),
+            'view.source_dir is now source_dir, and BATTODO_VIEW_SOURCE_DIR '
+            'is now BATTODO_SOURCE_DIR: rename it',
+        )
 
 
 class TodoListTests(TestCase):
@@ -228,9 +365,9 @@ class CategoryOrderTests(TestCase):
         t.assertEqual(ret, ['work', 'chores', 'career'])
 
     def test_ad_hoc(t) -> None:
-        ret = sorted(['van', 'career', 'arts'], key=category_order)
+        ret = sorted(['van', 'career', 'ad-hoc-list'], key=category_order)
         # An ad-hoc name follows the named ones, alphabetically.
-        t.assertEqual(ret, ['career', 'arts', 'van'])
+        t.assertEqual(ret, ['career', 'ad-hoc-list', 'van'])
 
 
 class ItemCountTests(TestCase):
@@ -247,13 +384,15 @@ class ItemCountTests(TestCase):
 
     def test_rejected(t) -> None:
         for value in ('0', '-1', 'five', ''):
-            with (
-                t.subTest(f'{value!r} is not a count'),
-                t.assertRaises(ValueError) as caught,
-            ):
-                item_count(value)
+            with t.subTest(f'{value!r} is not a count'):
+                with t.assertRaises(ValueError) as caught:
+                    item_count(value)
 
-            t.assertIn(COUNT_ERROR, str(caught.exception))
+                t.assertEqual(
+                    str(caught.exception),
+                    'the item count must be a whole number of 1 or more: '
+                    f'{value}',
+                )
 
 
 class FullViewTests(TestCase):

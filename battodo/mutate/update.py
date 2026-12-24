@@ -4,11 +4,11 @@ from functools import cached_property
 from pathlib import Path
 from typing import Any
 
-from ..journal import UPDATED_EVENT
+from ..journal import UPDATED_EVENT, Event
 from ..lists import TodoList
 from ..parser import Ancestry, TaskNode, TodoDocument
 from ..supplied import SuppliedEdit
-from .changeset import Changeset, Event
+from .changeset import Changeset
 from .task_edit import TaskEdit
 from .task_event import TaskEvent
 from .task_id import TaskId
@@ -63,8 +63,7 @@ class Update:
             The selector does not name exactly one open task.
         ValueError
             A subtask is given a field only the top-level task carries
-            or a list, the title holds a line break, or a description
-            line is refused.
+            or a list, or the title or a description line is refused.
         ListError
             The list named is not a discovered list.
         """
@@ -72,6 +71,17 @@ class Update:
         if not self._moved:
             return {self._task.path: text}
         return {self._task.path: text, self.path: self._joined.text}
+
+    @property
+    def lists_read(self) -> dict[Path, str]:
+        """The text of each list as the source read it, by its path.
+
+        An update that moves no task has one list, so both keys are equal.
+        """
+        return {
+            self._task.path: self._task.doc.text,
+            self.path: self._target.text,
+        }
 
     @property
     def source(self) -> Path:
@@ -199,10 +209,7 @@ class Update:
         # Both are read. An `and` stops at an edit that changes the task, and
         # leaves an unknown list unread.
         if all([self._edit.empty, not self._moved]):
-            raise ValueError(
-                'nothing to update: name a field, a title, a description '
-                'or a list'
-            )
+            raise ValueError(self._no_change)
         return self._edit.fields
 
     @property
@@ -220,13 +227,33 @@ class Update:
         """The task and every task above it."""
         return Ancestry(self._task.ancestry)
 
+    @property
+    def _no_change(self) -> str:
+        """The refusal of an update that changes nothing, by its cause."""
+        if self._names_nothing:
+            return (
+                'nothing to update: name a field, a title, a description '
+                'or a list'
+            )
+        return 'nothing to update: the task already holds each given value'
+
     @cached_property
     def _task_id(self) -> TaskId:
         """The task's id, or a new one.
 
         Cached: a new id is drawn at random, so every read names one.
         """
-        return TaskId(self.node)
+        return TaskId(self._task.source, self.node)
+
+    @property
+    def _names_nothing(self) -> bool:
+        """Whether the update names no field, title, description or list."""
+        return [
+            self._supplied.changed,
+            self._supplied.checked_title,
+            self._supplied.checked_description,
+            self._supplied.list_name,
+        ] == [{}, None, None, None]
 
     @property
     def entry(self) -> str:
@@ -274,10 +301,7 @@ class Update:
 
     @property
     def _list_change(self) -> tuple[str, str] | None:
-        """The list a move leaves and the one it joins, by name, or None.
-
-        Two files can share one name, so equal names can be a move.
-        """
+        """The list a move leaves and the one it joins, by name, or None."""
         if not self._moved:
             return None
         return self._task.path.stem, self.path.stem

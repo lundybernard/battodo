@@ -1,0 +1,7 @@
+usage: btodo task <selector> show [-h] [--format {text,json}]
+
+show one item: its fields and its subtasks
+
+options:
+  -h, --help            show this help message and exit
+  --format {text,json}  output format: text for a terminal, json for agents

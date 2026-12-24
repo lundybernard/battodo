@@ -4,11 +4,11 @@ from datetime import date
 from functools import cached_property
 from pathlib import Path
 
-from ..journal import ADDED_EVENT, new_task_id
+from ..journal import ADDED_EVENT, Event
 from ..lists import TodoList, TodoSource
 from ..parser import TaskNode, TodoDocument
 from ..supplied import SuppliedFields
-from .changeset import Changeset, Event
+from .changeset import Changeset
 from .task_block import TaskBlock
 from .task_event import TaskEvent
 from .task_id import TaskId
@@ -59,12 +59,18 @@ class Addition:
         ListError
             `list_name` names no discovered list.
         ValueError
-            A supplied `P`, `LOE`, `DUE` or `REPEAT` is refused, the
-            title holds a line break, or a description line is refused.
-            `RepeatError`, a ValueError, covers `REPEAT`.
+            A supplied `P`, `LOE`, `DUE`, `REPEAT` or `TAGS` is refused,
+            or the title or a description line is refused.
+            `RepeatError`, a ValueError, covers a `REPEAT` that gives no
+            next date.
         """
         text = self._text
         return {self.path: text}
+
+    @property
+    def lists_read(self) -> dict[Path, str]:
+        """The text of the list as the source read it, by its path."""
+        return {self.path: self._target.text}
 
     @property
     def source(self) -> Path:
@@ -129,7 +135,7 @@ class Addition:
     @cached_property
     def _new_id(self) -> str:
         """A new id. Cached: drawn at random, so every read names one."""
-        return new_task_id()
+        return self._source.draw_task_id()
 
     @property
     def entry(self) -> str:
@@ -162,14 +168,12 @@ class SubtaskAddition:
     def __init__(
         self,
         parent: TaskReference,
-        list_name: str,
         title: str,
         fields: dict[str, str],
         description: str | None = None,
         attrs: dict[str, str] | None = None,
     ) -> None:
         self._parent = parent
-        self._list_name = list_name
         self._title = title
         self._raw_fields = fields
         self._description = description
@@ -187,19 +191,20 @@ class SubtaskAddition:
 
         Raises
         ------
-        ListError
-            `list_name` names no discovered list.
         ValueError
-            `fields` names a field only the top-level task carries, or a
-            supplied value is refused.
+            A supplied field value is refused.
         SelectionError
             The parent's selector does not name exactly one open task.
         ValueError
-            The parent is a task in another list, the title holds a line
-            break, or a description line is refused.
+            The title or a description line is refused.
         """
         text = self._text
         return {self.path: text}
+
+    @property
+    def lists_read(self) -> dict[Path, str]:
+        """The text of the list as the source read it, by its path."""
+        return {self.path: self._parent.doc.text}
 
     @property
     def source(self) -> Path:
@@ -208,14 +213,8 @@ class SubtaskAddition:
 
     @property
     def path(self) -> Path:
-        """The discovered list whose filename stem is `list_name`.
-
-        Raises
-        ------
-        ListError
-            No discovered list carries that stem.
-        """
-        return self._parent.source.named(self._list_name).path
+        """The list that holds the parent."""
+        return self._parent.path
 
     @property
     def _text(self) -> str:
@@ -227,18 +226,10 @@ class SubtaskAddition:
         """The parent's list: the parent stamped, the subtask added.
 
         The subtask's description lines go under it.
-
-        The checks run in the order `lists` gives them: the list, then
-        the fields, then the parent.
         """
         # `_block` reads the fields before it reads the parent, so a
         # refused field comes before the refusals of the parent.
-        path, block = self.path, self._block
-        if self._parent.path != path:
-            raise ValueError(
-                f'{self._parent.selector!r} names a task in '
-                f'{self._parent.path.name}, not {path.name}'
-            )
+        block = self._block
         doc = TodoDocument(self._parent.doc.text)
         self._parent_id.stamp(doc)
         for index, line in enumerate(block.lines, start=self._index):
@@ -266,7 +257,6 @@ class SubtaskAddition:
         then the id. No `[ADDED:]` is stamped: rank reads the add date,
         and only a top-level task is ranked.
         """
-        self._supplied.refuse_root_fields()
         return {**self._supplied.ordered, 'ID': self._new_id}
 
     @property
@@ -280,7 +270,7 @@ class SubtaskAddition:
 
         Cached: a new id is drawn at random, so every read names one.
         """
-        return TaskId(self._parent_node)
+        return TaskId(self._parent.source, self._parent_node)
 
     @property
     def _parent_node(self) -> TaskNode:
@@ -300,7 +290,7 @@ class SubtaskAddition:
     @cached_property
     def _new_id(self) -> str:
         """A new id. Cached: drawn at random, so every read names one."""
-        return new_task_id()
+        return self._parent.source.draw_task_id()
 
     @property
     def entry(self) -> str:

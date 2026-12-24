@@ -5,10 +5,20 @@ command inputs as keyword arguments, and returns finished output, so a
 UI holds only its own input and display. A keyword of None means that
 the input was not given. A script imports the same functions.
 
+Each function but `init_source` that takes the configuration raises
+UninitializedError where the configured directory is no source. Each one,
+`init_source` included, raises ValueError where the configuration names
+the source by an old name.
+
 Every code path a UI executes runs through this module. The names its
 own input handling needs are re-exported here: the periods, the
 formats, and the count check. Startup wiring stays out: a UI reads its
 logging configuration from `logconf`.
+
+Each function that writes holds the lock of the source from its first
+read to its last write, and raises TimeoutError where another process
+keeps the lock. A `Task` or a `Backfill` built before the lock reads no
+list until it writes.
 """
 
 from datetime import datetime
@@ -16,40 +26,47 @@ from importlib.resources import files
 
 from batconf import Configuration
 
-from .completed import (
-    DEFAULT_PERIOD,
-    PERIODS,
-    Digest,
-    DigestJsonView,
-    DigestView,
-)
-from .history import HistoryJsonView, HistoryView, TaskHistory
-from .item import Item, ItemJsonView, ItemView
-from .lists import TodoSource, item_count
+from .completed import DEFAULT_PERIOD, PERIODS, Digest
+from .history import TaskHistory
+from .item import Item
+from .lists import TodoSource, item_count, source_path
+from .lock import SourceLock
 from .mutate import (
     Addition,
     Backfill,
     Reopen,
-    SubtaskAddition,
     Update,
+)
+from .present import (
+    DigestJsonView,
+    DigestView,
+    HistoryJsonView,
+    HistoryView,
+    ItemJsonView,
+    ItemView,
+    SelectionJsonView,
+    View,
 )
 from .supplied import SuppliedAttributes, SuppliedEdit
 from .task import Task
-from .view import Selection, SelectionJsonView, View
+from .view import Selection
 
 __all__ = [
     'DEFAULT_PERIOD',
     'FORMATS',
     'PERIODS',
     'add_item',
+    'add_subtask',
     'annotate_item',
     'backfill_items',
     'complete_item',
     'get_completed',
     'get_history',
     'get_item',
+    'get_journal_warning',
     'get_manual',
     'get_view',
+    'init_source',
     'item_count',
     'update_item',
 ]
@@ -61,6 +78,29 @@ _MANUAL = 'SKILL.md'
 # The line that closes the YAML frontmatter at the head of the manual.
 # No newline precedes the opening line, so the first match is the close.
 _FRONTMATTER_END = '\n---\n'
+
+
+def get_journal_warning(conf: Configuration) -> str | None:
+    """The warning on each line of the journal that holds no event.
+
+    Parameters
+    ----------
+    conf : Configuration
+        The resolved configuration. Only the source directory is read.
+
+    Returns
+    -------
+    str or None
+        One line with the path of the journal and the number of each
+        line, or None when every line holds an event.
+    """
+    journal = TodoSource.from_config(conf).journal
+    if not journal.unreadable:
+        return None
+    return (
+        f'warning: {journal.path}: skipped each unreadable line: '
+        f'{journal.unreadable}'
+    )
 
 
 def _is_json(conf: Configuration) -> bool:
@@ -115,7 +155,7 @@ def get_view(
     Raises
     ------
     SourceError
-        The source directory is missing, or holds no todo lists.
+        The source holds no todo lists, and its history is not empty.
     ValueError
         The configured item count is not a whole number of one or more,
         the configured format is not one of FORMATS, the configured
@@ -230,7 +270,6 @@ def add_item(
     *,
     list_name: str,
     title: str,
-    parent: str | None = None,
     priority: str | None = None,
     loe: str | None = None,
     due: str | None = None,
@@ -240,7 +279,7 @@ def add_item(
     attrs: str | None = None,
     note: str | None = None,
 ) -> str:
-    """Write the task the inputs describe.
+    """Write a new top-level task to a list.
 
     Only the field inputs that are not None are written.
 
@@ -249,14 +288,11 @@ def add_item(
     conf : Configuration
         The resolved configuration. Only the source directory is read.
     now : datetime
-        The clock, whose local day is the add date. A subtask carries
-        no add date, so none is written for one.
+        The clock, whose local day is the add date.
     list_name : str
         The list that receives the task.
     title : str
         The title of the task.
-    parent : str or None
-        A selector. The task becomes a subtask of the task it names.
     priority, loe, due, repeat, tags : str or None
         The values of the `P`, `LOE`, `DUE`, `REPEAT` and `TAGS`
         fields.
@@ -276,12 +312,13 @@ def add_item(
     ------
     ListError
         `list_name` names no list.
-    SelectionError
-        The parent does not name exactly one open task.
     ValueError
         The attributes do not read, a supplied field is refused, the
-        title holds a line break, a description line is refused, or the
-        parent cannot hold a subtask. Raised before anything is written.
+        title or a description line is refused, or the list changed since
+        the read. Raised before anything is written.
+    TimeoutError
+        Another process keeps the lock of the source. Raised before
+        anything is written.
     """
     checked = SuppliedAttributes(attrs, note).checked
     fields = _supplied(
@@ -293,8 +330,7 @@ def add_item(
             'TAGS': tags,
         }
     )
-    addition: Addition | SubtaskAddition
-    if parent is None:
+    with SourceLock.from_config(conf):
         addition = Addition(
             TodoSource.from_config(conf),
             list_name,
@@ -305,10 +341,71 @@ def add_item(
             attrs=checked,
         )
         addition.write()
-    else:
-        parent_task = Task.from_config(conf, now, selector=parent)
-        addition = parent_task.add_subtask(
-            list_name,
+    return f'{addition.entry}\n{addition.path}'
+
+
+def add_subtask(
+    conf: Configuration,
+    now: datetime,
+    *,
+    selector: str,
+    title: str,
+    loe: str | None = None,
+    due: str | None = None,
+    repeat: str | None = None,
+    tags: str | None = None,
+    description: str | None = None,
+    attrs: str | None = None,
+    note: str | None = None,
+) -> str:
+    """Write a subtask below the task `selector` names, in its list.
+
+    Only the field inputs that are not None are written. A subtask
+    carries no priority and no add date.
+
+    Parameters
+    ----------
+    conf : Configuration
+        The resolved configuration. Only the source directory is read.
+    now : datetime
+        The clock, whose local day validates a `REPEAT`.
+    selector : str
+        Names the parent, at any depth.
+    title : str
+        The title of the subtask.
+    loe, due, repeat, tags : str or None
+        The values of the `LOE`, `DUE`, `REPEAT` and `TAGS` fields.
+    description : str or None
+        The description of the subtask, one description line per line.
+    attrs : str or None
+        The attributes of the add, as `key=value` segments.
+    note : str or None
+        A note, which enters the attributes under the key `note`.
+
+    Returns
+    -------
+    str
+        The written entry and the file that holds it, one per line.
+
+    Raises
+    ------
+    SelectionError
+        The selector does not name exactly one open task.
+    ValueError
+        The attributes do not read, a supplied field is refused, the
+        title or a description line is refused, or the list changed since
+        the read. Raised before anything is written.
+    TimeoutError
+        Another process keeps the lock of the source. Raised before
+        anything is written.
+    """
+    checked = SuppliedAttributes(attrs, note).checked
+    fields = _supplied(
+        {'LOE': loe, 'DUE': due, 'REPEAT': repeat, 'TAGS': tags}
+    )
+    parent = Task.from_config(conf, now, selector=selector)
+    with SourceLock.from_config(conf):
+        addition = parent.add_subtask(
             title,
             fields,
             description=description,
@@ -384,11 +481,14 @@ def update_item(
     ValueError
         The attributes do not read, nothing named changes an open
         task, the task cannot carry a field, a supplied value is
-        refused, the title holds a line break, or a description line
-        is refused.
-        A reopen also refuses several closed tasks, and a subtask line
-        that no list and no record holds. Raised before anything is
-        written.
+        refused, the title or a description line is refused, or a list
+        to write changed since the read.
+        A reopen also refuses a journal with an unreadable line, several
+        closed tasks, and a subtask line that no list and no record
+        holds. Raised before anything is written.
+    TimeoutError
+        Another process keeps the lock of the source. Raised before
+        anything is written.
     """
     checked = SuppliedAttributes(attrs, note).checked
     task = Task.from_config(conf, now, selector=selector)
@@ -397,18 +497,19 @@ def update_item(
     )
     edit = SuppliedEdit(fields, title, description, now.date(), list_name)
     update: Update | Reopen
-    if task.selection.records:
-        update = task.update(
-            edit,
-            attrs=checked,
-            with_subtasks=with_subtasks,
-        )
-    else:
-        update = task.reopen(
-            edit,
-            attrs=checked,
-            with_subtasks=with_subtasks,
-        )
+    with SourceLock.from_config(conf):
+        if task.selection.records:
+            update = task.update(
+                edit,
+                attrs=checked,
+                with_subtasks=with_subtasks,
+            )
+        else:
+            update = task.reopen(
+                edit,
+                attrs=checked,
+                with_subtasks=with_subtasks,
+            )
     return f'{update.entry}\n{update.path}'
 
 
@@ -456,13 +557,17 @@ def complete_item(
         read, or one whose next date passes the year 9999. Raised
         before anything is written.
     ValueError
-        The attributes do not read, `date` is not an ISO date, or an
-        open subtask below the task repeats. Raised before anything is
-        written.
+        The attributes do not read, `date` is not an ISO date, an open
+        subtask below the task repeats, or the list changed since the
+        read. Raised before anything is written.
+    TimeoutError
+        Another process keeps the lock of the source. Raised before
+        anything is written.
     """
     checked = SuppliedAttributes(attrs, note).checked
     task = Task.from_config(conf, now, selector=selector, date=date)
-    completion = task.complete(attrs=checked, scratched=scratch)
+    with SourceLock.from_config(conf):
+        completion = task.complete(attrs=checked, scratched=scratch)
     return '\n'.join(completion.entries)
 
 
@@ -500,12 +605,16 @@ def annotate_item(
     SelectionError
         The selector does not name exactly one open task.
     ValueError
-        The attributes do not read, or the note carries nothing. Raised
-        before anything is written.
+        The attributes do not read, the note carries nothing, or the
+        list changed since the read. Raised before anything is written.
+    TimeoutError
+        Another process keeps the lock of the source. Raised before
+        anything is written.
     """
     checked = SuppliedAttributes(attrs, text).checked
     task = Task.from_config(conf, now, selector=selector)
-    annotation = task.annotate(checked)
+    with SourceLock.from_config(conf):
+        annotation = task.annotate(checked)
     return f'{annotation.entry}\n{annotation.path}'
 
 
@@ -524,10 +633,19 @@ def backfill_items(conf: Configuration, now: datetime) -> str:
     str
         A count for each list that changed, one per line, by list
         name. A run that stamped nothing says so instead.
+
+    Raises
+    ------
+    ValueError
+        A list changed since the read. When it changed during the
+        writes, the lists written before it keep their stamps.
+    TimeoutError
+        Another process keeps the lock of the source. Raised before
+        anything is written.
     """
-    source = TodoSource.from_config(conf)
-    backfill = Backfill(source.path, now.date())
-    backfill.write()
+    backfill = Backfill(TodoSource.from_config(conf), now.date())
+    with SourceLock.from_config(conf):
+        backfill.write()
     stamped = backfill.lists
     if not stamped:
         return 'nothing to backfill'
@@ -535,6 +653,34 @@ def backfill_items(conf: Configuration, now: datetime) -> str:
         f'{listed.path.name}: stamped {len(listed.tasks)}'
         for listed in stamped
     )
+
+
+def init_source(conf: Configuration) -> str:
+    """Make the configured directory a source, and leave its lists as they are.
+
+    Parameters
+    ----------
+    conf : Configuration
+        The resolved configuration. Only the source directory is read.
+
+    Returns
+    -------
+    str
+        One line that names the directory. On an initialized source it
+        says so, and nothing changes.
+
+    Raises
+    ------
+    ValueError
+        The configuration names the source by an old name.
+    OSError
+        The directory or its history file cannot be created.
+    """
+    source = TodoSource(source_path(conf))
+    if source.initialized:
+        return f'{source.path.resolve()} is already initialized'
+    source.initialize()
+    return f'initialized {source.path.resolve()}'
 
 
 def get_manual() -> str:

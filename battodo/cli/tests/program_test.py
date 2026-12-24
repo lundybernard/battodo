@@ -8,9 +8,11 @@ from ..program import (
     _checked_count,
     _ClocklessCommand,
     _completed_arguments,
+    _ConfigCommand,
     _view_arguments,
     backfill,
     completed,
+    init,
     skill,
     view,
 )
@@ -28,10 +30,12 @@ class ProgramCommandTests(TestCase):
                 autospec=True,
                 Command=DEFAULT,
                 _ClocklessCommand=DEFAULT,
+                _ConfigCommand=DEFAULT,
                 backfill_items=DEFAULT,
                 get_completed=DEFAULT,
                 get_manual=DEFAULT,
                 get_view=DEFAULT,
+                init_source=DEFAULT,
                 output_form=DEFAULT,
                 _view_arguments=DEFAULT,
                 _completed_arguments=DEFAULT,
@@ -67,6 +71,14 @@ class ProgramCommandTests(TestCase):
             t.mocks.get_completed,
             t.mocks._completed_arguments.return_value,
             t.mocks.output_form.return_value,
+        )
+
+    def test_init(t) -> None:
+        ret = init()
+
+        t.assertIs(ret, t.mocks._ConfigCommand.return_value)
+        t.mocks._ConfigCommand.assert_called_once_with(
+            'init', t.mocks.init_source
         )
 
     def test_skill(t) -> None:
@@ -143,6 +155,19 @@ class CompletedArgumentsTests(TestCase):
         """argparse refuses a parent that has its own `--help`."""
         ret = _completed_arguments()
         t.assertIs(ret.add_help, False)
+
+
+class ConfigCommandTests(TestCase):
+    """Unit tests for battodo.cli.program._ConfigCommand."""
+
+    def test_output(t) -> None:
+        function = Mock(spec=[])
+        command = _ConfigCommand('a-command', function)
+
+        ret = command.output(sentinel.conf, {})
+
+        t.assertIs(ret, function.return_value)
+        function.assert_called_once_with(sentinel.conf)
 
 
 class ClocklessCommandTests(TestCase):

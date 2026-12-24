@@ -12,19 +12,17 @@ completion records the subtask.
 
 from datetime import datetime
 from pathlib import Path
-from shutil import copytree
-from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
 from battodo.journal import Journal
-from tests.environment import CLOCK, TZ
+from tests.environment import CLOCK, SOURCE_VAR, TZ
+from tests.sources import source_dir
 
 from .cli_runner import run_cli
 
 FIXTURES = Path(__file__).parent / 'data' / 'todo'
 FROZEN = datetime(2026, 8, 5, 10, 30, tzinfo=TZ)
-SOURCE_VAR = 'BATTODO_VIEW_SOURCE_DIR'
 
 
 class SnapshotListTests(TestCase):
@@ -33,10 +31,7 @@ class SnapshotListTests(TestCase):
     maxDiff = None
 
     def setUp(t) -> None:
-        tmp = TemporaryDirectory()
-        t.addCleanup(tmp.cleanup)
-        t.source = Path(tmp.name) / 'todo'
-        copytree(FIXTURES, t.source)
+        t.source = source_dir(t, FIXTURES)
         t.env = {SOURCE_VAR: str(t.source)}
 
         patcher = patch(CLOCK, autospec=True)
@@ -52,10 +47,10 @@ class SnapshotListTests(TestCase):
         return out
 
     def test_list(t) -> None:
-        t.run_ok('add', 'chores', 'Sweep the deck')
-        t.run_ok('update', 'Sweep the deck', '-p', '2')
-        t.run_ok('note', 'Sweep the deck', 'Bring the broom')
-        t.run_ok('done', 'Sweep the deck')
+        t.run_ok('list', 'chores', 'add', 'A new task')
+        t.run_ok('task', 'A new task', 'update', '-p', '2')
+        t.run_ok('task', 'A new task', 'note', 'A note')
+        t.run_ok('task', 'A new task', 'done')
 
         events = Journal(t.source).events
 
@@ -73,17 +68,16 @@ class SnapshotListTests(TestCase):
         )
 
     def test_children(t) -> None:
-        t.run_ok('add', 'chores', 'Paint the fence')
+        t.run_ok('list', 'chores', 'add', 'A parent task')
         t.run_ok(
+            'task',
+            'A parent task',
             'add',
-            'chores',
-            'Buy paint',
-            '--parent',
-            'Paint the fence',
+            'Its subtask',
             '--loe',
             '1',
         )
-        t.run_ok('done', 'Paint the fence')
+        t.run_ok('task', 'A parent task', 'done')
         *_, added, completed = Journal(t.source).events
         child_id = added['stream_id'].removeprefix('task/')
 
@@ -93,7 +87,7 @@ class SnapshotListTests(TestCase):
             ret,
             [
                 {
-                    'title': 'Buy paint',
+                    'title': 'Its subtask',
                     'done': False,
                     'fields': {'LOE': '1', 'ID': child_id},
                 },

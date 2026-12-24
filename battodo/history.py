@@ -4,14 +4,12 @@
 so a finished task stays in reach. `StreamSelection` finds the stream a
 selector names among the `TaskStream`s of the journal, one per task.
 `HistoryEntry` holds one entry of the history, and `JournalEvent` names
-the values of one event.
-
-Each form is a view that reads the history through its attributes:
-`HistoryView` lays it out as text, and `HistoryJsonView` as JSON.
+the values of one event. No class here lays a history out: each form
+reads it through its attributes.
 """
 
 from datetime import date, datetime, tzinfo
-from json import dumps
+from functools import cached_property
 from operator import attrgetter
 from typing import Any
 
@@ -19,10 +17,13 @@ from batconf import Configuration
 
 from .journal import COMPLETED_EVENT, SCRATCHED_EVENT, Journal
 from .lists import TodoSource
+from .parser import ANCESTRY_SEPARATOR
 from .selector import Selector
 
-# The text form of a history indents each level by two spaces.
-INDENT = '  '
+# What separates the values of a candidate line in a refusal.
+_GAP = '  '
+# A history lists each event of these kinds, with attributes or without.
+CLOSE_KINDS = (COMPLETED_EVENT, SCRATCHED_EVENT)
 
 
 class TaskHistory:
@@ -63,9 +64,12 @@ class TaskHistory:
         """The id of the task: its stream id after `task/`."""
         return self._stream.task_id
 
-    @property
+    @cached_property
     def _stream(self) -> 'TaskStream':
         """The stream the selector names.
+
+        Cached: each view reads it several times, and each search builds
+        every stream of the journal.
 
         Raises
         ------
@@ -78,11 +82,8 @@ class TaskHistory:
 
     @property
     def _streams(self) -> list['TaskStream']:
-        """Every stream of the journal, read in the zone of the history."""
-        return [
-            TaskStream(stream_id, events, self._zone)
-            for stream_id, events in self._journal.streams.items()
-        ]
+        """Every task stream of the journal, in the zone of the history."""
+        return TaskStream.from_journal(self._journal, self._zone)
 
     @property
     def title(self) -> str | None:
@@ -100,14 +101,16 @@ class TaskHistory:
         scratch each close the task. Newest first: by day, then the
         later event in the journal first.
         """
-        closes = (COMPLETED_EVENT, SCRATCHED_EVENT)
-        listed = [
+        return sorted(self._listed, key=attrgetter('day'), reverse=True)
+
+    @property
+    def _listed(self) -> list['HistoryEntry']:
+        """Each entry that the history lists, the last in the journal first."""
+        return [
             entry
             for entry in self._own_entries
-                if entry.kind in closes or entry.reopen or entry.attrs
-        ]  # fmt: skip
-        newest = reversed(listed)
-        return sorted(newest, key=attrgetter('day'), reverse=True)
+                if entry.kind in CLOSE_KINDS or entry.reopen or entry.attrs
+        ][::-1]  # fmt: skip
 
     @property
     def _own_entries(self) -> list['HistoryEntry']:
@@ -143,26 +146,23 @@ class StreamSelection:
         SelectionError
             The selector is empty.
         """
-        found = self.candidates
-        if not found:
+        if not self.candidates:
             raise ValueError(
                 f'no task in the journal matches {self._selector!r}'
             )
-        if len(found) > 1:
-            newest = sorted(found, key=attrgetter('day', 'seq'), reverse=True)
-            lines = '\n'.join(
-                f'{stream.task_id}{INDENT}{stream.day}{INDENT}{stream.title}'
-                for stream in newest
-            )
+        if len(self.candidates) > 1:
             raise ValueError(
-                f'{self._selector!r} matches {len(found)} tasks in the '
-                f'journal:\n{lines}'
+                f'{self._selector!r} matches {len(self.candidates)} tasks in '
+                f'the journal:\n{self._choices}'
             )
-        return found[0]
+        return self.candidates[0]
 
-    @property
+    @cached_property
     def candidates(self) -> list['TaskStream']:
         """Every stream the selector names, in journal order.
+
+        Cached: `stream` reads it several times, and each search reads the
+        title of every stream.
 
         Raises
         ------
@@ -170,6 +170,21 @@ class StreamSelection:
             The selector is empty.
         """
         return Selector(self._selector).matches(self._streams)
+
+    @property
+    def _choices(self) -> str:
+        """Each candidate on a line: its id, its day and its title."""
+        return '\n'.join(
+            f'{stream.task_id}{_GAP}{stream.day}{_GAP}{stream.title}'
+            for stream in self._newest
+        )
+
+    @property
+    def _newest(self) -> list['TaskStream']:
+        """The candidates, the one with the newest last event first."""
+        return sorted(
+            self.candidates, key=attrgetter('day', 'seq'), reverse=True
+        )
 
 
 class TaskStream:
@@ -185,14 +200,29 @@ class TaskStream:
         events: list[dict[str, Any]],
         zone: tzinfo | None,
     ) -> None:
-        self._stream_id = stream_id
+        self._raw_stream_id = stream_id
         self._raw_events = events
         self._zone = zone
+
+    @classmethod
+    def from_journal(
+        cls, journal: Journal, zone: tzinfo | None
+    ) -> list['TaskStream']:
+        """Every task stream of `journal`, in the order of their first event.
+
+        The stream of an imported list is not a task. `zone` decides the
+        local day of each event.
+        """
+        return [
+            cls(stream_id, events, zone)
+            for stream_id, events in journal.streams.items()
+                if stream_id.startswith('task/')
+        ]  # fmt: skip
 
     @property
     def task_id(self) -> str:
         """The id of the task: the stream id after `task/`."""
-        return self._stream_id.removeprefix('task/')
+        return self._raw_stream_id.removeprefix('task/')
 
     @property
     def title(self) -> str | None:
@@ -264,9 +294,9 @@ class TaskStream:
         )  # fmt: skip
 
     @property
-    def own(self) -> list[dict[str, Any]]:
-        """The raw record of each event of the task's own, in order."""
-        return [event.raw for event in self.own_events]
+    def parent_path(self) -> str:
+        """The path of the parent, as the last event of a subtask has it."""
+        return self.own_events[-1].parent_path
 
 
 class HistoryEntry:
@@ -433,102 +463,9 @@ class JournalEvent:
         """The id of the parent the record names, or None."""
         return self._payload.get('parent')
 
-
-class HistoryView:
-    """A history rendered for a terminal: a header, then the entries."""
-
-    def __init__(self, history: TaskHistory) -> None:
-        self._history = history
-
     @property
-    def text(self) -> str:
-        """The header, then each entry. Without a trailing newline."""
-        lines = [self._header]
-        for entry in self._entries:
-            lines.extend(entry.lines)
-        return '\n'.join(lines)
-
-    @property
-    def _header(self) -> str:
-        """The title of the task and its `[ID:]`, or the `[ID:]` alone."""
-        marker = f'[ID:{self._history.task_id}]'
-        title = self._history.title
-        return f'{title} {marker}' if title else marker
-
-    @property
-    def _entries(self) -> list['HistoryEntryView']:
-        """The entries of the history, each laid out as text."""
-        return [HistoryEntryView(entry) for entry in self._history.entries]
-
-
-class HistoryEntryView:
-    """One entry of a history: its day and kind, then its attributes."""
-
-    def __init__(self, entry: HistoryEntry) -> None:
-        self._entry = entry
-
-    @property
-    def lines(self) -> list[str]:
-        """The day and the kind, then one `key=value` line each."""
-        day = self._entry.day.isoformat()
-        return [
-            f'{INDENT}{day}{INDENT}{self._entry.kind}',
-            *(
-                f'{INDENT * 2}{key}={value}'
-                for key, value in self._entry.attrs.items()
-            ),
-        ]
-
-
-class HistoryJsonView:
-    """A history laid out as JSON, for an agent to read."""
-
-    def __init__(self, history: TaskHistory) -> None:
-        self._history = history
-
-    @property
-    def json(self) -> str:
-        """`_data` as a JSON document, indented for a person to read too.
-
-        The schema is a contract for agents; see `_data` for its shape.
-        """
-        return dumps(self._data, indent=2)
-
-    @property
-    def _data(self) -> dict[str, Any]:
-        """The machine-readable form of the history.
-
-        Shaped as::
-
-            {"id": "ab12cd", "title": "Renew the parking permit",
-             "entries": [{"kind": "TaskCompleted", "day": "2026-09-30",
-                          "attrs": {"cost": "45.00"}}]}
-
-        `title` is null when no event of the task's own records one.
-        """
-        return {
-            'id': self._history.task_id,
-            'title': self._history.title,
-            'entries': [entry.data for entry in self._entries],
-        }
-
-    @property
-    def _entries(self) -> list['HistoryEntryJsonView']:
-        """The entries of the history, each laid out as JSON."""
-        return [HistoryEntryJsonView(entry) for entry in self._history.entries]
-
-
-class HistoryEntryJsonView:
-    """One entry of a history laid out as JSON."""
-
-    def __init__(self, entry: HistoryEntry) -> None:
-        self._entry = entry
-
-    @property
-    def data(self) -> dict[str, Any]:
-        """The entry as `HistoryJsonView._data` records it."""
-        return {
-            'kind': self._entry.kind,
-            'day': self._entry.day.isoformat(),
-            'attrs': self._entry.attrs,
-        }
+    def parent_path(self) -> str:
+        """The path of titles to the parent. Only a nested event has one."""
+        return self._payload['ancestry'].removesuffix(
+            f'{ANCESTRY_SEPARATOR}{self._snapshot_title}'
+        )

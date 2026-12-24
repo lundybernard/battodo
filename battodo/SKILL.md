@@ -12,24 +12,47 @@ description: Operate the btodo todo-list CLI — read ranked views, add, update,
 
 - Never hand-edit the markdown lists. Every change goes through
   `btodo`, so the journal records it. A hand edit produces no event and
-  does not survive the next render of the list. The one exception is
-  the user's repair of a failed move; see
-  [Reopen and move](#reopen-and-move).
+  does not survive the next render of the list. The two exceptions are
+  the first list of a new source, which the user writes (see
+  [Configuration](#configuration)), and the user's repair of a failed
+  move; see [Reopen and move](#reopen-and-move).
 - Parse `--format json`. Never scrape the text table: it is laid out
   for a human terminal and its columns move with the content.
 - A refusal or a config error prints one line to stderr and exits 1.
-  An argparse usage error (an unknown option, a missing argument, a
-  choice outside the list) prints the usage text and the error to
+  An argparse usage error (an unknown command or option, a missing
+  argument, a choice outside the list) prints the usage text and the error to
   stderr and exits 2. stdout carries the command output and nothing
   else. Branch on the exit code.
+- `history` and each write command skip a line of the journal that btodo
+  cannot read, such as one that a crash cut. They first print
+  `warning: <path>: skipped each unreadable line: <line numbers>` as one
+  line on stderr, before the line of a refusal. The exit code stays the
+  same. btodo never changes the unreadable line, so tell the user about
+  the warning, on every command that prints it. After this warning, the
+  answer of `history` can miss events: it can show an old title, leave
+  out a close, or not find a task. Tell the user about
+  the warning before you add a task that `history` did not find.
+  A reopen is the exception: it refuses, and exits 1; see
+  [Reopen and move](#reopen-and-move).
+- A command on one task or one list names it first: `btodo task
+  <selector> <command>`, `btodo list <list> add`. Keep that order. `btodo
+  task done permit` exits 2 and writes nothing, but `btodo task update
+  done` runs, and it closes the task that matches `update`.
 - Rank is computed at read time from priority, age and due date.
   Nothing is written to keep a rank current, and there is no `bump`
   command. A due date scales the priority: a task a month or more from
   its due date ranks at half, and the factor rises through the due date
   and past it.
+- A parent ranks by the earliest of its own `DUE` and the `DUE` of each
+  open subtask, at any depth. A checked-off subtask does not count, and
+  neither does a date that does not read. btodo never writes that date
+  to the parent.
 - A view shows every open task, a recurring task before its due date
   included. To mark a task as wanted at once, give it today's date as
   `--due`. `DUE` takes a date only.
+- Never run `btodo init` on your own decision. Show the user the path of
+  the source directory and ask. A wrong path is more likely than a new
+  source.
 - Name a task to a human by its title. The `[ID:]` value is a random
   key for commands and for an agent's own notes; it means nothing to
   the reader. Shorten a long title; add the list name when it helps.
@@ -41,11 +64,27 @@ btodo view                            # open items, active categories
 btodo view --top 10                   # more items a category; default 5
 btodo view --all                      # every open item, every category
 btodo view --format json              # the same selection as JSON
-btodo show <selector>                 # one item: its fields and subtasks
-btodo show <selector> --format json
-btodo history <selector> [--format text|json]
+btodo task <selector> show            # one item: its fields and subtasks
+btodo task <selector> show --format json
+btodo task <selector> history [--format text|json]
 btodo completed [today|week|month] [--format text|json]
 ```
+
+The text form of `view` shows the date that a parent ranks by. `(+)`
+after it marks the date of a subtask: `update --due` on the parent does
+not move it later, so update the subtask. The text form of `show` prints
+each `DUE` as stored.
+
+With no open top-level item in any list, the text form of `view` prints
+`no items` under its header, and the JSON form holds an empty
+`categories`. Both exit 0, also on a new source, which has an empty
+history and no list. A header alone means that open items exist and the
+view leaves them out, and an empty `categories` can mean the same:
+`--all` shows those outside their hours, and a parked list stays out.
+
+Where the source holds no list and its history holds events, `view`
+exits 1 with `no todo lists`. The lists are gone, or no file has a valid
+`## Open` heading. Give the user the path and the message.
 
 `show --format json` carries `description` on the item and on each
 entry of `subtasks`: the description lines joined by `\n`, or `null`
@@ -60,10 +99,12 @@ attributes. Its JSON holds `id`, `title` and `entries`. Each entry
 holds `kind` (the event type: `TaskCompleted`, `TaskScratched`,
 `TaskAnnotated`, or `TaskUpdated` for a reopen and an update with
 attributes), `day` and `attrs`. `day` is the day that a close is for,
-as `done --date` sets it, or the local day of the record for any other
-event. Within one day, the later event in the journal comes first. An
-old journal can hold the close of a child with no fields on the stream
-of a task above it; `history` does not list that close.
+as `done --date` sets it, or, for any other event, the local day of its
+time; btodo sets that time later than the latest event of the journal
+when the clock stands still or goes back. Within one day, the later
+event in the journal comes first. An old journal can hold the close of
+a child with no fields on the stream of a task above it; `history` does
+not list that close.
 
 `completed` reads the completed log for one period, DONE records only.
 `today` is the local day, `week` is seven days ending today, and
@@ -77,16 +118,22 @@ that separator, so read attributes from the JSON: each entry carries
 categories that show now) and `categories`. Each category holds `name`,
 `tasks` and `hidden`; `hidden` is `0` when `tasks` holds every open
 item of the category. Each task holds `id`, `title`, `rank`,
-`priority`, `loe`, `due`, `added`, `repeat`, `tags`, `subtasks` and
-`list`:
+`priority`, `loe`, `due`, `earliest_due`, `added`, `repeat`, `tags`,
+`subtasks` and `list`:
 
 - `rank` has two decimal places.
 - `priority` is the multiplier on a 0-5 scale. A stored `P` above 5
   maps into that scale, and a task with no `P` reads 1.
 - `subtasks` is the number of open children.
 - `due` holds the stored date, with no `OVERDUE` or `TODAY` label.
+- `earliest_due` holds the date that the task ranks by, with no label:
+  that of an open subtask where it is earlier than `due`, or where `due`
+  is not a date. Otherwise it repeats `due`, `null` included.
 - `id`, `loe`, `due`, `added` and `repeat` are `null` when the task
   does not carry them. `tags` is then `[]`.
+
+`show --format json` carries `earliest_due` too, on the item and on each
+entry of `subtasks`: each one covers its own subtasks.
 
 The `view` JSON grows by addition: new keys appear, existing keys keep
 their meaning. Read each task array in the order given rather than
@@ -98,23 +145,54 @@ list that holds it.
 ## Write
 
 ```text
-btodo add <list> <title> [-p N] [--loe N] [--due YYYY-MM-DD]
-                         [--repeat R] [--tags a,b] [--description TEXT]
-                         [--attrs ATTRS] [--note TEXT]
-btodo add <list> <title> --parent <selector>
-btodo update <selector> [-p N] [--due YYYY-MM-DD] [--repeat R]
-                        [--tags a,b] [--title TITLE] [--description TEXT]
-                        [--list <list>] [--with-subtasks]
-                        [--attrs ATTRS] [--note TEXT]
-btodo done <selector> [--date YYYY-MM-DD] [--scratch]
-                      [--attrs ATTRS] [--note TEXT]
-btodo note <selector> [TEXT] [--attrs ATTRS]
+btodo list <list> add <title> [-p N] [--loe N] [--due YYYY-MM-DD]
+                              [--repeat R] [--tags a,b]
+                              [--description TEXT]
+                              [--attrs ATTRS] [--note TEXT]
+btodo task <selector> add <title>      # a subtask; each option but -p
+btodo task <selector> update [-p N] [--due YYYY-MM-DD] [--repeat R]
+                             [--tags a,b] [--title TITLE]
+                             [--description TEXT]
+                             [--list <list>] [--with-subtasks]
+                             [--attrs ATTRS] [--note TEXT]
+btodo task <selector> done [--date YYYY-MM-DD] [--scratch]
+                           [--attrs ATTRS] [--note TEXT]
+btodo task <selector> note [TEXT] [--attrs ATTRS]
 ```
 
 - `<list>` is a filename stem: `chores` for `chores.md`.
+- A write replaces a list file as a whole. When the write of a list
+  fails, btodo exits 1, names the list file, and leaves its old text as
+  it was.
+- One write command at a time works on a source directory. Another one
+  waits up to 5 seconds for it. Then it exits 1, writes nothing, and
+  says `'<source>' is in use by another btodo: run the command again`.
+  Run the same command again. The read commands do not wait.
+- Every write command, `backfill` included, needs read permission on the
+  source directory, and a file system that can lock it. When one is
+  missing, btodo exits 1 and writes nothing: `[Errno 13] Permission
+  denied: '<source>'`, or `[Errno 95] Operation not supported`. Tell the
+  user.
+- A write refuses a list that another program changed, or removed, after
+  btodo read it: `'<source>/<list>.md' changed after btodo read it: read
+  the list again, then repeat the change`. It exits 1 and writes
+  nothing. Look at the task with `btodo task <selector> show`, or at a
+  closed task with `btodo task <selector> history`, and repeat the command if it
+  still applies. `backfill` alone can stop part way: when a later list
+  changes during its writes, it stops at that list, and the earlier
+  lists keep their stamps. Run `btodo backfill` again.
+- A write of a list needs write permission on the source directory too.
+  Without it, btodo refuses with
+  `[Errno 13] Permission denied: '<source>/<list>.md'`, also when the
+  list file itself is writable.
+- The new file keeps the group and the mode of the old one. When btodo
+  cannot keep the group, it refuses with
+  `[Errno 1] Operation not permitted: '<source>/<list>.md'`. Tell the
+  user, who changes the group of the file or your groups.
 - `-p` is the priority multiplier, 0 and up. `--loe` is the level of
   effort, a whole number of 1 or more. `--repeat` is `Nd`, `Nw`,
-  `weekly:DAY` or `monthly:N`. `--tags` is a comma-separated list.
+  `weekly:DAY` or `monthly:N`. In a month with fewer than N days,
+  `monthly:N` falls on the last day. `--tags` is a comma-separated list.
 - `update --repeat R` sets or changes the repeat of a task at any
   depth. `update --repeat None` removes it; btodo refuses an empty
   `--repeat`. `DUE` stays as it is: the new rule applies at the next
@@ -131,10 +209,34 @@ btodo note <selector> [TEXT] [--attrs ATTRS]
   `--description None` or `''` on a task with no description. btodo
   compares `--due` as a date. It writes only the changes, and the
   journal delta records only them.
-  With no change left, `update` on an open task exits 1 with "nothing
-  to update" and writes nothing; a closed task still reopens.
-- Give the title without `[FIELD:]` markup. Fields go in through their
-  own options.
+  With no change left, `update` on an open task exits 1 and writes
+  nothing. When the call names a field, a title, a description or a
+  list, it prints
+  `nothing to update: the task already holds each given value`. When the
+  call names none of these, it prints
+  `nothing to update: name a field, a title, a description or a list`,
+  also beside `--attrs` or `--note`. A closed task still reopens.
+- Give a title and a `--tags` value without `[FIELD:]` markup. Give a
+  field through its own option. Leave out a field that the command has
+  no option for, such as `LOE` in `update`. btodo refuses a title or a
+  `--tags` value that holds the start of a field, closed or not: the
+  command exits 1, writes nothing and prints
+  `<name> must hold no field marker '<marker>', not '<value>'`.
+  `<name>` is `title` or `TAGS`, and `<marker>` is the first start of a
+  field, such as `[P:`. The fields are `P`, `LOE`, `DUE`, `BUMPED`,
+  `ADDED`, `REPEAT`, `TAGS` and `ID`, in upper case with no space, so
+  `[WIP]` and `[p:5]` stay text. btodo also refuses a text that the task
+  already holds. To keep that text, leave its option off.
+- Give a `--tags` value without a `]`, which ends the field. btodo
+  refuses one in the same way and prints
+  `TAGS must hold no ']', not '<value>'`. A title may hold a `]`.
+- Give a title, a `--repeat` value and a `--tags` value on one line.
+  btodo refuses each that holds a line break, a trailing one included:
+  the command exits 1, writes nothing and prints
+  `<name> must hold no line break, not '<value>'`. `<name>` is `title`,
+  `REPEAT` or `TAGS`. A line break is a line feed or a carriage return.
+- `list <list> add`, `task <selector> add` and `task <selector> update
+  --title` write a title without its outer spaces.
 - `--description` sets the description of a task: each line of `TEXT`
   becomes one description line under the task. `update --description
   None` clears it, as `update --description ''` does. A subtask takes a
@@ -142,14 +244,14 @@ btodo note <selector> [TEXT] [--attrs ATTRS]
   a heading or a comment, or holds a carriage return. `show` prints the
   description.
 - Before `add`, look for a finished task with the same meaning:
-  `btodo history <a key word of the title>`. One match prints that
+  `btodo task <a key word of the title> history`. One match prints that
   task's history. Several matches exit 1 and print one candidate per
   line on stderr, `<id>  <last event day>  <title>`, newest first,
   which is the search result. No match exits 1 and says so. When a
   finished task matches, ask the user whether to reopen or reschedule
   it under its own `[ID:]` instead of adding a new task. One id keeps
   the history of a task in one place, where a new title scatters it
-  across names. On a yes, reopen it with `btodo update <id>`, adding
+  across names. On a yes, reopen it with `btodo task <id> update`, adding
   `--due` for a new due date; see [Reopen and move](#reopen-and-move).
 - `add` echoes the line it wrote and the file it wrote to. Read that
   echo to confirm the write. A task with no `-p` gets a neutral
@@ -175,14 +277,14 @@ btodo note <selector> [TEXT] [--attrs ATTRS]
 - `done` refuses a task with an open repeating subtask at any depth:
   it exits 1 and writes nothing. The message names the first one,
   `'<task>' has a repeating subtask, '<subtask>' [ID:<id>]: remove its
-  repeat first with update <id> --repeat None`. Run that `update`, then
+  repeat first with task <id> update --repeat None`. Run that `update`, then
   `done` the task again. A subtask with no `[ID:]` is named by its
   title instead.
 
 ## Reopen and move
 
-`done` and `done --scratch` close a task. `update <id>` on a closed task
-reopens it under the same id.
+`done` and `done --scratch` close a task. `task <id> update` on a closed
+task reopens it under the same id.
 
 - `update` reaches an open task first. When no open task answers, it
   reaches a closed task in the journal, by the selector rule of
@@ -193,22 +295,47 @@ reopens it under the same id.
   call apply on top. A call with no option reopens it unchanged.
 - Its subtasks come back checked off. `--with-subtasks` opens each of
   them too. A closed subtask reopens with each closed task above it;
-  its siblings keep their state. A subtask with no `[ID:]` whose close
-  also finishes its top-level task does not reopen by name: reopen that
-  task with `--with-subtasks`.
+  its siblings keep their state. A subtask needs no `[ID:]` before its
+  close: `done` gives it one, and it reopens by its title or by that id.
+- `update` refuses a subtask whose line left the list before its
+  top-level task closed: a scratched subtask, or one below a repeating
+  task.
+- `update` also refuses two kinds of subtask below a closed top-level
+  task. Reopen that task with `--with-subtasks` instead:
+  - a subtask that was still open when its line left the list. The
+    refusal is `no open task matches`.
+  - a subtask with no `[ID:]` that an older btodo closed together with
+    the top-level task. The refusal says that `no record of a closed
+    task holds its line`. The subtask comes back under a new id.
 - `--list <list>` reopens a top-level task into that list.
 - `--list <list>` on an open top-level task moves it, its description
   and subtasks with it, to the end of that list. A subtask refuses
   `--list`: it moves with its top-level task. `--list` that names the
-  task's own list is no change: with no other option, `update` exits 1
-  with "nothing to update" and writes nothing.
+  task's own list is no change: with no other option, `update` exits 1,
+  writes nothing and prints
+  `nothing to update: the task already holds each given value`.
 - A move writes the list that the task joins, then the list that it
-  leaves. When btodo cannot open the second one to write it, `update`
-  exits 1, names that file, and records no event. The task then stands
-  in both lists: tell the user, who removes one copy by hand.
+  leaves. When btodo cannot write the second one, `update` exits 1,
+  names that file, and records no event. The task then stands in both
+  lists: tell the user, who removes one copy by hand.
 - `--with-subtasks` on an open task exits 1.
 - Several closed tasks that match exit 1 and print one per line,
   `<id>  <last event day>  <title>`, as `history` does.
+- A reopen reads the task from the journal. While the journal has an
+  unreadable line, an `update` that no open task answers exits 1,
+  writes nothing, and names the journal file and the line numbers. The
+  refusal covers every reopen in the source directory until the user
+  repairs the line, also of a task that the line does not concern. An
+  `update` of an open task still works.
+- Ask the user to repair the unreadable line: to split a joined line
+  into its two records, to restore a cut line from another copy of
+  the journal, or, in a whole record whose `occurred_at` is missing,
+  is not a time, or has no UTC offset, to write a time with an offset.
+  Ask for a repair, not for a removal: a removal ends the
+  refusal and the warning, but the event stays lost. A reopen can then
+  write a second copy of an open task, restore an older state, or open
+  another task with the same title. After a removal, name the task by
+  its `[ID:]`, and check the result with the user.
 - The completed log keeps the record of each closing. A later `done`
   adds a new record on the same id. `history` lists the reopen as a
   `TaskUpdated` entry.
@@ -235,7 +362,7 @@ task the command names. `note` records them with no other change.
 - Attributes ride on a change. On an open task, `update` with `--attrs`
   or `--note` and no other change refuses with "nothing to update".
   Record a note alone with `note`.
-- `note <selector> [TEXT] [--attrs ATTRS]` takes `TEXT` as the
+- `task <selector> note [TEXT] [--attrs ATTRS]` takes `TEXT` as the
   attribute `note`. It takes no `--note` option. Give it `TEXT`,
   `--attrs`, or both; `note` refuses a call with neither.
 - `note` leaves the task unchanged. It reaches an open task at any
@@ -252,9 +379,9 @@ A selector that matches nothing, or more than one open task, is an
 error. The message names the candidates. Narrow the selector, or take
 the id from `--format json` output.
 
-Every command that takes a selector refuses an empty one, `add --parent`
-included: the command exits 1 and writes nothing. A selector that holds
-only white space is empty. The message quotes the selector as given:
+Every command of `task` refuses an empty selector: it exits 1 and writes
+nothing. A selector that holds only white space is empty. The message
+quotes the selector as given:
 `selector '' is empty: name a task by its [ID:] value, or by a part of
 its title`.
 
@@ -266,26 +393,77 @@ journal when no open task matches.
 
 ## Subtasks
 
-- `add --parent <selector>` files the new task under its parent, in the
-  same list.
+- `task <selector> add` files the new task under the task that the
+  selector names, in the same list.
 - `update`, `done` and `show` reach a task at any depth.
 - `-p` is refused on a child: only a top-level task carries a rank.
+  `task <selector> add` has no such option, so `-p` there exits 2.
   `--repeat` works on a child as on a top-level task.
 - Every indented child line is a subtask, with or without fields. The
   first write that touches a child with no `[ID:]`, such as a `note` on
-  it or an `add --parent` below it, adds one to its line, unless the
+  it or an `add` below it, adds one to its line, unless the
   write removes the line.
+
+## Old command lines
+
+Six commands changed their form, and no old form stays. An old line exits
+2 with a usage error and writes nothing. Each option but `--parent` keeps
+its name and stays after its command. A subtask takes no `-p`.
+
+| Old line | New line |
+| --- | --- |
+| `btodo show <selector>` | `btodo task <selector> show` |
+| `btodo history <selector>` | `btodo task <selector> history` |
+| `btodo update <selector> ...` | `btodo task <selector> update ...` |
+| `btodo done <selector> ...` | `btodo task <selector> done ...` |
+| `btodo note <selector> ...` | `btodo task <selector> note ...` |
+| `btodo add <list> <title> ...` | `btodo list <list> add <title> ...` |
+| `btodo add <list> <title> --parent <id>` | `btodo task <id> add <title>` |
 
 ## Configuration
 
 The source directory holds the lists. It defaults to `~/todo`.
-Override it with `BATTODO_VIEW_SOURCE_DIR`, or set `view.source_dir` in
-a config file.
+Override it with `BATTODO_SOURCE_DIR`, or set `source_dir` in a config
+file, in the table `[<env>.battodo]`.
+
+btodo refuses the old names of this item, `view.source_dir` and
+`BATTODO_VIEW_SOURCE_DIR`. Each command that reads a source, and `init`,
+exits 1 and writes nothing: `view.source_dir is now source_dir, and
+BATTODO_VIEW_SOURCE_DIR is now BATTODO_SOURCE_DIR: rename it`. Tell the
+user which name to change. The key in the config file moves from the
+table `[<env>.battodo.view]` to `[<env>.battodo]`.
+
+`btodo init` starts a source in that directory. It takes no argument.
+It creates the directory when it is missing, and an empty history,
+`.journal/log.jsonl`, and prints `initialized <path>`. When btodo cannot
+create them, it exits 1 with the system error and the path. Tell the
+user. In a directory that already holds lists, it adds the history and
+leaves the lists as they are. On a directory that holds the history
+file, it changes nothing, prints `<path> is already initialized`, and
+exits 0.
+
+Every other command that reads the source refuses a directory with no
+`.journal/log.jsonl`. It exits 1, writes nothing, and prints `'<path>' is
+not a btodo source: run btodo init, or correct source_dir`. Show the user
+the path, and ask which of the two applies.
+
+`btodo init` creates no list. The user then writes the first list by
+hand: a file `<list>.md` with an `## Open` heading.
+Until the history holds an event, a file without that heading reads as
+`no items`.
 
 A markdown file there is a list only when it holds an `## Open`
 heading outside fenced code. A format guide that shows a list in a
 fenced example is not one: `view` leaves it out, and no selector
 reaches its example tasks.
+
+A file whose name starts with a dot, such as `.hidden.md` or `.md`, or
+is only white space before `.md`, is never a list. No command shows it,
+reads it, or writes it. A command that names it as `<list>` exits 1 with
+`no list named '.hidden' in <source>; available: <names>` and writes
+nothing. `completed` and `history` still show the past records of its
+tasks. A closed top-level task of such a file reopens only into another
+list, named with `--list`.
 
 Every value in the config file is a quoted string. The environment and
 the command line carry strings only, so a quoted value gives an option
@@ -360,10 +538,10 @@ Each environment of the config file can name its own source directory:
 [batconf]
 default_env = "dev"
 
-[dev.battodo.view]
+[dev.battodo]
 source_dir = "~/todo-dev"
 
-[staging.battodo.view]
+[staging.battodo]
 source_dir = "~/todo-staging"
 ```
 
@@ -371,7 +549,7 @@ source_dir = "~/todo-staging"
 command: `btodo --env staging view`. The source directory is the first
 of these that is set:
 
-1. `BATTODO_VIEW_SOURCE_DIR`, which outranks `--env`,
+1. `BATTODO_SOURCE_DIR`, which outranks `--env`,
 2. `source_dir` of the selected environment: the one that `--env` names,
    or the one that `default_env` names in a run with no `--env`,
 3. the default, `~/todo`.
@@ -380,7 +558,11 @@ of these that is set:
 the command reads the default source and prints no warning:
 
 - no config file exists,
-- the table of the environment holds no `source_dir`, or an empty one.
+- the table `[<env>.battodo]` holds no `source_dir`, or an empty one.
+
+In an environment that holds no battodo table, btodo runs on the
+defaults, exits 0, and prints one log line of the configuration library
+to stderr, which does not name the source.
 
 A name that the config file does not hold exits 1 and prints
 `Config Environment "<name>" not found in <file>` to stderr.

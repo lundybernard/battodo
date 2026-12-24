@@ -3,9 +3,9 @@
 from functools import cached_property
 from pathlib import Path
 
-from ..journal import ANNOTATED_EVENT
+from ..journal import ANNOTATED_EVENT, Event
 from ..parser import Ancestry, TaskNode, TodoDocument
-from .changeset import Changeset, Event
+from .changeset import Changeset
 from .task_event import TaskEvent
 from .task_id import TaskId
 from .task_reference import TaskReference
@@ -44,6 +44,11 @@ class Annotation:
         return {self.path: text}
 
     @property
+    def lists_read(self) -> dict[Path, str]:
+        """The text of the list as the source read it, by its path."""
+        return {self.path: self._task.doc.text}
+
+    @property
     def source(self) -> Path:
         """The source directory of the task."""
         return self._task.source.path
@@ -80,7 +85,7 @@ class Annotation:
 
         Cached: a new id is drawn at random, so every read names one.
         """
-        return TaskId(self._node)
+        return TaskId(self._task.source, self._node)
 
     @property
     def _node(self) -> TaskNode:

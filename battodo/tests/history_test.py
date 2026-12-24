@@ -5,10 +5,6 @@ from unittest.mock import MagicMock, Mock, PropertyMock, call, patch, sentinel
 
 from ..history import (
     HistoryEntry,
-    HistoryEntryJsonView,
-    HistoryEntryView,
-    HistoryJsonView,
-    HistoryView,
     JournalEvent,
     StreamSelection,
     TaskHistory,
@@ -46,9 +42,9 @@ class TaskHistoryTests(TestCase):
 
     @patch.object(TaskHistory, '_stream', new_callable=PropertyMock)
     def test_task_id(t, stream: PropertyMock) -> None:
-        stream.return_value = Mock(spec=['task_id'], task_id='ab12cd')
+        stream.return_value = Mock(spec=['task_id'], task_id='ta01ab')
         ret = t.th.task_id
-        t.assertEqual(ret, 'ab12cd')
+        t.assertEqual(ret, 'ta01ab')
 
     @patch(f'{SRC}.StreamSelection', autospec=True)
     @patch.object(TaskHistory, '_streams', new_callable=PropertyMock)
@@ -68,22 +64,12 @@ class TaskHistoryTests(TestCase):
 
     @patch(f'{SRC}.TaskStream', autospec=True)
     def test_streams(t, task_stream: MagicMock) -> None:
-        t.journal.streams = {
-            'task/aa': sentinel.aa_events,
-            'task/bb': sentinel.bb_events,
-        }
-        task_stream.side_effect = [sentinel.aa, sentinel.bb]
+        from_journal = task_stream.from_journal
 
         ret = t.th._streams
 
-        t.assertEqual(ret, [sentinel.aa, sentinel.bb])
-        t.assertEqual(
-            task_stream.call_args_list,
-            [
-                call('task/aa', sentinel.aa_events, sentinel.zone),
-                call('task/bb', sentinel.bb_events, sentinel.zone),
-            ],
-        )
+        from_journal.assert_called_once_with(t.journal, sentinel.zone)
+        t.assertIs(ret, from_journal.return_value)
 
     @patch.object(TaskHistory, '_stream', new_callable=PropertyMock)
     def test_title(t, stream: PropertyMock) -> None:
@@ -91,12 +77,24 @@ class TaskHistoryTests(TestCase):
         ret = t.th.title
         t.assertEqual(ret, 'A task title')
 
+    @patch.object(TaskHistory, '_listed', new_callable=PropertyMock)
+    def test_entries(t, listed: PropertyMock) -> None:
+        completed = an_entry('TaskCompleted', date(2026, 9, 30), {})
+        annotated = an_entry('TaskAnnotated', date(2026, 9, 30), {'k': 'v'})
+        backdated = an_entry('TaskCompleted', date(2026, 9, 2), {})
+        scratched = an_entry('TaskScratched', date(2026, 10, 2), {})
+        listed.return_value = [scratched, backdated, annotated, completed]
+
+        ret = t.th.entries
+
+        # Newest first by day. A tie keeps its order.
+        t.assertEqual(ret, [scratched, annotated, completed, backdated])
+
     @patch.object(TaskHistory, '_own_entries', new_callable=PropertyMock)
-    def test_entries(t, own_entries: PropertyMock) -> None:
+    def test__listed(t, own_entries: PropertyMock) -> None:
         added = an_entry('TaskAdded', date(2026, 9, 1), {})
         updated = an_entry('TaskUpdated', date(2026, 9, 2), {'k': 'v'})
         completed = an_entry('TaskCompleted', date(2026, 9, 30), {})
-        annotated = an_entry('TaskAnnotated', date(2026, 9, 30), {'k': 'v'})
         reopened = an_entry('TaskUpdated', date(2026, 10, 1), {})
         reopened.reopen = True
         scratched = an_entry('TaskScratched', date(2026, 10, 2), {})
@@ -104,18 +102,14 @@ class TaskHistoryTests(TestCase):
             added,
             updated,
             completed,
-            annotated,
             reopened,
             scratched,
         ]
 
-        ret = t.th.entries
+        ret = t.th._listed
 
-        # Newest first by day. In a tie, the later event comes first.
-        t.assertEqual(
-            ret,
-            [scratched, reopened, annotated, completed, updated],
-        )
+        # The last in the journal first, without the plain add.
+        t.assertEqual(ret, [scratched, reopened, completed, updated])
 
     @patch(f'{SRC}.HistoryEntry', autospec=True)
     @patch.object(TaskHistory, '_stream', new_callable=PropertyMock)
@@ -142,33 +136,29 @@ class StreamSelectionTests(TestCase):
     """Unit tests for battodo.history.StreamSelection."""
 
     def setUp(t) -> None:
-        t.permit = a_stream('ab12cd', 'Renew the permit', 1)
-        # The later event of a tie on 2026-09-30 is the sweep's.
-        t.water = a_stream('qq11rr', 'Water the plants', 30)
-        t.sweep = a_stream('dd44ee', 'Sweep the plants', 30)
-        t.water.seq, t.sweep.seq = 5, 6
+        t.early = a_stream('et01ab', 'An early task', 1)
+        # `later` holds the later event of a tie on 2026-09-30.
+        t.tied = a_stream('tt01ab', 'The tied task', 30)
+        t.later = a_stream('lt01ab', 'The later tied task', 30)
+        t.tied.seq, t.later.seq = 5, 6
         t.ss = StreamSelection(sentinel.streams, 'a selector')
 
+    @patch.object(StreamSelection, '_choices', 'the choices')
     @patch.object(StreamSelection, 'candidates', new_callable=PropertyMock)
     def test_stream(t, candidates: PropertyMock) -> None:
         with t.subTest('the one stream the selector names'):
-            candidates.return_value = [t.water]
+            candidates.return_value = [t.tied]
             ret = t.ss.stream
-            t.assertIs(ret, t.water)
+            t.assertIs(ret, t.tied)
 
         refused = {
             'no stream': (
                 [],
                 "no task in the journal matches 'a selector'",
             ),
-            'several streams, each on a line, newest first': (
-                [t.permit, t.water, t.sweep],
-                (
-                    "'a selector' matches 3 tasks in the journal:\n"
-                    'dd44ee  2026-09-30  Sweep the plants\n'
-                    'qq11rr  2026-09-30  Water the plants\n'
-                    'ab12cd  2026-09-01  Renew the permit'
-                ),
+            'several streams, then the choices': (
+                [t.early, t.tied, t.later],
+                "'a selector' matches 3 tasks in the journal:\nthe choices",
             ),
         }
         for name, (found, message) in refused.items():
@@ -184,11 +174,32 @@ class StreamSelectionTests(TestCase):
     def test_candidates(t, selector: MagicMock) -> None:
         matches = selector.return_value.matches
 
+        # Two reads: the streams are searched once.
         ret = t.ss.candidates
+        again = t.ss.candidates
 
         selector.assert_called_once_with('a selector')
         matches.assert_called_once_with(sentinel.streams)
         t.assertIs(ret, matches.return_value)
+        t.assertIs(again, ret)
+
+    @patch.object(StreamSelection, '_newest', new_callable=PropertyMock)
+    def test__choices(t, newest: PropertyMock) -> None:
+        newest.return_value = [t.tied, t.early]
+
+        ret = t.ss._choices
+
+        t.assertEqual(
+            ret,
+            'tt01ab  2026-09-30  The tied task\n'
+            'et01ab  2026-09-01  An early task',
+        )
+
+    @patch.object(StreamSelection, 'candidates', new_callable=PropertyMock)
+    def test__newest(t, candidates: PropertyMock) -> None:
+        candidates.return_value = [t.early, t.tied, t.later]
+        ret = t.ss._newest
+        t.assertEqual(ret, [t.later, t.tied, t.early])
 
 
 def a_stream(task_id: str, title: str, day: int) -> Any:
@@ -206,11 +217,31 @@ class TaskStreamTests(TestCase):
     """Unit tests for battodo.history.TaskStream."""
 
     def setUp(t) -> None:
-        t.ts = TaskStream('task/ab12cd', [], ZONE)
+        t.ts = TaskStream('task/ta01ab', [], ZONE)
+
+    def test_from_journal(t) -> None:
+        journal = Mock(
+            spec=['streams'],
+            streams={
+                'task/bb': sentinel.bb_events,
+                'list/cc': sentinel.cc_events,
+                'task/aa': sentinel.aa_events,
+            },
+        )
+
+        ret = TaskStream.from_journal(journal, sentinel.zone)
+
+        # The stream of a list is not a task.
+        t.assertEqual([stream.task_id for stream in ret], ['bb', 'aa'])
+        t.assertEqual(
+            [stream._raw_events for stream in ret],
+            [sentinel.bb_events, sentinel.aa_events],
+        )
+        t.assertEqual([stream._zone for stream in ret], [sentinel.zone] * 2)
 
     def test_task_id(t) -> None:
         ret = t.ts.task_id
-        t.assertEqual(ret, 'ab12cd')
+        t.assertEqual(ret, 'ta01ab')
 
     @patch.object(TaskStream, '_last_own', new_callable=PropertyMock)
     def test_title(t, last_own: PropertyMock) -> None:
@@ -340,13 +371,13 @@ class TaskStreamTests(TestCase):
 
     @patch.object(TaskStream, 'own_events', new_callable=PropertyMock)
     def test_parent_id(t, own_events: PropertyMock) -> None:
-        added = Mock(spec=['parent_id'], parent_id='pf11pf')
+        added = Mock(spec=['parent_id'], parent_id='pt01ab')
         noted = Mock(spec=['parent_id'], parent_id=None)
 
         with t.subTest('the parent its add names'):
             own_events.return_value = [noted, added, noted]
             ret = t.ts.parent_id
-            t.assertEqual(ret, 'pf11pf')
+            t.assertEqual(ret, 'pt01ab')
 
         with t.subTest('none where no event names one'):
             own_events.return_value = [noted]
@@ -354,15 +385,15 @@ class TaskStreamTests(TestCase):
             t.assertIsNone(ret)
 
     @patch.object(TaskStream, 'own_events', new_callable=PropertyMock)
-    def test_own(t, own_events: PropertyMock) -> None:
+    def test_parent_path(t, own_events: PropertyMock) -> None:
         own_events.return_value = [
-            Mock(spec=['raw'], raw=sentinel.first_raw),
-            Mock(spec=['raw'], raw=sentinel.last_raw),
+            Mock(spec=['parent_path'], parent_path='A first task'),
+            Mock(spec=['parent_path'], parent_path='A last task'),
         ]
 
-        ret = t.ts.own
+        ret = t.ts.parent_path
 
-        t.assertEqual(ret, [sentinel.first_raw, sentinel.last_raw])
+        t.assertEqual(ret, 'A last task')
 
 
 def an_entry(kind: str, day: date, attrs: dict[str, str]) -> Mock:
@@ -482,8 +513,11 @@ class JournalEventTests(TestCase):
 
         with t.subTest('the attributes in recorded order'):
             t.payload['attrs'] = {'k': 'v', 'a': 'b'}
+
             ret = t.je.attrs
-            t.assertEqual(list(ret.items()), [('k', 'v'), ('a', 'b')])
+
+            in_order = [('k', 'v'), ('a', 'b')]
+            t.assertEqual([*ret.items()], in_order)
 
     def test_reopen(t) -> None:
         cases: dict[str, tuple[dict[str, Any], bool]] = {
@@ -631,158 +665,24 @@ class JournalEventTests(TestCase):
             t.assertIsNone(ret)
 
         with t.subTest('the parent the record names'):
-            t.payload['parent'] = 'pf11pf'
+            t.payload['parent'] = 'pt01ab'
             ret = t.je.parent_id
-            t.assertEqual(ret, 'pf11pf')
+            t.assertEqual(ret, 'pt01ab')
 
-
-class HistoryViewTests(TestCase):
-    """Unit tests for battodo.history.HistoryView."""
-
-    def setUp(t) -> None:
-        t.history = Mock(spec=['task_id', 'title', 'entries'])
-        t.history.task_id = 'ab12cd'
-        t.history.title = 'A task title'
-        t.hv = HistoryView(t.history)
-
-    @patch.object(HistoryView, '_entries', new_callable=PropertyMock)
-    @patch.object(HistoryView, '_header', new_callable=PropertyMock)
-    def test_text(t, header: PropertyMock, entries: PropertyMock) -> None:
-        header.return_value = 'A header'
-
-        with t.subTest('the header, then the lines of each entry'):
-            entries.return_value = [
-                Mock(spec=['lines'], lines=['  a day', '    k=v']),
-                Mock(spec=['lines'], lines=['  another day']),
-            ]
-
-            ret = t.hv.text
-
-            t.assertEqual(ret, 'A header\n  a day\n    k=v\n  another day')
-
-        with t.subTest('a history with no entries is its header'):
-            entries.return_value = []
-            ret = t.hv.text
-            t.assertEqual(ret, 'A header')
-
-    def test_header(t) -> None:
-        with t.subTest('the title, then the id'):
-            ret = t.hv._header
-            t.assertEqual(ret, 'A task title [ID:ab12cd]')
-
-        with t.subTest('the id alone where no title is recorded'):
-            t.history.title = None
-            ret = t.hv._header
-            t.assertEqual(ret, '[ID:ab12cd]')
-
-    @patch(f'{SRC}.HistoryEntryView', autospec=True)
-    def test_entries(t, history_entry_view: MagicMock) -> None:
-        t.history.entries = [sentinel.first, sentinel.second]
-        history_entry_view.side_effect = [sentinel.shown, sentinel.next]
-
-        ret = t.hv._entries
-
-        t.assertEqual(ret, [sentinel.shown, sentinel.next])
-        history_entry_view.assert_has_calls(
-            [call(sentinel.first), call(sentinel.second)]
-        )
-
-
-class HistoryEntryViewTests(TestCase):
-    """Unit tests for battodo.history.HistoryEntryView."""
-
-    def setUp(t) -> None:
-        t.entry = Mock(spec=['kind', 'day', 'attrs'])
-        t.entry.kind = 'TaskCompleted'
-        t.entry.day = date(2026, 9, 30)
-        t.entry.attrs = {}
-        t.hev = HistoryEntryView(t.entry)
-
-    def test_lines(t) -> None:
-        with t.subTest('the day and the kind'):
-            ret = t.hev.lines
-            t.assertEqual(ret, ['  2026-09-30  TaskCompleted'])
-
-        with t.subTest('then each attribute, in recorded order'):
-            t.entry.attrs = {'place': 'Main St, Suite 4', 'cost': '45.00'}
-
-            ret = t.hev.lines
-
-            t.assertEqual(
-                ret,
-                [
-                    '  2026-09-30  TaskCompleted',
-                    '    place=Main St, Suite 4',
-                    '    cost=45.00',
-                ],
-            )
-
-
-class HistoryJsonViewTests(TestCase):
-    """Unit tests for battodo.history.HistoryJsonView."""
-
-    def setUp(t) -> None:
-        t.history = Mock(spec=['task_id', 'title', 'entries'])
-        t.history.task_id = 'ab12cd'
-        t.history.title = 'A task title'
-        t.hjv = HistoryJsonView(t.history)
-
-    @patch.object(HistoryJsonView, '_data', new_callable=PropertyMock)
-    def test_json(t, data: PropertyMock) -> None:
-        data.return_value = {'id': 'ab12cd', 'entries': []}
-        ret = t.hjv.json
-        t.assertEqual(ret, '{\n  "id": "ab12cd",\n  "entries": []\n}')
-
-    @patch.object(HistoryJsonView, '_entries', new_callable=PropertyMock)
-    def test_data(t, entries: PropertyMock) -> None:
-        entries.return_value = [Mock(spec=['data'], data={'k': 'v'})]
-
-        with t.subTest('the id, the title and the entries'):
-            ret = t.hjv._data
-            t.assertEqual(
-                ret,
-                {
-                    'id': 'ab12cd',
-                    'title': 'A task title',
-                    'entries': [{'k': 'v'}],
-                },
-            )
-
-        with t.subTest('a title that is not recorded is null'):
-            t.history.title = None
-            ret = t.hjv._data
-            t.assertIsNone(ret['title'])
-
-    @patch(f'{SRC}.HistoryEntryJsonView', autospec=True)
-    def test_entries(t, history_entry_json_view: MagicMock) -> None:
-        t.history.entries = [sentinel.first, sentinel.second]
-        history_entry_json_view.side_effect = [sentinel.shown, sentinel.next]
-
-        ret = t.hjv._entries
-
-        t.assertEqual(ret, [sentinel.shown, sentinel.next])
-        history_entry_json_view.assert_has_calls(
-            [call(sentinel.first), call(sentinel.second)]
-        )
-
-
-class HistoryEntryJsonViewTests(TestCase):
-    """Unit tests for battodo.history.HistoryEntryJsonView."""
-
-    def setUp(t) -> None:
-        t.entry = Mock(spec=['kind', 'day', 'attrs'])
-        t.entry.kind = 'TaskCompleted'
-        t.entry.day = date(2026, 9, 30)
-        t.entry.attrs = {'cost': '45.00'}
-        t.hejv = HistoryEntryJsonView(t.entry)
-
-    def test_data(t) -> None:
-        ret = t.hejv.data
-        t.assertEqual(
-            ret,
-            {
-                'kind': 'TaskCompleted',
-                'day': '2026-09-30',
-                'attrs': {'cost': '45.00'},
-            },
-        )
+    def test_parent_path(t) -> None:
+        t.payload['snapshot'] = {'title': 'A subtask'}
+        cases = {
+            'the path without the title of the subtask': (
+                'A task > A step > A subtask',
+                'A task > A step',
+            ),
+            'a parent with the same title stays in it': (
+                'A task > A subtask > A subtask',
+                'A task > A subtask',
+            ),
+        }
+        for name, (ancestry, expected) in cases.items():
+            with t.subTest(name):
+                t.payload['ancestry'] = ancestry
+                ret = t.je.parent_path
+                t.assertEqual(ret, expected)

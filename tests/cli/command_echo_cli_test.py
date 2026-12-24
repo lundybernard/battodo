@@ -5,9 +5,9 @@ Each test compares the whole output and the exit code.
 
 from unittest import TestCase
 
-from tests.integration.lists_test import source_dir, write
-from tests.integration.mutate_test import an_id_choice
-from tests.integration.refusal_order_test import held
+from tests.environment import SOURCE_VAR
+from tests.samples import an_id_choice
+from tests.sources import held, source_dir, write
 
 from .cli_runner import run_cli
 from .reopen_record_cli_test import cli_done
@@ -33,8 +33,8 @@ class CommandEchoTests(TestCase):
         before = held(source)
 
         ret = run_cli(
-            ['add', 'a-list', 'A step', '--parent', ''],
-            {'BATTODO_VIEW_SOURCE_DIR': str(source)},
+            ['task', '', 'add', 'A step'],
+            {SOURCE_VAR: str(source)},
         )
 
         refusal = (
@@ -51,8 +51,8 @@ class CommandEchoTests(TestCase):
         path = write(source, 'a-list', '- [ ] A task with no id')
 
         ret = run_cli(
-            ['note', 'no id', 'a note'],
-            {'BATTODO_VIEW_SOURCE_DIR': str(source)},
+            ['task', 'no id', 'note', 'a note'],
+            {SOURCE_VAR: str(source)},
         )
 
         line = '- [ ] A task with no id [ID:ni01ab]'

@@ -7,46 +7,47 @@ under test.
 """
 
 from datetime import date, datetime
-from pathlib import Path
-from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 from hypothesis import given
 from hypothesis import strategies as st
 
 from battodo.completed import Digest, Record
-from battodo.journal import COMPLETED_EVENT
-from battodo.mutate import CompletedLog, Event, LogEntry
+from battodo.completed_log import CompletedLog
+from battodo.journal import COMPLETED_EVENT, Event
+from battodo.mutate.changeset import LogEntry
 from battodo.mutate.task_event import TaskEvent
 from battodo.parser import Ancestry, TaskNode
+from tests.sources import temporary_source
 
-from .mutate_test import ATTRIBUTE_KEY, SCHEMA_FIELDS
+from .mutate.fields import SCHEMA_FIELDS
+from .mutate.inputs import ATTRIBUTE_KEY
 from .strategies import grammar
 
 # Title text an attribute syntax could claim: the separator, `=`, a
 # comma before a key, and an attribute block or a JSON object that
 # does not end the line.
-CLAIMED = [' | ', '=', ', cost=', '[attrs:{"a": "b"}', '{"cost": "1"}']
+CLAIMED = [' | ', '=', ', a_key=', '[attrs:{"a": "b"}', '{"a_key": "1"}']
 # Value text a block could end at or be read from.
-ENDINGS = [']', '"', '\\', '"}]', '[attrs:{}]', ', cost=5']
+ENDINGS = [']', '"', '\\', '"}]', '[attrs:{}]', ', a_key=5']
 
 
 class LogEntryTests(TestCase):
-    """Property tests for battodo.mutate.LogEntry, read back."""
+    """Property tests for battodo.mutate.changeset.LogEntry, read back."""
 
     maxDiff = None
 
     @given(st.data())
     def test_text(t, data: st.DataObject) -> None:
-        titles = data.draw(st.lists(record_titles(), min_size=1, max_size=3))
+        title_paths = st.lists(record_titles(), min_size=1, max_size=3)
+        titles = data.draw(title_paths)
         fields = data.draw(schema_fields())
         attrs = data.draw(attribute_maps())
         day = data.draw(st.dates())
         logged = stand_in(titles, fields, day, attrs)
         expected = Record(day, 'a-list', shown(titles), attrs)
 
-        with TemporaryDirectory() as tmp:
-            source = Path(tmp)
+        with temporary_source() as source:
             line = LogEntry(logged).text
             CompletedLog(source).append([line])
             now = datetime.combine(day, datetime.min.time())

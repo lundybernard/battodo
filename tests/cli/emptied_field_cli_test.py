@@ -6,7 +6,7 @@ the journal.
 
 from unittest import TestCase
 
-from tests.integration.lists_test import source_dir, write
+from tests.sources import source_dir, write
 
 from .close_record_cli_test import records
 from .reopen_line_cli_test import cli_update

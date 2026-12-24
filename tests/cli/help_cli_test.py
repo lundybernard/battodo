@@ -20,16 +20,16 @@ ENV = {'COLUMNS': '400', 'PYTHON_COLORS': '0'}
 
 COMMANDS = (
     'view',
-    'add',
-    'show',
-    'history',
-    'update',
-    'done',
-    'note',
     'backfill',
     'completed',
+    'init',
     'skill',
 )
+# The commands of each noun.
+NOUNS = {
+    'task': ('show', 'history', 'update', 'done', 'note', 'add'),
+    'list': ('add',),
+}
 
 
 class HelpTests(TestCase):
@@ -61,18 +61,22 @@ class HelpTests(TestCase):
                 ret = run_cli([command, '--help'], ENV)
                 t.assertEqual(ret, (golden(f'help_{command}.txt'), '', 0))
 
+    def test_noun(t) -> None:
+        for noun, verbs in NOUNS.items():
+            with t.subTest(noun):
+                ret = run_cli([noun, '--help'], ENV)
+                t.assertEqual(ret, (golden(f'help_{noun}.txt'), '', 0))
+
+            for verb in verbs:
+                with t.subTest(f'{noun} {verb}'):
+                    ret = run_cli([noun, 'an-object', verb, '--help'], ENV)
+                    expected = golden(f'help_{noun}_{verb}.txt')
+                    t.assertEqual(ret, (expected, '', 0))
+
 
 def golden(name: str) -> str:
     """Return the golden `name` as the running interpreter prints it."""
     text = (GOLDEN_DIR / name).read_text(encoding='utf-8')
-    # Through Python 3.13, which ends in October 2029, the usage of a
-    # command starts with the whole usage of the program.
-    if version_info < (3, 14):
-        text = sub(
-            r'^usage: btodo (?=[a-z])',
-            'usage: btodo [<args>] <command> ',
-            text,
-        )
     # Through Python 3.12, which ends in October 2028, each spelling of an
     # option shows the metavar.
     if version_info < (3, 13):

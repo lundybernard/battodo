@@ -4,10 +4,10 @@ from functools import cached_property
 from pathlib import Path
 from typing import Any
 
-from ..journal import UPDATED_EVENT
+from ..journal import UPDATED_EVENT, Event
 from ..parser import Ancestry, TodoDocument
 from ..supplied import SuppliedEdit
-from .changeset import Changeset, Event
+from .changeset import Changeset
 from .restoration import Restoration
 from .task_edit import TaskEdit
 from .task_event import TaskEvent
@@ -58,11 +58,11 @@ class Reopen:
         Raises
         ------
         ValueError
-            A supplied value is refused, the selector names several
-            closed tasks, a subtask is given a list or a field only the
-            top-level task carries, no list and no record holds the line
-            of a subtask, the title holds a line break, or a description
-            line is refused.
+            A supplied value is refused, the journal has an unreadable
+            line, the selector names several closed tasks, a subtask is
+            given a list or a field only the top-level task carries, no
+            list and no record holds the line of a subtask, or the title
+            or a description line is refused.
         SelectionError
             The selector names no closed task.
         ListError
@@ -71,6 +71,11 @@ class Reopen:
         """
         text = self._text
         return {self.path: text}
+
+    @property
+    def lists_read(self) -> dict[Path, str]:
+        """The text of the list as the source read it, by its path."""
+        return {self.path: self._task.source.named(self.path.stem).text}
 
     @property
     def source(self) -> Path:
@@ -87,8 +92,9 @@ class Reopen:
         Raises
         ------
         ValueError
-            The selector names several closed tasks, or no list is named,
-            and no list and no record holds the line of a subtask.
+            The journal has an unreadable line, the selector names
+            several closed tasks, or no list is named, and no list and no
+            record holds the line of a subtask.
         SelectionError
             The selector names no closed task.
         ListError
@@ -149,7 +155,7 @@ class Reopen:
         names one.
         """
         return {
-            ancestry.node.raw_index: TaskId(ancestry.node)
+            ancestry.node.raw_index: TaskId(self._task.source, ancestry.node)
             for ancestry in self._opened
         }
 
@@ -206,10 +212,10 @@ class Reopen:
         Raises
         ------
         ValueError
-            The selector names several closed tasks, no list and no record
-            holds the line of a subtask, a supplied value is refused,
-            the title holds a line break, or a description line is
-            refused.
+            The journal has an unreadable line, the selector names
+            several closed tasks, no list and no record holds the line of
+            a subtask, a supplied value is refused, or the title or a
+            description line is refused.
         SelectionError
             The selector names no closed task.
         ListError
