@@ -52,8 +52,10 @@ class UserConfigFileTests(TestCase):
             '[batconf]\n'
             'default_env = "test"\n'
             '\n'
-            '[test.battodo.view]\n'
+            '[test.battodo]\n'
             f'source_dir = "{TODO_DIR}"\n'
+            '\n'
+            '[test.battodo.view]\n'
             'time_zone = "America/Los_Angeles"\n'
             'windows = "work=mon-fri 9-17; chores=mon-fri 17-21, '
             'sat-sun 10-20"\n'
@@ -99,14 +101,20 @@ class ConfigEnvironmentTests(TestCase):
             '[batconf]\n'
             'default_env = "dev"\n'
             '\n'
-            '[dev.battodo.view]\n'
+            '[dev.battodo]\n'
             f'source_dir = "{t.home}/dev"\n'
             '\n'
-            '[staging.battodo.view]\n'
+            '[staging.battodo]\n'
             f'source_dir = "{t.home}/staging"\n'
             '\n'
             '[no-source.battodo.view]\n'
-            'top = "1"\n',
+            'top = "1"\n'
+            '\n'
+            '[another-tool.another_tool]\n'
+            'key = "a value"\n'
+            '\n'
+            '[old.battodo.view]\n'
+            f'source_dir = "{t.home}/dev"\n',
             encoding='utf-8',
         )
 
@@ -129,6 +137,8 @@ class ConfigEnvironmentTests(TestCase):
                 file,
                 'todo-list',
             ),
+            '--env of an environment with no battodo table: the default '
+            'source': (('--env', 'another-tool'), file, 'todo-list'),
             'the variable outranks --env': (
                 staging,
                 file | variable,
@@ -161,3 +171,42 @@ class ConfigEnvironmentTests(TestCase):
             )
             t.assertEqual(code, 1)
             t.assertEqual(out, '')
+
+    def test_old_name(t) -> None:
+        """A run that names the source by an old name reads no source."""
+        text = (
+            'view.source_dir is now source_dir, and BATTODO_VIEW_SOURCE_DIR '
+            'is now BATTODO_SOURCE_DIR: rename it\n'
+        )
+        file = {'BATTODO_CONFIG_FILE': str(t.config_file)}
+        variable = {'BATTODO_VIEW_SOURCE_DIR': f'{t.home}/variable'}
+        cases = {
+            'the old key': (('--env', 'old'), file),
+            'the old variable': ((), variable),
+            'the old variable beside the new key': ((), file | variable),
+        }
+
+        for label, (args, env) in cases.items():
+            with t.subTest(label):
+                ret = t.view(*args, **env)
+                t.assertEqual(ret, ('', text, 1))
+
+        with t.subTest('init creates no source'):
+            missing = {'BATTODO_VIEW_SOURCE_DIR': f'{t.home}/missing'}
+
+            ret = run_cli(['init'], {'HOME': str(t.home)} | missing)
+
+            t.assertEqual(ret, ('', text, 1))
+            t.assertFalse((t.home / 'missing').exists())
+
+        with t.subTest('an empty old name reads as absent'):
+            empty = {'BATTODO_VIEW_SOURCE_DIR': ''}
+
+            out, err, code = t.view(**file, **empty)
+
+            t.assertEqual((err, code), ('', 0))
+            t.assertIn('dev-list', out)
+
+        with t.subTest('a command that reads no source runs'):
+            _, err, code = run_cli(['skill'], variable)
+            t.assertEqual((err, code), ('', 0))

@@ -322,7 +322,7 @@ class RefusalOrderTests(TestCase):
         for form in ('text', 'json'):
             with t.subTest(case=f'the {form} form'):
                 t.assert_order(
-                    read, [FORMAT, period, NO_HOME, no_log], format=form
+                    read, [NO_HOME, FORMAT, period, no_log], format=form
                 )
 
     def test_add_item(t) -> None:

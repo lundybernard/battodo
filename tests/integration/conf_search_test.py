@@ -1,7 +1,7 @@
 """Contract tests for the places that the config file search skips.
 
 Real files in real directories, read through `get_config`. The value of
-`view.source_dir` names the config file that answers.
+`source_dir` names the config file that answers.
 """
 
 from os import chdir, environ, getcwd
@@ -37,24 +37,24 @@ class ConfigFileTests(TestCase):
 
     def test_get_config(t) -> None:
         with t.subTest('the .config directory, where XDG names no other'):
-            ret = get_config().view.source_dir
+            ret = get_config().source_dir
             t.assertEqual(ret, '/user')
 
         with (
             t.subTest('the .config directory, where the XDG name is empty'),
             patch.dict(environ, {'XDG_CONFIG_HOME': ''}),
         ):
-            ret = get_config().view.source_dir
+            ret = get_config().source_dir
             t.assertEqual(ret, '/user')
 
         with (
             t.subTest('the search runs, where the named file is empty text'),
             patch.dict(environ, {'BATTODO_CONFIG_FILE': ''}),
         ):
-            ret = get_config().view.source_dir
+            ret = get_config().source_dir
             t.assertEqual(ret, '/user')
 
         with t.subTest('a directory with the name of the file is skipped'):
             (t.project / 'battodo.toml').mkdir()
-            ret = get_config().view.source_dir
+            ret = get_config().source_dir
             t.assertEqual(ret, '/user')

@@ -2,7 +2,7 @@
 
 Real files in real directories, read through a real `TomlSource`. The
 search order of ADR 0015 is asserted by the value that answers
-`view.source_dir`: each config file names a different one.
+`source_dir`: each config file names a different one.
 """
 
 from datetime import date, datetime
@@ -27,7 +27,7 @@ def write_config(path: Path, source_dir: str) -> str:
         '[batconf]\n'
         'default_env = "test"\n'
         '\n'
-        '[test.battodo.view]\n'
+        '[test.battodo]\n'
         f'source_dir = "{source_dir}"\n'
     )
     return str(path)
@@ -55,17 +55,17 @@ class ConfigFileSearchTests(TestCase):
         """Each case adds a location above the last one."""
         with t.subTest('no file: the dataclass default answers'):
             conf = get_config()
-            t.assertEqual(conf.view.source_dir, '~/todo')
+            t.assertEqual(conf.source_dir, '~/todo')
 
         write_config(t.config_home / 'battodo' / 'config.toml', '/user')
         with t.subTest('the user config file'):
             conf = get_config()
-            t.assertEqual(conf.view.source_dir, '/user')
+            t.assertEqual(conf.source_dir, '/user')
 
         write_config(t.project / 'battodo.toml', '/project')
         with t.subTest('the working directory outranks the user file'):
             conf = get_config()
-            t.assertEqual(conf.view.source_dir, '/project')
+            t.assertEqual(conf.source_dir, '/project')
 
         named = write_config(t.root / 'named.toml', '/named')
         with (
@@ -73,7 +73,7 @@ class ConfigFileSearchTests(TestCase):
             patch.dict(environ, {ENV_VAR: named}),
         ):
             conf = get_config()
-            t.assertEqual(conf.view.source_dir, '/named')
+            t.assertEqual(conf.source_dir, '/named')
 
         given = write_config(t.root / 'given.toml', '/given')
         with (
@@ -81,12 +81,12 @@ class ConfigFileSearchTests(TestCase):
             patch.dict(environ, {ENV_VAR: named}),
         ):
             conf = get_config(config_file_name=given)
-            t.assertEqual(conf.view.source_dir, '/given')
+            t.assertEqual(conf.source_dir, '/given')
 
         with t.subTest('a file the user names must exist'):
             conf = get_config(config_file_name=str(t.root / 'gone.toml'))
             with t.assertRaises(FileNotFoundError):
-                _ = conf.view.source_dir
+                _ = conf.source_dir
 
 
 class TomlBackendTests(TestCase):
@@ -122,13 +122,13 @@ class TomlBackendTests(TestCase):
             '[batconf]\n'
             'default_env = "test"\n'
             '\n'
-            '[test.battodo.view]\n'
+            '[test.battodo]\n'
             'source_dir = "~/todo-from-config-file"\n'
         )
 
         conf = get_config(config_file_name=str(t.config_file))
 
-        t.assertEqual(conf.view.source_dir, '~/todo-from-config-file')
+        t.assertEqual(conf.source_dir, '~/todo-from-config-file')
 
     def test_missing_config_file(t):
         missing = str(t.config_file)  # setUp never writes it
@@ -136,11 +136,11 @@ class TomlBackendTests(TestCase):
         with t.subTest('an explicitly named file must exist'):
             conf = get_config(config_file_name=missing)
             with t.assertRaises(FileNotFoundError):
-                _ = conf.view.source_dir
+                _ = conf.source_dir
 
         with t.subTest('the searched locations are optional'):
             conf = get_config()
-            t.assertEqual(conf.view.source_dir, '~/todo')
+            t.assertEqual(conf.source_dir, '~/todo')
 
 
 class TimeZoneTests(TestCase):

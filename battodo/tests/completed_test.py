@@ -1,7 +1,7 @@
 from datetime import UTC, date, datetime
 from pathlib import Path
 from unittest import TestCase
-from unittest.mock import MagicMock, Mock, patch
+from unittest.mock import MagicMock, Mock, patch, sentinel
 
 from ..completed import (
     CompletedError,
@@ -192,16 +192,16 @@ class DigestFromConfigTests(TestCase):
     The decode from configuration values to what a digest takes.
     """
 
-    def setUp(t) -> None:
-        t.conf = Mock(spec=['view'])
-        t.conf.view = Mock(spec=['source_dir'])
-        t.conf.view.source_dir = '~/a-source-dir'
+    @patch(f'{SRC}.TodoSource', autospec=True)
+    def test_from_config(t, todo_source: MagicMock) -> None:
+        source = Mock(spec=['path'], path=Path('a-source-dir'))
+        todo_source.from_config.return_value = source
 
-    def test_from_config(t) -> None:
-        digest = Digest.from_config(t.conf, NOW, period='month')
+        digest = Digest.from_config(sentinel.conf, NOW, period='month')
 
-        with t.subTest('the source directory is left unexpanded'):
-            t.assertEqual(digest._directory, Path('~/a-source-dir'))
+        with t.subTest('the directory is the one of the source'):
+            t.assertEqual(digest._directory, Path('a-source-dir'))
+            todo_source.from_config.assert_called_once_with(sentinel.conf)
 
         with t.subTest('the clock is the one it was given'):
             t.assertEqual(digest._now, NOW)

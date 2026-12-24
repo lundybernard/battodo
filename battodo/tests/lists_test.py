@@ -20,6 +20,7 @@ from ..lists import (
     discover_lists,
     full_view,
     item_count,
+    source_path,
 )
 
 SRC = 'battodo.lists'
@@ -73,14 +74,12 @@ class TodoSourceTests(TestCase):
         t.directory.expanduser.return_value = t.path
         t.ts = TodoSource(t.directory)
 
-    def test_from_config(t) -> None:
-        conf = Mock(spec=['view'])
-        conf.view = Mock(spec=['source_dir'], source_dir='~/a-source-dir')
+    @patch(f'{SRC}.source_path', autospec=True)
+    def test_from_config(t, source_path: MagicMock) -> None:
+        ret = TodoSource.from_config(sentinel.conf)
 
-        ret = TodoSource.from_config(conf)
-
-        # Unexpanded, so an unknown home directory is no refusal here.
-        t.assertEqual(ret._directory, Path('~/a-source-dir'))
+        t.assertIs(ret._directory, source_path.return_value)
+        source_path.assert_called_once_with(sentinel.conf)
 
     def test_path(t) -> None:
         ret = t.ts.path
@@ -284,6 +283,32 @@ class TodoSourceTests(TestCase):
 
         # Drawn before, in the journal, and in each list.
         t.assertEqual(ret, {'dr01ab', 'jo01ab', 'li01ab', 'li02ab', 'li03ab'})
+
+
+class SourcePathTests(TestCase):
+    """Unit tests for battodo.lists.source_path."""
+
+    def setUp(t) -> None:
+        t.conf = Mock(spec=['source_dir', 'view'], source_dir='~/a-source-dir')
+
+    def test_configured_path(t) -> None:
+        t.conf.view = Mock(spec=[])
+
+        ret = source_path(t.conf)
+
+        t.assertEqual(ret, Path('~/a-source-dir'))
+
+    def test_old_name(t) -> None:
+        t.conf.view = Mock(spec=['source_dir'], source_dir='~/a-source-dir')
+
+        with t.assertRaises(ValueError) as caught:
+            source_path(t.conf)
+
+        t.assertEqual(
+            str(caught.exception),
+            'view.source_dir is now source_dir, and BATTODO_VIEW_SOURCE_DIR '
+            'is now BATTODO_SOURCE_DIR: rename it',
+        )
 
 
 class TodoListTests(TestCase):

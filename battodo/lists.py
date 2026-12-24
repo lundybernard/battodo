@@ -146,6 +146,18 @@ class TodoSource:
         )
 
 
+def source_path(conf: Configuration) -> Path:
+    """The source directory that a resolved configuration names.
+
+    Raises
+    ------
+    ValueError
+        The configuration names the source by an old name. Without the
+        refusal, the run reads the default directory.
+    """
+    raise NotImplementedError
+
+
 class TodoList:
     """One markdown file of a source, as it was read."""
 
