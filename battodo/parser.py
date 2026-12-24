@@ -241,7 +241,7 @@ class TodoDocument:
         indent, mark, body = _match_checkbox(self.lines[index]).groups()
         found = FIELD_RE.search(body)
         tail = body[found.start() :] if found else ''
-        edited = f'{indent}- [{mark}] {f"{title} {tail}".rstrip()}'
+        edited = f'{indent}- [{mark}] {f"{title} {tail}".strip()}'
         self.lines[index] = edited
         return edited
 
