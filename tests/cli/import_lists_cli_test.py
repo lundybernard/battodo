@@ -672,11 +672,12 @@ class WriteTests(TestCase):
         t.assertEqual(
             steps,
             [
-                ('TodoSource.__init__', True),
+                # Each check looks for links in a source of its own.
+                *[('TodoSource.__init__', True)] * 2,
                 *[('Replacement.write', True)] * 2,
                 *[('Journal.append', True)] * 3,
                 # The last check reads the source again.
-                ('TodoSource.__init__', True),
+                *[('TodoSource.__init__', True)] * 2,
             ],
         )
 

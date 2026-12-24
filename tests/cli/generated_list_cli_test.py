@@ -131,8 +131,8 @@ class GeneratedListTests(TestCase):
         journal = t.source / '.journal' / 'log.jsonl'
         before = journal.read_bytes()
         message = (
-            "'a-list.md' is a symbolic link to no file that btodo can read, "
-            'and btodo does not write through it: correct or remove the link'
+            f"'{t.list}' is a symbolic link, and btodo follows no link inside "
+            'a source: remove the link, or put a file of your own in its place'
         )
         # Each case: the files of the folder outside the source.
         cases: dict[str, dict[str, bytes]] = {
@@ -145,10 +145,9 @@ class GeneratedListTests(TestCase):
                 target.write_bytes(data)
             for args in writes:
                 with t.subTest(f'{name}: {" ".join(args)}'):
-                    out, err, code = run_on(t.source, *args)
+                    ret = run_on(t.source, *args)
 
-                    t.assertEqual(err.splitlines()[1:], [message])
-                    t.assertEqual((out, code), ('', 1))
+                    t.assertEqual(ret, ('', f'{message}\n', 1))
                     t.assertEqual(journal.read_bytes(), before)
                     t.assertEqual(held(target.parent), outside)
 

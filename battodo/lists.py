@@ -6,6 +6,7 @@ and its name can name a list.
 Every reader of a source directory finds its lists here.
 """
 
+from collections.abc import Iterator
 from functools import cached_property
 from operator import attrgetter
 from pathlib import Path
@@ -55,6 +56,30 @@ class TodoSource:
                 'init, or correct source_dir'
             )
         return source
+
+    def refuse_links(self) -> None:
+        """Refuse a symbolic link at a path that btodo uses as its own."""
+        raise NotImplementedError
+
+    @property
+    def links(self) -> Iterator[str]:
+        """The name of each path of btodo in the source that is a link."""
+        raise NotImplementedError
+
+    @property
+    def _linked_lists(self) -> list[str]:
+        """The file name of each list whose file is a link."""
+        raise NotImplementedError
+
+    @property
+    def _linked_files(self) -> list[Path]:
+        """Each path of `paths` that is a link."""
+        raise NotImplementedError
+
+    @property
+    def _linked_file_lists(self) -> list['TodoList']:
+        """Each link whose target reads as a list."""
+        raise NotImplementedError
 
     @property
     def path(self) -> Path:
@@ -187,6 +212,11 @@ class TodoSource:
             TodoList(path, path.read_text(encoding='utf-8'))
             for path in self.paths
         ]
+
+    @property
+    def unlinked_paths(self) -> list[Path]:
+        """Each path of `paths` that is no link, and that btodo can read."""
+        raise NotImplementedError
 
     @property
     def paths(self) -> list[Path]:
