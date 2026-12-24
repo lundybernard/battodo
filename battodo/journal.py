@@ -11,7 +11,7 @@ full task snapshot, so a later authority flip replays state without
 having observed each change.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from fcntl import LOCK_EX, LOCK_UN, flock
 from functools import cached_property
 from json import dumps, loads
@@ -172,7 +172,8 @@ class Journal:
     ) -> dict[str, Any]:
         """The next event of `stream_id`, in its envelope.
 
-        An `occurred_at` of None is `recorded_at`.
+        An `occurred_at` of None is `recorded_at`. The event takes a
+        later time when `occurred_at` is not later than the latest event.
         """
         return {
             'seq': self.next_seq,
@@ -181,7 +182,7 @@ class Journal:
             'stream_seq': self.next_stream_seq(stream_id),
             'type': event_type,
             'schema_version': SCHEMA_VERSION,
-            'occurred_at': occurred_at or recorded_at,
+            'occurred_at': self._ordered_time(occurred_at or recorded_at),
             'recorded_at': recorded_at,
             'metadata': {
                 'actor': actor,
@@ -208,12 +209,22 @@ class Journal:
 
         A replay sorts the events by time, so a new event sorts last.
         """
-        raise NotImplementedError
+        if self._latest is None:
+            return instant
+        if datetime.fromisoformat(instant) > self._latest:
+            return instant
+        return (self._latest + timedelta(microseconds=1)).isoformat()
 
     @property
     def _latest(self) -> datetime | None:
         """The latest time of an event, or None without an event."""
-        raise NotImplementedError
+        return max(
+            (
+                datetime.fromisoformat(event['occurred_at'])
+                for event in self.events
+            ),
+            default=None,
+        )
 
     def _write(self, handle: TextIO, event: dict[str, Any]) -> None:
         """Write `event` as one JSON line, and sync it to the disk."""
