@@ -9,7 +9,7 @@ from typing import Any
 from unittest import TestCase
 
 from battodo.journal import Journal
-from battodo.lib import add_item, complete_item, update_item
+from battodo.lib import add_item, complete_item, get_history, update_item
 from tests.integration.lists_test import source_dir, write
 from tests.integration.mutate_test import a_task_close, an_id_choice
 from tests.integration.refusal_order_test import configured
@@ -100,15 +100,16 @@ class CommandClockTests(TestCase):
             'behind UTC: the UTC day': (WEST, ('2026-08-02', '2026-08-01')),
         }
         for name, (zone, (later, earlier)) in cases.items():
-            with t.subTest(name):
-                now = datetime(2026, 8, 6, 12, 30, tzinfo=zone)
+            for call in (update_item, get_history):
+                with t.subTest(name, call=call.__name__):
+                    now = datetime(2026, 8, 6, 12, 30, tzinfo=zone)
 
-                with t.assertRaises(ValueError) as caught:
-                    update_item(conf, now, selector='closed twin')
+                    with t.assertRaises(ValueError) as caught:
+                        call(conf, now, selector='closed twin')
 
-                t.assertEqual(
-                    str(caught.exception),
-                    "'closed twin' matches 2 tasks in the journal:\n"
-                    f'ct02ab  {later}  Another closed twin\n'
-                    f'ct01ab  {earlier}  A closed twin',
-                )
+                    t.assertEqual(
+                        str(caught.exception),
+                        "'closed twin' matches 2 tasks in the journal:\n"
+                        f'ct02ab  {later}  Another closed twin\n'
+                        f'ct01ab  {earlier}  A closed twin',
+                    )

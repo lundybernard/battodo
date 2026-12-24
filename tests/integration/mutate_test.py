@@ -2222,6 +2222,33 @@ class RestorationTests(TestCase):
             ):
                 _ = lost.text
 
+        with t.subTest('and no parent id: the path of its last event'):
+            snapshot = {'title': 'A lost step'}
+            moved = {
+                'snapshot': snapshot,
+                'ancestry': 'A task > A lost step',
+            }
+            closed = {
+                'delta': {'done': [False, True]},
+                'snapshot': snapshot,
+                'ancestry': 'A task > A subtask > A lost step',
+            }
+            journal_events(
+                t.source,
+                ('TaskUpdated', 'task/ls02ab', moved),
+                ('TaskCompleted', 'task/ls02ab', closed),
+            )
+            lost = restoration_of(t.source, 'ls02ab')
+
+            with t.assertRaises(ValueError) as caught:
+                _ = lost.text
+
+            t.assertEqual(
+                str(caught.exception),
+                "'A lost step' is a subtask of 'A task > A subtask', and "
+                'no list and no record of a closed task holds its line',
+            )
+
     def test_stream(t) -> None:
         with t.subTest('the closed stream the selector names'):
             restoration = restoration_of(t.source, 'ft01ab')
