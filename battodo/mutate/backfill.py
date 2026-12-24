@@ -23,7 +23,16 @@ class Backfill:
         self.today = today
 
     def write(self) -> None:
-        """Write each list that holds a task to stamp."""
+        """Write each list that holds a task to stamp.
+
+        Raises
+        ------
+        ValueError
+            A list changed since the read. When it changed during the
+            writes, the lists written before it keep their stamps.
+        """
+        for listed in self.lists:
+            listed.refuse_changed()
         for listed in self.lists:
             listed.write()
 
@@ -65,7 +74,7 @@ class ListBackfill:
         ValueError
             The list changed. The error names its file.
         """
-        raise NotImplementedError
+        Changeset.from_mutation(self).refuse_changed()
 
     def write(self) -> None:
         """Write the list, its log records and its events."""
@@ -83,7 +92,7 @@ class ListBackfill:
     @property
     def lists_read(self) -> dict[Path, str]:
         """The text of the list as read, by its path."""
-        raise NotImplementedError
+        return {self.path: self.parsed.text}
 
     @property
     def source(self) -> Path:

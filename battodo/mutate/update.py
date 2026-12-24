@@ -78,7 +78,10 @@ class Update:
 
         An update that moves no task has one list, so both keys are equal.
         """
-        raise NotImplementedError
+        return {
+            self._task.path: self._task.doc.text,
+            self.path: self._target.text,
+        }
 
     @property
     def source(self) -> Path:

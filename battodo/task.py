@@ -55,8 +55,8 @@ class Task:
 
     A `Task` takes one write, and a caller builds a new `Task` for the
     next one. A `Task` reads its selection once, so a second verb does
-    not see what the first one wrote, and can drop it from the list file
-    without an error.
+    not see what the first one wrote. It refuses the list that the first
+    one changed.
     """
 
     def __init__(

@@ -143,6 +143,14 @@ btodo note <selector> [TEXT] [--attrs ATTRS]
 - A write replaces a list file as a whole. When the write of a list
   fails, btodo exits 1, names the list file, and leaves its old text as
   it was.
+- A write refuses a list that another program changed, or removed, after
+  btodo read it: `'<source>/<list>.md' changed after btodo read it: read
+  the list again, then repeat the change`. It exits 1 and writes
+  nothing. Look at the task with `btodo show <selector>`, or at a closed
+  task with `btodo history <selector>`, and repeat the command if it
+  still applies. `backfill` alone can stop part way: when a later list
+  changes during its writes, it stops at that list, and the earlier
+  lists keep their stamps. Run `btodo backfill` again.
 - A write of a list needs write permission on the source directory too.
   Without it, btodo refuses with
   `[Errno 13] Permission denied: '<source>/<list>.md'`, also when the

@@ -75,7 +75,7 @@ class Reopen:
     @property
     def lists_read(self) -> dict[Path, str]:
         """The text of the list as the source read it, by its path."""
-        raise NotImplementedError
+        return {self.path: self._task.source.named(self.path.stem).text}
 
     @property
     def source(self) -> Path:

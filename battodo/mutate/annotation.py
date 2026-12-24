@@ -46,7 +46,7 @@ class Annotation:
     @property
     def lists_read(self) -> dict[Path, str]:
         """The text of the list as the source read it, by its path."""
-        raise NotImplementedError
+        return {self.path: self._task.doc.text}
 
     @property
     def source(self) -> Path:

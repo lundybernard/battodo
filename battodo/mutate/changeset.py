@@ -58,7 +58,7 @@ class Changeset:
             mutation.events,
             mutation.path,
             mutation.source,
-            {},
+            mutation.lists_read,
         )
 
     def refuse_changed(self) -> None:
@@ -71,7 +71,12 @@ class Changeset:
         ValueError
             A list changed. The error names its file.
         """
-        raise NotImplementedError
+        for path, text in self.lists_read.items():
+            if _text_of(path) != text:
+                raise ValueError(
+                    f"'{path}' changed after btodo read it: read the list "
+                    'again, then repeat the change'
+                )
 
     def write(self) -> None:
         """Write each list, then the log records, then the events.
@@ -86,13 +91,13 @@ class Changeset:
             A file cannot be read or written. The error of a list write
             names its file.
         ValueError
-            A text cannot be encoded or decoded. The error of a list write
-            names its file.
+            A list changed since the read, or a text cannot be encoded or
+            decoded. The error of a list names its file.
         """
-        # Read before the first write, so an error in one changes no file.
+        # Read before the first write, so an error changes no file.
         entries = self._entries
-        changed = self._changed
-        for path, text in changed.items():
+        self.refuse_changed()
+        for path, text in self._changed.items():
             Replacement(path, text).write()
         CompletedLog(self.source).append(entries)
         journal = Journal(self.source)
@@ -116,11 +121,14 @@ class Changeset:
 
     @property
     def _changed(self) -> dict[Path, str]:
-        """The text of each list whose file does not hold it, in write order."""
+        """The new text of each list that differs from the text read.
+
+        The lists are in write order.
+        """
         return {
             path: text
             for path, text in self._ordered
-                if path.read_text() != text
+                if self.lists_read[path] != text
         }  # fmt: skip
 
     @property
@@ -162,7 +170,10 @@ class Mutation(Protocol):
 
 def _text_of(path: Path) -> str | None:
     """The text of the file at `path`, or None where it holds none."""
-    raise NotImplementedError
+    try:
+        return path.read_text()
+    except (FileNotFoundError, UnicodeDecodeError):
+        return None
 
 
 class Event(NamedTuple):

@@ -304,8 +304,9 @@ def add_item(
         The parent does not name exactly one open task.
     ValueError
         The attributes do not read, a supplied field is refused, the
-        title or a description line is refused, or the parent cannot hold
-        a subtask. Raised before anything is written.
+        title or a description line is refused, the parent cannot hold a
+        subtask, or the list changed since the read. Raised before
+        anything is written.
     """
     checked = SuppliedAttributes(attrs, note).checked
     fields = _supplied(
@@ -408,7 +409,8 @@ def update_item(
     ValueError
         The attributes do not read, nothing named changes an open
         task, the task cannot carry a field, a supplied value is
-        refused, or the title or a description line is refused.
+        refused, the title or a description line is refused, or a list
+        to write changed since the read.
         A reopen also refuses a journal with an unreadable line, several
         closed tasks, and a subtask line that no list and no record
         holds. Raised before anything is written.
@@ -479,9 +481,9 @@ def complete_item(
         read, or one whose next date passes the year 9999. Raised
         before anything is written.
     ValueError
-        The attributes do not read, `date` is not an ISO date, or an
-        open subtask below the task repeats. Raised before anything is
-        written.
+        The attributes do not read, `date` is not an ISO date, an open
+        subtask below the task repeats, or the list changed since the
+        read. Raised before anything is written.
     """
     checked = SuppliedAttributes(attrs, note).checked
     task = Task.from_config(conf, now, selector=selector, date=date)
@@ -523,8 +525,8 @@ def annotate_item(
     SelectionError
         The selector does not name exactly one open task.
     ValueError
-        The attributes do not read, or the note carries nothing. Raised
-        before anything is written.
+        The attributes do not read, the note carries nothing, or the
+        list changed since the read. Raised before anything is written.
     """
     checked = SuppliedAttributes(attrs, text).checked
     task = Task.from_config(conf, now, selector=selector)
@@ -547,6 +549,12 @@ def backfill_items(conf: Configuration, now: datetime) -> str:
     str
         A count for each list that changed, one per line, by list
         name. A run that stamped nothing says so instead.
+
+    Raises
+    ------
+    ValueError
+        A list changed since the read. When it changed during the
+        writes, the lists written before it keep their stamps.
     """
     backfill = Backfill(TodoSource.from_config(conf), now.date())
     backfill.write()
