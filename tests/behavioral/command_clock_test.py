@@ -13,7 +13,7 @@ from battodo.lib import add_item, complete_item, get_history, update_item
 from tests.environment import configured
 from tests.integration.mutate.events import a_task_close
 from tests.integration.mutate.samples import an_id_choice
-from tests.sources import source_dir, write
+from tests.sources import held, source_dir, write
 
 WEST = timezone(timedelta(hours=-7))
 EAST = timezone(timedelta(hours=9))
@@ -104,6 +104,7 @@ class CommandClockTests(TestCase):
             for call in (update_item, get_history):
                 with t.subTest(name, call=call.__name__):
                     now = datetime(2026, 8, 6, 12, 30, tzinfo=zone)
+                    before = held(source)
 
                     with t.assertRaises(ValueError) as caught:
                         call(conf, now, selector='closed twin')
@@ -114,3 +115,4 @@ class CommandClockTests(TestCase):
                         f'ct02ab  {later}  Another closed twin\n'
                         f'ct01ab  {earlier}  A closed twin',
                     )
+                    t.assertEqual(held(source), before)
