@@ -77,11 +77,11 @@ class Selection:
     ) -> None:
         self._source = source
         self.now = now
-        self.show_all = show_all
+        self._show_all = show_all
         self._top_n = top_n
-        self.rank_due_curve = rank_due_curve
-        self._windows = windows
-        self._always_active = always_active
+        self._raw_curve = rank_due_curve
+        self._raw_windows = windows
+        self._raw_always_active = always_active
 
     @classmethod
     def from_config(
@@ -126,7 +126,7 @@ class Selection:
     @property
     def _limit(self) -> int | None:
         """How many items a category may show; None for all of them."""
-        return None if self.show_all else self._top_n
+        return None if self._show_all else self._top_n
 
     @cached_property
     def active(self) -> set[str]:
@@ -138,7 +138,7 @@ class Selection:
     @property
     def _always_open(self) -> frozenset[str]:
         """The categories no window shuts."""
-        names = {part.strip() for part in self._always_active.split(',')}
+        names = {part.strip() for part in self._raw_always_active.split(',')}
         return frozenset(names - {''})
 
     @property
@@ -159,7 +159,7 @@ class Selection:
         ValueError
             The configured windows do not read.
         """
-        return parse_windows(self._windows)
+        return parse_windows(self._raw_windows)
 
     @property
     def day(self) -> int:
@@ -208,7 +208,7 @@ class Selection:
         ValueError
             The configured curve does not decode.
         """
-        return parse_curve(self.rank_due_curve)
+        return parse_curve(self._raw_curve)
 
     def _shows(self, todo: TodoList) -> bool:
         """Whether `todo` has any place in this view.
@@ -223,7 +223,7 @@ class Selection:
         """
         scheduled = todo.name in self._schedule
         shut = scheduled and todo.name not in self.active
-        if shut and not self.show_all:
+        if shut and not self._show_all:
             return False
         return not todo.parked
 
@@ -398,10 +398,10 @@ class Row:
     @cached_property
     def subtasks(self) -> int:
         """How many of the task's children are still open."""
-        return len(self.children)
+        return len(self._open_children)
 
     @cached_property
-    def children(self) -> list[TaskNode]:
+    def _open_children(self) -> list[TaskNode]:
         """The task's incomplete children."""
         return [
             child

@@ -74,7 +74,7 @@ class SelectionTests(TestCase):
             t.assertEqual(ret, 2)
 
         with t.subTest('asking for everything lifts the limit'):
-            t.s.show_all = True
+            t.s._show_all = True
             ret = t.s._limit
             t.assertIsNone(ret)
 
@@ -114,7 +114,7 @@ class SelectionTests(TestCase):
 
     @patch.object(Selection, '_scheduled', new_callable=PropertyMock)
     def test_active(t, scheduled: PropertyMock) -> None:
-        t.s._always_active = ALWAYS
+        t.s._raw_always_active = ALWAYS
         scheduled.return_value = {'a-list'}
 
         ret = t.s.active
@@ -127,7 +127,7 @@ class SelectionTests(TestCase):
             t.assertEqual(ret, frozenset())
 
         with t.subTest('each name of the list, spaces and empties aside'):
-            t.s._always_active = ' a-list,another-list , '
+            t.s._raw_always_active = ' a-list,another-list , '
             ret = t.s._always_open
             t.assertEqual(ret, frozenset({'a-list', 'another-list'}))
 
@@ -138,7 +138,7 @@ class SelectionTests(TestCase):
 
         for day, hour in HOURS:
             with t.subTest(day=day, hour=hour):
-                t.s._windows = SCHEDULE
+                t.s._raw_windows = SCHEDULE
                 t.s.now = at_hour(day, hour)
 
                 ret = t.s._scheduled
@@ -151,7 +151,7 @@ class SelectionTests(TestCase):
             t.assertEqual(ret, {})
 
         with t.subTest('the configured windows, read'):
-            t.s._windows = 'a-list=mon 9-10'
+            t.s._raw_windows = 'a-list=mon 9-10'
             ret = t.s._schedule
             t.assertEqual(ret, {'a-list': [Window(0, 0, 9, 10)]})
 
@@ -193,7 +193,7 @@ class SelectionTests(TestCase):
             t.assertEqual(ret, [earlier, later])
 
     def test__shows(t) -> None:
-        t.s._windows = 'a-list=mon 9-10; another-list=tue 9-10'
+        t.s._raw_windows = 'a-list=mon 9-10; another-list=tue 9-10'
         t.s.active = {'a-list'}
 
         cases = {
@@ -227,7 +227,7 @@ class SelectionTests(TestCase):
                 ret = t.s._shows(found)
                 t.assertEqual(ret, expected)
 
-        t.s.show_all = True
+        t.s._show_all = True
         everything = {
             'asking for everything reaches past a shut window': (
                 t.todo('another-list'),
@@ -338,27 +338,27 @@ class SelectionFromConfigTests(TestCase):
             t.assertEqual(selection._top_n, 2)
 
         with t.subTest('the flag is the one given'):
-            t.assertTrue(selection.show_all)
+            t.assertTrue(selection._show_all)
 
         with t.subTest('view.all is decoded, also under the flag'):
             t.full_view.assert_called_once_with('false')
 
         with t.subTest('the curve is carried as written'):
-            t.assertEqual(selection.rank_due_curve, 'a-curve')
+            t.assertEqual(selection._raw_curve, 'a-curve')
 
         with t.subTest('and so are the schedule fields'):
-            t.assertEqual(selection._windows, 'some-windows')
-            t.assertEqual(selection._always_active, 'some-names')
+            t.assertEqual(selection._raw_windows, 'some-windows')
+            t.assertEqual(selection._raw_always_active, 'some-names')
 
         with t.subTest('a decoded true shows every item without the flag'):
             t.full_view.return_value = True
             shown = Selection.from_config(t.conf, t.now, show_all=False)
-            t.assertTrue(shown.show_all)
+            t.assertTrue(shown._show_all)
 
         with t.subTest('a decoded false leaves the choice to the flag'):
             t.full_view.return_value = False
             abridged = Selection.from_config(t.conf, t.now, show_all=False)
-            t.assertFalse(abridged.show_all)
+            t.assertFalse(abridged._show_all)
 
         with t.subTest('a schedule field the lookup cannot find is empty'):
             t.conf.view = Mock(spec=['top', 'all', 'rank_due_curve'])
@@ -368,8 +368,8 @@ class SelectionFromConfigTests(TestCase):
 
             unset = Selection.from_config(t.conf, t.now, show_all=True)
 
-            t.assertEqual(unset._windows, '')
-            t.assertEqual(unset._always_active, '')
+            t.assertEqual(unset._raw_windows, '')
+            t.assertEqual(unset._raw_always_active, '')
 
         with t.subTest('a count below one is refused'):
             t.conf.view.top = '0'
@@ -516,19 +516,19 @@ class RowTests(TestCase):
 
         with t.subTest('otherwise the open children are counted'):
             t.r.__dict__.pop('subtasks', None)
-            t.r.children = [sentinel.child, sentinel.child]
+            t.r._open_children = [sentinel.child, sentinel.child]
 
             ret = t.r.subtasks
 
             t.assertEqual(ret, 2)
 
-    def test_children(t) -> None:
+    def test__open_children(t) -> None:
         finished, open_child = Mock(spec=['done']), Mock(spec=['done'])
         finished.done = True
         open_child.done = False
         t.task.children = [finished, open_child]
 
-        ret = t.r.children
+        ret = t.r._open_children
 
         # A finished child does not count.
         t.assertEqual(ret, [open_child])
