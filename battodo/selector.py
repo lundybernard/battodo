@@ -1,18 +1,23 @@
-"""Which open task a selector names.
+"""How a selector matches a task, and which open task it names.
 
-The lookup reads every discovered list, parked ones included, and
+`Selector` holds the rule: an id, or a part of a title. `TaskSelection`
+applies it to the open tasks of every list, parked ones included, and
 searches at every depth: a subtask carries no `[ID:]` until btodo first
-touches it, so title text is the only way to reach one. A selector must
-land on exactly one open task; anything else is a `SelectionError`, and
-the fix is always a longer selector or the task's `[ID:]`.
+touches it, so title text is the only way to reach one. There, a selector
+must land on exactly one open task; anything else is a `SelectionError`,
+and the fix is always a longer selector or the task's `[ID:]`.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
+from typing import Protocol, TypeVar
 
 from .lists import TodoSource
 from .parser import TaskNode, TodoDocument
+
+T = TypeVar('T', bound='Named')
 
 
 class SelectionError(Exception):
@@ -35,33 +40,25 @@ class TaskSelection:
 
     @cached_property
     def records(self) -> list['TaskRecord']:
-        """Every open task the selector reaches, at any depth.
+        """Every open task the selector names, at any depth.
 
-        An `[ID:]` record narrows out the title records, so a
-        selector that is an id names the task carrying it rather than
-        the tasks quoting it.
+        Only open tasks are candidates, so the `[ID:]` of a done task
+        does not narrow out the open titles that quote it.
+
+        Cached: an update reads it before `record` does, and each read
+        walks every list.
         """
-        found = [
+        return Selector(self._selector).matches(self._open)
+
+    @property
+    def _open(self) -> list['TaskRecord']:
+        """Every open task of the source, at any depth."""
+        return [
             TaskRecord(todo.path, todo.document, ancestry)
             for todo in self._source.lists
             for ancestry in todo.document.ancestries
-                if not ancestry[-1].done and self._selects(ancestry[-1])
+                if not ancestry[-1].done
         ]  # fmt: skip
-        by_id = [
-            record
-            for record in found
-                if record.task.task_id == self._selector
-        ]  # fmt: skip
-        return by_id or found
-
-    def _selects(self, task: TaskNode) -> bool:
-        """Whether the selector names `task`, done or not.
-
-        An `[ID:]` equal to the selector names it, and so does a title
-        that holds the selector in any case.
-        """
-        part = self._selector.lower()
-        return task.task_id == self._selector or part in task.title.lower()
 
     @cached_property
     def record(self) -> 'TaskRecord':
@@ -76,7 +73,7 @@ class TaskSelection:
         if not records:
             raise SelectionError(f'no open task matches {self._selector!r}')
         if len(records) > 1:
-            titles = ', '.join(repr(record.task.title) for record in records)
+            titles = ', '.join(repr(record.title) for record in records)
             raise SelectionError(
                 f'{self._selector!r} matches {len(records)} open tasks: '
                 f'{titles}'
@@ -99,3 +96,54 @@ class TaskRecord:
     @property
     def task(self) -> TaskNode:
         return self.ancestry[-1]
+
+    @property
+    def task_id(self) -> str | None:
+        return self.task.task_id
+
+    @property
+    def title(self) -> str:
+        return self.task.title
+
+
+class Selector:
+    """The text that names a task: its id, or a part of its title."""
+
+    def __init__(self, text: str) -> None:
+        self._text = text
+
+    def matches(self, candidates: Sequence[T]) -> list[T]:
+        """The candidates that the selector names, in their order.
+
+        An id equal to the selector narrows out the titles. Every
+        candidate counts, so a caller filters the candidates first.
+        """
+        by_id = [
+            candidate
+            for candidate in candidates
+                if candidate.task_id == self._text
+        ]  # fmt: skip
+        return by_id or [
+            candidate
+            for candidate in candidates
+                if self._in_title(candidate.title)
+        ]  # fmt: skip
+
+    def _in_title(self, title: str | None) -> bool:
+        """Whether `title` holds the selector, in any case."""
+        return title is not None and self._part in title.lower()
+
+    @property
+    def _part(self) -> str:
+        """The selector as a part of a title, in lower case."""
+        return self._text.lower()
+
+
+class Named(Protocol):
+    """What a selector reads of a candidate."""
+
+    @property
+    def task_id(self) -> str | None: ...
+
+    @property
+    def title(self) -> str | None: ...
