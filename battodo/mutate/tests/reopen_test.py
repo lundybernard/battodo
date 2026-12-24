@@ -72,105 +72,89 @@ class ReopenTests(TestCase):
         t.assertIs(ret, document.return_value.text)
 
     @patch(f'{SRC}.TodoDocument', autospec=True)
-    @patch.object(Reopen, 'new_description', new_callable=PropertyMock)
-    @patch.object(Reopen, 'new_title', new_callable=PropertyMock)
-    @patch.object(Reopen, 'node', new_callable=PropertyMock)
     @patch.object(Reopen, 'opened', new_callable=PropertyMock)
     @patch.object(Reopen, 'restored', new_callable=PropertyMock)
     @patch.object(Reopen, 'refuse_nested_changes', autospec=True)
-    @patch.object(Reopen, 'checked', new_callable=PropertyMock)
+    @patch.object(Reopen, '_edit', new_callable=PropertyMock)
     def test_document(
         t,
-        checked: PropertyMock,
+        edit: PropertyMock,
         refuse_nested_changes: MagicMock,
         restored: PropertyMock,
         opened: PropertyMock,
-        node: PropertyMock,
-        new_title: PropertyMock,
-        new_description: PropertyMock,
         todo_document: MagicMock,
     ) -> None:
-        checked.return_value = sentinel.checked
-        child = child_node()
-        child.note_indices = [4]
-        opened.return_value = [parent_node(), child]
-        node.return_value = child
-        new_title.return_value = 'A checked title'
-        new_description.return_value = None
+        edit.return_value = Mock(
+            spec=['fields', 'apply'], fields=sentinel.fields
+        )
+        opened.return_value = [parent_node(), child_node()]
         t.ro._task_ids = {
             1: Mock(spec=['new'], new=False),
             3: Mock(spec=['new', 'value'], new=True, value='zz01ab'),
         }
-        restored.return_value = MagicMock(spec=['text'])
-        restored.return_value.text = 'the restored list'
+        restored.return_value = Mock(spec=['text'], text='the restored list')
         doc = todo_document.return_value
+        steps = Mock(spec=['doc', 'edit'])
+        steps.attach_mock(doc, 'doc')
+        steps.attach_mock(edit.return_value, 'edit')
 
         with t.subTest('each closed task opens, then the named one changes'):
             ret = t.ro.document
 
-            # The refusals of the fields and of a subtask come first, and
-            # the edits go to a copy of the restored list.
-            refuse_nested_changes.assert_called_once_with(t.ro)
+            # The edits go to a copy of the restored list.
             todo_document.assert_called_once_with('the restored list')
             t.assertEqual(
-                doc.method_calls,
+                steps.mock_calls,
                 [
-                    call.mark_open(1),
-                    call.mark_open(3),
-                    call.set_field(3, 'ID', 'zz01ab'),
-                    call.set_fields(3, sentinel.checked),
-                    call.set_title(3, 'A checked title'),
+                    call.doc.mark_open(1),
+                    call.doc.mark_open(3),
+                    call.doc.set_field(3, 'ID', 'zz01ab'),
+                    call.edit.apply(doc, sentinel.fields),
                 ],
             )
             t.assertIs(ret, doc)
 
-        with t.subTest('a description replaces the description lines'):
-            doc.reset_mock()
-            new_title.return_value = None
-            new_description.return_value = sentinel.lines
+        # Every step refuses, and each case lets the first of them pass. The
+        # edit refuses a value when its fields are read, not before.
+        fields = PropertyMock(return_value=sentinel.fields)
+        type(edit.return_value).fields = fields
+        refusals = [
+            ('a value', fields),
+            ('a change of a subtask', refuse_nested_changes),
+            ('a list', restored),
+        ]
+        for name, step in refusals:
+            step.side_effect = ValueError(f'{name} is refused')
+        for name, step in refusals:
+            with t.subTest(f'{name} that is refused raises, in order'):
+                with t.assertRaises(ValueError) as caught:
+                    _ = t.ro.document
 
-            _ = t.ro.document
+                t.assertEqual(str(caught.exception), f'{name} is refused')
+            step.side_effect = None
 
-            t.assertEqual(
-                doc.method_calls[-2:],
-                [
-                    call.set_fields(3, sentinel.checked),
-                    call.set_description(node.return_value, sentinel.lines),
-                ],
-            )
-
+    @patch(f'{SRC}.TaskEdit', autospec=True)
     @patch.object(Reopen, 'node', new_callable=PropertyMock)
-    @patch.object(Reopen, 'edit', new_callable=PropertyMock)
-    def test_checked(t, edit: PropertyMock, node: PropertyMock) -> None:
-        edit.return_value = MagicMock(spec=['changed', 'changes'])
-        edited = edit.return_value
-        node.return_value = parent_node()
+    @patch.object(Reopen, '_supplied', sentinel.supplied)
+    def test__edit(t, node: PropertyMock, task_edit: MagicMock) -> None:
+        # The edit looks the task up when it reads a value, not before.
+        node.side_effect = ValueError('the task is read')
 
-        with t.subTest('the named fields that change the task'):
-            edited.changed = {'P': '5'}
+        ret = t.ro._edit
 
-            ret = t.ro.checked
-
-            edited.changes.assert_called_once_with(node.return_value)
-            t.assertIs(ret, edited.changes.return_value)
-
-        with t.subTest('none, where no field is named: the task is not read'):
-            edited.changes.reset_mock()
-            node.reset_mock()
-            edited.changed = {}
-
-            ret = t.ro.checked
-
-            edited.changes.assert_not_called()
-            node.assert_not_called()
-            t.assertEqual(ret, {})
+        task_edit.assert_called_once_with(sentinel.supplied, t.ro)
+        t.assertIs(ret, task_edit.return_value)
 
     @patch(f'{SRC}.SuppliedEdit', autospec=True)
-    def test_edit(t, supplied_edit: MagicMock) -> None:
-        ret = t.ro.edit
-        # The named values, read against the day of the task.
+    def test__supplied(t, supplied_edit: MagicMock) -> None:
+        t.ro.list_name = ''
+
+        ret = t.ro._supplied
+
+        # The named values, read against the day of the task. An empty list
+        # name is a name too.
         supplied_edit.assert_called_once_with(
-            {'P': '5'}, 'A new title', None, TODAY
+            {'P': '5'}, 'A new title', None, TODAY, ''
         )
         t.assertIs(ret, supplied_edit.return_value)
 
@@ -226,42 +210,30 @@ class ReopenTests(TestCase):
             ],
         )
 
-    @patch.object(Reopen, 'edit', new_callable=PropertyMock)
+    @patch.object(Reopen, '_supplied', new_callable=PropertyMock)
     @patch.object(Reopen, 'stream', new_callable=PropertyMock)
     def test_refuse_nested_changes(
         t,
         stream: PropertyMock,
-        edit: PropertyMock,
+        supplied: PropertyMock,
     ) -> None:
         stream.return_value = Mock(spec=['nested', 'title'])
         stream.return_value.title = 'A subtask'
-        edit.return_value = MagicMock(spec=['refuse_root_fields'])
-        refuse_root_fields = edit.return_value.refuse_root_fields
+        supplied.return_value = MagicMock(spec=['refuse_nested'])
+        refuse_nested = supplied.return_value.refuse_nested
 
         with t.subTest('a top-level task takes any change'):
             stream.return_value.nested = False
-            t.ro.list_name = 'another-list'
-
             t.ro.refuse_nested_changes()
+            refuse_nested.assert_not_called()
 
-            refuse_root_fields.assert_not_called()
-
-        with t.subTest('a subtask takes no list'):
+        with t.subTest('the changes of a subtask are checked'):
+            refuse_nested.reset_mock()
             stream.return_value.nested = True
 
-            with t.assertRaises(ValueError) as caught:
-                t.ro.refuse_nested_changes()
-
-            t.assertEqual(
-                str(caught.exception),
-                "'A subtask' is a subtask: --list moves a top-level task, "
-                'and its subtasks with it',
-            )
-
-        with t.subTest('and no field the top-level task owns'):
-            t.ro.list_name = None
             t.ro.refuse_nested_changes()
-            refuse_root_fields.assert_called_once_with()
+
+            refuse_nested.assert_called_once_with('A subtask')
 
     @patch.object(Reopen, '_target', new_callable=PropertyMock)
     def test_path(t, target: PropertyMock) -> None:
@@ -612,64 +584,6 @@ class ReopenTests(TestCase):
         t.assertIs(ret, sentinel.named)
 
     @patch.object(Reopen, 'node', new_callable=PropertyMock)
-    @patch.object(Reopen, 'edit', new_callable=PropertyMock)
-    def test_new_title(t, edit: PropertyMock, node: PropertyMock) -> None:
-        edit.return_value = MagicMock(spec=['checked_title', 'new_title'])
-        edited = edit.return_value
-        node.return_value = parent_node()
-
-        with t.subTest('the title that changes the task'):
-            edited.checked_title = 'A new title'
-
-            ret = t.ro.new_title
-
-            edited.new_title.assert_called_once_with(node.return_value)
-            t.assertIs(ret, edited.new_title.return_value)
-
-        with t.subTest('none, where none is named: the task is not read'):
-            edited.new_title.reset_mock()
-            node.reset_mock()
-            edited.checked_title = None
-
-            ret = t.ro.new_title
-
-            edited.new_title.assert_not_called()
-            node.assert_not_called()
-            t.assertIsNone(ret)
-
-    @patch.object(Reopen, 'node', new_callable=PropertyMock)
-    @patch.object(Reopen, 'edit', new_callable=PropertyMock)
-    def test_new_description(
-        t,
-        edit: PropertyMock,
-        node: PropertyMock,
-    ) -> None:
-        edit.return_value = MagicMock(
-            spec=['checked_description', 'new_description']
-        )
-        edited = edit.return_value
-        node.return_value = parent_node()
-
-        with t.subTest('the description lines that change the task'):
-            edited.checked_description = ['A line.']
-
-            ret = t.ro.new_description
-
-            edited.new_description.assert_called_once_with(node.return_value)
-            t.assertIs(ret, edited.new_description.return_value)
-
-        with t.subTest('none, where none is named: the task is not read'):
-            edited.new_description.reset_mock()
-            node.reset_mock()
-            edited.checked_description = None
-
-            ret = t.ro.new_description
-
-            edited.new_description.assert_not_called()
-            node.assert_not_called()
-            t.assertIsNone(ret)
-
-    @patch.object(Reopen, 'node', new_callable=PropertyMock)
     @patch.object(Reopen, 'document', new_callable=PropertyMock)
     def test_entry(t, document: PropertyMock, node: PropertyMock) -> None:
         document.return_value = MagicMock(spec=['lines'])
@@ -750,20 +664,16 @@ class ReopenTests(TestCase):
 
     @patch.object(Reopen, 'path', new_callable=PropertyMock)
     @patch.object(Reopen, 'list_left', new_callable=PropertyMock)
-    @patch.object(Reopen, 'edit', new_callable=PropertyMock)
-    @patch.object(Reopen, 'checked', new_callable=PropertyMock)
-    @patch.object(Reopen, 'node', new_callable=PropertyMock)
+    @patch.object(Reopen, '_edit', new_callable=PropertyMock)
     def test_delta(
         t,
-        node: PropertyMock,
-        checked: PropertyMock,
         edit: PropertyMock,
         list_left: PropertyMock,
         path: PropertyMock,
     ) -> None:
-        node.return_value = sentinel.node
-        checked.return_value = sentinel.checked
-        edit.return_value = MagicMock(spec=['delta'])
+        edit.return_value = Mock(
+            spec=['fields', 'delta'], fields=sentinel.fields
+        )
         edit_delta = edit.return_value.delta
         list_left.return_value = 'a-list'
         path.return_value = LIST_PATH
@@ -773,7 +683,7 @@ class ReopenTests(TestCase):
 
             ret = t.ro.delta
 
-            edit_delta.assert_called_once_with(sentinel.node, sentinel.checked)
+            edit_delta.assert_called_once_with(sentinel.fields)
             t.assertEqual(ret, {'P': ['4', '5']})
 
         with t.subTest('another list, against the list it left'):

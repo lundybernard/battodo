@@ -10,6 +10,7 @@ from ..parser import Ancestry, TaskNode, TodoDocument
 from ..supplied import SuppliedEdit
 from ..task import Task
 from .changeset import Changeset, Event
+from .task_edit import TaskEdit
 from .task_event import TaskEvent
 from .task_id import TaskId
 
@@ -89,8 +90,12 @@ class Update:
 
     @property
     def moved(self) -> bool:
-        """Whether the task moves to another list."""
-        return self.path != self.task.path
+        """Whether the task moves to another list.
+
+        The task is read only where a list is named, so an update that
+        names nothing is refused before the selector is read.
+        """
+        return self.list_name is not None and self.path != self.task.path
 
     @property
     def text(self) -> str:
@@ -117,19 +122,12 @@ class Update:
 
     @property
     def document(self) -> TodoDocument:
-        """The task's list, its line rewritten.
-
-        A description given replaces the task's description lines.
-        """
+        """The task's list, the task rewritten."""
+        # Read first: a refused field value comes before a refusal of the
+        # selector.
         written = self.written
-        index = self.node.raw_index
         doc = TodoDocument(self.task.doc.text)
-        doc.set_fields(index, written)
-        if self.new_title is not None:
-            doc.set_title(index, self.new_title)
-        new_description = self.new_description
-        if new_description is not None:
-            doc.set_description(self.node, new_description)
+        self._edit.apply(doc, written)
         return doc
 
     @property
@@ -170,6 +168,11 @@ class Update:
         return checked
 
     @property
+    def _edit(self) -> TaskEdit:
+        """The changes to the task, which `node` looks up."""
+        return TaskEdit(self._supplied, self)
+
+    @property
     def node(self) -> TaskNode:
         """The task as the parser reads it.
 
@@ -181,47 +184,8 @@ class Update:
         """
         node = self.task.node
         if self.nested:
-            if self.list_name is not None:
-                raise ValueError(
-                    f'{node.title!r} is a subtask: --list moves a '
-                    'top-level task, and its subtasks with it'
-                )
-            self.edit.refuse_root_fields()
+            self._supplied.refuse_nested(node.title)
         return node
-
-    @property
-    def new_title(self) -> str | None:
-        """The title that changes the task, or None.
-
-        The title is read before the task, and the task only where a
-        title is named.
-
-        Raises
-        ------
-        ValueError
-            The title holds a line break.
-        """
-        edit = self.edit
-        if edit.checked_title is None:
-            return None
-        return edit.new_title(self.node)
-
-    @property
-    def new_description(self) -> list[str] | None:
-        """The description lines that change the task, or None.
-
-        The description is read before the task, and the task only where
-        a description is named.
-
-        Raises
-        ------
-        ValueError
-            A description line is refused.
-        """
-        edit = self.edit
-        if edit.checked_description is None:
-            return None
-        return edit.new_description(self.node)
 
     @property
     def checked(self) -> dict[str, str | None]:
@@ -239,49 +203,27 @@ class Update:
                 f'{self.task.selector!r} names an open task: '
                 '--with-subtasks reopens a closed task and its subtasks'
             )
-        changes = self.changes
-        new_title, new_description = self.new_title, self.new_description
-        moved = self.list_name is not None and self.moved
-        if (
-            not changes
-            and new_title is None
-            and new_description is None
-            and not moved
-        ):
+        # Both are read. An `and` stops at an edit that changes the task, and
+        # leaves an unknown list unread.
+        if all([self._edit.empty, not self.moved]):
             raise ValueError(
                 'nothing to update: name a field, a title, a description '
                 'or a list'
             )
-        return changes
+        return self._edit.fields
 
     @property
-    def changes(self) -> dict[str, str | None]:
-        """The named fields that change the task, before any refusal.
+    def _supplied(self) -> SuppliedEdit:
+        """The named fields, title, description and list.
 
-        The values are read before the task, and the task only where a
-        field is named.
-
-        Raises
-        ------
-        ValueError
-            A supplied value does not read.
-        """
-        edit = self.edit
-        if not edit.changed:
-            return {}
-        return edit.changes(self.node)
-
-    @property
-    def edit(self) -> 'SuppliedEdit':
-        """The named fields, title and description, read against the day.
-
-        The day is the day of the task.
+        The fields are read against the day of the task.
         """
         return SuppliedEdit(
             self.fields,
             self.title,
             self.description,
             self.task.today,
+            self.list_name,
         )
 
     @cached_property
@@ -327,7 +269,7 @@ class Update:
         The delta of an edit records each field as the line held it, so a
         new id stands against the `""` of an empty `[ID:]`.
         """
-        delta = self.edit.delta(self.node, self.written)
+        delta = self._edit.delta(self.written)
         if self.moved:
             delta['list'] = [self.task.path.stem, self.path.stem]
         return delta

@@ -32,6 +32,7 @@ from battodo.mutate import (
     Update,
 )
 from battodo.mutate.changeset import Mutation
+from battodo.mutate.task_edit import TaskEdit
 from battodo.parser import Ancestry, TodoDocument
 from battodo.repeat import RepeatError
 from battodo.selector import SelectionError
@@ -1679,8 +1680,15 @@ class ReopenTests(TestCase):
                 t.assertEqual(journaled(source), log)
 
     def test_lists(t) -> None:
-        ret = t.ro.lists
-        t.assertEqual(ret, {t.source / 'a-list.md': t.ro.text})
+        with t.subTest('the text of the list, by its path'):
+            ret = t.ro.lists
+            t.assertEqual(ret, {t.source / 'a-list.md': t.ro.text})
+
+        with t.subTest('a value that does not read is refused'):
+            t.ro = reopen_of(t.source, 'ft01ab', {'DUE': 'x'})
+
+            with t.assertRaisesRegex(ValueError, 'DUE must be an ISO date'):
+                _ = t.ro.lists
 
     def test_text(t) -> None:
         opened = [
@@ -1757,17 +1765,6 @@ class ReopenTests(TestCase):
             opened[-1] += f' [ID:{task_id}]'
             t.assertEqual(ret, with_lines(A_LIST, RESTORED_INDEX, opened))
 
-    def test_checked(t) -> None:
-        with t.subTest('the named fields that change the task, read'):
-            ret = t.ro.checked
-            t.assertEqual(ret, {'P': '5'})
-
-        with t.subTest('a value that does not read is refused'):
-            t.ro = reopen_of(t.source, 'ft01ab', {'DUE': 'x'})
-
-            with t.assertRaisesRegex(ValueError, 'DUE must be an ISO date'):
-                _ = t.ro.checked
-
     def test_stream(t) -> None:
         with t.subTest('the closed stream the selector names'):
             ret = t.ro.stream
@@ -1801,7 +1798,12 @@ class ReopenTests(TestCase):
     def test_refuse_nested_changes(t) -> None:
         with t.subTest('a top-level task takes a list and any field'):
             t.ro = reopen_of(t.source, 'ft01ab', list_name='another-list')
-            t.ro.refuse_nested_changes()
+
+            ret = t.ro.lists
+
+            opened = '\n'.join(FINISHED_BLOCK).replace('[x]', '[ ]', 1)
+            joined = f'{ANOTHER_LIST}{opened}\n'
+            t.assertEqual(ret, {t.source / 'another-list.md': joined})
 
         refused = {
             'a list for a subtask': (
@@ -1815,7 +1817,7 @@ class ReopenTests(TestCase):
         }
         for name, (refusal, message) in refused.items():
             with t.subTest(name), t.assertRaisesRegex(ValueError, message):
-                refusal.refuse_nested_changes()
+                _ = refusal.lists
 
     def test_path(t) -> None:
         cases = {
@@ -2097,6 +2099,51 @@ class ReopenTests(TestCase):
             ('task/la01ab', [('ID', [None, 'la01ab']), done], None),
         ]
         t.assertEqual(records, in_order)
+
+    def test_steps_below_a_description(t) -> None:
+        """A new description moves the steps below it, and each one opens.
+
+        Each new id and each open box stands on the line of its own step.
+        """
+        # Four spare ids follow, so that a new draw on each read fails on an
+        # assertion: the list and the events would each draw all four.
+        t.id_choice.side_effect = 'fi01abde01abun01abla01ab' + 'nw01ab' * 4
+        source = source_dir(t)
+        write_list(source, 'a-list', *STEPS_BELOW)
+        journal_events(source, a_step_close('cs01ab'))
+        reopen = reopen_of(
+            source,
+            'cs01ab',
+            description='A first line.\nA second line.',
+            with_subtasks=True,
+        )
+
+        ret = reopen.lists
+        events = reopen.events
+
+        text = (
+            '# a-list\n\n## Open\n\n'
+            '- [ ] A chore [P:1] [ID:oc05ab]\n'
+            '  - [ ] A closed step [ID:cs01ab]\n'
+            '        A first line.\n'
+            '        A second line.\n'
+            '    - [ ] A first step below it [ID:fi01ab]\n'
+            '      - [ ] A deeper step [ID:de01ab]\n'
+            '    - [ ] A step that is open [ID:so05ab]\n'
+            '      - [ ] A step under an open one [ID:un01ab]\n'
+            '    - [ ] A last step below it [ID:la01ab]\n'
+            '  - [x] A step beside it\n'
+        )
+        t.assertEqual(ret, {source / 'a-list.md': text})
+        streams = [event.stream for event in events]
+        in_order = [
+            'task/cs01ab',
+            'task/fi01ab',
+            'task/de01ab',
+            'task/un01ab',
+            'task/la01ab',
+        ]
+        t.assertEqual(streams, in_order)
 
     def test_unreadable_journal(t) -> None:
         """A value that does not read is refused before the journal."""
@@ -3392,15 +3439,12 @@ class SuppliedEditTests(TestCase):
     """Contract tests for battodo.supplied.SuppliedEdit."""
 
     def setUp(t) -> None:
-        # The task with every field, and a task that carries no repeat
-        # and no description.
-        t.node = TodoDocument(FIELDED_LIST).tasks[0]
-        t.bare = TodoDocument(A_LIST).tasks[1]
         t.se = SuppliedEdit(
             {'P': '5', 'DUE': '20260901'},
             'A new title',
             'A new line.',
             TODAY,
+            list_name=None,
         )
 
     def test_changed(t) -> None:
@@ -3477,20 +3521,42 @@ class SuppliedEditTests(TestCase):
             with t.assertRaisesRegex(ValueError, 'reads as a task line'):
                 _ = t.se.checked_description
 
-    def test_changes(t) -> None:
+    def test_refuse_nested(t) -> None:
+        with t.subTest('a field a subtask carries'):
+            t.se.fields = {'DUE': '2026-09-01', 'REPEAT': '7d'}
+            t.se.refuse_nested('A subtask')
+
+        with t.subTest('a field only the top-level task carries'):
+            t.se.fields = {'P': '5'}
+
+            with t.assertRaisesRegex(ValueError, 'P belongs to the top-level'):
+                t.se.refuse_nested('A subtask')
+
+
+class TaskEditTests(TestCase):
+    """Contract tests for battodo.mutate.task_edit.TaskEdit."""
+
+    def setUp(t) -> None:
+        # The task with every field, and a task that carries no repeat
+        # and no description.
+        source = a_fielded_source(t)
+        t.task = a_task(source, 'ef01ab', TODAY)
+        t.bare = a_task(source, 'A task with no id', TODAY)
+
+    def test_fields(t) -> None:
         cases = {
             'a new value is a change': (
-                t.node,
+                t.task,
                 {'P': '5'},
                 {'P': '5'},
             ),
             'each value the task holds is no change': (
-                t.node,
+                t.task,
                 {'P': '2', 'DUE': '20260901', 'REPEAT': '7d', 'TAGS': 'a-tag'},
                 {},
             ),
             'a clear of a field the task carries is a change': (
-                t.node,
+                t.task,
                 {'REPEAT': 'None'},
                 {'REPEAT': None},
             ),
@@ -3500,7 +3566,7 @@ class SuppliedEditTests(TestCase):
                 {},
             ),
             'a clear of a due date and tags the task carries is a change': (
-                t.node,
+                t.task,
                 {'DUE': 'None', 'TAGS': 'None'},
                 {'DUE': None, 'TAGS': None},
             ),
@@ -3510,64 +3576,38 @@ class SuppliedEditTests(TestCase):
                 {},
             ),
         }
-        for name, (node, fields, expected) in cases.items():
+        for name, (task, fields, expected) in cases.items():
             with t.subTest(name):
-                t.se.fields = fields
-                ret = t.se.changes(node)
+                edit = edit_of(task, fields)
+                ret = edit.fields
                 t.assertEqual(ret, expected)
 
-    def test_new_title(t) -> None:
-        with t.subTest('a title that changes the task'):
-            ret = t.se.new_title(t.node)
-            t.assertEqual(ret, 'A new title')
-
-        with t.subTest('none, where the task holds it'):
-            t.se.title = 'A task with every field'
-            ret = t.se.new_title(t.node)
-            t.assertIsNone(ret)
-
-        with t.subTest('none, where it holds it, a trailing space aside'):
-            t.se.title = 'A task with every field '
-            ret = t.se.new_title(t.node)
-            t.assertIsNone(ret)
-
-    def test_new_description(t) -> None:
-        with t.subTest('a description that changes the task'):
-            ret = t.se.new_description(t.node)
-            t.assertEqual(ret, ['A new line.'])
-
-        cases = {
-            'none, where the task holds it, as the file indents it': (
-                t.node,
+    def test_empty(t) -> None:
+        with t.subTest('an edit that names only what the task holds: empty'):
+            edit = edit_of(
+                t.task,
+                {'P': '2', 'DUE': '20260901'},
+                'A task with every field',
                 'A description line, indented by hand.',
-            ),
-            'none, where it clears a task with no description': (
-                t.bare,
-                'None',
-            ),
-        }
-        for name, (node, description) in cases.items():
-            with t.subTest(name):
-                t.se.description = description
-                ret = t.se.new_description(node)
-                t.assertIsNone(ret)
+            )
+            ret = edit.empty
+            t.assertIs(ret, True)
 
-    def test_refuse_root_fields(t) -> None:
-        with t.subTest('a field a subtask carries'):
-            t.se.fields = {'DUE': '2026-09-01', 'REPEAT': '7d'}
-            t.se.refuse_root_fields()
-
-        with t.subTest('a field only the top-level task carries'):
-            t.se.fields = {'P': '5'}
-
-            with t.assertRaisesRegex(ValueError, 'P belongs to the top-level'):
-                t.se.refuse_root_fields()
+        with t.subTest('an edit that clears the description: not empty'):
+            edit = edit_of(t.task, description='None')
+            ret = edit.empty
+            t.assertIs(ret, False)
 
     def test_delta(t) -> None:
-        with t.subTest('each written field, the title, the description'):
-            ret = t.se.delta(t.node, {'P': '5', 'DUE': '2026-09-01'})
-            t.assertEqual(
-                ret,
+        held_title = 'A task with every field'
+        held_description = 'A description line, indented by hand.'
+        # Each case: the edit, the fields written, the delta.
+        cases: dict[str, tuple[TaskEdit, dict[str, str | None], Any]] = {
+            'each written field, the title, the description': (
+                edit_of(
+                    t.task, title='A new title', description='A new line.'
+                ),
+                {'P': '5', 'DUE': '2026-09-01'},
                 {
                     'P': ['2', '5'],
                     'DUE': ['2026-09-01', '2026-09-01'],
@@ -3577,31 +3617,64 @@ class SuppliedEditTests(TestCase):
                         'A new line.',
                     ],
                 },
-            )
-
-        with t.subTest('a cleared description, against null'):
-            t.se.title = None
-            t.se.description = ''
-
-            ret = t.se.delta(t.node, {})
-
-            t.assertEqual(
-                ret,
+            ),
+            'a cleared description, against null': (
+                edit_of(t.task, description=''),
+                {},
                 {
                     'description': [
                         'A description line, indented by hand.',
                         None,
                     ],
                 },
-            )
-
-        with t.subTest('nothing that the task holds'):
-            t.se.title = 'A task with every field'
-            t.se.description = 'A description line, indented by hand.'
-
-            ret = t.se.delta(t.node, {})
-
-            t.assertEqual(ret, {})
+            ),
+            'nothing that the task holds': (
+                edit_of(
+                    t.task, title=held_title, description=held_description
+                ),
+                {},
+                {},
+            ),
+            'a title that changes the task': (
+                edit_of(t.task, title='A new title'),
+                {},
+                {'title': ['A task with every field', 'A new title']},
+            ),
+            'no title, where the task holds it': (
+                edit_of(t.task, title=held_title),
+                {},
+                {},
+            ),
+            'no title, where it holds it, a trailing space aside': (
+                edit_of(t.task, title='A task with every field '),
+                {},
+                {},
+            ),
+            'a description that changes the task': (
+                edit_of(t.task, description='A new line.'),
+                {},
+                {
+                    'description': [
+                        'A description line, indented by hand.',
+                        'A new line.',
+                    ],
+                },
+            ),
+            'no description, where the task holds it, as the file indents it': (
+                edit_of(t.task, description=held_description),
+                {},
+                {},
+            ),
+            'no description, where it clears a task with none': (
+                edit_of(t.bare, description='None'),
+                {},
+                {},
+            ),
+        }
+        for name, (edit, written, expected) in cases.items():
+            with t.subTest(name):
+                ret = edit.delta(written)
+                t.assertEqual(ret, expected)
 
 
 class CompletionLinesTests(TestCase):
@@ -4038,6 +4111,19 @@ def reopen_of(
 ) -> Reopen:
     """A reopen of the closed task `selector` names in `source`."""
     return Reopen(a_task(source, selector, TODAY), TZ, fields or {}, **named)
+
+
+def edit_of(
+    task: Task,
+    fields: dict[str, str] | None = None,
+    title: str | None = None,
+    description: str | None = None,
+) -> TaskEdit:
+    """The edit of `task` that names these values, and no list."""
+    supplied = SuppliedEdit(
+        fields or {}, title, description, TODAY, list_name=None
+    )
+    return TaskEdit(supplied, task)
 
 
 def a_no_id_parent_source(t: TestCase) -> Path:
