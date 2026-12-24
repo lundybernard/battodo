@@ -85,6 +85,9 @@ LOE = Refusal(
 )
 DUE = Refusal('due', {'due': 'x'}, "DUE must be an ISO date, not 'x'")
 REPEAT = Refusal('repeat', {'repeat': 'x'}, "unrecognised REPEAT value: 'x'")
+TAGS = Refusal(
+    'tags', {'tags': 'a\nb'}, "TAGS must hold no line break, not 'a\\nb'"
+)
 TITLE = Refusal(
     'title', {'title': 'A\nB'}, "title must hold no line break, not 'A\\nB'"
 )
@@ -301,7 +304,7 @@ class RefusalOrderTests(TestCase):
     def test_add_item(t) -> None:
         with t.subTest(case='a top-level task'):
             write = partial(add_item, list_name='a-list', title='A new task')
-            fields = [PRIORITY, LOE, DUE, REPEAT]
+            fields = [PRIORITY, LOE, DUE, REPEAT, TAGS]
 
             t.assert_order(
                 write,
@@ -316,7 +319,7 @@ class RefusalOrderTests(TestCase):
                 title='A step',
                 parent='ta01aa',
             )
-            fields = [ROOT_PRIORITY, LOE, DUE, REPEAT]
+            fields = [ROOT_PRIORITY, LOE, DUE, REPEAT, TAGS]
             missing = Refusal('parent', {'parent': 'missing'}, MISSING.text)
             other_list = Refusal(
                 'list of the parent',
@@ -336,7 +339,7 @@ class RefusalOrderTests(TestCase):
     def test_update_item(t) -> None:
         with t.subTest(case='an open task'):
             write = partial(update_item, selector='ta01aa')
-            fields = [PRIORITY, DUE, REPEAT]
+            fields = [PRIORITY, DUE, REPEAT, TAGS]
             with_subtasks = Refusal(
                 'subtasks of an open task',
                 {'with_subtasks': True},
@@ -377,7 +380,7 @@ class RefusalOrderTests(TestCase):
 
             t.assert_order(
                 write,
-                [PRIORITY, DUE, REPEAT, by_field, TITLE, DESCRIPTION],
+                [PRIORITY, DUE, REPEAT, TAGS, by_field, TITLE, DESCRIPTION],
             )
             t.assert_order(
                 write, [TITLE, DESCRIPTION, by_text, t.unknown_list]
@@ -387,7 +390,7 @@ class RefusalOrderTests(TestCase):
         # A named field refuses the move before the list is looked up.
         with t.subTest(case='an open subtask'):
             write = partial(update_item, selector='su01aa')
-            values = [ATTRS, NOTE, DUE, REPEAT]
+            values = [ATTRS, NOTE, DUE, REPEAT, TAGS]
             move = Refusal(
                 'list of a subtask',
                 {'list_name': 'b-list', 'tags': 'x'},
@@ -413,7 +416,7 @@ class RefusalOrderTests(TestCase):
                 {'selector': 'closed twin'},
                 CLOSED_TWINS,
             )
-            values = [ATTRS, NOTE, PRIORITY, DUE, REPEAT]
+            values = [ATTRS, NOTE, PRIORITY, DUE, REPEAT, TAGS]
             last = [t.unknown_list, TITLE, DESCRIPTION]
 
             t.assert_order(write, [*values, MISSING, *last])
@@ -421,7 +424,7 @@ class RefusalOrderTests(TestCase):
 
         with t.subTest(case='a closed subtask that its list holds'):
             write = partial(update_item, selector='he01aa')
-            values = [ATTRS, NOTE, DUE, REPEAT]
+            values = [ATTRS, NOTE, DUE, REPEAT, TAGS]
             move = Refusal(
                 'list of a subtask',
                 {'list_name': 'b-list'},
@@ -436,7 +439,7 @@ class RefusalOrderTests(TestCase):
         # A named field reads the record before a subtask refuses it.
         with t.subTest(case='a closed subtask that no list holds'):
             write = partial(update_item, selector='lo01aa')
-            values = [ATTRS, NOTE, DUE, REPEAT]
+            values = [ATTRS, NOTE, DUE, REPEAT, TAGS]
             move = Refusal(
                 'list of a subtask',
                 {'list_name': 'b-list'},
