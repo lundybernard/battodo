@@ -31,6 +31,7 @@ class ReplacementTests(TestCase):
 
         with t.subTest('a failed create: there is no file to complete'):
             complete.reset_mock()
+            create.reset_mock()
             create.side_effect = FileExistsError(
                 17, 'File exists', 'temporary'
             )
@@ -60,6 +61,7 @@ class ReplacementTests(TestCase):
         }
         for name, (error, message) in cases.items():
             with t.subTest(name):
+                complete.reset_mock()
                 complete.side_effect = error
 
                 with t.assertRaises(type(error)) as caught:
@@ -68,6 +70,7 @@ class ReplacementTests(TestCase):
                 t.assertEqual(str(caught.exception), message)
 
         with t.subTest('a text that cannot be encoded'):
+            complete.reset_mock()
             complete.side_effect = UnicodeEncodeError(
                 'utf-8', 'caf\udce9', 3, 4, 'surrogates not allowed'
             )
@@ -250,6 +253,7 @@ class ReplacementTests(TestCase):
             fstat.assert_called_once_with(sentinel.fd)
 
         with t.subTest('None when no file stands there'):
+            target.reset_mock()
             t.rp.__dict__.pop('_old_status', None)
             target.open.side_effect = FileNotFoundError
 

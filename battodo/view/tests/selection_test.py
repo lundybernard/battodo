@@ -379,6 +379,7 @@ class CategoryTests(TestCase):
             t.assertEqual(ret, [high, low])
 
         with t.subTest('a list with nothing open comes back empty'):
+            open_rows.reset_mock()
             t.c.__dict__.pop('rows', None)
             open_rows.return_value = []
 
@@ -520,6 +521,7 @@ class RowTests(TestCase):
             t.parse_date.assert_called_once_with('2026-08-20')
 
         with t.subTest('and one the parser cannot read comes back empty'):
+            t.parse_date.reset_mock()
             t.r.__dict__.pop('parsed_due', None)
             t.parse_date.return_value = None
 

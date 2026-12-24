@@ -49,6 +49,7 @@ class SuppliedAttributesTests(TestCase):
 
         with t.subTest('no pair: no attribute'):
             attribute_pair.reset_mock()
+            pairs.reset_mock()
             pairs.return_value = []
 
             ret = t.sa.checked
@@ -57,6 +58,7 @@ class SuppliedAttributesTests(TestCase):
 
         with t.subTest('a refused pair: no later pair is read'):
             attribute_pair.reset_mock()
+            pairs.reset_mock()
             pairs.return_value = [
                 ('a_key', 'a value'),
                 ('other_key', 'other value'),
@@ -77,6 +79,7 @@ class SuppliedAttributesTests(TestCase):
 
         with t.subTest('a key given twice is refused before a later pair'):
             attribute_pair.reset_mock()
+            pairs.reset_mock()
             pairs.return_value = [
                 ('a_key', 'a value'),
                 ('other_key', 'other value'),

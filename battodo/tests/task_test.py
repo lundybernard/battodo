@@ -55,6 +55,7 @@ class TaskTests(TestCase):
             t.assertEqual(task.today, t.parse_date.return_value)
 
         with t.subTest('a date btodo cannot read is refused'):
+            t.parse_date.reset_mock()
             t.parse_date.return_value = None
 
             with t.assertRaises(ValueError) as caught:

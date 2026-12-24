@@ -708,6 +708,7 @@ class CompleteItemTests(TestCase):
 
         with t.subTest('a date left off is None'):
             t.Task.from_config.reset_mock()
+            t.SuppliedAttributes.reset_mock()
 
             complete_item(t.conf, t.now, selector='a selector')
 
@@ -720,6 +721,7 @@ class CompleteItemTests(TestCase):
 
         with t.subTest('a scratch closes the task without completing it'):
             t.task.complete.reset_mock()
+            t.SuppliedAttributes.reset_mock()
 
             complete_item(t.conf, t.now, selector='a selector', scratch=True)
 

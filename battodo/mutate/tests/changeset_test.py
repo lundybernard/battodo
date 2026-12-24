@@ -196,6 +196,7 @@ class ChangesetTests(TestCase):
             )
 
         with t.subTest('a list that does not change is left alone'):
+            changed.reset_mock()
             steps.clear()
             changed.side_effect = None
             changed.return_value = {t.other: 'the other list as written'}
@@ -207,6 +208,8 @@ class ChangesetTests(TestCase):
             )
 
         with t.subTest('a failed write: nothing follows'):
+            changed.reset_mock()
+            listed[t.other].write.reset_mock()
             steps.clear()
             changed.return_value = {
                 t.other: 'the other list as written',
@@ -222,6 +225,7 @@ class ChangesetTests(TestCase):
             t.assertEqual(steps, ['records', 'check'])
 
         with t.subTest('a changed list: nothing follows'):
+            refuse_changed.reset_mock()
             steps.clear()
             refusal = ValueError('a refused list')
             refuse_changed.side_effect = refusal
@@ -364,6 +368,8 @@ class LogEntryTests(TestCase):
         }
         for name, (shown, block, expected) in cases.items():
             with t.subTest(name):
+                fields.reset_mock()
+                attributes.reset_mock()
                 fields.return_value = shown
                 attributes.return_value = block
 

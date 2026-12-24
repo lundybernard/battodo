@@ -65,6 +65,7 @@ class RestorationTests(TestCase):
 
         with t.subTest('a list that holds the line: the list as read'):
             todo_document.reset_mock()
+            holder.reset_mock()
             t.rs.__dict__.pop('_document', None)
             holder.return_value = target.return_value
 
@@ -75,6 +76,8 @@ class RestorationTests(TestCase):
             t.assertIs(ret, doc)
 
         with t.subTest('a refused list raises before the record is read'):
+            holder.reset_mock()
+            target.reset_mock()
             t.rs.__dict__.pop('_document', None)
             holder.return_value = None
             target.side_effect = ValueError('the list is refused')
@@ -116,6 +119,7 @@ class RestorationTests(TestCase):
 
         with t.subTest('a list named: the one the task left is not read'):
             named.reset_mock()
+            list_left.reset_mock()
             t.rs._list_name = 'a-named-list'
             list_left.side_effect = ValueError('no record holds the task')
 
@@ -239,6 +243,7 @@ class RestorationTests(TestCase):
             t.assertIs(again, sentinel.stream)
 
         with t.subTest('no closed task either: refused as no open task'):
+            selection.reset_mock()
             t.rs.__dict__.pop('stream', None)
             selection.return_value.candidates = []
 
@@ -261,6 +266,7 @@ class RestorationTests(TestCase):
         }
         for name, (snapshot, expected) in cases.items():
             with t.subTest(name):
+                record.reset_mock()
                 record.return_value = Mock(
                     spec=['snapshot'], snapshot=snapshot
                 )
@@ -290,6 +296,7 @@ class RestorationTests(TestCase):
         }
         for name, (recorded, expected) in cases.items():
             with t.subTest(name):
+                snapshot.reset_mock()
                 snapshot.return_value = {'fields': recorded}
                 as_recorded = dict(recorded)
 
@@ -388,6 +395,7 @@ class RestorationTests(TestCase):
         }
         for name, (parent_id, expected) in cases.items():
             with t.subTest(name):
+                stream.reset_mock()
                 stream.return_value = Mock(
                     spec=['parent_id', 'parent_path'],
                     parent_id=parent_id,
@@ -504,6 +512,7 @@ class RestorationTests(TestCase):
         }
         for name, (ancestries, expected) in cases.items():
             with t.subTest(name):
+                document.reset_mock()
                 document.return_value = Mock(
                     spec=['ancestries'], ancestries=ancestries
                 )
