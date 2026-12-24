@@ -3442,6 +3442,11 @@ class SuppliedEditTests(TestCase):
                 ValueError,
                 "DUE must be an ISO date, not 'x'",
             ),
+            'an empty due date, which is no clear': (
+                {'DUE': ''},
+                ValueError,
+                "DUE must be an ISO date, not ''",
+            ),
             'an empty repeat, which is no clear': (
                 {'REPEAT': ''},
                 RepeatError,
