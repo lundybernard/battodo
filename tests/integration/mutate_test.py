@@ -204,6 +204,34 @@ NO_ID_STEPS_SCRATCH = (
         'ancestry': 'A scratched chore',
     },
 )
+# Two chores, each above a step that shares one id.
+FIRST_CHORE = '- [ ] A first chore [P:1] [ID:fc01ab]'
+LAST_CHORE = '- [ ] A last chore [P:1] [ID:lc01ab]'
+# A closed step as the record of its chore holds it, then the same step
+# with a note, one level deeper.
+RECORDED_STEP = {
+    'title': 'A closed step',
+    'done': True,
+    'fields': {'ID': 'cs01ab'},
+}
+RECORDED_STEPS = {
+    'title': 'An outer step',
+    'done': True,
+    'fields': {'ID': 'os01ab'},
+    'children': [{**RECORDED_STEP, 'description': 'A note on the step.'}],
+}
+# A closed step above steps with no id, one of them under an open step. The
+# titles name the role each line plays.
+STEPS_BELOW = (
+    '- [ ] A chore [P:1] [ID:oc05ab]',
+    '  - [x] A closed step [ID:cs01ab]',
+    '    - [x] A first step below it',
+    '      - [x] A deeper step',
+    '    - [ ] A step that is open [ID:so05ab]',
+    '      - [x] A step under an open one',
+    '    - [x] A last step below it',
+    '  - [x] A step beside it',
+)
 # The fields the recurring task rr01ab gains at its completion on TODAY.
 RR01AB_GAINED = {'DUE': '2026-08-15', 'ADDED': '2026-08-08'}
 
@@ -1290,6 +1318,37 @@ class UpdateTests(TestCase):
         ret = t.up.entry
         t.assertEqual(ret, RENAMED_TASK)
 
+    def test_title_as_given(t) -> None:
+        """A new title goes on the line whole, before the fields."""
+        # Each case: the named fields, the new title, the line as written.
+        cases = {
+            'a field in the title stays beside the written one': (
+                {'P': '5'},
+                'A new title [P:3] of the task',
+                '- [ ] A new title [P:3] of the task [P:5] [ID:nw01ab]',
+            ),
+            'an id in the title stays beside the drawn one': (
+                {},
+                'A new title [ID:zz99zz]',
+                '- [ ] A new title [ID:zz99zz] [P:2] [ID:nw01ab]',
+            ),
+            'the outer spaces of the title stay': (
+                {},
+                '  A new title ',
+                '- [ ]   A new title  [P:2] [ID:nw01ab]',
+            ),
+        }
+        for name, (fields, title, line) in cases.items():
+            with t.subTest(name):
+                t.id_choice.reset_mock()
+                t.id_choice.side_effect = 'nw01ab'
+                task = a_task(t.source, 'A task with no id', TODAY)
+                titled = Update(task, fields, title=title)
+
+                ret = titled.entry
+
+                t.assertEqual(ret, line)
+
     def test_lists(t) -> None:
         with t.subTest('an update in place writes the list of the task'):
             ret = t.up.lists
@@ -1319,6 +1378,51 @@ class UpdateTests(TestCase):
                     ),
                 },
             )
+
+    def test_move(t) -> None:
+        """A move gives the list the task leaves, then the list it joins.
+
+        The task moves with its subtasks and with its new description, which
+        is longer than the one it replaces.
+        """
+        moved = Update(
+            a_task(t.source, '9o71lx', TODAY),
+            {},
+            description='A first line.\nA second line.\nA third line.',
+            list_name='another-list',
+        )
+
+        ret = list(moved.lists.items())
+
+        joined = (
+            '# Another list\n\n## Open\n'
+            '- [ ] A task [P:4] [LOE:8] [ADDED:2026-07-06] [ID:9o71lx]\n'
+            '      A first line.\n'
+            '      A second line.\n'
+            '      A third line.\n'
+            '  - [ ] A subtask of it [LOE:2]\n'
+            '  - [ ] A fieldless subtask\n'
+        )
+        in_order = [
+            (t.source / 'a-list.md', without(A_LIST, 4, 5, 6, 7)),
+            (t.source / 'another-list.md', joined),
+        ]
+        t.assertEqual(ret, in_order)
+
+    def test_nothing_named(t) -> None:
+        """An update that names nothing is refused before its selector."""
+        unnamed = Update(a_task(t.source, 'no such task', TODAY), {})
+
+        # A read of the selector raises SelectionError, which the comparison
+        # below then reports.
+        with t.assertRaises((ValueError, SelectionError)) as caught:
+            _ = unnamed.lists
+
+        message = (
+            'nothing to update: name a field, a title, a description or a list'
+        )
+        refusal = (type(caught.exception), str(caught.exception))
+        t.assertEqual(refusal, (ValueError, message))
 
     def test_events(t) -> None:
         with t.subTest('one TaskUpdated: what changed, and from what'):
@@ -1441,6 +1545,44 @@ class UpdateTests(TestCase):
             with t.subTest(name):
                 ret = update.delta
                 t.assertEqual(ret, expected)
+
+    def test_recorded_changes(t) -> None:
+        """The event of an update records each change, in a fixed order."""
+        with t.subTest('the fields as named, the id, the texts, the list'):
+            # A second id follows, so a new draw fails on the assertion.
+            t.id_choice.side_effect = 'nw01abnw02ab'
+            changed = Update(
+                a_task(t.source, 'A task with no id', TODAY),
+                {'DUE': '2026-09-01', 'P': '5'},
+                title='A renamed task',
+                description='A new note.',
+                list_name='another-list',
+            )
+
+            (event,) = changed.events
+
+            delta = list(event.payload['delta'].items())
+            in_order = [
+                ('DUE', [None, '2026-09-01']),
+                ('P', ['2', '5']),
+                ('ID', [None, 'nw01ab']),
+                ('title', ['A task with no id', 'A renamed task']),
+                ('description', [None, 'A new note.']),
+                ('list', ['a-list', 'another-list']),
+            ]
+            t.assertEqual(delta, in_order)
+
+        with t.subTest('the list of the task itself is no change'):
+            kept = Update(
+                a_task(t.source, '9o71lx', TODAY),
+                {'P': '5'},
+                list_name='a-list',
+            )
+
+            (event,) = kept.events
+
+            delta = list(event.payload['delta'].items())
+            t.assertEqual(delta, [('P', ['4', '5'])])
 
 
 class ReopenTests(TestCase):
@@ -1734,6 +1876,275 @@ class ReopenTests(TestCase):
             ret,
             '- [ ] A finished task [P:5] [ADDED:2026-07-01] [ID:ft01ab]',
         )
+
+    def test_held_line(t) -> None:
+        """A subtask opens in the first list that holds its closed line."""
+        # Each case: the step in `a-list` and in `another-list`, the list
+        # and the text as written.
+        cases = {
+            'a closed line in both lists: the first list': (
+                '  - [x] A closed step [ID:cs01ab]',
+                '  - [x] A closed step [ID:cs01ab]',
+                'a-list.md',
+                (
+                    '# a-list\n\n## Open\n\n'
+                    '- [ ] A first chore [P:1] [ID:fc01ab]\n'
+                    '  - [ ] A closed step [ID:cs01ab]\n'
+                ),
+            ),
+            'an open line in the first list: the second list': (
+                '  - [ ] An open step [ID:cs01ab]',
+                '  - [x] A closed step [ID:cs01ab]',
+                'another-list.md',
+                (
+                    '# another-list\n\n## Open\n\n'
+                    '- [ ] A last chore [P:1] [ID:lc01ab]\n'
+                    '  - [ ] A closed step [ID:cs01ab]\n'
+                ),
+            ),
+        }
+        for name, (first, last, list_file, text) in cases.items():
+            with t.subTest(name):
+                source = source_dir(t)
+                write_list(source, 'a-list', FIRST_CHORE, first)
+                write_list(source, 'another-list', LAST_CHORE, last)
+                journal_events(source, a_step_close('cs01ab'))
+                reopen = reopen_of(source, 'cs01ab')
+
+                ret = reopen.lists
+
+                t.assertEqual(ret, {source / list_file: text})
+
+    def test_moved_parent(t) -> None:
+        """A step opens in the list that its parent moved to.
+
+        The close of the step names `a-list`, which its parent left. No
+        event of the reopen names that list.
+        """
+        opening = {'done': [True, False]}
+        step_opened = (
+            'TaskUpdated',
+            'task/cs01ab',
+            {
+                'delta': opening,
+                'snapshot': {**RECORDED_STEP, 'list': 'another-list'},
+                'ancestry': 'A last chore > A closed step',
+            },
+        )
+        parent_opened = (
+            'TaskUpdated',
+            'task/lc01ab',
+            {
+                'delta': opening,
+                'snapshot': {
+                    'title': 'A last chore',
+                    'done': True,
+                    'fields': {'P': '1', 'ID': 'lc01ab'},
+                    'children': [RECORDED_STEP],
+                    'list': 'another-list',
+                },
+            },
+        )
+        parent_close = a_parent_close(
+            'lc01ab', 'A last chore', RECORDED_STEP, 'another-list'
+        )
+        # Each case: the block of the parent in `another-list`, the closes
+        # after the one of the step, the events of the reopen.
+        cases = {
+            'the parent is open: the list that holds the step': (
+                [LAST_CHORE, '  - [x] A closed step [ID:cs01ab]'],
+                [],
+                [step_opened],
+            ),
+            'the parent is closed: the list that its record names': (
+                [],
+                [parent_close],
+                [parent_opened, step_opened],
+            ),
+        }
+        for name, (block, closes, events) in cases.items():
+            with t.subTest(name):
+                source = source_dir(t)
+                write_list(source, 'a-list', A_TASK)
+                write_list(source, 'another-list', FIRST_CHORE, *block)
+                journal_events(source, a_step_close('cs01ab'), *closes)
+                reopen = reopen_of(source, 'cs01ab')
+
+                ret = reopen.lists, reopen.events
+
+                text = (
+                    '# another-list\n\n## Open\n\n'
+                    '- [ ] A first chore [P:1] [ID:fc01ab]\n'
+                    '- [ ] A last chore [P:1] [ID:lc01ab]\n'
+                    '  - [ ] A closed step [ID:cs01ab]\n'
+                )
+                lists = {source / 'another-list.md': text}
+                t.assertEqual(ret, (lists, events))
+
+    def test_recorded_block(t) -> None:
+        """A task in no list comes back as its last closed record has it."""
+        first = a_parent_close('fc01ab', 'A first chore', RECORDED_STEP)
+        last = a_parent_close('lc01ab', 'A last chore', RECORDED_STEP)
+        # Each case: the selector, the closes and the openings of the
+        # chores, the lines that the list gains.
+        cases = {
+            'a step in two closed records: the last one': (
+                'cs01ab',
+                [first, last],
+                (
+                    '- [ ] A last chore [P:1] [ID:lc01ab]\n'
+                    '  - [ ] A closed step [ID:cs01ab]\n'
+                ),
+            ),
+            'a step in a record that opened again: the closed one': (
+                'cs01ab',
+                [first, last, an_opening(last)],
+                (
+                    '- [ ] A first chore [P:1] [ID:fc01ab]\n'
+                    '  - [ ] A closed step [ID:cs01ab]\n'
+                ),
+            ),
+            'a step two levels down in the last record: that record': (
+                'cs01ab',
+                [
+                    first,
+                    a_parent_close('lc01ab', 'A last chore', RECORDED_STEPS),
+                ],
+                (
+                    '- [ ] A last chore [P:1] [ID:lc01ab]\n'
+                    '  - [ ] An outer step [ID:os01ab]\n'
+                    '    - [ ] A closed step [ID:cs01ab]\n'
+                    '          A note on the step.\n'
+                ),
+            ),
+            'a top-level task: each step below it, closed, with its note': (
+                'lc01ab',
+                [a_parent_close('lc01ab', 'A last chore', RECORDED_STEPS)],
+                (
+                    '- [ ] A last chore [P:1] [ID:lc01ab]\n'
+                    '  - [x] An outer step [ID:os01ab]\n'
+                    '    - [x] A closed step [ID:cs01ab]\n'
+                    '          A note on the step.\n'
+                ),
+            ),
+        }
+        for name, (selector, records, block) in cases.items():
+            with t.subTest(name):
+                source = source_dir(t)
+                write_list(source, 'a-list', A_TASK)
+                journal_events(source, a_step_close('cs01ab'), *records)
+                reopen = reopen_of(source, selector)
+
+                ret = reopen.lists
+
+                text = f'# a-list\n\n## Open\n\n{A_TASK}\n{block}'
+                t.assertEqual(ret, {source / 'a-list.md': text})
+
+    def test_steps_below(t) -> None:
+        """A reopen with its subtasks opens each closed one in file order.
+
+        A new id goes to each step that has none, in the same order. Only
+        the event of the named step carries the changes and the note.
+        """
+        # Four spare ids follow, so that a new draw on each read fails on an
+        # assertion: the list and the events would each draw all four.
+        t.id_choice.side_effect = 'fi01abde01abun01abla01ab' + 'nw01ab' * 4
+        source = source_dir(t)
+        write_list(source, 'a-list', *STEPS_BELOW)
+        journal_events(source, a_step_close('cs01ab'))
+        reopen = reopen_of(
+            source,
+            'cs01ab',
+            {'LOE': '2'},
+            attrs={'note': 'A note'},
+            with_subtasks=True,
+        )
+
+        reopen.write()
+
+        written = (source / 'a-list.md').read_text(encoding='utf-8')
+        text = (
+            '# a-list\n\n## Open\n\n'
+            '- [ ] A chore [P:1] [ID:oc05ab]\n'
+            '  - [ ] A closed step [ID:cs01ab] [LOE:2]\n'
+            '    - [ ] A first step below it [ID:fi01ab]\n'
+            '      - [ ] A deeper step [ID:de01ab]\n'
+            '    - [ ] A step that is open [ID:so05ab]\n'
+            '      - [ ] A step under an open one [ID:un01ab]\n'
+            '    - [ ] A last step below it [ID:la01ab]\n'
+            '  - [x] A step beside it\n'
+        )
+        t.assertEqual(written, text)
+        _, *opened = Journal(source).events
+        records = [
+            (
+                event['stream_id'],
+                list(event['payload']['delta'].items()),
+                event['payload'].get('attrs'),
+            )
+            for event in opened
+        ]
+        done = ('done', [True, False])
+        in_order = [
+            (
+                'task/cs01ab',
+                [('LOE', [None, '2']), done],
+                {'note': 'A note'},
+            ),
+            ('task/fi01ab', [('ID', [None, 'fi01ab']), done], None),
+            ('task/de01ab', [('ID', [None, 'de01ab']), done], None),
+            ('task/un01ab', [('ID', [None, 'un01ab']), done], None),
+            ('task/la01ab', [('ID', [None, 'la01ab']), done], None),
+        ]
+        t.assertEqual(records, in_order)
+
+    def test_unreadable_journal(t) -> None:
+        """A value that does not read is refused before the journal."""
+        Journal(t.source).path.write_text('not a record\n', encoding='utf-8')
+        refused = reopen_of(t.source, 'ft01ab', {'DUE': 'x'})
+
+        # The journal raises a ValueError too, with a message of its own.
+        with t.assertRaises(ValueError) as caught:
+            _ = refused.lists
+
+        t.assertEqual(
+            str(caught.exception), "DUE must be an ISO date, not 'x'"
+        )
+
+    def test_recorded_changes(t) -> None:
+        """The event of a reopen records each change, then the opening."""
+        with t.subTest('the fields, the texts, the list, the opening'):
+            changed = reopen_of(
+                t.source,
+                'sc01ab',
+                {'DUE': '2026-09-01', 'P': '5'},
+                title='A renamed task',
+                description='A new note.',
+                list_name='another-list',
+            )
+
+            (event,) = changed.events
+
+            delta = list(event.payload['delta'].items())
+            in_order = [
+                ('DUE', [None, '2026-09-01']),
+                ('P', ['1', '5']),
+                ('title', ['A scratched task', 'A renamed task']),
+                ('description', [None, 'A new note.']),
+                ('list', ['a-list', 'another-list']),
+                ('done', [True, False]),
+            ]
+            t.assertEqual(delta, in_order)
+            # The snapshot names the list that the task leaves.
+            t.assertEqual(event.payload['snapshot']['list'], 'a-list')
+
+        with t.subTest('the list of the task itself is no change'):
+            kept = reopen_of(t.source, 'sc01ab', list_name='a-list')
+
+            (event,) = kept.events
+
+            delta = list(event.payload['delta'].items())
+            t.assertEqual(delta, [('done', [True, False])])
 
     def test_events(t) -> None:
         restored = {
@@ -3578,6 +3989,45 @@ def a_step_close(step_id: str) -> tuple[str, str, Any]:
         'ancestry': 'A chore > A closed step',
     }
     return 'TaskCompleted', f'task/{step_id}', payload
+
+
+def a_task_close(
+    task_id: str, title: str, fields: dict[str, str]
+) -> tuple[str, str, Any]:
+    """The close of a top-level task of `a-list`, on the stream `task_id`."""
+    snapshot = {
+        'title': title,
+        'done': False,
+        'fields': fields,
+        'list': 'a-list',
+    }
+    payload = {
+        'delta': {'done': [False, True]},
+        'snapshot': snapshot,
+        'ancestry': title,
+    }
+    return 'TaskCompleted', f'task/{task_id}', payload
+
+
+def a_parent_close(
+    task_id: str, title: str, step: dict[str, Any], list_name: str = 'a-list'
+) -> tuple[str, str, Any]:
+    """The close of a task of `list_name` whose record holds `step`."""
+    event_type, stream_id, payload = a_task_close(
+        task_id, title, {'P': '1', 'ID': task_id}
+    )
+    snapshot = {**payload['snapshot'], 'children': [step], 'list': list_name}
+    return event_type, stream_id, {**payload, 'snapshot': snapshot}
+
+
+def an_opening(close: tuple[str, str, Any]) -> tuple[str, str, Any]:
+    """The event that opens the task of `close` again."""
+    _, stream_id, payload = close
+    return (
+        'TaskUpdated',
+        stream_id,
+        {**payload, 'delta': {'done': [True, False]}},
+    )
 
 
 def reopen_of(
