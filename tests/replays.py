@@ -25,7 +25,7 @@ from tests.journals import an_import
 from tests.sources import source_dir
 
 _ALPHA = (
-    '# Alpha\n'
+    '# A list\n'
     '\n'
     '<!-- a comment -->\n'
     '## Open\n'
@@ -46,7 +46,7 @@ _ALPHA = (
     'free text\n'
 )
 _BETA = (
-    '# Beta\n'
+    '# B list\n'
     '\n'
     '## Open\n'
     '\n'
@@ -64,7 +64,7 @@ WRITES: list[tuple[str, Any, dict[str, Any]]] = [
         'add with a description',
         add_item,
         {
-            'list_name': 'alpha',
+            'list_name': 'a-list',
             'title': 'Five',
             'priority': '2',
             'description': 'x\ny',
@@ -109,7 +109,7 @@ WRITES: list[tuple[str, Any, dict[str, Any]]] = [
     (
         'move to another list',
         update_item,
-        {'selector': 'three1', 'list_name': 'beta'},
+        {'selector': 'three1', 'list_name': 'b-list'},
     ),
     ('note', annotate_item, {'selector': 'four11', 'text': 'a note'}),
     ('complete a subtask', complete_item, {'selector': 'deep11'}),
@@ -184,7 +184,7 @@ WRITES: list[tuple[str, Any, dict[str, Any]]] = [
     (
         'add to an emptied list',
         add_item,
-        {'list_name': 'alpha', 'title': 'Six', 'repeat': '2d'},
+        {'list_name': 'a-list', 'title': 'Six', 'repeat': '2d'},
     ),
     (
         'clear a repeat at the second level',
@@ -205,7 +205,7 @@ WRITES: list[tuple[str, Any, dict[str, Any]]] = [
     (
         'reopen a task in another list, with a new title',
         update_item,
-        {'selector': 'three1', 'list_name': 'alpha', 'title': 'Seven'},
+        {'selector': 'three1', 'list_name': 'a-list', 'title': 'Seven'},
     ),
 ]
 
@@ -213,8 +213,8 @@ WRITES: list[tuple[str, Any, dict[str, Any]]] = [
 def written_source(t: TestCase) -> Path:
     """A source with the lists `alpha` and `beta`, and no event yet."""
     source = source_dir(t)
-    (source / 'alpha.md').write_text(_ALPHA)
-    (source / 'beta.md').write_text(_BETA)
+    (source / 'a-list.md').write_text(_ALPHA)
+    (source / 'b-list.md').write_text(_BETA)
     return source
 
 
@@ -227,12 +227,13 @@ def write_once(source: Path, write: Any, inputs: dict[str, Any]) -> None:
 
 def recorded(source: Path) -> list[dict[str, Any]]:
     """The import of each list, then each event of the journal."""
-    imports = [an_import('alpha', _ALPHA), an_import('beta', _BETA)]
+    imports = [an_import('a-list', _ALPHA), an_import('b-list', _BETA)]
     return [*imports, *Journal(source).events]
 
 
 def alpha_beta_texts(source: Path) -> dict[str, str]:
     """The text of the lists `alpha` and `beta`, by the name of the list."""
     return {
-        name: (source / f'{name}.md').read_text() for name in ('alpha', 'beta')
+        name: (source / f'{name}.md').read_text()
+        for name in ('a-list', 'b-list')
     }
