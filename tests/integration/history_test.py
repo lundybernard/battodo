@@ -618,10 +618,7 @@ def history_of(source: Path, selector: str) -> TaskHistory:
 
 def selection_of(source: Path, selector: str) -> StreamSelection:
     """The selection `selector` makes of every stream in `source`."""
-    streams = [
-        TaskStream(stream_id, events, TZ)
-        for stream_id, events in Journal(source).streams.items()
-    ]
+    streams = TaskStream.from_journal(Journal(source), TZ)
     return StreamSelection(streams, selector)
 
 

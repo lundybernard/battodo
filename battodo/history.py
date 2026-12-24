@@ -85,10 +85,7 @@ class TaskHistory:
     @property
     def _streams(self) -> list['TaskStream']:
         """Every stream of the journal, read in the zone of the history."""
-        return [
-            TaskStream(stream_id, events, self._zone)
-            for stream_id, events in self._journal.streams.items()
-        ]
+        return TaskStream.from_journal(self._journal, self._zone)
 
     @property
     def title(self) -> str | None:
@@ -208,6 +205,19 @@ class TaskStream:
         self._stream_id = stream_id
         self._raw_events = events
         self._zone = zone
+
+    @classmethod
+    def from_journal(
+        cls, journal: Journal, zone: tzinfo | None
+    ) -> list['TaskStream']:
+        """Every stream of `journal`, in the order of their first event.
+
+        `zone` decides the local day of each event.
+        """
+        return [
+            cls(stream_id, events, zone)
+            for stream_id, events in journal.streams.items()
+        ]
 
     @property
     def task_id(self) -> str:

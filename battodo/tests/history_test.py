@@ -68,22 +68,12 @@ class TaskHistoryTests(TestCase):
 
     @patch(f'{SRC}.TaskStream', autospec=True)
     def test_streams(t, task_stream: MagicMock) -> None:
-        t.journal.streams = {
-            'task/aa': sentinel.aa_events,
-            'task/bb': sentinel.bb_events,
-        }
-        task_stream.side_effect = [sentinel.aa, sentinel.bb]
+        from_journal = task_stream.from_journal
 
         ret = t.th._streams
 
-        t.assertEqual(ret, [sentinel.aa, sentinel.bb])
-        t.assertEqual(
-            task_stream.call_args_list,
-            [
-                call('task/aa', sentinel.aa_events, sentinel.zone),
-                call('task/bb', sentinel.bb_events, sentinel.zone),
-            ],
-        )
+        from_journal.assert_called_once_with(t.journal, sentinel.zone)
+        t.assertIs(ret, from_journal.return_value)
 
     @patch.object(TaskHistory, '_stream', new_callable=PropertyMock)
     def test_title(t, stream: PropertyMock) -> None:
@@ -232,6 +222,24 @@ class TaskStreamTests(TestCase):
 
     def setUp(t) -> None:
         t.ts = TaskStream('task/ab12cd', [], ZONE)
+
+    def test_from_journal(t) -> None:
+        journal = Mock(
+            spec=['streams'],
+            streams={
+                'task/bb': sentinel.bb_events,
+                'task/aa': sentinel.aa_events,
+            },
+        )
+
+        first, last = TaskStream.from_journal(journal, sentinel.zone)
+
+        t.assertEqual(first.task_id, 'bb')
+        t.assertIs(first._raw_events, sentinel.bb_events)
+        t.assertIs(first._zone, sentinel.zone)
+        t.assertEqual(last.task_id, 'aa')
+        t.assertIs(last._raw_events, sentinel.aa_events)
+        t.assertIs(last._zone, sentinel.zone)
 
     def test_task_id(t) -> None:
         ret = t.ts.task_id

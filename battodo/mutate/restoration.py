@@ -221,10 +221,7 @@ class Restoration:
             The journal has an unreadable line.
         """
         self._refuse_unreadable_lines()
-        return [
-            TaskStream(stream_id, events, self._task.zone)
-            for stream_id, events in self._journal.streams.items()
-        ]
+        return TaskStream.from_journal(self._journal, self._task.zone)
 
     def _refuse_unreadable_lines(self) -> None:
         """Refuse a journal that has an unreadable line.

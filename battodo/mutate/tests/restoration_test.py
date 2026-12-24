@@ -437,36 +437,27 @@ class RestorationTests(TestCase):
     def test__streams(
         t, task_stream: MagicMock, refuse_unreadable_lines: MagicMock
     ) -> None:
-        t.task.source.journal = Mock(
-            spec=['streams'],
-            streams={
-                'task/aa': sentinel.aa_events,
-                'task/bb': sentinel.bb_events,
-            },
-        )
-        task_stream.side_effect = [sentinel.aa, sentinel.bb]
+        t.task.source.journal = sentinel.journal
+        from_journal = task_stream.from_journal
 
         with t.subTest('every stream of the journal'):
             ret = t.rs._streams
 
-            t.assertEqual(ret, [sentinel.aa, sentinel.bb])
-            t.assertEqual(
-                task_stream.call_args_list,
-                [
-                    call('task/aa', sentinel.aa_events, sentinel.zone),
-                    call('task/bb', sentinel.bb_events, sentinel.zone),
-                ],
+            from_journal.assert_called_once_with(
+                sentinel.journal, sentinel.zone
             )
+            t.assertIs(ret, from_journal.return_value)
 
         with t.subTest('a refused journal raises before a stream is read'):
+            from_journal.reset_mock()
             refuse_unreadable_lines.reset_mock()
-            t.task.source.journal = Mock(spec=[])
             refuse_unreadable_lines.side_effect = ValueError('refused')
 
             with t.assertRaises(ValueError) as caught:
                 _ = t.rs._streams
 
             t.assertEqual(str(caught.exception), 'refused')
+            from_journal.assert_not_called()
 
     def test__refuse_unreadable_lines(t) -> None:
         t.task.source.journal = Mock(
