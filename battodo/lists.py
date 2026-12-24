@@ -4,8 +4,12 @@ A file is a todo list if it holds an `## Open` heading (ADR 0004).
 Every reader of a source directory finds its lists here.
 """
 
+from functools import cached_property
 from pathlib import Path
 
+from batconf import Configuration
+
+from .journal import Journal
 from .parser import TodoDocument
 
 CATEGORY_ORDER = ['work', 'chores', 'study', 'career', 'events']
@@ -13,26 +17,130 @@ CATEGORY_ORDER = ['work', 'chores', 'study', 'career', 'events']
 COUNT_ERROR = 'the item count must be a whole number of 1 or more'
 # The values `view.all` takes: off, then on.
 SWITCHES = ('false', 'true')
+# A list that carries this marker anywhere is parked. Mutations reach it,
+# and a view never shows it (ADR 0006).
+PARKED_MARKER = 'battodo:parked'
 
 
 def discover_lists(directory: Path) -> list[Path]:
-    """Every markdown file in `directory` that is a todo list.
+    """The file of every todo list in `directory`, as TodoSource reads it."""
+    return [todo.path for todo in TodoSource(directory).lists]
 
-    The predicate is the presence of a `## Open` heading outside fenced
-    code, so an ad-hoc list such as backlog.md is found, while SCHEMA.md,
-    CLAUDE.md and the differently-formatted completed.md are not.
 
-    Parked lists are included -- opting out of *views* is not opting out
-    of existing, and a mutation must still reach them.
+class TodoSource:
+    """The todo lists and the journal of one source directory, read once.
+
+    One object answers from one snapshot. After a write, build a new one.
     """
-    if not directory.is_dir():
-        return []
-    found: list[Path] = []
-    for path in directory.glob('*.md'):
-        document = TodoDocument(path.read_text())
-        if document.open_headings:
-            found.append(path)
-    return sorted(found)
+
+    def __init__(self, directory: Path) -> None:
+        self._directory = directory
+
+    @classmethod
+    def from_config(cls, conf: Configuration) -> 'TodoSource':
+        """Build the source that a resolved configuration names."""
+        return cls(Path(conf.view.source_dir))
+
+    @property
+    def path(self) -> Path:
+        """The source directory, `~` expanded."""
+        return self._directory.expanduser()
+
+    @cached_property
+    def lists(self) -> list['TodoList']:
+        """Every todo list, by file path.
+
+        A file is a list if it holds a `## Open` heading outside fenced
+        code. Parked lists are included: a write must still reach them.
+        """
+        return [
+            todo
+            for todo in self._files
+                if todo.document.open_headings
+        ]  # fmt: skip
+
+    @property
+    def _files(self) -> list['TodoList']:
+        """Every markdown file of the source, read."""
+        return [TodoList(path, path.read_text()) for path in self._paths]
+
+    @property
+    def _paths(self) -> list[Path]:
+        """Every markdown file of the source; none if it is missing."""
+        if not self.path.is_dir():
+            return []
+        return sorted(self.path.glob('*.md'))
+
+    @cached_property
+    def journal(self) -> Journal:
+        """The journal of the source, to read.
+
+        A write appends through a `Journal` of its own, because an
+        append clears what a journal has read. The journal expands `~`
+        where it reads its file.
+        """
+        return Journal(self._directory)
+
+    def named(self, name: str) -> 'TodoList':
+        """The list that carries `name`, a parked one included.
+
+        Raises
+        ------
+        ListError
+            No list carries the name.
+        """
+        found = [todo for todo in self.lists if todo.name == name]
+        if not found:
+            raise ListError(
+                f'no list named {name!r} in {self.path}; '
+                f'available: {self._names}'
+            )
+        return found[0]
+
+    @property
+    def _names(self) -> str:
+        """The name of every list, as a refusal lists them."""
+        return ', '.join(todo.name for todo in self.lists)
+
+
+class TodoList:
+    """One markdown file of a source, as it was read."""
+
+    def __init__(self, path: Path, text: str) -> None:
+        self.path = path
+        self._text = text
+
+    @property
+    def name(self) -> str:
+        """The name of the list: its file's name without the extension."""
+        return self.path.stem
+
+    @cached_property
+    def document(self) -> TodoDocument:
+        """The file, parsed.
+
+        Part of the snapshot: a writer edits a document of its own.
+        """
+        return TodoDocument(self._text)
+
+    @property
+    def parked(self) -> bool:
+        """Whether the list opts out of views."""
+        return PARKED_MARKER in self._text
+
+    @property
+    def order(self) -> tuple[int, str]:
+        """Where the list sorts among the others in a view."""
+        return category_order(self.name)
+
+
+class ListError(Exception):
+    """No list in the source directory carries that name.
+
+    Raised rather than creating the file: `btodo add` writes to lists
+    the user already keeps, and a typo that silently spawns `wrk.md`
+    hides the task instead of filing it.
+    """
 
 
 def category_order(name: str) -> tuple[int, str]:

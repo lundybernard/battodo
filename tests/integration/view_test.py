@@ -16,6 +16,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
+from battodo.lists import TodoSource
 from battodo.parser import TodoDocument
 from battodo.rank import DEFAULT_DUE_CURVE, parse_curve
 from battodo.view import Selection, SelectionJsonView, View
@@ -71,7 +72,7 @@ class RenderedViewTests(TestCase):
         write(t.source, 'career', '- [ ] A task after the parked list [P:2]')
         write(t.source, 'home-repair', '- [ ] The last task of all [P:2]')
 
-        out = View(Selection(t.source, NOW, show_all=False)).text
+        out = View(a_selection(t.source)).text
 
         with t.subTest('the parked list contributes nothing'):
             t.assertNotIn('A parked task', out)
@@ -88,7 +89,7 @@ class RenderedViewTests(TestCase):
             write(source, 'events', '- [x] A completed task [P:3]')
             write(source, 'backlog', '- [ ] A visible task [P:2]')
 
-            out = View(Selection(source, NOW, show_all=False)).text
+            out = View(a_selection(source)).text
 
             with t.subTest('a list with no items has no table'):
                 t.assertNotIn('Career', out)
@@ -107,14 +108,16 @@ class RenderedViewTests(TestCase):
             )
 
             with t.subTest('five items, and a count of what is held back'):
-                out = View(Selection(source, NOW, show_all=False)).text
+                out = View(a_selection(source)).text
 
                 t.assertIn('Item 5', out)
                 t.assertNotIn('Item 6', out)
                 t.assertIn('… and 2 more', out)
 
             with t.subTest('an explicit top_n replaces the default'):
-                selection = Selection(source, NOW, show_all=False, top_n=2)
+                selection = Selection(
+                    TodoSource(source), NOW, show_all=False, top_n=2
+                )
 
                 out = View(selection).text
 
@@ -123,7 +126,7 @@ class RenderedViewTests(TestCase):
                 t.assertIn('… and 5 more', out)
 
             with t.subTest('show_all keeps every item and holds back none'):
-                out = View(Selection(source, NOW, show_all=True)).text
+                out = View(a_selection(source, show_all=True)).text
                 t.assertIn('Item 7', out)
                 t.assertNotIn('… and', out)
 
@@ -131,9 +134,9 @@ class RenderedViewTests(TestCase):
             write(source, 'career', f'- [ ] {LONG_TITLE} [P:3]')
             # The decorator restores the environment when the test ends.
             environ['COLUMNS'] = '60'
-            narrow = View(Selection(source, NOW, show_all=False)).text
+            narrow = View(a_selection(source)).text
             environ['COLUMNS'] = '120'
-            wide = View(Selection(source, NOW, show_all=False)).text
+            wide = View(a_selection(source)).text
             environ['COLUMNS'] = str(WIDTH)
 
             with t.subTest('the probed width bounds the table'):
@@ -153,12 +156,12 @@ class RenderedViewTests(TestCase):
             write(source, 'a-list', '- [ ] An open category task [P:2]')
 
             with t.subTest('with no schedule, every list shows'):
-                out = View(Selection(source, NOW, show_all=False)).text
+                out = View(a_selection(source)).text
                 t.assertIn('A shut category task', out)
                 t.assertIn('An open category task', out)
 
             with t.subTest('and the header names the day and the time alone'):
-                out = View(Selection(source, NOW, show_all=False)).text
+                out = View(a_selection(source)).text
                 t.assertEqual(out.split('\n')[0], 'Wednesday 2026-08-05 10:30')
 
             with t.subTest('a shut window keeps its category out of view'):
@@ -193,6 +196,11 @@ class RenderedViewTests(TestCase):
                 )
 
 
+def a_selection(source: Path, *, show_all: bool = False) -> Selection:
+    """A selection of `source` at NOW, with no schedule."""
+    return Selection(TodoSource(source), NOW, show_all=show_all)
+
+
 def scheduled(source: Path, *, show_all: bool) -> Selection:
     """A selection of `source` under a schedule that is shut at NOW.
 
@@ -200,7 +208,7 @@ def scheduled(source: Path, *, show_all: bool) -> Selection:
     and the window of a-list is open.
     """
     return Selection(
-        source,
+        TodoSource(source),
         NOW,
         show_all=show_all,
         windows='a-list=wed 10-11; another-list=mon-fri 17-21',
@@ -215,7 +223,7 @@ class SelectionJsonViewTests(TestCase):
         t.source = source_dir(t)
 
     def categories(t, **kwargs: object) -> list[dict]:
-        selection = Selection(t.source, NOW, **kwargs)  # type: ignore[arg-type]
+        selection = Selection(TodoSource(t.source), NOW, **kwargs)  # type: ignore[arg-type]
         return loads(SelectionJsonView(selection).json)['categories']
 
     def test_json(t) -> None:
@@ -224,7 +232,7 @@ class SelectionJsonViewTests(TestCase):
             'career',
             *(f'- [ ] Item {n} [P:3]' for n in range(1, 8)),
         )
-        selection = Selection(t.source, NOW, show_all=False)
+        selection = Selection(TodoSource(t.source), NOW, show_all=False)
         abridged = loads(SelectionJsonView(selection).json)
 
         with t.subTest('five tasks by default'):
@@ -264,7 +272,7 @@ class SelectionJsonViewTests(TestCase):
                 'career',
                 '- [ ] A fractional rank task [ADDED:2026-07-29]',
             )
-            selection = Selection(source, NOW, show_all=False)
+            selection = Selection(TodoSource(source), NOW, show_all=False)
             document = loads(SelectionJsonView(selection).json)
             task = document['categories'][0]['tasks'][0]
 
@@ -276,7 +284,7 @@ class SelectionJsonViewTests(TestCase):
 
         with empty_source() as source:
             write(source, 'career', '- [ ] A single task [P:2]')
-            selection = Selection(source, NOW, show_all=False)
+            selection = Selection(TodoSource(source), NOW, show_all=False)
             lines = SelectionJsonView(selection).json.split('\n')
 
             with t.subTest('the document spans more than one line'):
@@ -297,13 +305,16 @@ class SelectionTests(TestCase):
         write(t.source, 'work', '- [ ] A dated task [P:2] [DUE:2026-09-30]')
 
         with t.subTest('the default curve ranks a far due date'):
-            selection = Selection(t.source, NOW, show_all=False)
+            selection = Selection(TodoSource(t.source), NOW, show_all=False)
             ret = selection.categories
             t.assertAlmostEqual(ret[0].shown[0].rank, 1.0)
 
         with t.subTest('a curve given in its place decides instead'):
             selection = Selection(
-                t.source, NOW, show_all=False, rank_due_curve='0:3.0'
+                TodoSource(t.source),
+                NOW,
+                show_all=False,
+                rank_due_curve='0:3.0',
             )
 
             ret = selection.categories

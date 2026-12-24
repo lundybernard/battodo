@@ -9,7 +9,6 @@ from ..parser import Ancestry, TaskNode, TodoDocument
 from ..supplied import SuppliedEdit
 from ..task import Task
 from .changeset import Changeset, Event
-from .named_list import NamedList
 from .task_event import TaskEvent
 
 
@@ -59,14 +58,14 @@ class Update:
     @property
     def source(self) -> Path:
         """The source directory of the task."""
-        return self.task.source
+        return self.task.source.path
 
     @cached_property
     def path(self) -> Path:
         """The list file that holds the task once it is written.
 
         The list `list_name` names, or else the list of the task. Cached:
-        discovery reads every list in the source.
+        the source is one snapshot, so the answer never changes.
 
         Raises
         ------
@@ -75,7 +74,7 @@ class Update:
         """
         if self.list_name is None:
             return self.task.path
-        return NamedList(self.source, self.list_name).path
+        return self.task.source.named(self.list_name).path
 
     @property
     def moved(self) -> bool:

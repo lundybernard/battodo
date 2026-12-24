@@ -1,5 +1,4 @@
 from datetime import UTC, date, datetime, timedelta, timezone
-from pathlib import Path
 from typing import Any
 from unittest import TestCase
 from unittest.mock import MagicMock, Mock, PropertyMock, call, patch, sentinel
@@ -30,18 +29,18 @@ class TaskHistoryTests(TestCase):
         t.journal = Mock(spec=['streams'])
         t.th = TaskHistory(t.journal, 'a selector', sentinel.zone)
 
-    @patch(f'{SRC}.Journal', autospec=True)
-    def test_from_config(t, journal: MagicMock) -> None:
-        conf = Mock(spec=['view'])
-        conf.view = Mock(spec=['source_dir'])
-        conf.view.source_dir = '~/a-source-dir'
+    @patch(f'{SRC}.TodoSource', autospec=True)
+    def test_from_config(t, todo_source: MagicMock) -> None:
+        source = Mock(spec=['journal'], journal=t.journal)
+        todo_source.from_config.return_value = source
+        conf = sentinel.conf
         now = Mock(spec=datetime)
         now.tzinfo = sentinel.zone
 
         ret = TaskHistory.from_config(conf, now, selector='a selector')
 
-        journal.assert_called_once_with(Path('~/a-source-dir'))
-        t.assertIs(ret._journal, journal.return_value)
+        todo_source.from_config.assert_called_once_with(conf)
+        t.assertIs(ret._journal, t.journal)
         t.assertEqual(ret._selector, 'a selector')
         t.assertIs(ret._zone, sentinel.zone)
 

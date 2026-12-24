@@ -29,7 +29,7 @@ from battodo.lib import (
     get_view,
     update_item,
 )
-from battodo.mutate import ListError
+from battodo.lists import ListError
 from battodo.selector import SelectionError
 from battodo.view.selection import SourceError
 from tests.environment import TZ
@@ -485,7 +485,7 @@ class RefusalOrderTests(TestCase):
         write = partial(annotate_item, selector='ta01aa', text='A note')
 
         t.assert_order(write, [ATTRS, text, NO_HOME, MISSING])
-        t.assert_order(write, [NO_HOME, nothing, MISSING])
+        t.assert_order(write, [nothing, NO_HOME, MISSING])
 
 
 # What a call of battodo.lib raises to refuse. An unknown home directory is

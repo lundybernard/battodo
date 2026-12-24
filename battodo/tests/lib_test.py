@@ -17,8 +17,6 @@ from ..lib import (
 )
 
 SRC = 'battodo.lib'
-# The configured `~/a-source-dir` as every function resolves it.
-SOURCE = Path.home() / 'a-source-dir'
 # A manual file: its frontmatter, a blank line, then a body that holds a
 # rule line of the same form as the frontmatter fence.
 MANUAL_FILE = (
@@ -246,20 +244,26 @@ class AddItemTests(TestCase):
     """Unit tests for battodo.lib.add_item."""
 
     def setUp(t):
-        patches = ['Addition', 'SubtaskAddition', 'Task', 'SuppliedAttributes']
+        patches = [
+            'Addition',
+            'SubtaskAddition',
+            'SuppliedAttributes',
+            'Task',
+            'TodoSource',
+        ]
         for target in patches:
             patcher = patch(f'{SRC}.{target}', autospec=True)
             setattr(t, target, patcher.start())
             t.addCleanup(patcher.stop)
+        t.source = sentinel.source
+        t.TodoSource.from_config.return_value = t.source
         t.addition = t.Addition.return_value
         t.addition.path = Path('~/a-source-dir/a-list.md')
         t.addition.entry = '- [ ] A task title [P:4] [ID:ab12cd]'
 
         t.now = Mock(spec=datetime)
         t.today = t.now.date.return_value
-        t.conf = Mock(spec=['view'])
-        t.conf.view = Mock(spec=['source_dir'])
-        t.conf.view.source_dir = '~/a-source-dir'
+        t.conf = sentinel.conf
         t.inputs = {
             'list_name': 'a-list',
             'title': 'A task title',
@@ -273,8 +277,10 @@ class AddItemTests(TestCase):
 
     def test_forwarded(t):
         add_item(t.conf, t.now, **t.inputs)
+
+        t.TodoSource.from_config.assert_called_once_with(t.conf)
         t.Addition.assert_called_once_with(
-            SOURCE,
+            t.source,
             'a-list',
             'A task title',
             {
@@ -363,7 +369,8 @@ class AddItemTests(TestCase):
             )
 
         with t.subTest('the parent is the task its selector names'):
-            t.Task.assert_called_once_with(SOURCE, '9o71lx', t.today)
+            t.TodoSource.from_config.assert_called_once_with(t.conf)
+            t.Task.assert_called_once_with(t.source, '9o71lx', t.today)
 
         with t.subTest('the subtask is written'):
             addition.write.assert_called_once_with()
@@ -376,11 +383,13 @@ class UpdateItemTests(TestCase):
     """Unit tests for battodo.lib.update_item."""
 
     def setUp(t):
-        patches = ['Update', 'Task', 'SuppliedAttributes']
+        patches = ['Update', 'Task', 'TodoSource', 'SuppliedAttributes']
         for target in patches:
             patcher = patch(f'{SRC}.{target}', autospec=True)
             setattr(t, target, patcher.start())
             t.addCleanup(patcher.stop)
+        t.source = sentinel.source
+        t.TodoSource.from_config.return_value = t.source
         t.update = t.Update.return_value
         t.update.path = Path('~/a-source-dir/a-list.md')
         t.update.entry = '- [ ] A task title [P:4] [ID:ab12cd]'
@@ -390,9 +399,7 @@ class UpdateItemTests(TestCase):
 
         t.now = Mock(spec=datetime)
         t.today = t.now.date.return_value
-        t.conf = Mock(spec=['view'])
-        t.conf.view = Mock(spec=['source_dir'])
-        t.conf.view.source_dir = '~/a-source-dir'
+        t.conf = sentinel.conf
         t.inputs = {
             'selector': 'a selector',
             'priority': '4',
@@ -407,7 +414,8 @@ class UpdateItemTests(TestCase):
     def test_forwarded(t):
         update_item(t.conf, t.now, **t.inputs)
 
-        t.Task.assert_called_once_with(SOURCE, 'a selector', t.today)
+        t.TodoSource.from_config.assert_called_once_with(t.conf)
+        t.Task.assert_called_once_with(t.source, 'a selector', t.today)
         t.Update.assert_called_once_with(
             t.Task.return_value,
             {'P': '4', 'DUE': '2026-09-01', 'REPEAT': '14d'},
@@ -616,25 +624,26 @@ class AnnotateItemTests(TestCase):
     """Unit tests for battodo.lib.annotate_item."""
 
     def setUp(t):
-        patches = ['Annotation', 'Task', 'SuppliedAttributes']
+        patches = ['Annotation', 'Task', 'TodoSource', 'SuppliedAttributes']
         for target in patches:
             patcher = patch(f'{SRC}.{target}', autospec=True)
             setattr(t, target, patcher.start())
             t.addCleanup(patcher.stop)
+        t.source = sentinel.source
+        t.TodoSource.from_config.return_value = t.source
         t.annotation = t.Annotation.return_value
         t.annotation.path = Path('~/a-source-dir/a-list.md')
         t.annotation.entry = '- [ ] A task title [ID:ab12cd]'
 
         t.now = Mock(spec=datetime)
         t.today = t.now.date.return_value
-        t.conf = Mock(spec=['view'])
-        t.conf.view = Mock(spec=['source_dir'])
-        t.conf.view.source_dir = '~/a-source-dir'
+        t.conf = sentinel.conf
 
     def test_forwarded(t):
         annotate_item(t.conf, t.now, selector='a selector', text='a note')
 
-        t.Task.assert_called_once_with(SOURCE, 'a selector', t.today)
+        t.TodoSource.from_config.assert_called_once_with(t.conf)
+        t.Task.assert_called_once_with(t.source, 'a selector', t.today)
         t.Annotation.assert_called_once_with(
             t.Task.return_value,
             t.SuppliedAttributes.return_value.checked,
@@ -686,19 +695,19 @@ class BackfillItemsTests(TestCase):
     """Unit tests for battodo.lib.backfill_items."""
 
     def setUp(t):
-        patches = ['Backfill']
+        patches = ['Backfill', 'TodoSource']
         for target in patches:
             patcher = patch(f'{SRC}.{target}', autospec=True)
             setattr(t, target, patcher.start())
             t.addCleanup(patcher.stop)
+        t.source = Mock(spec=['path'])
+        t.TodoSource.from_config.return_value = t.source
         t.backfill = t.Backfill.return_value
         t.backfill.lists = []
 
         t.now = Mock(spec=datetime)
         t.today = t.now.date.return_value
-        t.conf = Mock(spec=['view'])
-        t.conf.view = Mock(spec=['source_dir'])
-        t.conf.view.source_dir = '~/a-source-dir'
+        t.conf = sentinel.conf
 
     def test_result(t):
         t.backfill.lists = [
@@ -713,7 +722,8 @@ class BackfillItemsTests(TestCase):
 
     def test_forwarded(t):
         backfill_items(t.conf, t.now)
-        t.Backfill.assert_called_once_with(SOURCE, t.today)
+        t.TodoSource.from_config.assert_called_once_with(t.conf)
+        t.Backfill.assert_called_once_with(t.source.path, t.today)
 
     def test_written(t):
         backfill_items(t.conf, t.now)

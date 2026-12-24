@@ -9,6 +9,7 @@ from ...tests.samples import (
     OPEN_HEADING,
     SOURCE,
     TODAY,
+    a_source,
     ancestry_of,
     bare_node,
     child_node,
@@ -30,8 +31,8 @@ class ReopenTests(TestCase):
     """Unit tests for battodo.mutate.Reopen."""
 
     def setUp(t) -> None:
-        t.task = Mock(spec=['source', 'selector', 'today', 'selection'])
-        t.task.source = SOURCE
+        t.task = Mock(spec=['source', 'selector', 'today'])
+        t.task.source = a_source()
         t.task.selector = 'a selector'
         t.task.today = TODAY
         t.ro = Reopen(t.task, sentinel.zone, {'P': '5'}, title='A new title')
@@ -203,13 +204,13 @@ class ReopenTests(TestCase):
             )
 
     @patch(f'{SRC}.TaskStream', autospec=True)
-    @patch.object(Reopen, 'journal', new_callable=PropertyMock)
-    def test_streams(t, journal: PropertyMock, task_stream: MagicMock) -> None:
-        journal.return_value = Mock(spec=['streams'])
-        journal.return_value.streams = {
+    def test_streams(t, task_stream: MagicMock) -> None:
+        journal = Mock(spec=['streams'])
+        journal.streams = {
             'task/aa': sentinel.aa_events,
             'task/bb': sentinel.bb_events,
         }
+        t.task.source = Mock(spec=['journal'], journal=journal)
         task_stream.side_effect = [sentinel.aa, sentinel.bb]
 
         ret = t.ro.streams
@@ -222,16 +223,6 @@ class ReopenTests(TestCase):
                 call('task/bb', sentinel.bb_events, sentinel.zone),
             ],
         )
-
-    @patch(f'{SRC}.Journal', autospec=True)
-    def test_journal(t, journal: MagicMock) -> None:
-        # Two reads: one journal answers every stream the reopen reads.
-        ret = t.ro.journal
-        t.assertIs(ret, journal.return_value)
-
-        again = t.ro.journal
-        t.assertIs(again, ret)
-        journal.assert_called_once_with(SOURCE)
 
     @patch.object(Reopen, 'edit', new_callable=PropertyMock)
     @patch.object(Reopen, 'stream', new_callable=PropertyMock)
@@ -270,15 +261,9 @@ class ReopenTests(TestCase):
             t.ro.refuse_nested_changes()
             refuse_root_fields.assert_called_once_with()
 
-    @patch(f'{SRC}.NamedList', autospec=True)
     @patch.object(Reopen, 'record', new_callable=PropertyMock)
     @patch.object(Reopen, 'held', new_callable=PropertyMock)
-    def test_path(
-        t,
-        held: PropertyMock,
-        record: PropertyMock,
-        named_list: MagicMock,
-    ) -> None:
+    def test_path(t, held: PropertyMock, record: PropertyMock) -> None:
         record.return_value = Mock(spec=['list_name'], list_name='a-list')
 
         with t.subTest('the list that holds the line of a subtask'):
@@ -293,14 +278,14 @@ class ReopenTests(TestCase):
         }
         for name, (list_name, expected) in cases.items():
             with t.subTest(name):
-                named_list.reset_mock()
+                t.task.source.reset_mock()
                 t.ro.__dict__.pop('path', None)
                 t.ro.list_name = list_name
 
                 ret = t.ro.path
 
-                named_list.assert_called_once_with(SOURCE, expected)
-                t.assertIs(ret, named_list.return_value.path)
+                t.task.source.named.assert_called_once_with(expected)
+                t.assertIs(ret, ANOTHER_PATH)
 
     @patch.object(Reopen, 'stream', new_callable=PropertyMock)
     def test_held(t, stream: PropertyMock) -> None:
@@ -310,12 +295,19 @@ class ReopenTests(TestCase):
         done.done, done.fields = True, {'LOE': '2', 'ID': 'cc03ef'}
         parent = parent_node()
         parent.children = [done]
-        # The lists as the selection read them, each beside its path.
-        t.task.selection = Mock(spec=['lists'])
-        held = [[parent], [parent, done]]
-        t.task.selection.lists = [
-            (LIST_PATH, Mock(spec=['ancestries'], ancestries=[])),
-            (ANOTHER_PATH, Mock(spec=['ancestries'], ancestries=held)),
+        # The lists as the source read them.
+        listed, another = (
+            Mock(spec=['ancestries'], ancestries=ancestries)
+            for ancestries in ([], [[parent], [parent, done]])
+        )
+        t.task.source = Mock(spec=['lists'])
+        t.task.source.lists = [
+            Mock(spec=['path', 'document'], path=LIST_PATH, document=listed),
+            Mock(
+                spec=['path', 'document'],
+                path=ANOTHER_PATH,
+                document=another,
+            ),
         ]
 
         with t.subTest('the list that holds the closed line, at any depth'):
@@ -329,8 +321,8 @@ class ReopenTests(TestCase):
             t.assertIsNone(ret)
 
         with t.subTest('a top-level task is never looked for'):
-            # A selection read here would raise: it holds no lists.
-            t.task.selection = Mock(spec=[])
+            # A source read here would raise: it holds no lists.
+            t.task.source = Mock(spec=[])
             stream.return_value.nested = False
 
             ret = t.ro.held

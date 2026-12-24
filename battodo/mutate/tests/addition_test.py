@@ -7,6 +7,7 @@ from ...tests.samples import (
     LIST_PATH,
     SOURCE,
     TODAY,
+    a_source,
     bare_node,
     child_node,
     named_task,
@@ -34,8 +35,9 @@ class AdditionTests(TestCase):
     """Unit tests for battodo.mutate.Addition."""
 
     def setUp(t) -> None:
+        t.source = a_source()
         t.ad = Addition(
-            SOURCE,
+            t.source,
             'a-list',
             'A new task',
             {'TAGS': 'a-tag', 'P': '3'},
@@ -67,16 +69,18 @@ class AdditionTests(TestCase):
 
             path.assert_not_called()
 
-    @patch(f'{SRC}.NamedList', autospec=True)
-    def test_path(t, named_list: MagicMock) -> None:
-        # Two reads: discovery reads every list in the source.
+    def test_source(t) -> None:
+        ret = t.ad.source
+        t.assertIs(ret, SOURCE)
+
+    def test_path(t) -> None:
+        # Two reads: the name is looked up once.
         ret = t.ad.path
-        named_list.assert_called_once_with(SOURCE, 'a-list')
-        t.assertIs(ret, named_list.return_value.path)
+        t.assertIs(ret, ANOTHER_PATH)
 
         again = t.ad.path
         t.assertIs(again, ret)
-        named_list.assert_called_once_with(SOURCE, 'a-list')
+        t.source.named.assert_called_once_with('a-list')
 
     @patch.object(Addition, 'document', new_callable=PropertyMock)
     def test_text(t, document: PropertyMock) -> None:
@@ -290,18 +294,16 @@ class SubtaskAdditionTests(TestCase):
 
     def test_source(t) -> None:
         ret = t.sa.source
-        t.assertIs(ret, t.task.source)
+        t.assertIs(ret, SOURCE)
 
-    @patch(f'{SRC}.NamedList', autospec=True)
-    def test_path(t, named_list: MagicMock) -> None:
-        # Two reads: discovery reads every list in the source.
+    def test_path(t) -> None:
+        # Two reads: the name is looked up once.
         ret = t.sa.path
-        named_list.assert_called_once_with(SOURCE, 'a-list')
-        t.assertIs(ret, named_list.return_value.path)
+        t.assertIs(ret, ANOTHER_PATH)
 
         again = t.sa.path
         t.assertIs(again, ret)
-        named_list.assert_called_once_with(SOURCE, 'a-list')
+        t.task.source.named.assert_called_once_with('a-list')
 
     @patch.object(SubtaskAddition, 'document', new_callable=PropertyMock)
     def test_text(t, document: PropertyMock) -> None:

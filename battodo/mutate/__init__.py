@@ -30,8 +30,9 @@ change.
 A write to an existing task is built on the `Task` its caller built,
 so the write edits the document that selection read.
 
-The package re-exports the names that outside code reads, so
-`battodo.mutate` stays the one import path.
+The package re-exports the names of its modules that outside code reads.
+A write to a list that no file carries raises the `ListError` of
+`battodo.lists`.
 """
 
 from .addition import Addition, SubtaskAddition
@@ -47,6 +48,5 @@ from .changeset import (
     LogEntry,
 )
 from .completion import Completion, CompletionLines, TaskCompletion
-from .named_list import ListError
 from .reopen import Reopen
 from .update import Update

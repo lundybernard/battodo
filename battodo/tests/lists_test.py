@@ -1,10 +1,21 @@
 from pathlib import Path
 from unittest import TestCase
-from unittest.mock import MagicMock, Mock, call, create_autospec, patch
+from unittest.mock import (
+    MagicMock,
+    Mock,
+    PropertyMock,
+    call,
+    create_autospec,
+    patch,
+    sentinel,
+)
 
 from ..lists import (
     COUNT_ERROR,
+    ListError,
     TodoDocument,
+    TodoList,
+    TodoSource,
     category_order,
     discover_lists,
     full_view,
@@ -14,12 +25,10 @@ from ..lists import (
 SRC = 'battodo.lists'
 
 
-def md(name: str, text: str) -> MagicMock:
-    """A stand-in file: one that can be read, and can be sorted."""
+def md(text: str) -> MagicMock:
+    """A stand-in file: one that can be read."""
     path = MagicMock(spec=Path)
-    path.name = name
     path.read_text.return_value = text
-    path.__lt__.side_effect = lambda other: name < other.name
     return path
 
 
@@ -30,74 +39,184 @@ def document(open_headings: list[int]) -> MagicMock:
     return doc
 
 
+def a_list(name: str) -> Mock:
+    """A stand-in list that carries `name`."""
+    # `name` as a keyword would name the mock itself.
+    todo = Mock(spec=['name'])
+    todo.name = name
+    return todo
+
+
 class DiscoverListsTests(TestCase):
     """Unit tests for battodo.lists.discover_lists."""
 
-    TodoDocument: MagicMock
+    @patch(f'{SRC}.TodoSource', autospec=True)
+    def test_paths(t, todo_source: MagicMock) -> None:
+        todo_source.return_value.lists = [
+            Mock(spec=['path'], path=path)
+            for path in (sentinel.path, sentinel.another_path)
+        ]
+
+        ret = discover_lists(sentinel.directory)
+
+        # The source decides which files are lists, and their order.
+        todo_source.assert_called_once_with(sentinel.directory)
+        t.assertEqual(ret, [sentinel.path, sentinel.another_path])
+
+
+class TodoSourceTests(TestCase):
+    """Unit tests for battodo.lists.TodoSource."""
 
     def setUp(t) -> None:
-        patcher = patch(f'{SRC}.TodoDocument', autospec=True)
-        t.TodoDocument = patcher.start()
-        t.addCleanup(patcher.stop)
+        t.path = MagicMock(spec=Path)
+        t.directory = Mock(spec=Path)
+        t.directory.expanduser.return_value = t.path
+        t.ts = TodoSource(t.directory)
 
-        t.work = md('work.md', 'work-list text')
-        t.backlog = md('backlog.md', 'backlog-list text')
-        t.prose = md('SCHEMA.md', 'schema text')
-        t.documents = {
-            'work-list text': document([2]),
-            'backlog-list text': document([0]),
-            'schema text': document([]),
-        }
-        t.TodoDocument.side_effect = t.documents.__getitem__
-        t.dir = Mock(spec=Path)
-        t.dir.is_dir.return_value = True
-        t.dir.glob.return_value = [t.work, t.prose, t.backlog]
+    def test_from_config(t) -> None:
+        conf = Mock(spec=['view'])
+        conf.view = Mock(spec=['source_dir'], source_dir='~/a-source-dir')
 
-    def test_open_section(t) -> None:
-        ret = discover_lists(t.dir)
+        ret = TodoSource.from_config(conf)
 
-        with t.subTest('each file is parsed from its text'):
-            t.assertEqual(
-                t.TodoDocument.mock_calls,
-                [
-                    call('work-list text'),
-                    call('schema text'),
-                    call('backlog-list text'),
-                ],
-            )
+        # Unexpanded, so an unknown home directory is no refusal here.
+        t.assertEqual(ret._directory, Path('~/a-source-dir'))
 
-        with t.subTest('a list is a file with an open heading'):
-            t.assertEqual(ret, [t.backlog, t.work])
+    def test_path(t) -> None:
+        ret = t.ts.path
+        t.assertIs(ret, t.path)
 
-        with t.subTest('which is what an ad-hoc name is admitted on'):
-            t.assertIn(t.backlog, ret)
+    @patch.object(TodoSource, '_files', new_callable=PropertyMock)
+    def test_lists(t, files: PropertyMock) -> None:
+        listed, prose, another = (
+            Mock(spec=['document'], document=document(open_headings))
+            for open_headings in ([2], [], [0])
+        )
+        files.return_value = [listed, prose, another]
 
-        with t.subTest('prose without one is not a list'):
-            t.assertNotIn(t.prose, ret)
+        with t.subTest('each file with an open heading, in file order'):
+            ret = t.ts.lists
+            t.assertEqual(ret, [listed, another])
 
-    def test_order(t) -> None:
-        ret = discover_lists(t.dir)
+        with t.subTest('a second read answers from the same snapshot'):
+            again = t.ts.lists
+            t.assertIs(again, ret)
+            files.assert_called_once_with()
 
+    @patch(f'{SRC}.TodoList', autospec=True)
+    @patch.object(TodoSource, '_paths', new_callable=PropertyMock)
+    def test__files(t, paths: PropertyMock, todo_list: MagicMock) -> None:
+        paths.return_value = [md('a-list text'), md('another-list text')]
+        todo_list.side_effect = [sentinel.a_list, sentinel.another_list]
+
+        ret = t.ts._files
+
+        t.assertEqual(ret, [sentinel.a_list, sentinel.another_list])
         t.assertEqual(
-            [path.name for path in ret],
-            ['backlog.md', 'work.md'],
+            todo_list.mock_calls,
+            [
+                call(paths.return_value[0], 'a-list text'),
+                call(paths.return_value[1], 'another-list text'),
+            ],
         )
 
-    def test_markdown(t) -> None:
-        discover_lists(t.dir)
-        # Only markdown is ever considered.
-        t.dir.glob.assert_called_with('*.md')
+    def test__paths(t) -> None:
+        dashed, plain = Path('/a-source/a-b.md'), Path('/a-source/a.md')
+        t.path.glob.return_value = [plain, dashed]
 
-    def test_absent(t) -> None:
-        t.dir.is_dir.return_value = False
+        with t.subTest('each markdown file, sorted by its path'):
+            t.path.is_dir.return_value = True
 
-        ret = discover_lists(t.dir)
+            ret = t.ts._paths
 
-        with t.subTest('a directory that is not there yields nothing'):
+            # By path, `a-b.md` leads. By name, `a` would.
+            t.assertEqual(ret, [dashed, plain])
+            t.path.glob.assert_called_once_with('*.md')
+
+        with t.subTest('none, where the directory is missing'):
+            t.path.reset_mock()
+            t.path.is_dir.return_value = False
+
+            ret = t.ts._paths
+
             t.assertEqual(ret, [])
 
-        with t.subTest('and is not searched at all'):
-            t.dir.glob.assert_not_called()
+    @patch(f'{SRC}.Journal', autospec=True)
+    def test_journal(t, journal: MagicMock) -> None:
+        # Two reads: one journal answers every reader.
+        ret = t.ts.journal
+        t.assertIs(ret, journal.return_value)
+
+        again = t.ts.journal
+        t.assertIs(again, ret)
+        # Unexpanded, so an unknown home directory is no refusal here.
+        journal.assert_called_once_with(t.directory)
+
+    @patch.object(TodoSource, '_names', new_callable=PropertyMock)
+    @patch.object(TodoSource, 'path', new_callable=PropertyMock)
+    def test_named(t, path: PropertyMock, names: PropertyMock) -> None:
+        path.return_value = Path('/a-source')
+        names.return_value = 'a-list, another-list'
+        longer, listed = a_list('a-list-of-more'), a_list('a-list')
+        t.ts.lists = [longer, listed]
+
+        with t.subTest('the list that carries the whole name'):
+            ret = t.ts.named('a-list')
+            t.assertIs(ret, listed)
+
+        with t.subTest('no list does: refused, each name listed'):
+            with t.assertRaises(ListError) as caught:
+                t.ts.named('a-typo')
+
+            t.assertEqual(
+                str(caught.exception),
+                "no list named 'a-typo' in /a-source; "
+                'available: a-list, another-list',
+            )
+
+    def test__names(t) -> None:
+        t.ts.lists = [a_list('a-list'), a_list('another-list')]
+        ret = t.ts._names
+        t.assertEqual(ret, 'a-list, another-list')
+
+
+class TodoListTests(TestCase):
+    """Unit tests for battodo.lists.TodoList."""
+
+    def setUp(t) -> None:
+        t.tl = TodoList(Path('/a-source/a-list.md'), 'a-list text')
+
+    def test_name(t) -> None:
+        ret = t.tl.name
+        t.assertEqual(ret, 'a-list')
+
+    @patch(f'{SRC}.TodoDocument', autospec=True)
+    def test_document(t, todo_document: MagicMock) -> None:
+        # Two reads: the file is parsed once.
+        ret = t.tl.document
+        t.assertIs(ret, todo_document.return_value)
+
+        again = t.tl.document
+        t.assertIs(again, ret)
+        todo_document.assert_called_once_with('a-list text')
+
+    def test_parked(t) -> None:
+        with t.subTest('a list that holds the marker'):
+            t.tl._text = '# A list\n\n<!-- battodo:parked -->\n'
+            ret = t.tl.parked
+            t.assertIs(ret, True)
+
+        with t.subTest('a list without it'):
+            t.tl._text = '# A list\n'
+            ret = t.tl.parked
+            t.assertIs(ret, False)
+
+    @patch(f'{SRC}.category_order', autospec=True)
+    @patch.object(TodoList, 'name', new_callable=PropertyMock)
+    def test_order(t, name: PropertyMock, category_order: MagicMock) -> None:
+        ret = t.tl.order
+        category_order.assert_called_once_with(name.return_value)
+        t.assertIs(ret, category_order.return_value)
 
 
 class CategoryOrderTests(TestCase):

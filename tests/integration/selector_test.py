@@ -8,6 +8,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
+from battodo.lists import TodoSource
 from battodo.selector import SelectionError, TaskSelection
 
 WORK = """# Work
@@ -54,33 +55,12 @@ class TaskSelectionTests(TestCase):
     def error(t, selector: str) -> str:
         """The message a failed resolution carries."""
         with t.assertRaises(SelectionError) as caught:
-            _ = TaskSelection(t.dir, selector).record
+            _ = TaskSelection(TodoSource(t.dir), selector).record
         return str(caught.exception)
-
-    def test_lists(t) -> None:
-        lists = TaskSelection(t.dir, 'Bare').lists
-
-        with t.subTest('every todo list, in name order, completed.md aside'):
-            t.assertEqual(
-                [path.name for path, _ in lists],
-                ['chores.md', 'work.md'],
-            )
-
-        with t.subTest('each one parsed'):
-            t.assertEqual(
-                [task.title for _, doc in lists for task in doc.tasks],
-                [
-                    'Chase invoice 9o71lx',
-                    'Follow up on pck001',
-                    'Water the plants',
-                    'Deck rebuild',
-                    'Bare',
-                ],
-            )
 
     def test_records(t) -> None:
         with t.subTest('every open task the selector reaches, at any depth'):
-            ret = TaskSelection(t.dir, 'the').records
+            ret = TaskSelection(TodoSource(t.dir), 'the').records
 
             t.assertEqual(
                 [record.task.title for record in ret],
@@ -88,11 +68,11 @@ class TaskSelectionTests(TestCase):
             )
 
         with t.subTest('a checked task is not open'):
-            ret = TaskSelection(t.dir, 'Pack tools').records
+            ret = TaskSelection(TodoSource(t.dir), 'Pack tools').records
             t.assertEqual(ret, [])
 
         with t.subTest('an id narrows out the titles that quote it'):
-            ret = TaskSelection(t.dir, '9o71lx').records
+            ret = TaskSelection(TodoSource(t.dir), '9o71lx').records
 
             t.assertEqual(
                 [record.task.title for record in ret],
@@ -100,7 +80,7 @@ class TaskSelectionTests(TestCase):
             )
 
         with t.subTest('the id of a checked task leaves the titles'):
-            ret = TaskSelection(t.dir, 'pck001').records
+            ret = TaskSelection(TodoSource(t.dir), 'pck001').records
 
             t.assertEqual(
                 [record.task.title for record in ret],
@@ -108,21 +88,21 @@ class TaskSelectionTests(TestCase):
             )
 
         with t.subTest('an id in another case is no id'):
-            ret = TaskSelection(t.dir, 'WTR001').records
+            ret = TaskSelection(TodoSource(t.dir), 'WTR001').records
             t.assertEqual(ret, [])
 
     def test_record(t) -> None:
         with t.subTest('by id, with the list that holds it'):
-            record = TaskSelection(t.dir, '9o71lx').record
+            record = TaskSelection(TodoSource(t.dir), '9o71lx').record
             t.assertEqual(record.task.title, 'Deck rebuild')
             t.assertEqual(record.path.name, 'work.md')
 
         with t.subTest('by part of a title, case-insensitively'):
-            record = TaskSelection(t.dir, 'DECK re').record
+            record = TaskSelection(TodoSource(t.dir), 'DECK re').record
             t.assertEqual(record.task.title, 'Deck rebuild')
 
         with t.subTest('a subtask, which has no id to be found by'):
-            record = TaskSelection(t.dir, 'sand the').record
+            record = TaskSelection(TodoSource(t.dir), 'sand the').record
 
             t.assertEqual(
                 [task.title for task in record.ancestry],

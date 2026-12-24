@@ -63,13 +63,11 @@ class UpdateTests(TestCase):
 
     def test_source(t) -> None:
         ret = t.up.source
-        t.assertIs(ret, t.task.source)
+        t.assertIs(ret, SOURCE)
 
-    @patch(f'{SRC}.NamedList', autospec=True)
-    def test_path(t, named_list: MagicMock) -> None:
+    def test_path(t) -> None:
         with t.subTest('the list that holds the task'):
             ret = t.up.path
-            named_list.assert_not_called()
             t.assertIs(ret, t.task.path)
 
         with t.subTest('the list the update names'):
@@ -77,8 +75,8 @@ class UpdateTests(TestCase):
 
             ret = t.up.path
 
-            named_list.assert_called_once_with(SOURCE, 'another-list')
-            t.assertIs(ret, named_list.return_value.path)
+            t.task.source.named.assert_called_once_with('another-list')
+            t.assertIs(ret, ANOTHER_PATH)
 
     def test_moved(t) -> None:
         with t.subTest('a task that stays in its list'):

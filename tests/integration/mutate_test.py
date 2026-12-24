@@ -15,6 +15,7 @@ from unittest import TestCase
 from unittest.mock import PropertyMock, patch
 
 from battodo.journal import Journal
+from battodo.lists import ListError, TodoSource
 from battodo.mutate import (
     Addition,
     Annotation,
@@ -24,7 +25,6 @@ from battodo.mutate import (
     Completion,
     CompletionLines,
     Event,
-    ListError,
     Reopen,
     SubtaskAddition,
     TaskCompletion,
@@ -345,7 +345,7 @@ class AdditionTests(TestCase):
     def setUp(t) -> None:
         t.source = a_source(t)
         t.ad = Addition(
-            t.source,
+            TodoSource(t.source),
             'a-list',
             'A new task',
             {'TAGS': 'a-tag', 'P': '3'},
@@ -371,7 +371,9 @@ class AdditionTests(TestCase):
             t.assertEqual(ret, t.source / 'a-list.md')
 
         with t.subTest('a name no list carries'):
-            missing = Addition(t.source, 'a-missing-list', 'X', {}, TODAY)
+            missing = Addition(
+                TodoSource(t.source), 'a-missing-list', 'X', {}, TODAY
+            )
 
             with t.assertRaises(ListError) as caught:
                 _ = missing.path
@@ -388,7 +390,9 @@ class AdditionTests(TestCase):
             t.assertEqual(ret, with_line(A_LIST, 13, t.ad.entry))
 
         with t.subTest('an empty open section takes it under its heading'):
-            empty = Addition(t.source, 'another-list', 'X', {}, TODAY)
+            empty = Addition(
+                TodoSource(t.source), 'another-list', 'X', {}, TODAY
+            )
             ret = empty.text
             t.assertEqual(ret, f'{ANOTHER_LIST}{empty.entry}\n')
 
@@ -438,7 +442,9 @@ class AdditionTests(TestCase):
         }
         for name, (fields, message) in refused.items():
             with t.subTest(name):
-                refusal = Addition(t.source, 'a-list', 'X', fields, TODAY)
+                refusal = Addition(
+                    TodoSource(t.source), 'a-list', 'X', fields, TODAY
+                )
 
                 with t.assertRaises(ValueError) as caught:
                     _ = refusal.text
@@ -457,7 +463,9 @@ class AdditionTests(TestCase):
         }
         for name, (title, message) in broken.items():
             with t.subTest(name):
-                refusal = Addition(t.source, 'a-list', title, {}, TODAY)
+                refusal = Addition(
+                    TodoSource(t.source), 'a-list', title, {}, TODAY
+                )
 
                 with t.assertRaises(ValueError) as caught:
                     _ = refusal.text
@@ -519,7 +527,7 @@ class AdditionTests(TestCase):
 
         with t.subTest('the attributes go on its event'):
             added = Addition(
-                t.source,
+                TodoSource(t.source),
                 'a-list',
                 'A new task',
                 {},
@@ -563,7 +571,7 @@ class SubtaskAdditionTests(TestCase):
     def setUp(t) -> None:
         t.source = a_source(t)
         t.sa = SubtaskAddition(
-            Task(t.source, '9o71lx', TODAY),
+            a_task(t.source, '9o71lx', TODAY),
             'a-list',
             'A new subtask',
             {'LOE': '2'},
@@ -770,7 +778,7 @@ class SubtaskAdditionTests(TestCase):
 
         with t.subTest('the attributes go on the TaskAdded alone'):
             unidentified = SubtaskAddition(
-                Task(t.source, 'A task with no id', TODAY),
+                a_task(t.source, 'A task with no id', TODAY),
                 'a-list',
                 'A new subtask',
                 {},
@@ -804,7 +812,7 @@ class UpdateTests(TestCase):
     def setUp(t) -> None:
         t.source = a_source(t)
         t.up = Update(
-            Task(t.source, '9o71lx', TODAY),
+            a_task(t.source, '9o71lx', TODAY),
             {'P': '5', 'DUE': '2026-09-01'},
             title='A renamed task',
         )
@@ -826,7 +834,7 @@ class UpdateTests(TestCase):
 
         with t.subTest('a task with no id is given one'):
             unidentified = Update(
-                Task(t.source, 'A task with no id', TODAY),
+                a_task(t.source, 'A task with no id', TODAY),
                 {'P': '5'},
             )
 
@@ -855,14 +863,14 @@ class UpdateTests(TestCase):
 
         with t.subTest('a repeat of None clears it, the due date kept'):
             cleared = Update(
-                Task(t.source, 'rr01ab', TODAY), {'REPEAT': 'None'}
+                a_task(t.source, 'rr01ab', TODAY), {'REPEAT': 'None'}
             )
             ret = cleared.text
             t.assertEqual(ret, A_LIST.replace(' [REPEAT:7d]', ''))
 
         with t.subTest('a repeat on a subtask, the due date kept'):
             changed = Update(
-                Task(a_stepped_source(t), 'ps01ab', TODAY), {'REPEAT': '1w'}
+                a_task(a_stepped_source(t), 'ps01ab', TODAY), {'REPEAT': '1w'}
             )
             ret = changed.text
             t.assertEqual(
@@ -874,14 +882,15 @@ class UpdateTests(TestCase):
 
         with t.subTest('and None clears the repeat of a subtask'):
             cleared = Update(
-                Task(a_stepped_source(t), 'rs01ab', TODAY), {'REPEAT': 'None'}
+                a_task(a_stepped_source(t), 'rs01ab', TODAY),
+                {'REPEAT': 'None'},
             )
             ret = cleared.text
             t.assertEqual(ret, STEPPED_LIST.replace(' [REPEAT:7d]', ''))
 
         with t.subTest('a value the task holds is not written again'):
             kept = Update(
-                Task(a_fielded_source(t), 'ef01ab', TODAY),
+                a_task(a_fielded_source(t), 'ef01ab', TODAY),
                 {'P': '2', 'TAGS': 'another-tag'},
                 description='A description line, indented by hand.',
             )
@@ -901,20 +910,20 @@ class UpdateTests(TestCase):
         fielded = a_fielded_source(t)
         refused = {
             'an update that names nothing': (
-                Update(Task(t.source, '9o71lx', TODAY), {}),
+                Update(a_task(t.source, '9o71lx', TODAY), {}),
                 'nothing to update',
             ),
             'a value that does not read': (
-                Update(Task(t.source, '9o71lx', TODAY), {'DUE': 'x'}),
+                Update(a_task(t.source, '9o71lx', TODAY), {'DUE': 'x'}),
                 "DUE must be an ISO date, not 'x'",
             ),
             'the repeat the task carries, and no other change': (
-                Update(Task(t.source, 'rr01ab', TODAY), {'REPEAT': '7d'}),
+                Update(a_task(t.source, 'rr01ab', TODAY), {'REPEAT': '7d'}),
                 'nothing to update',
             ),
             'the title the task holds, and no other change': (
                 Update(
-                    Task(fielded, 'ef01ab', TODAY),
+                    a_task(fielded, 'ef01ab', TODAY),
                     {},
                     title='A task with every field',
                 ),
@@ -922,7 +931,7 @@ class UpdateTests(TestCase):
             ),
             'the title the task holds, a trailing space aside': (
                 Update(
-                    Task(fielded, 'ef01ab', TODAY),
+                    a_task(fielded, 'ef01ab', TODAY),
                     {},
                     title='A task with every field ',
                 ),
@@ -936,7 +945,7 @@ class UpdateTests(TestCase):
             ),
             'the list the task is in, and no other change': (
                 Update(
-                    Task(t.source, '9o71lx', TODAY),
+                    a_task(t.source, '9o71lx', TODAY),
                     {},
                     list_name='a-list',
                 ),
@@ -944,7 +953,7 @@ class UpdateTests(TestCase):
             ),
             'an open task with its subtasks': (
                 Update(
-                    Task(t.source, '9o71lx', TODAY),
+                    a_task(t.source, '9o71lx', TODAY),
                     {},
                     with_subtasks=True,
                 ),
@@ -961,7 +970,7 @@ class UpdateTests(TestCase):
             t.assertEqual(ret.raw, A_TASK)
 
         with t.subTest('a subtask with no field'):
-            t.up.task = Task(t.source, 'A fieldless subtask', TODAY)
+            t.up.task = a_task(t.source, 'A fieldless subtask', TODAY)
             t.up.fields = {'DUE': '2026-09-01'}
 
             ret = t.up.node
@@ -970,13 +979,13 @@ class UpdateTests(TestCase):
 
         refused = {
             'a field only the top-level task carries': (
-                Update(Task(t.source, 'A subtask of', TODAY), {'P': '5'}),
+                Update(a_task(t.source, 'A subtask of', TODAY), {'P': '5'}),
                 ValueError,
                 'P belongs to the top-level task',
             ),
             'a subtask, which moves with its top-level task': (
                 Update(
-                    Task(t.source, 'A subtask of it', TODAY),
+                    a_task(t.source, 'A subtask of it', TODAY),
                     {},
                     list_name='another-list',
                 ),
@@ -984,7 +993,7 @@ class UpdateTests(TestCase):
                 "'A subtask of it' is a subtask",
             ),
             'a selector that names no task': (
-                Update(Task(t.source, 'nothing', TODAY), {'P': '5'}),
+                Update(a_task(t.source, 'nothing', TODAY), {'P': '5'}),
                 SelectionError,
                 "no open task matches 'nothing'",
             ),
@@ -1000,7 +1009,7 @@ class UpdateTests(TestCase):
 
         with t.subTest('the list a move names'):
             t.up = Update(
-                Task(t.source, '9o71lx', TODAY),
+                a_task(t.source, '9o71lx', TODAY),
                 {},
                 list_name='another-list',
             )
@@ -1008,7 +1017,9 @@ class UpdateTests(TestCase):
             t.assertEqual(ret, t.source / 'another-list.md')
 
         with t.subTest('a list that is not there is refused'):
-            t.up = Update(Task(t.source, '9o71lx', TODAY), {}, list_name='wrk')
+            t.up = Update(
+                a_task(t.source, '9o71lx', TODAY), {}, list_name='wrk'
+            )
 
             with t.assertRaisesRegex(ListError, "no list named 'wrk'"):
                 _ = t.up.path
@@ -1024,7 +1035,7 @@ class UpdateTests(TestCase):
 
         with t.subTest('a move takes the whole block to the other list'):
             moved = Update(
-                Task(t.source, '9o71lx', TODAY),
+                a_task(t.source, '9o71lx', TODAY),
                 {'P': '5'},
                 list_name='another-list',
             )
@@ -1082,7 +1093,7 @@ class UpdateTests(TestCase):
 
         with t.subTest('a task with no id: the stream of its new id'):
             child = Update(
-                Task(t.source, 'A subtask of it', TODAY),
+                a_task(t.source, 'A subtask of it', TODAY),
                 {'DUE': '2026-09-01'},
             )
 
@@ -1092,7 +1103,7 @@ class UpdateTests(TestCase):
 
         with t.subTest('a subtask records where it sits'):
             t.up = Update(
-                Task(t.source, 'A subtask of it', TODAY),
+                a_task(t.source, 'A subtask of it', TODAY),
                 {'DUE': '2026-09-01'},
             )
             (event,) = t.up.events
@@ -1102,7 +1113,7 @@ class UpdateTests(TestCase):
 
         with t.subTest('the attributes, where any are given'):
             t.up = Update(
-                Task(t.source, '9o71lx', TODAY),
+                a_task(t.source, '9o71lx', TODAY),
                 {'P': '5'},
                 attrs={'cost': '45.00'},
             )
@@ -1116,17 +1127,17 @@ class UpdateTests(TestCase):
 
     def test_delta(t) -> None:
         unidentified = Update(
-            Task(t.source, 'A task with no id', TODAY),
+            a_task(t.source, 'A task with no id', TODAY),
             {'P': '5'},
         )
         cases = {
             'a cleared repeat, against null': (
-                Update(Task(t.source, 'rr01ab', TODAY), {'REPEAT': 'None'}),
+                Update(a_task(t.source, 'rr01ab', TODAY), {'REPEAT': 'None'}),
                 {'REPEAT': ['7d', None]},
             ),
             'a value the task holds stays out': (
                 Update(
-                    Task(a_fielded_source(t), 'ef01ab', TODAY),
+                    a_task(a_fielded_source(t), 'ef01ab', TODAY),
                     {'P': '2', 'DUE': '20260901', 'TAGS': 'another-tag'},
                     title='A task with every field',
                     description='A description line, indented by hand.',
@@ -1139,7 +1150,7 @@ class UpdateTests(TestCase):
             ),
             'a move: the list it leaves and the list it joins': (
                 Update(
-                    Task(t.source, '9o71lx', TODAY),
+                    a_task(t.source, '9o71lx', TODAY),
                     {},
                     list_name='another-list',
                 ),
@@ -1506,7 +1517,7 @@ class CompletionTests(TestCase):
 
         with t.subTest('each journal line it appends names the given day'):
             source = a_source(t)
-            task = Task(source, 'A subtask that does not', GIVEN_DAY)
+            task = a_task(source, 'A subtask that does not', GIVEN_DAY)
 
             Completion(task).write()
 
@@ -1995,7 +2006,7 @@ class AnnotationTests(TestCase):
 
         refused = {
             'a note that carries nothing, before the selector': (
-                Annotation(Task(t.source, 'nothing', TODAY), {}),
+                Annotation(a_task(t.source, 'nothing', TODAY), {}),
                 ValueError,
                 'nothing to note: give a note or an attribute',
             ),
@@ -2202,7 +2213,7 @@ class ChangesetTests(TestCase):
     @patch.object(Completion, 'events', new_callable=PropertyMock)
     def test_from_mutation(t, completion_events: PropertyMock) -> None:
         with t.subTest('the values of the write object, as it reads each'):
-            update = Update(Task(t.source, '9o71lx', TODAY), {'P': '5'})
+            update = Update(a_task(t.source, '9o71lx', TODAY), {'P': '5'})
 
             ret = Changeset.from_mutation(update)
 
@@ -2831,6 +2842,11 @@ class TaskCompletionTests(TestCase):
             t.assertEqual(ret.payload['attrs'], {'cost': '45.00'})
 
 
+def a_task(source: Path, selector: str, today: date) -> Task:
+    """The task `selector` names in `source`, on the day `today`."""
+    return Task(TodoSource(source), selector, today)
+
+
 def a_source(t: TestCase) -> Path:
     """A source directory holding both lists, removed at the end."""
     tmp = TemporaryDirectory()
@@ -2865,7 +2881,7 @@ def reopen_of(
     **named: Any,
 ) -> Reopen:
     """A reopen of the closed task `selector` names in `source`."""
-    return Reopen(Task(source, selector, TODAY), TZ, fields or {}, **named)
+    return Reopen(a_task(source, selector, TODAY), TZ, fields or {}, **named)
 
 
 def a_no_id_parent_source(t: TestCase) -> Path:
@@ -2899,7 +2915,7 @@ def lines_of(
     scratched: bool = False,
 ) -> CompletionLines:
     """The lines a close of the task `selector` names edits, on `day`."""
-    ancestry = Task(source, selector, day).ancestry
+    ancestry = a_task(source, selector, day).ancestry
     return CompletionLines(ancestry, day, scratched)
 
 
@@ -2910,7 +2926,7 @@ def record_of(
     scratched: bool = False,
 ) -> TaskCompletion:
     """The record of a close of the task `task_id` names, on TODAY."""
-    ancestry = Ancestry(Task(source, task_id, TODAY).ancestry)
+    ancestry = Ancestry(a_task(source, task_id, TODAY).ancestry)
     gained = recurrence_fields or {}
     return TaskCompletion(
         ancestry, task_id, gained, TODAY, 'a-list', scratched=scratched
@@ -2934,7 +2950,7 @@ def with_lines(text: str, index: int, lines: list[str]) -> str:
 def described_addition(source: Path, description: str) -> Addition:
     """A new task in `a-list` that carries `description`."""
     return Addition(
-        source,
+        TodoSource(source),
         'a-list',
         'A new task',
         {},
@@ -2945,7 +2961,7 @@ def described_addition(source: Path, description: str) -> Addition:
 
 def described_update(source: Path, selector: str, description: str) -> Update:
     """An update that names only a description."""
-    return Update(Task(source, selector, TODAY), {}, description=description)
+    return Update(a_task(source, selector, TODAY), {}, description=description)
 
 
 def id_on(line: str) -> str:
@@ -2964,7 +2980,7 @@ def subtask(
 ) -> SubtaskAddition:
     """A new subtask under the task `parent` names."""
     return SubtaskAddition(
-        Task(source, parent, TODAY),
+        a_task(source, parent, TODAY),
         list_name,
         title,
         fields or {},
@@ -2987,7 +3003,7 @@ def completion_of(
     attrs: dict[str, str] | None = None,
 ) -> Completion:
     """The completion of the task `selector` names."""
-    return Completion(Task(source, selector, TODAY), attrs=attrs)
+    return Completion(a_task(source, selector, TODAY), attrs=attrs)
 
 
 def scratch_of(
@@ -2996,13 +3012,13 @@ def scratch_of(
     attrs: dict[str, str] | None = None,
 ) -> Completion:
     """The scratch of the task `selector` names."""
-    task = Task(source, selector, TODAY)
+    task = a_task(source, selector, TODAY)
     return Completion(task, attrs=attrs, scratched=True)
 
 
 def annotation_of(source: Path, selector: str) -> Annotation:
     """A note on the task `selector` names."""
-    return Annotation(Task(source, selector, TODAY), A_NOTE)
+    return Annotation(a_task(source, selector, TODAY), A_NOTE)
 
 
 def under_an_empty_id(source: Path) -> SubtaskAddition:

@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from ..history import StreamSelection, TaskStream
-from ..journal import UPDATED_EVENT, Journal, new_task_id
+from ..journal import UPDATED_EVENT, new_task_id
 from ..parser import (
     ANCESTRY_SEPARATOR,
     DESCRIPTION_INDENT,
@@ -19,7 +19,6 @@ from ..supplied import SuppliedEdit
 from ..task import Task
 from .addition import SUBTASK_INDENT
 from .changeset import Changeset, Event
-from .named_list import NamedList
 from .task_event import TaskEvent
 
 
@@ -71,7 +70,7 @@ class Reopen:
     @property
     def source(self) -> Path:
         """The source directory of the task."""
-        return self.task.source
+        return self.task.source.path
 
     @property
     def text(self) -> str:
@@ -171,20 +170,14 @@ class Reopen:
 
     @property
     def streams(self) -> list[TaskStream]:
-        """Every stream of the journal of the source."""
+        """Every stream of the journal of the source.
+
+        The source holds the journal as it stood before the write.
+        """
         return [
             TaskStream(stream_id, events, self.zone)
-            for stream_id, events in self.journal.streams.items()
+            for stream_id, events in self.task.source.journal.streams.items()
         ]
-
-    @cached_property
-    def journal(self) -> Journal:
-        """The journal of the source.
-
-        Cached: one journal reads its file once, as it stood before the
-        write.
-        """
-        return Journal(self.source)
 
     def refuse_nested_changes(self) -> None:
         """Refuse a list, or a field the top-level task owns, on a subtask.
@@ -211,7 +204,7 @@ class Reopen:
 
         The list that holds the line of a subtask. Otherwise the list
         `list_name` names, or else the list the record names. Cached:
-        discovery reads every list in the source.
+        the source is one snapshot, so the answer never changes.
 
         Raises
         ------
@@ -222,22 +215,22 @@ class Reopen:
         if held is not None:
             return held
         name = self.list_name or self.record.list_name
-        return NamedList(self.source, name).path
+        return self.task.source.named(name).path
 
     @property
     def held(self) -> Path | None:
         """The list that holds the closed line of a subtask, or None.
 
-        The lists are the ones the selection read.
+        The lists are the ones the source holds.
         """
         stream = self.stream
         if not stream.nested:
             return None
         return next(
             (
-                path
-                for path, doc in self.task.selection.lists
-                for ancestry in doc.ancestries
+                todo.path
+                for todo in self.task.source.lists
+                for ancestry in todo.document.ancestries
                     if ancestry[-1].done
                     and ancestry[-1].task_id == stream.task_id
             ),

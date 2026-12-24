@@ -61,7 +61,7 @@ class CompletionTests(TestCase):
 
     def test_source(t) -> None:
         ret = t.co.source
-        t.assertIs(ret, t.task.source)
+        t.assertIs(ret, t.task.source.path)
 
     def test_path(t) -> None:
         ret = t.co.path

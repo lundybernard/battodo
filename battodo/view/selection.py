@@ -19,13 +19,17 @@ import re
 from datetime import date, datetime
 from functools import cached_property
 from json import dumps
-from pathlib import Path
 from typing import NamedTuple
 
 from batconf import Configuration
 
-from ..lists import category_order, discover_lists, full_view, item_count
-from ..parser import OPEN_HEADING, TaskNode, TodoDocument, parse_date
+from ..lists import (
+    TodoList,
+    TodoSource,
+    full_view,
+    item_count,
+)
+from ..parser import OPEN_HEADING, TaskNode, parse_date
 from ..rank import DEFAULT_DUE_CURVE, Curve, multiplier, parse_curve, rank
 from ..repeat import WEEKDAYS
 
@@ -40,9 +44,6 @@ class SourceError(Exception):
 
 
 NO_DUE_SORTS_LAST = 'zzzz'
-# A list that carries this marker anywhere is parked. Mutations reach it,
-# and a view never shows it (ADR 0006).
-PARKED_MARKER = 'battodo:parked'
 # A view shows this many items of a category before it starts abridging.
 TOP_N = 5
 RANK_PLACES = 2
@@ -61,11 +62,11 @@ NAME_ERROR = 'view.windows names a category twice'
 
 
 class Selection:
-    """What one view shows, for one directory read at one moment."""
+    """What one view shows, for one source read at one moment."""
 
     def __init__(
         self,
-        directory: Path,
+        source: TodoSource,
         now: datetime,
         *,
         show_all: bool,
@@ -74,7 +75,7 @@ class Selection:
         windows: str = '',
         always_active: str = '',
     ) -> None:
-        self._directory = directory
+        self._source = source
         self.now = now
         self.show_all = show_all
         self._top_n = top_n
@@ -105,7 +106,7 @@ class Selection:
             or `view.all` is not true or false.
         """
         return cls(
-            Path(conf.view.source_dir),
+            TodoSource.from_config(conf),
             now,
             # The decode runs before the flag, so --all never hides a
             # bad view.all.
@@ -126,20 +127,6 @@ class Selection:
     def _limit(self) -> int | None:
         """How many items a category may show; None for all of them."""
         return None if self.show_all else self._top_n
-
-    @cached_property
-    def source(self) -> Path:
-        """The resolved source directory.
-
-        Raises
-        ------
-        SourceError
-            The directory is not there.
-        """
-        resolved = self._directory.expanduser().resolve()
-        if not resolved.is_dir():
-            raise SourceError(f'todo source directory not found: {resolved}')
-        return resolved
 
     @cached_property
     def active(self) -> set[str]:
@@ -185,22 +172,32 @@ class Selection:
         return self.now.hour
 
     @cached_property
-    def lists(self) -> list['TodoList']:
+    def _lists(self) -> list[TodoList]:
         """Every list in the source, in display order.
 
         Raises
         ------
         SourceError
-            The directory holds no todo lists.
+            The source directory is missing, or holds no todo lists.
         """
-        paths = discover_lists(self.source)
-        if not paths:
-            raise SourceError(
-                f'no todo lists (no file with a "{OPEN_HEADING}" heading) '
-                f'in: {self.source}'
-            )
-        found = [TodoList(path, self.today, self._curve) for path in paths]
-        return sorted(found, key=lambda todo: todo.order)
+        if not self._resolved.lists:
+            raise SourceError(self._refusal)
+        return sorted(self._resolved.lists, key=lambda todo: todo.order)
+
+    @cached_property
+    def _resolved(self) -> TodoSource:
+        """The source at its resolved path, which a view reads and names."""
+        return TodoSource(self._source.path.resolve())
+
+    @property
+    def _refusal(self) -> str:
+        """Why the source yields no list: it is missing, or holds none."""
+        if not self._resolved.path.is_dir():
+            return f'todo source directory not found: {self._resolved.path}'
+        return (
+            f'no todo lists (no file with a "{OPEN_HEADING}" heading) '
+            f'in: {self._resolved.path}'
+        )
 
     @cached_property
     def _curve(self) -> Curve:
@@ -213,7 +210,7 @@ class Selection:
         """
         return parse_curve(self.rank_due_curve)
 
-    def _shows(self, todo: 'TodoList') -> bool:
+    def _shows(self, todo: TodoList) -> bool:
         """Whether `todo` has any place in this view.
 
         A category with windows is shown while it is active, or whenever
@@ -224,8 +221,8 @@ class Selection:
         Opting out is not a window, and nothing reopens it: a parked
         list stays out of every view.
         """
-        scheduled = todo.category in self._schedule
-        shut = scheduled and todo.category not in self.active
+        scheduled = todo.name in self._schedule
+        shut = scheduled and todo.name not in self.active
         if shut and not self.show_all:
             return False
         return not todo.parked
@@ -234,10 +231,22 @@ class Selection:
     def categories(self) -> list['Category']:
         """The categories a view renders, each with its rows."""
         return [
-            Category(todo.category, todo.rows, self._limit)
-            for todo in self.lists
-                if self._shows(todo) and todo.rows
+            category
+            for category in self._every_category
+                if self._shows(category.todo) and category.rows
         ]  # fmt: skip
+
+    @property
+    def _every_category(self) -> list['Category']:
+        """A category per list, in display order, shown or not.
+
+        Each list takes the curve, so a curve that does not decode is
+        refused even where the view shows no list.
+        """
+        return [
+            Category(todo, self.today, self._curve, self._limit)
+            for todo in self._lists
+        ]
 
 
 def parse_windows(text: str) -> dict[str, list['Window']]:
@@ -305,40 +314,28 @@ class Window(NamedTuple):
         return self.first <= day <= self.last and self.start <= hour < self.end
 
 
-class TodoList:
-    """One discovered list file: where it sorts, and what is open in it."""
+class Category:
+    """One list's place in a view: what it shows, and what it holds back.
 
-    def __init__(self, path: Path, today: date, curve: Curve) -> None:
-        self.path = path
-        self.today = today
+    The open tasks of `todo` rank on the day and the curve of the view.
+    """
+
+    def __init__(
+        self,
+        todo: TodoList,
+        today: date,
+        curve: Curve,
+        limit: int | None,
+    ) -> None:
+        self.todo = todo
+        self._today = today
         self._curve = curve
+        self._limit = limit
 
-    @cached_property
-    def category(self) -> str:
-        """The list's name: the file's name without its extension."""
-        return self.path.stem
-
-    @cached_property
-    def text(self) -> str:
-        return self.path.read_text()
-
-    @cached_property
-    def _document(self) -> TodoDocument:
-        """The list file, parsed."""
-        return TodoDocument(self.text)
-
-    @cached_property
-    def _open_rows(self) -> list['Row']:
-        """A row per open top-level task."""
-        return [
-            Row(task, self.today, self._curve)
-            for task in self._document.tasks
-                if not task.done
-        ]  # fmt: skip
-
-    @cached_property
-    def parked(self) -> bool:
-        return PARKED_MARKER in self.text
+    @property
+    def name(self) -> str:
+        """The name of the list."""
+        return self.todo.name
 
     @cached_property
     def rows(self) -> list['Row']:
@@ -346,23 +343,13 @@ class TodoList:
         return sorted(self._open_rows, key=lambda row: row.key)
 
     @property
-    def order(self) -> tuple[int, str]:
-        """Where this list sits among the others."""
-        return category_order(self.category)
-
-
-class Category:
-    """One list's place in a view: what it shows, and what it holds back."""
-
-    def __init__(
-        self,
-        name: str,
-        rows: list['Row'],
-        limit: int | None,
-    ) -> None:
-        self.name = name
-        self.rows = rows
-        self._limit = limit
+    def _open_rows(self) -> list['Row']:
+        """A row per open top-level task."""
+        return [
+            Row(task, self._today, self._curve)
+            for task in self.todo.document.tasks
+                if not task.done
+        ]  # fmt: skip
 
     @property
     def shown(self) -> list['Row']:

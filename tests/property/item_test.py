@@ -17,6 +17,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from battodo.item import Item, ItemJsonView, ItemView
+from battodo.lists import TodoSource
 from battodo.parser import TaskNode, TodoDocument
 from battodo.rank import DEFAULT_DUE_CURVE, multiplier, parse_curve, rank
 from battodo.selector import SelectionError
@@ -145,7 +146,7 @@ def document(directory: Path, selector: str) -> str:
     """The document the item publishes, or the error text."""
     try:
         task = Task(
-            directory,
+            TodoSource(directory),
             selector,
             TODAY,
         )
@@ -229,7 +230,7 @@ def rendering(directory: Path, selector: str) -> str:
     """The item as its view renders it, or the error text."""
     try:
         task = Task(
-            directory,
+            TodoSource(directory),
             selector,
             TODAY,
         )

@@ -13,7 +13,6 @@ logging configuration from `logconf`.
 
 from datetime import datetime
 from importlib.resources import files
-from pathlib import Path
 
 from batconf import Configuration
 
@@ -26,7 +25,7 @@ from .completed import (
 )
 from .history import HistoryJsonView, HistoryView, TaskHistory
 from .item import Item, ItemJsonView, ItemView
-from .lists import item_count
+from .lists import TodoSource, item_count
 from .mutate import (
     Addition,
     Annotation,
@@ -64,11 +63,6 @@ _MANUAL = 'SKILL.md'
 # The line that closes the YAML frontmatter at the head of the manual.
 # No newline precedes the opening line, so the first match is the close.
 _FRONTMATTER_END = '\n---\n'
-
-
-def _source(conf: Configuration) -> Path:
-    """The source directory the configuration names, `~` expanded."""
-    return Path(conf.view.source_dir).expanduser()
 
 
 def _is_json(conf: Configuration) -> bool:
@@ -299,10 +293,11 @@ def add_item(
             'TAGS': tags,
         }
     )
+    source = TodoSource.from_config(conf)
     addition: Addition | SubtaskAddition
     if parent is None:
         addition = Addition(
-            _source(conf),
+            source,
             list_name,
             title,
             fields,
@@ -311,7 +306,7 @@ def add_item(
             attrs=checked,
         )
     else:
-        parent_task = Task(_source(conf), parent, now.date())
+        parent_task = Task(source, parent, now.date())
         addition = SubtaskAddition(
             parent_task,
             list_name,
@@ -398,7 +393,8 @@ def update_item(
         written.
     """
     checked = SuppliedAttributes(attrs, note).checked
-    task = Task(_source(conf), selector, now.date())
+    source = TodoSource.from_config(conf)
+    task = Task(source, selector, now.date())
     fields = _supplied(
         {'P': priority, 'DUE': due, 'REPEAT': repeat, 'TAGS': tags}
     )
@@ -520,7 +516,8 @@ def annotate_item(
         before anything is written.
     """
     checked = SuppliedAttributes(attrs, text).checked
-    task = Task(_source(conf), selector, now.date())
+    source = TodoSource.from_config(conf)
+    task = Task(source, selector, now.date())
     annotation = Annotation(task, checked)
     annotation.write()
     return f'{annotation.entry}\n{annotation.path}'
@@ -542,7 +539,8 @@ def backfill_items(conf: Configuration, now: datetime) -> str:
         A count for each list that changed, one per line, by list
         name. A run that stamped nothing says so instead.
     """
-    backfill = Backfill(_source(conf), now.date())
+    source = TodoSource.from_config(conf)
+    backfill = Backfill(source.path, now.date())
     backfill.write()
     stamped = backfill.lists
     if not stamped:

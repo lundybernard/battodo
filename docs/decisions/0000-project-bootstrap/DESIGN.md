@@ -97,6 +97,9 @@ an error naming the resolved directory and the stems that do exist.
 task rather than file it. Inferring the category from the title
 (SCHEMA.md's heuristics) is deferred; the list is always explicit.
 
+> Amended 2026-12-22: `TodoSource.named` resolves `<list>`, and it reaches
+> parked lists too.
+
 **Where in the file.** As the last entry of the `## Open` section, after
 the previous item's own notes and children, with every other line kept
 verbatim. `parser.append_open` is the primitive that does it: `set_field`

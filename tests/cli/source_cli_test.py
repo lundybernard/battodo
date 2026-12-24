@@ -256,6 +256,22 @@ class SourcePathTests(TestCase):
                 f'todo source directory not found: {t.home}/missing',
             )
 
+        with t.subTest('view names an unreadable list below the target'):
+            (t.source / 'folder.md').mkdir()
+
+            t.assert_view_refuses(
+                str(link),
+                f"[Errno 21] Is a directory: '{t.source}/folder.md'",
+            )
+
+    def test_missing_step(t) -> None:
+        """`view` reads a path that steps back from a missing directory."""
+        out, err, code = t.run_on(f'{t.home}/missing/../todo', 'view')
+
+        t.assertIn('A task', out)
+        t.assertEqual(code, 0)
+        t.assertEqual(err, '')
+
 
 class ParkedListTests(TestCase):
     """Round-trip tests for the commands that reach a parked list."""
