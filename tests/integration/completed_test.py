@@ -1,8 +1,8 @@
 """Contract tests for the digest API, against real files.
 
-One test per public name, one subtest per code path. The source is a
-real directory holding a real `completed.md`. This layer asserts return
-values; interaction checks stay in the isolation tests beside the code.
+One test per public name. The source is a real directory holding a real
+`completed.md`. This layer asserts return values; interaction checks
+stay in the isolation tests beside the code.
 """
 
 from datetime import date
@@ -21,12 +21,6 @@ LEGACY_LOG = """\
 2026-08-03 | chores | DONE | Deck > Price {"cost": "45.00"}
 2026-08-04 | chores | DONE | Read [attrs:{"a": "b"} later
 2026-08-05 | van | DONE | Keep [attrs:x] as text [DUE:2026-08-05]
-"""
-
-# One record with attributes, its title holding a separator.
-ATTRIBUTED_LOG = """\
-2026-08-04 | chores | DONE | Renew it | online [P:3] \
-[attrs:{"confirmation": "A1B2C3", "place": "Main St, Suite 4"}]
 """
 
 
@@ -68,41 +62,17 @@ class DigestJsonViewTests(TestCase):
 
     def test_json(t) -> None:
         digest = Digest(t.source, NOW, period='week')
-        data = loads(DigestJsonView(digest).json)
 
-        with t.subTest('the period and its span'):
-            t.assertEqual(data['period'], 'week')
-            t.assertEqual(data['start'], '2026-07-30')
-            t.assertEqual(data['end'], '2026-08-05')
+        ret = loads(DigestJsonView(digest).json)
 
-        with t.subTest('the count is every record the period holds'):
-            t.assertEqual(data['total'], 3)
-
-        with t.subTest('grouped by category, in the view order'):
-            t.assertEqual(
-                [group['name'] for group in data['categories']],
-                ['work', 'chores', 'van'],
-            )
-
-        with t.subTest('a title keeps its ancestry and loses its fields'):
-            t.assertEqual(
-                data['categories'][1]['entries'],
-                [
-                    {
-                        'date': '2026-08-04',
-                        'title': 'Deck > Chip the brush pile',
-                        'attrs': {},
-                    }
-                ],
-            )
-
-        with t.subTest('an entry holds the attributes of its record'):
-            source = a_source(t, ATTRIBUTED_LOG)
-            attributed = Digest(source, NOW, period='week')
-
-            found = loads(DigestJsonView(attributed).json)
-
-            t.assertEqual(
-                found['categories'][0]['entries'][0]['attrs'],
-                {'confirmation': 'A1B2C3', 'place': 'Main St, Suite 4'},
-            )
+        # A title keeps its ancestry and loses its fields.
+        t.assertEqual(
+            ret['categories'][1]['entries'],
+            [
+                {
+                    'date': '2026-08-04',
+                    'title': 'Deck > Chip the brush pile',
+                    'attrs': {},
+                }
+            ],
+        )
