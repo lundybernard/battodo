@@ -107,7 +107,7 @@ class TodoSource:
         return {
             name: state
             for name, state in self._replayed.items()
-                if _names_a_list(name)
+                if names_a_list(name)
         }  # fmt: skip
 
     @property
@@ -116,7 +116,7 @@ class TodoSource:
         return sorted(
             name
             for name in self._replayed
-                if not _names_a_list(name)
+                if not names_a_list(name)
         )  # fmt: skip
 
     @cached_property
@@ -182,7 +182,7 @@ class TodoSource:
         return sorted(
             path
             for path in self.path.glob('*.md')
-                if _names_a_list(path.stem)
+                if names_a_list(path.stem)
         )  # fmt: skip
 
     @cached_property
@@ -233,7 +233,7 @@ class TodoSource:
         )
 
 
-def _names_a_list(name: str) -> bool:
+def names_a_list(name: str) -> bool:
     """Whether a list file of a source can have the name.
 
     A name from the journal can hold a separator, and its path then leaves
