@@ -31,6 +31,11 @@ COMMANDS = (
     'init',
     'skill',
 )
+# The commands of each noun.
+NOUNS = {
+    'task': ('show', 'history', 'update', 'done', 'note', 'add'),
+    'list': ('add',),
+}
 
 
 class HelpTests(TestCase):
@@ -61,6 +66,18 @@ class HelpTests(TestCase):
             with t.subTest(command):
                 ret = run_cli([command, '--help'], ENV)
                 t.assertEqual(ret, (golden(f'help_{command}.txt'), '', 0))
+
+    def test_noun(t) -> None:
+        for noun, verbs in NOUNS.items():
+            with t.subTest(noun):
+                ret = run_cli([noun, '--help'], ENV)
+                t.assertEqual(ret, (golden(f'help_{noun}.txt'), '', 0))
+
+            for verb in verbs:
+                with t.subTest(f'{noun} {verb}'):
+                    ret = run_cli([noun, 'an-object', verb, '--help'], ENV)
+                    expected = golden(f'help_{noun}_{verb}.txt')
+                    t.assertEqual(ret, (expected, '', 0))
 
 
 def golden(name: str) -> str:

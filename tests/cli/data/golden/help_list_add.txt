@@ -1,0 +1,19 @@
+usage: btodo list <list> add [-h] [-p PRIORITY] [--loe LOE] [--due DUE] [--repeat REPEAT] [--tags TAGS] [--description DESCRIPTION] [--attrs ATTRS] [--note NOTE] title
+
+add a task to the list
+
+positional arguments:
+  title                 the task title, without any [FIELD:] markup
+
+options:
+  -h, --help            show this help message and exit
+  -p, --priority PRIORITY
+                        priority multiplier, 0 and up; absent reads as the neutral 1
+  --loe LOE             level of effort, a whole number of 1 or more
+  --due DUE             due date, YYYY-MM-DD
+  --repeat REPEAT       recurrence: Nd, Nw, weekly:DAY or monthly:N
+  --tags TAGS           comma-separated tags
+  --description DESCRIPTION
+                        the task description; each line of it is one description line under the task
+  --attrs ATTRS         attributes of the add: key=value, ...; a key is a lowercase identifier, a value may hold commas and =
+  --note NOTE           a note on the add; the attribute note

@@ -1,0 +1,18 @@
+usage: btodo task <selector> update [-h] [-p PRIORITY] [--due DUE] [--repeat REPEAT] [--tags TAGS] [--title TITLE] [--description DESCRIPTION] [--attrs ATTRS] [--note NOTE] [--list LIST_NAME] [--with-subtasks]
+
+change the fields or the title of one task
+
+options:
+  -h, --help            show this help message and exit
+  -p, --priority PRIORITY
+                        new priority multiplier, 0 and up
+  --due DUE             new due date, YYYY-MM-DD; None removes it
+  --repeat REPEAT       new recurrence: Nd, Nw, weekly:DAY or monthly:N; None removes it
+  --tags TAGS           replacement comma-separated tags; None removes them
+  --title TITLE         new title, without any [FIELD:] markup
+  --description DESCRIPTION
+                        new description, one description line per line; None or an empty one clears it
+  --attrs ATTRS         attributes of the update: key=value, ...; a key is a lowercase identifier, a value may hold commas and =
+  --note NOTE           a note on the update; the attribute note
+  --list LIST_NAME      move the task and its subtasks to this list: the list's filename stem, e.g. chores for chores.md
+  --with-subtasks       reopen a closed task and each closed subtask below it; without it, its subtasks stay closed

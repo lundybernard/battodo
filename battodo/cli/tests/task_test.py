@@ -1,21 +1,55 @@
 from shlex import split
 from types import SimpleNamespace
 from unittest import TestCase
-from unittest.mock import DEFAULT, patch
+from unittest.mock import DEFAULT, MagicMock, patch
 
 from ..task import (
     _done_arguments,
     _note_arguments,
     _selector,
     _update_arguments,
+    add,
     done,
     history,
     note,
     show,
+    task,
     update,
 )
 
 SRC = 'battodo.cli.task'
+
+
+class TaskTests(TestCase):
+    """Unit tests for battodo.cli.task.task."""
+
+    @patch.multiple(
+        SRC,
+        autospec=True,
+        Noun=DEFAULT,
+        _selector=DEFAULT,
+        show=DEFAULT,
+        history=DEFAULT,
+        update=DEFAULT,
+        done=DEFAULT,
+        note=DEFAULT,
+        add=DEFAULT,
+    )
+    def test_task(t, **mocks: MagicMock) -> None:
+        ret = task()
+
+        t.assertIs(ret, mocks['Noun'].return_value)
+        # The help lists the commands in this order.
+        mocks['Noun'].assert_called_once_with(
+            'task',
+            mocks['_selector'].return_value,
+            mocks['show'].return_value,
+            mocks['history'].return_value,
+            mocks['update'].return_value,
+            mocks['done'].return_value,
+            mocks['note'].return_value,
+            mocks['add'].return_value,
+        )
 
 
 class TaskCommandTests(TestCase):
@@ -100,6 +134,15 @@ class TaskCommandTests(TestCase):
             t.mocks._note_arguments.return_value,
         )
         t.mocks._selector.assert_called_once_with('note')
+
+    @patch.multiple(SRC, autospec=True, add_subtask=DEFAULT, new_task=DEFAULT)
+    def test_add(t, add_subtask: MagicMock, new_task: MagicMock) -> None:
+        ret = add()
+
+        t.assertIs(ret, t.mocks.Command.return_value)
+        t.mocks.Command.assert_called_once_with(
+            'task.add', add_subtask, new_task.return_value
+        )
 
 
 class SelectorTests(TestCase):

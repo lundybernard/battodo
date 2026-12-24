@@ -1,4 +1,7 @@
-"""The commands that act on one task: each function builds one."""
+"""The noun `task`, and the commands that act on one task.
+
+Each public function builds one of them.
+"""
 
 from argparse import ArgumentParser
 
@@ -10,8 +13,12 @@ from ..lib import (
     update_item,
 )
 from ..messages import MESSAGES
-from .command import Command
+from .command import Command, Noun
 from .options import output_form
+
+
+def task() -> Noun:
+    raise NotImplementedError
 
 
 def show() -> Command:
@@ -93,3 +100,7 @@ def _note_arguments() -> ArgumentParser:
     )
     parser.add_argument('--attrs', help=MESSAGES['note.attrs.help'])
     return parser
+
+
+def add() -> Command:
+    raise NotImplementedError

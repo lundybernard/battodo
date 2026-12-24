@@ -1,10 +1,27 @@
-"""The command that acts on one list."""
+"""The noun `list`, and the command that acts on one list.
+
+Each public function builds one of them.
+"""
 
 from argparse import ArgumentParser
 
 from ..lib import add_item
 from ..messages import MESSAGES
-from .command import Command
+from .command import Command, Noun
+
+
+def todo_list() -> Noun:
+    raise NotImplementedError
+
+
+def _list_name() -> ArgumentParser:
+    """The argument that names the list."""
+    raise NotImplementedError
+
+
+def _priority() -> ArgumentParser:
+    """The option that a subtask does not take."""
+    raise NotImplementedError
 
 
 def add() -> Command:

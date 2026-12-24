@@ -1,0 +1,7 @@
+usage: btodo task <selector> history [-h] [--format {text,json}]
+
+list one task's completions, scratches and reopens, and its other events that carry attributes, newest first, from the journal; a finished task stays reachable by its current title
+
+options:
+  -h, --help            show this help message and exit
+  --format {text,json}  output format: text for a terminal, json for agents

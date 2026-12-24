@@ -17,3 +17,8 @@ def output_form() -> ArgumentParser:
         help=MESSAGES['shared.format.help'],
     )
     return parser
+
+
+def new_task() -> ArgumentParser:
+    """The title and the options of a command that adds a task."""
+    raise NotImplementedError
