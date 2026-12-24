@@ -61,18 +61,18 @@ class HistoryCommandTests(TestCase):
             '--date',
             '2026-08-03',
             '--attrs',
-            'cost=45.00, place=Main St, Suite 4',
+            'a_number=4.50, place=Main St, Suite 4',
             '--note',
-            'Paid at the desk',
+            'A close note',
         )
         (completed,) = Journal(t.source).events
         task_id = completed['stream_id'].removeprefix('task/')
         expected = (
             f'Overdue task [ID:{task_id}]\n'
             '  2026-08-03  TaskCompleted\n'
-            '    cost=45.00\n'
+            '    a_number=4.50\n'
             '    place=Main St, Suite 4\n'
-            '    note=Paid at the desk\n'
+            '    note=A close note\n'
         )
 
         with t.subTest('show no longer reaches the finished task'):
@@ -100,9 +100,9 @@ class HistoryCommandTests(TestCase):
                             'kind': 'TaskCompleted',
                             'day': '2026-08-03',
                             'attrs': {
-                                'cost': '45.00',
+                                'a_number': '4.50',
                                 'place': 'Main St, Suite 4',
-                                'note': 'Paid at the desk',
+                                'note': 'A close note',
                             },
                         },
                     ],
@@ -110,7 +110,7 @@ class HistoryCommandTests(TestCase):
             )
 
     def test_open_task(t) -> None:
-        t.run_ok('task', 'Legacy priority', 'note', 'Waiting on the vendor')
+        t.run_ok('task', 'Legacy priority', 'note', 'A note')
         t.run_ok('task', 'Open fieldless subtask', 'done')
         stamp, *_ = Journal(t.source).events
         task_id = stamp['stream_id'].removeprefix('task/')
@@ -121,7 +121,7 @@ class HistoryCommandTests(TestCase):
                 out,
                 f'Legacy priority task [ID:{task_id}]\n'
                 '  2026-08-04  TaskAnnotated\n'
-                '    note=Waiting on the vendor\n',
+                '    note=A note\n',
             )
 
         with t.subTest('a fieldless subtask has a history of its own'):
@@ -147,7 +147,7 @@ class HistoryCommandTests(TestCase):
 
     def test_imported_list(t) -> None:
         """The record of a list does not hide a task and is not a task."""
-        t.run_ok('task', 'Legacy priority', 'note', 'Waiting on the vendor')
+        t.run_ok('task', 'Legacy priority', 'note', 'A note')
         journal = Journal(t.source)
         stamp, _ = journal.events
         task_id = stamp['stream_id'].removeprefix('task/')
@@ -167,7 +167,7 @@ class HistoryCommandTests(TestCase):
         expected = (
             f'Legacy priority task [ID:{task_id}]\n'
             '  2026-08-04  TaskAnnotated\n'
-            '    note=Waiting on the vendor\n'
+            '    note=A note\n'
         )
 
         for name, selector in {'title': 'legacy', 'id': task_id}.items():
@@ -187,10 +187,10 @@ class HistoryCommandTests(TestCase):
 
     def test_several_tasks(t) -> None:
         """Each task a title part matches is named by id, newest first."""
-        t.run_ok('list', 'chores', 'add', 'Rx refill')
-        t.run_ok('task', 'Rx refill', 'done', '--date', '2026-08-01')
-        t.run_ok('list', 'chores', 'add', 'Rx refill')
-        t.run_ok('task', 'Rx refill', 'done', '--date', '2026-08-03')
+        t.run_ok('list', 'chores', 'add', 'A twin task')
+        t.run_ok('task', 'A twin task', 'done', '--date', '2026-08-01')
+        t.run_ok('list', 'chores', 'add', 'A twin task')
+        t.run_ok('task', 'A twin task', 'done', '--date', '2026-08-03')
         events = Journal(t.source).events
         first, second = (
             event['stream_id'].removeprefix('task/')
@@ -198,15 +198,15 @@ class HistoryCommandTests(TestCase):
                 if event['type'] == 'TaskCompleted'
         )  # fmt: skip
 
-        out, err, code = run_cli(['task', 'rx refill', 'history'], t.env)
+        out, err, code = run_cli(['task', 'a twin task', 'history'], t.env)
 
         t.assertEqual(code, 1)
         t.assertEqual(out, '')
         t.assertEqual(
             err,
-            "'rx refill' matches 2 tasks in the journal:\n"
-            f'{second}  2026-08-03  Rx refill\n'
-            f'{first}  2026-08-01  Rx refill\n',
+            "'a twin task' matches 2 tasks in the journal:\n"
+            f'{second}  2026-08-03  A twin task\n'
+            f'{first}  2026-08-01  A twin task\n',
         )
 
     def test_history_rejected(t) -> None:

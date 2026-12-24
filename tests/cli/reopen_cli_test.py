@@ -66,28 +66,31 @@ class ReopenCommandTests(TestCase):
             'list',
             'chores',
             'add',
-            'Rx refill',
+            'A reopened task',
             '--due',
             '2026-08-10',
             '--description',
-            'Call the pharmacy',
+            'A description',
         )
-        t.run_ok('task', 'Rx refill', 'done', '--date', '2026-08-04')
+        t.run_ok('task', 'A reopened task', 'done', '--date', '2026-08-04')
 
         echoed = t.run_ok('task', task_id, 'update', '--due', '2026-09-10')
 
-        line = f'- [ ] Rx refill [DUE:2026-09-10] [ADDED:2026-08-05] [ID:{task_id}]'
+        line = (
+            '- [ ] A reopened task [DUE:2026-09-10] [ADDED:2026-08-05] '
+            f'[ID:{task_id}]'
+        )
         reopened = Journal(t.source).events[-1]
 
         with t.subTest('the line comes back to its list, open, its id kept'):
             t.assertEqual(echoed, f'{line}\n{t.source / "chores.md"}\n')
-            t.assertIn(f'{line}\n      Call the pharmacy\n', t.chores())
+            t.assertIn(f'{line}\n      A description\n', t.chores())
 
         with t.subTest('show reads it, with its list and description'):
             shown = t.show(task_id)
             t.assertEqual(
                 (shown['list'], shown['due'], shown['description']),
-                ('chores', '2026-09-10', 'Call the pharmacy'),
+                ('chores', '2026-09-10', 'A description'),
             )
 
         with t.subTest('one TaskUpdated on its stream opens it'):
@@ -102,7 +105,7 @@ class ReopenCommandTests(TestCase):
 
         with t.subTest('the completed log keeps its record'):
             log = (t.source / 'completed.md').read_text(encoding='utf-8')
-            t.assertIn('2026-08-04 | chores | DONE | Rx refill', log)
+            t.assertIn('2026-08-04 | chores | DONE | A reopened task', log)
 
         with t.subTest('a later done adds a completion on the same id'):
             t.run_ok('task', task_id, 'done')
@@ -116,23 +119,27 @@ class ReopenCommandTests(TestCase):
             t.assertEqual(completions, [f'task/{task_id}'] * 2)
 
     def test_reopen_unchanged(t) -> None:
-        task_id = t.added('list', 'chores', 'add', 'Rx refill')
-        t.run_ok('task', 'Rx refill', 'done')
+        task_id = t.added('list', 'chores', 'add', 'A reopened task')
+        t.run_ok('task', 'A reopened task', 'done')
 
         echoed = t.run_ok('task', task_id, 'update')
 
-        line = f'- [ ] Rx refill [ADDED:2026-08-05] [ID:{task_id}]'
+        line = f'- [ ] A reopened task [ADDED:2026-08-05] [ID:{task_id}]'
         t.assertEqual(echoed, f'{line}\n{t.source / "chores.md"}\n')
 
     def test_reopen_scratched_to_another_list(t) -> None:
-        task_id = t.added('list', 'chores', 'add', 'Fix the gate', '-p', '2')
-        t.run_ok('task', 'Fix the gate', 'done', '--scratch')
+        task_id = t.added(
+            'list', 'chores', 'add', 'A scratched task', '-p', '2'
+        )
+        t.run_ok('task', 'A scratched task', 'done', '--scratch')
 
         echoed = t.run_ok('task', task_id, 'update', '--list', 'work')
 
         work = (t.source / 'work.md').read_text(encoding='utf-8')
         reopened = Journal(t.source).events[-1]
-        line = f'- [ ] Fix the gate [P:2] [ADDED:2026-08-05] [ID:{task_id}]'
+        line = (
+            f'- [ ] A scratched task [P:2] [ADDED:2026-08-05] [ID:{task_id}]'
+        )
         t.assertEqual(echoed, f'{line}\n{t.source / "work.md"}\n')
         t.assertIn(line, work)
         t.assertEqual(
@@ -142,32 +149,32 @@ class ReopenCommandTests(TestCase):
 
     def test_reopen_parent(t) -> None:
         """Rule 2: a parent comes back with its subtasks closed."""
-        parent_id = t.added('list', 'chores', 'add', 'Paint the fence')
-        child_id = t.added('task', 'Paint the fence', 'add', 'Buy paint')
-        t.run_ok('task', 'Paint the fence', 'done')
+        parent_id = t.added('list', 'chores', 'add', 'The parent task')
+        child_id = t.added('task', 'The parent task', 'add', 'Its subtask')
+        t.run_ok('task', 'The parent task', 'done')
 
         t.run_ok('task', parent_id, 'update')
 
         t.assertIn(
-            f'- [ ] Paint the fence [ADDED:2026-08-05] [ID:{parent_id}]\n'
-            f'  - [x] Buy paint [ID:{child_id}]\n',
+            f'- [ ] The parent task [ADDED:2026-08-05] [ID:{parent_id}]\n'
+            f'  - [x] Its subtask [ID:{child_id}]\n',
             t.chores(),
         )
 
     def test_reopen_subtask_in_its_list(t) -> None:
         """Rule 1: a closed subtask under an open parent opens in place."""
-        parent_id = t.added('list', 'chores', 'add', 'Paint the fence')
-        paint_id = t.added('task', parent_id, 'add', 'Buy paint')
-        brush_id = t.added('task', parent_id, 'add', 'Buy brushes')
+        parent_id = t.added('list', 'chores', 'add', 'The parent task')
+        paint_id = t.added('task', parent_id, 'add', 'Its subtask')
+        brush_id = t.added('task', parent_id, 'add', 'Its other subtask')
         t.run_ok('task', paint_id, 'done')
 
         t.run_ok('task', paint_id, 'update')
 
         events = Journal(t.source).events
         t.assertIn(
-            f'- [ ] Paint the fence [ADDED:2026-08-05] [ID:{parent_id}]\n'
-            f'  - [ ] Buy paint [ID:{paint_id}]\n'
-            f'  - [ ] Buy brushes [ID:{brush_id}]\n',
+            f'- [ ] The parent task [ADDED:2026-08-05] [ID:{parent_id}]\n'
+            f'  - [ ] Its subtask [ID:{paint_id}]\n'
+            f'  - [ ] Its other subtask [ID:{brush_id}]\n',
             t.chores(),
         )
         t.assertEqual(
@@ -177,9 +184,9 @@ class ReopenCommandTests(TestCase):
 
     def test_reopen_subtask_of_a_closed_parent(t) -> None:
         """Rule 1: a closed parent opens with it; its sibling stays closed."""
-        parent_id = t.added('list', 'chores', 'add', 'Paint the fence')
-        paint_id = t.added('task', parent_id, 'add', 'Buy paint')
-        brush_id = t.added('task', parent_id, 'add', 'Buy brushes')
+        parent_id = t.added('list', 'chores', 'add', 'The parent task')
+        paint_id = t.added('task', parent_id, 'add', 'Its subtask')
+        brush_id = t.added('task', parent_id, 'add', 'Its other subtask')
         t.run_ok('task', paint_id, 'done')
         t.run_ok('task', brush_id, 'done')
 
@@ -187,9 +194,9 @@ class ReopenCommandTests(TestCase):
 
         *_, parent, paint = Journal(t.source).events
         t.assertIn(
-            f'- [ ] Paint the fence [ADDED:2026-08-05] [ID:{parent_id}]\n'
-            f'  - [ ] Buy paint [ID:{paint_id}]\n'
-            f'  - [x] Buy brushes [ID:{brush_id}]\n',
+            f'- [ ] The parent task [ADDED:2026-08-05] [ID:{parent_id}]\n'
+            f'  - [ ] Its subtask [ID:{paint_id}]\n'
+            f'  - [x] Its other subtask [ID:{brush_id}]\n',
             t.chores(),
         )
         t.assertEqual(
@@ -199,9 +206,9 @@ class ReopenCommandTests(TestCase):
 
     def test_reopen_with_subtasks(t) -> None:
         """Rule 3: the parent opens, and each subtask below it."""
-        parent_id = t.added('list', 'chores', 'add', 'Paint the fence')
-        paint_id = t.added('task', parent_id, 'add', 'Buy paint')
-        brush_id = t.added('task', parent_id, 'add', 'Buy brushes')
+        parent_id = t.added('list', 'chores', 'add', 'The parent task')
+        paint_id = t.added('task', parent_id, 'add', 'Its subtask')
+        brush_id = t.added('task', parent_id, 'add', 'Its other subtask')
         t.run_ok('task', paint_id, 'done')
         t.run_ok('task', parent_id, 'done')
 
@@ -209,9 +216,9 @@ class ReopenCommandTests(TestCase):
 
         events = Journal(t.source).events[-3:]
         t.assertIn(
-            f'- [ ] Paint the fence [ADDED:2026-08-05] [ID:{parent_id}]\n'
-            f'  - [ ] Buy paint [ID:{paint_id}]\n'
-            f'  - [ ] Buy brushes [ID:{brush_id}]\n',
+            f'- [ ] The parent task [ADDED:2026-08-05] [ID:{parent_id}]\n'
+            f'  - [ ] Its subtask [ID:{paint_id}]\n'
+            f'  - [ ] Its other subtask [ID:{brush_id}]\n',
             t.chores(),
         )
         t.assertEqual(
@@ -247,8 +254,8 @@ class ReopenCommandTests(TestCase):
     def test_reopen_rejected(t) -> None:
         """A rejected reopen reports on stderr and writes nothing."""
         for _ in range(2):
-            t.added('list', 'chores', 'add', 'Rx refill')
-            t.run_ok('task', 'Rx refill', 'done')
+            t.added('list', 'chores', 'add', 'A twin task')
+            t.run_ok('task', 'A twin task', 'done')
         with t.subTest('an open task takes no --with-subtasks'):
             _, err, code = run_cli(
                 ['task', 'Overdue task', 'update', '--with-subtasks'], t.env
@@ -262,9 +269,11 @@ class ReopenCommandTests(TestCase):
             )
 
         with t.subTest('several closed tasks: each named by id'):
-            _, err, code = run_cli(['task', 'rx refill', 'update'], t.env)
+            _, err, code = run_cli(['task', 'a twin task', 'update'], t.env)
 
             t.assertEqual(code, 1)
             t.assertTrue(
-                err.startswith("'rx refill' matches 2 tasks in the journal:\n")
+                err.startswith(
+                    "'a twin task' matches 2 tasks in the journal:\n"
+                )
             )
