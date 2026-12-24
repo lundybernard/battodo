@@ -8,8 +8,14 @@ from battodo.lib import update_item
 from battodo.lists import ListError
 from battodo.repeat import RepeatError
 from tests.environment import configured
-from tests.integration.mutate.samples import NOW, a_fielded_source, a_source
+from tests.integration.mutate.samples import (
+    NOW,
+    a_fielded_source,
+    a_source,
+    an_id_choice,
+)
 from tests.sources import held
+from tests.sources import write as write_list
 
 
 class UpdateItemTests(TestCase):
@@ -156,6 +162,33 @@ class UpdateItemTests(TestCase):
                 'available: a-fielded-list, a-list, another-list',
             )
             t.assertEqual(held(source), before)
+
+    def test_new_title(t) -> None:
+        """A new title goes on the line before the fields."""
+        with t.subTest('the outer spaces of the title go'):
+            an_id_choice(t).side_effect = 'nw01ab'
+            source = a_source(t)
+            conf: Any = configured({'source_dir': str(source)})
+
+            ret = update_item(
+                conf, NOW, selector='A task with no id', title='  A new title '
+            )
+
+            line = '- [ ] A new title [P:2] [ID:nw01ab]'
+            t.assertEqual(ret, f'{line}\n{source}/a-list.md')
+
+        with t.subTest('the text after a cleared field goes too'):
+            source = a_source(t)
+            dated = '- [ ] A [DUE:2026-09-01] task [P:1] [ID:ta01ab]'
+            write_list(source, 'a-list', dated)
+            conf = configured({'source_dir': str(source)})
+
+            ret = update_item(
+                conf, NOW, selector='ta01ab', due='None', title='New'
+            )
+
+            line = '- [ ] New [P:1] [ID:ta01ab]'
+            t.assertEqual(ret, f'{line}\n{source}/a-list.md')
 
     def test_recorded_changes(t) -> None:
         """The event of an update records only what changed."""
