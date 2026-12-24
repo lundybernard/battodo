@@ -1,4 +1,4 @@
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime
 from pathlib import Path
 from unittest import TestCase
 from unittest.mock import MagicMock, Mock, PropertyMock, call, patch, sentinel
@@ -12,29 +12,10 @@ from ..selection import (
     Selection,
     SelectionJsonView,
     SourceError,
-    Window,
 )
 
 SRC = 'battodo.view.selection'
 TODAY = date(2026, 8, 5)
-# A Monday, so a weekday number added to it names that day.
-WEEK_START = date(2026, 8, 3)
-# A schedule as a config file writes it, and the names it keeps open.
-SCHEDULE = 'a-list=mon-fri 9-17; another-list=mon-fri 17-21, sat-sun 10-20'
-ALWAYS = 'a-third-list, a-fourth-list'
-# The windows of SCHEDULE as a table: the category, the weekday numbers
-# it opens on, and the hours it stays open on them.
-WINDOWS = (
-    ('a-list', range(5), range(9, 17)),
-    ('another-list', range(5), range(17, 21)),
-    ('another-list', range(5, 7), range(10, 20)),
-)
-# Every hour of one week. A sweep over it names the day and the hour.
-HOURS = [
-    (day, hour)
-    for day in range(7)
-    for hour in range(24)
-]  # fmt: skip
 
 
 class SelectionTests(TestCase):
@@ -110,57 +91,33 @@ class SelectionTests(TestCase):
         t.assertIs(again, ret)
         todo_source.assert_called_once_with(t.source.path.resolve.return_value)
 
-    @patch.object(Selection, '_scheduled', new_callable=PropertyMock)
-    def test_active(t, scheduled: PropertyMock) -> None:
-        t.s._raw_always_active = ALWAYS
-        scheduled.return_value = {'a-list'}
-
+    def test_active(t) -> None:
+        t.s._schedule = Mock(spec=['active'], active={'a-list'})
         ret = t.s.active
+        t.assertEqual(ret, {'a-list'})
 
-        t.assertEqual(ret, {'a-list', 'a-third-list', 'a-fourth-list'})
-
-    def test_always_open(t) -> None:
-        with t.subTest('no name is always open by default'):
-            ret = t.s._always_open
-            t.assertEqual(ret, frozenset())
-
-        with t.subTest('each name of the list, spaces and empties aside'):
-            t.s._raw_always_active = ' a-list,another-list , '
-            ret = t.s._always_open
-            t.assertEqual(ret, frozenset({'a-list', 'another-list'}))
-
-    def test_scheduled(t) -> None:
-        with t.subTest('an empty schedule opens no category'):
-            ret = t.s._scheduled
-            t.assertEqual(ret, set())
-
-        for day, hour in HOURS:
-            with t.subTest(day=day, hour=hour):
-                t.s._raw_windows = SCHEDULE
-                t.s.now = at_hour(day, hour)
-
-                ret = t.s._scheduled
-
-                t.assertEqual(ret, scheduled_at(day, hour))
-
-    def test_schedule(t) -> None:
-        with t.subTest('no category is scheduled by default'):
+    @patch(f'{SRC}.Schedule', autospec=True)
+    def test__schedule(t, schedule: MagicMock) -> None:
+        with t.subTest('no windows and no always-open names by default'):
             ret = t.s._schedule
-            t.assertEqual(ret, {})
 
-        with t.subTest('the configured windows, read'):
-            t.s._raw_windows = 'a-list=mon 9-10'
-            ret = t.s._schedule
-            t.assertEqual(ret, {'a-list': [Window(0, 0, 9, 10)]})
+            t.assertIs(ret, schedule.return_value)
+            schedule.assert_called_once_with(
+                t.s.now, windows='', always_active=''
+            )
 
-    def test_day(t) -> None:
-        # 2026-08-05 is a Wednesday, the third day of the week.
-        ret = t.s.day
-        t.assertEqual(ret, 2)
+        with t.subTest('the configured text, in one schedule for two reads'):
+            schedule.reset_mock()
+            t.s.__dict__.pop('_schedule', None)
+            t.s._raw_windows = 'some-windows'
+            t.s._raw_always_active = 'some-names'
 
-    def test_hour(t) -> None:
-        ret = t.s._hour
-        t.assertEqual(ret, 10)
+            first, second = t.s._schedule, t.s._schedule
+
+            t.assertIs(first, second)
+            schedule.assert_called_once_with(
+                t.s.now, windows='some-windows', always_active='some-names'
+            )
 
     @patch(f'{SRC}.parse_curve', autospec=True)
     def test_curve(t, parse_curve: MagicMock) -> None:
@@ -191,32 +148,20 @@ class SelectionTests(TestCase):
             t.assertEqual(ret, [earlier, later])
 
     def test__shows(t) -> None:
-        t.s._raw_windows = 'a-list=mon 9-10; another-list=tue 9-10'
-        t.s.active = {'a-list'}
+        t.s._schedule = Mock(spec=['shuts'])
+        t.s._schedule.shuts.side_effect = lambda name: name == 'another-list'
 
         cases = {
-            'a scheduled category that is active shows': (
+            'a category that the schedule does not shut shows': (
                 t.todo('a-list'),
                 True,
             ),
-            'a scheduled category that is not active does not': (
+            'a category that the schedule shuts does not': (
                 t.todo('another-list'),
                 False,
             ),
-            'a category with no window has no window to be outside': (
-                t.todo('a-third-list'),
-                True,
-            ),
-            'and neither does a named one': (
-                t.todo('career'),
-                True,
-            ),
             'a list that opted out never shows': (
                 t.todo('a-list', parked=True),
-                False,
-            ),
-            'and opting out beats having no window': (
-                t.todo('a-third-list', parked=True),
                 False,
             ),
         }
@@ -726,20 +671,6 @@ class RowJsonViewTests(TestCase):
 
 def at(iso: str) -> datetime:
     return datetime.fromisoformat(iso)
-
-
-def at_hour(day: int, hour: int) -> datetime:
-    """The instant `hour` o'clock falls on, `day` days into the week."""
-    return datetime.combine(WEEK_START + timedelta(days=day), time(hour))
-
-
-def scheduled_at(day: int, hour: int) -> set[str]:
-    """The SCHEDULE categories with a window that holds `day` at `hour`."""
-    return {
-        name
-        for name, days, hours in WINDOWS
-            if day in days and hour in hours
-    }  # fmt: skip
 
 
 def stored(

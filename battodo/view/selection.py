@@ -29,7 +29,7 @@ from ..lists import (
 )
 from ..parser import OPEN_HEADING, TaskNode, parse_date
 from ..rank import DEFAULT_DUE_CURVE, Curve, multiplier, parse_curve, rank
-from .schedule import Window, parse_windows
+from .schedule import Schedule
 
 
 class SourceError(Exception):
@@ -82,8 +82,8 @@ class Selection:
         Every configuration value is a string, so the item count is
         decoded by `item_count`, and `view.all` by `full_view`.
         `show_all` shows every item whatever `view.all` holds. The
-        due-date curve is decoded once, by `_curve`, and the schedule by
-        `_schedule` and `_always_open`.
+        due-date curve and the schedule stay text until a read decodes
+        them.
 
         Raises
         ------
@@ -114,48 +114,19 @@ class Selection:
         """How many items a category may show; None for all of them."""
         return None if self._show_all else self._top_n
 
-    @cached_property
+    @property
     def active(self) -> set[str]:
-        """The categories open at `now`: the always-open names, and each
-        category with a window that holds now.
-        """
-        return set(self._always_open) | self._scheduled
+        """The categories open at `now`."""
+        return self._schedule.active
 
-    @property
-    def _always_open(self) -> frozenset[str]:
-        """The categories no window shuts."""
-        names = {part.strip() for part in self._raw_always_active.split(',')}
-        return frozenset(names - {''})
-
-    @property
-    def _scheduled(self) -> set[str]:
-        """The schedule categories with a window that holds now."""
-        return {
-            name
-            for name, windows in self._schedule.items()
-                if any(window.holds(self.day, self._hour) for window in windows)
-        }  # fmt: skip
-
-    @property
-    def _schedule(self) -> dict[str, list['Window']]:
-        """The windows of each category the view schedules.
-
-        Raises
-        ------
-        ValueError
-            The configured windows do not read.
-        """
-        return parse_windows(self._raw_windows)
-
-    @property
-    def day(self) -> int:
-        """Which day of the week the clock falls on. Monday is 0."""
-        return self.now.weekday()
-
-    @property
-    def _hour(self) -> int:
-        """The hour of the day the clock reads."""
-        return self.now.hour
+    @cached_property
+    def _schedule(self) -> Schedule:
+        """The schedule of the categories, read at `now`."""
+        return Schedule(
+            self.now,
+            windows=self._raw_windows,
+            always_active=self._raw_always_active,
+        )
 
     @cached_property
     def _lists(self) -> list[TodoList]:
@@ -207,8 +178,7 @@ class Selection:
         Opting out is not a window, and nothing reopens it: a parked
         list stays out of every view.
         """
-        scheduled = todo.name in self._schedule
-        shut = scheduled and todo.name not in self.active
+        shut = self._schedule.shuts(todo.name)
         if shut and not self._show_all:
             return False
         return not todo.parked

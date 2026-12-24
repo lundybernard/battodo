@@ -40,17 +40,25 @@ class Schedule:
         """The categories open at `now`: the always-open names, and each
         category with a window that holds now.
         """
-        raise NotImplementedError
+        return self._always_open | self._in_window
 
     @property
     def _always_open(self) -> set[str]:
         """The categories no window shuts."""
-        raise NotImplementedError
+        return {
+            name.strip() for name in self._raw_always_active.split(',')
+        } - {''}
 
     @property
     def _in_window(self) -> set[str]:
         """The categories with a window that holds now."""
-        raise NotImplementedError
+        return {
+            category
+            for category, windows in self._windows.items()
+                if any(
+                    window.holds(self._day, self._hour) for window in windows
+                )
+        }  # fmt: skip
 
     @cached_property
     def _windows(self) -> dict[str, list['Window']]:
@@ -61,24 +69,24 @@ class Schedule:
         ValueError
             The configured windows do not read.
         """
-        raise NotImplementedError
+        return parse_windows(self._raw_windows)
 
     @property
     def _day(self) -> int:
         """Which day of the week the clock falls on. Monday is 0."""
-        raise NotImplementedError
+        return self._now.weekday()
 
     @property
     def _hour(self) -> int:
         """The hour of the day the clock reads."""
-        raise NotImplementedError
+        return self._now.hour
 
     def shuts(self, category: str) -> bool:
         """Whether `category` has windows and is not active.
 
         A category with no window has no window to be outside of.
         """
-        raise NotImplementedError
+        return category in self._windows and category not in self.active
 
 
 def parse_windows(text: str) -> dict[str, list['Window']]:
