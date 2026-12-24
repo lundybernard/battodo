@@ -131,6 +131,10 @@ MESSAGES = {
     'completed.period.metavar': 'period',
     'completed.period.help': 'how far back to read: today, week or month;'
     ' default week',
+    # init
+    'init.description': 'make the source directory ready for btodo: create it'
+    ' when it is missing, and start its history. its lists stay as they are',
+    'init.help': 'for details use init --help',
     # skill
     'skill.description': 'print the manual for an agent that operates btodo,'
     ' as this install holds it, without its frontmatter',

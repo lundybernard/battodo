@@ -617,7 +617,11 @@ def init_source(conf: Configuration) -> str:
     OSError
         The directory or its history file cannot be created.
     """
-    raise NotImplementedError
+    source = TodoSource.from_config(conf)
+    if source.initialized:
+        return f'{source.path.resolve()} is already initialized'
+    source.initialize()
+    return f'initialized {source.path.resolve()}'
 
 
 def get_manual() -> str:

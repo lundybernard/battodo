@@ -51,11 +51,12 @@ class TodoSource:
     @property
     def initialized(self) -> bool:
         """Whether the directory holds a history file, the mark of a source."""
-        raise NotImplementedError
+        return self.journal.path.exists()
 
     def initialize(self) -> None:
         """Create the directory and an empty history file, where missing."""
-        raise NotImplementedError
+        self.journal.path.parent.mkdir(parents=True, exist_ok=True)
+        self.journal.path.touch()
 
     @cached_property
     def lists(self) -> list['TodoList']:

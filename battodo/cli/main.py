@@ -8,7 +8,7 @@ from ..conf import CONFIG_ROOT, get_config
 from ..logconf import logging_config
 from ..messages import MESSAGES
 from .command import register
-from .program import backfill, completed, skill, view
+from .program import backfill, completed, init, skill, view
 from .task import done, history, note, show, update
 from .todo_list import add
 
@@ -90,6 +90,7 @@ def argparser():
         note(),
         backfill(),
         completed(),
+        init(),
         skill(),
     )
     register(p, commands)

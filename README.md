@@ -25,6 +25,8 @@ btodo --help
 ## Usage
 
 ```bash
+btodo init              # start a new source in the configured directory
+                        # then write the first list: <list>.md with ## Open
 btodo view              # open items for the currently active categories
 btodo view --top 10     # ten items a category, rather than the default five
 btodo view --all        # every open item, and every category, active or not

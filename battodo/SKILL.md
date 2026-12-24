@@ -12,9 +12,10 @@ description: Operate the btodo todo-list CLI — read ranked views, add, update,
 
 - Never hand-edit the markdown lists. Every change goes through
   `btodo`, so the journal records it. A hand edit produces no event and
-  does not survive the next render of the list. The one exception is
-  the user's repair of a failed move; see
-  [Reopen and move](#reopen-and-move).
+  does not survive the next render of the list. The two exceptions are
+  the first list of a new source, which the user writes (see
+  [Configuration](#configuration)), and the user's repair of a failed
+  move; see [Reopen and move](#reopen-and-move).
 - Parse `--format json`. Never scrape the text table: it is laid out
   for a human terminal and its columns move with the content.
 - A refusal or a config error prints one line to stderr and exits 1.
@@ -45,6 +46,9 @@ description: Operate the btodo todo-list CLI — read ranked views, add, update,
 - A view shows every open task, a recurring task before its due date
   included. To mark a task as wanted at once, give it today's date as
   `--due`. `DUE` takes a date only.
+- Never run `btodo init` on your own decision. Show the user the path of
+  the source directory and ask. A wrong path is more likely than a new
+  source.
 - Name a task to a human by its title. The `[ID:]` value is a random
   key for commands and for an agent's own notes; it means nothing to
   the reader. Shorten a long title; add the list name when it helps.
@@ -379,6 +383,18 @@ journal when no open task matches.
 The source directory holds the lists. It defaults to `~/todo`.
 Override it with `BATTODO_VIEW_SOURCE_DIR`, or set `view.source_dir` in
 a config file.
+
+`btodo init` starts a source in that directory. It takes no argument.
+It creates the directory when it is missing, and an empty history,
+`.journal/log.jsonl`, and prints `initialized <path>`. When btodo cannot
+create them, it exits 1 with the system error and the path. Tell the
+user. In a directory that already holds lists, it adds the history and
+leaves the lists as they are. On a directory that holds the history
+file, it changes nothing, prints `<path> is already initialized`, and
+exits 0.
+
+`btodo init` creates no list. The user then writes the first list by
+hand: a file `<list>.md` with an `## Open` heading.
 
 A markdown file there is a list only when it holds an `## Open`
 heading outside fenced code. A format guide that shows a list in a
