@@ -15,7 +15,7 @@ class SuppliedEditTests(TestCase):
             {'P': '5'}, 'A new title', 'A line.', TODAY, list_name=None
         )
 
-    @patch(f'{SRC}.next_due', autospec=True)
+    @patch('battodo.supplied.fields.next_due', autospec=True)
     def test_changed(t, next_due: MagicMock) -> None:
         with t.subTest('no clear: the fields, each value read'):
             ret = t.se.changed

@@ -2,10 +2,10 @@ from datetime import date
 from unittest import TestCase
 from unittest.mock import MagicMock, PropertyMock, patch
 
-from ..supplied import SuppliedFields
-from .samples import TODAY
+from ...tests.samples import TODAY
+from ..fields import SuppliedFields
 
-SRC = 'battodo.supplied'
+SRC = 'battodo.supplied.fields'
 
 
 class SuppliedFieldsTests(TestCase):
