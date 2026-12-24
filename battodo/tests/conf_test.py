@@ -167,7 +167,7 @@ class ConfigFileTests(TestCase):
         Path_.cwd.return_value = Path('/work')
 
         with t.subTest('the user config directory is the XDG default'):
-            ret = t.cf.candidates
+            ret = t.cf._candidates
 
             t.assertEqual(
                 ret,
@@ -181,7 +181,7 @@ class ConfigFileTests(TestCase):
             t.subTest('XDG_CONFIG_HOME names the user config directory'),
             patch.dict('os.environ', {'XDG_CONFIG_HOME': '/xdg'}),
         ):
-            ret = ConfigFile().candidates
+            ret = ConfigFile()._candidates
 
             t.assertEqual(
                 ret,
@@ -193,22 +193,22 @@ class ConfigFileTests(TestCase):
 
     def test_path(t):
         project, user = MagicMock(spec=Path), MagicMock(spec=Path)
-        t.cf.candidates = (project, user)
+        t.cf._candidates = (project, user)
 
         with t.subTest('no candidate exists'):
             project.is_file.return_value = False
             user.is_file.return_value = False
 
-            ret = t.cf.path
+            ret = t.cf._path
 
             t.assertIsNone(ret)
 
         with t.subTest('the first candidate that exists wins'):
             user.is_file.return_value = True
             cf = ConfigFile()
-            cf.candidates = (project, user)
+            cf._candidates = (project, user)
 
-            ret = cf.path
+            ret = cf._path
 
             t.assertEqual(ret, str(user))
 
@@ -216,7 +216,7 @@ class ConfigFileTests(TestCase):
             project.is_file.reset_mock()
             user.is_file.reset_mock()
 
-            ret = t.cf_named.path
+            ret = t.cf_named._path
 
             t.assertEqual(ret, '/given.toml')
             project.is_file.assert_not_called()
@@ -225,7 +225,7 @@ class ConfigFileTests(TestCase):
     @patch(f'{SRC}.TomlSource', autospec=True)
     def test_source(t, TomlSource):
         with t.subTest('no file, no source'):
-            t.cf.path = None
+            t.cf._path = None
 
             ret = t.cf.source
 
@@ -234,7 +234,7 @@ class ConfigFileTests(TestCase):
 
         with t.subTest('a file the search found is optional'):
             cf = ConfigFile()
-            cf.path = '/work/battodo.toml'
+            cf._path = '/work/battodo.toml'
 
             ret = cf.source
 

@@ -101,7 +101,7 @@ class ConfigFile:
         return self._name or environ.get(CONFIG_FILE_ENV_VAR)
 
     @cached_property
-    def candidates(self) -> tuple[Path, ...]:
+    def _candidates(self) -> tuple[Path, ...]:
         """The searched locations: working directory, then user config."""
         xdg_config_home = environ.get('XDG_CONFIG_HOME')
         user_config = (
@@ -115,11 +115,11 @@ class ConfigFile:
         )
 
     @cached_property
-    def path(self) -> str | None:
+    def _path(self) -> str | None:
         """The file to read, or None when there is none."""
         if self._named:
             return self._named
-        for candidate in self.candidates:
+        for candidate in self._candidates:
             if candidate.is_file():
                 return str(candidate)
         return None
@@ -127,10 +127,10 @@ class ConfigFile:
     @cached_property
     def source(self) -> TomlSource | None:
         """A config source for the file, or None when there is none."""
-        if not self.path:
+        if not self._path:
             return None
         return TomlSource(
-            self.path,
+            self._path,
             config_env=self._config_env,
             # A file the user named must exist: an unreadable one is a
             # configuration error, not an empty result. A file the
