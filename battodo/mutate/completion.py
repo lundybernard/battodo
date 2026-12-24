@@ -61,7 +61,7 @@ class Completion:
             An open subtask below a completed task repeats.
         RepeatError
             A completed recurring task carries a `[REPEAT:]` btodo cannot
-            read.
+            read, or one whose next date passes the year 9999.
         """
         text = self._text
         return {self.path: text}
@@ -237,7 +237,7 @@ class CompletionLines:
         Raises
         ------
         RepeatError
-            The `[REPEAT:]` of the recurrence does not read.
+            As `gained` raises it.
         """
         return {
             ancestry.node.raw_index: {
@@ -266,7 +266,8 @@ class CompletionLines:
         Raises
         ------
         RepeatError
-            Its `[REPEAT:]` does not read.
+            Its `[REPEAT:]` does not read, or its next date passes the
+            year 9999.
         """
         if node is not self._recurrence:
             return {}

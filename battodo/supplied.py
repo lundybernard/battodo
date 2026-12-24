@@ -60,7 +60,7 @@ class SuppliedEdit:
         Raises
         ------
         ValueError
-            A supplied value does not read.
+            A supplied value is refused.
         """
         changed: dict[str, str | None] = {**self._supplied.checked}
         for name in self._cleared:
@@ -270,8 +270,8 @@ class SuppliedFields:
         Raises
         ------
         ValueError
-            A `P`, `LOE`, `DUE` or `REPEAT` does not read, checked in
-            that order. `RepeatError`, a ValueError, covers `REPEAT`.
+            A `P`, `LOE`, `DUE` or `REPEAT` is refused, checked in that
+            order. `RepeatError`, a ValueError, covers `REPEAT`.
         """
         return {**self.fields, **self._given}
 
@@ -353,13 +353,14 @@ class SuppliedFields:
         Raises
         ------
         RepeatError
-            The value does not read as a recurrence.
+            The value does not read as a recurrence, or its next date
+            passes the year 9999.
         """
         repeat = self.fields.get('REPEAT')
         if repeat is not None:
             # Validated by scheduling it and throwing the answer away: the
-            # repeat parser is the only definition of a readable spec, and
-            # an unreadable one must fail before a task carries it.
+            # repeat parser is the only definition of a valid spec, and a
+            # refused one must fail before a task carries it.
             next_due(repeat, self.today)
         return repeat
 

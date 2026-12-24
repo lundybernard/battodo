@@ -22,6 +22,29 @@ FROZEN = datetime(2026, 8, 5, 10, 30, tzinfo=TZ)
 SOURCE_VAR = 'BATTODO_VIEW_SOURCE_DIR'
 # A list that holds one chore.
 CHORES = '# Chores\n\n## Open\n\n- [ ] Clear the yard [P:3] [ID:cy01ab]\n'
+# More digits than Python converts to an int.
+DIGITS = '9' * 4301
+# From FROZEN, 2912226 days and 416032 weeks are the longest intervals
+# that end by 9999-12-31.
+RANGE = f"""# Range
+
+## Open
+
+- [ ] Last day [REPEAT:2912226d] [ID:ld01ab]
+- [ ] Last week [REPEAT:416032w] [ID:lw01ab]
+- [ ] Day past [REPEAT:2912227d] [ID:dp01ab]
+- [ ] Week past [REPEAT:416033w] [ID:wp01ab]
+- [ ] Long [REPEAT:1000000000d] [ID:lo01ab]
+- [ ] Longer [REPEAT:99999999999w] [ID:lr01ab]
+- [ ] Longest [REPEAT:{DIGITS}d] [ID:lt01ab]
+- [ ] Daily [REPEAT:1d] [ID:da01ab]
+- [ ] Weekly [REPEAT:weekly:fri] [ID:we01ab]
+- [ ] Monthly [REPEAT:monthly:31] [ID:mo01ab]
+- [ ] Repeating parent [REPEAT:2912227d] [ID:rp01ab]
+  - [ ] Last child [ID:lc01ab]
+- [ ] Plain parent [ID:pp01ab]
+  - [ ] Repeating child [REPEAT:2912227d] [ID:rc01ab]
+"""
 
 
 class RepeatCommandTests(TestCase):
@@ -50,6 +73,14 @@ class RepeatCommandTests(TestCase):
 
     def show(t, selector: str) -> dict[str, Any]:
         return loads(t.run_ok('show', selector, '--format', 'json'))
+
+    def files(t) -> dict[Path, bytes]:
+        """The bytes of each file below the source, by its path."""
+        return {
+            path: path.read_bytes()
+            for path in t.source.rglob('*')
+                if path.is_file()
+        }  # fmt: skip
 
     def test_update_repeat(t) -> None:
         t.run_ok('update', 'cy01ab', '--repeat', '7d')
@@ -112,3 +143,104 @@ class RepeatCommandTests(TestCase):
                 closed, '2026-08-05 | chores | DONE | Clear the yard [P:3]\n'
             )
             t.assertEqual(listed, '# Chores\n\n## Open\n')
+
+    def test_next_date_on_the_last_date(t) -> None:
+        (t.source / 'range.md').write_text(RANGE, encoding='utf-8')
+        eve = '9999-12-30'
+        cases = {
+            'an interval in days': ('ld01ab', '2026-08-05', '9999-12-31'),
+            'an interval in weeks': ('lw01ab', '2026-08-05', '9999-12-29'),
+            'an interval from the eve': ('da01ab', eve, '9999-12-31'),
+            'a weekday from the eve': ('we01ab', eve, '9999-12-31'),
+            'a day of the month from the eve': ('mo01ab', eve, '9999-12-31'),
+        }
+
+        for label, (task_id, day, expected) in cases.items():
+            with t.subTest(f'done reschedules {label}'):
+                t.run_ok('done', task_id, '--date', day)
+                ret = t.show(task_id)['due']
+                t.assertEqual(ret, expected)
+
+        with t.subTest('update sets the longest interval that fits'):
+            t.run_ok('update', 'cy01ab', '--repeat', '2912226d')
+            ret = t.show('cy01ab')['repeat']
+            t.assertEqual(ret, '2912226d')
+
+    def test_next_date_past_the_last_date(t) -> None:
+        (t.source / 'range.md').write_text(RANGE, encoding='utf-8')
+        last = ('--date', '9999-12-31')
+        long = ('--repeat', '2912227d')
+        day_past = (
+            "REPEAT must come due by 9999-12-31, not '2912227d' "
+            'from 2026-08-05\n'
+        )
+        cases = {
+            'done, one day past': (('done', 'dp01ab'), day_past),
+            'done, one week past': (
+                ('done', 'wp01ab'),
+                (
+                    "REPEAT must come due by 9999-12-31, not '416033w' "
+                    'from 2026-08-05\n'
+                ),
+            ),
+            'done, more days than a timedelta holds': (
+                ('done', 'lo01ab'),
+                (
+                    "REPEAT must come due by 9999-12-31, not '1000000000d' "
+                    'from 2026-08-05\n'
+                ),
+            ),
+            'done, more days than a C int holds': (
+                ('done', 'lr01ab'),
+                (
+                    "REPEAT must come due by 9999-12-31, not '99999999999w' "
+                    'from 2026-08-05\n'
+                ),
+            ),
+            'done, more digits than an int reads': (
+                ('done', 'lt01ab'),
+                (
+                    f"REPEAT must come due by 9999-12-31, not '{DIGITS}d' "
+                    'from 2026-08-05\n'
+                ),
+            ),
+            'done on the last date, an interval': (
+                ('done', 'da01ab', *last),
+                (
+                    "REPEAT must come due by 9999-12-31, not '1d' "
+                    'from 9999-12-31\n'
+                ),
+            ),
+            'done on the last date, a weekday': (
+                ('done', 'we01ab', *last),
+                (
+                    "REPEAT must come due by 9999-12-31, not 'weekly:fri' "
+                    'from 9999-12-31\n'
+                ),
+            ),
+            'done on the last date, a day of the month': (
+                ('done', 'mo01ab', *last),
+                (
+                    "REPEAT must come due by 9999-12-31, not 'monthly:31' "
+                    'from 9999-12-31\n'
+                ),
+            ),
+            'done of the last child of a repeating task': (
+                ('done', 'lc01ab'),
+                day_past,
+            ),
+            'done of a repeating child': (('done', 'rc01ab'), day_past),
+            'add': (('add', 'chores', 'New', *long), day_past),
+            'add of a child': (
+                ('add', 'chores', 'New', '--parent', 'cy01ab', *long),
+                day_past,
+            ),
+            'update': (('update', 'cy01ab', *long), day_past),
+        }
+        before = t.files()
+
+        for label, (args, refusal) in cases.items():
+            with t.subTest(f'refused, and nothing is written: {label}'):
+                ret = run_cli(list(args), t.env)
+                t.assertEqual(ret, ('', refusal, 1))
+                t.assertEqual(t.files(), before)

@@ -134,8 +134,8 @@ class Task:
         SelectionError
             The selector does not name exactly one open task.
         ValueError
-            A field is one that only a top-level task carries, or does
-            not read, the task is in another list, the title holds a line
+            A field is one that only a top-level task carries, or is
+            refused, the task is in another list, the title holds a line
             break, or a description line is refused. Each refusal is
             raised before anything is written.
         """
@@ -201,7 +201,7 @@ class Task:
             The selector does not name exactly one open task.
         RepeatError
             A completed recurring task carries a `[REPEAT:]` btodo cannot
-            read.
+            read, or one whose next date passes the year 9999.
         ValueError
             An open subtask below a completed task repeats. Each refusal
             is raised before anything is written.
@@ -244,7 +244,7 @@ class Task:
             The edit names a list that does not exist.
         ValueError
             `with_subtasks` is set, the edit changes nothing, a field
-            does not read, the title holds a line break, a description
+            is refused, the title holds a line break, a description
             line is refused, or the task cannot take the edit. Each
             refusal is raised before anything is written.
         """
@@ -288,8 +288,8 @@ class Task:
             The edit names a list that does not exist, or names none and
             the list that the task left does not exist.
         ValueError
-            The selector names several closed tasks, a field does not
-            read, the title holds a line break, a description line is
+            The selector names several closed tasks, a field is
+            refused, the title holds a line break, a description line is
             refused, the task cannot take the edit, or no list and no
             record holds the line of a subtask. Each refusal is raised
             before anything is written.

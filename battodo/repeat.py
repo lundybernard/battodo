@@ -24,7 +24,7 @@ MONTHLY_RE = re.compile(r'^monthly:([1-9]|[12][0-9]|3[01])$')
 
 
 class RepeatError(ValueError):
-    """A `[REPEAT:]` value btodo cannot interpret.
+    """A `[REPEAT:]` value that gives btodo no next date.
 
     Raised rather than dropping the recurrence: completing a recurring
     task removes its block, so a silently unscheduled item is data loss.
@@ -49,10 +49,27 @@ def next_due(spec: str, completed: date) -> date:
     Raises
     ------
     RepeatError
-        If `spec` is not one of the four recognised forms.
+        If `spec` is not one of the four recognised forms, or if its
+        next date passes `date.max`.
     """
     value = spec.strip().lower()
 
+    try:
+        due = _occurrence(value, completed)
+    # Past the year 9999, `date` and `timedelta` raise either error, and
+    # `int` raises a ValueError for a count with too many digits.
+    except (OverflowError, ValueError):
+        raise RepeatError(
+            f'REPEAT must come due by {date.max}, not {spec!r} '
+            f'from {completed}'
+        ) from None
+    if due is None:
+        raise RepeatError(f'unrecognised REPEAT value: {spec!r}')
+    return due
+
+
+def _occurrence(value: str, completed: date) -> date | None:
+    """The next date of `value`, or None where no form matches it."""
     if interval := INTERVAL_RE.match(value):
         count, unit = interval.groups()
         return completed + timedelta(days=int(count) * DAYS_PER_UNIT[unit])
@@ -61,8 +78,7 @@ def next_due(spec: str, completed: date) -> date:
     if monthly := MONTHLY_RE.match(value):
         day = int(monthly.group(1))
         return _next_month_day(day, completed)
-
-    raise RepeatError(f'unrecognised REPEAT value: {spec!r}')
+    return None
 
 
 def _next_weekday(name: str, completed: date) -> date:
