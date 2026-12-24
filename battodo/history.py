@@ -203,7 +203,7 @@ class TaskStream:
         events: list[dict[str, Any]],
         zone: tzinfo | None,
     ) -> None:
-        self._stream_id = stream_id
+        self._raw_stream_id = stream_id
         self._raw_events = events
         self._zone = zone
 
@@ -223,7 +223,7 @@ class TaskStream:
     @property
     def task_id(self) -> str:
         """The id of the task: the stream id after `task/`."""
-        return self._stream_id.removeprefix('task/')
+        return self._raw_stream_id.removeprefix('task/')
 
     @property
     def title(self) -> str | None:
