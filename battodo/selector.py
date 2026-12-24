@@ -100,16 +100,16 @@ class TaskRecord:
     ancestry: list[TaskNode]
 
     @property
-    def task(self) -> TaskNode:
+    def _task(self) -> TaskNode:
         return self.ancestry[-1]
 
     @property
     def task_id(self) -> str | None:
-        return self.task.task_id
+        return self._task.task_id
 
     @property
     def title(self) -> str:
-        return self.task.title
+        return self._task.title
 
 
 class Selector:

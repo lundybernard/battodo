@@ -54,6 +54,6 @@ class TaskTests(TestCase):
     def test_selection(t) -> None:
         ret = t.tk.selection
         t.assertEqual(
-            (ret.record.path, ret.record.task.task_id),
+            (ret.record.path, ret.record.task_id),
             (t.path, '9o71lx'),
         )

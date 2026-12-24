@@ -60,7 +60,7 @@ class TaskSelectionTests(TestCase):
             ret = TaskSelection(TodoSource(t.dir), 'the').records
 
             t.assertEqual(
-                [record.task.title for record in ret],
+                [record.title for record in ret],
                 ['Water the plants', 'Chip the brush', 'Sand the rails'],
             )
 
@@ -72,7 +72,7 @@ class TaskSelectionTests(TestCase):
             ret = TaskSelection(TodoSource(t.dir), '9o71lx').records
 
             t.assertEqual(
-                [record.task.title for record in ret],
+                [record.title for record in ret],
                 ['Deck rebuild'],
             )
 
@@ -80,7 +80,7 @@ class TaskSelectionTests(TestCase):
             ret = TaskSelection(TodoSource(t.dir), 'pck001').records
 
             t.assertEqual(
-                [record.task.title for record in ret],
+                [record.title for record in ret],
                 ['Follow up on pck001'],
             )
 
@@ -88,7 +88,7 @@ class TaskSelectionTests(TestCase):
             ret = TaskSelection(TodoSource(t.dir), '9o71').records
 
             t.assertEqual(
-                [record.task.title for record in ret],
+                [record.title for record in ret],
                 ['Chase invoice 9o71lx'],
             )
 
@@ -99,12 +99,12 @@ class TaskSelectionTests(TestCase):
     def test_record(t) -> None:
         with t.subTest('by id, with the list that holds it'):
             record = TaskSelection(TodoSource(t.dir), '9o71lx').record
-            t.assertEqual(record.task.title, 'Deck rebuild')
+            t.assertEqual(record.title, 'Deck rebuild')
             t.assertEqual(record.path.name, 'work.md')
 
         with t.subTest('by part of a title, case-insensitively'):
             record = TaskSelection(TodoSource(t.dir), 'DECK re').record
-            t.assertEqual(record.task.title, 'Deck rebuild')
+            t.assertEqual(record.title, 'Deck rebuild')
 
         with t.subTest('a subtask, which has no id to be found by'):
             record = TaskSelection(TodoSource(t.dir), 'sand the').record
