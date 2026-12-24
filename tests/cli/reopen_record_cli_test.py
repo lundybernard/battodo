@@ -10,7 +10,8 @@ from typing import Any
 from unittest import TestCase
 
 from tests.integration.lists_test import source_dir, write
-from tests.integration.mutate_test import an_id_choice, journal_events
+from tests.integration.mutate.events import journal_events
+from tests.integration.mutate.samples import an_id_choice
 
 from .cli_runner import run_cli
 from .reopen_line_cli_test import cli_update

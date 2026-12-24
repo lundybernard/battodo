@@ -12,13 +12,13 @@ from unittest.mock import patch
 
 from tests.environment import CLOCK, TZ
 from tests.integration.lists_test import source_dir, write
-from tests.integration.mutate_test import (
+from tests.integration.mutate.events import (
     a_parent_close,
     a_task_close,
-    an_id_choice,
     journal_events,
     journaled,
 )
+from tests.integration.mutate.samples import an_id_choice
 
 from .cli_runner import run_cli
 

@@ -14,7 +14,7 @@ from unittest.mock import patch
 
 from battodo.mutate.changeset import Changeset
 from battodo.mutate.replacement import Replacement
-from tests.integration.mutate_test import a_task_close, journal_events
+from tests.integration.mutate.events import a_task_close, journal_events
 
 from .failed_write_cli_test import run_on
 from .move_failure_cli_test import a_source, files

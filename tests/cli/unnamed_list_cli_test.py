@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest import TestCase
 
 from tests.integration.lists_test import source_dir, write
-from tests.integration.mutate_test import a_task_close, journal_events
+from tests.integration.mutate.events import a_task_close, journal_events
 
 from .cli_runner import run_cli
 from .move_failure_cli_test import files

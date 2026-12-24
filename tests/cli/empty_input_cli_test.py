@@ -15,7 +15,7 @@ from unittest.mock import MagicMock, patch
 from battodo.journal import Journal
 from tests.environment import CLOCK
 from tests.integration.lists_test import source_dir, write
-from tests.integration.mutate_test import an_id_choice
+from tests.integration.mutate.samples import an_id_choice
 from tests.integration.refusal_order_test import held
 
 from .cli_runner import run_cli

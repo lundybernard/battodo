@@ -11,7 +11,7 @@ from unittest import TestCase
 
 from battodo.journal import Journal
 from tests.integration.lists_test import source_dir, write
-from tests.integration.mutate_test import an_id_choice
+from tests.integration.mutate.samples import an_id_choice
 from tests.integration.refusal_order_test import held
 
 from .reopen_record_cli_test import cli_done

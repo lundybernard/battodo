@@ -9,7 +9,7 @@ from typing import Any
 from unittest import TestCase
 
 from tests.integration.lists_test import source_dir, write
-from tests.integration.mutate_test import a_task_close, journal_events
+from tests.integration.mutate.events import a_task_close, journal_events
 
 from .cli_runner import run_cli
 

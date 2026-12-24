@@ -7,7 +7,7 @@ of the list and the record in the journal.
 from unittest import TestCase
 
 from tests.integration.lists_test import source_dir, write
-from tests.integration.mutate_test import an_id_choice
+from tests.integration.mutate.samples import an_id_choice
 
 from .cli_runner import run_cli
 from .close_record_cli_test import records
