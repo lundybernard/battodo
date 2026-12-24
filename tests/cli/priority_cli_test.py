@@ -53,7 +53,7 @@ class PriorityCommandTests(TestCase):
     def test_priority_refused(t) -> None:
         """A superscript digit reports on stderr and writes nothing."""
         commands = (
-            ('list', 'work', 'add', 'Rx refill', '-p', '²'),
+            ('list', 'work', 'add', 'A new task', '-p', '²'),
             ('task', 'Overdue task', 'update', '-p', '²'),
         )
         original = (t.source / 'work.md').read_text(encoding='utf-8')

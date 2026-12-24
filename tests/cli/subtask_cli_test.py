@@ -60,13 +60,13 @@ class SubtaskCommandTests(TestCase):
             'task',
             PARENT,
             'add',
-            'Sand the rails',
+            'The new subtask',
             '--loe',
             '2',
         )
 
         with t.subTest('the child line is indented under its parent'):
-            t.assertIn('  - [ ] Sand the rails [LOE:2] [ID:', echoed)
+            t.assertIn('  - [ ] The new subtask [LOE:2] [ID:', echoed)
             t.assertIn('work.md', echoed)
 
         after = t.show(PARENT)
@@ -79,7 +79,7 @@ class SubtaskCommandTests(TestCase):
                 [child['title'] for child in after['subtasks']],
                 [
                     *(child['title'] for child in before['subtasks']),
-                    'Sand the rails',
+                    'The new subtask',
                 ],
             )
 
@@ -87,30 +87,30 @@ class SubtaskCommandTests(TestCase):
 
         with t.subTest('and reads back by the id the add stamped'):
             shown = t.show(child['id'])
-            t.assertEqual(shown['title'], 'Sand the rails')
+            t.assertEqual(shown['title'], 'The new subtask')
 
     def test_add_below_a_fieldless_subtask(t) -> None:
         """A parent with no field takes an id, as any other parent."""
         title = 'Open fieldless subtask'
 
-        t.run_ok('task', title, 'add', 'Sand the rails')
+        t.run_ok('task', title, 'add', 'The new subtask')
 
         parent = t.show(title)
         (child,) = parent['subtasks']
         work = (t.source / 'work.md').read_text(encoding='utf-8')
         t.assertIn(
             f'  - [ ] {title} [ID:{parent["id"]}]\n'
-            f'    - [ ] Sand the rails [ID:{child["id"]}]\n',
+            f'    - [ ] The new subtask [ID:{child["id"]}]\n',
             work,
         )
 
     def test_add_subtask_rejected(t) -> None:
         """A rejected add reports on stderr and writes nothing."""
         cases = {
-            'no task carries that id': ('zz01ab', 'Sand the rails'),
+            'no task carries that id': ('zz01ab', 'The new subtask'),
             'a title with a line break never reaches the file': (
                 PARENT,
-                'Sand the\rrails',
+                'The new\rsubtask',
             ),
         }
         original = (t.source / 'work.md').read_text(encoding='utf-8')
@@ -136,7 +136,7 @@ class SubtaskCommandTests(TestCase):
             'task',
             PARENT,
             'add',
-            'Sand the rails',
+            'The new subtask',
             '--loe',
             '2',
         )
@@ -167,16 +167,16 @@ class SubtaskCommandTests(TestCase):
             '--due',
             '2026-09-01',
             '--title',
-            'Sand and seal',
+            'A renamed subtask',
         )
 
         with t.subTest('the child line is rewritten where it stands'):
-            t.assertIn('  - [ ] Sand and seal', echoed)
+            t.assertIn('  - [ ] A renamed subtask', echoed)
 
         after = t.show(child)
 
         with t.subTest('the change reads back by the same id'):
-            t.assertEqual(after['title'], 'Sand and seal')
+            t.assertEqual(after['title'], 'A renamed subtask')
             t.assertEqual(after['due'], '2026-09-01')
 
         with t.subTest('what the update did not name is left alone'):
@@ -185,7 +185,7 @@ class SubtaskCommandTests(TestCase):
         logged = t.run_ok('task', child, 'done')
 
         with t.subTest('done logs the child under its ancestry'):
-            t.assertIn('Legacy priority task > Sand and seal', logged)
+            t.assertIn('Legacy priority task > A renamed subtask', logged)
 
     def test_scratch_reaches_a_subtask(t) -> None:
         child = t.add_subtask()
@@ -193,12 +193,12 @@ class SubtaskCommandTests(TestCase):
         logged = t.run_ok('task', child, 'done', '--scratch')
 
         with t.subTest('the log entry names the child under its parent'):
-            t.assertIn('Legacy priority task > Sand the rails', logged)
+            t.assertIn('Legacy priority task > The new subtask', logged)
 
         with t.subTest('and the line is gone'):
             after = t.show(PARENT)
 
             t.assertNotIn(
-                'Sand the rails',
+                'The new subtask',
                 [child['title'] for child in after['subtasks']],
             )

@@ -22,7 +22,7 @@ from .cli_runner import run_cli
 
 FIXTURES = Path(__file__).parent / 'data' / 'todo'
 FROZEN = datetime(2026, 8, 5, 10, 30, tzinfo=TZ)
-TITLE = 'Rebuild the deck'
+TITLE = 'A new task'
 
 
 class LevelOfEffortCommandTests(TestCase):

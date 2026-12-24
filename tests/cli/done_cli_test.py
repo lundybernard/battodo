@@ -123,7 +123,7 @@ class DoneCommandTests(TestCase):
         entry = (
             '2026-08-05 | work | DONE | Overdue task [P:4] [LOE:2] '
             '[DUE:2026-08-01] [attrs:{"confirmation": "A1B2C3", '
-            '"place": "Main St, Suite 4", "note": "Renewed online"}]'
+            '"place": "Main St, Suite 4", "note": "A close note"}]'
         )
 
         logged = t.run_ok(
@@ -133,7 +133,7 @@ class DoneCommandTests(TestCase):
             '--attrs',
             'confirmation=A1B2C3, place=Main St, Suite 4',
             '--note',
-            'Renewed online',
+            'A close note',
         )
 
         with t.subTest('the journal records the attributes'):
@@ -143,7 +143,7 @@ class DoneCommandTests(TestCase):
                 {
                     'confirmation': 'A1B2C3',
                     'place': 'Main St, Suite 4',
-                    'note': 'Renewed online',
+                    'note': 'A close note',
                 },
             )
 
@@ -156,7 +156,7 @@ class DoneCommandTests(TestCase):
     def test_done_scratch(t) -> None:
         entry = (
             f'{BACKDATE} | work | SCRATCHED | Overdue task [P:4] [LOE:2] '
-            '[DUE:2026-08-01] [attrs:{"note": "Not needed"}]'
+            '[DUE:2026-08-01] [attrs:{"note": "A scratch note"}]'
         )
 
         logged = t.run_ok(
@@ -167,7 +167,7 @@ class DoneCommandTests(TestCase):
             '--date',
             BACKDATE,
             '--note',
-            'Not needed',
+            'A scratch note',
         )
 
         with t.subTest('the entry logs the task as SCRATCHED'):
@@ -181,7 +181,7 @@ class DoneCommandTests(TestCase):
             payload = event['payload']
             t.assertEqual(
                 (event['type'], payload['attrs'], payload['completed_on']),
-                ('TaskScratched', {'note': 'Not needed'}, BACKDATE),
+                ('TaskScratched', {'note': 'A scratch note'}, BACKDATE),
             )
 
         with t.subTest('and the task leaves its list'):
@@ -228,16 +228,16 @@ class DoneCommandTests(TestCase):
             'Open fieldless subtask',
             'done',
             '--note',
-            'Renewed online',
+            'A close note',
         )
 
         event = Journal(t.source).events[-1]
         t.assertEqual(
             logged,
             '2026-08-05 | work | DONE | Legacy priority task > '
-            'Open fieldless subtask [attrs:{"note": "Renewed online"}]\n',
+            'Open fieldless subtask [attrs:{"note": "A close note"}]\n',
         )
-        t.assertEqual(event['payload']['attrs'], {'note': 'Renewed online'})
+        t.assertEqual(event['payload']['attrs'], {'note': 'A close note'})
 
     def test_done_with_refused_attributes(t) -> None:
         """A refused attribute reports on stderr and writes nothing."""
@@ -247,10 +247,10 @@ class DoneCommandTests(TestCase):
                 "attribute key must be a lowercase identifier, not 'Place'\n",
             ),
             'a line break after a comma': (
-                ['--attrs', 'place=Main St,\ncost=45.00'],
+                ['--attrs', 'place=Main St,\nb_key=b value'],
                 (
                     "attribute 'place' must hold no line break, "
-                    "not 'Main St,\\ncost=45.00'\n"
+                    "not 'Main St,\\nb_key=b value'\n"
                 ),
             ),
         }

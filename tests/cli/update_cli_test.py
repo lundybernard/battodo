@@ -151,18 +151,18 @@ class UpdateCommandTests(TestCase):
             '-p',
             '3',
             '--attrs',
-            'estimate=2h, reason=moved up, after review',
+            'a_key=a value, b_key=a value, with a comma',
             '--note',
-            'Asked by the team',
+            'A note',
         )
 
         event = Journal(t.source).events[-1]
         t.assertEqual(
             event['payload']['attrs'],
             {
-                'estimate': '2h',
-                'reason': 'moved up, after review',
-                'note': 'Asked by the team',
+                'a_key': 'a value',
+                'b_key': 'a value, with a comma',
+                'note': 'A note',
             },
         )
 
@@ -204,7 +204,7 @@ class UpdateCommandTests(TestCase):
                 SELECTOR,
                 'update',
                 '--list',
-                'wrk',
+                'no-list',
             ),
             'a subtask moves with its top-level task alone': (
                 'task',
@@ -241,9 +241,9 @@ class UpdateCommandTests(TestCase):
                 '-p',
                 '3',
                 '--attrs',
-                'note=Asked',
+                'note=A note',
                 '--note',
-                'Asked by the team',
+                'A note, repeated',
             ),
             'the list the task is in names no change': (
                 'task',

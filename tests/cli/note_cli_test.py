@@ -58,9 +58,9 @@ class NoteCommandTests(TestCase):
             'task',
             SELECTOR,
             'note',
-            'Waiting on the vendor',
+            'A note',
             '--attrs',
-            'contact=a value, with a comma',
+            'a_key=a value, with a comma',
         )
 
         after = t.show(SELECTOR)
@@ -81,8 +81,8 @@ class NoteCommandTests(TestCase):
             t.assertEqual(
                 annotated['payload']['attrs'],
                 {
-                    'contact': 'a value, with a comma',
-                    'note': 'Waiting on the vendor',
+                    'a_key': 'a value, with a comma',
+                    'note': 'A note',
                 },
             )
 
@@ -91,7 +91,7 @@ class NoteCommandTests(TestCase):
             t.assertEqual({**after, 'id': None}, before)
 
         with t.subTest('a second note by id stamps nothing'):
-            t.run_ok('task', task_id, 'note', 'Vendor replied')
+            t.run_ok('task', task_id, 'note', 'A second note')
 
             events = Journal(t.source).events
             t.assertEqual(len(events), 3)
@@ -99,12 +99,12 @@ class NoteCommandTests(TestCase):
 
     def test_note_fieldless_subtask(t) -> None:
         """A subtask with no field is stamped, then noted."""
-        t.run_ok('task', 'Open fieldless subtask', 'note', 'Started')
+        t.run_ok('task', 'Open fieldless subtask', 'note', 'A note')
 
         stamp, annotated = Journal(t.source).events
         ((_, task_id),) = stamp['payload']['delta'].values()
         t.assertEqual(annotated['stream_id'], f'task/{task_id}')
-        t.assertEqual(annotated['payload']['attrs'], {'note': 'Started'})
+        t.assertEqual(annotated['payload']['attrs'], {'note': 'A note'})
 
     def test_note_rejected(t) -> None:
         """A rejected note reports on stderr and writes nothing."""
@@ -118,15 +118,15 @@ class NoteCommandTests(TestCase):
                 'task',
                 'Completed task',
                 'note',
-                'Started',
+                'A note',
             ),
             'a note given twice never reaches the file': (
                 'task',
                 SELECTOR,
                 'note',
-                'Waiting',
+                'A note',
                 '--attrs',
-                'note=Waiting',
+                'note=A note',
             ),
         }
         original = (t.source / 'work.md').read_text(encoding='utf-8')

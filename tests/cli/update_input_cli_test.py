@@ -26,7 +26,7 @@ class UpdateInputTests(TestCase):
         path = source / 'a-list.md'
 
         ret = cli_update(
-            source, 'cl01ab', '--note', 'a note', '--attrs', 'cost=1'
+            source, 'cl01ab', '--note', 'a note', '--attrs', 'a_key=1'
         )
 
         # As JSON text, because two equal dicts can differ in their order.
@@ -38,7 +38,7 @@ class UpdateInputTests(TestCase):
             '# a-list\n\n## Open\n\n'
             f'- [ ] A task that stays [P:1] [ID:ts01ab]\n{line}\n',
         )
-        t.assertEqual(attrs, '{"cost": "1", "note": "a note"}')
+        t.assertEqual(attrs, '{"a_key": "1", "note": "a note"}')
 
     def test_order_of_new_fields(t) -> None:
         """Four new fields take one order, not the order of the options.

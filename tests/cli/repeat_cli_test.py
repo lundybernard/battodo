@@ -20,7 +20,7 @@ from .cli_runner import run_cli
 
 FROZEN = datetime(2026, 8, 5, 10, 30, tzinfo=TZ)
 # A list that holds one chore.
-CHORES = '# Chores\n\n## Open\n\n- [ ] Clear the yard [P:3] [ID:cy01ab]\n'
+CHORES = '# Chores\n\n## Open\n\n- [ ] A chore [P:3] [ID:ch01ab]\n'
 # More digits than Python converts to an int.
 DIGITS = '9' * 4301
 # From FROZEN, 2912226 days and 416032 weeks are the longest intervals
@@ -80,14 +80,14 @@ class RepeatCommandTests(TestCase):
         }  # fmt: skip
 
     def test_update_repeat(t) -> None:
-        t.run_ok('task', 'cy01ab', 'update', '--repeat', '7d')
-        set_to = t.show('cy01ab')['repeat']
-        t.run_ok('task', 'cy01ab', 'update', '--repeat', '14d')
-        changed_to = t.show('cy01ab')['repeat']
-        t.run_ok('task', 'cy01ab', 'update', '--repeat', 'None')
-        cleared = t.show('cy01ab')['repeat']
+        t.run_ok('task', 'ch01ab', 'update', '--repeat', '7d')
+        set_to = t.show('ch01ab')['repeat']
+        t.run_ok('task', 'ch01ab', 'update', '--repeat', '14d')
+        changed_to = t.show('ch01ab')['repeat']
+        t.run_ok('task', 'ch01ab', 'update', '--repeat', 'None')
+        cleared = t.show('ch01ab')['repeat']
         _, refusal, code = run_cli(
-            ['task', 'cy01ab', 'update', '--repeat', 'None'], t.env
+            ['task', 'ch01ab', 'update', '--repeat', 'None'], t.env
         )
 
         with t.subTest('a repeat is set on a task with none'):
@@ -109,20 +109,20 @@ class RepeatCommandTests(TestCase):
     def test_repeating_subtask(t) -> None:
         t.run_ok(
             'task',
-            'cy01ab',
+            'ch01ab',
             'add',
-            'Mow the lawn',
+            'A repeating step',
             '--due',
             '2026-08-01',
             '--repeat',
             '7d',
         )
-        (step,) = t.show('cy01ab')['subtasks']
-        _, held, held_code = run_cli(['task', 'cy01ab', 'done'], t.env)
+        (step,) = t.show('ch01ab')['subtasks']
+        _, held, held_code = run_cli(['task', 'ch01ab', 'done'], t.env)
         logged = t.run_ok('task', step['id'], 'done')
-        (rescheduled,) = t.show('cy01ab')['subtasks']
+        (rescheduled,) = t.show('ch01ab')['subtasks']
         t.run_ok('task', step['id'], 'update', '--repeat', 'None')
-        closed = t.run_ok('task', 'cy01ab', 'done')
+        closed = t.run_ok('task', 'ch01ab', 'done')
         listed = (t.source / 'chores.md').read_text(encoding='utf-8')
 
         with t.subTest('a repeating step holds its chore open'):
@@ -132,14 +132,14 @@ class RepeatCommandTests(TestCase):
         with t.subTest('its done logs it, and moves its due date on'):
             t.assertEqual(
                 logged,
-                '2026-08-05 | chores | DONE | Clear the yard > Mow the lawn '
+                '2026-08-05 | chores | DONE | A chore > A repeating step '
                 '[DUE:2026-08-01] [REPEAT:7d]\n',
             )
             t.assertEqual(rescheduled['due'], '2026-08-12')
 
         with t.subTest('with its repeat cleared, the chore closes'):
             t.assertEqual(
-                closed, '2026-08-05 | chores | DONE | Clear the yard [P:3]\n'
+                closed, '2026-08-05 | chores | DONE | A chore [P:3]\n'
             )
             t.assertEqual(listed, '# Chores\n\n## Open\n')
 
@@ -192,8 +192,8 @@ class RepeatCommandTests(TestCase):
                 t.assertEqual(ret, expected)
 
         with t.subTest('update sets the longest interval that fits'):
-            t.run_ok('task', 'cy01ab', 'update', '--repeat', '2912226d')
-            ret = t.show('cy01ab')['repeat']
+            t.run_ok('task', 'ch01ab', 'update', '--repeat', '2912226d')
+            ret = t.show('ch01ab')['repeat']
             t.assertEqual(ret, '2912226d')
 
     def test_next_date_past_the_last_date(t) -> None:
@@ -265,10 +265,10 @@ class RepeatCommandTests(TestCase):
             ),
             'add': (('list', 'chores', 'add', 'New', *long), day_past),
             'add of a child': (
-                ('task', 'cy01ab', 'add', 'New', *long),
+                ('task', 'ch01ab', 'add', 'New', *long),
                 day_past,
             ),
-            'update': (('task', 'cy01ab', 'update', *long), day_past),
+            'update': (('task', 'ch01ab', 'update', *long), day_past),
         }
         before = t.files()
 

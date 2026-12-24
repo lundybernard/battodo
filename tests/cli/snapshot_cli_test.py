@@ -47,10 +47,10 @@ class SnapshotListTests(TestCase):
         return out
 
     def test_list(t) -> None:
-        t.run_ok('list', 'chores', 'add', 'Sweep the deck')
-        t.run_ok('task', 'Sweep the deck', 'update', '-p', '2')
-        t.run_ok('task', 'Sweep the deck', 'note', 'Bring the broom')
-        t.run_ok('task', 'Sweep the deck', 'done')
+        t.run_ok('list', 'chores', 'add', 'A new task')
+        t.run_ok('task', 'A new task', 'update', '-p', '2')
+        t.run_ok('task', 'A new task', 'note', 'A note')
+        t.run_ok('task', 'A new task', 'done')
 
         events = Journal(t.source).events
 
@@ -68,16 +68,16 @@ class SnapshotListTests(TestCase):
         )
 
     def test_children(t) -> None:
-        t.run_ok('list', 'chores', 'add', 'Paint the fence')
+        t.run_ok('list', 'chores', 'add', 'A parent task')
         t.run_ok(
             'task',
-            'Paint the fence',
+            'A parent task',
             'add',
-            'Buy paint',
+            'Its subtask',
             '--loe',
             '1',
         )
-        t.run_ok('task', 'Paint the fence', 'done')
+        t.run_ok('task', 'A parent task', 'done')
         *_, added, completed = Journal(t.source).events
         child_id = added['stream_id'].removeprefix('task/')
 
@@ -87,7 +87,7 @@ class SnapshotListTests(TestCase):
             ret,
             [
                 {
-                    'title': 'Buy paint',
+                    'title': 'Its subtask',
                     'done': False,
                     'fields': {'LOE': '1', 'ID': child_id},
                 },
