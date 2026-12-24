@@ -61,7 +61,7 @@ class TodoSource:
     @property
     def unused(self) -> bool:
         """Whether the directory is initialized, and its history is empty."""
-        raise NotImplementedError
+        return self.initialized and not self.journal.text
 
     @cached_property
     def lists(self) -> list['TodoList']:

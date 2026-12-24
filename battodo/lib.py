@@ -150,7 +150,8 @@ def get_view(
     Raises
     ------
     SourceError
-        The source directory is missing, or holds no todo lists.
+        The source directory is missing, or it holds no todo lists, and
+        its history file is missing or not empty.
     ValueError
         The configured item count is not a whole number of one or more,
         the configured format is not one of FORMATS, the configured

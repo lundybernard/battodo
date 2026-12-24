@@ -13,6 +13,7 @@ file states no order of its own.
 
 from datetime import date, datetime
 from functools import cached_property
+from itertools import repeat
 
 from batconf import Configuration
 
@@ -32,7 +33,8 @@ class SourceError(Exception):
 
     Raised rather than rendering an empty view, which reads as
     "nothing to do" instead of "I looked in the wrong place". The
-    message always carries the resolved path.
+    message always carries the resolved path. A new source, with an
+    empty history, is no error.
     """
 
 
@@ -129,9 +131,10 @@ class Selection:
         Raises
         ------
         SourceError
-            The source directory is missing, or holds no todo lists.
+            The source directory is missing, or it holds no todo lists,
+            and its history file is missing or not empty.
         """
-        if not self._resolved.lists:
+        if not self._resolved.lists and not self._resolved.unused:
             raise SourceError(self._refusal)
         return sorted(self._resolved.lists, key=lambda todo: todo.order)
 
@@ -192,18 +195,18 @@ class Selection:
 
         A list that the view does not show counts too.
         """
-        raise NotImplementedError
+        return not any(category.rows for category in self._every_category)
 
-    @property
+    @cached_property
     def _every_category(self) -> list['Category']:
         """A category per list, in display order, shown or not.
 
-        Each list takes the curve, so a curve that does not decode is
-        refused even where the view shows no list.
+        A curve that does not decode is refused even where the source
+        holds no list. A refusal of the lists comes first.
         """
         return [
-            Category(todo, self.today, self._curve, self._limit)
-            for todo in self._lists
+            Category(todo, self.today, curve, self._limit)
+            for todo, curve in zip(self._lists, repeat(self._curve))
         ]
 
 

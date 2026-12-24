@@ -71,6 +71,21 @@ after it marks the date of a subtask: `update --due` on the parent does
 not move it later, so update the subtask. The text form of `show` prints
 each `DUE` as stored.
 
+With no open top-level item in any list, the text form of `view` prints
+`no items` under its header, and the JSON form holds an empty
+`categories`. Both exit 0, also on a new source, which has an empty
+history and no list. A header alone means that open items exist and the
+view leaves them out, and an empty `categories` can mean the same:
+`--all` shows those outside their hours, and a parked list stays out.
+
+Where the directory holds no list, `view` exits 1 with `no todo lists`
+in two cases:
+
+- The directory has no `.journal/log.jsonl`. The path can be wrong, so
+  check it with the user.
+- The history holds events. The lists are gone, or no file has a valid
+  `## Open` heading. Give the user the path and the message.
+
 `show --format json` carries `description` on the item and on each
 entry of `subtasks`: the description lines joined by `\n`, or `null`
 when the task has none. It carries `repeat` on both too: the
@@ -395,6 +410,8 @@ exits 0.
 
 `btodo init` creates no list. The user then writes the first list by
 hand: a file `<list>.md` with an `## Open` heading.
+Until the history holds an event, a file without that heading reads as
+`no items`.
 
 A markdown file there is a list only when it holds an `## Open`
 heading outside fenced code. A format guide that shows a list in a

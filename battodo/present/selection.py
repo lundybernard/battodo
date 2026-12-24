@@ -38,7 +38,8 @@ class View:
 
     @cached_property
     def text(self) -> str:
-        return self._page.text
+        """The page, and `no items` under it where no list has one open."""
+        return f'{self._page.text}{self._note}'
 
     @property
     def _page(self) -> Page:
@@ -53,7 +54,7 @@ class View:
     @property
     def _note(self) -> str:
         """`no items`, where no list has an open top-level item."""
-        raise NotImplementedError
+        return '\n\nno items' if self._selection.empty else ''
 
     @property
     def _header(self) -> str:
