@@ -143,8 +143,8 @@ class DigestTests(TestCase):
             # may hold any other line break. The title shows it as the
             # space it collapses to.
             t.log.read_text.return_value = (
-                '2026-08-05 | work | DONE | Pay\u2028the bill\n'
-                '2026-08-05 | work | DONE | Fix\x85it\n'
+                '2026-08-05 | work | DONE | A line\u2028break\n'
+                '2026-08-05 | work | DONE | A next\x85line\n'
             )
             digest = Digest(t.directory, NOW, period='today')
 
@@ -152,7 +152,7 @@ class DigestTests(TestCase):
 
             t.assertEqual(
                 [found.title for found in ret],
-                ['Pay the bill', 'Fix it'],
+                ['A line break', 'A next line'],
             )
 
     def test_groups(t) -> None:
@@ -221,16 +221,16 @@ class ReadRecordTests(TestCase):
     def test_title(t) -> None:
         titles = {
             'the title keeps its ancestry, and loses its fields': (
-                '2026-08-04 | work | DONE | Deck > Chip [LOE:2] [P:4]',
-                'Deck > Chip',
+                '2026-08-04 | work | DONE | A parent > A record [LOE:2] [P:4]',
+                'A parent > A record',
             ),
             'a field inside a title leaves no gap behind': (
-                '2026-08-04 | work | DONE | Ship [P:4] it',
-                'Ship it',
+                '2026-08-04 | work | DONE | A split [P:4] title',
+                'A split title',
             ),
             'a separator inside a title is part of the title': (
-                '2026-08-04 | work | DONE | Ship it | today',
-                'Ship it | today',
+                '2026-08-04 | work | DONE | A title | its rest',
+                'A title | its rest',
             ),
         }
 
@@ -243,7 +243,7 @@ class ReadRecordTests(TestCase):
     def test_skipped(t) -> None:
         skipped = {
             'an abandoned task is no completion': (
-                '2026-08-04 | work | SCRATCHED | Drop it'
+                '2026-08-04 | work | SCRATCHED | A scratched record'
             ),
             'a comment carries no date': (
                 '<!-- YYYY-MM-DD | CATEGORY | DONE | TITLE -->'
@@ -260,11 +260,14 @@ class ReadRecordTests(TestCase):
 
     def test_attributes(t) -> None:
         line = (
-            '2026-08-04 | work | DONE | Deck > Chip [LOE:2] '
-            '[attrs:{"cost": "45.00"}]'
+            '2026-08-04 | work | DONE | A parent > A record [LOE:2] '
+            '[attrs:{"a_key": "a value"}]'
         )
         expected = Record(
-            date(2026, 8, 4), 'work', 'Deck > Chip', {'cost': '45.00'}
+            date(2026, 8, 4),
+            'work',
+            'A parent > A record',
+            {'a_key': 'a value'},
         )
 
         ret = read_record(line)
@@ -278,16 +281,16 @@ class SplitAttributesTests(TestCase):
     def test_block(t) -> None:
         cases = {
             'the block after the fields leaves the text': (
-                'Ship | it, x=1 [P:4] [attrs:{"cost": "45.00"}]',
-                ('Ship | it, x=1 [P:4] ', {'cost': '45.00'}),
+                'A title | its rest, x=1 [P:4] [attrs:{"a_key": "a value"}]',
+                ('A title | its rest, x=1 [P:4] ', {'a_key': 'a value'}),
             ),
             'a value may hold the mark and a bracket': (
-                'Ship [attrs:{"note": "[attrs:{} ]"}]',
-                ('Ship ', {'note': '[attrs:{} ]'}),
+                'A title [attrs:{"note": "[attrs:{} ]"}]',
+                ('A title ', {'note': '[attrs:{} ]'}),
             ),
             'a mark in the text before the block stays text': (
-                'Read [attrs:{"a": "b"} later [attrs:{"cost": "4"}]',
-                ('Read [attrs:{"a": "b"} later ', {'cost': '4'}),
+                'Read [attrs:{"a": "b"} later [attrs:{"a_key": "4"}]',
+                ('Read [attrs:{"a": "b"} later ', {'a_key': '4'}),
             ),
         }
 
@@ -298,7 +301,7 @@ class SplitAttributesTests(TestCase):
 
     def test_text(t) -> None:
         cases = {
-            'a text with no mark': 'Ship it [P:4]',
+            'a text with no mark': 'A title [P:4]',
             'a mark that opens no block': 'Keep [attrs:x] as text',
             'a block that is not the end of the text': (
                 'Read [attrs:{"a": "b"}] later'
@@ -315,15 +318,15 @@ class ReadAttributesTests(TestCase):
     """Unit tests for battodo.completed.read_attributes."""
 
     def test_attributes(t) -> None:
-        ret = read_attributes('{"cost": "45.00", "note": "Paid]"}]')
-        t.assertEqual(ret, {'cost': '45.00', 'note': 'Paid]'})
+        ret = read_attributes('{"a_key": "a value", "note": "A note]"}]')
+        t.assertEqual(ret, {'a_key': 'a value', 'note': 'A note]'})
 
     def test_unread(t) -> None:
         cases = {
-            'no closing bracket': '{"cost": "45.00"}',
-            'no JSON before it': '{cost=45.00}]',
-            'JSON that is not an object': '["cost"]]',
-            'a value that is not text': '{"cost": 45}]',
+            'no closing bracket': '{"a_key": "a value"}',
+            'no JSON before it': '{a_key=a value}]',
+            'JSON that is not an object': '["a_key"]]',
+            'a value that is not text': '{"a_key": 45}]',
         }
 
         for name, block in cases.items():

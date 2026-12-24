@@ -338,12 +338,12 @@ class SourceStateTests(TestCase):
             t.assertIs(ret, t.a_list)
 
         with t.subTest('the list where the parent is not known'):
-            change.event.parent_id = 'pf11pf'
+            change.event.parent_id = 'pt01ab'
             ret = t.ss._home(change)
             t.assertIs(ret, t.a_list)
 
         with t.subTest('the parent that the event names'):
-            t.ss._tasks = {'other': sentinel.other, 'pf11pf': t.task}
+            t.ss._tasks = {'other': sentinel.other, 'pt01ab': t.task}
             ret = t.ss._home(change)
             t.assertIs(ret, t.task)
 

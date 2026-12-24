@@ -82,14 +82,14 @@ class ItemTests(TestCase):
             raw_index=1,
             indent=2,
             done=False,
-            title='Sweep',
+            title='A fieldless subtask',
             fields={},
         )
         second = TaskNode(
             raw_index=2,
             indent=2,
             done=True,
-            title='Buy the lumber',
+            title='A closed subtask',
             fields={},
         )
         t.node.children = [first, second]

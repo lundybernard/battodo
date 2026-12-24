@@ -333,11 +333,11 @@ class AddItemTests(TestCase):
                 t.conf,
                 t.now,
                 **t.inputs,
-                attrs='cost=45.00',
+                attrs='a_key=a value',
                 note='a note',
             )
             t.SuppliedAttributes.assert_called_once_with(
-                'cost=45.00', 'a note'
+                'a_key=a value', 'a note'
             )
 
         with t.subTest('left off, both are None'):
@@ -456,11 +456,11 @@ class AddSubtaskTests(TestCase):
                 t.now,
                 selector='a-parent',
                 title='A title',
-                attrs='cost=45.00',
+                attrs='a_key=a value',
                 note='a note',
             )
             t.SuppliedAttributes.assert_called_once_with(
-                'cost=45.00', 'a note'
+                'a_key=a value', 'a note'
             )
 
         with t.subTest('a refusal comes before the parent is read'):
@@ -553,11 +553,11 @@ class UpdateItemTests(TestCase):
                 t.conf,
                 t.now,
                 **t.inputs,
-                attrs='cost=45.00',
+                attrs='a_key=a value',
                 note='a note',
             )
             t.SuppliedAttributes.assert_called_once_with(
-                'cost=45.00', 'a note'
+                'a_key=a value', 'a note'
             )
 
         with t.subTest('left off, both are None'):
@@ -736,11 +736,11 @@ class CompleteItemTests(TestCase):
                 t.conf,
                 t.now,
                 selector='a selector',
-                attrs='cost=45.00',
+                attrs='a_key=a value',
                 note='a note',
             )
             t.SuppliedAttributes.assert_called_once_with(
-                'cost=45.00', 'a note'
+                'a_key=a value', 'a note'
             )
 
         with t.subTest('left off, both are None'):
@@ -809,10 +809,10 @@ class AnnotateItemTests(TestCase):
                 t.now,
                 selector='a selector',
                 text='a note',
-                attrs='cost=45.00',
+                attrs='a_key=a value',
             )
             t.SuppliedAttributes.assert_called_once_with(
-                'cost=45.00', 'a note'
+                'a_key=a value', 'a note'
             )
 
         with t.subTest('left off, both are None'):

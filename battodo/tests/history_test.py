@@ -42,9 +42,9 @@ class TaskHistoryTests(TestCase):
 
     @patch.object(TaskHistory, '_stream', new_callable=PropertyMock)
     def test_task_id(t, stream: PropertyMock) -> None:
-        stream.return_value = Mock(spec=['task_id'], task_id='ab12cd')
+        stream.return_value = Mock(spec=['task_id'], task_id='ta01ab')
         ret = t.th.task_id
-        t.assertEqual(ret, 'ab12cd')
+        t.assertEqual(ret, 'ta01ab')
 
     @patch(f'{SRC}.StreamSelection', autospec=True)
     @patch.object(TaskHistory, '_streams', new_callable=PropertyMock)
@@ -136,10 +136,10 @@ class StreamSelectionTests(TestCase):
     """Unit tests for battodo.history.StreamSelection."""
 
     def setUp(t) -> None:
-        t.permit = a_stream('ab12cd', 'Renew the permit', 1)
+        t.permit = a_stream('et01ab', 'An early task', 1)
         # The later event of a tie on 2026-09-30 is the sweep's.
-        t.water = a_stream('qq11rr', 'Water the plants', 30)
-        t.sweep = a_stream('dd44ee', 'Sweep the plants', 30)
+        t.water = a_stream('tt01ab', 'The tied task', 30)
+        t.sweep = a_stream('lt01ab', 'The later tied task', 30)
         t.water.seq, t.sweep.seq = 5, 6
         t.ss = StreamSelection(sentinel.streams, 'a selector')
 
@@ -191,8 +191,8 @@ class StreamSelectionTests(TestCase):
 
         t.assertEqual(
             ret,
-            'qq11rr  2026-09-30  Water the plants\n'
-            'ab12cd  2026-09-01  Renew the permit',
+            'tt01ab  2026-09-30  The tied task\n'
+            'et01ab  2026-09-01  An early task',
         )
 
     @patch.object(StreamSelection, 'candidates', new_callable=PropertyMock)
@@ -217,7 +217,7 @@ class TaskStreamTests(TestCase):
     """Unit tests for battodo.history.TaskStream."""
 
     def setUp(t) -> None:
-        t.ts = TaskStream('task/ab12cd', [], ZONE)
+        t.ts = TaskStream('task/ta01ab', [], ZONE)
 
     def test_from_journal(t) -> None:
         journal = Mock(
@@ -241,7 +241,7 @@ class TaskStreamTests(TestCase):
 
     def test_task_id(t) -> None:
         ret = t.ts.task_id
-        t.assertEqual(ret, 'ab12cd')
+        t.assertEqual(ret, 'ta01ab')
 
     @patch.object(TaskStream, '_last_own', new_callable=PropertyMock)
     def test_title(t, last_own: PropertyMock) -> None:
@@ -371,13 +371,13 @@ class TaskStreamTests(TestCase):
 
     @patch.object(TaskStream, 'own_events', new_callable=PropertyMock)
     def test_parent_id(t, own_events: PropertyMock) -> None:
-        added = Mock(spec=['parent_id'], parent_id='pf11pf')
+        added = Mock(spec=['parent_id'], parent_id='pt01ab')
         noted = Mock(spec=['parent_id'], parent_id=None)
 
         with t.subTest('the parent its add names'):
             own_events.return_value = [noted, added, noted]
             ret = t.ts.parent_id
-            t.assertEqual(ret, 'pf11pf')
+            t.assertEqual(ret, 'pt01ab')
 
         with t.subTest('none where no event names one'):
             own_events.return_value = [noted]
@@ -665,9 +665,9 @@ class JournalEventTests(TestCase):
             t.assertIsNone(ret)
 
         with t.subTest('the parent the record names'):
-            t.payload['parent'] = 'pf11pf'
+            t.payload['parent'] = 'pt01ab'
             ret = t.je.parent_id
-            t.assertEqual(ret, 'pf11pf')
+            t.assertEqual(ret, 'pt01ab')
 
     def test_parent_path(t) -> None:
         t.payload['snapshot'] = {'title': 'A subtask'}

@@ -365,9 +365,9 @@ class CategoryOrderTests(TestCase):
         t.assertEqual(ret, ['work', 'chores', 'career'])
 
     def test_ad_hoc(t) -> None:
-        ret = sorted(['van', 'career', 'arts'], key=category_order)
+        ret = sorted(['van', 'career', 'ad-hoc-list'], key=category_order)
         # An ad-hoc name follows the named ones, alphabetically.
-        t.assertEqual(ret, ['career', 'arts', 'van'])
+        t.assertEqual(ret, ['career', 'ad-hoc-list', 'van'])
 
 
 class ItemCountTests(TestCase):

@@ -11,13 +11,13 @@ OPEN_DOC = """# Work
 
 <!-- Add items here. -->
 
-- [ ] Alpha [P:95] [BUMPED:2026-08-08] [ADDED:2026-07-01] [LOE:8] [TAGS:a,b]
+- [ ] A parent [P:95] [BUMPED:2026-08-08] [ADDED:2026-07-01] [LOE:8] [TAGS:a,b]
       A note line, six-space indented.
-  - [ ] Sub one [LOE:3]
+  - [ ] The fielded subtask [LOE:3]
     - [ ] Fieldless subtask
   - [ ] Plain fieldless child
 
-- [x] Beta [P:3] [DUE:2026-01-01] [REPEAT:14d]
+- [x] A closed task [P:3] [DUE:2026-01-01] [REPEAT:14d]
 
 ## Done
 """
@@ -31,10 +31,10 @@ SUB_INDICES = (10, 11, 12)
 BETA_INDEX = 14
 APPEND_INDEX = 15
 ALPHA = (
-    '- [ ] Alpha [P:95] [BUMPED:2026-08-08] [ADDED:2026-07-01] [LOE:8] '
+    '- [ ] A parent [P:95] [BUMPED:2026-08-08] [ADDED:2026-07-01] [LOE:8] '
     '[TAGS:a,b]'
 )
-BETA = '- [x] Beta [P:3] [DUE:2026-01-01] [REPEAT:14d]'
+BETA = '- [x] A closed task [P:3] [DUE:2026-01-01] [REPEAT:14d]'
 
 
 class TodoDocumentTests(TestCase):
@@ -59,7 +59,7 @@ class TodoDocumentTests(TestCase):
 
         with t.subTest('the open section, top level in file order'):
             titles = [task.title for task in ret]
-            t.assertEqual(titles, ['Alpha', 'Beta'])
+            t.assertEqual(titles, ['A parent', 'A closed task'])
 
         with t.subTest('the check mark decides done'):
             flags = [task.done for task in ret]
@@ -346,12 +346,12 @@ class TodoDocumentTests(TestCase):
 
             ret = t.td.set_field(BETA_INDEX, 'REPEAT', None)
 
-            t.assertEqual(ret, '- [x] Beta [P:3] [DUE:2026-01-01]')
+            t.assertEqual(ret, '- [x] A closed task [P:3] [DUE:2026-01-01]')
             t.assertEqual(t.td.lines[BETA_INDEX], ret)
 
         with t.subTest('None leaves a line with no such field as it is'):
             ret = t.td.set_field(BETA_INDEX, 'REPEAT', None)
-            t.assertEqual(ret, '- [x] Beta [P:3] [DUE:2026-01-01]')
+            t.assertEqual(ret, '- [x] A closed task [P:3] [DUE:2026-01-01]')
 
         with t.subTest('None removes each copy, so none is left to read'):
             twice = TodoDocument('## Open\n- [ ] X [REPEAT:7d] [REPEAT:14d]\n')
@@ -373,10 +373,10 @@ class TodoDocumentTests(TestCase):
             t.assertEqual(ret, BETA)
 
     def test_set_title(t) -> None:
-        renamed = BETA.replace('Beta', 'Gamma')
+        renamed = BETA.replace('A closed task', 'A new title')
 
         with t.subTest('the title changes, every field keeps its place'):
-            ret = t.td.set_title(BETA_INDEX, 'Gamma')
+            ret = t.td.set_title(BETA_INDEX, 'A new title')
             t.assertEqual(ret, renamed)
 
         with t.subTest('the edited line is stored, not only returned'):
@@ -394,7 +394,7 @@ class TodoDocumentTests(TestCase):
 
         with t.subTest('a line that is not a task is rejected'):
             with t.assertRaises(ValueError) as caught:
-                t.td.set_title(NOTE_INDEX, 'Gamma')
+                t.td.set_title(NOTE_INDEX, 'A new title')
 
             t.assertEqual(
                 str(caught.exception),
@@ -544,7 +544,7 @@ class TodoDocumentTests(TestCase):
         with t.subTest('an indented task keeps its indent'):
             t.td.mark_done(SUB_INDICES[0])
             ret = t.td.lines[SUB_INDICES[0]]
-            t.assertEqual(ret, '  - [x] Sub one [LOE:3]')
+            t.assertEqual(ret, '  - [x] The fielded subtask [LOE:3]')
 
         with t.subTest('a box quoted in the title is left alone'):
             t.td.lines = ['## Open', '- [ ] Quote - [ ] in a title']
