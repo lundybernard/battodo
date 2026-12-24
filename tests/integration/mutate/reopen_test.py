@@ -349,41 +349,6 @@ class ReopenTests(TestCase):
         ]
         t.assertEqual(records, in_order)
 
-    def test_recorded_changes(t) -> None:
-        """The event of a reopen records each change, then the opening."""
-        with t.subTest('the fields, the texts, the list, the opening'):
-            changed = reopen_of(
-                t.source,
-                'sc01ab',
-                {'DUE': '2026-09-01', 'P': '5'},
-                title='A renamed task',
-                description='A new note.',
-                list_name='another-list',
-            )
-
-            (event,) = changed.events
-
-            delta = list(event.payload['delta'].items())
-            in_order = [
-                ('DUE', [None, '2026-09-01']),
-                ('P', ['1', '5']),
-                ('title', ['A scratched task', 'A renamed task']),
-                ('description', [None, 'A new note.']),
-                ('list', ['a-list', 'another-list']),
-                ('done', [True, False]),
-            ]
-            t.assertEqual(delta, in_order)
-            # The snapshot names the list that the task leaves.
-            t.assertEqual(event.payload['snapshot']['list'], 'a-list')
-
-        with t.subTest('the list of the task itself is no change'):
-            kept = reopen_of(t.source, 'sc01ab', list_name='a-list')
-
-            (event,) = kept.events
-
-            delta = list(event.payload['delta'].items())
-            t.assertEqual(delta, [('done', [True, False])])
-
     def test_events(t) -> None:
         restored = {
             **FINISHED_SNAPSHOT,
@@ -481,3 +446,30 @@ class ReopenTests(TestCase):
                 ['task/ft01ab', 'task/fs02cd'],
             )
             t.assertEqual(named.payload['delta'], {'done': [True, False]})
+
+        # `update_item` names the fields in an order of its own.
+        with t.subTest('the fields, the texts, the list, the opening'):
+            changed = reopen_of(
+                t.source,
+                'sc01ab',
+                {'DUE': '2026-09-01', 'P': '5'},
+                title='A renamed task',
+                description='A new note.',
+                list_name='another-list',
+            )
+
+            (event,) = changed.events
+
+            # The journal line keeps the order of the delta.
+            delta = list(event.payload['delta'].items())
+            in_order = [
+                ('DUE', [None, '2026-09-01']),
+                ('P', ['1', '5']),
+                ('title', ['A scratched task', 'A renamed task']),
+                ('description', [None, 'A new note.']),
+                ('list', ['a-list', 'another-list']),
+                ('done', [True, False]),
+            ]
+            t.assertEqual(delta, in_order)
+            # The snapshot names the list that the task leaves.
+            t.assertEqual(event.payload['snapshot']['list'], 'a-list')

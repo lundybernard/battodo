@@ -1,12 +1,13 @@
-"""Behavioral tests for the refusals of an update, on real files."""
+"""Behavioral tests for an update, on real files."""
 
 from typing import Any
 from unittest import TestCase
 
+from battodo.journal import Journal
 from battodo.lib import update_item
 from battodo.lists import ListError
 from tests.environment import configured
-from tests.integration.mutate.samples import NOW, a_fielded_source
+from tests.integration.mutate.samples import NOW, a_fielded_source, a_source
 
 
 class UpdateItemTests(TestCase):
@@ -89,3 +90,17 @@ class UpdateItemTests(TestCase):
 
             with t.assertRaisesRegex(ListError, "no list named 'wrk'"):
                 update_item(conf, NOW, selector='9o71lx', list_name='wrk')
+
+    def test_recorded_changes(t) -> None:
+        """The event of an update records only what changed."""
+        with t.subTest('the list of the task itself is no change'):
+            source = a_source(t)
+            conf: Any = configured({'source_dir': str(source)})
+
+            update_item(
+                conf, NOW, selector='9o71lx', priority='5', list_name='a-list'
+            )
+
+            (event,) = Journal(source).events
+            delta = list(event['payload']['delta'].items())
+            t.assertEqual(delta, [('P', ['4', '5'])])

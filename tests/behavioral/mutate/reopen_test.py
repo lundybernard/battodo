@@ -305,6 +305,17 @@ class ReopenTests(TestCase):
         ]
         t.assertEqual(streams, in_order)
 
+    def test_recorded_changes(t) -> None:
+        """The event of a reopen records only what changed."""
+        with t.subTest('the list of the task itself is no change'):
+            before = Journal(t.source).events
+
+            update_item(t.conf, NOW, selector='sc01ab', list_name='a-list')
+
+            (event,) = Journal(t.source).events[len(before) :]
+            delta = list(event['payload']['delta'].items())
+            t.assertEqual(delta, [('done', [True, False])])
+
 
 def an_opening(close: tuple[str, str, Any]) -> tuple[str, str, Any]:
     """The event that opens the task of `close` again."""

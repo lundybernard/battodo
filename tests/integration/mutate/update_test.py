@@ -375,6 +375,32 @@ class UpdateTests(TestCase):
             (event,) = moved.events
             t.assertEqual(event.payload['snapshot']['list'], 'a-list')
 
+        # `update_item` names the fields in an order of its own.
+        with t.subTest('the fields as named, the id, the texts, the list'):
+            # A second id follows, so a new draw fails on the assertion.
+            t.id_choice.side_effect = 'nw01abnw02ab'
+            changed = update_of(
+                a_task(t.source, 'A task with no id', TODAY),
+                {'DUE': '2026-09-01', 'P': '5'},
+                title='A renamed task',
+                description='A new note.',
+                list_name='another-list',
+            )
+
+            (event,) = changed.events
+
+            # The journal line keeps the order of the delta.
+            delta = list(event.payload['delta'].items())
+            in_order = [
+                ('DUE', [None, '2026-09-01']),
+                ('P', ['2', '5']),
+                ('ID', [None, 'nw01ab']),
+                ('title', ['A task with no id', 'A renamed task']),
+                ('description', [None, 'A new note.']),
+                ('list', ['a-list', 'another-list']),
+            ]
+            t.assertEqual(delta, in_order)
+
     def test_delta(t) -> None:
         """The event of an update records each value against the old one."""
         with t.subTest('a new id goes after the named fields'):
@@ -432,44 +458,6 @@ class UpdateTests(TestCase):
             with t.subTest(name):
                 (event,) = update.events
                 t.assertEqual(event.payload['delta'], expected)
-
-    def test_recorded_changes(t) -> None:
-        """The event of an update records each change, in a fixed order."""
-        with t.subTest('the fields as named, the id, the texts, the list'):
-            # A second id follows, so a new draw fails on the assertion.
-            t.id_choice.side_effect = 'nw01abnw02ab'
-            changed = update_of(
-                a_task(t.source, 'A task with no id', TODAY),
-                {'DUE': '2026-09-01', 'P': '5'},
-                title='A renamed task',
-                description='A new note.',
-                list_name='another-list',
-            )
-
-            (event,) = changed.events
-
-            delta = list(event.payload['delta'].items())
-            in_order = [
-                ('DUE', [None, '2026-09-01']),
-                ('P', ['2', '5']),
-                ('ID', [None, 'nw01ab']),
-                ('title', ['A task with no id', 'A renamed task']),
-                ('description', [None, 'A new note.']),
-                ('list', ['a-list', 'another-list']),
-            ]
-            t.assertEqual(delta, in_order)
-
-        with t.subTest('the list of the task itself is no change'):
-            kept = update_of(
-                a_task(t.source, '9o71lx', TODAY),
-                {'P': '5'},
-                list_name='a-list',
-            )
-
-            (event,) = kept.events
-
-            delta = list(event.payload['delta'].items())
-            t.assertEqual(delta, [('P', ['4', '5'])])
 
 
 def described_update(source: Path, selector: str, description: str) -> Update:
