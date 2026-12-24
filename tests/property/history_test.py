@@ -143,14 +143,17 @@ def attribute_maps(least: int) -> st.SearchStrategy[dict[str, str]]:
 
 
 def history_selectors(events: list[Recorded]) -> st.SearchStrategy[str]:
-    """An id, a part of a drawn title, or other text of the alphabet."""
+    """An id, a part of a drawn title, or other text of the alphabet.
+
+    Never spaces alone: every command refuses that selector as empty.
+    """
     named = [title for event in events for title in event_titles(event)]
     parts = st.sampled_from(named or ['a']).flatmap(title_parts)
     return st.one_of(
         st.sampled_from(STREAM_IDS),
         parts,
         st.text(TITLE_ALPHABET, min_size=1, max_size=3),
-    )
+    ).filter(str.strip)
 
 
 def event_titles(event: Recorded) -> list[str]:

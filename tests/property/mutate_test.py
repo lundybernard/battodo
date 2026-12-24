@@ -1046,6 +1046,9 @@ def updated(
     """
     attrs = attributes(given)
     fields = supplied(options, UPDATE_OPTIONS)
+    if not selector.strip():
+        # The update refuses a blank selector before it reads the edit.
+        reached(found)
     if isinstance(found, str) and found.startswith(NO_OPEN_TASK):
         # No open task answers, so the update reopens a closed one.
         return reopened(

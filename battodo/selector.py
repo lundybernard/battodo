@@ -21,7 +21,7 @@ T = TypeVar('T', bound='Named')
 
 
 class SelectionError(Exception):
-    """A selector did not name exactly one open task.
+    """A selector is empty, or did not name exactly one open task.
 
     Carries the record titles when more than one task answers: the
     fix is always a longer selector or the task's `[ID:]`.
@@ -47,6 +47,11 @@ class TaskSelection:
 
         Cached: an update reads it before `record` does, and each read
         walks every list.
+
+        Raises
+        ------
+        SelectionError
+            The selector is empty.
         """
         return Selector(self._selector).matches(self._open)
 
@@ -67,7 +72,8 @@ class TaskSelection:
         Raises
         ------
         SelectionError
-            Nothing matches, or more than one does.
+            The selector is empty, nothing matches, or more than one
+            does.
         """
         records = self.records
         if not records:
@@ -117,7 +123,17 @@ class Selector:
 
         An id equal to the selector narrows out the titles. Every
         candidate counts, so a caller filters the candidates first.
+
+        Raises
+        ------
+        SelectionError
+            The selector is empty, or holds only white space.
         """
+        if not self._text.strip():
+            raise SelectionError(
+                f'selector {self._text!r} is empty: name a task by its [ID:] '
+                'value, or by a part of its title'
+            )
         by_id = [
             candidate
             for candidate in candidates

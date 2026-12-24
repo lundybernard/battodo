@@ -87,7 +87,7 @@ def item_selectors(
         for ancestry in ancestries
             if not ancestry[-1].done
         for name in (ancestry[-1].title, ancestry[-1].task_id)
-            if name
+            if name is not None
     ]  # fmt: skip
     if not names:
         return selectors(ancestries)

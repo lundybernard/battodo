@@ -72,13 +72,16 @@ def descend(
 
 
 def selectors(ancestries: list[list[TaskNode]]) -> st.SearchStrategy[str]:
-    """A drawn task's title or id, or a title no task need carry."""
+    """A drawn task's title or id, or a title no task need carry.
+
+    An id can be blank, and every command refuses a blank selector.
+    """
     tasks = [ancestry[-1] for ancestry in ancestries]
     names = [
         name
         for task in tasks
         for name in (task.title, task.task_id)
-            if name
+            if name is not None
     ]  # fmt: skip
     if not names:
         return grammar.titles
@@ -92,8 +95,14 @@ def outcome(
 ) -> Answer:
     """What the task holds for the selector, or the error text.
 
-    An `[ID:]` match narrows out the title matches.
+    Every command refuses a blank selector, also where an `[ID:]`
+    equals it. An `[ID:]` match narrows out the title matches.
     """
+    if not selector.strip():
+        return (
+            f'selector {selector!r} is empty: name a task by its [ID:] '
+            'value, or by a part of its title'
+        )
     found = [
         ancestry
         for ancestry in ancestries
