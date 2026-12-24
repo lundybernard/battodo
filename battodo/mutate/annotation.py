@@ -80,7 +80,7 @@ class Annotation:
 
         Cached: a new id is drawn at random, so every read names one.
         """
-        return TaskId(self._node)
+        return TaskId(self._task.source, self._node)
 
     @property
     def _node(self) -> TaskNode:

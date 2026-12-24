@@ -3206,7 +3206,7 @@ class BackfillTests(TestCase):
         )
 
     def test_write(t) -> None:
-        backfill = Backfill(t.source, TODAY)
+        backfill = Backfill(TodoSource(t.source), TODAY)
 
         backfill.write()
 
@@ -3218,7 +3218,7 @@ class BackfillTests(TestCase):
         t.assertEqual(journaled(t.source), as_journaled(listed.events))
 
     def test_lists(t) -> None:
-        (ret,) = Backfill(t.source, TODAY).lists
+        (ret,) = Backfill(TodoSource(t.source), TODAY).lists
 
         with t.subTest('only a list with an undated task to stamp'):
             t.assertEqual(ret.path, t.source / 'a-list.md')
@@ -4109,8 +4109,8 @@ def lines_of(
     scratched: bool = False,
 ) -> CompletionLines:
     """The lines a close of the task `selector` names edits, on `day`."""
-    ancestry = a_task(source, selector, day).ancestry
-    return CompletionLines(ancestry, day, scratched)
+    task = a_task(source, selector, day)
+    return CompletionLines(task.source, task.ancestry, day, scratched)
 
 
 def record_of(

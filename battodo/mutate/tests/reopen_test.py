@@ -183,7 +183,10 @@ class ReopenTests(TestCase):
         ret = t.ro._task_ids
         again = t.ro._task_ids
 
-        t.assertEqual(task_id.call_args_list, [call(parent), call(child)])
+        t.assertEqual(
+            task_id.call_args_list,
+            [call(t.task.source, parent), call(t.task.source, child)],
+        )
         t.assertEqual(ret, {1: sentinel.top, 4: sentinel.below})
         t.assertIs(again, ret)
 

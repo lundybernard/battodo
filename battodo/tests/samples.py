@@ -33,7 +33,7 @@ def named_task(*ancestry: TaskNode) -> Mock:
 
 def a_source() -> Mock:
     """The source at SOURCE. Every name finds the list at ANOTHER_PATH."""
-    source = Mock(spec=['path', 'named'], path=SOURCE)
+    source = Mock(spec=['path', 'named', 'draw_task_id'], path=SOURCE)
     source.named.return_value = Mock(spec=['path'], path=ANOTHER_PATH)
     return source
 

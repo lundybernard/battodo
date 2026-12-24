@@ -13,7 +13,7 @@ and the two outcomes compare up to a renaming of the new ids.
 
 import re
 from collections.abc import Callable, Iterator
-from contextlib import ExitStack, contextmanager
+from contextlib import contextmanager
 from datetime import date, datetime
 from functools import cache
 from itertools import count
@@ -61,12 +61,6 @@ OTHER = '# Another list\n\n## Open\n'
 LOG_FILE = 'completed.md'
 # Stands in for the source directory, which an answer may name.
 SOURCE = '<source>'
-# The modules that draw new ids.
-MUTATE = (
-    'battodo.mutate.addition',
-    'battodo.mutate.backfill',
-    'battodo.mutate.task_id',
-)
 # A new id as the stand-in draws it. No drawn text holds one: at most
 # four characters of a title come before its bracket, and a drawn field
 # value is shorter.
@@ -944,11 +938,8 @@ def observed(
 
     `inputs` are the command inputs `write` takes beside `conf`.
     """
-    ids = new_ids()
-    with ExitStack() as patches:
-        for module in MUTATE:
-            target = patch(f'{module}.new_task_id', autospec=True)
-            patches.enter_context(target).side_effect = ids
+    with patch('battodo.lists.new_task_id', autospec=True) as new_task_id:
+        new_task_id.side_effect = new_ids()
         try:
             answer = write(conf, NOW, **inputs)
         except REFUSALS as error:

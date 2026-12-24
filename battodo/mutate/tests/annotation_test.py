@@ -120,7 +120,7 @@ class AnnotationTests(TestCase):
         ret = t.an._task_id
         again = t.an._task_id
 
-        task_id.assert_called_once_with(sentinel.node)
+        task_id.assert_called_once_with(t.task.source, sentinel.node)
         t.assertIs(ret, task_id.return_value)
         t.assertIs(again, ret)
 

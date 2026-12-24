@@ -4,7 +4,7 @@ from datetime import date
 from functools import cached_property
 from pathlib import Path
 
-from ..journal import ADDED_EVENT, new_task_id
+from ..journal import ADDED_EVENT
 from ..lists import TodoList, TodoSource
 from ..parser import TaskNode, TodoDocument
 from ..supplied import SuppliedFields
@@ -130,7 +130,7 @@ class Addition:
     @cached_property
     def _new_id(self) -> str:
         """A new id. Cached: drawn at random, so every read names one."""
-        return new_task_id()
+        return self._source.draw_task_id()
 
     @property
     def entry(self) -> str:
@@ -281,7 +281,7 @@ class SubtaskAddition:
 
         Cached: a new id is drawn at random, so every read names one.
         """
-        return TaskId(self._parent_node)
+        return TaskId(self._parent.source, self._parent_node)
 
     @property
     def _parent_node(self) -> TaskNode:
@@ -301,7 +301,7 @@ class SubtaskAddition:
     @cached_property
     def _new_id(self) -> str:
         """A new id. Cached: drawn at random, so every read names one."""
-        return new_task_id()
+        return self._parent.source.draw_task_id()
 
     @property
     def entry(self) -> str:

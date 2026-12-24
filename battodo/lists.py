@@ -10,7 +10,7 @@ from pathlib import Path
 
 from batconf import Configuration
 
-from .journal import Journal
+from .journal import Journal, new_task_id
 from .parser import TodoDocument
 
 CATEGORY_ORDER = ['work', 'chores', 'study', 'career', 'events']
@@ -112,6 +112,10 @@ class TodoSource:
     def _names(self) -> str:
         """The name of every list, as a refusal lists them."""
         return ', '.join(todo.name for todo in self.lists)
+
+    def draw_task_id(self) -> str:
+        """Draw a new id for a task of the source."""
+        return new_task_id()
 
 
 class TodoList:

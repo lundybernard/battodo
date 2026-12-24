@@ -524,8 +524,7 @@ def backfill_items(conf: Configuration, now: datetime) -> str:
         A count for each list that changed, one per line, by list
         name. A run that stamped nothing says so instead.
     """
-    source = TodoSource.from_config(conf)
-    backfill = Backfill(source.path, now.date())
+    backfill = Backfill(TodoSource.from_config(conf), now.date())
     backfill.write()
     stamped = backfill.lists
     if not stamped:

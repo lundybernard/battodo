@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from ..journal import COMPLETED_EVENT, SCRATCHED_EVENT
+from ..lists import TodoSource
 from ..parser import Ancestry, TaskNode, TodoDocument
 from ..repeat import next_due
 from .changeset import Changeset, Event, LogEntry
@@ -136,6 +137,7 @@ class Completion:
         Cached: they draw new ids, and the events name the same ones.
         """
         return CompletionLines(
+            self._task.source,
             self._task.ancestry,
             self._completed_on,
             self._scratched,
@@ -212,17 +214,19 @@ class Completion:
 class CompletionLines:
     """The lines a close edits: stamped, checked off, or dropped.
 
-    `ancestry` holds the named task and every task above it, outermost
-    first. `day` is the day the close is for. `scratched` marks a close
-    that completes nothing.
+    `source` draws each new id. `ancestry` holds the named task and every
+    task above it, outermost first. `day` is the day the close is for.
+    `scratched` marks a close that completes nothing.
     """
 
     def __init__(
         self,
+        source: TodoSource,
         ancestry: list[TaskNode],
         day: date,
         scratched: bool = False,
     ) -> None:
+        self._source = source
         self._ancestry = ancestry
         self._day = day
         self._scratched = scratched
@@ -368,7 +372,7 @@ class CompletionLines:
         Deepest first. Cached: each one holds the id that it draws.
         """
         return {
-            ancestry.node.raw_index: TaskId(ancestry.node)
+            ancestry.node.raw_index: TaskId(self._source, ancestry.node)
             for ancestry in self.ancestries
         }
 

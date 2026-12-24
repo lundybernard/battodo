@@ -166,15 +166,14 @@ class AdditionTests(TestCase):
         )
         t.assertIs(ret, supplied_fields.return_value)
 
-    @patch(f'{SRC}.new_task_id', autospec=True)
-    def test__new_id(t, new_task_id: MagicMock) -> None:
+    def test__new_id(t) -> None:
         # Two reads: an id drawn at random must name one task.
         ret = t.ad._new_id
-        t.assertIs(ret, new_task_id.return_value)
+        t.assertIs(ret, t.source.draw_task_id.return_value)
 
         again = t.ad._new_id
         t.assertIs(again, ret)
-        new_task_id.assert_called_once_with()
+        t.source.draw_task_id.assert_called_once_with()
 
     @patch(f'{SRC}.TaskEvent', autospec=True)
     @patch.object(Addition, '_block', new_callable=PropertyMock)
@@ -393,7 +392,7 @@ class SubtaskAdditionTests(TestCase):
         ret = t.sa._parent_id
         again = t.sa._parent_id
 
-        task_id.assert_called_once_with(sentinel.node)
+        task_id.assert_called_once_with(t.task.source, sentinel.node)
         t.assertIs(ret, task_id.return_value)
         t.assertIs(again, ret)
 
@@ -416,15 +415,14 @@ class SubtaskAdditionTests(TestCase):
             ret = t.sa._indent
             t.assertEqual(ret, '    ')
 
-    @patch(f'{SRC}.new_task_id', autospec=True)
-    def test__new_id(t, new_task_id: MagicMock) -> None:
+    def test__new_id(t) -> None:
         # Two reads: an id drawn at random must name one task.
         ret = t.sa._new_id
-        t.assertIs(ret, new_task_id.return_value)
+        t.assertIs(ret, t.task.source.draw_task_id.return_value)
 
         again = t.sa._new_id
         t.assertIs(again, ret)
-        new_task_id.assert_called_once_with()
+        t.task.source.draw_task_id.assert_called_once_with()
 
     @patch.object(SubtaskAddition, '_document', new_callable=PropertyMock)
     @patch.object(SubtaskAddition, '_block', new_callable=PropertyMock)

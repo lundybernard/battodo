@@ -724,7 +724,7 @@ class BackfillItemsTests(TestCase):
             patcher = patch(f'{SRC}.{target}', autospec=True)
             setattr(t, target, patcher.start())
             t.addCleanup(patcher.stop)
-        t.source = Mock(spec=['path'])
+        t.source = sentinel.source
         t.TodoSource.from_config.return_value = t.source
         t.backfill = t.Backfill.return_value
         t.backfill.lists = []
@@ -747,7 +747,7 @@ class BackfillItemsTests(TestCase):
     def test_forwarded(t):
         backfill_items(t.conf, t.now)
         t.TodoSource.from_config.assert_called_once_with(t.conf)
-        t.Backfill.assert_called_once_with(t.source.path, t.today)
+        t.Backfill.assert_called_once_with(t.source, t.today)
 
     def test_written(t):
         backfill_items(t.conf, t.now)

@@ -81,7 +81,7 @@ class ListChangeTests(TestCase):
         t.assertEqual(held(t.source), before)
 
     @patch(
-        'battodo.mutate.addition.new_task_id',
+        'battodo.lists.new_task_id',
         autospec=True,
         return_value='aa01aa',
     )

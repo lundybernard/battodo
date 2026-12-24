@@ -209,6 +209,12 @@ class TodoSourceTests(TestCase):
         ret = t.ts._names
         t.assertEqual(ret, 'a-list, another-list')
 
+    @patch(f'{SRC}.new_task_id', autospec=True)
+    def test_draw_task_id(t, new_task_id: MagicMock) -> None:
+        ret = t.ts.draw_task_id()
+        t.assertIs(ret, new_task_id.return_value)
+        new_task_id.assert_called_once_with()
+
 
 class TodoListTests(TestCase):
     """Unit tests for battodo.lists.TodoList."""

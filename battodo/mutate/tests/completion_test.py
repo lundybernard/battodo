@@ -197,7 +197,9 @@ class CompletionTests(TestCase):
         ret = t.co._lines
         again = t.co._lines
 
-        completion_lines.assert_called_once_with(t.task.ancestry, TODAY, False)
+        completion_lines.assert_called_once_with(
+            t.task.source, t.task.ancestry, TODAY, False
+        )
         t.assertIs(ret, completion_lines.return_value)
         t.assertIs(again, ret)
 
@@ -351,7 +353,7 @@ class CompletionLinesTests(TestCase):
         t.child = child_node()
         t.parent = parent_node()
         t.parent.children = [t.child, done_child_node()]
-        t.cl = CompletionLines([t.parent, t.child], GIVEN_DAY)
+        t.cl = CompletionLines(sentinel.source, [t.parent, t.child], GIVEN_DAY)
 
     @patch.object(CompletionLines, '_kept', new_callable=PropertyMock)
     @patch.object(CompletionLines, 'ids', new_callable=PropertyMock)
@@ -638,7 +640,10 @@ class CompletionLinesTests(TestCase):
         ret = t.cl._task_ids
         again = t.cl._task_ids
 
-        t.assertEqual(task_id.call_args_list, [call(t.child), call(t.parent)])
+        t.assertEqual(
+            task_id.call_args_list,
+            [call(sentinel.source, t.child), call(sentinel.source, t.parent)],
+        )
         t.assertEqual(
             [*ret.items()],
             [(3, sentinel.below), (1, sentinel.top)],

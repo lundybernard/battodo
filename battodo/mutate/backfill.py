@@ -5,8 +5,8 @@ from functools import cached_property
 from pathlib import Path
 from typing import Any
 
-from ..journal import ADDED_EVENT, new_task_id
-from ..lists import discover_lists
+from ..journal import ADDED_EVENT
+from ..lists import TodoSource
 from ..parser import TaskNode, TodoDocument
 from .changeset import Changeset, Event
 
@@ -18,8 +18,8 @@ class Backfill:
     and an unparked item should carry an add date.
     """
 
-    def __init__(self, source: Path, today: date) -> None:
-        self.source = source
+    def __init__(self, source: TodoSource, today: date) -> None:
+        self._source = source
         self.today = today
 
     def write(self) -> None:
@@ -34,8 +34,8 @@ class Backfill:
         Cached: the write changes the lists the report of it reads.
         """
         found = [
-            ListBackfill(path, self.today)
-            for path in discover_lists(self.source)
+            ListBackfill(self._source, todo.path, self.today)
+            for todo in self._source.lists
         ]
         return [
             backfilled
@@ -49,9 +49,11 @@ class ListBackfill:
 
     `today` is the migration date, not the real add date: that is not
     recoverable from the files (ADR 0005). Age accrues from here.
+    `source` draws each new id.
     """
 
-    def __init__(self, path: Path, today: date) -> None:
+    def __init__(self, source: TodoSource, path: Path, today: date) -> None:
+        self._source = source
         self.path = path
         self.today = today
 
@@ -125,7 +127,7 @@ class ListBackfill:
         random, so every read names one.
         """
         return {
-            task.raw_index: task.task_id or new_task_id()
+            task.raw_index: task.task_id or self._source.draw_task_id()
             for task in self.tasks
         }
 

@@ -3,7 +3,8 @@
 from functools import cached_property
 from typing import Any
 
-from ..journal import UPDATED_EVENT, new_task_id
+from ..journal import UPDATED_EVENT
+from ..lists import TodoSource
 from ..parser import TaskNode, TodoDocument
 from .changeset import Event
 from .task_event import TaskEvent
@@ -13,9 +14,11 @@ class TaskId:
     """The id of a task: the one its line carries, or a new one.
 
     An `[ID:]` with nothing in it names no stream, so it counts as none.
+    `source` draws the new id.
     """
 
-    def __init__(self, node: TaskNode) -> None:
+    def __init__(self, source: TodoSource, node: TaskNode) -> None:
+        self._source = source
         self._node = node
 
     @cached_property
@@ -24,7 +27,7 @@ class TaskId:
 
         Cached: a new id is drawn at random, so every read names one.
         """
-        return self._node.task_id or new_task_id()
+        return self._node.task_id or self._source.draw_task_id()
 
     @property
     def new(self) -> bool:

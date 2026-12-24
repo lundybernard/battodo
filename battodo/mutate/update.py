@@ -225,7 +225,7 @@ class Update:
 
         Cached: a new id is drawn at random, so every read names one.
         """
-        return TaskId(self.node)
+        return TaskId(self._task.source, self.node)
 
     @property
     def entry(self) -> str:

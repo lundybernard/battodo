@@ -148,7 +148,7 @@ class Reopen:
         names one.
         """
         return {
-            ancestry.node.raw_index: TaskId(ancestry.node)
+            ancestry.node.raw_index: TaskId(self._task.source, ancestry.node)
             for ancestry in self._opened
         }
 
