@@ -19,9 +19,9 @@ class CommandEchoTests(TestCase):
     maxDiff = None
 
     def test_empty_parent(t) -> None:
-        """An empty parent is a selector, which every open task matches.
+        """An empty parent is an empty selector, not a parent left out.
 
-        The refusal names each one, and no top-level task is added.
+        It is refused, and no top-level task is added.
         """
         source = source_dir(t)
         write(
@@ -37,7 +37,10 @@ class CommandEchoTests(TestCase):
             {'BATTODO_VIEW_SOURCE_DIR': str(source)},
         )
 
-        refusal = "'' matches 2 open tasks: 'A task', 'A twin'\n"
+        refusal = (
+            "selector '' is empty: name a task by its [ID:] value, "
+            'or by a part of its title\n'
+        )
         t.assertEqual(ret, ('', refusal, 1))
         t.assertEqual(held(source), before)
 

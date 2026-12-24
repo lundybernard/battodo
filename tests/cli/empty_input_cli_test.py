@@ -6,6 +6,7 @@ leaves in the source.
 """
 
 from datetime import UTC, datetime
+from itertools import product
 from json import dumps
 from pathlib import Path
 from unittest import TestCase
@@ -23,66 +24,79 @@ from .reopen_record_cli_test import cli_done
 
 
 class EmptySelectorTests(TestCase):
-    """CLI tests for `done`, `update` and `note` with an empty selector.
+    """CLI tests for each command that takes a selector, with an empty one.
 
-    An empty selector matches every open task, so it names the only one.
+    A selector that holds only white space is empty too.
     """
 
     maxDiff = None
 
-    def test_close(t) -> None:
-        """A close completes the only open task."""
-        source = source_dir(t)
-        path = write(source, 'a-list', '- [ ] A task [P:1] [ID:ta01ab]')
+    def test_each_command(t) -> None:
+        """The refusal names no task, and no list and no journal changes."""
+        sources = {
+            'the only task is open': a_source_of_an_open_task,
+            'the only task is closed': a_source_of_a_closed_task,
+            'no task': a_source_of_no_task,
+        }
+        refusals = {
+            '': "selector '' is empty: name a task by its [ID:] value, "
+            'or by a part of its title\n',
+            ' ': "selector ' ' is empty: name a task by its [ID:] value, "
+            'or by a part of its title\n',
+        }
+        for (state, a_source), (selector, refusal) in product(
+            sources.items(), refusals.items()
+        ):
+            for name, args in calls(selector).items():
+                with t.subTest(name, state=state, selector=selector):
+                    source = a_source(t)
+                    before = held(source)
 
-        ret = cli_done(source, '', '--date', '2026-08-05')
+                    ret = run_cli(
+                        args, {'BATTODO_VIEW_SOURCE_DIR': str(source)}
+                    )
 
-        echo = '2026-08-05 | a-list | DONE | A task [P:1]\n'
-        t.assertEqual(ret, (echo, '', 0))
-        t.assertEqual(
-            path.read_text(encoding='utf-8'), '# a-list\n\n## Open\n'
-        )
-        t.assertEqual(last_delta(source), '{"done": [false, true]}')
+                    t.assertEqual(ret, ('', refusal, 1))
+                    t.assertEqual(held(source), before)
 
-    def test_update(t) -> None:
-        """An update edits the only open task."""
-        source = source_dir(t)
-        path = write(source, 'a-list', '- [ ] A task [P:1] [ID:ta01ab]')
 
-        ret = cli_update(source, '', '-p', '2')
+def a_source_of_an_open_task(t: TestCase) -> Path:
+    """A source whose lists and journal hold one task, an open one."""
+    source = source_dir(t)
+    write(source, 'a-list', '- [ ] A task [P:1] [ID:ta01ab]')
+    run_cli(
+        ['note', 'ta01ab', 'a note'], {'BATTODO_VIEW_SOURCE_DIR': str(source)}
+    )
+    return source
 
-        line = '- [ ] A task [P:2] [ID:ta01ab]'
-        t.assertEqual(ret, (f'{line}\n{path}\n', '', 0))
-        t.assertEqual(
-            path.read_text(encoding='utf-8'),
-            f'# a-list\n\n## Open\n\n{line}\n',
-        )
-        t.assertEqual(last_delta(source), '{"P": ["1", "2"]}')
 
-    def test_note(t) -> None:
-        """A note goes to the record of the only open task."""
-        source = source_dir(t)
-        line = '- [ ] A task [P:1] [ID:ta01ab]'
-        path = write(source, 'a-list', line)
+def a_source_of_a_closed_task(t: TestCase) -> Path:
+    """A source whose journal holds one task, a closed one."""
+    source = source_dir(t)
+    write(source, 'a-list', '- [ ] A task [P:1] [ID:ta01ab]')
+    cli_done(source, 'ta01ab', '--date', '2026-08-05')
+    return source
 
-        ret = run_cli(
-            ['note', '', 'a note'], {'BATTODO_VIEW_SOURCE_DIR': str(source)}
-        )
 
-        payloads = [
-            dumps(event['payload']) for event in Journal(source).events
-        ]
-        note = (
-            '{"snapshot": {"title": "A task", "done": false, '
-            '"fields": {"P": "1", "ID": "ta01ab"}, "list": "a-list"}, '
-            '"attrs": {"note": "a note"}}'
-        )
-        t.assertEqual(ret, (f'{line}\n{path}\n', '', 0))
-        t.assertEqual(
-            path.read_text(encoding='utf-8'),
-            f'# a-list\n\n## Open\n\n{line}\n',
-        )
-        t.assertEqual(payloads, [note])
+def a_source_of_no_task(t: TestCase) -> Path:
+    """A source of a list with no task, and no journal."""
+    source = source_dir(t)
+    write(source, 'a-list')
+    return source
+
+
+def calls(selector: str) -> dict[str, list[str]]:
+    """The arguments of a call of each command, by the name of its case."""
+    return {
+        'show: refused': ['show', selector],
+        'history: refused': ['history', selector],
+        'add: refused': ['add', 'a-list', 'A step', '--parent', selector],
+        'update: refused': ['update', selector, '-p', '2'],
+        'update with no option: refused': ['update', selector],
+        'done: refused': ['done', selector, '--date', '2026-08-05'],
+        'done --scratch: refused': ['done', selector, '--scratch'],
+        'note: refused': ['note', selector, 'a note'],
+    }
 
 
 class EmptyValueTests(TestCase):
