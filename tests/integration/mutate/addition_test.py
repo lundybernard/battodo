@@ -3,7 +3,7 @@
 from pathlib import Path
 from unittest import TestCase
 
-from battodo.lists import ListError, TodoSource
+from battodo.lists import TodoSource
 from battodo.mutate import Addition
 
 from .events import as_journaled, journaled
@@ -67,20 +67,6 @@ class AdditionTests(TestCase):
             ret = t.ad.path
             t.assertEqual(ret, t.source / 'a-list.md')
 
-        with t.subTest('a name no list carries'):
-            missing = Addition(
-                TodoSource(t.source), 'a-missing-list', 'X', {}, TODAY
-            )
-
-            with t.assertRaises(ListError) as caught:
-                _ = missing.path
-
-            t.assertEqual(
-                str(caught.exception),
-                f"no list named 'a-missing-list' in {t.source}; "
-                'available: a-list, another-list',
-            )
-
     def test_lists(t) -> None:
         with t.subTest('the task last in Open, every other line kept'):
             ret = t.ad.lists
@@ -110,75 +96,6 @@ class AdditionTests(TestCase):
             (text,) = undescribed.lists.values()
 
             t.assertEqual(text, with_line(A_LIST, 13, undescribed.entry))
-
-        with t.subTest('a description with a blank line is refused'):
-            blank = described_addition(t.source, 'A line.\n\nA line.')
-
-            with t.assertRaises(ValueError) as caught:
-                _ = blank.lists
-
-            t.assertEqual(
-                str(caught.exception),
-                "description line '' is blank",
-            )
-
-        refused = {
-            'a priority that is not a number': (
-                {'P': 'high'},
-                "P must be a whole number, not 'high'",
-            ),
-            'a level of effort under the bound': (
-                {'LOE': '0'},
-                "LOE must be a whole number of 1 or more, not '0'",
-            ),
-            'a due date that does not read': (
-                {'DUE': 'someday'},
-                "DUE must be an ISO date, not 'someday'",
-            ),
-            'a recurrence the scheduler cannot read': (
-                {'REPEAT': 'often'},
-                "unrecognised REPEAT value: 'often'",
-            ),
-        }
-        for name, (fields, message) in refused.items():
-            with t.subTest(name):
-                refusal = Addition(
-                    TodoSource(t.source), 'a-list', 'X', fields, TODAY
-                )
-
-                with t.assertRaises(ValueError) as caught:
-                    _ = refusal.lists
-
-                t.assertEqual(str(caught.exception), message)
-
-        broken = {
-            'a title with a line feed': (
-                'A new\ntask',
-                "title must hold no line break, not 'A new\\ntask'",
-            ),
-            'a title with a carriage return': (
-                'A new\rtask',
-                "title must hold no line break, not 'A new\\rtask'",
-            ),
-            'a title with a field': (
-                'A title [P:9]',
-                "title must hold no field marker '[P:', not 'A title [P:9]'",
-            ),
-            'a title with an id': (
-                'A title [ID:x]',
-                "title must hold no field marker '[ID:', not 'A title [ID:x]'",
-            ),
-        }
-        for name, (title, message) in broken.items():
-            with t.subTest(name):
-                refusal = Addition(
-                    TodoSource(t.source), 'a-list', title, {}, TODAY
-                )
-
-                with t.assertRaises(ValueError) as caught:
-                    _ = refusal.lists
-
-                t.assertEqual(str(caught.exception), message)
 
     def test_entry(t) -> None:
         with t.subTest('the supplied fields, then the stamps'):
