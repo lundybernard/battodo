@@ -140,6 +140,7 @@ class AdditionTests(TestCase):
             t.assertEqual(ret, 'the task line')
 
         with t.subTest('a refused document: it is not read'):
+            block.reset_mock()
             document.reset_mock()
             document.side_effect = ValueError('refused')
 
@@ -402,8 +403,11 @@ class SubtaskAdditionTests(TestCase):
             t.assertEqual(ret, '  ')
 
         with t.subTest('one level under a subtask'):
+            parent_node.reset_mock()
             parent_node.return_value = child_node()
+
             ret = t.sa._indent
+
             t.assertEqual(ret, '    ')
 
     def test__new_id(t) -> None:
@@ -425,6 +429,7 @@ class SubtaskAdditionTests(TestCase):
             t.assertEqual(ret, 'the subtask line')
 
         with t.subTest('a refused document: it is not read'):
+            block.reset_mock()
             document.reset_mock()
             document.side_effect = ValueError('refused')
 

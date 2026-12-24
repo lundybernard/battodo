@@ -46,6 +46,7 @@ class SuppliedFieldsTests(TestCase):
             t.assertEqual(ret, {'TAGS': 'a-tag', 'P': '3'})
 
         with t.subTest('a value read in another form replaces the given one'):
+            given.reset_mock()
             t.sf._raw_fields = {'DUE': 'a due date', 'TAGS': 'a-tag'}
             given.return_value = {'DUE': '2026-09-01'}
 
@@ -70,8 +71,11 @@ class SuppliedFieldsTests(TestCase):
         }
         for name, (found, expected) in cases.items():
             with t.subTest(name):
+                read.reset_mock()
                 read.return_value = found
+
                 ret = t.sf._given
+
                 t.assertEqual(ret, expected)
 
     @patch(f'{SRC}.PlainText', autospec=True)
@@ -130,6 +134,8 @@ class SuppliedFieldsTests(TestCase):
         }
         for name, (fields, message) in refused.items():
             with t.subTest(name):
+                next_due.reset_mock()
+                parse_date.reset_mock()
                 plain_text.reset_mock()
                 t.sf._raw_fields = fields
 
@@ -304,6 +310,7 @@ class SuppliedFieldsTests(TestCase):
 
         with t.subTest('none given: none, and nothing is read'):
             next_due.reset_mock()
+            line_text.reset_mock()
             t.sf._raw_fields = {}
 
             ret = t.sf._repeat
@@ -313,6 +320,7 @@ class SuppliedFieldsTests(TestCase):
 
         with t.subTest('a recurrence the scheduler cannot read'):
             next_due.reset_mock()
+            line_text.reset_mock()
             t.sf._raw_fields = {'REPEAT': 'a recurrence'}
             next_due.side_effect = ValueError('a refused recurrence')
 
@@ -323,6 +331,7 @@ class SuppliedFieldsTests(TestCase):
 
         with t.subTest('an empty repeat is refused'):
             next_due.reset_mock()
+            line_text.reset_mock()
             t.sf._raw_fields = {'REPEAT': ''}
             next_due.side_effect = ValueError('a refused recurrence')
 
@@ -377,8 +386,11 @@ class SuppliedFieldsTests(TestCase):
             t.assertIs(ret, plain_text.return_value.checked)
 
         with t.subTest('none given: none'):
+            plain_text.reset_mock()
             t.sf._raw_fields = {}
+
             ret = t.sf._plain_tags
+
             t.assertIsNone(ret)
 
     def test__raw_tags(t) -> None:
