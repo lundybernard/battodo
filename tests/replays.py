@@ -24,7 +24,7 @@ from tests.environment import TZ
 from tests.journals import an_import
 from tests.sources import source_dir
 
-_ALPHA = (
+_A_LIST = (
     '# A list\n'
     '\n'
     '<!-- a comment -->\n'
@@ -45,7 +45,7 @@ _ALPHA = (
     '\n'
     'free text\n'
 )
-_BETA = (
+_B_LIST = (
     '# B list\n'
     '\n'
     '## Open\n'
@@ -211,10 +211,10 @@ WRITES: list[tuple[str, Any, dict[str, Any]]] = [
 
 
 def written_source(t: TestCase) -> Path:
-    """A source with the lists `alpha` and `beta`, and no event yet."""
+    """A source with the lists `a-list` and `b-list`, and no event yet."""
     source = source_dir(t)
-    (source / 'a-list.md').write_text(_ALPHA)
-    (source / 'b-list.md').write_text(_BETA)
+    (source / 'a-list.md').write_text(_A_LIST)
+    (source / 'b-list.md').write_text(_B_LIST)
     return source
 
 
@@ -227,12 +227,12 @@ def write_once(source: Path, write: Any, inputs: dict[str, Any]) -> None:
 
 def recorded(source: Path) -> list[dict[str, Any]]:
     """The import of each list, then each event of the journal."""
-    imports = [an_import('a-list', _ALPHA), an_import('b-list', _BETA)]
+    imports = [an_import('a-list', _A_LIST), an_import('b-list', _B_LIST)]
     return [*imports, *Journal(source).events]
 
 
-def alpha_beta_texts(source: Path) -> dict[str, str]:
-    """The text of the lists `alpha` and `beta`, by the name of the list."""
+def list_texts(source: Path) -> dict[str, str]:
+    """The text of the lists `a-list` and `b-list`, by the name of the list."""
     return {
         name: (source / f'{name}.md').read_text()
         for name in ('a-list', 'b-list')

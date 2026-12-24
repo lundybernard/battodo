@@ -25,8 +25,8 @@ from tests.histories import history_of, history_source
 
 NOW = datetime(2026, 10, 5, 10, 30, tzinfo=TZ)
 
-# The history of task/ab12cd, as each form lays it out.
-PERMIT_TEXT = """A task renamed, one of three [ID:tr01ab]
+# The history of task/tr01ab, as each form lays it out.
+RENAMED_TEXT = """A task renamed, one of three [ID:tr01ab]
   2026-10-01  TaskAnnotated
     note=A later note
   2026-09-30  TaskCompleted
@@ -34,7 +34,7 @@ PERMIT_TEXT = """A task renamed, one of three [ID:tr01ab]
     note=A close note
   2026-09-02  TaskUpdated
     note=Renamed"""
-PERMIT_DATA = {
+RENAMED_DATA = {
     'id': 'tr01ab',
     'title': 'A task renamed, one of three',
     'entries': [
@@ -178,45 +178,45 @@ class TaskStreamTests(TestCase):
 
     def setUp(t) -> None:
         streams = Journal(history_source(t)).streams
-        t.permit = TaskStream('task/tr01ab', streams['task/tr01ab'], TZ)
-        t.nails = TaskStream('task/no01ab', streams['task/no01ab'], TZ)
-        t.fence = TaskStream('task/pt01ab', streams['task/pt01ab'], TZ)
-        t.paint = TaskStream('task/su01ab', streams['task/su01ab'], TZ)
-        t.floor = TaskStream('task/rr01ab', streams['task/rr01ab'], TZ)
-        t.gate = TaskStream('task/ct01ab', streams['task/ct01ab'], TZ)
-        t.chair = TaskStream('task/cd01ab', streams['task/cd01ab'], TZ)
-        t.board = TaskStream('task/as01ab', streams['task/as01ab'], TZ)
+        t.renamed = TaskStream('task/tr01ab', streams['task/tr01ab'], TZ)
+        t.no_own_event = TaskStream('task/no01ab', streams['task/no01ab'], TZ)
+        t.scratched = TaskStream('task/pt01ab', streams['task/pt01ab'], TZ)
+        t.subtask = TaskStream('task/su01ab', streams['task/su01ab'], TZ)
+        t.recurring = TaskStream('task/rr01ab', streams['task/rr01ab'], TZ)
+        t.changed = TaskStream('task/ct01ab', streams['task/ct01ab'], TZ)
+        t.no_delta = TaskStream('task/cd01ab', streams['task/cd01ab'], TZ)
+        t.added = TaskStream('task/as01ab', streams['task/as01ab'], TZ)
 
     def test_task_id(t) -> None:
-        ret = t.permit.task_id
+        ret = t.renamed.task_id
         t.assertEqual(ret, 'tr01ab')
 
     def test_title(t) -> None:
         with t.subTest('the title of the last event of its own'):
-            ret = t.permit.title
+            ret = t.renamed.title
             t.assertEqual(ret, 'A task renamed, one of three')
 
         with t.subTest('none without an event of its own'):
-            ret = t.nails.title
+            ret = t.no_own_event.title
             t.assertIsNone(ret)
 
     def test_day(t) -> None:
-        ret = t.permit.day
+        ret = t.renamed.day
         # The note of 2026-10-02 05:30 UTC, on its local day.
         t.assertEqual(ret, date(2026, 10, 1))
 
     def test_seq(t) -> None:
-        ret = t.permit.seq
+        ret = t.renamed.seq
         t.assertEqual(ret, 6)
 
     def test_closed(t) -> None:
         cases = {
-            'a note after the completion: open': (t.permit, False),
-            'a scratch closes the task': (t.fence, True),
-            'and so does a completion': (t.paint, True),
-            'a completion that reschedules: open': (t.floor, False),
-            'a completion that records no delta': (t.chair, True),
-            'no event of its own: open': (t.nails, False),
+            'a note after the completion: open': (t.renamed, False),
+            'a scratch closes the task': (t.scratched, True),
+            'and so does a completion': (t.subtask, True),
+            'a completion that reschedules: open': (t.recurring, False),
+            'a completion that records no delta': (t.no_delta, True),
+            'no event of its own: open': (t.no_own_event, False),
         }
         for name, (stream, expected) in cases.items():
             with t.subTest(name):
@@ -225,59 +225,59 @@ class TaskStreamTests(TestCase):
 
     def test_snapshot(t) -> None:
         with t.subTest('the snapshot of the last event of its own'):
-            ret = t.fence.snapshot
+            ret = t.scratched.snapshot
             t.assertEqual(
                 ret, {'title': 'A scratched parent task', 'list': 'chores'}
             )
 
         with t.subTest('none without an event of its own'):
-            ret = t.nails.snapshot
+            ret = t.no_own_event.snapshot
             t.assertIsNone(ret)
 
     def test_list_name(t) -> None:
-        ret = t.fence.list_name
+        ret = t.scratched.list_name
         t.assertEqual(ret, 'chores')
 
     def test_nested(t) -> None:
         with t.subTest('a subtask'):
-            ret = t.paint.nested
+            ret = t.subtask.nested
             t.assertTrue(ret)
 
         with t.subTest('a top-level task'):
-            ret = t.fence.nested
+            ret = t.scratched.nested
             t.assertFalse(ret)
 
         with t.subTest('a top-level task that the event renames'):
-            ret = t.gate.nested
+            ret = t.changed.nested
             t.assertFalse(ret)
 
         with t.subTest('no ancestry recorded'):
-            ret = t.chair.nested
+            ret = t.no_delta.nested
             t.assertFalse(ret)
 
         with t.subTest('the add of a subtask, which records no ancestry'):
-            ret = t.board.nested
+            ret = t.added.nested
             t.assertFalse(ret)
 
         with t.subTest('no event of its own'):
-            ret = t.nails.nested
+            ret = t.no_own_event.nested
             t.assertFalse(ret)
 
     def test_parent_id(t) -> None:
         with t.subTest('the parent its add names'):
-            ret = t.paint.parent_id
+            ret = t.subtask.parent_id
             t.assertEqual(ret, 'pt01ab')
 
         with t.subTest('none for a top-level task'):
-            ret = t.fence.parent_id
+            ret = t.scratched.parent_id
             t.assertIsNone(ret)
 
     def test_parent_path(t) -> None:
-        ret = t.paint.parent_path
+        ret = t.subtask.parent_path
         t.assertEqual(ret, 'A scratched parent task')
 
     def test_own_events(t) -> None:
-        ret = t.permit.own_events
+        ret = t.renamed.own_events
         # Without the close of a child that an old journal keeps on the
         # stream.
         t.assertEqual(
@@ -296,7 +296,7 @@ class HistoryViewTests(TestCase):
 
     def test_text(t) -> None:
         ret = HistoryView(history_of(t.dir, 'tr01ab')).text
-        t.assertEqual(ret, PERMIT_TEXT)
+        t.assertEqual(ret, RENAMED_TEXT)
 
 
 class HistoryJsonViewTests(TestCase):
@@ -309,7 +309,7 @@ class HistoryJsonViewTests(TestCase):
 
     def test_json(t) -> None:
         ret = HistoryJsonView(history_of(t.dir, 'tr01ab')).json
-        t.assertEqual(ret, json.dumps(PERMIT_DATA, indent=2))
+        t.assertEqual(ret, json.dumps(RENAMED_DATA, indent=2))
 
 
 def selection_of(source: Path, selector: str) -> StreamSelection:

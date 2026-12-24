@@ -11,7 +11,7 @@ from unittest import TestCase
 from battodo.present import ItemJsonView, ItemView
 from tests.items import a_three_task_source, read
 
-DECK_TEXT = """A parent task
+PARENT_TEXT = """A parent task
   list         work
   id           pt01ab
   rank         8.0
@@ -110,8 +110,8 @@ class ItemViewTests(TestCase):
     def test_text(t) -> None:
         with t.subTest('every stored field, the description, the children'):
             ret = ItemView(read(t.source, 'pt01ab')).text
-            t.assertEqual(ret, DECK_TEXT)
+            t.assertEqual(ret, PARENT_TEXT)
 
         with t.subTest('part of a title selects the same task'):
             ret = ItemView(read(t.source, 'a parent')).text
-            t.assertEqual(ret, DECK_TEXT)
+            t.assertEqual(ret, PARENT_TEXT)

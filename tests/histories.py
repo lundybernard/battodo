@@ -14,7 +14,7 @@ from tests.journals import ENVELOPE, write_journal
 from tests.sources import source_dir
 
 # Each event of the history fixture: type, stream, payload, occurred_at.
-# Every stream but task/dd44ee holds an event of the task's own.
+# Every stream but task/no01ab holds an event of the task's own.
 _HISTORY = (
     (
         'TaskAdded',
