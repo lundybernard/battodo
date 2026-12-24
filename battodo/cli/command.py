@@ -1,4 +1,4 @@
-"""The form of a command, and how a parser takes one on.
+"""The form of a command and of a noun, and how a parser takes one on.
 
 argparse has no call that attaches an existing parser. So `register`
 names the parser of a command as a parent of the parser that it adds.
@@ -29,23 +29,26 @@ def register(
 ) -> None:
     """Add the commands to a parser as its sub-commands, in the given order.
 
-    The parsed line holds the command that it names as `command`.
+    The parsed line holds the command that it names as `command`. The word
+    for a command is the last part of its name.
     """
     group = parser.add_subparsers(
         title=MESSAGES['cli.commands.title'],
         description=MESSAGES['cli.commands.description'],
+        metavar=MESSAGES['cli.commands.metavar'],
+        required=required,
     )
     for command in commands:
         own = command.parser
         child = group.add_parser(
-            command.name,
+            command.name.rpartition('.')[2],
             parents=[own],
             # argparse copies the arguments of a parent, and not its
             # description.
             description=own.description,
             help=MESSAGES[f'{command.name}.help'],
         )
-        child.set_defaults(command=command)
+        command.attach(child)
 
 
 class Command:
@@ -54,8 +57,8 @@ class Command:
     Parameters
     ----------
     name : str
-        The word for the command on the command line, and its id in
-        `MESSAGES`.
+        Its id in `MESSAGES`, such as `list.add`. The last part is the word
+        for the command on the command line.
     function : Callable[..., str]
         The `lib` function that returns the text to print.
     *arguments : ArgumentParser
@@ -79,16 +82,11 @@ class Command:
     @property
     def parser(self) -> ArgumentParser:
         """The parser of the command, complete in itself."""
-        return ArgumentParser(
-            # The parser that `register` adds brings its own `--help`.
-            add_help=False,
-            description=MESSAGES[f'{self.name}.description'],
-            parents=self._arguments,
-        )
+        return _own_parser(self.name, *self._arguments)
 
     def attach(self, parser: ArgumentParser) -> None:
         """Name this command on each line that `parser` reads."""
-        raise NotImplementedError
+        parser.set_defaults(command=self)
 
     def output(self, conf: Configuration, inputs: dict[str, Any]) -> str:
         """Run the command, and return the text to print."""
@@ -102,6 +100,16 @@ class Command:
         warning = get_journal_warning(conf)
         if warning:
             print(warning, file=sys.stderr)
+
+
+def _own_parser(name: str, *arguments: ArgumentParser) -> ArgumentParser:
+    """A parser with the arguments, and with the description of `name`."""
+    return ArgumentParser(
+        # The parser that `register` adds brings its own `--help`.
+        add_help=False,
+        description=MESSAGES[f'{name}.description'],
+        parents=arguments,
+    )
 
 
 class Noun:
@@ -128,8 +136,8 @@ class Noun:
     @property
     def parser(self) -> ArgumentParser:
         """The parser of the noun, without its commands."""
-        raise NotImplementedError
+        return _own_parser(self.name, self._argument)
 
     def attach(self, parser: ArgumentParser) -> None:
         """Add the commands to `parser`, which needs one on each line."""
-        raise NotImplementedError
+        register(parser, self._commands, required=True)

@@ -29,8 +29,9 @@ MESSAGES = {
     'cli.config_env.help': 'specify the remote environment to use from the'
     ' config file',
     'cli.commands.title': 'commands',
-    'cli.commands.description': 'for additional details on each command use: '
-    '"btodo {command name} --help"',
+    'cli.commands.description': 'for details on a command, write --help after'
+    ' it',
+    'cli.commands.metavar': '<command>',
     # The arguments that several commands share.
     'shared.format.help': 'output format: text for a terminal, json for'
     ' agents',
