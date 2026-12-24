@@ -331,7 +331,8 @@ class SelectionJsonView:
              "categories": [{"name": "work", "hidden": 2, "tasks": [
                  {"list": "work", "id": null, "title": "...", "rank": 6.0,
                   "priority": 2.0, "loe": null, "due": null,
-                  "added": "2026-05-10", "repeat": null,
+                  "earliest_due": null, "added": "2026-05-10",
+                  "repeat": null,
                   "tags": [], "subtasks": 0}]}]}
         """
         return {
@@ -394,6 +395,7 @@ class RowJsonView:
         """The task as `CategoryJsonView.data` records it.
 
         Stored fields are carried verbatim -- no OVERDUE/TODAY labels.
+        `earliest_due` is the date that the table shows and ranks by.
         `rank` is rounded for display and must not be used to re-sort;
         the array order is the rank order.
         """
@@ -405,6 +407,7 @@ class RowJsonView:
             'priority': self._row.priority,
             'loe': self._row.task.loe,
             'due': self._row.task.due,
+            'earliest_due': self._row.task.earliest_due,
             'added': self._row.task.added,
             'repeat': self._row.task.repeat,
             'tags': self._row.task.tags,

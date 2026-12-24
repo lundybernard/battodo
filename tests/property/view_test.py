@@ -62,6 +62,7 @@ TASK_FIELDS = [
     'priority',
     'loe',
     'due',
+    'earliest_due',
     'added',
     'repeat',
     'tags',
@@ -399,13 +400,15 @@ class SelectionJsonViewTests(TestCase):
 
         ret = published(lines)
 
-        order = [(task['title'], task['due']) for task in shown_tasks(ret)]
+        order = [
+            (task['title'], task['earliest_due']) for task in shown_tasks(ret)
+        ]
 
-        # Most drawn tasks share a rank, so the due date and the title
-        # decide their order.
+        # Most drawn tasks share a rank, so the earliest due date and the
+        # title decide their order.
         t.assertEqual(
             order,
-            [(task.title, task.due) for task in written.shown],
+            [(task.title, earliest_due(task)) for task in written.shown],
         )
 
     @fuzz

@@ -86,16 +86,22 @@ that separator, so read attributes from the JSON: each entry carries
 categories that show now) and `categories`. Each category holds `name`,
 `tasks` and `hidden`; `hidden` is `0` when `tasks` holds every open
 item of the category. Each task holds `id`, `title`, `rank`,
-`priority`, `loe`, `due`, `added`, `repeat`, `tags`, `subtasks` and
-`list`:
+`priority`, `loe`, `due`, `earliest_due`, `added`, `repeat`, `tags`,
+`subtasks` and `list`:
 
 - `rank` has two decimal places.
 - `priority` is the multiplier on a 0-5 scale. A stored `P` above 5
   maps into that scale, and a task with no `P` reads 1.
 - `subtasks` is the number of open children.
 - `due` holds the stored date, with no `OVERDUE` or `TODAY` label.
+- `earliest_due` holds the date that the task ranks by, with no label:
+  that of an open subtask where it is earlier than `due`, or where `due`
+  is not a date. Otherwise it repeats `due`, `null` included.
 - `id`, `loe`, `due`, `added` and `repeat` are `null` when the task
   does not carry them. `tags` is then `[]`.
+
+`show --format json` carries `earliest_due` too, on the item and on each
+entry of `subtasks`: each one covers its own subtasks.
 
 The `view` JSON grows by addition: new keys appear, existing keys keep
 their meaning. Read each task array in the order given rather than

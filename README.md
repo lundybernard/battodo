@@ -225,6 +225,7 @@ JSON document, so an agent never has to scrape the table:
           "priority": 2.0,
           "loe": 3,
           "due": "2026-08-07",
+          "earliest_due": "2026-08-07",
           "added": "2026-05-10",
           "repeat": null,
           "tags": ["admin"],
@@ -238,6 +239,8 @@ JSON document, so an agent never has to scrape the table:
 
 Fields carry the stored values verbatim: `due` is the date as written,
 never an `OVERDUE`/`TODAY` label, and an absent field is `null`.
+`earliest_due` is the date that the table shows. It repeats `due` unless
+the date of an open subtask takes its place.
 `priority` is `P` folded on to the 0–5 multiplier scale (ADR 0005) —
 the number the text view prints in its `P` column. `rank` is rounded
 for display; each task array is already in rank order, so read the

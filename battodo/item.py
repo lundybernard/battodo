@@ -253,12 +253,12 @@ class ItemJsonView:
 
             {"list": "work", "id": "9o71lx", "title": "...", "done": false,
              "rank": 10.0, "priority": 4.0, "loe": 8, "due": "2026-08-12",
-             "added": "2026-07-06", "repeat": null, "tags": ["yard"],
-             "description": "...",
+             "earliest_due": "2026-08-12", "added": "2026-07-06",
+             "repeat": null, "tags": ["yard"], "description": "...",
              "subtasks": [{"id": null, "title": "...", "done": false,
-                           "loe": 2, "due": null, "repeat": null,
-                           "tags": [], "description": null,
-                           "subtasks": []}]}
+                           "loe": 2, "due": null, "earliest_due": null,
+                           "repeat": null, "tags": [],
+                           "description": null, "subtasks": []}]}
 
         Every key is always present; an absent field is null, and so is
         the description of a task with no description lines. `subtasks`
@@ -275,6 +275,7 @@ class ItemJsonView:
             'priority': self._item.priority,
             'loe': node.loe,
             'due': node.due,
+            'earliest_due': node.earliest_due,
             'added': node.added,
             'repeat': node.repeat,
             'tags': node.tags,
@@ -308,6 +309,7 @@ class SubtaskJsonView:
             'done': self._node.done,
             'loe': self._node.loe,
             'due': self._node.due,
+            'earliest_due': self._node.earliest_due,
             'repeat': self._node.repeat,
             'tags': self._node.tags,
             'description': self._node.description,

@@ -22,6 +22,7 @@ from battodo.rank import DEFAULT_DUE_CURVE, multiplier, parse_curve, rank
 from battodo.selector import SelectionError
 from battodo.view import RANK_PLACES
 
+from .rank_test import earliest_due
 from .strategies import TODAY, Node, grammar
 from .task_test import Answer, a_task, descend, outcome, selectors, source
 
@@ -117,6 +118,7 @@ def record(name: str, task: TaskNode) -> dict[str, Any]:
         'priority': multiplier(task),
         'loe': task.loe,
         'due': task.due,
+        'earliest_due': earliest_due(task),
         'added': task.added,
         'repeat': task.repeat,
         'tags': task.tags,
@@ -133,6 +135,7 @@ def child_record(task: TaskNode) -> dict[str, Any]:
         'done': task.done,
         'loe': task.loe,
         'due': task.due,
+        'earliest_due': earliest_due(task),
         'repeat': task.repeat,
         'tags': task.tags,
         'description': '\n'.join(task.description_lines) or None,
