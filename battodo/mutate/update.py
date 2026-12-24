@@ -274,10 +274,7 @@ class Update:
 
     @property
     def _list_change(self) -> tuple[str, str] | None:
-        """The list a move leaves and the one it joins, by name, or None.
-
-        Two files can share one name, so equal names can be a move.
-        """
+        """The list a move leaves and the one it joins, by name, or None."""
         if not self._moved:
             return None
         return self._task.path.stem, self.path.stem

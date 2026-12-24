@@ -1,6 +1,7 @@
 """The todo lists of a source directory: which files, and how they show.
 
-A file is a todo list if it holds an `## Open` heading (ADR 0004).
+A file is a todo list if it holds an `## Open` heading (ADR 0004), and
+its name is not blank and does not start with a dot.
 Every reader of a source directory finds its lists here.
 """
 
@@ -50,8 +51,9 @@ class TodoSource:
     def lists(self) -> list['TodoList']:
         """Every todo list, by file path.
 
-        A file is a list if it holds a `## Open` heading outside fenced
-        code. Parked lists are included: a write must still reach them.
+        A file is a list if `_paths` does not skip its name, and it holds
+        a `## Open` heading outside fenced code. Parked lists are
+        included: a write must still reach them.
         """
         return [
             todo
@@ -61,15 +63,24 @@ class TodoSource:
 
     @property
     def _files(self) -> list['TodoList']:
-        """Every markdown file of the source, read."""
+        """Every file that can be a list by its name, read."""
         return [TodoList(path, path.read_text()) for path in self._paths]
 
     @property
     def _paths(self) -> list[Path]:
-        """Every markdown file of the source; none if it is missing."""
+        """Every markdown file that can be a list by its name.
+
+        A name that starts with a dot, or is blank before `.md`, is
+        skipped. The result is empty where the source is missing.
+        """
         if not self.path.is_dir():
             return []
-        return sorted(self.path.glob('*.md'))
+        return sorted(
+            path
+            for path in self.path.glob('*.md')
+                if path.stem.strip()
+                and not path.stem.startswith('.')
+        )  # fmt: skip
 
     @cached_property
     def journal(self) -> Journal:

@@ -287,6 +287,14 @@ heading outside fenced code. A format guide that shows a list in a
 fenced example is not one: `view` leaves it out, and no selector
 reaches its example tasks.
 
+A file whose name starts with a dot, such as `.hidden.md` or `.md`, or
+is only white space before `.md`, is never a list. No command shows it,
+reads it, or writes it. A command that names it as `<list>` exits 1 with
+`no list named '.hidden' in <source>; available: <names>` and writes
+nothing. `completed` and `history` still show the past records of its
+tasks. A closed top-level task of such a file reopens only into another
+list, named with `--list`.
+
 Every value in the config file is a quoted string. The environment and
 the command line carry strings only, so a quoted value gives an option
 one type from every source; the command that reads a value decodes it.

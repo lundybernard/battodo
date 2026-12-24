@@ -133,7 +133,7 @@ class TaskEdit:
             The fields set on the task line, in order.
         list_change : tuple[str, str] | None
             The name of the list that the task leaves and of the one that it
-            joins, or None for a task that stays. The two can be equal.
+            joins, or None for a task that stays.
 
         Returns
         -------

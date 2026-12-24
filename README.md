@@ -80,7 +80,8 @@ so its wait starts again; its `[ID:]` and its history stay.
 
 Every markdown file in the source directory with an `## Open` heading
 is a list. An `## Open` line inside fenced code is an example, not a
-heading, so a guide to the format can sit beside the lists.
+heading, so a guide to the format can sit beside the lists. `btodo`
+skips a file whose name starts with a dot, or is blank before `.md`.
 
 A list opts out of views by carrying `<!-- battodo:parked -->` anywhere
 in the file. It stays discoverable, so migrations still reach it, and
