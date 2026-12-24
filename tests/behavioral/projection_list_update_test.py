@@ -34,7 +34,7 @@ class ListUpdateReplayTests(TestCase):
             'a mark after the tasks goes too': (
                 f'{A_LIST}\n<!-- battodo:parked -->\n',
                 {'parked': [True, False]},
-                f'{A_LIST}\n',
+                A_LIST,
             ),
             'both': (
                 A_LIST,

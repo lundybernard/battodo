@@ -146,9 +146,26 @@ class ListHeaderTests(TestCase):
                 [MARK, '# A list', MARK, '## Open'],
                 ['# A list', '## Open'],
             ),
-            'a mark in the last line leaves a blank one': (
-                ['', MARK],
-                ['', ''],
+            'a mark with a blank line only above it': (
+                ['# A list', '', MARK, '## Open'],
+                ['# A list', '## Open'],
+            ),
+            'a mark in the last line, with the blank line above it': (
+                ['# A list', '', MARK],
+                ['# A list'],
+            ),
+            'a mark in the last line, below text': (
+                ['# A list', MARK],
+                ['# A list'],
+            ),
+            'a mark in the first line, with the blank line below it': (
+                [MARK, '', '## Open'],
+                ['## Open'],
+            ),
+            'a last mark with a line end, which stays': ([MARK, ''], ['']),
+            'the blank line above it goes, and the line end stays': (
+                ['', MARK, ''],
+                [''],
             ),
             'lines without a mark': (['## Open', ''], ['## Open', '']),
             'no line': ([], []),

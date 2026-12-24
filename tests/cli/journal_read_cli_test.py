@@ -187,10 +187,11 @@ class JournalReadTests(TestCase):
                 t.assertEqual((err, code), ('', 0))
 
 
-def an_imported_source(t: TestCase) -> Path:
-    """A source whose journal holds the import of its two lists."""
+def an_imported_source(t: TestCase, **more: str) -> Path:
+    """A source whose journal holds the import of its two lists and `more`."""
     source = source_dir(t)
-    write_files(source, **{'a-list': A_LIST, 'another-list': ANOTHER_LIST})
+    lists = {'a-list': A_LIST, 'another-list': ANOTHER_LIST}
+    write_files(source, **lists, **more)
     backup = str(empty_dir(t) / 'copy')
     _, err, code = run_script(str(source), '--write', '--backup', backup)
     # Without the import, each command reads the files and prints no warning.

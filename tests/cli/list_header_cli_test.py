@@ -241,6 +241,62 @@ class ListUpdateTests(TestCase):
             )
 
 
+class ListUnparkTests(TestCase):
+    """CLI tests for `btodo list <name> update --parked no`."""
+
+    maxDiff = None
+
+    def test_round_trip(t) -> None:
+        """A list that is parked and then not has its first text again."""
+        lists = {
+            'text-below-the-title': (
+                '# A title\nA line\n\n## Open\n\n- [ ] A task [ID:ta03ab]\n'
+            ),
+            'heading-below-the-title': (
+                '# A title\n## Open\n- [ ] A task [ID:ta04ab]\n'
+            ),
+            'blank-line-below-the-title': (
+                '# A title\n\n## Open\n- [ ] A task [ID:ta05ab]\n'
+            ),
+            'no-title': '## Open\n\n- [ ] A task [ID:ta06ab]\n',
+        }
+        source = an_imported_source(t, **lists)
+        for name, text in lists.items():
+            with t.subTest(name):
+                run_on(source, 'list', name, 'update', '--parked', 'yes')
+
+                ret = run_on(source, 'list', name, 'update', '--parked', 'no')
+
+                t.assertEqual(ret, (f'updated {source}/{name}.md\n', '', 0))
+                t.assertEqual(files(source)[name], text)
+                t.assertEqual(journal_texts(source), files(source))
+
+            with t.subTest(f'{name}: the next write'):
+                ret = run_on(source, 'list', name, 'add', 'Another task')
+                t.assertEqual(ret[1:], ('', 0))
+
+    def test_mark_by_hand(t) -> None:
+        """A mark in a last line leaves no empty line."""
+        mark = '<!-- battodo:parked -->\n'
+        heading, task = '# A title\n\n## Open\n', '- [ ] A task [ID:ta03ab]\n'
+        cases = {
+            'above-the-first-task': (
+                f'{heading}{mark}{task}',
+                f'{heading}{task}',
+            ),
+            'in-the-last-line': (f'{heading}\n{mark}', heading),
+        }
+        for name, (text, expected) in cases.items():
+            with t.subTest(name):
+                source = an_imported_source(t, **{name: text})
+
+                ret = run_on(source, 'list', name, 'update', '--parked', 'no')
+
+                t.assertEqual(ret, (f'updated {source}/{name}.md\n', '', 0))
+                t.assertEqual(files(source)[name], expected)
+                t.assertEqual(journal_texts(source), files(source))
+
+
 class ListSourceTests(TestCase):
     """CLI tests for the two commands on a source with no import."""
 
