@@ -4,7 +4,7 @@ from json import loads
 from unittest import TestCase
 
 from battodo.present import ItemJsonView, ItemView
-from tests.items import a_source, read
+from tests.items import a_three_task_source, read
 
 # A list whose one subtask repeats.
 REPEATING_CHORES = (
@@ -45,7 +45,7 @@ class ItemJsonViewTests(TestCase):
     maxDiff = None
 
     def setUp(t) -> None:
-        t.source = a_source(t)
+        t.source = a_three_task_source(t)
 
     def test_absent_field_is_null(t) -> None:
         ret = ItemJsonView(read(t.source, 'Undated')).json
@@ -85,7 +85,7 @@ class ItemViewTests(TestCase):
     maxDiff = None
 
     def setUp(t) -> None:
-        t.source = a_source(t)
+        t.source = a_three_task_source(t)
 
     def test_absent_field_and_empty_subtasks_are_left_out(t) -> None:
         ret = ItemView(read(t.source, 'Undated')).text

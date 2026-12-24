@@ -6,14 +6,14 @@ from unittest import TestCase
 from battodo.lib import get_item
 from battodo.selector import SelectionError
 from tests.environment import NOW, configured
-from tests.selections import a_source
+from tests.selections import a_selector_source
 
 
 class GetItemTests(TestCase):
     """Behavioral tests for battodo.lib.get_item."""
 
     def setUp(t) -> None:
-        t.dir = a_source(t)
+        t.dir = a_selector_source(t)
 
     def test_refusals(t) -> None:
         conf: Any = configured({'source_dir': str(t.dir)})

@@ -33,7 +33,7 @@ _WORK = """# Work
 """
 
 
-def a_source(t: TestCase) -> Path:
+def a_three_task_source(t: TestCase) -> Path:
     """A source directory holding the list, removed when the test ends."""
     source = source_dir(t)
     (source / 'work.md').write_text(_WORK, encoding='utf-8')

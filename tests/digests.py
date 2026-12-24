@@ -25,7 +25,7 @@ LOG = """\
 """
 
 
-def a_source(t: TestCase, log: str = LOG) -> Path:
+def a_log_source(t: TestCase, log: str = LOG) -> Path:
     """A source directory holding `log`, removed when the test ends."""
     source = source_dir(t)
     (source / 'completed.md').write_text(log, encoding='utf-8')

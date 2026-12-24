@@ -9,7 +9,7 @@ from json import loads
 from unittest import TestCase
 
 from battodo.present import ItemJsonView, ItemView
-from tests.items import a_source, read
+from tests.items import a_three_task_source, read
 
 DECK_TEXT = """Deck rebuild
   list         work
@@ -34,7 +34,7 @@ class ItemJsonViewTests(TestCase):
     maxDiff = None
 
     def setUp(t) -> None:
-        t.source = a_source(t)
+        t.source = a_three_task_source(t)
 
     def test_json(t) -> None:
         with t.subTest('the item, its fields, and its children'):
@@ -103,7 +103,7 @@ class ItemViewTests(TestCase):
     maxDiff = None
 
     def setUp(t) -> None:
-        t.source = a_source(t)
+        t.source = a_three_task_source(t)
 
     def test_text(t) -> None:
         with t.subTest('every stored field, the description, the children'):

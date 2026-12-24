@@ -8,14 +8,14 @@ from unittest import TestCase
 
 from battodo.lists import TodoSource
 from battodo.selector import TaskSelection
-from tests.selections import a_source
+from tests.selections import a_selector_source
 
 
 class TaskSelectionTests(TestCase):
     """Contract tests for battodo.selector.TaskSelection."""
 
     def setUp(t) -> None:
-        t.dir = a_source(t)
+        t.dir = a_selector_source(t)
 
     def test_records(t) -> None:
         with t.subTest('every open task the selector reaches, at any depth'):

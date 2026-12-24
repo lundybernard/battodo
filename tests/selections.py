@@ -39,7 +39,7 @@ _COMPLETED = """# Completed Tasks
 """
 
 
-def a_source(t: TestCase) -> Path:
+def a_selector_source(t: TestCase) -> Path:
     """A source that holds the three files, removed when the test ends."""
     source = source_dir(t)
     (source / 'work.md').write_text(_WORK)

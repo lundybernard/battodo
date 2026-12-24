@@ -7,7 +7,7 @@ from unittest import TestCase
 
 from battodo.completed import CompletedError, Digest
 from battodo.present import DigestJsonView, DigestView
-from tests.digests import NOW, a_source
+from tests.digests import NOW, a_log_source
 
 # One record with attributes, its title holding a separator.
 ATTRIBUTED_LOG = """\
@@ -20,7 +20,7 @@ class DigestViewTests(TestCase):
     """Behavioral tests for battodo.present.DigestView.text."""
 
     def setUp(t) -> None:
-        t.source = a_source(t)
+        t.source = a_log_source(t)
         t.log = t.source / 'completed.md'
 
     def test_week_spans_seven_days(t) -> None:
@@ -96,7 +96,7 @@ class DigestJsonViewTests(TestCase):
     """Behavioral tests for battodo.present.DigestJsonView.json."""
 
     def setUp(t) -> None:
-        t.source = a_source(t)
+        t.source = a_log_source(t)
 
     def test_period_carries_its_span(t) -> None:
         ret = digest_data(t.source)
@@ -117,7 +117,7 @@ class DigestJsonViewTests(TestCase):
         )
 
     def test_entry_holds_the_attributes_of_its_record(t) -> None:
-        source = a_source(t, ATTRIBUTED_LOG)
+        source = a_log_source(t, ATTRIBUTED_LOG)
 
         ret = digest_data(source)
 
