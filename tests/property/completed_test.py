@@ -21,7 +21,8 @@ from battodo.mutate.changeset import Event, LogEntry
 from battodo.mutate.task_event import TaskEvent
 from battodo.parser import Ancestry, TaskNode
 
-from .mutate_test import ATTRIBUTE_KEY, SCHEMA_FIELDS
+from .mutate.fields import SCHEMA_FIELDS
+from .mutate.inputs import ATTRIBUTE_KEY
 from .strategies import grammar
 
 # Title text an attribute syntax could claim: the separator, `=`, a

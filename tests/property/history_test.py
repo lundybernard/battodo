@@ -24,7 +24,7 @@ from battodo.lib import get_history
 from tests.environment import TZ
 from tests.integration.journal_test import ENVELOPE, write_journal
 
-from .mutate_test import refusal
+from .mutate.model import refusal
 
 # The clock every read runs at. Its zone decides each local day.
 NOW = datetime(2026, 10, 5, 10, 30, tzinfo=TZ)
