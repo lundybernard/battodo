@@ -39,17 +39,23 @@ class Reopen:
         list_name: str | None = None,
         with_subtasks: bool = False,
     ) -> None:
-        self.task = task
-        self.zone = zone
-        self.fields = fields
-        self.title = title
-        self.description = description
-        self.attrs = attrs
-        self.list_name = list_name
-        self.with_subtasks = with_subtasks
+        self._task = task
+        self._zone = zone
+        self._raw_fields = fields
+        self._title = title
+        self._description = description
+        self._attrs = attrs
+        self._list_name = list_name
+        self._with_subtasks = with_subtasks
 
     def write(self) -> None:
-        """Write the list and its events."""
+        """Write the list and its events.
+
+        Raises
+        ------
+        ValueError, SelectionError, ListError
+            As `lists` raises them, before the first write.
+        """
         Changeset.from_mutation(self).write()
 
     @property
@@ -57,36 +63,65 @@ class Reopen:
         """The text of the list, by its path.
 
         The text is read first, so its refusals come first.
-        """
-        text = self.text
-        return {self.path: text}
-
-    @property
-    def source(self) -> Path:
-        """The source directory of the task."""
-        return self.task.source.path
-
-    @property
-    def text(self) -> str:
-        """The list with the task open in it.
 
         Raises
         ------
         ValueError
             A supplied value does not read, the selector names several
             closed tasks, a subtask is given a list or a field only the
-            top-level task carries, no list or record holds the line of
-            a subtask, the title holds a line break, or a description
+            top-level task carries, no list and no record holds the line
+            of a subtask, the title holds a line break, or a description
             line is refused.
         SelectionError
-            The selector names no open task and no closed task.
+            The selector names no closed task.
         ListError
-            The list named is not a discovered list.
+            The list named, or else the one the task left, is not a
+            discovered list.
         """
-        return self.document.text
+        text = self._text
+        return {self.path: text}
 
     @property
-    def document(self) -> TodoDocument:
+    def source(self) -> Path:
+        """The source directory of the task."""
+        return self._task.source.path
+
+    @property
+    def path(self) -> Path:
+        """The list the task opens in.
+
+        The list that holds the line of a subtask. Otherwise the list
+        `list_name` names, or else the list the record names.
+
+        Raises
+        ------
+        ValueError
+            The selector names several closed tasks, or no list is named,
+            and no list and no record holds the line of a subtask.
+        SelectionError
+            The selector names no closed task.
+        ListError
+            The name is not a discovered list.
+            That name is `list_name`, or else the one in the record.
+        """
+        return self._restoration.path
+
+    @cached_property
+    def _restoration(self) -> Restoration:
+        """The closed task in its list.
+
+        Cached: it holds the closed task that it found, and a new one
+        searches the journal again.
+        """
+        return Restoration(self._task, self._zone, self._list_name)
+
+    @property
+    def _text(self) -> str:
+        """The list with the task open in it."""
+        return self._document.text
+
+    @property
+    def _document(self) -> TodoDocument:
         """The restored list: each closed task of the chain open.
 
         The task the reopen names takes its fields, title and
@@ -95,7 +130,7 @@ class Reopen:
         # Read first: a refused field value comes before a refused change of
         # a subtask.
         fields = self._edit.fields
-        self.refuse_nested_changes()
+        self._refuse_nested_changes()
         doc = TodoDocument(self._restoration.text)
         for index, task_id in self._task_ids.items():
             doc.mark_open(index)
@@ -116,79 +151,53 @@ class Reopen:
         The fields are read against the day of the task.
         """
         return SuppliedEdit(
-            self.fields,
-            self.title,
-            self.description,
-            self.task.today,
-            self.list_name,
+            self._raw_fields,
+            self._title,
+            self._description,
+            self._task.today,
+            self._list_name,
         )
 
-    @cached_property
-    def _restoration(self) -> Restoration:
-        """The closed task in its list.
-
-        Cached: it holds the closed task that it found, and a new one
-        searches the journal again.
-        """
-        return Restoration(self.task, self.zone, self.list_name)
-
-    def refuse_nested_changes(self) -> None:
-        """Refuse a list, or a field the top-level task owns, on a subtask.
-
-        Raises
-        ------
-        ValueError
-            The stream is a subtask's, and the reopen names a list or
-            such a field.
-        """
+    def _refuse_nested_changes(self) -> None:
+        """Refuse a list, or a field the top-level task owns, on a subtask."""
         if self._restoration.stream.nested:
             self._supplied.refuse_nested(self._restoration.stream.title)
-
-    @property
-    def path(self) -> Path:
-        """The list the task opens in.
-
-        The list that holds the line of a subtask. Otherwise the list
-        `list_name` names, or else the list the record names.
-
-        Raises
-        ------
-        ListError
-            The name is not a discovered list.
-        """
-        return self._restoration.path
 
     @cached_property
     def _task_ids(self) -> dict[int, TaskId]:
         """The id of each task the reopen opens, by its line.
 
-        A task with no id takes a new one. `document` and `events` both
-        read the ids in the order of `opened`, so the new ones are drawn
+        A task with no id takes a new one. `_document` and `events` both
+        read the ids in the order of `_opened`, so the new ones are drawn
         in that order. Cached: a new id is drawn at random, so every read
         names one.
         """
         return {
             ancestry.node.raw_index: TaskId(ancestry.node)
-            for ancestry in self.opened
+            for ancestry in self._opened
         }
 
     @property
-    def opened(self) -> list[Ancestry]:
+    def _opened(self) -> list[Ancestry]:
         """The ancestry of each task the reopen opens, outermost first.
 
         With `with_subtasks`, each closed subtask below the task follows.
         """
-        opened = [
+        if not self._with_subtasks:
+            return self._closed_chain
+        return [*self._closed_chain, *self._subtasks]
+
+    @property
+    def _closed_chain(self) -> list[Ancestry]:
+        """The ancestry of the task and of each closed task above it."""
+        return [
             Ancestry(self._restoration.ancestry[:depth])
             for depth, task in enumerate(self._restoration.ancestry, start=1)
                 if task.done
         ]  # fmt: skip
-        if self.with_subtasks:
-            opened.extend(self.subtasks)
-        return opened
 
     @property
-    def subtasks(self) -> list[Ancestry]:
+    def _subtasks(self) -> list[Ancestry]:
         """The ancestry of each closed subtask below the task, in file order.
 
         Each runs from the top-level task down.
@@ -202,8 +211,14 @@ class Reopen:
 
     @property
     def entry(self) -> str:
-        """The task line as written."""
-        return self.document.lines[self._restoration.node.raw_index]
+        """The task line as written.
+
+        Raises
+        ------
+        ValueError, SelectionError, ListError
+            As `lists` raises them.
+        """
+        return self._document.lines[self._restoration.node.raw_index]
 
     @property
     def events(self) -> list['Event']:
@@ -211,16 +226,29 @@ class Reopen:
 
         The event of the task the reopen names carries its changes and
         its attributes.
+
+        Raises
+        ------
+        ValueError
+            The selector names several closed tasks, no list and no record
+            holds the line of a subtask, a supplied value does not read,
+            the title holds a line break, or a description line is
+            refused.
+        SelectionError
+            The selector names no closed task.
+        ListError
+            The list named, or else the one the task left, is not a
+            discovered list.
         """
         return [
             OpenedTask(
                 ancestry,
                 self._task_ids[ancestry.node.raw_index],
                 self._restoration.list_left,
-                self.delta if self._is_named(ancestry) else None,
-                self.attrs if self._is_named(ancestry) else None,
+                self._delta if self._is_named(ancestry) else None,
+                self._attrs if self._is_named(ancestry) else None,
             ).event
-            for ancestry in self.opened
+            for ancestry in self._opened
         ]
 
     def _is_named(self, ancestry: Ancestry) -> bool:
@@ -228,16 +256,16 @@ class Reopen:
         return ancestry.node.raw_index == self._restoration.node.raw_index
 
     @property
-    def delta(self) -> dict[str, list[Any]]:
-        """Each value the reopen writes against the one it replaced.
+    def _delta(self) -> dict[str, list[Any]]:
+        """Each value the reopen writes against the one it replaced."""
+        return {**self._edit.delta(self._edit.fields), **self._list_delta}
 
-        A top-level task that comes back to another list records the
-        list it left.
-        """
-        delta = self._edit.delta(self._edit.fields)
-        if self._restoration.list_left != self.path.stem:
-            delta['list'] = [self._restoration.list_left, self.path.stem]
-        return delta
+    @property
+    def _list_delta(self) -> dict[str, list[Any]]:
+        """The list a top-level task joins, against the one it left."""
+        if self._restoration.list_left == self.path.stem:
+            return {}
+        return {'list': [self._restoration.list_left, self.path.stem]}
 
 
 class OpenedTask:
@@ -271,16 +299,16 @@ class OpenedTask:
             self._task_id.value,
             self._ancestry.node,
             self._list_name,
-            delta=self._opening,
+            delta=self._delta,
             path=self._ancestry.nested_path,
             attrs=self._attrs,
         ).event
 
     @property
-    def _opening(self) -> dict[str, list[Any]]:
+    def _delta(self) -> dict[str, list[Any]]:
         """The changes given, the id a task with none takes, the opening."""
-        delta = dict(self._raw_delta or {})
-        if self._task_id.new:
-            delta['ID'] = [None, self._task_id.value]
-        delta['done'] = [True, False]
-        return delta
+        return {
+            **(self._raw_delta or {}),
+            **self._task_id.delta,
+            'done': [True, False],
+        }

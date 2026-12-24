@@ -8,7 +8,6 @@ from ...tests.samples import (
     SOURCE,
     TODAY,
     child_node,
-    grandchild_node,
     named_task,
     parent_node,
 )
@@ -31,9 +30,9 @@ class UpdateTests(TestCase):
         changeset.from_mutation.assert_called_once_with(t.up)
         changeset.from_mutation.return_value.write.assert_called_once_with()
 
-    @patch.object(Update, 'joined', new_callable=PropertyMock)
-    @patch.object(Update, 'moved', new_callable=PropertyMock)
-    @patch.object(Update, 'text', new_callable=PropertyMock)
+    @patch.object(Update, '_joined', new_callable=PropertyMock)
+    @patch.object(Update, '_moved', new_callable=PropertyMock)
+    @patch.object(Update, '_text', new_callable=PropertyMock)
     @patch.object(Update, 'path', ANOTHER_PATH)
     def test_lists(
         t,
@@ -54,10 +53,23 @@ class UpdateTests(TestCase):
 
             ret = t.up.lists
 
-            t.assertEqual(
-                ret,
-                {LIST_PATH: sentinel.text, ANOTHER_PATH: sentinel.joined},
-            )
+            # The lists are written in this order.
+            in_order = [
+                (LIST_PATH, sentinel.text),
+                (ANOTHER_PATH, sentinel.joined),
+            ]
+            t.assertEqual([*ret.items()], in_order)
+
+        with t.subTest('a refused text: the move is not read'):
+            text.reset_mock()
+            moved.reset_mock()
+            text.side_effect = ValueError('a refused text')
+
+            with t.assertRaises(ValueError) as caught:
+                _ = t.up.lists
+
+            t.assertEqual(str(caught.exception), 'a refused text')
+            moved.assert_not_called()
 
     def test_source(t) -> None:
         ret = t.up.source
@@ -86,54 +98,65 @@ class UpdateTests(TestCase):
         # An empty name is a name too, and the source refuses it.
         for name in ('another-list', ''):
             with t.subTest('the list the update names', name=name):
-                t.up.list_name = name
+                t.up._list_name = name
                 ret = t.up._target_name
                 t.assertEqual(ret, name)
 
     @patch.object(Update, 'path', new_callable=PropertyMock)
-    def test_moved(t, path: PropertyMock) -> None:
+    def test__moved(t, path: PropertyMock) -> None:
         with t.subTest('the list the task is in: not moved'):
-            t.up.list_name = 'a-list'
+            t.up._list_name = 'a-list'
             path.return_value = LIST_PATH
 
-            ret = t.up.moved
+            ret = t.up._moved
 
             t.assertIs(ret, False)
 
         # An empty name is a name too, and the path refuses it.
         for name in ('another-list', ''):
             with t.subTest('another list: moved', name=name):
-                t.up.list_name = name
+                t.up._list_name = name
                 path.return_value = ANOTHER_PATH
 
-                ret = t.up.moved
+                ret = t.up._moved
 
                 t.assertIs(ret, True)
 
+        with t.subTest('an unknown list is refused'):
+            path.reset_mock()
+            t.up._list_name = 'an-unknown-list'
+            path.side_effect = ValueError('an unknown list')
+
+            with t.assertRaises(ValueError) as caught:
+                _ = t.up._moved
+
+            t.assertEqual(str(caught.exception), 'an unknown list')
+
         with t.subTest('no list named: not moved, and the task is not read'):
-            t.up.list_name = None
+            t.up._list_name = None
             del t.task.path
 
-            ret = t.up.moved
+            ret = t.up._moved
 
             t.assertIs(ret, False)
 
     @patch.object(Update, '_rewritten', new_callable=PropertyMock)
-    @patch.object(Update, 'moved', new_callable=PropertyMock)
-    @patch.object(Update, 'document', new_callable=PropertyMock)
-    def test_text(
+    @patch.object(Update, '_moved', new_callable=PropertyMock)
+    @patch.object(Update, '_document', new_callable=PropertyMock)
+    def test__text(
         t,
         document: PropertyMock,
         moved: PropertyMock,
         rewritten: PropertyMock,
     ) -> None:
         document.return_value = MagicMock(spec=['text', 'drop'])
-        rewritten.return_value = MagicMock(spec=['block'], block={1, 2, 3})
+        # Not the block of the task as it was, which `node` holds.
+        rewritten.return_value = MagicMock(spec=['block'], block={4, 5, 6})
 
         with t.subTest('the list with the task rewritten'):
             moved.return_value = False
 
-            ret = t.up.text
+            ret = t.up._text
 
             document.return_value.drop.assert_not_called()
             t.assertIs(ret, document.return_value.text)
@@ -141,15 +164,15 @@ class UpdateTests(TestCase):
         with t.subTest('a move: the list without the rewritten block'):
             moved.return_value = True
 
-            ret = t.up.text
+            ret = t.up._text
 
-            document.return_value.drop.assert_called_once_with({1, 2, 3})
+            document.return_value.drop.assert_called_once_with({4, 5, 6})
             t.assertIs(ret, document.return_value.text)
 
     @patch(f'{SRC}.TodoDocument', autospec=True)
     @patch.object(Update, '_edit', new_callable=PropertyMock)
-    @patch.object(Update, 'written', new_callable=PropertyMock)
-    def test_document(
+    @patch.object(Update, '_written', new_callable=PropertyMock)
+    def test__document(
         t,
         written: PropertyMock,
         edit: PropertyMock,
@@ -160,7 +183,7 @@ class UpdateTests(TestCase):
         doc = todo_document.return_value
 
         with t.subTest('the edit, applied to a copy of the list of the task'):
-            ret = t.up.document
+            ret = t.up._document
 
             todo_document.assert_called_once_with(t.task.doc.text)
             edit.return_value.apply.assert_called_once_with(
@@ -173,13 +196,13 @@ class UpdateTests(TestCase):
             del t.task.doc
 
             with t.assertRaises(ValueError) as caught:
-                _ = t.up.document
+                _ = t.up._document
 
             t.assertEqual(str(caught.exception), 'a refused value')
 
     @patch(f'{SRC}.TodoDocument', autospec=True)
     @patch.object(Update, 'node', new_callable=PropertyMock)
-    @patch.object(Update, 'document', new_callable=PropertyMock)
+    @patch.object(Update, '_document', new_callable=PropertyMock)
     def test__rewritten(
         t,
         document: PropertyMock,
@@ -210,30 +233,10 @@ class UpdateTests(TestCase):
             t.assertIs(ret, rewritten)
             t.assertIs(again, ret)
 
-    @patch.object(Update, '_rewritten', new_callable=PropertyMock)
-    @patch.object(Update, 'document', new_callable=PropertyMock)
-    def test_block(t, document: PropertyMock, rewritten: PropertyMock) -> None:
-        document.return_value = MagicMock(spec=['lines'])
-        document.return_value.lines = [
-            OPEN_HEADING,
-            'the task line',
-            'its description line',
-            'a line of another task',
-            'its child line',
-        ]
-        rewritten.return_value = MagicMock(spec=['block'], block={4, 1, 2})
-
-        ret = t.up.block
-
-        t.assertEqual(
-            ret,
-            ['the task line', 'its description line', 'its child line'],
-        )
-
     @patch(f'{SRC}.TodoDocument', autospec=True)
     @patch.object(Update, '_target', new_callable=PropertyMock)
-    @patch.object(Update, 'block', new_callable=PropertyMock)
-    def test_joined(
+    @patch.object(Update, '_block', new_callable=PropertyMock)
+    def test__joined(
         t,
         block: PropertyMock,
         target: PropertyMock,
@@ -245,7 +248,7 @@ class UpdateTests(TestCase):
         )
         doc = todo_document.return_value
 
-        ret = t.up.joined
+        ret = t.up._joined
 
         # The block goes in whole, after the last open entry.
         todo_document.assert_called_once_with('the other list as read')
@@ -258,28 +261,53 @@ class UpdateTests(TestCase):
         )
         t.assertIs(ret, doc)
 
-    @patch.object(Update, 'checked', new_callable=PropertyMock)
-    def test_written(t, checked: PropertyMock) -> None:
+    @patch.object(Update, '_rewritten', new_callable=PropertyMock)
+    @patch.object(Update, '_document', new_callable=PropertyMock)
+    def test__block(
+        t, document: PropertyMock, rewritten: PropertyMock
+    ) -> None:
+        document.return_value = MagicMock(spec=['lines'])
+        document.return_value.lines = [
+            OPEN_HEADING,
+            'the task line',
+            'its description line',
+            'a line of another task',
+            'its child line',
+        ]
+        rewritten.return_value = MagicMock(spec=['block'], block={4, 1, 2})
+
+        ret = t.up._block
+
+        t.assertEqual(
+            ret,
+            ['the task line', 'its description line', 'its child line'],
+        )
+
+    @patch.object(Update, '_id_field', new_callable=PropertyMock)
+    @patch.object(Update, '_checked', new_callable=PropertyMock)
+    def test__written(
+        t, checked: PropertyMock, id_field: PropertyMock
+    ) -> None:
         checked.return_value = {'P': '5'}
+        id_field.return_value = {'ID': 'zz01ab'}
 
-        with t.subTest('the named fields, on a task that has an id'):
-            t.up._task_id = Mock(spec=['new'], new=False)
-            ret = t.up.written
-            t.assertEqual(ret, {'P': '5'})
-
-        with t.subTest('then an id, on a task that has none'):
-            checked.reset_mock()
-            t.up._task_id = Mock(
-                spec=['new', 'value'],
-                new=True,
-                value='zz01ab',
-            )
-
-            ret = t.up.written
+        with t.subTest('the named fields, then the new id'):
+            ret = t.up._written
 
             # The line takes the fields in this order.
             in_order = [('P', '5'), ('ID', 'zz01ab')]
             t.assertEqual([*ret.items()], in_order)
+
+        with t.subTest('a refused field raises before the id is read'):
+            checked.reset_mock()
+            id_field.reset_mock()
+            checked.side_effect = ValueError('a refused field')
+            id_field.side_effect = ValueError('the id is read')
+
+            with t.assertRaises(ValueError) as caught:
+                _ = t.up._written
+
+            t.assertEqual(str(caught.exception), 'a refused field')
 
     @patch(f'{SRC}.TaskEdit', autospec=True)
     @patch.object(Update, 'node', new_callable=PropertyMock)
@@ -293,12 +321,18 @@ class UpdateTests(TestCase):
         task_edit.assert_called_once_with(sentinel.supplied, t.up)
         t.assertIs(ret, task_edit.return_value)
 
+    @patch.object(Update, '_ancestry', new_callable=PropertyMock)
     @patch.object(Update, '_supplied', new_callable=PropertyMock)
-    def test_node(t, supplied: PropertyMock) -> None:
+    def test_node(t, supplied: PropertyMock, ancestry: PropertyMock) -> None:
         supplied.return_value = MagicMock(spec=['refuse_nested'])
         refuse_nested = supplied.return_value.refuse_nested
+        child = child_node()
+        ancestry.return_value = Mock(spec=['nested', 'node'])
 
         with t.subTest('the task the selector names'):
+            ancestry.return_value.nested = False
+            ancestry.return_value.node = t.parent
+
             ret = t.up.node
 
             refuse_nested.assert_not_called()
@@ -306,13 +340,13 @@ class UpdateTests(TestCase):
 
         with t.subTest('a subtask, once its changes are checked'):
             refuse_nested.reset_mock()
-            t.task.ancestry = [t.parent, child_node()]
-            t.task.node = t.task.ancestry[-1]
+            ancestry.return_value.nested = True
+            ancestry.return_value.node = child
 
             ret = t.up.node
 
             refuse_nested.assert_called_once_with('A subtask of it')
-            t.assertIs(ret, t.task.node)
+            t.assertIs(ret, child)
 
         with t.subTest('a refused change of a subtask raises'):
             refuse_nested.reset_mock()
@@ -324,8 +358,8 @@ class UpdateTests(TestCase):
             t.assertEqual(str(caught.exception), 'a refused change')
 
     @patch.object(Update, '_edit', new_callable=PropertyMock)
-    @patch.object(Update, 'moved', new_callable=PropertyMock)
-    def test_checked(t, moved: PropertyMock, edit: PropertyMock) -> None:
+    @patch.object(Update, '_moved', new_callable=PropertyMock)
+    def test__checked(t, moved: PropertyMock, edit: PropertyMock) -> None:
         edit.return_value = Mock(
             spec=['empty', 'fields'], fields=sentinel.fields
         )
@@ -341,7 +375,7 @@ class UpdateTests(TestCase):
                 edit.return_value.empty = empty
                 moved.return_value = moves
 
-                ret = t.up.checked
+                ret = t.up._checked
 
                 t.assertIs(ret, sentinel.fields)
 
@@ -350,7 +384,7 @@ class UpdateTests(TestCase):
             moved.return_value = False
 
             with t.assertRaises(ValueError) as caught:
-                _ = t.up.checked
+                _ = t.up._checked
 
             t.assertEqual(
                 str(caught.exception),
@@ -365,7 +399,7 @@ class UpdateTests(TestCase):
             moved.side_effect = ValueError('an unknown list')
 
             with t.assertRaises(ValueError) as caught:
-                _ = t.up.checked
+                _ = t.up._checked
 
             t.assertEqual(str(caught.exception), 'an unknown list')
 
@@ -376,15 +410,15 @@ class UpdateTests(TestCase):
             )
 
             with t.assertRaises(ValueError) as caught:
-                _ = t.up.checked
+                _ = t.up._checked
 
             t.assertEqual(str(caught.exception), 'a refused value')
 
         with t.subTest('--with-subtasks is refused before a value'):
-            t.up.with_subtasks = True
+            t.up._with_subtasks = True
 
             with t.assertRaises(ValueError) as caught:
-                _ = t.up.checked
+                _ = t.up._checked
 
             t.assertEqual(
                 str(caught.exception),
@@ -392,9 +426,24 @@ class UpdateTests(TestCase):
                 'a closed task and its subtasks',
             )
 
+    def test__id_field(t) -> None:
+        with t.subTest('no field, on a task that has an id'):
+            t.up._task_id = Mock(spec=['new'], new=False)
+            ret = t.up._id_field
+            t.assertEqual(ret, {})
+
+        with t.subTest('the new id, on a task that has none'):
+            t.up._task_id = Mock(
+                spec=['new', 'value'], new=True, value='zz01ab'
+            )
+
+            ret = t.up._id_field
+
+            t.assertEqual(ret, {'ID': 'zz01ab'})
+
     @patch(f'{SRC}.SuppliedEdit', autospec=True)
     def test__supplied(t, supplied_edit: MagicMock) -> None:
-        t.up.list_name = ''
+        t.up._list_name = ''
 
         ret = t.up._supplied
 
@@ -418,18 +467,8 @@ class UpdateTests(TestCase):
         t.assertIs(ret, task_id.return_value)
         t.assertIs(again, ret)
 
-    def test_nested(t) -> None:
-        with t.subTest('a top-level task is not nested'):
-            ret = t.up.nested
-            t.assertFalse(ret)
-
-        with t.subTest('a subtask is, at any depth'):
-            t.task.ancestry = [t.parent, child_node(), grandchild_node()]
-            ret = t.up.nested
-            t.assertTrue(ret)
-
     @patch.object(Update, 'node', new_callable=PropertyMock)
-    @patch.object(Update, 'document', new_callable=PropertyMock)
+    @patch.object(Update, '_document', new_callable=PropertyMock)
     def test_entry(t, document: PropertyMock, node: PropertyMock) -> None:
         document.return_value = MagicMock(spec=['lines'])
         document.return_value.lines = [OPEN_HEADING, 'the line as written']
@@ -440,9 +479,9 @@ class UpdateTests(TestCase):
         t.assertEqual(ret, 'the line as written')
 
     @patch(f'{SRC}.TaskEvent', autospec=True)
-    @patch.object(Update, 'ancestry', new_callable=PropertyMock)
+    @patch.object(Update, '_ancestry', new_callable=PropertyMock)
     @patch.object(Update, 'node', new_callable=PropertyMock)
-    @patch.object(Update, 'delta', new_callable=PropertyMock)
+    @patch.object(Update, '_delta', new_callable=PropertyMock)
     @patch.object(Update, 'path', ANOTHER_PATH)
     def test_events(
         t,
@@ -456,7 +495,7 @@ class UpdateTests(TestCase):
         ancestry.return_value = MagicMock(spec=['nested_path'])
         ancestry.return_value.nested_path = 'a path'
         t.up._task_id = Mock(spec=['value'], value='pp02cd')
-        t.up.attrs = {'cost': '45.00'}
+        t.up._attrs = {'cost': '45.00'}
 
         ret = t.up.events
 
@@ -472,39 +511,46 @@ class UpdateTests(TestCase):
         )
         t.assertEqual(ret, [task_event.return_value.event])
 
-    @patch.object(Update, 'moved', new_callable=PropertyMock)
+    @patch.object(Update, '_list_delta', new_callable=PropertyMock)
     @patch.object(Update, '_edit', new_callable=PropertyMock)
-    @patch.object(Update, 'written', new_callable=PropertyMock)
-    @patch.object(Update, 'path', ANOTHER_PATH)
-    def test_delta(
-        t,
-        written: PropertyMock,
-        edit: PropertyMock,
-        moved: PropertyMock,
-    ) -> None:
-        written.return_value = sentinel.written
+    @patch.object(Update, '_written', sentinel.written)
+    def test__delta(t, edit: PropertyMock, list_delta: PropertyMock) -> None:
         edit.return_value = Mock(spec=['delta'])
-        edit_delta = edit.return_value.delta
-        moved.return_value = False
+        edit.return_value.delta.return_value = {'P': ['4', '5']}
+        list_delta.return_value = {'list': ['a-list', 'another-list']}
 
-        with t.subTest('the fields written, the title and the description'):
-            edit_delta.return_value = {'P': ['4', '5']}
+        ret = t.up._delta
 
-            ret = t.up.delta
+        edit.return_value.delta.assert_called_once_with(sentinel.written)
+        # The journal line keeps this order.
+        in_order = [
+            ('P', ['4', '5']),
+            ('list', ['a-list', 'another-list']),
+        ]
+        t.assertEqual([*ret.items()], in_order)
 
-            edit_delta.assert_called_once_with(sentinel.written)
-            t.assertEqual(ret, {'P': ['4', '5']})
+    @patch.object(Update, '_moved', new_callable=PropertyMock)
+    @patch.object(Update, 'path', ANOTHER_PATH)
+    def test__list_delta(t, moved: PropertyMock) -> None:
+        with t.subTest('no move: no change'):
+            moved.return_value = False
+            ret = t.up._list_delta
+            t.assertEqual(ret, {})
 
         with t.subTest('a move, from the list it leaves to the one it joins'):
-            edit_delta.return_value = {}
+            moved.reset_mock()
             moved.return_value = True
 
-            ret = t.up.delta
+            ret = t.up._list_delta
 
             t.assertEqual(ret, {'list': ['a-list', 'another-list']})
 
     @patch(f'{SRC}.Ancestry', autospec=True)
-    def test_ancestry(t, ancestry: MagicMock) -> None:
-        ret = t.up.ancestry
-        ancestry.assert_called_once_with(t.task.ancestry)
+    def test__ancestry(t, ancestry: MagicMock) -> None:
+        child = child_node()
+        t.task.ancestry = [t.parent, child]
+
+        ret = t.up._ancestry
+
+        ancestry.assert_called_once_with([t.parent, child])
         t.assertIs(ret, ancestry.return_value)
