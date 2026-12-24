@@ -57,9 +57,10 @@ class Source(NamedTuple):
 def source_lists() -> st.SearchStrategy[dict[str, str]]:
     """Two drawn lists. In half the draws one of them is OTHER."""
     texts = grammar.documents.map(itemgetter(0))
-    pairs = st.tuples(texts, either(st.just(OTHER), texts))
+    some_empty = either(st.just(OTHER), texts)
+    pairs = st.tuples(texts, some_empty)
     return pairs.flatmap(st.permutations).map(
-        lambda drawn: dict(zip((LIST_FILE, OTHER_FILE), drawn))
+        lambda drawn: {LIST_FILE: drawn[0], OTHER_FILE: drawn[1]}
     )
 
 

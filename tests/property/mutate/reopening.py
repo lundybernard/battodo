@@ -60,6 +60,9 @@ def closed_sources(draw: st.DrawFn) -> Source:
     lists = draw(source_lists())
     before = Source(lists, None, [])
     unnamed = Attributes(None, None)
+    optional_days = either(st.none(), near_days())
+    either_model = st.sampled_from([completed, scratched])
+    close_models = either(st.just(completed), either_model)
     close_count = draw(st.integers(min_value=1, max_value=4))
     for number in range(close_count):
         places = open_places(before.lists)
@@ -72,10 +75,8 @@ def closed_sources(draw: st.DrawFn) -> Source:
             doc.set_title(ancestry[-1].raw_index, TWIN.format(number))
             before = before._replace(lists={**before.lists, file: doc.text})
         named = placed(before.lists)[place]
-        day = draw(either(st.none(), near_days()))
-        close = draw(
-            either(st.just(completed), st.sampled_from([completed, scratched]))
-        )
+        day = draw(optional_days)
+        close = draw(close_models)
         try:
             after = close(before, named, unnamed, day).source
         except ValueError:
@@ -118,11 +119,12 @@ def closed_selectors(closed: dict[str, Any]) -> st.SearchStrategy[str]:
 
     The start of a shared title often names several tasks.
     """
+    task_id = closed_id(closed)
     title = closed['payload']['snapshot']['title']
     shared, *_ = TWIN.partition(' ')
     start = title[: len(shared)]
     return st.one_of(
-        st.just(closed_id(closed)),
+        st.just(task_id),
         st.just(title),
         st.just(start),
     )

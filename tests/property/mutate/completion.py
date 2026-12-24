@@ -139,7 +139,8 @@ def scratched(
     event = Appended('TaskScratched', f'task/{task_id}', payload, file)
     lists = {**before.lists, file: doc.text}
     log = appended(before.log, [entry])
-    return Outcome(entry, Source(lists, log, journal(before, [event])))
+    after = Source(lists, log, journal(before, [event]))
+    return Outcome(entry, after)
 
 
 def closing_day(day: str | None) -> date:

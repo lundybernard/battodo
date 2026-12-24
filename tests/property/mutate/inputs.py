@@ -51,7 +51,8 @@ def supplied_titles() -> st.SearchStrategy[str]:
         breakers(),
         grammar.titles,
     ).map(''.join)
-    return either(whole_titles(), either(whole_titles(), broken))
+    some_broken = either(whole_titles(), broken)
+    return either(whole_titles(), some_broken)
 
 
 def breakers() -> st.SearchStrategy[str]:
@@ -98,22 +99,17 @@ def supplied_attributes() -> st.SearchStrategy['Attributes']:
 
     One first segment in four, and one note in four, does not read.
     """
-    first = either(
-        attribute_segments(),
-        either(attribute_segments(), odd_first_segments()),
+    some_odd_first = either(attribute_segments(), odd_first_segments())
+    first = either(attribute_segments(), some_odd_first)
+    later_segments = st.lists(attribute_segments(), max_size=2)
+    segments = st.tuples(first, later_segments).map(
+        lambda drawn: [drawn[0], *drawn[1]]
     )
-    segments = st.tuples(
-        first,
-        st.lists(attribute_segments(), max_size=2),
-    ).map(lambda drawn: [drawn[0], *drawn[1]])
-    notes = either(
-        attribute_values(), either(attribute_values(), odd_values())
-    )
-    return st.builds(
-        Attributes,
-        st.one_of(st.none(), segments),
-        st.one_of(st.none(), notes),
-    )
+    some_odd_notes = either(attribute_values(), odd_values())
+    notes = either(attribute_values(), some_odd_notes)
+    optional_segments = st.one_of(st.none(), segments)
+    optional_notes = st.one_of(st.none(), notes)
+    return st.builds(Attributes, optional_segments, optional_notes)
 
 
 def attribute_segments() -> st.SearchStrategy[str]:
@@ -127,7 +123,8 @@ def attribute_segments() -> st.SearchStrategy[str]:
         st.sampled_from(['cost', 'note']),
     )
     odd = either(attribute_values(), odd_values())
-    values = either(attribute_values(), either(attribute_values(), odd))
+    some_odd = either(attribute_values(), odd)
+    values = either(attribute_values(), some_odd)
     return st.builds('{}={}'.format, keys, values).filter(separated)
 
 
@@ -187,17 +184,19 @@ def supplied_descriptions() -> st.SearchStrategy[str | None]:
         either(lines, lines),
         refused.map(with_refused_line),
     ).map('\n'.join)
-    return either(st.none(), either(st.sampled_from(['', 'None']), given))
+    supplied = either(st.sampled_from(['', 'None']), given)
+    return either(st.none(), supplied)
 
 
 def description_texts() -> st.SearchStrategy[str]:
     """One description line as a caller types it, indent and all."""
+    texts = grammar.titles.filter(
+        lambda text: not text.strip().startswith(OTHER_MARKS)
+    )
     return st.builds(
         str.__add__,
         st.sampled_from(['', ' ', '    ']),
-        grammar.titles.filter(
-            lambda text: not text.strip().startswith(OTHER_MARKS)
-        ),
+        texts,
     )
 
 
@@ -206,7 +205,8 @@ def with_refused_line(
 ) -> list[str]:
     """The lines with the refused line at a drawn place among them."""
     lines, refused, data = drawn
-    place = data.draw(st.integers(min_value=0, max_value=len(lines)))
+    places = st.integers(min_value=0, max_value=len(lines))
+    place = data.draw(places)
     return [*lines[:place], refused, *lines[place:]]
 
 
