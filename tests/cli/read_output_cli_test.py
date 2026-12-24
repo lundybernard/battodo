@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest import TestCase
 from unittest.mock import patch
 
+from battodo.journal import Journal
 from tests.environment import CLOCK, TZ
 from tests.integration.view_test import source_dir, write
 
@@ -121,6 +122,29 @@ UNSIZED_JSON = """\
 }
 """
 
+# Every rank is 1.0: a due date 30 days ahead or more halves a priority.
+# Titles compare by code point, so each capital sorts before a small letter.
+ONE_RANK_TEXT = """\
+Wednesday 2026-08-05 10:30
+
+── Chores ────────────────────────────────────────
+  RANK    P  LOE  TASK                  DUE
+   1.0  2.0       D due first           2026-09-30
+   1.0  2.0       C due later           2026-10-30
+   1.0  1.0       A undated
+   1.0  1.0       B empty due
+   1.0  1.0       a small letter
+"""
+TWINS_TEXT = """\
+Wednesday 2026-08-05 10:30
+
+── Chores ─────────────────────────────────
+  RANK    P  LOE  TASK                  DUE
+   2.0  2.0    5  A twin
+   2.0  2.0    3  A twin
+   2.0  2.0    8  A twin
+"""
+
 
 class EmptyFieldTests(TestCase):
     """Pins on how show and view write an `[LOE:0]` and a `[DUE:]`."""
@@ -165,6 +189,78 @@ class EmptyFieldTests(TestCase):
             t.assertEqual(ret, UNSIZED_JSON)
 
 
+class TieTests(TestCase):
+    """Pins on the order of tasks and of events that share a rank or a day."""
+
+    maxDiff = None
+
+    def setUp(t) -> None:
+        pin_clock(t)
+        t.source = source_dir(t)
+
+    def test_view(t) -> None:
+        with t.subTest('one rank: by due, then no due and empty due by title'):
+            write(
+                t.source,
+                'chores',
+                '- [ ] a small letter [P:1]',
+                '- [ ] B empty due [P:1] [DUE:]',
+                '- [ ] A undated [P:1]',
+                '- [ ] D due first [P:2] [DUE:2026-09-30]',
+                '- [ ] C due later [P:2] [DUE:2026-10-30]',
+            )
+
+            ret = output(t, t.source, 'view')
+
+            t.assertEqual(ret, ONE_RANK_TEXT)
+
+        with t.subTest('one rank, due date and title: in file order'):
+            # The LOE tells the twins apart, and no sort key reads it.
+            write(
+                t.source,
+                'chores',
+                '- [ ] A twin [P:2] [LOE:5] [ID:tw03ab]',
+                '- [ ] A twin [P:2] [LOE:3] [ID:tw01ab]',
+                '- [ ] A twin [P:2] [LOE:8] [ID:tw02ab]',
+            )
+
+            ret = output(t, t.source, 'view')
+
+            t.assertEqual(ret, TWINS_TEXT)
+
+    def test_history(t) -> None:
+        # An update has the later hour: no order by kind or by hour passes.
+        update = {'kind': 'TaskUpdated', 'time': '20:00'}
+        annotate(t.source, 'pf01ab', 'Paint a fence', 'A first note')
+        annotate(t.source, 'pg02ab', 'Paint a gate', 'A note', **update)
+        annotate(t.source, 'pf01ab', 'Paint a fence', 'An update', **update)
+        annotate(t.source, 'pw03ab', 'Paint a wall', 'A note')
+        annotate(t.source, 'pf01ab', 'Paint a fence', 'A third note')
+
+        with t.subTest('entries of one day: the last recorded first'):
+            ret = output(t, t.source, 'history', 'pf01ab')
+            t.assertEqual(
+                ret,
+                'Paint a fence [ID:pf01ab]\n'
+                '  2026-08-04  TaskAnnotated\n'
+                '    note=A third note\n'
+                '  2026-08-04  TaskUpdated\n'
+                '    note=An update\n'
+                '  2026-08-04  TaskAnnotated\n'
+                '    note=A first note\n',
+            )
+
+        with t.subTest('tasks of one day: the last recorded first'):
+            ret = refusal(t, t.source, 'history', 'paint')
+            t.assertEqual(
+                ret,
+                "'paint' matches 3 tasks in the journal:\n"
+                'pf01ab  2026-08-04  Paint a fence\n'
+                'pw03ab  2026-08-04  Paint a wall\n'
+                'pg02ab  2026-08-04  Paint a gate\n',
+            )
+
+
 def pin_clock(t: TestCase) -> None:
     """Stop the clock of each run at FROZEN until the test ends."""
     patcher = patch(CLOCK, autospec=True)
@@ -178,6 +274,33 @@ def output(t: TestCase, source: Path, *args: str) -> str:
     t.assertEqual(err, '')
     t.assertEqual(code, 0)
     return out
+
+
+def annotate(
+    source: Path,
+    task_id: str,
+    title: str,
+    note: str,
+    kind: str = 'TaskAnnotated',
+    time: str = '19:00',
+) -> None:
+    """Record a note on a task in the journal, at `time` UTC on 2026-08-04."""
+    Journal(source).append(
+        kind,
+        f'task/{task_id}',
+        {'snapshot': {'title': title}, 'attrs': {'note': note}},
+        actor='agent',
+        source_file='chores.md',
+        occurred_at=f'2026-08-04T{time}:00+00:00',
+    )
+
+
+def refusal(t: TestCase, source: Path, *args: str) -> str:
+    """Run `args` on `source`, require a refusal, and return the stderr."""
+    out, err, code = run_cli(list(args), run_env(source))
+    t.assertEqual(out, '')
+    t.assertEqual(code, 1)
+    return err
 
 
 def run_env(source: Path) -> dict[str, str]:
