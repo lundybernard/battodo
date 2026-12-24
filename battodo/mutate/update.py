@@ -209,10 +209,7 @@ class Update:
         # Both are read. An `and` stops at an edit that changes the task, and
         # leaves an unknown list unread.
         if all([self._edit.empty, not self._moved]):
-            raise ValueError(
-                'nothing to update: name a field, a title, a description '
-                'or a list'
-            )
+            raise ValueError(self._no_change)
         return self._edit.fields
 
     @property
@@ -233,7 +230,12 @@ class Update:
     @property
     def _no_change(self) -> str:
         """The refusal of an update that changes nothing, by its cause."""
-        raise NotImplementedError
+        if self._names_nothing:
+            return (
+                'nothing to update: name a field, a title, a description '
+                'or a list'
+            )
+        return 'nothing to update: the task already holds each given value'
 
     @cached_property
     def _task_id(self) -> TaskId:
@@ -246,7 +248,12 @@ class Update:
     @property
     def _names_nothing(self) -> bool:
         """Whether the update names no field, title, description or list."""
-        raise NotImplementedError
+        return [
+            self._supplied.changed,
+            self._supplied.checked_title,
+            self._supplied.checked_description,
+            self._supplied.list_name,
+        ] == [{}, None, None, None]
 
     @property
     def entry(self) -> str:

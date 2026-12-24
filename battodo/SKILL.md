@@ -209,8 +209,13 @@ btodo task <selector> note [TEXT] [--attrs ATTRS]
   `--description None` or `''` on a task with no description. btodo
   compares `--due` as a date. It writes only the changes, and the
   journal delta records only them.
-  With no change left, `update` on an open task exits 1 with "nothing
-  to update" and writes nothing; a closed task still reopens.
+  With no change left, `update` on an open task exits 1 and writes
+  nothing. When the call names a field, a title, a description or a
+  list, it prints
+  `nothing to update: the task already holds each given value`. When the
+  call names none of these, it prints
+  `nothing to update: name a field, a title, a description or a list`,
+  also beside `--attrs` or `--note`. A closed task still reopens.
 - Give a title and a `--tags` value without `[FIELD:]` markup. Give a
   field through its own option. Leave out a field that the command has
   no option for, such as `LOE` in `update`. btodo refuses a title or a
@@ -306,8 +311,9 @@ task reopens it under the same id.
 - `--list <list>` on an open top-level task moves it, its description
   and subtasks with it, to the end of that list. A subtask refuses
   `--list`: it moves with its top-level task. `--list` that names the
-  task's own list is no change: with no other option, `update` exits 1
-  with "nothing to update" and writes nothing.
+  task's own list is no change: with no other option, `update` exits 1,
+  writes nothing and prints
+  `nothing to update: the task already holds each given value`.
 - A move writes the list that the task joins, then the list that it
   leaves. When btodo cannot write the second one, `update` exits 1,
   names that file, and records no event. The task then stands in both
