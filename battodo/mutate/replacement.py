@@ -9,6 +9,8 @@ from pathlib import Path
 from secrets import token_hex
 from typing import TextIO
 
+from ..append import open_unlinked
+
 
 class Replacement:
     """The new text of a whole file.
@@ -109,21 +111,23 @@ class Replacement:
 
     @cached_property
     def _target(self) -> Path:
-        """The file itself, where `path` is a symbolic link to it.
+        """The file, in its resolved directory.
 
+        A link at `path` stays unresolved, so that `_old_status` refuses it.
         Cached: the temporary file must stand in the directory of the file.
         """
-        return Path(realpath(self._path))
+        return Path(realpath(self._path.parent), self._path.name)
 
     @cached_property
     def _old_status(self) -> stat_result | None:
         """The status of the file to replace, or None where there is none.
 
-        The open refuses a file that the process cannot write, because a
-        rename does not check that. Cached: one read gives group and mode.
+        The open refuses a symbolic link, and a file that the process cannot
+        write, because a rename checks neither. Cached: one read gives group
+        and mode.
         """
         try:
-            with self._target.open('r+b') as handle:
+            with open(self._target, 'r+b', opener=open_unlinked) as handle:
                 return fstat(handle.fileno())
         except FileNotFoundError:
             return None

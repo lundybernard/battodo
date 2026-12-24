@@ -324,7 +324,8 @@ class SourceImport:
         ValueError
             A list changed since it was read.
         """
-        copytree(self._source.path, directory)
+        # A copy through a link fails where the link has no target.
+        copytree(self._source.path, directory, symlinks=True)
         self._check_files()
 
     def write(self) -> None:

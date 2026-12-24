@@ -134,9 +134,17 @@ class TodoSource:
         return self.journal.path.resolve().exists()
 
     def initialize(self) -> None:
-        """Create the directory and an empty history file, where missing."""
+        """Create an empty history file, and its directory where missing.
+
+        Raises
+        ------
+        OSError
+            A file, or a symbolic link to no directory, stands at a path to
+            create, or the system refuses the create.
+        """
         self.journal.path.parent.mkdir(parents=True, exist_ok=True)
-        self.journal.path.touch()
+        # A plain touch follows a link, and creates its target.
+        self.journal.path.touch(exist_ok=False)
 
     @property
     def unused(self) -> bool:
