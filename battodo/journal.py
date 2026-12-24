@@ -191,7 +191,32 @@ class Journal:
         OSError
             The journal cannot be opened, read, written, or synced.
         """
-        raise NotImplementedError
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        recorded_at = _utc_now()
+        records: list[dict[str, Any]] = []
+
+        with self.path.open('a', encoding='utf-8') as handle:
+            flock(handle.fileno(), LOCK_EX)
+            try:
+                self._forget()
+                for event in events:
+                    record = self.next_event(
+                        event.type,
+                        event.stream,
+                        event.payload,
+                        actor=actor,
+                        source_file=source_file,
+                        occurred_at=occurred_at,
+                        recorded_at=recorded_at,
+                    )
+                    self._take(record)
+                    records.append(record)
+                self._write_records(handle, records)
+            finally:
+                self._forget()
+                flock(handle.fileno(), LOCK_UN)
+
+        return records
 
     def _forget(self) -> None:
         """Drop the cached text and the events parsed from it."""
@@ -267,14 +292,21 @@ class Journal:
         )
 
     def _take(self, record: dict[str, Any]) -> None:
-        """Add `record` to the lines read, so the next record counts it."""
-        raise NotImplementedError
+        """Add `record` to the lines read, so the next record counts it.
+
+        Its number is not a line number, and nothing reads it.
+        """
+        self._records.append((self.next_seq, record))
+        self.__dict__.pop('events', None)
 
     def _write_records(
         self, handle: TextIO, records: list[dict[str, Any]]
     ) -> None:
         """Write each record as one JSON line, and sync them to the disk."""
-        raise NotImplementedError
+        lines = ''.join(f'{dumps(record)}\n' for record in records)
+        handle.write(self._lead + lines)
+        handle.flush()
+        fsync(handle.fileno())
 
     def _write(self, handle: TextIO, event: dict[str, Any]) -> None:
         """Write `event` as one JSON line, and sync it to the disk."""
