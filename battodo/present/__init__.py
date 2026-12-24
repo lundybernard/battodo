@@ -10,5 +10,6 @@ outside it reads.
 """
 
 from .completed import DigestJsonView, DigestView
+from .history import HistoryJsonView, HistoryView
 from .item import ItemJsonView, ItemView
 from .selection import SelectionJsonView, View

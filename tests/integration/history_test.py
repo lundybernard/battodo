@@ -15,13 +15,12 @@ from unittest.mock import Mock
 
 from battodo.history import (
     HistoryEntry,
-    HistoryJsonView,
-    HistoryView,
     StreamSelection,
     TaskHistory,
     TaskStream,
 )
 from battodo.journal import Journal
+from battodo.present import HistoryJsonView, HistoryView
 from tests.environment import TZ
 from tests.integration.journal_test import ENVELOPE, write_journal
 
@@ -536,7 +535,7 @@ class TaskStreamTests(TestCase):
 
 
 class HistoryViewTests(TestCase):
-    """Contract tests for battodo.history.HistoryView.text."""
+    """Contract tests for battodo.present.HistoryView.text."""
 
     maxDiff = None
 
@@ -565,7 +564,7 @@ class HistoryViewTests(TestCase):
 
 
 class HistoryJsonViewTests(TestCase):
-    """Contract tests for battodo.history.HistoryJsonView.json."""
+    """Contract tests for battodo.present.HistoryJsonView.json."""
 
     maxDiff = None
 

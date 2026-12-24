@@ -22,7 +22,7 @@ from importlib.resources import files
 from batconf import Configuration
 
 from .completed import DEFAULT_PERIOD, PERIODS, Digest
-from .history import HistoryJsonView, HistoryView, TaskHistory
+from .history import TaskHistory
 from .item import Item
 from .lists import TodoSource, item_count
 from .lock import SourceLock
@@ -36,6 +36,8 @@ from .mutate import (
 from .present import (
     DigestJsonView,
     DigestView,
+    HistoryJsonView,
+    HistoryView,
     ItemJsonView,
     ItemView,
     SelectionJsonView,
