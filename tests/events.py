@@ -1,4 +1,8 @@
-"""The shared journal events, and the sources that hold them."""
+"""The shared journal events, and the sources that hold them.
+
+Not named `*_test.py`, so the discovery pattern imports it without
+collecting it.
+"""
 
 from pathlib import Path
 from typing import Any

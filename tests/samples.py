@@ -1,4 +1,8 @@
-"""The shared lists, sources and writes."""
+"""The shared lists, sources and writes.
+
+Not named `*_test.py`, so the discovery pattern imports it without
+collecting it.
+"""
 
 from datetime import date, datetime, time
 from functools import partial
