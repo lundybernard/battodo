@@ -575,3 +575,179 @@ class UnidentifiedSubtaskTests(TestCase):
                 )
             },
         )
+
+
+class LateRecordTests(TestCase):
+    """Integration tests for battodo.projection.Projection.lists.
+
+    In each case a record is late, lost, or made twice by two hosts.
+    """
+
+    def test_lists(t) -> None:
+        imported = an_import('a-list', a_list(PARENT, CHILD, TASK))
+        done = {'done': [False, True]}
+        opened = {'done': [True, False]}
+        due = {**done, 'DUE': ['2026-10-02', '2026-10-09']}
+        late_due = {**done, 'DUE': ['2026-10-02', '2026-10-12']}
+        added = {'title': 'A step', 'done': False, 'fields': {'ID': 'step11'}}
+        other = {'title': 'Other', 'done': False, 'fields': {'ID': 'other1'}}
+        lost = {
+            'title': 'Lost',
+            'done': False,
+            'fields': {'ID': 'lostid'},
+            'list': 'a-list',
+        }
+        step_added = a_record(
+            'TaskAdded',
+            'step11',
+            delta={'ID': [None, 'step11']},
+            snapshot={**added, 'list': 'a-list'},
+            parent='lostid',
+        )
+        retitled = a_record(
+            'TaskUpdated',
+            'lostid',
+            delta={'title': ['Lost', 'Found']},
+            snapshot={**lost, 'children': [added, other]},
+        )
+        found = [
+            '- [ ] Found [ID:lostid]',
+            '  - [ ] A step [ID:step11]',
+            '  - [ ] Other [ID:other1]',
+        ]
+        cases: dict[str, tuple[list[dict[str, Any]], str]] = {
+            'the second completion has no effect': (
+                [
+                    a_record('TaskCompleted', 'atask1', delta=done),
+                    a_record('TaskCompleted', 'atask1', delta=done),
+                ],
+                a_list(PARENT, CHILD),
+            ),
+            'a scratch after a completion has no effect': (
+                [
+                    a_record('TaskCompleted', 'child1', delta=done),
+                    a_record('TaskScratched', 'child1', delta=done),
+                ],
+                a_list(PARENT, '  - [x] A child [ID:child1]', TASK),
+            ),
+            'the first new due date counts': (
+                [
+                    a_record('TaskCompleted', 'parent', delta=due),
+                    a_record('TaskCompleted', 'parent', delta=late_due),
+                ],
+                a_list(
+                    '- [ ] A parent [DUE:2026-10-09] [REPEAT:7d] [ID:parent]',
+                    TASK,
+                ),
+            ),
+            'the later microsecond counts, not the greater id': (
+                [
+                    {
+                        **a_record(
+                            'TaskUpdated', 'atask1', delta={'P': ['3', '1']}
+                        ),
+                        'occurred_at': '2026-10-02T08:30:00.000002+00:00',
+                    },
+                    a_record('TaskUpdated', 'atask1', delta={'P': ['3', '2']}),
+                ],
+                a_list(PARENT, CHILD, '- [ ] A task [P:1] [ID:atask1]'),
+            ),
+            'a change of a closed task changes no list': (
+                [
+                    a_record('TaskScratched', 'atask1', delta=done),
+                    a_record('TaskUpdated', 'atask1', delta={'P': ['3', '1']}),
+                ],
+                a_list(PARENT, CHILD),
+            ),
+            'a subtask of a closed parent comes back with the parent': (
+                [
+                    a_record('TaskCompleted', 'atask1', delta=done),
+                    a_record(
+                        'TaskAdded',
+                        'step11',
+                        delta={'ID': [None, 'step11']},
+                        snapshot={**added, 'list': 'a-list'},
+                        parent='atask1',
+                    ),
+                    a_record('TaskUpdated', 'atask1', delta=opened),
+                ],
+                a_list(PARENT, CHILD, TASK, '  - [ ] A step [ID:step11]'),
+            ),
+            'a subtask of an unknown parent goes to the top level': (
+                [
+                    a_record(
+                        'TaskAdded',
+                        'step11',
+                        delta={'ID': [None, 'step11']},
+                        snapshot={**added, 'list': 'a-list'},
+                        parent='gone11',
+                    ),
+                ],
+                a_list(PARENT, CHILD, TASK, '- [ ] A step [ID:step11]'),
+            ),
+            'a subtask goes below its parent, whose add is lost': (
+                [step_added, retitled],
+                a_list(PARENT, CHILD, TASK, *found),
+            ),
+            'a subtask closes, and then its parent, whose add is lost': (
+                [
+                    step_added,
+                    retitled,
+                    a_record('TaskCompleted', 'step11', delta=done),
+                    a_record('TaskCompleted', 'lostid', delta=done),
+                ],
+                a_list(PARENT, CHILD, TASK),
+            ),
+            'a subtask goes below its parent, whose add is late': (
+                [
+                    {
+                        **a_record(
+                            'TaskAdded',
+                            'lostid',
+                            delta={'ID': [None, 'lostid']},
+                            snapshot=lost,
+                        ),
+                        'occurred_at': '2026-10-02T08:30:00.000002+00:00',
+                    },
+                    step_added,
+                    retitled,
+                ],
+                a_list(PARENT, CHILD, TASK, *found),
+            ),
+            'a subtask that reopens before its parent goes below it': (
+                [
+                    a_record(
+                        'TaskUpdated',
+                        'step11',
+                        delta=opened,
+                        snapshot={**added, 'done': True, 'list': 'a-list'},
+                    ),
+                    a_record(
+                        'TaskUpdated',
+                        'lostid',
+                        delta=opened,
+                        snapshot={
+                            **lost,
+                            'done': True,
+                            'children': [{**added, 'done': True}],
+                        },
+                    ),
+                ],
+                a_list(
+                    PARENT,
+                    CHILD,
+                    TASK,
+                    '- [ ] Lost [ID:lostid]',
+                    '  - [ ] A step [ID:step11]',
+                ),
+            ),
+        }
+        for name, (records, expected) in cases.items():
+            with t.subTest(name):
+                # The ids of the events keep the order of the case.
+                events = [
+                    {**record, 'event_id': f'event-{place}'}
+                    for place, record in enumerate(records)
+                ]
+                ret = replayed([imported, *events])
+                t.assertEqual(ret, {'a-list': expected})
