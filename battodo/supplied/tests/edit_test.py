@@ -1,10 +1,10 @@
 from unittest import TestCase
 from unittest.mock import MagicMock, PropertyMock, patch
 
-from ..supplied import SuppliedEdit
-from .samples import TODAY
+from ...tests.samples import TODAY
+from ..edit import SuppliedEdit
 
-SRC = 'battodo.supplied'
+SRC = 'battodo.supplied.edit'
 
 
 class SuppliedEditTests(TestCase):
