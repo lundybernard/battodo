@@ -14,7 +14,7 @@ from unittest import TestCase
 
 from battodo.journal import Journal
 from tests.environment import SOURCE_VAR
-from tests.integration.projection_test import an_import, replayed
+from tests.journals import an_import, replayed
 from tests.sources import held, source_dir, write
 
 from .cli_runner import run_cli

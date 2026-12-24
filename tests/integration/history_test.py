@@ -21,7 +21,7 @@ from battodo.history import (
 from battodo.journal import Journal
 from battodo.present import HistoryJsonView, HistoryView
 from tests.environment import TZ
-from tests.integration.journal_test import ENVELOPE, write_journal
+from tests.journals import ENVELOPE, write_journal
 from tests.sources import source_dir
 
 NOW = datetime(2026, 10, 5, 10, 30, tzinfo=TZ)

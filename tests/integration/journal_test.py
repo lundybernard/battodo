@@ -17,6 +17,7 @@ from battodo.journal import (
     Event,
     Journal,
 )
+from tests.journals import ENVELOPE, write_journal
 
 SRC = 'battodo.journal'
 
@@ -257,19 +258,6 @@ class JournalTests(TestCase):
         t.assertEqual(list(ret), ['task/bb', 'task/aa'])
 
 
-# The envelope that each old record shares. A shape below replaces a part.
-ENVELOPE = {
-    'seq': 1,
-    'event_id': 'ffff-1',
-    'stream_id': 'task/aa11aa',
-    'stream_seq': 1,
-    'type': 'TaskUpdated',
-    'schema_version': 1,
-    'occurred_at': '2026-08-05T17:30:00.123456+00:00',
-    'recorded_at': '2026-08-05T17:30:00.123456+00:00',
-    'metadata': {'actor': 'agent', 'source_file': 'a-list.md'},
-    'payload': {},
-}
 # The task that each snapshot below records.
 SNAPSHOT = {
     'title': 'A task',
@@ -400,10 +388,3 @@ class OldRecordTests(TestCase):
                 ret = Journal(source).events
 
                 t.assertEqual(ret, records)
-
-
-def write_journal(source: Path, records: list[dict[str, Any]]) -> None:
-    """Write the journal of `source` as one JSON line for each record."""
-    path = source / '.journal' / 'log.jsonl'
-    path.parent.mkdir(exist_ok=True)
-    path.write_text(''.join(json.dumps(record) + '\n' for record in records))

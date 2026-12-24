@@ -18,10 +18,8 @@ from battodo.lib import (
     complete_item,
     update_item,
 )
-from battodo.list_text import ListText
-from battodo.parser import TodoDocument
-from battodo.projection import Projection
 from tests.environment import TZ
+from tests.journals import an_import, replayed
 from tests.sources import source_dir
 
 ALPHA = (
@@ -56,37 +54,6 @@ BETA = (
     '\n'
     '## Done\n'
 )
-
-
-def an_import(name: str, text: str, **envelope: Any) -> dict[str, Any]:
-    """The import record of a list whose tasks all have ids.
-
-    The one place of these tests that knows the shape of the record.
-    """
-    doc = TodoDocument(text)
-    owned = set().union(*(task.block for task in doc.tasks))
-    snapshot = {
-        'name': name,
-        'header': doc.lines[: min(owned)],
-        'footer': doc.lines[max(owned) + 1 :],
-        'children': [task.snapshot for task in doc.tasks],
-    }
-    return {
-        'event_id': f'import-{name}',
-        'stream_id': f'list/{name}',
-        'type': 'ListImported',
-        'occurred_at': '2026-10-01T00:00:00+00:00',
-        'payload': {'snapshot': snapshot},
-        **envelope,
-    }
-
-
-def replayed(events: list[dict[str, Any]]) -> dict[str, str]:
-    """The text that the replay of `events` gives for each list."""
-    return {
-        name: ListText(state).text
-        for name, state in Projection(events).lists.items()
-    }
 
 
 # Each write: what it shows, the function of `lib`, and its inputs.

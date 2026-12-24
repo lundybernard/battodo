@@ -21,7 +21,7 @@ from hypothesis import strategies as st
 
 from battodo.lib import get_history
 from tests.environment import TZ
-from tests.integration.journal_test import ENVELOPE, write_journal
+from tests.journals import ENVELOPE, write_journal
 from tests.sources import temporary_source
 
 from .mutate.model import refusal
