@@ -24,16 +24,13 @@ from battodo.mutate import (
     Addition,
     Annotation,
     Backfill,
-    Changeset,
     Completion,
-    CompletionLines,
-    Event,
     Reopen,
     SubtaskAddition,
-    TaskCompletion,
     Update,
 )
-from battodo.mutate.changeset import Mutation
+from battodo.mutate.changeset import Changeset, Event, Mutation
+from battodo.mutate.completion import CompletionLines, TaskCompletion
 from battodo.mutate.restoration import Restoration
 from battodo.mutate.task_edit import TaskEdit
 from battodo.parser import Ancestry
@@ -3293,7 +3290,7 @@ class BackfillTests(TestCase):
 
 
 class ChangesetTests(TestCase):
-    """Contract tests for battodo.mutate.Changeset."""
+    """Contract tests for battodo.mutate.changeset.Changeset."""
 
     def setUp(t) -> None:
         t.source = a_source(t)
@@ -3667,7 +3664,7 @@ class TaskEditTests(TestCase):
 
 
 class CompletionLinesTests(TestCase):
-    """Contract tests for battodo.mutate.CompletionLines."""
+    """Contract tests for battodo.mutate.completion.CompletionLines."""
 
     def setUp(t) -> None:
         t.source = a_source(t)
@@ -3853,7 +3850,7 @@ class CompletionLinesTests(TestCase):
 
 
 class TaskCompletionTests(TestCase):
-    """Contract tests for battodo.mutate.TaskCompletion."""
+    """Contract tests for battodo.mutate.completion.TaskCompletion."""
 
     def setUp(t) -> None:
         t.source = a_source(t)

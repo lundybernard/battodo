@@ -14,7 +14,7 @@ SRC = 'battodo.mutate.changeset'
 
 
 class ChangesetTests(TestCase):
-    """Unit tests for battodo.mutate.Changeset."""
+    """Unit tests for battodo.mutate.changeset.Changeset."""
 
     def setUp(t) -> None:
         t.path = MagicMock(spec=Path)
@@ -238,7 +238,7 @@ class ChangesetTests(TestCase):
 
 
 class LogEntryTests(TestCase):
-    """Unit tests for battodo.mutate.LogEntry."""
+    """Unit tests for battodo.mutate.changeset.LogEntry."""
 
     def setUp(t) -> None:
         t.payload = {

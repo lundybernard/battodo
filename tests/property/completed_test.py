@@ -17,7 +17,7 @@ from hypothesis import strategies as st
 from battodo.completed import Digest, Record
 from battodo.completed_log import CompletedLog
 from battodo.journal import COMPLETED_EVENT
-from battodo.mutate import Event, LogEntry
+from battodo.mutate.changeset import Event, LogEntry
 from battodo.mutate.task_event import TaskEvent
 from battodo.parser import Ancestry, TaskNode
 
@@ -33,7 +33,7 @@ ENDINGS = [']', '"', '\\', '"}]', '[attrs:{}]', ', cost=5']
 
 
 class LogEntryTests(TestCase):
-    """Property tests for battodo.mutate.LogEntry, read back."""
+    """Property tests for battodo.mutate.changeset.LogEntry, read back."""
 
     maxDiff = None
 

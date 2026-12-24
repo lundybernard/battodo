@@ -345,7 +345,7 @@ class CompletionTests(TestCase):
 
 
 class CompletionLinesTests(TestCase):
-    """Unit tests for battodo.mutate.CompletionLines."""
+    """Unit tests for battodo.mutate.completion.CompletionLines."""
 
     def setUp(t) -> None:
         t.child = child_node()
@@ -770,7 +770,7 @@ class CompletionLinesTests(TestCase):
 
 
 class TaskCompletionTests(TestCase):
-    """Unit tests for battodo.mutate.TaskCompletion."""
+    """Unit tests for battodo.mutate.completion.TaskCompletion."""
 
     def setUp(t) -> None:
         t.node = parent_node()

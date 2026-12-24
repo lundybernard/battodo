@@ -30,15 +30,15 @@ change.
 A write to an existing task is built on a `TaskReference`, such as a
 `battodo.task.Task`, so it edits the lists as that object read them.
 
-The package re-exports the names of its modules that outside code reads.
-A write to a list that no file carries raises the `ListError` of
-`battodo.lists`.
+The package re-exports the names of its modules that production code
+outside it reads. A test outside the package imports any other name from
+the module that defines it. A write to a list that no file carries raises
+the `ListError` of `battodo.lists`.
 """
 
 from .addition import Addition, SubtaskAddition
 from .annotation import Annotation
 from .backfill import Backfill
-from .changeset import Changeset, Event, LogEntry
-from .completion import Completion, CompletionLines, TaskCompletion
+from .completion import Completion
 from .reopen import Reopen
 from .update import Update
