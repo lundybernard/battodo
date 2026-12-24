@@ -24,6 +24,10 @@ btodo note <selector> [TEXT] [--attrs ATTRS]
 btodo history <selector> [--format text|json]
 ```
 
+> Amended 2026-12-24 by [ADR 0032](../0032-commands-by-task-and-list.md):
+> `add` stands under `list <list>` or `task <selector>`, and each other
+> verb under `task <selector>`.
+
 `--attrs` takes every attribute in one string. `--note TEXT` enters the
 map as `note=TEXT`. The `TEXT` of `note` is its note
 ([Note event](#note-event)).

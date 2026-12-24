@@ -88,6 +88,9 @@ promotes them to subtasks.
 > Amended 2026-12-22 by [ADR 0030](../0030-every-child-is-a-subtask.md):
 > a child with no field is a subtask and can be a parent. `add --parent`
 > stamps its `[ID:]`.
+> Amended 2026-12-24 by [ADR 0032](../0032-commands-by-task-and-list.md):
+> the lines are `list <list> add <title>` and `task <selector> add <title>`.
+> A subtask names no list, so no parent is in another one.
 
 **Which file.** `<list>` is a filename stem resolved against
 `discover_lists`, so parked lists are valid targets: parking opts a file
@@ -151,6 +154,8 @@ an `[ID:]`, or a case-insensitive part of a title, matching exactly one
 > `scratch` is `done --scratch`. Amended 2026-10-12 by
 > [ADR 0025](../0025-reopen-by-update.md): when no open task matches,
 > `update` reaches a closed task in the journal and reopens it.
+> Amended 2026-12-24 by [ADR 0032](../0032-commands-by-task-and-list.md):
+> the lines are `task <selector> show` and `task <selector> update`.
 
 **What `show` publishes.** Derived values, not stored ones: `P` reads as
 the 0–5 multiplier and a rank accompanies it, so one task reads the same

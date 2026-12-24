@@ -98,3 +98,8 @@ in the line plan sit there, in one object.
 [ADR 0030](0030-every-child-is-a-subtask.md) drops the checklist item,
 so the last point of the scratch semantics no longer holds. The scratch
 of a subtask with no field writes a log record and takes attributes.
+
+## Amendment — 2026-12-24
+
+[ADR 0032](0032-commands-by-task-and-list.md) puts the selector first. The
+command lines above read `task <selector> <verb>`, and the rules stand.

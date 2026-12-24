@@ -90,3 +90,8 @@ step does not concern it.
   completion reschedules it only when no subtask below it repeats.
 - The reschedule of a repeating task drops its children, at any depth,
   as the top-level reschedule already does.
+
+## Amendment — 2026-12-24
+
+[ADR 0032](0032-commands-by-task-and-list.md) puts the selector first. The
+command lines above read `task <selector> <verb>`, and the rules stand.
