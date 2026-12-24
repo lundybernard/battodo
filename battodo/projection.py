@@ -163,6 +163,9 @@ class SourceState:
         task = self._task(change)
         if task is None:
             return
+        if not change.event.closes:
+            task.reschedule(change.delta)
+            return
         task.complete()
 
     def _scratch(self, change: 'TaskChange') -> None:
@@ -390,3 +393,15 @@ class TaskState:
         """Go out of the home, closed. The first close of a task counts."""
         if not self.done:
             self._leave()
+
+    def reschedule(self, delta: dict[str, Any]) -> None:
+        """Take the fields of the next occurrence, and lose the subtasks.
+
+        No effect where the task left its home, or where it is not due on
+        the day that `delta` replaces: an earlier event took it out or
+        rescheduled it (ADR 0011). A completed subtask stays in its home,
+        so it takes the fields too, and stays closed.
+        """
+        if self._held and self.fields.get('DUE') == delta['DUE'][0]:
+            self.edit(delta)
+            self.children = []

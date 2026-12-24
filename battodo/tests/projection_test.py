@@ -249,6 +249,7 @@ class SourceStateTests(TestCase):
     @patch.object(SourceState, '_task', autospec=True)
     def test__complete(t, task: MagicMock) -> None:
         change = a_change('TaskCompleted')
+        change.event.closes = True
 
         with t.subTest('no effect in a list with no import'):
             task.return_value = None
@@ -262,6 +263,14 @@ class SourceStateTests(TestCase):
 
             task.assert_called_with(t.ss, change)
             t.assertEqual(t.task.mock_calls, [call.complete()])
+
+        with t.subTest('a completion that keeps the task open reschedules it'):
+            t.task.reset_mock()
+            change.event.closes = False
+
+            t.ss._complete(change)
+
+            t.assertEqual(t.task.mock_calls, [call.reschedule(sentinel.delta)])
 
     @patch.object(SourceState, '_task', autospec=True)
     def test__scratch(t, task: MagicMock) -> None:
@@ -687,3 +696,32 @@ class TaskStateTests(TestCase):
 
         t.assertIs(t.task.done, True)
         child.close.assert_called_once_with()
+
+    def test_reschedule(t) -> None:
+        delta = {'done': [False, True], 'DUE': ['2026-10-02', '2026-10-09']}
+
+        with t.subTest('no effect where the task is due on another day'):
+            t.task.children = [sentinel.child]
+
+            t.task.reschedule(delta)
+
+            t.assertEqual(t.task.fields, {'P': '3', 'ID': 'ab12cd'})
+            t.assertEqual(t.task.children, [sentinel.child])
+
+        with t.subTest('no effect on a task that left its list'):
+            t.home.children = []
+            t.task.fields = {'DUE': '2026-10-02', 'ID': 'ab12cd'}
+
+            t.task.reschedule(delta)
+
+            t.assertEqual(t.task.fields, {'DUE': '2026-10-02', 'ID': 'ab12cd'})
+            t.assertEqual(t.task.children, [sentinel.child])
+
+        with t.subTest('the task stays open, with no subtasks'):
+            t.home.children = [t.task]
+
+            t.task.reschedule(delta)
+
+            t.assertEqual(t.task.fields, {'DUE': '2026-10-09', 'ID': 'ab12cd'})
+            t.assertEqual(t.task.children, [])
+            t.assertIs(t.task.done, False)
