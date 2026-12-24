@@ -102,3 +102,33 @@ and by then it is a known need instead of a guess.
   with a second user.
 - **Revisit — reconcile.** If hand-editing is missed in practice,
   Option 3 is the fix, and the content-hash check is where it starts.
+
+## Amendment — 2026-12-23
+
+The owner ruled on three points of this decision (#150).
+
+**A write refuses when a list file does not match the journal, and it
+names the file.** The way out is to wait for the sync, to undo the edit,
+or to delete the file, because the next write generates it again. btodo
+cannot tell a hand edit from a list that synced before its journal, and
+an overwrite would lose the edit with no message. This rule replaces the
+words "they are overwritten on the next render" in the Decision. btodo
+still does not read a hand edit back.
+
+**The journal holds the title of a list, its comment lines and its
+parked marker.** The `Active:` and `Blocked by:` lines of a list header
+belong to this group. The migration records these lines, and a later
+command changes them (#78). A list then has one home, and a deleted list
+file loses none of them. This rule completes the Decision, which does
+not name these lines.
+
+**Title selectors stay.**
+[ADR 0022](../0019-event-attributes/0022-history-command.md) and
+[ADR 0025](../0025-reopen-by-update.md) are newer than this ADR, and
+their commands select a task by its title. Without title selectors,
+each command would need an id. This rule withdraws the words "and
+title-based selection" in the second Consequence. The rest of that
+Consequence stands.
+
+[ADR 0012](0012-optional-per-project-tool.md), as amended on 2026-12-23,
+replaces the importer that the second paragraph of the Decision names.
