@@ -336,11 +336,15 @@ class ItemJsonViewTests(TestCase):
         dumps.assert_called_once_with(data.return_value, indent=2)
         t.assertIs(ret, dumps.return_value)
 
+    @patch.object(TaskNode, 'earliest_due', new_callable=PropertyMock)
     @patch.object(ItemJsonView, '_subtasks', new_callable=PropertyMock)
-    def test_data(t, subtasks: PropertyMock) -> None:
+    def test_data(
+        t, subtasks: PropertyMock, earliest_due: PropertyMock
+    ) -> None:
         child = Mock(spec=SubtaskJsonView)
         child.data = {'title': 'Sweep'}
         subtasks.return_value = [child]
+        earliest_due.return_value = '2026-08-03'
 
         with t.subTest('the list, the stored fields, the rank, the children'):
             ret = t.ijv._data
@@ -356,6 +360,7 @@ class ItemJsonViewTests(TestCase):
                     'priority': 4.0,
                     'loe': 8,
                     'due': '2026-08-12',
+                    'earliest_due': '2026-08-03',
                     'added': '2026-07-06',
                     'repeat': '30d',
                     'tags': ['yard', 'summer'],
@@ -367,6 +372,7 @@ class ItemJsonViewTests(TestCase):
         with t.subTest('an unfielded task reads as absent, not as zero'):
             t.item.node = bare_node()
             subtasks.return_value = []
+            earliest_due.return_value = None
 
             ret = t.ijv._data
 
@@ -381,6 +387,7 @@ class ItemJsonViewTests(TestCase):
                     'priority': 4.0,
                     'loe': None,
                     'due': None,
+                    'earliest_due': None,
                     'added': None,
                     'repeat': None,
                     'tags': [],
@@ -420,11 +427,15 @@ class SubtaskJsonViewTests(TestCase):
         t.node = brush_node()
         t.sjv = SubtaskJsonView(t.node)
 
+    @patch.object(TaskNode, 'earliest_due', new_callable=PropertyMock)
     @patch.object(SubtaskJsonView, '_subtasks', new_callable=PropertyMock)
-    def test_data(t, subtasks: PropertyMock) -> None:
+    def test_data(
+        t, subtasks: PropertyMock, earliest_due: PropertyMock
+    ) -> None:
         child = Mock(spec=SubtaskJsonView)
         child.data = {'title': 'Buy the lumber'}
         subtasks.return_value = [child]
+        earliest_due.return_value = '2026-08-03'
 
         with t.subTest('the stored fields, and the children below it'):
             ret = t.sjv.data
@@ -436,6 +447,7 @@ class SubtaskJsonViewTests(TestCase):
                     'done': False,
                     'loe': 2,
                     'due': '2026-09-01',
+                    'earliest_due': '2026-08-03',
                     'repeat': None,
                     'tags': ['yard', 'summer'],
                     'description': None,
@@ -457,6 +469,7 @@ class SubtaskJsonViewTests(TestCase):
                 fields={},
             )
             subtasks.return_value = []
+            earliest_due.return_value = None
 
             ret = t.sjv.data
 
@@ -468,6 +481,7 @@ class SubtaskJsonViewTests(TestCase):
                     'done': True,
                     'loe': None,
                     'due': None,
+                    'earliest_due': None,
                     'repeat': None,
                     'tags': [],
                     'description': None,

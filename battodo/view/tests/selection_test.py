@@ -609,6 +609,7 @@ class RowJsonViewTests(TestCase):
                 'title',
                 'loe',
                 'due',
+                'earliest_due',
                 'added',
                 'repeat',
                 'tags',
@@ -618,6 +619,7 @@ class RowJsonViewTests(TestCase):
         t.task.title = 'A task'
         t.task.loe = 2
         t.task.due = None
+        t.task.earliest_due = '2026-08-03'
         t.task.added = '2026-07-29'
         t.task.repeat = None
         t.task.tags = ['home']
@@ -642,6 +644,7 @@ class RowJsonViewTests(TestCase):
                     'priority': 3.0,
                     'loe': 2,
                     'due': None,
+                    'earliest_due': '2026-08-03',
                     'added': '2026-07-29',
                     'repeat': None,
                     'tags': ['home'],
