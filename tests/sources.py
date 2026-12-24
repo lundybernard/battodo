@@ -45,7 +45,8 @@ def make_source(path: Path, lists: Path | None = None) -> Path:
 
 def empty_dir(t: TestCase) -> Path:
     """A temporary directory with no file in it, for a test that needs one."""
-    return Path(t.enterContext(TemporaryDirectory()))
+    tmp = t.enterContext(TemporaryDirectory())
+    return Path(tmp)
 
 
 def write_seven_items(source: Path) -> None:

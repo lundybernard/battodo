@@ -17,7 +17,8 @@ class GetViewTests(TestCase):
         t.root, t.project, t.config_home = enter_search_dirs(t)
 
         # The default source is in the home.
-        t.enterContext(patch.dict(environ, {'HOME': str(t.root)}))
+        home = str(t.root)
+        t.enterContext(patch.dict(environ, {'HOME': home}))
 
     def test_missing_file(t) -> None:
         with t.subTest('an explicitly named file must exist'):

@@ -128,7 +128,8 @@ def write_journal(source: Path, records: list[dict[str, Any]]) -> None:
     """Write the journal of `source` as one JSON line for each record."""
     path = source / '.journal' / 'log.jsonl'
     path.parent.mkdir(exist_ok=True)
-    path.write_text(''.join(json.dumps(record) + '\n' for record in records))
+    lines = ''.join(json.dumps(record) + '\n' for record in records)
+    path.write_text(lines)
 
 
 def an_import(name: str, text: str, **envelope: Any) -> dict[str, Any]:

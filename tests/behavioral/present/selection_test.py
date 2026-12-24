@@ -61,7 +61,8 @@ class ViewTests(TestCase):
 
         # The header line is prose, not columns.
         table = ret.split('\n')[1:]
-        t.assertLessEqual(max(len(line) for line in table), 60)
+        width = max(len(line) for line in table)
+        t.assertLessEqual(width, 60)
 
     @patch.dict(environ, {'COLUMNS': '60'})
     def test_title_wider_than_its_table_is_clipped(t) -> None:

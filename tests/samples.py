@@ -159,9 +159,8 @@ def an_id_choice(t: TestCase) -> MagicMock:
 def next_id(id_choice: MagicMock, task_id: str) -> None:
     """Make `task_id` the next new id. Each id after it is random."""
     id_choice.reset_mock()
-    id_choice.side_effect = chain(
-        task_id, iter(partial(choice, ascii_lowercase), None)
-    )
+    random_letters = iter(partial(choice, ascii_lowercase), None)
+    id_choice.side_effect = chain(task_id, random_letters)
 
 
 def reopen_of(
@@ -261,9 +260,10 @@ def subtask(
 
 def without(text: str, *indices: int) -> str:
     """`text` without the lines at `indices`."""
+    lines = text.split('\n')
     return '\n'.join(
         line
-        for index, line in enumerate(text.split('\n'))
+        for index, line in enumerate(lines)
             if index not in indices
     )  # fmt: skip
 

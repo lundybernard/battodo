@@ -182,9 +182,10 @@ class JournalTests(TestCase):
         with t.subTest('one record time, and rising change times'):
             changed = [record['occurred_at'] for record in ret]
             recorded = {record['recorded_at'] for record in ret}
+            rising = sorted(set(changed))
 
             t.assertEqual(len(recorded), 1)
-            t.assertEqual(changed, sorted(set(changed)))
+            t.assertEqual(changed, rising)
 
     def test_text(t) -> None:
         with t.subTest('a journal that is not there is empty text'):

@@ -25,7 +25,8 @@ def enter_search_dirs(t: TestCase) -> tuple[Path, Path, Path]:
     # The search reads the working directory and the environment.
     t.addCleanup(chdir, getcwd())
     chdir(project)
-    t.enterContext(isolate_environ({'XDG_CONFIG_HOME': str(config_home)}))
+    values = {'XDG_CONFIG_HOME': str(config_home)}
+    t.enterContext(isolate_environ(values))
     return root, project, config_home
 
 

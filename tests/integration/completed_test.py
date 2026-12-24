@@ -30,28 +30,26 @@ class DigestTests(TestCase):
     def test_records(t) -> None:
         source = a_source(t, LEGACY_LOG)
         digest = Digest(source, NOW, period='week')
+        # A line with no attributes reads back as it always has.
+        expected = [
+            Record(date(2026, 8, 1), 'work', 'Ship it | today'),
+            Record(date(2026, 8, 2), 'work', 'Set x=1, y=2'),
+            Record(
+                date(2026, 8, 3),
+                'chores',
+                'Deck > Price {"cost": "45.00"}',
+            ),
+            Record(
+                date(2026, 8, 4),
+                'chores',
+                'Read [attrs:{"a": "b"} later',
+            ),
+            Record(date(2026, 8, 5), 'van', 'Keep [attrs:x] as text'),
+        ]
 
         ret = digest.records
 
-        # A line with no attributes reads back as it always has.
-        t.assertEqual(
-            ret,
-            [
-                Record(date(2026, 8, 1), 'work', 'Ship it | today'),
-                Record(date(2026, 8, 2), 'work', 'Set x=1, y=2'),
-                Record(
-                    date(2026, 8, 3),
-                    'chores',
-                    'Deck > Price {"cost": "45.00"}',
-                ),
-                Record(
-                    date(2026, 8, 4),
-                    'chores',
-                    'Read [attrs:{"a": "b"} later',
-                ),
-                Record(date(2026, 8, 5), 'van', 'Keep [attrs:x] as text'),
-            ],
-        )
+        t.assertEqual(ret, expected)
 
 
 class DigestViewTests(TestCase):
