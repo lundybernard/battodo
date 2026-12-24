@@ -7,10 +7,10 @@ its text.
 from dataclasses import dataclass
 from functools import cached_property
 
-INDENT = '  '
-GAP = '  '
-RULE = '─'
-ELLIPSIS = '…'
+_INDENT = '  '
+_GAP = '  '
+_RULE = '─'
+_ELLIPSIS = '…'
 
 
 class Page:
@@ -42,9 +42,9 @@ class Page:
         )
 
     @property
-    def _tables(self) -> list['Table']:
+    def _tables(self) -> list['_Table']:
         return [
-            Table(section, self._columns, self._align, self._widths)
+            _Table(section, self._columns, self._align, self._widths)
             for section in self._sections
         ]
 
@@ -102,7 +102,7 @@ class ElasticColumn:
         return fitted
 
 
-class Table:
+class _Table:
     """One titled table of rows, at widths a whole page shares.
 
     Every cell is cut to the width of its column. A column as wide as
@@ -133,9 +133,9 @@ class Table:
         Ruled to the table's own width, not the terminal's: a divider
         that wraps looks worse than a row that does.
         """
-        return f'{RULE * 2} {self._title} '.ljust(
+        return f'{_RULE * 2} {self._title} '.ljust(
             _table_width(self._widths),
-            RULE,
+            _RULE,
         )
 
     @property
@@ -144,7 +144,7 @@ class Table:
         out = [self._line(self._columns)]
         out.extend(self._line(cells) for cells in self._section.rows)
         if self._section.hidden:
-            out.append(f'{INDENT}{ELLIPSIS} and {self._section.hidden} more')
+            out.append(f'{_INDENT}{_ELLIPSIS} and {self._section.hidden} more')
         return out
 
     @property
@@ -157,16 +157,16 @@ class Table:
             f'{_clip(cell, size):{align}{size}}'
             for cell, align, size in zip(cells, self._align, self._widths)
         )
-        return f'{INDENT}{GAP.join(laid)}'.rstrip()
+        return f'{_INDENT}{_GAP.join(laid)}'.rstrip()
 
 
 def _table_width(widths: list[int]) -> int:
     """How wide a table laid out to `widths` comes out."""
-    return len(INDENT) + sum(widths) + len(GAP) * (len(widths) - 1)
+    return len(_INDENT) + sum(widths) + len(_GAP) * (len(widths) - 1)
 
 
 def _clip(text: str, width: int) -> str:
     """`text` cut to `width`, the cut marked where it happened."""
     if len(text) <= width:
         return text
-    return text[: width - 1] + ELLIPSIS
+    return text[: width - 1] + _ELLIPSIS

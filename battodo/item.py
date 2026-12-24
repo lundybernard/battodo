@@ -26,11 +26,11 @@ from .rank import DEFAULT_DUE_CURVE, Curve, multiplier, parse_curve, rank
 from .task import Task
 from .view import RANK_PLACES
 
-INDENT = '  '
+_INDENT = '  '
 # What a labelled row shows in place of an absent id. Fields print no
 # row at all; an id is the one value whose absence is worth reading,
 # since it is what every other command takes as a selector.
-NO_VALUE = '-'
+_NO_VALUE = '-'
 
 
 class Item:
@@ -115,11 +115,11 @@ class ItemView:
         width = self._width
         lines = [self._item.node.title]
         lines.extend(
-            f'{INDENT}{label:<{width}}{INDENT}{value}'
+            f'{_INDENT}{label:<{width}}{_INDENT}{value}'
             for label, value in self._rows
         )
         if self._item.subtasks:
-            lines.append(f'{INDENT}subtasks')
+            lines.append(f'{_INDENT}subtasks')
             lines.extend(self._outline)
         return '\n'.join(lines)
 
@@ -127,7 +127,7 @@ class ItemView:
     def _rows(self) -> list[tuple[str, str]]:
         """The labelled values the text form lists, in order.
 
-        An absent field has no row. An absent id reads as NO_VALUE. The
+        An absent field has no row. An absent id reads as _NO_VALUE. The
         rank reads as a view row shows it: rounded once, not from the
         published rank. Each description line closes them with a row,
         and only the first of those carries a label.
@@ -135,7 +135,7 @@ class ItemView:
         node = self._item.node
         rows = [
             ('list', self._item.category),
-            ('id', node.task_id or NO_VALUE),
+            ('id', node.task_id or _NO_VALUE),
             ('rank', f'{self._item.rank:.1f}'),
             ('P', f'{self._item.priority:.1f}'),
         ]
@@ -167,18 +167,18 @@ class ItemView:
     def _outline(self) -> list[str]:
         """The subtask lines, indented below their label."""
         return [
-            f'{INDENT * 2}{line}'
+            f'{_INDENT * 2}{line}'
             for subtask in self._subtasks
             for line in subtask.lines
         ]
 
     @property
-    def _subtasks(self) -> list['SubtaskView']:
+    def _subtasks(self) -> list['_SubtaskView']:
         """The item's children, each laid out as text."""
-        return [SubtaskView(child) for child in self._item.subtasks]
+        return [_SubtaskView(child) for child in self._item.subtasks]
 
 
-class SubtaskView:
+class _SubtaskView:
     """One child of an item in SCHEMA.md markup, its children below it."""
 
     def __init__(self, node: TaskNode) -> None:
@@ -190,7 +190,7 @@ class SubtaskView:
         return [
             self._line,
             *(
-                f'{INDENT}{line}'
+                f'{_INDENT}{line}'
                 for subtask in self._subtasks
                 for line in subtask.lines
             ),
@@ -202,9 +202,9 @@ class SubtaskView:
         return f'[{self._mark}] {self._node.title}{self._fields}'
 
     @property
-    def _subtasks(self) -> list['SubtaskView']:
+    def _subtasks(self) -> list['_SubtaskView']:
         """The child's own children, each laid out as text."""
-        return [SubtaskView(child) for child in self._node.children]
+        return [_SubtaskView(child) for child in self._node.children]
 
     @property
     def _mark(self) -> str:
@@ -284,12 +284,12 @@ class ItemJsonView:
         }
 
     @property
-    def _subtasks(self) -> list['SubtaskJsonView']:
+    def _subtasks(self) -> list['_SubtaskJsonView']:
         """The item's children, each laid out as JSON."""
-        return [SubtaskJsonView(child) for child in self._item.subtasks]
+        return [_SubtaskJsonView(child) for child in self._item.subtasks]
 
 
-class SubtaskJsonView:
+class _SubtaskJsonView:
     """One child of an item laid out as JSON.
 
     Carries no rank: SCHEMA.md gives a child no `P` of its own, so a
@@ -317,6 +317,6 @@ class SubtaskJsonView:
         }
 
     @property
-    def _subtasks(self) -> list['SubtaskJsonView']:
+    def _subtasks(self) -> list['_SubtaskJsonView']:
         """The child's own children, each laid out as JSON."""
-        return [SubtaskJsonView(child) for child in self._node.children]
+        return [_SubtaskJsonView(child) for child in self._node.children]

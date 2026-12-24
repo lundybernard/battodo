@@ -7,9 +7,9 @@ from ..item import (
     Item,
     ItemJsonView,
     ItemView,
-    SubtaskJsonView,
-    SubtaskView,
     TaskNode,
+    _SubtaskJsonView,
+    _SubtaskView,
 )
 
 SRC = 'battodo.item'
@@ -208,7 +208,7 @@ class ItemViewTests(TestCase):
 
     @patch.object(ItemView, '_subtasks', new_callable=PropertyMock)
     def test_outline(t, subtasks: PropertyMock) -> None:
-        subtask = Mock(spec=SubtaskView)
+        subtask = Mock(spec=_SubtaskView)
         subtask.lines = ['[ ] Chip the brush', '  [x] Buy the lumber']
         subtasks.return_value = [subtask]
 
@@ -220,7 +220,7 @@ class ItemViewTests(TestCase):
             ['    [ ] Chip the brush', '      [x] Buy the lumber'],
         )
 
-    @patch(f'{SRC}.SubtaskView', autospec=True)
+    @patch(f'{SRC}._SubtaskView', autospec=True)
     def test_subtasks(t, subtask_view: MagicMock) -> None:
         first = Mock(spec=TaskNode)
         second = Mock(spec=TaskNode)
@@ -240,17 +240,17 @@ class ItemViewTests(TestCase):
 
 
 class SubtaskViewTests(TestCase):
-    """Unit tests for battodo.item.SubtaskView."""
+    """Unit tests for battodo.item._SubtaskView."""
 
     def setUp(t) -> None:
         t.node = brush_node()
-        t.sv = SubtaskView(t.node)
+        t.sv = _SubtaskView(t.node)
 
-    @patch.object(SubtaskView, '_subtasks', new_callable=PropertyMock)
-    @patch.object(SubtaskView, '_line', new_callable=PropertyMock)
+    @patch.object(_SubtaskView, '_subtasks', new_callable=PropertyMock)
+    @patch.object(_SubtaskView, '_line', new_callable=PropertyMock)
     def test_lines(t, line: PropertyMock, subtasks: PropertyMock) -> None:
         line.return_value = '[ ] Chip the brush'
-        child = Mock(spec=SubtaskView)
+        child = Mock(spec=_SubtaskView)
         child.lines = ['[x] Buy the lumber', '  [ ] Sand the boards']
         subtasks.return_value = [child]
 
@@ -266,8 +266,8 @@ class SubtaskViewTests(TestCase):
             ],
         )
 
-    @patch.object(SubtaskView, '_fields', new_callable=PropertyMock)
-    @patch.object(SubtaskView, '_mark', new_callable=PropertyMock)
+    @patch.object(_SubtaskView, '_fields', new_callable=PropertyMock)
+    @patch.object(_SubtaskView, '_mark', new_callable=PropertyMock)
     def test_line(t, mark: PropertyMock, fields: PropertyMock) -> None:
         mark.return_value = 'x'
         fields.return_value = ' [LOE:2]'
@@ -341,7 +341,7 @@ class ItemJsonViewTests(TestCase):
     def test_data(
         t, subtasks: PropertyMock, earliest_due: PropertyMock
     ) -> None:
-        child = Mock(spec=SubtaskJsonView)
+        child = Mock(spec=_SubtaskJsonView)
         child.data = {'title': 'Sweep'}
         subtasks.return_value = [child]
         earliest_due.return_value = '2026-08-03'
@@ -401,7 +401,7 @@ class ItemJsonViewTests(TestCase):
             ret = t.ijv._data
             t.assertEqual(ret['description'], 'A line.\nAnother line.')
 
-    @patch(f'{SRC}.SubtaskJsonView', autospec=True)
+    @patch(f'{SRC}._SubtaskJsonView', autospec=True)
     def test_subtasks(t, subtask_json_view: MagicMock) -> None:
         first = Mock(spec=TaskNode)
         second = Mock(spec=TaskNode)
@@ -421,18 +421,18 @@ class ItemJsonViewTests(TestCase):
 
 
 class SubtaskJsonViewTests(TestCase):
-    """Unit tests for battodo.item.SubtaskJsonView."""
+    """Unit tests for battodo.item._SubtaskJsonView."""
 
     def setUp(t) -> None:
         t.node = brush_node()
-        t.sjv = SubtaskJsonView(t.node)
+        t.sjv = _SubtaskJsonView(t.node)
 
     @patch.object(TaskNode, 'earliest_due', new_callable=PropertyMock)
-    @patch.object(SubtaskJsonView, '_subtasks', new_callable=PropertyMock)
+    @patch.object(_SubtaskJsonView, '_subtasks', new_callable=PropertyMock)
     def test_data(
         t, subtasks: PropertyMock, earliest_due: PropertyMock
     ) -> None:
-        child = Mock(spec=SubtaskJsonView)
+        child = Mock(spec=_SubtaskJsonView)
         child.data = {'title': 'Buy the lumber'}
         subtasks.return_value = [child]
         earliest_due.return_value = '2026-08-03'

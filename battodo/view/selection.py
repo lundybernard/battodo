@@ -3,7 +3,7 @@
 Layout has no say in what is chosen: the table module reads this one,
 and never the other way about. The machine-readable form (README.md,
 "Machine-readable output") lives here as `SelectionJsonView`, which
-reads a selection through its attributes. The table's `RowView` and
+reads a selection through its attributes. The table's `_RowView` and
 the published form read the same row, so the two never derive a task
 apart.
 
@@ -258,8 +258,8 @@ class Category:
 class Row:
     """One task as a view carries it: its rank, priority and children.
 
-    `RowView` lays the row out as a table line, and `RowJsonView`
-    publishes the task's record from the same values.
+    The text form and the JSON form of a view both read the task from
+    these values.
     """
 
     def __init__(self, task: TaskNode, today: date, curve: Curve) -> None:
@@ -342,15 +342,15 @@ class SelectionJsonView:
         }
 
     @property
-    def _categories(self) -> list['CategoryJsonView']:
+    def _categories(self) -> list['_CategoryJsonView']:
         """The selection's categories, each laid out as JSON."""
         return [
-            CategoryJsonView(category)
+            _CategoryJsonView(category)
             for category in self._selection.categories
         ]
 
 
-class CategoryJsonView:
+class _CategoryJsonView:
     """One category of a selection laid out as JSON."""
 
     def __init__(self, category: Category) -> None:
@@ -372,15 +372,15 @@ class CategoryJsonView:
         }
 
     @property
-    def _rows(self) -> list['RowJsonView']:
+    def _rows(self) -> list['_RowJsonView']:
         """The rows the category shows, each laid out as JSON."""
         return [
-            RowJsonView(row, self._category.name)
+            _RowJsonView(row, self._category.name)
             for row in self._category.shown
         ]
 
 
-class RowJsonView:
+class _RowJsonView:
     """One task of a selection laid out as JSON.
 
     `list_name` is the name of the category that shows the row.
@@ -392,7 +392,7 @@ class RowJsonView:
 
     @property
     def data(self) -> dict[str, object]:
-        """The task as `CategoryJsonView.data` records it.
+        """The task as `_CategoryJsonView.data` records it.
 
         Stored fields are carried verbatim -- no OVERDUE/TODAY labels.
         `earliest_due` is the date that the table shows and ranks by.

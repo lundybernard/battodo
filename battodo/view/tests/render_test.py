@@ -3,12 +3,12 @@ from unittest import TestCase
 from unittest.mock import MagicMock, Mock, PropertyMock, call, patch
 
 from ..render import (
-    CategoryView,
     ElasticColumn,
     PageSection,
     Row,
-    RowView,
     View,
+    _CategoryView,
+    _RowView,
 )
 
 SRC = 'battodo.view.render'
@@ -108,7 +108,7 @@ class ViewTests(TestCase):
         )
         t.assertIs(ret, page.return_value)
 
-    @patch(f'{SRC}.CategoryView', autospec=True)
+    @patch(f'{SRC}._CategoryView', autospec=True)
     def test_sections(t, category_view: MagicMock) -> None:
         t.selection.categories = [category('work'), category('study')]
 
@@ -128,18 +128,18 @@ class ViewTests(TestCase):
 
 
 class CategoryViewTests(TestCase):
-    """Unit tests for battodo.view.render.CategoryView."""
+    """Unit tests for battodo.view.render._CategoryView."""
 
     def setUp(t) -> None:
         t.category = category('a-list', hidden=4, rows=2)
-        t.cv = CategoryView(t.category)
+        t.cv = _CategoryView(t.category)
 
-    @patch.object(CategoryView, '_rows', new_callable=PropertyMock)
+    @patch.object(_CategoryView, '_rows', new_callable=PropertyMock)
     def test_section(t, rows: PropertyMock) -> None:
         ret = t.cv.section
         t.assertEqual(ret, PageSection('a-list', rows.return_value, hidden=4))
 
-    @patch(f'{SRC}.RowView', autospec=True)
+    @patch(f'{SRC}._RowView', autospec=True)
     def test_rows(t, row_view: MagicMock) -> None:
         ret = t.cv._rows
 
@@ -152,7 +152,7 @@ class CategoryViewTests(TestCase):
 
 
 class RowViewTests(TestCase):
-    """Unit tests for battodo.view.render.RowView."""
+    """Unit tests for battodo.view.render._RowView."""
 
     def setUp(t) -> None:
         t.task = Mock(spec=['title', 'loe', 'due', 'earliest_due'])
@@ -169,11 +169,11 @@ class RowViewTests(TestCase):
         t.row.subtasks = 0
         t.row.parsed_due = None
 
-        t.rv = RowView(t.row)
+        t.rv = _RowView(t.row)
 
-    @patch.object(RowView, '_due_mark', new_callable=PropertyMock)
-    @patch.object(RowView, '_due_label', new_callable=PropertyMock)
-    @patch.object(RowView, '_badge', new_callable=PropertyMock)
+    @patch.object(_RowView, '_due_mark', new_callable=PropertyMock)
+    @patch.object(_RowView, '_due_label', new_callable=PropertyMock)
+    @patch.object(_RowView, '_badge', new_callable=PropertyMock)
     def test_cells(
         t,
         badge: PropertyMock,

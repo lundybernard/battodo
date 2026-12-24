@@ -9,12 +9,12 @@ from ..completed import (
     DigestJsonView,
     DigestView,
     Group,
-    GroupJsonView,
-    GroupView,
     PageSection,
     Record,
-    RecordJsonView,
-    RecordView,
+    _GroupJsonView,
+    _GroupView,
+    _RecordJsonView,
+    _RecordView,
     read_attributes,
     read_record,
     split_attributes,
@@ -412,7 +412,7 @@ class DigestViewTests(TestCase):
         )
         t.assertIs(ret, page.return_value)
 
-    @patch(f'{SRC}.GroupView', autospec=True)
+    @patch(f'{SRC}._GroupView', autospec=True)
     def test_sections(t, group_view: MagicMock) -> None:
         ret = t.v._sections
 
@@ -425,19 +425,19 @@ class DigestViewTests(TestCase):
 
 
 class GroupViewTests(TestCase):
-    """Unit tests for battodo.completed.GroupView."""
+    """Unit tests for battodo.completed._GroupView."""
 
     def setUp(t) -> None:
         t.group = Mock(spec=Group)
         t.group.name = 'a-category'
-        t.gv = GroupView(t.group)
+        t.gv = _GroupView(t.group)
 
-    @patch.object(GroupView, '_rows', new_callable=PropertyMock)
+    @patch.object(_GroupView, '_rows', new_callable=PropertyMock)
     def test_section(t, rows: PropertyMock) -> None:
         ret = t.gv.section
         t.assertEqual(ret, PageSection('a-category', rows.return_value))
 
-    @patch(f'{SRC}.RecordView', autospec=True)
+    @patch(f'{SRC}._RecordView', autospec=True)
     def test_rows(t, record_view: MagicMock) -> None:
         first = Mock(spec=Record)
         second = Mock(spec=Record)
@@ -454,19 +454,19 @@ class GroupViewTests(TestCase):
 
 
 class RecordViewTests(TestCase):
-    """Unit tests for battodo.completed.RecordView."""
+    """Unit tests for battodo.completed._RecordView."""
 
     def setUp(t) -> None:
         t.record = Record(date(2026, 8, 4), 'chores', 'A parent > A record')
-        t.rv = RecordView(t.record)
+        t.rv = _RecordView(t.record)
 
-    @patch.object(RecordView, '_task', new_callable=PropertyMock)
+    @patch.object(_RecordView, '_task', new_callable=PropertyMock)
     def test_cells(t, task: PropertyMock) -> None:
         task.return_value = 'A task cell'
         ret = t.rv.cells
         t.assertEqual(ret, ('2026-08-04', 'A task cell'))
 
-    @patch.object(RecordView, '_attributes', new_callable=PropertyMock)
+    @patch.object(_RecordView, '_attributes', new_callable=PropertyMock)
     def test_task(t, attributes: PropertyMock) -> None:
         with t.subTest('the title alone'):
             attributes.return_value = ''
@@ -479,7 +479,7 @@ class RecordViewTests(TestCase):
             ret = t.rv._task
             t.assertEqual(ret, 'A parent > A record cost=45.00')
 
-    @patch.object(RecordView, '_pairs', new_callable=PropertyMock)
+    @patch.object(_RecordView, '_pairs', new_callable=PropertyMock)
     def test_attributes(t, pairs: PropertyMock) -> None:
         with t.subTest('none'):
             pairs.return_value = []
@@ -535,7 +535,7 @@ class DigestJsonViewTests(TestCase):
 
     @patch.object(DigestJsonView, '_groups', new_callable=PropertyMock)
     def test_data(t, groups: PropertyMock) -> None:
-        group = Mock(spec=GroupJsonView)
+        group = Mock(spec=_GroupJsonView)
         group.data = {'name': 'work'}
         groups.return_value = [group]
 
@@ -553,7 +553,7 @@ class DigestJsonViewTests(TestCase):
             },
         )
 
-    @patch(f'{SRC}.GroupJsonView', autospec=True)
+    @patch(f'{SRC}._GroupJsonView', autospec=True)
     def test_groups(t, group_json_view: MagicMock) -> None:
         first = Mock(spec=Group)
         second = Mock(spec=Group)
@@ -570,16 +570,16 @@ class DigestJsonViewTests(TestCase):
 
 
 class GroupJsonViewTests(TestCase):
-    """Unit tests for battodo.completed.GroupJsonView."""
+    """Unit tests for battodo.completed._GroupJsonView."""
 
     def setUp(t) -> None:
         t.group = Mock(spec=Group)
         t.group.name = 'side-quests'
-        t.gjv = GroupJsonView(t.group)
+        t.gjv = _GroupJsonView(t.group)
 
-    @patch.object(GroupJsonView, '_records', new_callable=PropertyMock)
+    @patch.object(_GroupJsonView, '_records', new_callable=PropertyMock)
     def test_data(t, records: PropertyMock) -> None:
-        record = Mock(spec=RecordJsonView)
+        record = Mock(spec=_RecordJsonView)
         record.data = {'title': 'A record'}
         records.return_value = [record]
 
@@ -590,7 +590,7 @@ class GroupJsonViewTests(TestCase):
             {'name': 'side-quests', 'entries': [{'title': 'A record'}]},
         )
 
-    @patch(f'{SRC}.RecordJsonView', autospec=True)
+    @patch(f'{SRC}._RecordJsonView', autospec=True)
     def test_records(t, record_json_view: MagicMock) -> None:
         first = Mock(spec=Record)
         second = Mock(spec=Record)
@@ -607,11 +607,11 @@ class GroupJsonViewTests(TestCase):
 
 
 class RecordJsonViewTests(TestCase):
-    """Unit tests for battodo.completed.RecordJsonView."""
+    """Unit tests for battodo.completed._RecordJsonView."""
 
     def setUp(t) -> None:
         t.record = Record(date(2026, 8, 4), 'chores', 'A parent > A record')
-        t.rjv = RecordJsonView(t.record)
+        t.rjv = _RecordJsonView(t.record)
 
     def test_data(t) -> None:
         with t.subTest('a record without attributes holds an empty map'):

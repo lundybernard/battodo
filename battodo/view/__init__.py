@@ -4,7 +4,7 @@
 and builds one row per task. Its `SelectionJsonView` lays a selection
 out as the machine-readable record (README.md, "Machine-readable
 output"). `render` lays the rows out as aligned text for a terminal,
-through one `RowView` per row.
+through one `_RowView` per row.
 
 The names read outside the package are re-exported here, so
 `battodo.view` stays the one import path.

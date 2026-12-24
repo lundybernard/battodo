@@ -9,7 +9,7 @@ Terminal width is read here rather than at the CLI boundary, because
 the width is an input to the layout. The probe reads COLUMNS first, so
 a caller that needs a fixed width pins it in the environment.
 
-A row is built by the selection. `RowView` lays it out as a table
+A row is built by the selection. `_RowView` lays it out as a table
 line, and the published form reads the same row, so the two never
 derive a task apart.
 """
@@ -20,12 +20,12 @@ from shutil import get_terminal_size
 from ..table import ElasticColumn, Page, PageSection
 from .selection import Category, Row, Selection
 
-COLUMNS = ('RANK', 'P', 'LOE', 'TASK', 'DUE')
-ALIGN = ('>', '>', '>', '<', '<')
-TASK_COLUMN = COLUMNS.index('TASK')
+_COLUMNS = ('RANK', 'P', 'LOE', 'TASK', 'DUE')
+_ALIGN = ('>', '>', '>', '<', '<')
+_TASK_COLUMN = _COLUMNS.index('TASK')
 # A title clipped below this width identifies nothing, so on a very narrow
 # terminal the line overruns and wraps.
-MIN_TASK_WIDTH = 20
+_MIN_TASK_WIDTH = 20
 
 
 class View:
@@ -42,8 +42,8 @@ class View:
     def _page(self) -> Page:
         return Page(
             self._header,
-            COLUMNS,
-            ALIGN,
+            _COLUMNS,
+            _ALIGN,
             self._sections,
             self._task_column,
         )
@@ -57,13 +57,13 @@ class View:
     @property
     def _sections(self) -> list[PageSection]:
         return [
-            CategoryView(category).section
+            _CategoryView(category).section
             for category in self._selection.categories
         ]
 
     @property
     def _task_column(self) -> ElasticColumn:
-        return ElasticColumn(TASK_COLUMN, MIN_TASK_WIDTH, self._columns)
+        return ElasticColumn(_TASK_COLUMN, _MIN_TASK_WIDTH, self._columns)
 
     @property
     def _stamp(self) -> str:
@@ -81,7 +81,7 @@ class View:
         return get_terminal_size().columns
 
 
-class CategoryView:
+class _CategoryView:
     """One category of a selection laid out as a section of the page."""
 
     def __init__(self, category: Category) -> None:
@@ -96,13 +96,13 @@ class CategoryView:
     @property
     def _rows(self) -> list[tuple[str, ...]]:
         """The cells of each row the category shows."""
-        return [RowView(row).cells for row in self._category.shown]
+        return [_RowView(row).cells for row in self._category.shown]
 
 
-class RowView:
+class _RowView:
     """One row of a selection laid out as the cells of a table line.
 
-    `RowJsonView` publishes the same row's stored fields verbatim. This
+    `_RowJsonView` publishes the same row's stored fields verbatim. This
     view labels the earliest due date, and marks the open children and a
     date that a subtask holds.
     """
@@ -141,7 +141,7 @@ class RowView:
     def _due_label(self) -> str:
         """How the earliest due date reads in a table: a label, or the date.
 
-        Named apart from the stored `due` field, which `RowJsonView`
+        Named apart from the stored `due` field, which `_RowJsonView`
         publishes verbatim.
         """
         if self._row.task.earliest_due is None:

@@ -58,8 +58,8 @@ PERIODS = tuple(PERIOD_STARTS)
 DEFAULT_PERIOD = 'week'
 # Layout. Both columns are as wide as their widest value; the titles
 # come last, so nothing is ever clipped away from an ancestry.
-COLUMNS = ('DATE', 'TASK')
-ALIGN = ('<', '<')
+_COLUMNS = ('DATE', 'TASK')
+_ALIGN = ('<', '<')
 
 
 class Digest:
@@ -267,7 +267,7 @@ class DigestView:
 
     @property
     def _page(self) -> Page:
-        return Page(self._header, COLUMNS, ALIGN, self._sections)
+        return Page(self._header, _COLUMNS, _ALIGN, self._sections)
 
     @property
     def _header(self) -> str:
@@ -278,7 +278,7 @@ class DigestView:
 
     @property
     def _sections(self) -> list[PageSection]:
-        return [GroupView(group).section for group in self._digest.groups]
+        return [_GroupView(group).section for group in self._digest.groups]
 
     @property
     def _span(self) -> str:
@@ -288,7 +288,7 @@ class DigestView:
         return f'{self._digest.start} to {self._digest.end}'
 
 
-class GroupView:
+class _GroupView:
     """One category's records laid out as a section of the page."""
 
     def __init__(self, group: Group) -> None:
@@ -301,10 +301,10 @@ class GroupView:
     @property
     def _rows(self) -> list[tuple[str, ...]]:
         """The cells of each record."""
-        return [RecordView(record).cells for record in self._group.records]
+        return [_RecordView(record).cells for record in self._group.records]
 
 
-class RecordView:
+class _RecordView:
     """One record of a digest laid out as the cells of a table line."""
 
     def __init__(self, record: Record) -> None:
@@ -312,7 +312,7 @@ class RecordView:
 
     @property
     def cells(self) -> tuple[str, ...]:
-        """The record's two values, in COLUMNS order."""
+        """The record's two values, in _COLUMNS order."""
         return (self._record.day.isoformat(), self._task)
 
     @property
@@ -371,12 +371,12 @@ class DigestJsonView:
         }
 
     @property
-    def _groups(self) -> list['GroupJsonView']:
+    def _groups(self) -> list['_GroupJsonView']:
         """The digest's groups, each laid out as JSON."""
-        return [GroupJsonView(group) for group in self._digest.groups]
+        return [_GroupJsonView(group) for group in self._digest.groups]
 
 
-class GroupJsonView:
+class _GroupJsonView:
     """One category's records within a digest, laid out as JSON."""
 
     def __init__(self, group: Group) -> None:
@@ -391,12 +391,12 @@ class GroupJsonView:
         }
 
     @property
-    def _records(self) -> list['RecordJsonView']:
+    def _records(self) -> list['_RecordJsonView']:
         """The group's records, each laid out as JSON."""
-        return [RecordJsonView(record) for record in self._group.records]
+        return [_RecordJsonView(record) for record in self._group.records]
 
 
-class RecordJsonView:
+class _RecordJsonView:
     """One record of a digest laid out as JSON."""
 
     def __init__(self, record: Record) -> None:
@@ -404,7 +404,7 @@ class RecordJsonView:
 
     @property
     def data(self) -> dict[str, Any]:
-        """The record as `GroupJsonView.data` records it.
+        """The record as `_GroupJsonView.data` records it.
 
         `attrs` is an empty object where the record carries none.
         """

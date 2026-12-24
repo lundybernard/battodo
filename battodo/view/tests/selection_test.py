@@ -6,12 +6,12 @@ from unittest.mock import MagicMock, Mock, PropertyMock, call, patch, sentinel
 from ..selection import (
     TOP_N,
     Category,
-    CategoryJsonView,
     Row,
-    RowJsonView,
     Selection,
     SelectionJsonView,
     SourceError,
+    _CategoryJsonView,
+    _RowJsonView,
 )
 
 SRC = 'battodo.view.selection'
@@ -514,7 +514,7 @@ class SelectionJsonViewTests(TestCase):
 
     @patch.object(SelectionJsonView, '_categories', new_callable=PropertyMock)
     def test_data(t, categories: PropertyMock) -> None:
-        category = Mock(spec=CategoryJsonView)
+        category = Mock(spec=_CategoryJsonView)
         category.data = {'name': 'work'}
         categories.return_value = [category]
 
@@ -532,7 +532,7 @@ class SelectionJsonViewTests(TestCase):
         with t.subTest('the keys are the documented ones, in order'):
             t.assertEqual(list(ret), ['date', 'active', 'categories'])
 
-    @patch(f'{SRC}.CategoryJsonView', autospec=True)
+    @patch(f'{SRC}._CategoryJsonView', autospec=True)
     def test__categories(t, category_json_view: MagicMock) -> None:
         first = Mock(spec=Category)
         second = Mock(spec=Category)
@@ -549,17 +549,17 @@ class SelectionJsonViewTests(TestCase):
 
 
 class CategoryJsonViewTests(TestCase):
-    """Unit tests for battodo.view.selection.CategoryJsonView."""
+    """Unit tests for battodo.view.selection._CategoryJsonView."""
 
     def setUp(t) -> None:
         t.category = Mock(spec=Category)
         t.category.name = 'work'
         t.category.hidden = 0
-        t.cjv = CategoryJsonView(t.category)
+        t.cjv = _CategoryJsonView(t.category)
 
-    @patch.object(CategoryJsonView, '_rows', new_callable=PropertyMock)
+    @patch.object(_CategoryJsonView, '_rows', new_callable=PropertyMock)
     def test_data(t, rows: PropertyMock) -> None:
-        row = Mock(spec=RowJsonView)
+        row = Mock(spec=_RowJsonView)
         row.data = {'title': 'task'}
         rows.return_value = [row]
 
@@ -583,7 +583,7 @@ class CategoryJsonViewTests(TestCase):
                 {'name': 'work', 'hidden': 4, 'tasks': [{'title': 'task'}]},
             )
 
-    @patch(f'{SRC}.RowJsonView', autospec=True)
+    @patch(f'{SRC}._RowJsonView', autospec=True)
     def test__rows(t, row_json_view: MagicMock) -> None:
         first = Mock(spec=Row)
         second = Mock(spec=Row)
@@ -600,7 +600,7 @@ class CategoryJsonViewTests(TestCase):
 
 
 class RowJsonViewTests(TestCase):
-    """Unit tests for battodo.view.selection.RowJsonView."""
+    """Unit tests for battodo.view.selection._RowJsonView."""
 
     def setUp(t) -> None:
         t.task = Mock(
@@ -629,7 +629,7 @@ class RowJsonViewTests(TestCase):
         t.row.rank = 4.25
         t.row.priority = 3.0
         t.row.subtasks = 0
-        t.rjv = RowJsonView(t.row, 'work')
+        t.rjv = _RowJsonView(t.row, 'work')
 
     def test_data(t) -> None:
         with t.subTest('every stored field is carried through verbatim'):

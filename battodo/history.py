@@ -24,7 +24,9 @@ from .parser import ANCESTRY_SEPARATOR
 from .selector import Selector
 
 # The text form of a history indents each level by two spaces.
-INDENT = '  '
+_INDENT = '  '
+# What separates the values of a candidate line in a refusal.
+_GAP = '  '
 # A history lists each event of these kinds, with attributes or without.
 CLOSE_KINDS = (COMPLETED_EVENT, SCRATCHED_EVENT)
 
@@ -178,7 +180,7 @@ class StreamSelection:
     def _choices(self) -> str:
         """Each candidate on a line: its id, its day and its title."""
         return '\n'.join(
-            f'{stream.task_id}{INDENT}{stream.day}{INDENT}{stream.title}'
+            f'{stream.task_id}{_GAP}{stream.day}{_GAP}{stream.title}'
             for stream in self._newest
         )
 
@@ -505,12 +507,12 @@ class HistoryView:
         return f'[ID:{self._history.task_id}]'
 
     @property
-    def _entries(self) -> list['HistoryEntryView']:
+    def _entries(self) -> list['_HistoryEntryView']:
         """The entries of the history, each laid out as text."""
-        return [HistoryEntryView(entry) for entry in self._history.entries]
+        return [_HistoryEntryView(entry) for entry in self._history.entries]
 
 
-class HistoryEntryView:
+class _HistoryEntryView:
     """One entry of a history: its day and kind, then its attributes."""
 
     def __init__(self, entry: HistoryEntry) -> None:
@@ -520,9 +522,9 @@ class HistoryEntryView:
     def lines(self) -> list[str]:
         """The day and the kind, then one `key=value` line each."""
         return [
-            f'{INDENT}{self._day}{INDENT}{self._entry.kind}',
+            f'{_INDENT}{self._day}{_INDENT}{self._entry.kind}',
             *(
-                f'{INDENT * 2}{key}={value}'
+                f'{_INDENT * 2}{key}={value}'
                 for key, value in self._entry.attrs.items()
             ),
         ]
@@ -566,12 +568,14 @@ class HistoryJsonView:
         }
 
     @property
-    def _entries(self) -> list['HistoryEntryJsonView']:
+    def _entries(self) -> list['_HistoryEntryJsonView']:
         """The entries of the history, each laid out as JSON."""
-        return [HistoryEntryJsonView(entry) for entry in self._history.entries]
+        return [
+            _HistoryEntryJsonView(entry) for entry in self._history.entries
+        ]
 
 
-class HistoryEntryJsonView:
+class _HistoryEntryJsonView:
     """One entry of a history laid out as JSON."""
 
     def __init__(self, entry: HistoryEntry) -> None:

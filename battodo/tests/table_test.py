@@ -5,8 +5,8 @@ from ..table import (
     ElasticColumn,
     Page,
     PageSection,
-    Table,
     _clip,
+    _Table,
     _table_width,
 )
 
@@ -47,8 +47,8 @@ class PageTests(TestCase):
         with t.subTest('then each table under a blank line'):
             tables.reset_mock()
             tables.return_value = [
-                Mock(spec=Table, text='a-table\na-line'),
-                Mock(spec=Table, text='another-table'),
+                Mock(spec=_Table, text='a-table\na-line'),
+                Mock(spec=_Table, text='another-table'),
             ]
 
             ret = t.page.text
@@ -58,7 +58,7 @@ class PageTests(TestCase):
                 'a-header\n\na-table\na-line\n\nanother-table',
             )
 
-    @patch(f'{SRC}.Table', autospec=True)
+    @patch(f'{SRC}._Table', autospec=True)
     @patch.object(Page, '_widths', new_callable=PropertyMock)
     def test_tables(t, widths: PropertyMock, table: MagicMock) -> None:
         ret = t.page._tables
@@ -145,14 +145,14 @@ class ElasticColumnTests(TestCase):
 
 
 class TableTests(TestCase):
-    """Unit tests for battodo.table.Table."""
+    """Unit tests for battodo.table._Table."""
 
     def setUp(t) -> None:
         t.section = PageSection('another-list', [CELLS])
-        t.tb = Table(t.section, COLUMNS, ALIGN, WIDTHS)
+        t.tb = _Table(t.section, COLUMNS, ALIGN, WIDTHS)
 
-    @patch.object(Table, '_lines', new_callable=PropertyMock)
-    @patch.object(Table, '_heading', new_callable=PropertyMock)
+    @patch.object(_Table, '_lines', new_callable=PropertyMock)
+    @patch.object(_Table, '_heading', new_callable=PropertyMock)
     def test_text(t, heading: PropertyMock, lines: PropertyMock) -> None:
         heading.return_value = 'a-heading'
         lines.return_value = ['a-line', 'another-line']

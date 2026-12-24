@@ -5,14 +5,14 @@ from unittest.mock import MagicMock, Mock, PropertyMock, call, patch, sentinel
 
 from ..history import (
     HistoryEntry,
-    HistoryEntryJsonView,
-    HistoryEntryView,
     HistoryJsonView,
     HistoryView,
     JournalEvent,
     StreamSelection,
     TaskHistory,
     TaskStream,
+    _HistoryEntryJsonView,
+    _HistoryEntryView,
 )
 
 SRC = 'battodo.history'
@@ -738,7 +738,7 @@ class HistoryViewTests(TestCase):
         ret = t.hv._marker
         t.assertEqual(ret, '[ID:ab12cd]')
 
-    @patch(f'{SRC}.HistoryEntryView', autospec=True)
+    @patch(f'{SRC}._HistoryEntryView', autospec=True)
     def test_entries(t, history_entry_view: MagicMock) -> None:
         t.history.entries = [sentinel.first, sentinel.second]
         history_entry_view.side_effect = [sentinel.shown, sentinel.next]
@@ -752,16 +752,16 @@ class HistoryViewTests(TestCase):
 
 
 class HistoryEntryViewTests(TestCase):
-    """Unit tests for battodo.history.HistoryEntryView."""
+    """Unit tests for battodo.history._HistoryEntryView."""
 
     def setUp(t) -> None:
         t.entry = Mock(spec=['kind', 'day', 'attrs'])
         t.entry.kind = 'TaskCompleted'
         t.entry.day = date(2026, 9, 30)
         t.entry.attrs = {}
-        t.hev = HistoryEntryView(t.entry)
+        t.hev = _HistoryEntryView(t.entry)
 
-    @patch.object(HistoryEntryView, '_day', 'the day')
+    @patch.object(_HistoryEntryView, '_day', 'the day')
     def test_lines(t) -> None:
         with t.subTest('the day and the kind'):
             ret = t.hev.lines
@@ -821,7 +821,7 @@ class HistoryJsonViewTests(TestCase):
             ret = t.hjv._data
             t.assertIsNone(ret['title'])
 
-    @patch(f'{SRC}.HistoryEntryJsonView', autospec=True)
+    @patch(f'{SRC}._HistoryEntryJsonView', autospec=True)
     def test_entries(t, history_entry_json_view: MagicMock) -> None:
         t.history.entries = [sentinel.first, sentinel.second]
         history_entry_json_view.side_effect = [sentinel.shown, sentinel.next]
@@ -835,14 +835,14 @@ class HistoryJsonViewTests(TestCase):
 
 
 class HistoryEntryJsonViewTests(TestCase):
-    """Unit tests for battodo.history.HistoryEntryJsonView."""
+    """Unit tests for battodo.history._HistoryEntryJsonView."""
 
     def setUp(t) -> None:
         t.entry = Mock(spec=['kind', 'day', 'attrs'])
         t.entry.kind = 'TaskCompleted'
         t.entry.day = date(2026, 9, 30)
         t.entry.attrs = {'cost': '45.00'}
-        t.hejv = HistoryEntryJsonView(t.entry)
+        t.hejv = _HistoryEntryJsonView(t.entry)
 
     def test_data(t) -> None:
         ret = t.hejv.data
