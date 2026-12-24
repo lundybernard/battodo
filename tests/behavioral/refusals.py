@@ -74,6 +74,17 @@ NO_HOME = Refusal(
     'Could not determine home directory.',
     {'source_dir': '~no-such-user/todo'},
 )
+# What a call of battodo.lib raises to refuse. An unknown home directory is
+# a RuntimeError of `Path.expanduser`.
+REFUSED = (
+    CompletedError,
+    ListError,
+    RuntimeError,
+    SelectionError,
+    SourceError,
+    UninitializedError,
+    ValueError,
+)
 
 
 def source_and_fixture(t: TestCase) -> tuple[Path, Path]:
@@ -136,17 +147,21 @@ def assert_order(
             t.assertEqual(held(t.source), before)
 
 
-# What a call of battodo.lib raises to refuse. An unknown home directory is
-# a RuntimeError of `Path.expanduser`.
-REFUSED = (
-    CompletedError,
-    ListError,
-    RuntimeError,
-    SelectionError,
-    SourceError,
-    UninitializedError,
-    ValueError,
-)
+def close(
+    source: Path,
+    task_id: str,
+    title: str,
+    day: str,
+    parent: str | None = None,
+) -> None:
+    """Record the completion of a task, a subtask where a parent is named."""
+    payload = {
+        'delta': {'done': [False, True]},
+        'snapshot': snapshot(task_id, title),
+        'ancestry': title if parent is None else f'{parent} > {title}',
+        'completed_on': day,
+    }
+    record(source, 'TaskCompleted', task_id, payload)
 
 
 def add_below(source: Path, task_id: str, title: str, parent_id: str) -> None:
@@ -167,23 +182,6 @@ def snapshot(task_id: str, title: str) -> dict[str, Any]:
         'fields': {'ID': task_id},
         'list': 'a-list',
     }
-
-
-def close(
-    source: Path,
-    task_id: str,
-    title: str,
-    day: str,
-    parent: str | None = None,
-) -> None:
-    """Record the completion of a task, a subtask where a parent is named."""
-    payload = {
-        'delta': {'done': [False, True]},
-        'snapshot': snapshot(task_id, title),
-        'ancestry': title if parent is None else f'{parent} > {title}',
-        'completed_on': day,
-    }
-    record(source, 'TaskCompleted', task_id, payload)
 
 
 def record(
