@@ -418,7 +418,20 @@ def add_subtask(
         Another process keeps the lock of the source. Raised before
         anything is written.
     """
-    raise NotImplementedError
+    checked = SuppliedAttributes(attrs, note).checked
+    fields = _supplied(
+        {'LOE': loe, 'DUE': due, 'REPEAT': repeat, 'TAGS': tags}
+    )
+    parent = Task.from_config(conf, now, selector=selector)
+    with SourceLock.from_config(conf):
+        addition = parent.add_subtask(
+            parent.path.stem,
+            title,
+            fields,
+            description=description,
+            attrs=checked,
+        )
+    return f'{addition.entry}\n{addition.path}'
 
 
 def update_item(
