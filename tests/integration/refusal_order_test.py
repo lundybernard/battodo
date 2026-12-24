@@ -95,7 +95,12 @@ TAGS_FIELD = Refusal(
     {'tags': 'a [P:5]'},
     "TAGS must hold no field marker '[P:', not 'a [P:5]'",
 )
-TAG_RULES = (TAGS, TAGS_FIELD)
+TAGS_BRACKET = Refusal(
+    'bracket in the tags',
+    {'tags': 'a]b'},
+    "TAGS must hold no ']', not 'a]b'",
+)
+TAG_RULES = (TAGS, TAGS_FIELD, TAGS_BRACKET)
 TITLE = Refusal(
     'title',
     {'title': 'A\nB [P:5]'},

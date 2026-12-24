@@ -478,6 +478,11 @@ class SuppliedFields:
         return PlainText('TAGS', self._raw_tags).checked
 
     @property
+    def _plain_tags(self) -> str | None:
+        """The `TAGS` value as a plain text, or None without one."""
+        raise NotImplementedError
+
+    @property
     def _raw_tags(self) -> str | None:
         """The `TAGS` value as given, or None without one."""
         return self._raw_fields.get('TAGS')

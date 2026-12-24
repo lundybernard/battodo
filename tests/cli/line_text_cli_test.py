@@ -118,6 +118,13 @@ class LineTextTests(TestCase):
                 f'{name} must hold no field marker {marker!r}, not {text!r}',
             )
 
+    def test_closing_bracket_in_tags(t) -> None:
+        """A `]` ends the field early, so tags that hold one are refused."""
+        for text in (']', ']x', 'x]y', 'x]', 'x,y],z', 'x[WIP]'):
+            t.assert_refused(
+                'tags', text, f"TAGS must hold no ']', not {text!r}"
+            )
+
     def test_other_bracket(t) -> None:
         """A bracket that starts no known field reads back whole."""
         cases = [

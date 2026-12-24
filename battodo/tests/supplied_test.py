@@ -731,16 +731,43 @@ class SuppliedFieldsTests(TestCase):
             ret = t.sf._raw_repeat
             t.assertIsNone(ret)
 
+    @patch.object(SuppliedFields, '_plain_tags', new_callable=PropertyMock)
+    def test__tags(t, plain_tags: PropertyMock) -> None:
+        accepted = {
+            'the tags': 'a-tag,another-tag',
+            'an opening bracket': 'a-tag[1',
+            'none given: none': None,
+        }
+        for name, tags in accepted.items():
+            with t.subTest(name):
+                plain_tags.reset_mock()
+                plain_tags.return_value = tags
+
+                ret = t.sf._tags
+
+                t.assertEqual(ret, tags)
+
+        with t.subTest('a closing bracket is refused'):
+            plain_tags.reset_mock()
+            plain_tags.return_value = 'a]tag'
+
+            with t.assertRaises(ValueError) as caught:
+                _ = t.sf._tags
+
+            t.assertEqual(
+                str(caught.exception), "TAGS must hold no ']', not 'a]tag'"
+            )
+
     @patch(f'{SRC}.PlainText', autospec=True)
-    def test__tags(t, plain_text: MagicMock) -> None:
+    def test__plain_tags(t, plain_text: MagicMock) -> None:
         with t.subTest('the tags, on one line and with no field'):
-            ret = t.sf._tags
+            ret = t.sf._plain_tags
             plain_text.assert_called_once_with('TAGS', 'a-tag')
             t.assertIs(ret, plain_text.return_value.checked)
 
         with t.subTest('none given: none'):
             t.sf._raw_fields = {}
-            ret = t.sf._tags
+            ret = t.sf._plain_tags
             t.assertIsNone(ret)
 
     def test__raw_tags(t) -> None:
