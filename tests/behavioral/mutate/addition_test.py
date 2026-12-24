@@ -7,6 +7,7 @@ from battodo.lib import add_item
 from battodo.lists import ListError
 from tests.environment import configured
 from tests.integration.mutate.samples import NOW, a_source
+from tests.sources import held
 
 
 class AddItemTests(TestCase):
@@ -19,6 +20,7 @@ class AddItemTests(TestCase):
             # One source per case: a call that does not refuse writes.
             source = a_source(t)
             conf: Any = configured({'source_dir': str(source)})
+            before = held(source)
 
             with t.assertRaises(ListError) as unlisted:
                 add_item(conf, NOW, list_name='a-missing-list', title='X')
@@ -28,10 +30,12 @@ class AddItemTests(TestCase):
                 f"no list named 'a-missing-list' in {source}; "
                 'available: a-list, another-list',
             )
+            t.assertEqual(held(source), before)
 
         with t.subTest('a description with a blank line is refused'):
             source = a_source(t)
             conf = configured({'source_dir': str(source)})
+            before = held(source)
 
             with t.assertRaises(ValueError) as caught:
                 add_item(
@@ -46,6 +50,7 @@ class AddItemTests(TestCase):
                 str(caught.exception),
                 "description line '' is blank",
             )
+            t.assertEqual(held(source), before)
 
         refused = {
             'a priority that is not a number': (
@@ -69,11 +74,13 @@ class AddItemTests(TestCase):
             with t.subTest(name):
                 source = a_source(t)
                 conf = configured({'source_dir': str(source)})
+                before = held(source)
 
                 with t.assertRaises(ValueError) as caught:
                     add_item(conf, NOW, list_name='a-list', title='X', **field)
 
                 t.assertEqual(str(caught.exception), message)
+                t.assertEqual(held(source), before)
 
         broken = {
             'a title with a line feed': (
@@ -97,8 +104,10 @@ class AddItemTests(TestCase):
             with t.subTest(name):
                 source = a_source(t)
                 conf = configured({'source_dir': str(source)})
+                before = held(source)
 
                 with t.assertRaises(ValueError) as caught:
                     add_item(conf, NOW, list_name='a-list', title=title)
 
                 t.assertEqual(str(caught.exception), message)
+                t.assertEqual(held(source), before)

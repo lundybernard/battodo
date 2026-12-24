@@ -7,6 +7,7 @@ from battodo.lib import add_subtask
 from battodo.selector import SelectionError
 from tests.environment import configured
 from tests.integration.mutate.samples import NOW, a_source
+from tests.sources import held
 
 
 class AddSubtaskTests(TestCase):
@@ -59,8 +60,10 @@ class AddSubtaskTests(TestCase):
                 # One source per case: a call that does not refuse writes.
                 source = a_source(t)
                 conf: Any = configured({'source_dir': str(source)})
+                before = held(source)
 
                 with t.assertRaises(error) as caught:
                     add_subtask(conf, NOW, **inputs)
 
                 t.assertEqual(str(caught.exception), message)
+                t.assertEqual(held(source), before)

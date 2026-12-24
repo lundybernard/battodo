@@ -8,6 +8,7 @@ from battodo.lib import update_item
 from battodo.lists import ListError
 from tests.environment import configured
 from tests.integration.mutate.samples import NOW, a_fielded_source, a_source
+from tests.sources import held
 
 
 class UpdateItemTests(TestCase):
@@ -95,15 +96,18 @@ class UpdateItemTests(TestCase):
                 # One source per case: a call that does not refuse writes.
                 source = a_fielded_source(t)
                 conf: Any = configured({'source_dir': str(source)})
+                before = held(source)
 
                 with t.assertRaises(ValueError) as caught:
                     update_item(conf, NOW, **inputs)
 
                 t.assertEqual(str(caught.exception), message)
+                t.assertEqual(held(source), before)
 
         with t.subTest('a list that is not there is refused'):
             source = a_fielded_source(t)
             conf = configured({'source_dir': str(source)})
+            before = held(source)
 
             with t.assertRaises(ListError) as unlisted:
                 update_item(conf, NOW, selector='9o71lx', list_name='wrk')
@@ -113,6 +117,7 @@ class UpdateItemTests(TestCase):
                 f"no list named 'wrk' in {source}; "
                 'available: a-fielded-list, a-list, another-list',
             )
+            t.assertEqual(held(source), before)
 
     def test_recorded_changes(t) -> None:
         """The event of an update records only what changed."""

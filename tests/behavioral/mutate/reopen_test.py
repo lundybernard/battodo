@@ -14,7 +14,6 @@ from tests.integration.mutate.events import (
     a_parent_close,
     a_step_close,
     journal_events,
-    journaled,
 )
 from tests.integration.mutate.samples import (
     A_TASK,
@@ -24,7 +23,7 @@ from tests.integration.mutate.samples import (
     STEPS_BELOW,
     an_id_choice,
 )
-from tests.sources import source_dir
+from tests.sources import held, source_dir
 from tests.sources import write as write_list
 
 # A closed step as the record of its chore holds it, then the same step
@@ -53,7 +52,7 @@ class ReopenTests(TestCase):
 
     def test_refusals(t) -> None:
         with t.subTest('a refused value and a missing list: the value first'):
-            before = journaled(t.source)
+            before = held(t.source)
 
             with t.assertRaises(ValueError) as caught:
                 update_item(
@@ -64,12 +63,13 @@ class ReopenTests(TestCase):
             t.assertEqual(
                 str(caught.exception), "DUE must be an ISO date, not 'x'"
             )
-            t.assertEqual(journaled(t.source), before)
+            t.assertEqual(held(t.source), before)
 
         with t.subTest('a value that does not read is refused'):
             # One source per case: a call that does not refuse writes.
             source = a_closed_source(t)
             conf: Any = configured({'source_dir': str(source)})
+            before = held(source)
 
             with t.assertRaises(ValueError) as caught:
                 update_item(conf, NOW, selector='ft01ab', due='x')
@@ -77,6 +77,7 @@ class ReopenTests(TestCase):
             t.assertEqual(
                 str(caught.exception), "DUE must be an ISO date, not 'x'"
             )
+            t.assertEqual(held(source), before)
 
         # Each case: the inputs, the message.
         refused: dict[str, tuple[dict[str, Any], str]] = {
@@ -96,15 +97,18 @@ class ReopenTests(TestCase):
             with t.subTest(name):
                 source = a_closed_source(t)
                 conf = configured({'source_dir': str(source)})
+                before = held(source)
 
                 with t.assertRaises(ValueError) as caught:
                     update_item(conf, NOW, **inputs)
 
                 t.assertEqual(str(caught.exception), message)
+                t.assertEqual(held(source), before)
 
         with t.subTest('a list that is not there is refused'):
             source = a_closed_source(t)
             conf = configured({'source_dir': str(source)})
+            before = held(source)
 
             with t.assertRaises(ListError) as unlisted:
                 update_item(conf, NOW, selector='ft01ab', list_name='wrk')
@@ -114,10 +118,12 @@ class ReopenTests(TestCase):
                 f"no list named 'wrk' in {source}; "
                 'available: a-held-list, a-list, another-list',
             )
+            t.assertEqual(held(source), before)
 
     def test_unreadable_journal(t) -> None:
         """A value that does not read is refused before the journal."""
         Journal(t.source).path.write_text('not a record\n', encoding='utf-8')
+        before = held(t.source)
 
         # The journal raises a ValueError too, with a message of its own.
         with t.assertRaises(ValueError) as caught:
@@ -126,6 +132,7 @@ class ReopenTests(TestCase):
         t.assertEqual(
             str(caught.exception), "DUE must be an ISO date, not 'x'"
         )
+        t.assertEqual(held(t.source), before)
 
     def test_selector(t) -> None:
         """A selector that does not name one closed task is refused."""
@@ -155,17 +162,21 @@ class ReopenTests(TestCase):
             with t.subTest(name):
                 source = a_closed_source(t)
                 conf: Any = configured({'source_dir': str(source)})
+                before = held(source)
 
                 with t.assertRaises(error) as caught:
                     update_item(conf, NOW, selector=selector)
 
                 t.assertEqual(str(caught.exception), message)
+                t.assertEqual(held(source), before)
 
     def test_lost_line(t) -> None:
         """The refusal of a closed subtask whose line is lost names its
         parent.
         """
         with t.subTest('a subtask whose line no list and no record holds'):
+            before = held(t.source)
+
             with t.assertRaises(ValueError) as caught:
                 update_item(t.conf, NOW, selector='ls01ab')
 
@@ -174,6 +185,7 @@ class ReopenTests(TestCase):
                 "'A lost subtask' is a subtask of [ID:lp00ab], and "
                 'no list and no record of a closed task holds its line',
             )
+            t.assertEqual(held(t.source), before)
 
         with t.subTest('and no parent id: the path of its last event'):
             source = a_closed_source(t)
@@ -193,6 +205,7 @@ class ReopenTests(TestCase):
                 ('TaskUpdated', 'task/ls02ab', moved),
                 ('TaskCompleted', 'task/ls02ab', closed),
             )
+            before = held(source)
 
             with t.assertRaises(ValueError) as caught:
                 update_item(conf, NOW, selector='ls02ab')
@@ -202,6 +215,7 @@ class ReopenTests(TestCase):
                 "'A lost step' is a subtask of 'A task > A subtask', and "
                 'no list and no record of a closed task holds its line',
             )
+            t.assertEqual(held(source), before)
 
     def test_held_line(t) -> None:
         """A subtask opens in the first list that holds its closed line."""

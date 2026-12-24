@@ -7,14 +7,15 @@ from battodo.lib import annotate_item
 from battodo.selector import SelectionError
 from tests.environment import configured
 from tests.integration.mutate.samples import NOW, a_source
+from tests.sources import held
 
 
 class AnnotateItemTests(TestCase):
     """Behavioral tests for battodo.lib.annotate_item."""
 
     def setUp(t) -> None:
-        source = a_source(t)
-        t.conf: Any = configured({'source_dir': str(source)})
+        t.source = a_source(t)
+        t.conf: Any = configured({'source_dir': str(t.source)})
 
     def test_refusals(t) -> None:
         # Each case: the inputs, the error, the message.
@@ -32,7 +33,10 @@ class AnnotateItemTests(TestCase):
         }
         for name, (inputs, error, message) in refused.items():
             with t.subTest(name):
+                before = held(t.source)
+
                 with t.assertRaises(error) as caught:
                     annotate_item(t.conf, NOW, **inputs)
 
                 t.assertEqual(str(caught.exception), message)
+                t.assertEqual(held(t.source), before)

@@ -7,6 +7,7 @@ from battodo.lib import complete_item
 from battodo.repeat import RepeatError
 from tests.environment import configured
 from tests.integration.mutate.samples import NOW, a_source, a_stepped_source
+from tests.sources import held
 
 
 class CompleteItemTests(TestCase):
@@ -47,21 +48,24 @@ class CompleteItemTests(TestCase):
                 # One source per case: a call that does not refuse writes.
                 source = a_stepped_source(t)
                 conf: Any = configured({'source_dir': str(source)})
+                before = held(source)
 
                 with t.assertRaises(ValueError) as caught:
                     complete_item(conf, NOW, selector=selector)
 
                 t.assertEqual(str(caught.exception), message)
+                t.assertEqual(held(source), before)
 
         with t.subTest('a recurring task, and a subtask with no id'):
             source = a_stepped_source(t)
             conf = configured({'source_dir': str(source)})
-            held = source / 'a-list.md'
-            held.write_text(
+            listed = source / 'a-list.md'
+            listed.write_text(
                 '## Open\n- [ ] A recurring chore [REPEAT:7d]\n'
                 '  - [ ] A hand-written repeating step [REPEAT:3d]\n',
                 encoding='utf-8',
             )
+            before = held(source)
 
             with t.assertRaises(ValueError) as caught:
                 complete_item(conf, NOW, selector='A recurring chore')
@@ -73,12 +77,14 @@ class CompleteItemTests(TestCase):
                 "with task 'A hand-written repeating step' update "
                 '--repeat None',
             )
+            t.assertEqual(held(source), before)
 
         with t.subTest('a repeat that does not read is refused'):
             source = a_source(t)
             conf = configured({'source_dir': str(source)})
             odd = source / 'a-list.md'
             odd.write_text('## Open\n- [ ] An odd one [REPEAT:often]\n')
+            before = held(source)
 
             with t.assertRaises(RepeatError) as unread:
                 complete_item(conf, NOW, selector='An odd one')
@@ -86,3 +92,4 @@ class CompleteItemTests(TestCase):
             t.assertEqual(
                 str(unread.exception), "unrecognised REPEAT value: 'often'"
             )
+            t.assertEqual(held(source), before)
