@@ -4,13 +4,15 @@ from datetime import date
 from functools import cached_property
 from itertools import pairwise
 from pathlib import Path
+from typing import Any
 
 from ..journal import COMPLETED_EVENT, SCRATCHED_EVENT, new_task_id
 from ..parser import Ancestry, TaskNode, TodoDocument
 from ..repeat import next_due
 from ..task import Task
-from .changeset import Changeset, Event, LogEntry, TaskCompletion
+from .changeset import Changeset, Event, LogEntry
 from .id_assignment import IdAssignment
+from .task_event import TaskEvent
 
 
 class Completion:
@@ -131,10 +133,7 @@ class Completion:
     @property
     def entries(self) -> list[str]:
         """The completed-log records, deepest first."""
-        return [
-            LogEntry(self.path, completion).text
-            for completion in self.completions
-        ]
+        return [LogEntry(event).text for event in self._closes]
 
     @property
     def events(self) -> list['Event']:
@@ -147,23 +146,7 @@ class Completion:
     @property
     def _closes(self) -> list['Event']:
         """One event per completion, deepest first."""
-        return [
-            Event(self._kind, stream, completion.payload)
-            for completion, stream in zip(self.completions, self._streams)
-        ]
-
-    @property
-    def _kind(self) -> str:
-        """The event type of each close: a completion or a scratch."""
-        return SCRATCHED_EVENT if self.scratched else COMPLETED_EVENT
-
-    @property
-    def _streams(self) -> list[str]:
-        """The stream of each completion, deepest first."""
-        return [
-            f'task/{self.lines.ids[completion.ancestry.node.raw_index]}'
-            for completion in self.completions
-        ]
+        return [completion.event for completion in self.completions]
 
     @property
     def completions(self) -> list['TaskCompletion']:
@@ -179,6 +162,7 @@ class Completion:
         return [
             TaskCompletion(
                 ancestry,
+                lines.ids[ancestry.node.raw_index],
                 gained if ancestry.node is recurrence else {},
                 day,
                 list_name,
@@ -361,3 +345,70 @@ class CompletionLines:
                 if child.repeat
                 or not all(c.done or c is child for c in parent.children)
         ]  # fmt: skip
+
+
+class TaskCompletion:
+    """One task a completion finishes, as its `TaskCompleted` records it.
+
+    `task_id` names its stream, also where the task had no `[ID:]`.
+    `recurrence_fields` holds the fields that a task the completion
+    reschedules gains, and is empty for every other task. `day` is the
+    day the completion is for, and `list_name` the stem of the list that
+    holds the task. `attrs` holds the attributes of the named task, and None
+    for every other task. `scratched` marks the close of a task that is
+    not completed.
+    """
+
+    def __init__(
+        self,
+        ancestry: Ancestry,
+        task_id: str,
+        recurrence_fields: dict[str, str],
+        day: date,
+        list_name: str,
+        attrs: dict[str, str] | None = None,
+        scratched: bool = False,
+    ) -> None:
+        self._ancestry = ancestry
+        self._task_id = task_id
+        self._recurrence_fields = recurrence_fields
+        self._day = day
+        self._list_name = list_name
+        self._attrs = attrs
+        self._scratched = scratched
+
+    @property
+    def event(self) -> Event:
+        """The delta, the task as it was, its path, its day.
+
+        A close records the path of a top-level task too. The named task
+        also carries its attributes.
+        """
+        return TaskEvent(
+            self._event_type,
+            self._task_id,
+            self._ancestry.node,
+            self._list_name,
+            delta=self._delta,
+            path=self._ancestry.path,
+            attrs=self._attrs,
+            details={'completed_on': self._day.isoformat()},
+        ).event
+
+    @property
+    def _event_type(self) -> str:
+        """The type of the close: a completion or a scratch."""
+        return SCRATCHED_EVENT if self._scratched else COMPLETED_EVENT
+
+    @property
+    def _delta(self) -> dict[str, list[Any]]:
+        """The done or the removal, and each field the task gains.
+
+        A gained field stands against the value it replaces.
+        """
+        node = self._ancestry.node
+        change = 'removed' if self._scratched else 'done'
+        delta: dict[str, list[Any]] = {change: [False, True]}
+        for name, value in self._recurrence_fields.items():
+            delta[name] = [node.fields.get(name), value]
+        return delta

@@ -5,12 +5,10 @@ from ...tests.samples import (
     LIST_PATH,
     OPEN_HEADING,
     bare_node,
-    child_node,
-    grandchild_node,
     named_task,
     parent_node,
 )
-from ..annotation import Annotation, Event, TaskNode
+from ..annotation import Annotation
 
 SRC = 'battodo.mutate.annotation'
 
@@ -169,34 +167,27 @@ class AnnotationTests(TestCase):
 
         t.assertEqual(ret, 'the line as written')
 
-    def test_entries(t) -> None:
-        ret = t.an.entries
-        # A note logs no completed-log record.
-        t.assertEqual(ret, [])
-
-    @patch.object(Annotation, 'payload', new_callable=PropertyMock)
+    @patch.object(Annotation, '_note', new_callable=PropertyMock)
     @patch.object(Annotation, 'stamp', new_callable=PropertyMock)
     @patch.object(Annotation, 'stamped', new_callable=PropertyMock)
     def test_events(
         t,
         stamped: PropertyMock,
         stamp: PropertyMock,
-        payload: PropertyMock,
+        note: PropertyMock,
     ) -> None:
         stamped.return_value = False
         stamp.return_value = sentinel.stamp
-        payload.return_value = sentinel.payload
-        t.an.task_id = '9o71lx'
-        annotated = Event('TaskAnnotated', 'task/9o71lx', sentinel.payload)
+        note.return_value = sentinel.note
 
-        with t.subTest('one TaskAnnotated, on the stream of the task'):
+        with t.subTest('the note alone, for a task with an id'):
             ret = t.an.events
-            t.assertEqual(ret, [annotated])
+            t.assertEqual(ret, [sentinel.note])
 
         with t.subTest('the stamp of a task with no id goes first'):
             stamped.return_value = True
             ret = t.an.events
-            t.assertEqual(ret, [sentinel.stamp, annotated])
+            t.assertEqual(ret, [sentinel.stamp, sentinel.note])
 
     @patch(f'{SRC}.IdAssignment', autospec=True)
     def test_stamp(t, id_assignment: MagicMock) -> None:
@@ -207,50 +198,25 @@ class AnnotationTests(TestCase):
         id_assignment.assert_called_once_with(t.parent, 'pp02cd', 'a-list')
         t.assertIs(ret, id_assignment.return_value.event)
 
-    @patch.object(TaskNode, 'listed_snapshot', autospec=True)
+    @patch(f'{SRC}.TaskEvent', autospec=True)
     @patch.object(Annotation, 'ancestry', new_callable=PropertyMock)
-    @patch.object(Annotation, 'nested', new_callable=PropertyMock)
-    def test_payload(
-        t,
-        nested: PropertyMock,
-        ancestry: PropertyMock,
-        snapshot: MagicMock,
-    ) -> None:
-        nested.return_value = False
-        ancestry.return_value = MagicMock(spec=['path'])
-        ancestry.return_value.path = 'a path'
-        snapshot.return_value = sentinel.snapshot
+    def test__note(t, ancestry: PropertyMock, task_event: MagicMock) -> None:
+        ancestry.return_value = MagicMock(spec=['nested_path'])
+        ancestry.return_value.nested_path = 'a path'
+        t.an.task_id = '9o71lx'
 
-        with t.subTest('the state of the task and the attributes, no delta'):
-            ret = t.an.payload
+        ret = t.an._note
 
-            snapshot.assert_called_once_with(t.parent, 'a-list')
-            t.assertEqual(
-                ret,
-                {'snapshot': sentinel.snapshot, 'attrs': {'note': 'a note'}},
-            )
-
-        with t.subTest('a subtask records where it sits'):
-            nested.return_value = True
-            ret = t.an.payload
-            t.assertEqual(
-                ret,
-                {
-                    'snapshot': sentinel.snapshot,
-                    'ancestry': 'a path',
-                    'attrs': {'note': 'a note'},
-                },
-            )
-
-    def test_nested(t) -> None:
-        with t.subTest('a top-level task is not nested'):
-            ret = t.an.nested
-            t.assertFalse(ret)
-
-        with t.subTest('a subtask is, at any depth'):
-            t.task.ancestry = [t.parent, child_node(), grandchild_node()]
-            ret = t.an.nested
-            t.assertTrue(ret)
+        # The state of the task and the attributes, and no delta.
+        task_event.assert_called_once_with(
+            'TaskAnnotated',
+            '9o71lx',
+            t.parent,
+            'a-list',
+            path='a path',
+            attrs={'note': 'a note'},
+        )
+        t.assertIs(ret, task_event.return_value.event)
 
     @patch(f'{SRC}.Ancestry', autospec=True)
     def test_ancestry(t, ancestry: MagicMock) -> None:

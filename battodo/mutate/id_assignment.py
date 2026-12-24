@@ -3,6 +3,7 @@
 from ..journal import UPDATED_EVENT
 from ..parser import TaskNode
 from .changeset import Event
+from .task_event import TaskEvent
 
 
 class IdAssignment:
@@ -16,8 +17,10 @@ class IdAssignment:
     @property
     def event(self) -> Event:
         """The new id against nothing, on the stream it names."""
-        payload = {
-            'delta': {'ID': [None, self.task_id]},
-            'snapshot': self.node.listed_snapshot(self.list_name),
-        }
-        return Event(UPDATED_EVENT, f'task/{self.task_id}', payload)
+        return TaskEvent(
+            UPDATED_EVENT,
+            self.task_id,
+            self.node,
+            self.list_name,
+            delta={'ID': [None, self.task_id]},
+        ).event

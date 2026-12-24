@@ -45,9 +45,8 @@ from .changeset import (
     CompletedLog,
     Event,
     LogEntry,
-    TaskCompletion,
 )
-from .completion import Completion, CompletionLines
+from .completion import Completion, CompletionLines, TaskCompletion
 from .named_list import ListError
 from .reopen import Reopen
 from .update import Update

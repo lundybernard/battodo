@@ -16,7 +16,6 @@ from ..addition import (
     OPEN_HEADING,
     AddedLine,
     Addition,
-    Event,
     SubtaskAddition,
 )
 
@@ -186,11 +185,6 @@ class AdditionTests(TestCase):
             supplied_description.assert_called_once_with('A description')
             t.assertIs(ret, supplied_description.return_value.lines)
 
-    def test_entries(t) -> None:
-        ret = t.ad.entries
-        # An add logs no completed-log record.
-        t.assertEqual(ret, [])
-
     @patch.object(Addition, 'supplied', new_callable=PropertyMock)
     def test_written(t, supplied: PropertyMock) -> None:
         supplied.return_value = MagicMock(spec=['ordered'])
@@ -245,7 +239,6 @@ class AdditionTests(TestCase):
         entry.return_value = 'the line as written'
         block.return_value = 'the block as written'
         written.return_value = sentinel.written
-        t.ad.task_id = 'zz01ab'
         t.ad.attrs = sentinel.attrs
         t.ad.path = LIST_PATH
 
@@ -259,16 +252,7 @@ class AdditionTests(TestCase):
             'a-list',
             sentinel.attrs,
         )
-        t.assertEqual(
-            ret,
-            [
-                Event(
-                    'TaskAdded',
-                    'task/zz01ab',
-                    added_line.return_value.payload,
-                ),
-            ],
-        )
+        t.assertEqual(ret, [added_line.return_value.event])
 
 
 class SubtaskAdditionTests(TestCase):
@@ -559,65 +543,59 @@ class SubtaskAdditionTests(TestCase):
             supplied_description.assert_called_once_with('A description')
             t.assertIs(ret, supplied_description.return_value.lines)
 
-    def test_entries(t) -> None:
-        ret = t.sa.entries
-        # An add logs no completed-log record.
-        t.assertEqual(ret, [])
-
-    @patch(f'{SRC}.AddedLine', autospec=True)
+    @patch.object(SubtaskAddition, '_added', new_callable=PropertyMock)
     @patch.object(SubtaskAddition, 'stamp', new_callable=PropertyMock)
     @patch.object(SubtaskAddition, 'stamped', new_callable=PropertyMock)
-    @patch.object(SubtaskAddition, 'written', new_callable=PropertyMock)
-    @patch.object(SubtaskAddition, 'block', new_callable=PropertyMock)
-    @patch.object(SubtaskAddition, 'entry', new_callable=PropertyMock)
     def test_events(
         t,
-        entry: PropertyMock,
-        block: PropertyMock,
-        written: PropertyMock,
         stamped: PropertyMock,
         stamp: PropertyMock,
-        added_line: MagicMock,
+        added: PropertyMock,
     ) -> None:
-        entry.return_value = 'the line as written'
-        block.return_value = 'the block as written'
-        written.return_value = sentinel.written
-        stamped.return_value = False
         stamp.return_value = sentinel.stamp
-        added_line.return_value.payload = {'delta': sentinel.delta}
-        t.sa.task_id = 'cc03ef'
-        t.sa.parent_id = '9o71lx'
-        t.sa.attrs = sentinel.attrs
-        t.sa.path = LIST_PATH
+        added.return_value = sentinel.added
 
-        with t.subTest('one TaskAdded, which names the parent'):
+        with t.subTest('a parent with an id: the TaskAdded alone'):
+            stamped.return_value = False
             ret = t.sa.events
-
-            # The TaskAdded carries the attributes and names the list.
-            added_line.assert_called_once_with(
-                'the block as written',
-                sentinel.written,
-                'a-list',
-                sentinel.attrs,
-            )
-            t.assertEqual(
-                ret,
-                [
-                    Event(
-                        'TaskAdded',
-                        'task/cc03ef',
-                        {'delta': sentinel.delta, 'parent': '9o71lx'},
-                    ),
-                ],
-            )
+            t.assertEqual(ret, [sentinel.added])
 
         with t.subTest('the stamp of a parent with no id goes first'):
+            stamped.reset_mock()
+            stamp.reset_mock()
+            added.reset_mock()
             stamped.return_value = True
 
             ret = t.sa.events
 
-            t.assertEqual(len(ret), 2)
-            t.assertIs(ret[0], sentinel.stamp)
+            t.assertEqual(ret, [sentinel.stamp, sentinel.added])
+
+    @patch(f'{SRC}.AddedLine', autospec=True)
+    @patch.object(SubtaskAddition, 'written', new_callable=PropertyMock)
+    @patch.object(SubtaskAddition, 'block', new_callable=PropertyMock)
+    def test__added(
+        t,
+        block: PropertyMock,
+        written: PropertyMock,
+        added_line: MagicMock,
+    ) -> None:
+        block.return_value = 'the block as written'
+        written.return_value = sentinel.written
+        t.sa.parent_id = '9o71lx'
+        t.sa.attrs = sentinel.attrs
+        t.sa.path = LIST_PATH
+
+        ret = t.sa._added
+
+        # It names the list and the parent, and carries the attributes.
+        added_line.assert_called_once_with(
+            'the block as written',
+            sentinel.written,
+            'a-list',
+            sentinel.attrs,
+            '9o71lx',
+        )
+        t.assertIs(ret, added_line.return_value.event)
 
     @patch(f'{SRC}.IdAssignment', autospec=True)
     @patch.object(SubtaskAddition, 'node', new_callable=PropertyMock)
@@ -642,30 +620,40 @@ class AddedLineTests(TestCase):
             'the line as written',
             {'P': '3', 'ID': 'zz01ab'},
             'a-list',
+            # Default: attrs=None,
+            # Default: parent_id=None,
         )
 
+    @patch(f'{SRC}.TaskEvent', autospec=True)
     @patch.object(AddedLine, 'node', new_callable=PropertyMock)
-    def test_payload(t, node: PropertyMock) -> None:
-        node.return_value = MagicMock(spec=['listed_snapshot'])
-        listed_snapshot = node.return_value.listed_snapshot
-        listed_snapshot.return_value = sentinel.snapshot
+    def test_event(t, node: PropertyMock, task_event: MagicMock) -> None:
+        node.return_value = sentinel.node
+        t.al.attrs = {'cost': '45.00'}
+        t.al._parent_id = '9o71lx'
 
-        with t.subTest('each field against nothing, the line and its list'):
-            ret = t.al.payload
+        ret = t.al.event
 
-            listed_snapshot.assert_called_once_with('a-list')
-            t.assertEqual(
-                ret,
-                {
-                    'delta': {'P': [None, '3'], 'ID': [None, 'zz01ab']},
-                    'snapshot': sentinel.snapshot,
-                },
-            )
+        # Each field against nothing, on the stream of the id written.
+        task_event.assert_called_once_with(
+            'TaskAdded',
+            'zz01ab',
+            sentinel.node,
+            'a-list',
+            delta={'P': [None, '3'], 'ID': [None, 'zz01ab']},
+            attrs={'cost': '45.00'},
+            details={'parent': '9o71lx'},
+        )
+        t.assertIs(ret, task_event.return_value.event)
 
-        with t.subTest('the attributes, where any are given'):
-            t.al.attrs = {'cost': '45.00'}
-            ret = t.al.payload
-            t.assertEqual(ret['attrs'], {'cost': '45.00'})
+    def test__parent(t) -> None:
+        with t.subTest('default parameters: no parent'):
+            ret = t.al._parent
+            t.assertIsNone(ret)
+
+        with t.subTest('the parent of a subtask, by its id'):
+            t.al._parent_id = '9o71lx'
+            ret = t.al._parent
+            t.assertEqual(ret, {'parent': '9o71lx'})
 
     @patch(f'{SRC}.TodoDocument', autospec=True)
     def test_node(t, todo_document: MagicMock) -> None:

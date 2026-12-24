@@ -10,6 +10,7 @@ from ..supplied import SuppliedEdit
 from ..task import Task
 from .changeset import Changeset, Event
 from .named_list import NamedList
+from .task_event import TaskEvent
 
 
 class Update:
@@ -297,31 +298,22 @@ class Update:
         return self.document.lines[self.node.raw_index]
 
     @property
-    def entries(self) -> list[str]:
-        """None: an update logs no completed-log record."""
-        return []
-
-    @property
     def events(self) -> list['Event']:
-        """One `TaskUpdated`, on the stream of the task."""
-        return [Event(UPDATED_EVENT, f'task/{self.task_id}', self.payload)]
+        """One `TaskUpdated`, on the stream of the task.
 
-    @property
-    def payload(self) -> dict[str, Any]:
-        """What changed, from what, where a subtask sits, and attributes.
-
-        A top-level task's ancestry is its own title, which the snapshot
-        already carries.
+        A move names the list the task leaves.
         """
-        payload: dict[str, Any] = {
-            'delta': self.delta,
-            'snapshot': self.node.listed_snapshot(self.task.path.stem),
-        }
-        if self.nested:
-            payload['ancestry'] = self.ancestry.path
-        if self.attrs:
-            payload['attrs'] = self.attrs
-        return payload
+        return [
+            TaskEvent(
+                UPDATED_EVENT,
+                self.task_id,
+                self.node,
+                self.task.path.stem,
+                delta=self.delta,
+                path=self.ancestry.nested_path,
+                attrs=self.attrs,
+            ).event
+        ]
 
     @property
     def delta(self) -> dict[str, list[Any]]:

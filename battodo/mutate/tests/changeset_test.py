@@ -3,22 +3,12 @@ from pathlib import Path
 from unittest import TestCase
 from unittest.mock import MagicMock, PropertyMock, call, patch, sentinel
 
-from ...tests.samples import (
-    GIVEN_DAY,
-    LIST_PATH,
-    SOURCE,
-    TODAY,
-    TaskNode,
-    ancestry_of,
-    child_node,
-    parent_node,
-)
+from ...tests.samples import LIST_PATH, SOURCE
 from ..changeset import (
     Changeset,
     CompletedLog,
     Event,
     LogEntry,
-    TaskCompletion,
 )
 
 SRC = 'battodo.mutate.changeset'
@@ -101,15 +91,14 @@ class ChangesetTests(TestCase):
                 t.path: 'the list as written',
                 t.other: 'the other list as written',
             },
-            ['a record'],
             t.events,
             t.path,
             SOURCE,
         )
 
     def test_from_mutation(t) -> None:
-        members = ['lists', 'entries', 'events', 'path', 'source']
-        values = [{LIST_PATH: 'the list'}, ['a record'], t.events, LIST_PATH]
+        members = ['lists', 'events', 'path', 'source']
+        values = [{LIST_PATH: 'the list'}, t.events, LIST_PATH]
         mutation = MagicMock(spec=members)
         # Each read of the write object goes on one record, in order.
         reads = MagicMock(spec=members)
@@ -124,14 +113,13 @@ class ChangesetTests(TestCase):
 
             t.assertEqual(reads.mock_calls, every_read)
             t.assertEqual(
-                [ret.lists, ret.entries, ret.events, ret.path, ret.source],
+                [ret.lists, ret.events, ret.path, ret.source],
                 [*values, SOURCE],
             )
 
         refused = {
             'a refused list: nothing else is read': 1,
-            'a refused record: no event is read': 2,
-            'a refused event: nothing after it is read': 3,
+            'a refused event: nothing after it is read': 2,
         }
         for name, count in refused.items():
             with t.subTest(name):
@@ -147,7 +135,14 @@ class ChangesetTests(TestCase):
 
     @patch(f'{SRC}.Journal', autospec=True)
     @patch(f'{SRC}.CompletedLog', autospec=True)
-    def test_write(t, completed_log: MagicMock, journal: MagicMock) -> None:
+    @patch.object(Changeset, '_entries', new_callable=PropertyMock)
+    def test_write(
+        t,
+        entries: PropertyMock,
+        completed_log: MagicMock,
+        journal: MagicMock,
+    ) -> None:
+        entries.return_value = ['a record']
         steps: list[str] = []
         t.path.write_text.side_effect = lambda text: steps.append('list')
         t.other.write_text.side_effect = lambda text: steps.append('other')
@@ -203,192 +198,117 @@ class ChangesetTests(TestCase):
 
             t.assertEqual(steps, ['other', 'log', 'event', 'event'])
 
+    @patch(f'{SRC}.LogEntry', autospec=True)
+    def test__entries(t, log_entry: MagicMock) -> None:
+        log_entry.return_value.text = 'a record'
 
-class TaskCompletionTests(TestCase):
-    """Unit tests for battodo.mutate.TaskCompletion."""
+        with t.subTest('a record of each close, in the order of the events'):
+            done = Event('TaskCompleted', 'task/cc03ef', sentinel.done)
+            scratched = Event('TaskScratched', 'task/pp02cd', sentinel.gone)
+            t.cs.events = [t.events[0], done, scratched]
 
-    def setUp(t) -> None:
-        t.node = parent_node()
-        t.tc = TaskCompletion(
-            ancestry_of(t.node, path='a path'),
-            {},
-            GIVEN_DAY,
-            'a-list',
-        )
-
-    @patch.object(TaskNode, 'listed_snapshot', autospec=True)
-    @patch.object(TaskCompletion, 'delta', new_callable=PropertyMock)
-    def test_payload(t, delta: PropertyMock, snapshot: MagicMock) -> None:
-        delta.return_value = sentinel.delta
-        snapshot.return_value = sentinel.snapshot
-
-        with t.subTest('the delta, the task as it was, its path, its day'):
-            ret = t.tc.payload
-
-            snapshot.assert_called_once_with(t.node, 'a-list')
-            t.assertEqual(
-                ret,
-                {
-                    'delta': sentinel.delta,
-                    'snapshot': sentinel.snapshot,
-                    'ancestry': 'a path',
-                    'completed_on': '2026-08-01',
-                },
-            )
-
-        with t.subTest('the attributes of the named task'):
-            t.tc.attrs = {'cost': '45.00'}
-
-            ret = t.tc.payload
+            ret = t.cs._entries
 
             t.assertEqual(
-                ret,
-                {
-                    'delta': sentinel.delta,
-                    'snapshot': sentinel.snapshot,
-                    'ancestry': 'a path',
-                    'attrs': {'cost': '45.00'},
-                    'completed_on': '2026-08-01',
-                },
+                log_entry.call_args_list,
+                [call(done), call(scratched)],
             )
+            t.assertEqual(ret, ['a record', 'a record'])
 
-    def test_delta(t) -> None:
-        with t.subTest('the done'):
-            ret = t.tc.delta
-            t.assertEqual(ret, {'done': [False, True]})
+        with t.subTest('no other event takes a record'):
+            log_entry.reset_mock()
+            others = ['TaskAdded', 'TaskUpdated', 'TaskAnnotated']
+            t.cs.events = [Event(other, 'task/pp02cd', {}) for other in others]
 
-        with t.subTest('each field the task gains, against its own'):
-            t.node.fields['DUE'] = '2026-08-05'
-            t.node.fields['ADDED'] = '2026-07-06'
-            t.tc.recurrence_fields = {
-                'DUE': '2026-08-15',
-                'ADDED': '2026-08-01',
-            }
+            ret = t.cs._entries
 
-            ret = t.tc.delta
-
-            t.assertEqual(
-                ret,
-                {
-                    'done': [False, True],
-                    'DUE': ['2026-08-05', '2026-08-15'],
-                    'ADDED': ['2026-07-06', '2026-08-01'],
-                },
-            )
-
-        with t.subTest('a field the task does not carry stands against None'):
-            t.tc.ancestry = ancestry_of(t.node, child_node())
-            t.tc.recurrence_fields = {'DUE': '2026-08-15'}
-
-            ret = t.tc.delta
-
-            t.assertEqual(
-                ret,
-                {
-                    'done': [False, True],
-                    'DUE': [None, '2026-08-15'],
-                },
-            )
-
-        with t.subTest('a scratch records the removal instead'):
-            t.tc.recurrence_fields = {}
-            t.tc.scratched = True
-            ret = t.tc.delta
-            t.assertEqual(ret, {'removed': [False, True]})
-
-    def test_status(t) -> None:
-        with t.subTest('a completion: DONE'):
-            ret = t.tc.status
-            t.assertEqual(ret, 'DONE')
-
-        with t.subTest('a scratch: SCRATCHED'):
-            t.tc.scratched = True
-            ret = t.tc.status
-            t.assertEqual(ret, 'SCRATCHED')
+            t.assertEqual(ret, [])
 
 
 class LogEntryTests(TestCase):
     """Unit tests for battodo.mutate.LogEntry."""
 
     def setUp(t) -> None:
-        t.logged = MagicMock(spec=['ancestry', 'day', 'status', 'attrs'])
-        t.logged.ancestry = MagicMock(spec=['path', 'node'])
-        t.logged.ancestry.path = 'A task > A subtask of it'
-        t.logged.ancestry.node = MagicMock(spec=['schema_fields'])
-        t.logged.ancestry.node.schema_fields = {
-            'LOE': '2',
-            'DUE': '2026-08-20',
+        t.payload = {
+            'snapshot': {
+                'fields': {
+                    'TAGS': 'a-tag',
+                    'ID': 'zz01ab',
+                    'REPEAT': '7d',
+                    'ADDED': '2026-07-01',
+                    'DUE': '2026-08-20',
+                    'LOE': '1',
+                    'P': '2',
+                },
+                'list': 'a-list',
+            },
+            'ancestry': 'A task > A subtask of it',
+            'completed_on': '2026-08-08',
         }
-        t.logged.day = TODAY
-        t.logged.status = 'DONE'
-        t.logged.attrs = None
-        t.le = LogEntry(LIST_PATH, t.logged)
+        t.le = LogEntry(Event('TaskCompleted', 'task/zz01ab', t.payload))
 
-    @patch.object(LogEntry, 'attributes', new_callable=PropertyMock)
-    @patch.object(LogEntry, 'fields', new_callable=PropertyMock)
+    @patch.object(LogEntry, '_attributes', new_callable=PropertyMock)
+    @patch.object(LogEntry, '_fields', new_callable=PropertyMock)
+    @patch.object(LogEntry, '_columns', new_callable=PropertyMock)
     def test_text(
         t,
+        columns: PropertyMock,
         fields: PropertyMock,
         attributes: PropertyMock,
     ) -> None:
-        attributes.return_value = ''
-
-        with t.subTest('the day, the list, the status, the path, the fields'):
-            fields.return_value = '[LOE:2]'
-
-            ret = t.le.text
-
-            t.assertEqual(
-                ret,
-                '2026-08-08 | a-list | DONE | A task > A subtask of it [LOE:2]',
-            )
-
-        with t.subTest('a task with no SCHEMA.md field ends at its path'):
-            fields.return_value = ''
-
-            ret = t.le.text
-
-            t.assertEqual(
-                ret,
-                '2026-08-08 | a-list | DONE | A task > A subtask of it',
-            )
-
-        with t.subTest('the attributes come last'):
-            attributes.return_value = '[attrs:{}]'
-
-            ret = t.le.text
-
-            t.assertEqual(
-                ret,
-                '2026-08-08 | a-list | DONE | A task > A subtask of it '
+        columns.return_value = 'the columns'
+        cases = {
+            'the columns, the fields, the attributes': (
+                '[LOE:2]',
                 '[attrs:{}]',
+                'the columns [LOE:2] [attrs:{}]',
+            ),
+            'no SCHEMA.md field': ('', '[attrs:{}]', 'the columns [attrs:{}]'),
+            'no attributes': ('[LOE:2]', '', 'the columns [LOE:2]'),
+            'neither: it ends at the path': ('', '', 'the columns'),
+        }
+        for name, (shown, block, expected) in cases.items():
+            with t.subTest(name):
+                fields.return_value = shown
+                attributes.return_value = block
+
+                ret = t.le.text
+
+                t.assertEqual(ret, expected)
+
+    def test__columns(t) -> None:
+        ret = t.le._columns
+        # The day, the list, the status and the path.
+        t.assertEqual(
+            ret,
+            '2026-08-08 | a-list | DONE | A task > A subtask of it',
+        )
+
+    def test__fields(t) -> None:
+        with t.subTest('the fields of SCHEMA.md, in its order'):
+            ret = t.le._fields
+            t.assertEqual(
+                ret,
+                '[P:2] [LOE:1] [DUE:2026-08-20] [REPEAT:7d] [TAGS:a-tag]',
             )
 
-    def test_day(t) -> None:
-        ret = t.le.day
-        t.assertEqual(ret, TODAY)
+        with t.subTest('a task that carries none of them'):
+            t.payload['snapshot'] = {'fields': {'ID': 'zz01ab'}}
+            ret = t.le._fields
+            t.assertEqual(ret, '')
 
-    def test_category(t) -> None:
-        ret = t.le.category
-        t.assertEqual(ret, 'a-list')
+    def test__attributes(t) -> None:
+        with t.subTest('no attributes write no block'):
+            ret = t.le._attributes
+            t.assertEqual(ret, '')
 
-    def test_status(t) -> None:
-        ret = t.le.status
-        t.assertEqual(ret, 'DONE')
-
-    def test_title(t) -> None:
-        ret = t.le.title
-        t.assertEqual(ret, 'A task > A subtask of it')
-
-    def test_fields(t) -> None:
-        ret = t.le.fields
-        t.assertEqual(ret, '[LOE:2] [DUE:2026-08-20]')
-
-    def test_attributes(t) -> None:
         with t.subTest('a JSON object in a block of its own'):
-            t.logged.attrs = {'cost': '45.00', 'note': 'Paid] "cash", cost=5'}
+            t.payload['attrs'] = {
+                'cost': '45.00',
+                'note': 'Paid] "cash", cost=5',
+            }
 
-            ret = t.le.attributes
+            ret = t.le._attributes
 
             t.assertEqual(
                 ret,
@@ -396,16 +316,35 @@ class LogEntryTests(TestCase):
             )
 
         with t.subTest('in ASCII, so no character can break the line'):
-            t.logged.attrs = {'note': 'caf\u00e9\u2028'}
-            ret = t.le.attributes
+            t.payload['attrs'] = {'note': 'caf\u00e9\u2028'}
+            ret = t.le._attributes
             t.assertEqual(ret, '[attrs:{"note": "caf\\u00e9\\u2028"}]')
 
-        cases: dict[str, dict[str, str] | None] = {
-            'no attributes': None,
-            'an empty map': {},
-        }
-        for name, attrs in cases.items():
-            with t.subTest(f'{name} write no block'):
-                t.logged.attrs = attrs
-                ret = t.le.attributes
-                t.assertEqual(ret, '')
+    def test__day(t) -> None:
+        ret = t.le._day
+        t.assertEqual(ret, '2026-08-08')
+
+    def test__category(t) -> None:
+        ret = t.le._category
+        t.assertEqual(ret, 'a-list')
+
+    def test__status(t) -> None:
+        cases = {'TaskCompleted': 'DONE', 'TaskScratched': 'SCRATCHED'}
+        for event_type, expected in cases.items():
+            with t.subTest(event_type):
+                t.le._event = Event(event_type, 'task/zz01ab', t.payload)
+                ret = t.le._status
+                t.assertEqual(ret, expected)
+
+    def test__title(t) -> None:
+        ret = t.le._title
+        t.assertEqual(ret, 'A task > A subtask of it')
+
+    def test__task_fields(t) -> None:
+        t.payload['snapshot'] = {'fields': {'ID': 'zz01ab'}}
+        ret = t.le._task_fields
+        t.assertEqual(ret, {'ID': 'zz01ab'})
+
+    def test__snapshot(t) -> None:
+        ret = t.le._snapshot
+        t.assertIs(ret, t.payload['snapshot'])

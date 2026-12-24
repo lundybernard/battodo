@@ -458,15 +458,6 @@ class TaskNode:
         return {**self.snapshot, 'list': list_name}
 
     @property
-    def schema_fields(self) -> dict[str, str]:
-        """The fields SCHEMA.md names, in its order."""
-        return {
-            name: self.fields[name]
-            for name in SCHEMA_FIELDS
-                if name in self.fields
-        }  # fmt: skip
-
-    @property
     def needs_added(self) -> bool:
         """Whether an open top-level task with no `[ADDED:]` takes one.
 
@@ -691,6 +682,15 @@ class Ancestry:
     def nested(self) -> bool:
         """Whether the task sits below another task, at any depth."""
         return len(self.tasks) > 1
+
+    @property
+    def nested_path(self) -> str | None:
+        """The path of a nested task, or None for a top-level task.
+
+        The path of a top-level task is its own title, which the snapshot
+        of its event already carries.
+        """
+        return self.path if self.nested else None
 
     @property
     def path(self) -> str:

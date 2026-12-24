@@ -14,7 +14,7 @@ from ...tests.samples import (
     named_task,
     parent_node,
 )
-from ..update import Event, TaskNode, Update
+from ..update import Update
 
 SRC = 'battodo.mutate.update'
 
@@ -499,71 +499,38 @@ class UpdateTests(TestCase):
 
         t.assertEqual(ret, 'the line as written')
 
-    def test_entries(t) -> None:
-        ret = t.up.entries
-        # An update logs no completed-log record.
-        t.assertEqual(ret, [])
-
-    @patch.object(Update, 'payload', new_callable=PropertyMock)
-    def test_events(t, payload: PropertyMock) -> None:
-        payload.return_value = sentinel.payload
-        t.up.task_id = '9o71lx'
-
-        ret = t.up.events
-
-        t.assertEqual(
-            ret,
-            [Event('TaskUpdated', 'task/9o71lx', sentinel.payload)],
-        )
-
-    @patch.object(TaskNode, 'listed_snapshot', autospec=True)
+    @patch(f'{SRC}.TaskEvent', autospec=True)
     @patch.object(Update, 'ancestry', new_callable=PropertyMock)
-    @patch.object(Update, 'nested', new_callable=PropertyMock)
     @patch.object(Update, 'node', new_callable=PropertyMock)
     @patch.object(Update, 'delta', new_callable=PropertyMock)
-    def test_payload(
+    def test_events(
         t,
         delta: PropertyMock,
         node: PropertyMock,
-        nested: PropertyMock,
         ancestry: PropertyMock,
-        snapshot: MagicMock,
+        task_event: MagicMock,
     ) -> None:
         delta.return_value = sentinel.delta
         node.return_value = t.parent
-        nested.return_value = False
-        ancestry.return_value = MagicMock(spec=['path'])
-        ancestry.return_value.path = 'a path'
-        snapshot.return_value = sentinel.snapshot
+        ancestry.return_value = MagicMock(spec=['nested_path'])
+        ancestry.return_value.nested_path = 'a path'
+        t.up.task_id = '9o71lx'
+        t.up.attrs = {'cost': '45.00'}
+        # The list the task joins, which the event does not name.
+        t.up.path = ANOTHER_PATH
 
-        with t.subTest('the delta, and the state it changed from'):
-            ret = t.up.payload
+        ret = t.up.events
 
-            snapshot.assert_called_once_with(t.parent, 'a-list')
-            t.assertEqual(
-                ret,
-                {'delta': sentinel.delta, 'snapshot': sentinel.snapshot},
-            )
-
-        with t.subTest('a subtask records where it sits'):
-            nested.return_value = True
-            ret = t.up.payload
-            t.assertEqual(ret['ancestry'], 'a path')
-
-        with t.subTest('the attributes, where any are given'):
-            nested.return_value = False
-            t.up.attrs = {'cost': '45.00'}
-
-            ret = t.up.payload
-
-            t.assertEqual(
-                ret,
-                {
-                    'delta': sentinel.delta,
-                    'snapshot': sentinel.snapshot,
-                    'attrs': {'cost': '45.00'},
-                },
-            )
+        task_event.assert_called_once_with(
+            'TaskUpdated',
+            '9o71lx',
+            t.parent,
+            'a-list',
+            delta=sentinel.delta,
+            path='a path',
+            attrs={'cost': '45.00'},
+        )
+        t.assertEqual(ret, [task_event.return_value.event])
 
     @patch.object(Update, 'moved', new_callable=PropertyMock)
     @patch.object(Update, 'edit', new_callable=PropertyMock)

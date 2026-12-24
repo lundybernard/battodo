@@ -17,7 +17,7 @@ from ...tests.samples import (
 from ..completion import (
     Completion,
     CompletionLines,
-    Event,
+    TaskCompletion,
     TaskNode,
 )
 
@@ -174,28 +174,23 @@ class CompletionTests(TestCase):
         t.assertIs(ret, t.task.today)
 
     @patch(f'{SRC}.LogEntry', autospec=True)
-    @patch.object(Completion, 'completions', new_callable=PropertyMock)
+    @patch.object(Completion, '_closes', new_callable=PropertyMock)
     def test_entries(
         t,
-        completions: PropertyMock,
+        closes: PropertyMock,
         log_entry: MagicMock,
     ) -> None:
+        closes.return_value = [sentinel.below, sentinel.top]
         log_entry.return_value.text = 'a record'
-        below = MagicMock(spec=['ancestry'])
-        below.ancestry = ancestry_of(t.parent, t.child)
-        top = MagicMock(spec=['ancestry'])
-        top.ancestry = ancestry_of(t.parent)
 
-        with t.subTest('one record a task finished, deepest first'):
-            completions.return_value = [below, top]
+        ret = t.co.entries
 
-            ret = t.co.entries
-
-            t.assertEqual(
-                log_entry.call_args_list,
-                [call(LIST_PATH, below), call(LIST_PATH, top)],
-            )
-            t.assertEqual(ret, ['a record', 'a record'])
+        # One record a task finished, deepest first.
+        t.assertEqual(
+            log_entry.call_args_list,
+            [call(sentinel.below), call(sentinel.top)],
+        )
+        t.assertEqual(ret, ['a record', 'a record'])
 
     @patch(f'{SRC}.TaskCompletion', autospec=True)
     @patch.object(Completion, 'completed_on', new_callable=PropertyMock)
@@ -206,9 +201,10 @@ class CompletionTests(TestCase):
     ) -> None:
         below, top = ancestry_of(t.parent, t.child), ancestry_of(t.parent)
         lines = MagicMock(
-            spec=['ancestries', 'recurrence', 'recurrence_fields']
+            spec=['ancestries', 'ids', 'recurrence', 'recurrence_fields']
         )
         lines.ancestries = [below, top]
+        lines.ids = {3: 'zz01ab', 1: '9o71lx'}
         lines.recurrence_fields = sentinel.recurrence_fields
         t.co.lines = lines
         completed_on.return_value = GIVEN_DAY
@@ -224,9 +220,15 @@ class CompletionTests(TestCase):
                 task_completion.call_args_list,
                 [
                     call(
-                        below, {}, GIVEN_DAY, 'a-list', sentinel.attrs, False
+                        below,
+                        'zz01ab',
+                        {},
+                        GIVEN_DAY,
+                        'a-list',
+                        sentinel.attrs,
+                        False,
                     ),
-                    call(top, {}, GIVEN_DAY, 'a-list', None, False),
+                    call(top, '9o71lx', {}, GIVEN_DAY, 'a-list', None, False),
                 ],
             )
             t.assertEqual(ret, [task_completion.return_value] * 2)
@@ -241,10 +243,17 @@ class CompletionTests(TestCase):
                 task_completion.call_args_list,
                 [
                     call(
-                        below, {}, GIVEN_DAY, 'a-list', sentinel.attrs, False
+                        below,
+                        'zz01ab',
+                        {},
+                        GIVEN_DAY,
+                        'a-list',
+                        sentinel.attrs,
+                        False,
                     ),
                     call(
                         top,
+                        '9o71lx',
                         sentinel.recurrence_fields,
                         GIVEN_DAY,
                         'a-list',
@@ -265,13 +274,14 @@ class CompletionTests(TestCase):
                 [
                     call(
                         below,
+                        'zz01ab',
                         sentinel.recurrence_fields,
                         GIVEN_DAY,
                         'a-list',
                         sentinel.attrs,
                         False,
                     ),
-                    call(top, {}, GIVEN_DAY, 'a-list', None, False),
+                    call(top, '9o71lx', {}, GIVEN_DAY, 'a-list', None, False),
                 ],
             )
 
@@ -284,7 +294,7 @@ class CompletionTests(TestCase):
             _ = t.co.completions
 
             task_completion.assert_called_once_with(
-                below, {}, GIVEN_DAY, 'a-list', sentinel.attrs, True
+                below, 'zz01ab', {}, GIVEN_DAY, 'a-list', sentinel.attrs, True
             )
 
     @patch.object(Completion, '_closes', new_callable=PropertyMock)
@@ -302,67 +312,16 @@ class CompletionTests(TestCase):
         # Each id stamp, then each close.
         t.assertEqual(ret, [sentinel.stamp, sentinel.close])
 
-    @patch.object(Completion, '_streams', new_callable=PropertyMock)
     @patch.object(Completion, 'completions', new_callable=PropertyMock)
-    def test_closes(
-        t,
-        completions: PropertyMock,
-        streams: PropertyMock,
-    ) -> None:
-        below = MagicMock(spec=['payload'])
-        below.payload = sentinel.below
-        top = MagicMock(spec=['payload'])
-        top.payload = sentinel.top
+    def test__closes(t, completions: PropertyMock) -> None:
+        below = MagicMock(spec=['event'], event=sentinel.below)
+        top = MagicMock(spec=['event'], event=sentinel.top)
         completions.return_value = [below, top]
-        streams.return_value = ['task/zz01ab', 'task/9o71lx']
 
-        with t.subTest('one TaskCompleted a completion, deepest first'):
-            ret = t.co._closes
-            t.assertEqual(
-                ret,
-                [
-                    Event('TaskCompleted', 'task/zz01ab', sentinel.below),
-                    Event('TaskCompleted', 'task/9o71lx', sentinel.top),
-                ],
-            )
+        ret = t.co._closes
 
-        with t.subTest('a scratch: one TaskScratched each'):
-            completions.return_value = [below]
-            streams.return_value = ['task/zz01ab']
-            t.co.scratched = True
-
-            ret = t.co._closes
-
-            t.assertEqual(
-                ret,
-                [Event('TaskScratched', 'task/zz01ab', sentinel.below)],
-            )
-
-    def test_kind(t) -> None:
-        cases = {
-            'a completion': (False, 'TaskCompleted'),
-            'a scratch': (True, 'TaskScratched'),
-        }
-        for name, (scratched, expected) in cases.items():
-            with t.subTest(name):
-                t.co.scratched = scratched
-                ret = t.co._kind
-                t.assertEqual(ret, expected)
-
-    @patch.object(Completion, 'completions', new_callable=PropertyMock)
-    def test_streams(t, completions: PropertyMock) -> None:
-        below = MagicMock(spec=['ancestry'])
-        below.ancestry = ancestry_of(t.parent, t.child)
-        top = MagicMock(spec=['ancestry'])
-        top.ancestry = ancestry_of(t.parent)
-        completions.return_value = [below, top]
-        t.co.lines = MagicMock(spec=['ids'])
-        t.co.lines.ids = {3: 'zz01ab', 1: '9o71lx'}
-
-        ret = t.co._streams
-
-        # The stream of each completion, by the id of its task.
-        t.assertEqual(ret, ['task/zz01ab', 'task/9o71lx'])
+        # The event of each completion, deepest first.
+        t.assertEqual(ret, [sentinel.below, sentinel.top])
 
     @patch(f'{SRC}.IdAssignment', autospec=True)
     def test_assignments(t, id_assignment: MagicMock) -> None:
@@ -811,3 +770,101 @@ class CompletionLinesTests(TestCase):
             ret = t.cl._stops
 
             t.assertEqual(ret, [0, 1])
+
+
+class TaskCompletionTests(TestCase):
+    """Unit tests for battodo.mutate.TaskCompletion."""
+
+    def setUp(t) -> None:
+        t.node = parent_node()
+        t.tc = TaskCompletion(
+            ancestry_of(t.node, path='a path'),
+            '9o71lx',
+            {},
+            GIVEN_DAY,
+            'a-list',
+            # Default: attrs=None,
+            # Default: scratched=False,
+        )
+
+    @patch(f'{SRC}.TaskEvent', autospec=True)
+    @patch.object(TaskCompletion, '_delta', new_callable=PropertyMock)
+    @patch.object(TaskCompletion, '_event_type', new_callable=PropertyMock)
+    def test_event(
+        t,
+        event_type: PropertyMock,
+        delta: PropertyMock,
+        task_event: MagicMock,
+    ) -> None:
+        event_type.return_value = 'an event type'
+        delta.return_value = sentinel.delta
+        t.tc._attrs = {'cost': '45.00'}
+
+        ret = t.tc.event
+
+        # The close of a top-level task records its path too.
+        task_event.assert_called_once_with(
+            'an event type',
+            '9o71lx',
+            t.node,
+            'a-list',
+            delta=sentinel.delta,
+            path='a path',
+            attrs={'cost': '45.00'},
+            details={'completed_on': '2026-08-01'},
+        )
+        t.assertIs(ret, task_event.return_value.event)
+
+    def test__event_type(t) -> None:
+        with t.subTest('default parameters: a completion'):
+            ret = t.tc._event_type
+            t.assertEqual(ret, 'TaskCompleted')
+
+        with t.subTest('a scratch'):
+            t.tc._scratched = True
+            ret = t.tc._event_type
+            t.assertEqual(ret, 'TaskScratched')
+
+    def test__delta(t) -> None:
+        with t.subTest('the done'):
+            ret = t.tc._delta
+            t.assertEqual(ret, {'done': [False, True]})
+
+        with t.subTest('each field the task gains, against its own'):
+            t.node.fields['DUE'] = '2026-08-05'
+            t.node.fields['ADDED'] = '2026-07-06'
+            t.tc._recurrence_fields = {
+                'DUE': '2026-08-15',
+                'ADDED': '2026-08-01',
+            }
+
+            ret = t.tc._delta
+
+            t.assertEqual(
+                ret,
+                {
+                    'done': [False, True],
+                    'DUE': ['2026-08-05', '2026-08-15'],
+                    'ADDED': ['2026-07-06', '2026-08-01'],
+                },
+            )
+
+        with t.subTest('a field the task does not carry stands against None'):
+            t.tc._ancestry = ancestry_of(t.node, child_node())
+            t.tc._recurrence_fields = {'DUE': '2026-08-15'}
+
+            ret = t.tc._delta
+
+            t.assertEqual(
+                ret,
+                {
+                    'done': [False, True],
+                    'DUE': [None, '2026-08-15'],
+                },
+            )
+
+        with t.subTest('a scratch records the removal instead'):
+            t.tc._recurrence_fields = {}
+            t.tc._scratched = True
+            ret = t.tc._delta
+            t.assertEqual(ret, {'removed': [False, True]})

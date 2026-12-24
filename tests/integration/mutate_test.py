@@ -12,6 +12,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
 from unittest import TestCase
+from unittest.mock import PropertyMock, patch
 
 from battodo.journal import Journal
 from battodo.mutate import (
@@ -1089,14 +1090,15 @@ class UpdateTests(TestCase):
 
             t.assertEqual(event.stream, f'task/{child.task_id}')
 
-    def test_payload(t) -> None:
         with t.subTest('a subtask records where it sits'):
             t.up = Update(
                 Task(t.source, 'A subtask of it', TODAY),
                 {'DUE': '2026-09-01'},
             )
-            ret = t.up.payload
-            t.assertEqual(ret['ancestry'], 'A task > A subtask of it')
+            (event,) = t.up.events
+            t.assertEqual(
+                event.payload['ancestry'], 'A task > A subtask of it'
+            )
 
         with t.subTest('the attributes, where any are given'):
             t.up = Update(
@@ -1104,13 +1106,13 @@ class UpdateTests(TestCase):
                 {'P': '5'},
                 attrs={'cost': '45.00'},
             )
-            ret = t.up.payload
-            t.assertEqual(ret['attrs'], {'cost': '45.00'})
+            (event,) = t.up.events
+            t.assertEqual(event.payload['attrs'], {'cost': '45.00'})
 
         with t.subTest('a move: the task as it was, in the list it left'):
             t.up.list_name = 'another-list'
-            ret = t.up.payload
-            t.assertEqual(ret['snapshot']['list'], 'a-list')
+            (event,) = t.up.events
+            t.assertEqual(event.payload['snapshot']['list'], 'a-list')
 
     def test_delta(t) -> None:
         unidentified = Update(
@@ -1768,6 +1770,15 @@ class CompletionTests(TestCase):
                 ],
             )
 
+        with t.subTest('a task with no title is logged under no path'):
+            held = t.source / 'a-list.md'
+            held.write_text('## Open\n- [ ] [ID:un01aa]\n', encoding='utf-8')
+            completed = completion_of(t.source, 'un01aa')
+
+            ret = completed.entries
+
+            t.assertEqual(ret, ['2026-08-08 | a-list | DONE | '])
+
     def test_events(t) -> None:
         with t.subTest('one TaskCompleted a completion, deepest first'):
             completed = completion_of(t.source, 'A subtask that does not')
@@ -1895,6 +1906,28 @@ class CompletionTests(TestCase):
             t.assertEqual(
                 (ret.type, ret.stream),
                 ('TaskScratched', f'task/{scratched.lines.ids[3]}'),
+            )
+
+        with t.subTest('a task with no title records its empty path'):
+            held = t.source / 'a-list.md'
+            held.write_text('## Open\n- [ ] [ID:un01aa]\n', encoding='utf-8')
+            completed = completion_of(t.source, 'un01aa')
+
+            (ret,) = completed.events
+
+            t.assertEqual(
+                ret.payload,
+                {
+                    'delta': {'done': [False, True]},
+                    'snapshot': {
+                        'title': '',
+                        'done': False,
+                        'fields': {'ID': 'un01aa'},
+                        'list': 'a-list',
+                    },
+                    'ancestry': '',
+                    'completed_on': '2026-08-08',
+                },
             )
 
 
@@ -2147,26 +2180,46 @@ class ChangesetTests(TestCase):
     def setUp(t) -> None:
         t.source = a_source(t)
         t.path = t.source / 'a-list.md'
+        closed = {
+            'snapshot': {'fields': {}, 'list': 'a-list'},
+            'ancestry': 'A task',
+            'completed_on': '2026-08-08',
+        }
+        t.events = [
+            Event('TaskUpdated', 'task/zz01ab', {'delta': {}}),
+            Event('TaskCompleted', 'task/zz01ab', closed),
+        ]
         t.cs = Changeset(
             {
                 t.path: 'the list as written\n',
                 t.source / 'another-list.md': 'the other list as written\n',
             },
-            ['a record'],
-            [Event('TaskAdded', 'task/zz01ab', {'delta': {}})],
+            t.events,
             t.path,
             t.source,
         )
 
-    def test_from_mutation(t) -> None:
-        update = Update(Task(t.source, '9o71lx', TODAY), {'P': '5'})
+    @patch.object(Completion, 'events', new_callable=PropertyMock)
+    def test_from_mutation(t, completion_events: PropertyMock) -> None:
+        with t.subTest('the values of the write object, as it reads each'):
+            update = Update(Task(t.source, '9o71lx', TODAY), {'P': '5'})
 
-        ret = Changeset.from_mutation(update)
+            ret = Changeset.from_mutation(update)
 
-        # The values of the write object, each as it reads it.
-        t.assertEqual(ret.lists, update.lists)
-        t.assertEqual((ret.entries, ret.events), ([], update.events))
-        t.assertEqual((ret.path, ret.source), (t.path, t.source))
+            t.assertEqual(ret.lists, update.lists)
+            t.assertEqual(ret.events, update.events)
+            t.assertEqual((ret.path, ret.source), (t.path, t.source))
+
+        with t.subTest('an error in the events leaves every file as it was'):
+            completion_events.side_effect = ValueError('refused')
+            completion = completion_of(t.source, 'A subtask that does not')
+
+            with t.assertRaisesRegex(ValueError, 'refused'):
+                completion.write()
+
+            t.assertEqual(t.path.read_text(encoding='utf-8'), A_LIST)
+            t.assertFalse((t.source / 'completed.md').exists())
+            t.assertFalse((t.source / '.journal').exists())
 
     def test_write(t) -> None:
         with t.subTest('the list, the log and the journal take its values'):
@@ -2175,41 +2228,70 @@ class ChangesetTests(TestCase):
             written = t.path.read_text(encoding='utf-8')
             other = t.source / 'another-list.md'
             logged = (t.source / 'completed.md').read_text(encoding='utf-8')
-            (event,) = Journal(t.source).events
+            stamp, close = Journal(t.source).events
             t.assertEqual(written, 'the list as written\n')
             t.assertEqual(
                 other.read_text(encoding='utf-8'),
                 'the other list as written\n',
             )
-            t.assertEqual(logged, 'a record\n')
-            t.assertEqual(
-                (event['type'], event['stream_id'], event['payload']),
-                ('TaskAdded', 'task/zz01ab', {'delta': {}}),
-            )
-            t.assertEqual(
-                event['metadata'],
-                {'actor': 'agent', 'source_file': 'a-list.md'},
-            )
+            t.assertEqual(logged, '2026-08-08 | a-list | DONE | A task\n')
+            for event, expected in zip((stamp, close), t.events):
+                t.assertEqual(
+                    (event['type'], event['stream_id'], event['payload']),
+                    expected,
+                )
+                t.assertEqual(
+                    event['metadata'],
+                    {'actor': 'agent', 'source_file': 'a-list.md'},
+                )
 
         with t.subTest('a list that holds the text already is not written'):
             source = a_source(t)
             path = source / 'a-list.md'
             # A known mtime, so a rewrite shows without a wait.
             utime(path, ns=(0, 0))
-            unchanged = Changeset(
-                {path: A_LIST},
-                ['a record'],
-                [Event('TaskAdded', 'task/zz01ab', {'delta': {}})],
-                path,
-                source,
-            )
+            unchanged = Changeset({path: A_LIST}, t.events, path, source)
 
             unchanged.write()
 
             logged = (source / 'completed.md').read_text(encoding='utf-8')
             t.assertEqual(path.stat().st_mtime_ns, 0)
-            t.assertEqual(logged, 'a record\n')
-            t.assertEqual(journaled(source), [('TaskAdded', 'task/zz01ab')])
+            t.assertEqual(logged, '2026-08-08 | a-list | DONE | A task\n')
+            t.assertEqual(
+                journaled(source),
+                [
+                    ('TaskUpdated', 'task/zz01ab'),
+                    ('TaskCompleted', 'task/zz01ab'),
+                ],
+            )
+
+        with t.subTest('the journal is last: its error leaves list and log'):
+            source = a_source(t)
+            # The journal cannot make its directory where a file has its name.
+            (source / '.journal').write_text('', encoding='utf-8')
+            completion = completion_of(source, 'A subtask that does not')
+
+            with t.assertRaises(FileExistsError):
+                completion.write()
+
+            written = (source / 'a-list.md').read_text(encoding='utf-8')
+            logged = (source / 'completed.md').read_text(encoding='utf-8')
+            t.assertEqual(written, completion.text)
+            t.assertEqual(logged, '\n'.join(completion.entries) + '\n')
+
+        with t.subTest('an error in a log record leaves every file as it was'):
+            source = a_source(t)
+            # JSON holds no set, so the log record cannot render.
+            attrs: dict[str, Any] = {'cost': {'a set'}}
+            completion = completion_of(source, '9o71lx', attrs)
+
+            with t.assertRaisesRegex(TypeError, 'set is not JSON'):
+                completion.write()
+
+            written = (source / 'a-list.md').read_text(encoding='utf-8')
+            t.assertEqual(written, A_LIST)
+            t.assertFalse((source / 'completed.md').exists())
+            t.assertFalse((source / '.journal').exists())
 
 
 class SuppliedEditTests(TestCase):
@@ -2667,7 +2749,7 @@ class TaskCompletionTests(TestCase):
     def setUp(t) -> None:
         t.source = a_source(t)
 
-    def test_delta(t) -> None:
+    def test__delta(t) -> None:
         cases = {
             'a completion: the done': (
                 record_of(t.source, '9o71lx'),
@@ -2697,17 +2779,20 @@ class TaskCompletionTests(TestCase):
         }
         for name, (record, expected) in cases.items():
             with t.subTest(name):
-                ret = record.delta
+                ret = record._delta
                 t.assertEqual(ret, expected)
 
-    def test_payload(t) -> None:
+    def test_event(t) -> None:
         with t.subTest('the delta, the task as it was, its path, its day'):
             record = record_of(t.source, 'rr01ab', RR01AB_GAINED)
 
-            ret = record.payload
+            ret = record.event
 
             t.assertEqual(
-                ret,
+                (ret.type, ret.stream), ('TaskCompleted', 'task/rr01ab')
+            )
+            t.assertEqual(
+                ret.payload,
                 {
                     'delta': {
                         'done': [False, True],
@@ -2739,11 +2824,11 @@ class TaskCompletionTests(TestCase):
 
         with t.subTest('the attributes it is given'):
             record = record_of(t.source, '9o71lx')
-            record.attrs = {'cost': '45.00'}
+            record._attrs = {'cost': '45.00'}
 
-            ret = record.payload
+            ret = record.event
 
-            t.assertEqual(ret['attrs'], {'cost': '45.00'})
+            t.assertEqual(ret.payload['attrs'], {'cost': '45.00'})
 
 
 def a_source(t: TestCase) -> Path:
@@ -2820,15 +2905,15 @@ def lines_of(
 
 def record_of(
     source: Path,
-    selector: str,
+    task_id: str,
     recurrence_fields: dict[str, str] | None = None,
     scratched: bool = False,
 ) -> TaskCompletion:
-    """The record of a close of the task `selector` names, on TODAY."""
-    ancestry = Ancestry(Task(source, selector, TODAY).ancestry)
+    """The record of a close of the task `task_id` names, on TODAY."""
+    ancestry = Ancestry(Task(source, task_id, TODAY).ancestry)
     gained = recurrence_fields or {}
     return TaskCompletion(
-        ancestry, gained, TODAY, 'a-list', scratched=scratched
+        ancestry, task_id, gained, TODAY, 'a-list', scratched=scratched
     )
 
 

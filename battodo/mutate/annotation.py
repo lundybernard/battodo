@@ -2,13 +2,13 @@
 
 from functools import cached_property
 from pathlib import Path
-from typing import Any
 
 from ..journal import ANNOTATED_EVENT, new_task_id
 from ..parser import Ancestry, TaskNode, TodoDocument
 from ..task import Task
 from .changeset import Changeset, Event
 from .id_assignment import IdAssignment
+from .task_event import TaskEvent
 
 
 class Annotation:
@@ -109,15 +109,9 @@ class Annotation:
         return self.document.lines[self.node.raw_index]
 
     @property
-    def entries(self) -> list[str]:
-        """None: a note logs no completed-log record."""
-        return []
-
-    @property
     def events(self) -> list['Event']:
         """The task's stamp if it has no id, then one `TaskAnnotated`."""
-        event = Event(ANNOTATED_EVENT, f'task/{self.task_id}', self.payload)
-        return [self.stamp, event] if self.stamped else [event]
+        return [self.stamp, self._note] if self.stamped else [self._note]
 
     @property
     def stamp(self) -> 'Event':
@@ -125,22 +119,19 @@ class Annotation:
         return IdAssignment(self.node, self.task_id, self.path.stem).event
 
     @property
-    def payload(self) -> dict[str, Any]:
-        """The task, where a subtask sits, and the attributes.
+    def _note(self) -> 'Event':
+        """The `TaskAnnotated`: the task, where a subtask sits, the note.
 
         No delta: a note changes nothing in the task.
         """
-        snapshot = self.node.listed_snapshot(self.path.stem)
-        payload: dict[str, Any] = {'snapshot': snapshot}
-        if self.nested:
-            payload['ancestry'] = self.ancestry.path
-        payload['attrs'] = self.attrs
-        return payload
-
-    @property
-    def nested(self) -> bool:
-        """Whether the task is a subtask, at any depth."""
-        return self.ancestry.nested
+        return TaskEvent(
+            ANNOTATED_EVENT,
+            self.task_id,
+            self.node,
+            self.path.stem,
+            path=self.ancestry.nested_path,
+            attrs=self.attrs,
+        ).event
 
     @property
     def ancestry(self) -> Ancestry:
