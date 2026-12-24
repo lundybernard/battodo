@@ -1,5 +1,5 @@
 from unittest import TestCase
-from unittest.mock import MagicMock, PropertyMock, patch
+from unittest.mock import MagicMock, Mock, PropertyMock, call, patch
 
 from ..attributes import (
     AttributePair,
@@ -16,68 +16,89 @@ class SuppliedAttributesTests(TestCase):
     def setUp(t) -> None:
         t.sa = SuppliedAttributes('a_key=a value', 'a note')
 
+    @patch(f'{SRC}.AttributePair', autospec=True)
     @patch.object(SuppliedAttributes, '_pairs', new_callable=PropertyMock)
-    def test_checked(t, pairs: PropertyMock) -> None:
-        with t.subTest('each key against its value, in the order given'):
-            pairs.return_value = [('cost', '45.00'), ('note', 'a note')]
+    def test_checked(
+        t, pairs: PropertyMock, attribute_pair: MagicMock
+    ) -> None:
+        first = Mock(spec=['checked'], checked=('a_read_key', 'a read value'))
+        other = Mock(
+            spec=['checked'], checked=('other_read_key', 'other read value')
+        )
+
+        with t.subTest('each read key against its value, in the order given'):
+            pairs.return_value = [
+                ('a_key', 'a value'),
+                ('other_key', 'other value'),
+            ]
+            attribute_pair.side_effect = [first, other]
+
             ret = t.sa.checked
-            t.assertEqual(list(ret.items()), pairs.return_value)
+
+            t.assertEqual(
+                attribute_pair.mock_calls,
+                [call('a_key', 'a value'), call('other_key', 'other value')],
+            )
+            t.assertEqual(
+                list(ret.items()),
+                [
+                    ('a_read_key', 'a read value'),
+                    ('other_read_key', 'other read value'),
+                ],
+            )
 
         with t.subTest('no pair: no attribute'):
+            attribute_pair.reset_mock()
             pairs.return_value = []
+
             ret = t.sa.checked
+
             t.assertEqual(ret, {})
 
-        refused = {
-            'a key with a capital': (
-                [('Place', 'Main St')],
-                "attribute key must be a lowercase identifier, not 'Place'",
-            ),
-            'a key that starts with a digit': (
-                [('1st', 'Main St')],
-                "attribute key must be a lowercase identifier, not '1st'",
-            ),
-            'a key with a line break': (
-                [('cost\n', '45.00')],
-                "attribute key must be a lowercase identifier, not 'cost\\n'",
-            ),
-            'an empty value': (
-                [('cost', '')],
-                "attribute 'cost' must hold a value",
-            ),
-            'a value with a line feed': (
-                [('note', 'a\nnote')],
-                "attribute 'note' must hold no line break, not 'a\\nnote'",
-            ),
-            'a value with a carriage return': (
-                [('note', 'a\rnote')],
-                "attribute 'note' must hold no line break, not 'a\\rnote'",
-            ),
-            'a key given twice': (
-                [('note', 'a note'), ('cost', '45.00'), ('note', 'another')],
-                "attribute 'note' is given twice",
-            ),
-            'a key is read before its value': (
-                [('Place', '')],
-                "attribute key must be a lowercase identifier, not 'Place'",
-            ),
-            'an earlier pair is read first': (
-                [('cost', ''), ('Place', 'Main St')],
-                "attribute 'cost' must hold a value",
-            ),
-            'a key given twice before a later key outside the grammar': (
-                [('note', 'a note'), ('note', 'another'), ('Place', 'x')],
-                "attribute 'note' is given twice",
-            ),
-        }
-        for name, (given, message) in refused.items():
-            with t.subTest(name):
-                pairs.return_value = given
+        with t.subTest('a refused pair: no later pair is read'):
+            attribute_pair.reset_mock()
+            pairs.return_value = [
+                ('a_key', 'a value'),
+                ('other_key', 'other value'),
+            ]
+            refused = Mock(spec=['checked'])
+            type(refused).checked = PropertyMock(
+                side_effect=ValueError('a refused pair')
+            )
+            attribute_pair.side_effect = [refused, other]
 
-                with t.assertRaises(ValueError) as caught:
-                    _ = t.sa.checked
+            with t.assertRaises(ValueError) as caught:
+                _ = t.sa.checked
 
-                t.assertEqual(str(caught.exception), message)
+            t.assertEqual(str(caught.exception), 'a refused pair')
+            t.assertEqual(
+                attribute_pair.mock_calls, [call('a_key', 'a value')]
+            )
+
+        with t.subTest('a key given twice is refused before a later pair'):
+            attribute_pair.reset_mock()
+            pairs.return_value = [
+                ('a_key', 'a value'),
+                ('other_key', 'other value'),
+                ('a_key', 'a second value'),
+                ('a_later_key', 'a later value'),
+            ]
+            attribute_pair.side_effect = [first, other, first]
+
+            with t.assertRaises(ValueError) as caught:
+                _ = t.sa.checked
+
+            t.assertEqual(
+                str(caught.exception), "attribute 'a_read_key' is given twice"
+            )
+            t.assertEqual(
+                attribute_pair.mock_calls,
+                [
+                    call('a_key', 'a value'),
+                    call('other_key', 'other value'),
+                    call('a_key', 'a second value'),
+                ],
+            )
 
     @patch.object(
         SuppliedAttributes, '_segment_pairs', new_callable=PropertyMock
@@ -193,6 +214,14 @@ class AttributePairTests(TestCase):
             'a key with a capital': (
                 ('Place', 'Main St'),
                 "attribute key must be a lowercase identifier, not 'Place'",
+            ),
+            'a key that starts with a digit': (
+                ('1st', 'Main St'),
+                "attribute key must be a lowercase identifier, not '1st'",
+            ),
+            'a key with a line break': (
+                ('cost\n', '45.00'),
+                "attribute key must be a lowercase identifier, not 'cost\\n'",
             ),
             'an empty value': (
                 ('cost', ''),
