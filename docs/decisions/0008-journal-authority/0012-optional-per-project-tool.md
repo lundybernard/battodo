@@ -118,3 +118,19 @@ other line between two tasks that belongs to no task stops the script,
 which names the list. A generated list has no place for such a line, and
 the stop keeps the migration from losing its text. This rule completes
 the ADR, which does not say what the import drops.
+
+## Amendment — 2026-12-24
+
+The owner ruled on a directory that has no history (#226).
+
+**The configured source directory needs a history.** btodo refuses a
+`source_dir` that holds no history file, and the error names `init`
+([ADR 0031](../0031-history-file-marks-a-source.md)). For that directory,
+this rule replaces "Lists that have not adopted btd are **read-only
+markdown** — merged into views, never journaled" in the Decision. btodo
+does not show its lists before `init`.
+
+The case of a directory that a source includes stays open. No
+configuration can name one today. The design of the include list (#224)
+decides whether such a directory shows read-only without a history, as
+the Decision says, or needs one too.

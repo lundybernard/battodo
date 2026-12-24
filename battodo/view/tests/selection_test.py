@@ -54,28 +54,6 @@ class SelectionTests(TestCase):
             ret = t.s._limit
             t.assertIsNone(ret)
 
-    def test__refusal(t) -> None:
-        resolved = Mock(spec=['path'], path=MagicMock(spec=Path))
-        resolved.path.__str__.return_value = '/a-source'
-        t.s._resolved = resolved
-
-        with t.subTest('a directory that is not there'):
-            resolved.path.is_dir.return_value = False
-            ret = t.s._refusal
-            t.assertEqual(ret, 'todo source directory not found: /a-source')
-
-        with t.subTest('a directory that holds no todo list'):
-            resolved.reset_mock()
-            resolved.path.is_dir.return_value = True
-
-            ret = t.s._refusal
-
-            t.assertEqual(
-                ret,
-                'no todo lists (no file with a "## Open" heading) '
-                'in: /a-source',
-            )
-
     @patch(f'{SRC}.TodoSource', autospec=True)
     def test__resolved(t, todo_source: MagicMock) -> None:
         t.source.path = Mock(spec=Path)
@@ -124,16 +102,23 @@ class SelectionTests(TestCase):
         t.assertIs(ret, parse_curve.return_value)
         parse_curve.assert_called_once_with('-30:0.5, -7:1.0, 0:2.0, 14:4.0')
 
-    @patch.object(Selection, '_refusal', new_callable=PropertyMock)
-    def test__lists(t, refusal: PropertyMock) -> None:
-        refusal.return_value = 'the reason'
-        t.s._resolved = Mock(spec=['lists', 'unused'], lists=[], unused=False)
+    def test__lists(t) -> None:
+        t.s._resolved = Mock(
+            spec=['lists', 'path', 'unused'],
+            lists=[],
+            path=Path('/a-source'),
+            unused=False,
+        )
 
         with t.subTest('a source that yields no list is an error'):
             with t.assertRaises(SourceError) as caught:
                 _ = t.s._lists
 
-            t.assertEqual(str(caught.exception), 'the reason')
+            t.assertEqual(
+                str(caught.exception),
+                'no todo lists (no file with a "## Open" heading) '
+                'in: /a-source',
+            )
 
         with t.subTest('every list of the source, in display order'):
             later, earlier = t.todo('study'), t.todo('work')
@@ -147,7 +132,6 @@ class SelectionTests(TestCase):
         with t.subTest(
             'a source with an empty history and no list is no error'
         ):
-            refusal.reset_mock()
             t.s.__dict__.pop('_lists', None)
             t.s._resolved.lists = []
             t.s._resolved.unused = True

@@ -217,6 +217,11 @@ were appended in only while nobody edits the log by hand.
 `completed.md`, an empty digest would read as "nothing done" — the same
 reasoning that makes a missing source directory an error.
 
+> Amended 2026-12-24 by
+> [ADR 0031](../0031-history-file-marks-a-source.md): a directory with no
+> history file is an error in each command that reads the lists or the
+> history, and the error names `btodo init`.
+
 ## Journal
 
 One log per source directory: `<source_dir>/.journal/log.jsonl`, JSONL,

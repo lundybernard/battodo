@@ -40,8 +40,22 @@ class TodoSource:
 
     @classmethod
     def from_config(cls, conf: Configuration) -> 'TodoSource':
-        """Build the source that a resolved configuration names."""
-        return cls(source_path(conf))
+        """Build the source that a resolved configuration names.
+
+        Raises
+        ------
+        ValueError
+            The configuration names the source by an old name.
+        UninitializedError
+            The directory holds no history file.
+        """
+        source = cls(source_path(conf))
+        if not source.initialized:
+            raise UninitializedError(
+                f"'{source.path.resolve()}' is not a btodo source: run btodo "
+                'init, or correct source_dir'
+            )
+        return source
 
     @property
     def path(self) -> Path:
@@ -51,7 +65,8 @@ class TodoSource:
     @property
     def initialized(self) -> bool:
         """Whether the directory holds a history file, the mark of a source."""
-        return self.journal.path.exists()
+        # A path can step back from a directory that is missing.
+        return self.journal.path.resolve().exists()
 
     def initialize(self) -> None:
         """Create the directory and an empty history file, where missing."""

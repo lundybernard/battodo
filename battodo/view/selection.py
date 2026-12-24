@@ -131,27 +131,20 @@ class Selection:
         Raises
         ------
         SourceError
-            The source directory is missing, or it holds no todo lists,
-            and its history file is missing or not empty.
+            The source holds no todo lists, and its history is not
+            empty.
         """
         if not self._resolved.lists and not self._resolved.unused:
-            raise SourceError(self._refusal)
+            raise SourceError(
+                f'no todo lists (no file with a "{OPEN_HEADING}" heading) '
+                f'in: {self._resolved.path}'
+            )
         return sorted(self._resolved.lists, key=lambda todo: todo.order)
 
     @cached_property
     def _resolved(self) -> TodoSource:
         """The source at its resolved path, which a view reads and names."""
         return TodoSource(self._source.path.resolve())
-
-    @property
-    def _refusal(self) -> str:
-        """Why the source yields no list: it is missing, or holds none."""
-        if not self._resolved.path.is_dir():
-            return f'todo source directory not found: {self._resolved.path}'
-        return (
-            f'no todo lists (no file with a "{OPEN_HEADING}" heading) '
-            f'in: {self._resolved.path}'
-        )
 
     @cached_property
     def _curve(self) -> Curve:

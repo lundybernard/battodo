@@ -78,13 +78,9 @@ history and no list. A header alone means that open items exist and the
 view leaves them out, and an empty `categories` can mean the same:
 `--all` shows those outside their hours, and a parked list stays out.
 
-Where the directory holds no list, `view` exits 1 with `no todo lists`
-in two cases:
-
-- The directory has no `.journal/log.jsonl`. The path can be wrong, so
-  check it with the user.
-- The history holds events. The lists are gone, or no file has a valid
-  `## Open` heading. Give the user the path and the message.
+Where the source holds no list and its history holds events, `view`
+exits 1 with `no todo lists`. The lists are gone, or no file has a valid
+`## Open` heading. Give the user the path and the message.
 
 `show --format json` carries `description` on the item and on each
 entry of `subtasks`: the description lines joined by `\n`, or `null`
@@ -415,6 +411,11 @@ user. In a directory that already holds lists, it adds the history and
 leaves the lists as they are. On a directory that holds the history
 file, it changes nothing, prints `<path> is already initialized`, and
 exits 0.
+
+Every other command that reads the source refuses a directory with no
+`.journal/log.jsonl`. It exits 1, writes nothing, and prints `'<path>' is
+not a btodo source: run btodo init, or correct source_dir`. Show the user
+the path, and ask which of the two applies.
 
 `btodo init` creates no list. The user then writes the first list by
 hand: a file `<list>.md` with an `## Open` heading.

@@ -67,3 +67,14 @@ holds lists, and an import of the lists into the history by the tool.
   `init` does there.
 - On a synchronized source, `init` on a second host before the first sync
   ends makes a second history file, which the sync reports as a conflict.
+
+## Amendment — 2026-12-24
+
+The owner ruled on a directory that has no history (#226).
+
+**Each command that reads the configured directory refuses one without
+the mark.** The error shows the path and names `init`, because a wrong
+path is as likely as a new source. This rule replaces the first
+consequence above
+([ADR 0012](0008-journal-authority/0012-optional-per-project-tool.md),
+amendment of 2026-12-24).

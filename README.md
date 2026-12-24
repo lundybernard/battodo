@@ -85,6 +85,10 @@ rescheduled: it ranks low while its due date is far off and climbs as
 the date comes near. `done` moves its `[ADDED:]` to the completion day,
 so its wait starts again; its `[ID:]` and its history stay.
 
+The source directory needs the history that `btodo init` starts. Each
+other command that reads the source refuses a directory without one
+([ADR 0031](docs/decisions/0031-history-file-marks-a-source.md)).
+
 Every markdown file in the source directory with an `## Open` heading
 is a list. An `## Open` line inside fenced code is an example, not a
 heading, so a guide to the format can sit beside the lists. `btodo`

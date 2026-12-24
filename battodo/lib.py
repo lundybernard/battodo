@@ -5,6 +5,11 @@ command inputs as keyword arguments, and returns finished output, so a
 UI holds only its own input and display. A keyword of None means that
 the input was not given. A script imports the same functions.
 
+Each function but `init_source` that takes the configuration raises
+UninitializedError where the configured directory is no source. Each one,
+`init_source` included, raises ValueError where the configuration names
+the source by an old name.
+
 Every code path a UI executes runs through this module. The names its
 own input handling needs are re-exported here: the periods, the
 formats, and the count check. Startup wiring stays out: a UI reads its
@@ -24,7 +29,7 @@ from batconf import Configuration
 from .completed import DEFAULT_PERIOD, PERIODS, Digest
 from .history import TaskHistory
 from .item import Item
-from .lists import TodoSource, item_count
+from .lists import TodoSource, item_count, source_path
 from .lock import SourceLock
 from .mutate import (
     Addition,
@@ -150,8 +155,7 @@ def get_view(
     Raises
     ------
     SourceError
-        The source directory is missing, or it holds no todo lists, and
-        its history file is missing or not empty.
+        The source holds no todo lists, and its history is not empty.
     ValueError
         The configured item count is not a whole number of one or more,
         the configured format is not one of FORMATS, the configured
@@ -615,10 +619,12 @@ def init_source(conf: Configuration) -> str:
 
     Raises
     ------
+    ValueError
+        The configuration names the source by an old name.
     OSError
         The directory or its history file cannot be created.
     """
-    source = TodoSource.from_config(conf)
+    source = TodoSource(source_path(conf))
     if source.initialized:
         return f'{source.path.resolve()} is already initialized'
     source.initialize()
