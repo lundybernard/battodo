@@ -2,7 +2,6 @@
 
 from unittest import TestCase
 
-from battodo.repeat import RepeatError
 from battodo.supplied import SuppliedEdit
 
 from .mutate.samples import TODAY
@@ -35,32 +34,15 @@ class SuppliedEditTests(TestCase):
             ret = t.se.changed
             t.assertEqual(ret, {'P': '5', 'DUE': None, 'TAGS': None})
 
-        refused = {
-            'a value that does not read': (
-                {'DUE': 'x'},
-                ValueError,
-                "DUE must be an ISO date, not 'x'",
-            ),
-            'an empty due date, which is no clear': (
-                {'DUE': ''},
-                ValueError,
-                "DUE must be an ISO date, not ''",
-            ),
-            'an empty repeat, which is no clear': (
-                {'REPEAT': ''},
-                RepeatError,
-                "unrecognised REPEAT value: ''",
-            ),
-            'a priority of None, which is no clear': (
-                {'P': 'None'},
-                ValueError,
-                "P must be a whole number, not 'None'",
-            ),
-        }
-        for name, (fields, error, message) in refused.items():
-            with t.subTest(name), t.assertRaisesRegex(error, message):
-                t.se._raw_fields = fields
+        with t.subTest('a value that does not read'):
+            t.se._raw_fields = {'DUE': 'x'}
+
+            with t.assertRaises(ValueError) as caught:
                 _ = t.se.changed
+
+            t.assertEqual(
+                str(caught.exception), "DUE must be an ISO date, not 'x'"
+            )
 
     def test_checked_title(t) -> None:
         with t.subTest('the named title'):
@@ -71,12 +53,6 @@ class SuppliedEditTests(TestCase):
             t.se._raw_title = None
             ret = t.se.checked_title
             t.assertIsNone(ret)
-
-        with t.subTest('a title with a line break is refused'):
-            t.se._raw_title = 'A new\ntitle'
-
-            with t.assertRaisesRegex(ValueError, 'title must hold no line'):
-                _ = t.se.checked_title
 
     def test_checked_description(t) -> None:
         with t.subTest('the named description, its lines read'):
@@ -92,12 +68,6 @@ class SuppliedEditTests(TestCase):
             t.se._raw_description = None
             ret = t.se.checked_description
             t.assertIsNone(ret)
-
-        with t.subTest('a line that reads as a task is refused'):
-            t.se._raw_description = '- [ ] A task'
-
-            with t.assertRaisesRegex(ValueError, 'reads as a task line'):
-                _ = t.se.checked_description
 
     def test_refuse_nested(t) -> None:
         with t.subTest('a field a subtask carries'):

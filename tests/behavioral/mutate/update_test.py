@@ -6,6 +6,7 @@ from unittest import TestCase
 from battodo.journal import Journal
 from battodo.lib import update_item
 from battodo.lists import ListError
+from battodo.repeat import RepeatError
 from tests.environment import configured
 from tests.integration.mutate.samples import NOW, a_fielded_source, a_source
 from tests.sources import held
@@ -19,21 +20,49 @@ class UpdateItemTests(TestCase):
         nothing = (
             'nothing to update: name a field, a title, a description or a list'
         )
-        # Each case: the inputs, the message.
-        refused: dict[str, tuple[dict[str, Any], str]] = {
+        # Each case: the inputs, the error and its message.
+        refused: dict[str, tuple[dict[str, Any], type[ValueError], str]] = {
             'an update that names nothing': (
                 {'selector': '9o71lx'},
+                ValueError,
                 nothing,
             ),
             'a value that does not read': (
                 {'selector': '9o71lx', 'due': 'x'},
+                ValueError,
                 "DUE must be an ISO date, not 'x'",
+            ),
+            'an empty due date, which is no clear': (
+                {'selector': '9o71lx', 'due': ''},
+                ValueError,
+                "DUE must be an ISO date, not ''",
+            ),
+            'an empty repeat, which is no clear': (
+                {'selector': '9o71lx', 'repeat': ''},
+                RepeatError,
+                "unrecognised REPEAT value: ''",
+            ),
+            'a priority of None, which is no clear': (
+                {'selector': '9o71lx', 'priority': 'None'},
+                ValueError,
+                "P must be a whole number, not 'None'",
+            ),
+            'a title with a line break is refused': (
+                {'selector': '9o71lx', 'title': 'A new\ntitle'},
+                ValueError,
+                "title must hold no line break, not 'A new\\ntitle'",
+            ),
+            'a line that reads as a task is refused': (
+                {'selector': '9o71lx', 'description': '- [ ] A task'},
+                ValueError,
+                "description line '- [ ] A task' reads as a task line",
             ),
             'a title with a field': (
                 {
                     'selector': 'A task with no id',
                     'title': 'A new title [P:3] of the task',
                 },
+                ValueError,
                 (
                     "title must hold no field marker '[P:', "
                     "not 'A new title [P:3] of the task'"
@@ -44,6 +73,7 @@ class UpdateItemTests(TestCase):
                     'selector': 'A task with no id',
                     'title': 'A new title [ID:zz99zz]',
                 },
+                ValueError,
                 (
                     "title must hold no field marker '[ID:', "
                     "not 'A new title [ID:zz99zz]'"
@@ -51,14 +81,17 @@ class UpdateItemTests(TestCase):
             ),
             'the repeat the task carries, and no other change': (
                 {'selector': 'rr01ab', 'repeat': '7d'},
+                ValueError,
                 nothing,
             ),
             'the title the task holds, and no other change': (
                 {'selector': 'ef01ab', 'title': 'A task with every field'},
+                ValueError,
                 nothing,
             ),
             'the title the task holds, a trailing space aside': (
                 {'selector': 'ef01ab', 'title': 'A task with every field '},
+                ValueError,
                 nothing,
             ),
             'the description the task holds, and no other change': (
@@ -66,14 +99,17 @@ class UpdateItemTests(TestCase):
                     'selector': 'ef01ab',
                     'description': 'A description line, indented by hand.',
                 },
+                ValueError,
                 nothing,
             ),
             'the list the task is in, and no other change': (
                 {'selector': '9o71lx', 'list_name': 'a-list'},
+                ValueError,
                 nothing,
             ),
             'an open task with its subtasks': (
                 {'selector': '9o71lx', 'with_subtasks': True},
+                ValueError,
                 (
                     "'9o71lx' names an open task: --with-subtasks reopens a "
                     'closed task and its subtasks'
@@ -81,24 +117,26 @@ class UpdateItemTests(TestCase):
             ),
             'a field only the top-level task carries': (
                 {'selector': 'A subtask of', 'priority': '5'},
+                ValueError,
                 'P belongs to the top-level task, not to a subtask',
             ),
             'a subtask, which moves with its top-level task': (
                 {'selector': 'A subtask of it', 'list_name': 'another-list'},
+                ValueError,
                 (
                     "'A subtask of it' is a subtask: --list moves a top-level "
                     'task, and its subtasks with it'
                 ),
             ),
         }
-        for name, (inputs, message) in refused.items():
+        for name, (inputs, error, message) in refused.items():
             with t.subTest(name):
                 # One source per case: a call that does not refuse writes.
                 source = a_fielded_source(t)
                 conf: Any = configured({'source_dir': str(source)})
                 before = held(source)
 
-                with t.assertRaises(ValueError) as caught:
+                with t.assertRaises(error) as caught:
                     update_item(conf, NOW, **inputs)
 
                 t.assertEqual(str(caught.exception), message)
