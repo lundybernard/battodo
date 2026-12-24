@@ -128,8 +128,117 @@ class TodoSourceTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+    @patch.object(TodoSource, 'file_lists', new_callable=PropertyMock)
+    @patch.object(TodoSource, '_journal_lists', new_callable=PropertyMock)
+    def test_lists(
+        t, journal_lists: PropertyMock, file_lists: PropertyMock
+    ) -> None:
+        file_lists.return_value = [sentinel.file_list]
+
+        with t.subTest('each list that the journal holds'):
+            journal_lists.return_value = [sentinel.journal_list]
+            ret = t.ts.lists
+            t.assertEqual(ret, [sentinel.journal_list])
+
+        with t.subTest('a second read answers from the same snapshot'):
+            again = t.ts.lists
+            t.assertIs(again, ret)
+            journal_lists.assert_called_once_with()
+
+        with t.subTest('each list file, where the journal holds no list'):
+            del t.ts.lists
+            journal_lists.return_value = []
+
+            ret = t.ts.lists
+
+            t.assertEqual(ret, [sentinel.file_list])
+
+    @patch.object(TodoSource, '_journal_list', autospec=True)
+    @patch.object(TodoSource, 'states', new_callable=PropertyMock)
+    def test__journal_lists(
+        t, states: PropertyMock, journal_list: MagicMock
+    ) -> None:
+        plain, dashed = (
+            Mock(spec=['path'], path=Path('/a-source', file))
+            for file in ('a.md', 'a-b.md')
+        )
+        states.return_value = {
+            'a': sentinel.a_state,
+            'a-b': sentinel.another_state,
+        }
+        journal_list.side_effect = [plain, dashed]
+
+        ret = t.ts._journal_lists
+
+        # By path, `a-b.md` leads. By name, `a` would.
+        t.assertEqual(ret, [dashed, plain])
+        t.assertEqual(
+            journal_list.mock_calls,
+            [
+                call(t.ts, sentinel.a_state),
+                call(t.ts, sentinel.another_state),
+            ],
+        )
+
+    @patch(f'{SRC}.TodoList', autospec=True)
+    @patch(f'{SRC}.ListText', autospec=True)
+    @patch.object(TodoSource, 'path', Path('/a-source'))
+    def test__journal_list(
+        t, list_text: MagicMock, todo_list: MagicMock
+    ) -> None:
+        state = a_list('a-list')
+
+        ret = t.ts._journal_list(state)
+
+        t.assertIs(ret, todo_list.return_value)
+        todo_list.assert_called_once_with(
+            Path('/a-source/a-list.md'), list_text.return_value.text
+        )
+        list_text.assert_called_once_with(state)
+
+    @patch(f'{SRC}.Projection', autospec=True)
+    @patch.object(TodoSource, '_imported', new_callable=PropertyMock)
+    def test_states(t, imported: PropertyMock, projection: MagicMock) -> None:
+        t.ts.journal = Mock(spec=['events'], events=sentinel.events)
+        projection.return_value = Mock(
+            spec=['lists'], lists={'a-list': sentinel.a_state}
+        )
+
+        with t.subTest('none without an import'):
+            imported.return_value = False
+            ret = t.ts.states
+            t.assertEqual(ret, {})
+
+        with t.subTest('the lists of the one replay, for each read'):
+            del t.ts.states
+            imported.return_value = True
+
+            ret = t.ts.states
+            again = t.ts.states
+
+            t.assertEqual(ret, {'a-list': sentinel.a_state})
+            t.assertIs(again, ret)
+            # Once: a journal without an import is not replayed.
+            projection.assert_called_once_with(sentinel.events)
+
+    def test__imported(t) -> None:
+        cases: dict[str, tuple[list[dict[str, str]], bool]] = {
+            'an empty journal': ([], False),
+            'the event of a task': ([{'type': 'TaskAdded'}], False),
+            'a record with no type': ([{'stream_id': 'task/ta01ab'}], False),
+            'an import after another event': (
+                [{'type': 'TaskAdded'}, {'type': 'ListImported'}],
+                True,
+            ),
+        }
+        for name, (events, expected) in cases.items():
+            with t.subTest(name):
+                t.ts.journal = Mock(spec=['events'], events=events)
+                ret = t.ts._imported
+                t.assertIs(ret, expected)
+
     @patch.object(TodoSource, '_files', new_callable=PropertyMock)
-    def test_lists(t, files: PropertyMock) -> None:
+    def test_file_lists(t, files: PropertyMock) -> None:
         listed, prose, another = (
             Mock(spec=['document'], document=document(open_headings))
             for open_headings in ([2], [], [0])
@@ -137,11 +246,11 @@ class TodoSourceTests(TestCase):
         files.return_value = [listed, prose, another]
 
         with t.subTest('each file with an open heading, in file order'):
-            ret = t.ts.lists
+            ret = t.ts.file_lists
             t.assertEqual(ret, [listed, another])
 
         with t.subTest('a second read answers from the same snapshot'):
-            again = t.ts.lists
+            again = t.ts.file_lists
             t.assertIs(again, ret)
             files.assert_called_once_with()
 

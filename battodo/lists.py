@@ -12,6 +12,7 @@ from batconf import Configuration
 
 from .journal import Journal, new_task_id
 from .parser import TodoDocument
+from .projection import ListState
 
 CATEGORY_ORDER = ['work', 'chores', 'study', 'career', 'events']
 # What a rejected item count reports, wherever it was configured.
@@ -86,6 +87,30 @@ class TodoSource:
             for todo in self._files
                 if todo.document.open_headings
         ]  # fmt: skip
+
+    @property
+    def _journal_lists(self) -> list['TodoList']:
+        """Every list that the journal holds, by file path."""
+        raise NotImplementedError
+
+    def _journal_list(self, state: ListState) -> 'TodoList':
+        """The list of `state`, at the path of its file."""
+        raise NotImplementedError
+
+    @cached_property
+    def states(self) -> dict[str, ListState]:
+        """The state of each imported list, by its name."""
+        raise NotImplementedError
+
+    @property
+    def _imported(self) -> bool:
+        """Whether the journal holds the import of a list."""
+        raise NotImplementedError
+
+    @cached_property
+    def file_lists(self) -> list['TodoList']:
+        """Every list file, by file path."""
+        raise NotImplementedError
 
     @property
     def _files(self) -> list['TodoList']:

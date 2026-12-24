@@ -5,11 +5,14 @@ asserts state; interaction checks stay in the isolation tests beside
 the code.
 """
 
+from json import dumps
 from unittest import TestCase
 
 from battodo.lists import TodoSource
+from tests.journals import a_list, an_import
 from tests.sources import source_dir, write
 
+A_TIME = '2026-10-01T00:00:00+00:00'
 # A document with a longer heading that starts with `## Open`.
 LONGER_HEADING = '# Longer heading\n\n## Open-prefixed heading\n'
 # A document that shows the list format in a fenced example.
@@ -89,6 +92,46 @@ class TodoSourceTests(TestCase):
         with t.subTest('none, where the directory is missing'):
             lists = TodoSource(source_dir(t) / 'absent').lists
             t.assertEqual(lists, [])
+
+    def test_imported_lists(t) -> None:
+        source = source_dir(t)
+        write(source, 'a', '- [ ] An edited task')
+        write(source, 'by-hand', '- [ ] A task by hand')
+        texts = {
+            'a': a_list('- [ ] A task [ID:ta01ab]'),
+            # This list has no file.
+            'a-b': a_list('- [ ] Another task [ID:ta02ab]'),
+        }
+        journal = source / '.journal' / 'log.jsonl'
+        records = [an_import(name, text) for name, text in texts.items()]
+        journal.write_text(''.join(f'{dumps(one)}\n' for one in records))
+
+        with t.subTest('lists: the text of the journal, in path order'):
+            lists = TodoSource(source).lists
+            t.assertEqual(
+                [(todo.path, todo.text) for todo in lists],
+                [
+                    (source / 'a-b.md', texts['a-b']),
+                    (source / 'a.md', texts['a']),
+                ],
+            )
+
+        with t.subTest('file_lists: the text of each file'):
+            lists = TodoSource(source).file_lists
+            t.assertEqual(
+                [todo.document.tasks[0].title for todo in lists],
+                ['An edited task', 'A task by hand'],
+            )
+
+        with t.subTest('no import: the files, whatever a record lacks'):
+            short = {'stream_id': 'task/ta01ab', 'occurred_at': A_TIME}
+            journal.write_text(f'{dumps(short)}\n')
+
+            lists = TodoSource(source).lists
+
+            t.assertEqual(
+                [todo.path.name for todo in lists], ['a.md', 'by-hand.md']
+            )
 
     def test_named(t) -> None:
         source = source_dir(t)
