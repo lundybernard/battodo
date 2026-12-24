@@ -7,6 +7,7 @@ from unittest.mock import DEFAULT, Mock, patch, sentinel
 
 from ..lib import (
     add_item,
+    add_subtask,
     annotate_item,
     backfill_items,
     complete_item,
@@ -439,6 +440,105 @@ class AddItemTests(TestCase):
         t.Task.from_config.assert_called_once_with(t.conf, t.now, selector='')
         t.assertEqual(written, f'{addition.entry}\n{addition.path}')
         t.Addition.assert_not_called()
+
+
+class AddSubtaskTests(TestCase):
+    """Unit tests for battodo.lib.add_subtask."""
+
+    def setUp(t):
+        for target in ('SourceLock', 'SuppliedAttributes', 'Task'):
+            patcher = patch(f'{SRC}.{target}', autospec=True)
+            setattr(t, target, patcher.start())
+            t.addCleanup(patcher.stop)
+        t.parent = Mock(
+            spec=['add_subtask', 'path'], path=Path('~/a-source-dir/a-list.md')
+        )
+        t.Task.from_config.return_value = t.parent
+        # The parent writes the subtask, so a second write here raises.
+        t.addition = Mock(
+            spec=['path', 'entry'],
+            path=Path('~/a-source-dir/a-list.md'),
+            entry='  - [ ] A subtask title [LOE:2] [ID:cd34ef]',
+        )
+        t.parent.add_subtask.return_value = t.addition
+        t.now = sentinel.now
+        t.conf = sentinel.conf
+
+    def test_forwarded(t):
+        ret = add_subtask(
+            t.conf,
+            t.now,
+            selector='a-parent',
+            title='A subtask title',
+            loe='2',
+            due='2026-09-01',
+            repeat='15d',
+            tags='yard,summer',
+            description='A description',
+        )
+
+        t.assertEqual(ret, f'{t.addition.entry}\n{t.addition.path}')
+        t.Task.from_config.assert_called_once_with(
+            t.conf, t.now, selector='a-parent'
+        )
+        t.parent.add_subtask.assert_called_once_with(
+            'a-list',
+            'A subtask title',
+            {
+                'LOE': '2',
+                'DUE': '2026-09-01',
+                'REPEAT': '15d',
+                'TAGS': 'yard,summer',
+            },
+            description='A description',
+            attrs=t.SuppliedAttributes.return_value.checked,
+        )
+
+    def test_no_fields(t):
+        add_subtask(t.conf, t.now, selector='a-parent', title='A title')
+
+        t.parent.add_subtask.assert_called_once_with(
+            'a-list',
+            'A title',
+            {},
+            description=None,
+            attrs=t.SuppliedAttributes.return_value.checked,
+        )
+        t.SuppliedAttributes.assert_called_once_with(None, None)
+
+    def test_attributes(t):
+        with t.subTest('the attribute inputs are read'):
+            add_subtask(
+                t.conf,
+                t.now,
+                selector='a-parent',
+                title='A title',
+                attrs='cost=45.00',
+                note='a note',
+            )
+            t.SuppliedAttributes.assert_called_once_with(
+                'cost=45.00', 'a note'
+            )
+
+        with t.subTest('a refusal comes before the parent is read'):
+            t.Task.from_config.reset_mock()
+            t.SuppliedAttributes.side_effect = ValueError('refused')
+
+            with t.assertRaises(ValueError):
+                add_subtask(t.conf, t.now, selector='a-parent', title='A')
+
+            t.Task.from_config.assert_not_called()
+
+    def test_locked(t):
+        steps = locked_steps(
+            t.SourceLock, t.Task.from_config, t.parent.add_subtask
+        )
+
+        add_subtask(t.conf, t.now, selector='a-parent', title='A title')
+
+        t.SourceLock.from_config.assert_called_once_with(t.conf)
+        # The task reads no list before the lock.
+        t.assertEqual(steps, ['source', 'lock', 'write', 'free'])
 
 
 class UpdateItemTests(TestCase):

@@ -57,6 +57,7 @@ __all__ = [
     'FORMATS',
     'PERIODS',
     'add_item',
+    'add_subtask',
     'annotate_item',
     'backfill_items',
     'complete_item',
@@ -360,6 +361,64 @@ def add_item(
                 attrs=checked,
             )
     return f'{addition.entry}\n{addition.path}'
+
+
+def add_subtask(
+    conf: Configuration,
+    now: datetime,
+    *,
+    selector: str,
+    title: str,
+    loe: str | None = None,
+    due: str | None = None,
+    repeat: str | None = None,
+    tags: str | None = None,
+    description: str | None = None,
+    attrs: str | None = None,
+    note: str | None = None,
+) -> str:
+    """Write a subtask below the task `selector` names, in its list.
+
+    Only the field inputs that are not None are written. A subtask
+    carries no priority and no add date.
+
+    Parameters
+    ----------
+    conf : Configuration
+        The resolved configuration. Only the source directory is read.
+    now : datetime
+        The clock, whose local day validates a `REPEAT`.
+    selector : str
+        Names the parent, at any depth.
+    title : str
+        The title of the subtask.
+    loe, due, repeat, tags : str or None
+        The values of the `LOE`, `DUE`, `REPEAT` and `TAGS` fields.
+    description : str or None
+        The description of the subtask, one description line per line.
+    attrs : str or None
+        The attributes of the add, as `key=value` segments.
+    note : str or None
+        A note, which enters the attributes under the key `note`.
+
+    Returns
+    -------
+    str
+        The written entry and the file that holds it, one per line.
+
+    Raises
+    ------
+    SelectionError
+        The selector does not name exactly one open task.
+    ValueError
+        The attributes do not read, a supplied field is refused, the
+        title or a description line is refused, or the list changed since
+        the read. Raised before anything is written.
+    TimeoutError
+        Another process keeps the lock of the source. Raised before
+        anything is written.
+    """
+    raise NotImplementedError
 
 
 def update_item(
