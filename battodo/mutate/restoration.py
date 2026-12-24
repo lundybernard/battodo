@@ -206,7 +206,7 @@ class Restoration:
 
     @property
     def _streams(self) -> list[TaskStream]:
-        """Every stream of the journal of the source.
+        """Every task stream of the journal of the source.
 
         Raises
         ------
