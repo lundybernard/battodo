@@ -117,9 +117,10 @@ def recorded_events(draw: st.DrawFn) -> Recorded:
     attrs = {} if child else draw(attribute_maps(noted))
     if attrs:
         payload['attrs'] = attrs
+    midnight = time()
     instants = st.datetimes(
-        datetime.combine(EARLIEST, time()),
-        datetime.combine(LATEST, time()),
+        datetime.combine(EARLIEST, midnight),
+        datetime.combine(LATEST, midnight),
         timezones=st.just(UTC),
     )
     occurred_at = draw(instants)
@@ -166,8 +167,10 @@ def event_titles(event: Recorded) -> list[str]:
 @st.composite
 def title_parts(draw: st.DrawFn, title: str) -> str:
     """A part of `title`, in either case."""
-    start = draw(st.integers(0, len(title) - 1))
-    end = draw(st.integers(start + 1, len(title)))
+    starts = st.integers(0, len(title) - 1)
+    start = draw(starts)
+    ends = st.integers(start + 1, len(title))
+    end = draw(ends)
     part = title[start:end]
     return part.swapcase() if draw(st.booleans()) else part
 

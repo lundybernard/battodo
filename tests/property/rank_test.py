@@ -30,6 +30,10 @@ CURVE = parse_curve(DEFAULT_DUE_CURVE)
 CURVE_DAYS = st.integers(min_value=-400, max_value=400)
 # The factors a drawn curve takes.
 CURVE_FACTORS = st.floats(min_value=0, max_value=10)
+# The two values of `P` that a case compares.
+_PRIORITY_PAIRS = st.lists(
+    st.integers(min_value=1, max_value=5), min_size=2, max_size=2
+)
 # Parents whose earliest date is that of an open subtask, that of a task
 # below a closed one, and their own. A closed subtask holds an earlier one.
 PARENT_LINES = [
@@ -100,13 +104,7 @@ class DueFactorTests(TestCase):
 class RankTests(TestCase):
     """Property tests for battodo.rank.rank."""
 
-    @given(
-        st.lists(
-            st.integers(min_value=1, max_value=5), min_size=2, max_size=2
-        ),
-        grammar.field_values,
-        grammar.field_values,
-    )
+    @given(_PRIORITY_PAIRS, grammar.field_values, grammar.field_values)
     @example(priorities=[1, 5], due='2999-01-01', added='2000-01-01')
     @example(priorities=[2, 3], due='YYYY-MM-DD', added='')
     def test_priority(t, priorities: list[int], due: str, added: str) -> None:
@@ -180,7 +178,9 @@ def default_factor(days: int) -> float:
 @st.composite
 def rising_curves(draw: st.DrawFn) -> Curve:
     """A curve whose factors do not fall as its days rise."""
-    days = sorted(draw(st.lists(CURVE_DAYS, min_size=1, unique=True)))
+    drawn_days = draw(st.lists(CURVE_DAYS, min_size=1, unique=True))
+    days = sorted(drawn_days)
     count = len(days)
     drawn = draw(st.lists(CURVE_FACTORS, min_size=count, max_size=count))
-    return list(zip(days, sorted(drawn), strict=True))
+    factors = sorted(drawn)
+    return list(zip(days, factors, strict=True))

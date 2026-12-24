@@ -340,7 +340,8 @@ class SelectionJsonViewTests(TestCase):
 
         t.assertEqual(list(ret), ['date', 'active', 'categories'])
         t.assertEqual(ret['date'], NOW.date().isoformat())
-        t.assertEqual(ret['active'], sorted(set(ret['active'])))
+        distinct = set(ret['active'])
+        t.assertEqual(ret['active'], sorted(distinct))
 
         categories = ret['categories']
         shown = shown_tasks(ret)
@@ -365,6 +366,7 @@ class SelectionJsonViewTests(TestCase):
         categories = ret['categories']
         shown = shown_tasks(ret)
         hidden = sum(category['hidden'] for category in categories)
+        accounted = len(shown) + hidden
 
         # The case writes one list file, so a view of it publishes one
         # category at most. What that category holds is the whole
@@ -373,9 +375,9 @@ class SelectionJsonViewTests(TestCase):
         # A category with nothing open is left out altogether, and one
         # holding anything back is filled to the limit first.
         t.assertEqual(bool(shown), bool(categories))
-        t.assertEqual(len(shown), min(len(shown) + hidden, TOP_N))
+        t.assertEqual(len(shown), min(accounted, TOP_N))
         # A category accounts for no more than the case wrote open.
-        t.assertLessEqual(len(shown) + hidden, open_lines(lines))
+        t.assertLessEqual(accounted, open_lines(lines))
 
     @fuzz
     def test_task_rank(t, lines: list[str]) -> None:
@@ -439,11 +441,12 @@ class SelectionJsonViewTests(TestCase):
 
         ret = published(lines)
 
+        shown = shown_tasks(ret)
         hidden = sum(category['hidden'] for category in ret['categories'])
 
         # Every open task is shown or counted, a recurrence due after
         # today included.
-        t.assertEqual(len(shown_tasks(ret)) + hidden, len(written.held))
+        t.assertEqual(len(shown) + hidden, len(written.held))
 
 
 class ViewTests(TestCase):

@@ -75,11 +75,15 @@ class UpdateItemTests(TestCase):
         selector = data.draw(list_selectors(lists))
         found = sought(lists, selector)
         drawn_inputs = data.draw(update_inputs())
-        named = data.draw(with_held(drawn_inputs, held_inputs(found)))
-        list_name = data.draw(st.one_of(st.none(), list_names()))
-        with_subtasks = data.draw(either(st.just(False), st.booleans()))
+        held = held_inputs(found)
+        named = data.draw(with_held(drawn_inputs, held))
+        optional_names = st.one_of(st.none(), list_names())
+        list_name = data.draw(optional_names)
+        mostly_false = either(st.just(False), st.booleans())
+        with_subtasks = data.draw(mostly_false)
         unnamed = Attributes(None, None)
-        given = data.draw(either(st.just(unnamed), supplied_attributes()))
+        some_attributes = either(st.just(unnamed), supplied_attributes())
+        given = data.draw(some_attributes)
         before = Source(lists, None, [])
         expected = foreseen(
             updated,
@@ -178,7 +182,8 @@ class UpdateItemTests(TestCase):
     @given(st.data())
     def test_reopen_alone(t, data: st.DataObject) -> None:
         before = data.draw(closed_sources())
-        closed = data.draw(st.sampled_from(closes(before)))
+        every_close = closes(before)
+        closed = data.draw(st.sampled_from(every_close))
         selector = data.draw(closed_selectors(closed))
         with_subtasks = data.draw(st.booleans())
         expected = foreseen(
@@ -209,16 +214,19 @@ class UpdateItemTests(TestCase):
     @given(st.data())
     def test_reopen(t, data: st.DataObject) -> None:
         before = data.draw(closed_sources())
-        closed = data.draw(st.sampled_from(closes(before)))
+        every_close = closes(before)
+        closed = data.draw(st.sampled_from(every_close))
         selector = data.draw(closed_selectors(closed))
         some_inputs = either(st.just({}), update_inputs())
         drawn_inputs = data.draw(some_inputs)
         held = held_inputs(recorded_task(closed))
         named = data.draw(with_held(drawn_inputs, held))
-        list_name = data.draw(either(st.none(), list_names()))
+        optional_names = either(st.none(), list_names())
+        list_name = data.draw(optional_names)
         with_subtasks = data.draw(st.booleans())
         unnamed = Attributes(None, None)
-        given = data.draw(either(st.just(unnamed), supplied_attributes()))
+        some_attributes = either(st.just(unnamed), supplied_attributes())
+        given = data.draw(some_attributes)
         expected = foreseen(
             updated,
             before,
@@ -254,15 +262,13 @@ def update_inputs() -> st.SearchStrategy[dict[str, str]]:
 
     Each is left off or given a drawn value.
     """
-    return st.builds(
-        described,
-        st.builds(
-            titled,
-            supplied_options(UPDATE_OPTIONS),
-            st.one_of(st.none(), supplied_titles()),
-        ),
-        supplied_descriptions(),
+    optional_titles = st.one_of(st.none(), supplied_titles())
+    titled_options = st.builds(
+        titled,
+        supplied_options(UPDATE_OPTIONS),
+        optional_titles,
     )
+    return st.builds(described, titled_options, supplied_descriptions())
 
 
 def titled(options: dict[str, str], title: str | None) -> dict[str, str]:
@@ -280,8 +286,9 @@ def with_held(
 
     An input the task holds is no change.
     """
+    kept = {**named, **held}
     drawn = {
-        name: either(st.just(value), st.just(held.get(name, value)))
+        name: either(st.just(value), st.just(kept[name]))
         for name, value in named.items()
     }
     return st.fixed_dictionaries(drawn)

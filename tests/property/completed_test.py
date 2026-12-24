@@ -39,7 +39,8 @@ class LogEntryTests(TestCase):
 
     @given(st.data())
     def test_text(t, data: st.DataObject) -> None:
-        titles = data.draw(st.lists(record_titles(), min_size=1, max_size=3))
+        title_paths = st.lists(record_titles(), min_size=1, max_size=3)
+        titles = data.draw(title_paths)
         fields = data.draw(schema_fields())
         attrs = data.draw(attribute_maps())
         day = data.draw(st.dates())

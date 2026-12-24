@@ -120,12 +120,13 @@ class AddSubtaskTests(TestCase):
         parent = data.draw(list_selectors(lists))
         found = sought(lists, parent)
         title = data.draw(supplied_titles())
-        some_options = supplied_options(SUBTASK_OPTIONS)
-        options = data.draw(either(st.just({}), some_options))
+        some_options = either(st.just({}), supplied_options(SUBTASK_OPTIONS))
+        options = data.draw(some_options)
         description = data.draw(supplied_descriptions())
         named = described(options, description)
         unnamed = Attributes(None, None)
-        given = data.draw(either(st.just(unnamed), supplied_attributes()))
+        some_attributes = either(st.just(unnamed), supplied_attributes())
+        given = data.draw(some_attributes)
         before = Source(lists, None, [])
         expected = foreseen(
             added_below,

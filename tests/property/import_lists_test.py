@@ -33,8 +33,9 @@ LINES = st.one_of(
     grammar.notes,
     grammar.comments,
 )
+_PLAIN_RUNS = st.lists(st.sampled_from(PLAIN_LINES), max_size=6)
 TEXTS = st.one_of(
-    st.lists(st.sampled_from(PLAIN_LINES), max_size=6),
+    _PLAIN_RUNS,
     st.lists(LINES, max_size=6),
 ).map(document)
 
@@ -74,8 +75,10 @@ class ImportTests(TestCase):
                 for name, text in drawn.items():
                     lines = written[name].split('\n')
                     t.assertEqual(lines, imported(text, lines))
-                ids = ID_RE.findall('\n'.join(written.values()))
-                t.assertEqual(len(ids), len(set(ids)))
+                written_text = '\n'.join(written.values())
+                ids = ID_RE.findall(written_text)
+                distinct = set(ids)
+                t.assertEqual(len(ids), len(distinct))
 
 
 def imported(text: str, written: list[str]) -> list[str]:

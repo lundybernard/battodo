@@ -18,14 +18,16 @@ class SuppliedAttributesTests(TestCase):
     @given(st.data())
     def test_checked(t, data: st.DataObject) -> None:
         attrs = data.draw(attribute_maps())
-        note = data.draw(st.one_of(st.none(), attribute_values()))
+        optional_notes = st.one_of(st.none(), attribute_values())
+        note = data.draw(optional_notes)
         text = ', '.join(f'{key}={value}' for key, value in attrs.items())
         expected = attrs if note is None else {**attrs, 'note': note}
+        in_order = [*expected.items()]
 
         ret = SuppliedAttributes(text or None, note).checked
 
         # Every value comes back whole, in the order given.
-        t.assertEqual(list(ret.items()), list(expected.items()))
+        t.assertEqual([*ret.items()], in_order)
 
 
 def attribute_maps() -> st.SearchStrategy[dict[str, str]]:
