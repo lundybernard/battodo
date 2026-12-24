@@ -8,46 +8,14 @@ from unittest import TestCase
 
 from battodo.lists import TodoSource
 from battodo.selector import SelectionError, TaskSelection
-from tests.sources import source_dir
-
-WORK = """# Work
-
-## Open
-
-- [ ] Deck rebuild [P:4] [ID:9o71lx]
-  - [ ] Chip the brush [LOE:2]
-    - [ ] Sand the rails
-  - [x] Pack tools [LOE:1] [ID:pck001]
-- [ ] Bare [P:2]
-
-## Done
-"""
-
-CHORES = """# Chores
-
-## Open
-
-- [ ] Chase invoice 9o71lx [P:1]
-- [ ] Follow up on pck001 [P:2]
-- [ ] Water the plants [P:3] [ID:wtr001]
-
-## Done
-"""
-
-COMPLETED = """# Completed Tasks
-
-2026-07-27 | work | DONE | Deck rebuild > Pack tools [LOE:1]
-"""
+from tests.selections import a_source
 
 
 class TaskSelectionTests(TestCase):
     """Contract tests for battodo.selector.TaskSelection."""
 
     def setUp(t) -> None:
-        t.dir = source_dir(t)
-        (t.dir / 'work.md').write_text(WORK)
-        (t.dir / 'chores.md').write_text(CHORES)
-        (t.dir / 'completed.md').write_text(COMPLETED)
+        t.dir = a_source(t)
 
     def error(t, selector: str) -> str:
         """The message a failed resolution carries."""
