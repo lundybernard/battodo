@@ -23,18 +23,18 @@ OPEN_DOC = """# Work
 """
 
 # Line indices into OPEN_DOC.
-ALPHA_INDEX = 8
+PARENT_INDEX = 8
 NOTE_INDEX = 9
-# Alpha's subtasks: the one with a field, the one below it, and the
-# fieldless one beside it.
+# The parent's subtasks: the one with a field, the one below it, and
+# the fieldless one beside it.
 SUB_INDICES = (10, 11, 12)
-BETA_INDEX = 14
+CLOSED_INDEX = 14
 APPEND_INDEX = 15
-ALPHA = (
+PARENT = (
     '- [ ] A parent [P:95] [BUMPED:2026-08-08] [ADDED:2026-07-01] [LOE:8] '
     '[TAGS:a,b]'
 )
-BETA = '- [x] A closed task [P:3] [DUE:2026-01-01] [REPEAT:14d]'
+CLOSED = '- [x] A closed task [P:3] [DUE:2026-01-01] [REPEAT:14d]'
 
 
 class TodoDocumentTests(TestCase):
@@ -52,7 +52,7 @@ class TodoDocumentTests(TestCase):
             t.assertEqual(ret, OPEN_DOC.split('\n'))
 
         with t.subTest('addressed by the index a task carries'):
-            t.assertEqual(ret[BETA_INDEX], BETA)
+            t.assertEqual(ret[CLOSED_INDEX], CLOSED)
 
     def test_tasks(t) -> None:
         ret = t.td.tasks
@@ -80,8 +80,8 @@ class TodoDocumentTests(TestCase):
             )
 
         with t.subTest('a task addresses its own line'):
-            t.assertEqual(ret[0].raw_index, ALPHA_INDEX)
-            t.assertEqual(ret[0].raw, t.td.lines[ALPHA_INDEX])
+            t.assertEqual(ret[0].raw_index, PARENT_INDEX)
+            t.assertEqual(ret[0].raw, t.td.lines[PARENT_INDEX])
 
         with t.subTest('children nest by indent, at any depth'):
             sub, fieldless = ret[0].children
@@ -308,27 +308,27 @@ class TodoDocumentTests(TestCase):
             t.assertEqual(ret, OPEN_DOC)
 
         with t.subTest('and the lines as they stand after one'):
-            t.td.set_field(BETA_INDEX, 'ID', 'zz01ab')
+            t.td.set_field(CLOSED_INDEX, 'ID', 'zz01ab')
 
             ret = t.td.text
 
             t.assertEqual(
                 ret,
-                OPEN_DOC.replace(BETA, f'{BETA} [ID:zz01ab]'),
+                OPEN_DOC.replace(CLOSED, f'{CLOSED} [ID:zz01ab]'),
             )
 
     def test_set_field(t) -> None:
-        bumped = BETA.replace('[P:3]', '[P:2]')
+        bumped = CLOSED.replace('[P:3]', '[P:2]')
 
         with t.subTest('an existing field is replaced where it stands'):
-            ret = t.td.set_field(BETA_INDEX, 'P', '2')
+            ret = t.td.set_field(CLOSED_INDEX, 'P', '2')
             t.assertEqual(ret, bumped)
 
         with t.subTest('the edited line is stored, not only returned'):
-            t.assertEqual(t.td.lines[BETA_INDEX], bumped)
+            t.assertEqual(t.td.lines[CLOSED_INDEX], bumped)
 
         with t.subTest('an absent field is appended after the last'):
-            ret = t.td.set_field(BETA_INDEX, 'ID', 'zz01ab')
+            ret = t.td.set_field(CLOSED_INDEX, 'ID', 'zz01ab')
             t.assertEqual(ret, f'{bumped} [ID:zz01ab]')
 
         with t.subTest('a trailing-whitespace line does not gain a gap'):
@@ -342,15 +342,15 @@ class TodoDocumentTests(TestCase):
             t.assertEqual(ret, r'- [ ] X [TAGS:\1\n]')
 
         with t.subTest('None removes a field, and the space before it'):
-            t.td.lines[BETA_INDEX] = BETA
+            t.td.lines[CLOSED_INDEX] = CLOSED
 
-            ret = t.td.set_field(BETA_INDEX, 'REPEAT', None)
+            ret = t.td.set_field(CLOSED_INDEX, 'REPEAT', None)
 
             t.assertEqual(ret, '- [x] A closed task [P:3] [DUE:2026-01-01]')
-            t.assertEqual(t.td.lines[BETA_INDEX], ret)
+            t.assertEqual(t.td.lines[CLOSED_INDEX], ret)
 
         with t.subTest('None leaves a line with no such field as it is'):
-            ret = t.td.set_field(BETA_INDEX, 'REPEAT', None)
+            ret = t.td.set_field(CLOSED_INDEX, 'REPEAT', None)
             t.assertEqual(ret, '- [x] A closed task [P:3] [DUE:2026-01-01]')
 
         with t.subTest('None removes each copy, so none is left to read'):
@@ -360,27 +360,27 @@ class TodoDocumentTests(TestCase):
 
     def test_set_fields(t) -> None:
         with t.subTest('each field in turn, and the edited line returned'):
-            stamped = f'{BETA.replace("[P:3]", "[P:2]")} [ID:zz01ab]'
+            stamped = f'{CLOSED.replace("[P:3]", "[P:2]")} [ID:zz01ab]'
 
-            ret = t.td.set_fields(BETA_INDEX, {'P': '2', 'ID': 'zz01ab'})
+            ret = t.td.set_fields(CLOSED_INDEX, {'P': '2', 'ID': 'zz01ab'})
 
             t.assertEqual(ret, stamped)
-            t.assertEqual(t.td.lines[BETA_INDEX], stamped)
+            t.assertEqual(t.td.lines[CLOSED_INDEX], stamped)
 
         with t.subTest('no field leaves the line as it stands'):
             t.td.lines = OPEN_DOC.split('\n')
-            ret = t.td.set_fields(BETA_INDEX, {})
-            t.assertEqual(ret, BETA)
+            ret = t.td.set_fields(CLOSED_INDEX, {})
+            t.assertEqual(ret, CLOSED)
 
     def test_set_title(t) -> None:
-        renamed = BETA.replace('A closed task', 'A new title')
+        renamed = CLOSED.replace('A closed task', 'A new title')
 
         with t.subTest('the title changes, every field keeps its place'):
-            ret = t.td.set_title(BETA_INDEX, 'A new title')
+            ret = t.td.set_title(CLOSED_INDEX, 'A new title')
             t.assertEqual(ret, renamed)
 
         with t.subTest('the edited line is stored, not only returned'):
-            t.assertEqual(t.td.lines[BETA_INDEX], renamed)
+            t.assertEqual(t.td.lines[CLOSED_INDEX], renamed)
 
         with t.subTest('a fieldless line is the title alone, indent kept'):
             bare = TodoDocument('## Open\n  - [ ] X\n')
@@ -451,9 +451,9 @@ class TodoDocumentTests(TestCase):
     def test_insert(t) -> None:
         line = '  - [ ] New child [LOE:1]'
         expected = OPEN_DOC.split('\n')
-        expected.insert(BETA_INDEX - 1, line)
+        expected.insert(CLOSED_INDEX - 1, line)
 
-        t.td.insert(BETA_INDEX - 1, line)
+        t.td.insert(CLOSED_INDEX - 1, line)
 
         # The blank after the block, and every line after it, move down.
         t.assertEqual(t.td.lines, expected)
@@ -466,7 +466,7 @@ class TodoDocumentTests(TestCase):
                 '      Another line.',
             ]
 
-            t.td.insert_description(ALPHA_INDEX, ['A line.', 'Another line.'])
+            t.td.insert_description(PARENT_INDEX, ['A line.', 'Another line.'])
 
             t.assertEqual(t.td.lines, expected)
 
@@ -480,7 +480,7 @@ class TodoDocumentTests(TestCase):
 
         with t.subTest('no line, no edit'):
             t.td = TodoDocument(OPEN_DOC)
-            t.td.insert_description(ALPHA_INDEX, [])
+            t.td.insert_description(PARENT_INDEX, [])
             t.assertEqual(t.td.lines, OPEN_DOC.split('\n'))
 
     def test_set_description(t) -> None:
@@ -506,9 +506,9 @@ class TodoDocumentTests(TestCase):
         lines = OPEN_DOC.split('\n')
 
         with t.subTest('a span between blank lines takes one along'):
-            t.td.drop({ALPHA_INDEX, *SUB_INDICES, NOTE_INDEX})
+            t.td.drop({PARENT_INDEX, *SUB_INDICES, NOTE_INDEX})
             # The blank after the span goes, the one before it stays.
-            t.assertEqual(t.td.lines, lines[:ALPHA_INDEX] + lines[14:])
+            t.assertEqual(t.td.lines, lines[:PARENT_INDEX] + lines[14:])
 
         with t.subTest('a span beside a non-blank line leaves its blanks'):
             t.td.lines = list(lines)
@@ -537,9 +537,9 @@ class TodoDocumentTests(TestCase):
 
     def test_mark_done(t) -> None:
         with t.subTest('the box is checked, the rest of the line kept'):
-            t.td.mark_done(ALPHA_INDEX)
-            ret = t.td.lines[ALPHA_INDEX]
-            t.assertEqual(ret, ALPHA.replace('- [ ]', '- [x]'))
+            t.td.mark_done(PARENT_INDEX)
+            ret = t.td.lines[PARENT_INDEX]
+            t.assertEqual(ret, PARENT.replace('- [ ]', '- [x]'))
 
         with t.subTest('an indented task keeps its indent'):
             t.td.mark_done(SUB_INDICES[0])

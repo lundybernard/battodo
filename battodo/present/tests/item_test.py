@@ -18,7 +18,7 @@ class ItemViewTests(TestCase):
 
     def setUp(t) -> None:
         t.item = Mock(spec=Item)
-        t.item.node = deck_node()
+        t.item.node = parent_node()
         t.item.category = 'a-list'
         t.item.rank = 10.0
         t.item.priority = 4.0
@@ -38,7 +38,7 @@ class ItemViewTests(TestCase):
             )
 
         with t.subTest('the subtasks follow under their own label'):
-            t.item.subtasks = [brush_node()]
+            t.item.subtasks = [subtask_node()]
 
             ret = t.iv.text
 
@@ -152,7 +152,7 @@ class SubtaskViewTests(TestCase):
     """Unit tests for battodo.present.item._SubtaskView."""
 
     def setUp(t) -> None:
-        t.node = brush_node()
+        t.node = subtask_node()
         t.sv = _SubtaskView(t.node)
 
     @patch.object(_SubtaskView, '_subtasks', new_callable=PropertyMock)
@@ -231,7 +231,7 @@ class ItemJsonViewTests(TestCase):
 
     def setUp(t) -> None:
         t.item = Mock(spec=Item)
-        t.item.node = deck_node()
+        t.item.node = parent_node()
         t.item.category = 'a-list'
         t.item.rank = 10.006
         t.item.priority = 4.0
@@ -333,7 +333,7 @@ class SubtaskJsonViewTests(TestCase):
     """Unit tests for battodo.present.item._SubtaskJsonView."""
 
     def setUp(t) -> None:
-        t.node = brush_node()
+        t.node = subtask_node()
         t.sjv = _SubtaskJsonView(t.node)
 
     @patch.object(TaskNode, 'earliest_due', new_callable=PropertyMock)
@@ -412,7 +412,7 @@ class SubtaskJsonViewTests(TestCase):
         t.assertEqual([view._node for view in ret], [deeper])
 
 
-def deck_node() -> TaskNode:
+def parent_node() -> TaskNode:
     """A top-level task carrying every field an item shows."""
     return TaskNode(
         raw_index=0,
@@ -442,7 +442,7 @@ def bare_node() -> TaskNode:
     )
 
 
-def brush_node() -> TaskNode:
+def subtask_node() -> TaskNode:
     """A child carrying every field a child line shows."""
     return TaskNode(
         raw_index=2,
