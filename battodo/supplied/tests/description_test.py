@@ -1,7 +1,7 @@
 from unittest import TestCase
 from unittest.mock import PropertyMock, patch
 
-from ..supplied import DescriptionLine, SuppliedDescription
+from ..description import DescriptionLine, SuppliedDescription
 
 
 class SuppliedDescriptionTests(TestCase):
@@ -61,7 +61,7 @@ class SuppliedDescriptionTests(TestCase):
 
 
 class DescriptionLineTests(TestCase):
-    """Unit tests for battodo.supplied.DescriptionLine."""
+    """Unit tests for battodo.supplied.description.DescriptionLine."""
 
     def setUp(t) -> None:
         t.dl = DescriptionLine('  An indented line.  ')
