@@ -369,6 +369,37 @@ class AccentTests(TestCase):
                 t.assertEqual(ret, expected)
 
 
+class UndecodableListTests(TestCase):
+    """Pins on a list that is not UTF-8, beside one that is."""
+
+    maxDiff = None
+
+    def setUp(t) -> None:
+        t.source = source_dir(t)
+        write(t.source, 'chores', '- [ ] Sand a board [ID:sb01ab]')
+        (t.source / 'work.md').write_bytes(
+            b'## Open\n\n- [ ] Order a caf\xe9 table\n'
+        )
+
+    def test_refusal(t) -> None:
+        cases = {
+            'view shows no list': ('view',),
+            'show finds no task, not even in the other list': (
+                'show',
+                'sb01ab',
+            ),
+        }
+
+        for name, args in cases.items():
+            with t.subTest(name):
+                ret = refusal(t, t.source, *args)
+                t.assertEqual(
+                    ret,
+                    "'utf-8' codec can't decode byte 0xe9 in position 26: "
+                    'invalid continuation byte\n',
+                )
+
+
 def pin_clock(t: TestCase) -> None:
     """Stop the clock of each run at FROZEN until the test ends."""
     patcher = patch(CLOCK, autospec=True)
