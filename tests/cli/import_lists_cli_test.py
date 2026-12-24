@@ -24,7 +24,7 @@ from tests.import_script import (
     REFUSED,
     SCRIPT,
     files,
-    replayed,
+    journal_texts,
     run_script,
     tree,
     write_files,
@@ -512,7 +512,7 @@ class WriteTests(TestCase):
         t.assertEqual(err, '')
         t.assertIsNone(code)
         t.assertEqual(files(t.source), WRITTEN)
-        t.assertEqual(replayed(t.source), WRITTEN)
+        t.assertEqual(journal_texts(t.source), WRITTEN)
         t.assertEqual(tree(t.backup), t.before)
 
     def test_record(t) -> None:
@@ -570,7 +570,7 @@ class WriteTests(TestCase):
         change = 'delta.md: 0 new ids, 0 lines go\n'
         done = written(1, t.source.parent / 'second')
         t.assertEqual(ret, (f'{change}{done}', '', None))
-        t.assertEqual(replayed(t.source), files(t.source))
+        t.assertEqual(journal_texts(t.source), files(t.source))
 
     def test_crash(t) -> None:
         append = Journal.append
@@ -600,7 +600,7 @@ class WriteTests(TestCase):
                 t.assertEqual(err, '')
                 t.assertIsNone(code)
                 t.assertEqual(files(source), WRITTEN)
-                t.assertEqual(replayed(source), WRITTEN)
+                t.assertEqual(journal_texts(source), WRITTEN)
                 t.assertEqual(
                     [event['type'] for event in Journal(source).events],
                     ['TaskAdded', *['ListImported'] * 3],
@@ -626,7 +626,7 @@ class WriteTests(TestCase):
         t.assertEqual(stopped, {**t.before, **alpha})
         t.assertIsNone(code)
         t.assertEqual(files(t.source), WRITTEN)
-        t.assertEqual(replayed(t.source), WRITTEN)
+        t.assertEqual(journal_texts(t.source), WRITTEN)
 
     def test_crash_in_a_journal_line(t) -> None:
         def cut(*args: Any, **kwargs: Any) -> None:
@@ -649,7 +649,7 @@ class WriteTests(TestCase):
 
         t.assertIsNone(code)
         t.assertEqual(files(t.source), WRITTEN)
-        t.assertEqual(replayed(t.source), WRITTEN)
+        t.assertEqual(journal_texts(t.source), WRITTEN)
 
     def test_lock_for_the_whole_run(t) -> None:
         steps: list[tuple[str, bool]] = []
@@ -698,7 +698,7 @@ class WriteTests(TestCase):
         t.assertIsNone(code)
         t.assertTrue(link.is_symlink())
         t.assertEqual(files(t.source), WRITTEN)
-        t.assertEqual(replayed(t.source), WRITTEN)
+        t.assertEqual(journal_texts(t.source), WRITTEN)
         copies = [t.backup, *t.backup.rglob('*')]
         t.assertFalse(any(path.is_symlink() for path in copies))
         t.assertEqual(tree(t.backup), t.before)
@@ -826,7 +826,7 @@ class AcceptedShapeTests(TestCase):
                 t.assertIsNone(code)
                 text = f'# A\n\n## Open\n{expected}'
                 t.assertEqual(files(source), {'a-list': text})
-                t.assertEqual(replayed(source), {'a-list': text})
+                t.assertEqual(journal_texts(source), {'a-list': text})
 
 
 def written(count: int, backup: Path) -> str:

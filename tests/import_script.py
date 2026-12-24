@@ -52,7 +52,7 @@ def files(source: Path) -> dict[str, str]:
     }
 
 
-def replayed(source: Path) -> dict[str, str]:
+def journal_texts(source: Path) -> dict[str, str]:
     """The text that the journal gives for each list."""
     lists = Projection(Journal(source).events).lists
     return {name: ListText(state).text for name, state in lists.items()}

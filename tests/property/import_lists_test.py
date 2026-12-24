@@ -12,7 +12,7 @@ from battodo.parser import OPEN_HEADING
 from tests.import_script import (
     REFUSED,
     files,
-    replayed,
+    journal_texts,
     run_script,
     tree,
     write_files,
@@ -69,7 +69,7 @@ class ImportTests(TestCase):
                 t.assertTrue(set(lines) - {OPEN_HEADING, *PLAIN_LINES})
             else:
                 written = files(source)
-                t.assertEqual(replayed(source), written)
+                t.assertEqual(journal_texts(source), written)
                 t.assertEqual(tree(backup), before)
                 for name, text in drawn.items():
                     lines = written[name].split('\n')
