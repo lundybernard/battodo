@@ -87,6 +87,18 @@ class LateRecordTests(TestCase):
         expected = a_list(PARENT, CHILD, '- [ ] A task [P:1] [ID:atask1]')
         t.assertEqual(ret, {'a-list': expected})
 
+    def test_greater_id_counts_in_one_instant(t) -> None:
+        """The journal holds the record with the greater id first."""
+        lesser, greater = in_order(
+            a_record('TaskUpdated', 'atask1', delta={'P': ['3', '2']}),
+            a_record('TaskUpdated', 'atask1', delta={'P': ['3', '1']}),
+        )
+
+        ret = replayed([t.imported, greater, lesser])
+
+        expected = a_list(PARENT, CHILD, '- [ ] A task [P:1] [ID:atask1]')
+        t.assertEqual(ret, {'a-list': expected})
+
     def test_change_of_a_closed_task_changes_no_list(t) -> None:
         scratch = a_record('TaskScratched', 'atask1', delta=DONE)
         change = a_record('TaskUpdated', 'atask1', delta={'P': ['3', '1']})
