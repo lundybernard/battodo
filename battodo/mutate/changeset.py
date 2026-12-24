@@ -100,15 +100,9 @@ class Changeset:
         for path, text in self._changed.items():
             Replacement(path, text).write()
         CompletedLog(self.source).append(entries)
-        journal = Journal(self.source)
-        for event in self.events:
-            journal.append(
-                event.type,
-                event.stream,
-                event.payload,
-                actor=ACTOR,
-                source_file=self.path.name,
-            )
+        Journal(self.source).extend(
+            self.events, actor=ACTOR, source_file=self.path.name
+        )
 
     @property
     def _entries(self) -> list[str]:
