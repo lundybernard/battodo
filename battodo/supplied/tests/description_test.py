@@ -1,7 +1,9 @@
 from unittest import TestCase
-from unittest.mock import PropertyMock, patch
+from unittest.mock import MagicMock, Mock, PropertyMock, call, patch
 
 from ..description import DescriptionLine, SuppliedDescription
+
+SRC = 'battodo.supplied.description'
 
 
 class SuppliedDescriptionTests(TestCase):
@@ -10,61 +12,79 @@ class SuppliedDescriptionTests(TestCase):
     def setUp(t) -> None:
         t.sd = SuppliedDescription('A line.\n  An indented line.  ')
 
-    def test_lines(t) -> None:
-        with t.subTest('each line, stripped of its indent'):
+    @patch(f'{SRC}.DescriptionLine', autospec=True)
+    def test_lines(t, description_line: MagicMock) -> None:
+        first = Mock(spec=['text'], text='a read line')
+        other = Mock(spec=['text'], text='other read line')
+
+        with t.subTest('the text of each line, in the order given'):
+            description_line.side_effect = [first, other]
+
             ret = t.sd.lines
-            t.assertEqual(ret, ['A line.', 'An indented line.'])
+
+            t.assertEqual(
+                description_line.mock_calls,
+                [call('A line.'), call('  An indented line.  ')],
+            )
+            t.assertEqual(ret, ['a read line', 'other read line'])
 
         with t.subTest('an empty text is no description'):
+            description_line.reset_mock()
             t.sd._raw_text = ''
+
             ret = t.sd.lines
+
             t.assertEqual(ret, [])
 
-        refused = {
-            'a blank line': (
-                'A line.\n  \nAnother line.',
-                "description line '  ' is blank",
-            ),
-            'a line that reads as a task': (
-                'A line.\n  - [x] A done task',
-                "description line '  - [x] A done task' reads as a task line",
-            ),
-            'a line that reads as a heading': (
-                '## A heading',
-                "description line '## A heading' reads as a heading",
-            ),
-            'a line that reads as a comment': (
-                '  <!-- A comment -->',
-                "description line '  <!-- A comment -->' reads as a comment",
-            ),
-            'a carriage return': (
-                'A line.\r',
-                "description line 'A line.\\r' holds a carriage return",
-            ),
-            'an earlier line is read first': (
-                'A line.\r\n## A heading',
-                "description line 'A line.\\r' holds a carriage return",
-            ),
-            'a heading is read before a carriage return': (
-                '## A heading\r',
-                "description line '## A heading\\r' reads as a heading",
-            ),
-        }
-        for name, (text, message) in refused.items():
-            with t.subTest(name):
-                t.sd._raw_text = text
+        with t.subTest('a blank line is read as a line'):
+            description_line.reset_mock()
+            description_line.side_effect = [first, other, first]
+            t.sd._raw_text = 'A line.\n  \nOther line.'
 
-                with t.assertRaises(ValueError) as caught:
-                    _ = t.sd.lines
+            ret = t.sd.lines
 
-                t.assertEqual(str(caught.exception), message)
+            t.assertEqual(
+                description_line.mock_calls,
+                [call('A line.'), call('  '), call('Other line.')],
+            )
+            t.assertEqual(
+                ret, ['a read line', 'other read line', 'a read line']
+            )
+
+        with t.subTest('a carriage return stays on its line'):
+            description_line.reset_mock()
+            description_line.side_effect = [first, other]
+            t.sd._raw_text = 'A line.\r\nOther line.'
+
+            ret = t.sd.lines
+
+            t.assertEqual(
+                description_line.mock_calls,
+                [call('A line.\r'), call('Other line.')],
+            )
+            t.assertEqual(ret, ['a read line', 'other read line'])
+
+        with t.subTest('a refused line: no later line is read'):
+            description_line.reset_mock()
+            refused = Mock(spec=['text'])
+            type(refused).text = PropertyMock(
+                side_effect=ValueError('a refused line')
+            )
+            description_line.side_effect = [refused, other]
+            t.sd._raw_text = 'A line.\nOther line.'
+
+            with t.assertRaises(ValueError) as caught:
+                _ = t.sd.lines
+
+            t.assertEqual(str(caught.exception), 'a refused line')
+            t.assertEqual(description_line.mock_calls, [call('A line.')])
 
 
 class DescriptionLineTests(TestCase):
     """Unit tests for battodo.supplied.description.DescriptionLine."""
 
     def setUp(t) -> None:
-        t.dl = DescriptionLine('  An indented line.  ')
+        t.dl = DescriptionLine('  An indented line.  \r')
 
     @patch.object(DescriptionLine, '_refusal', new_callable=PropertyMock)
     def test_text(t, refusal: PropertyMock) -> None:
@@ -74,6 +94,7 @@ class DescriptionLineTests(TestCase):
             t.assertEqual(ret, 'An indented line.')
 
         with t.subTest('a refusal names the line as given'):
+            refusal.reset_mock()
             refusal.return_value = 'reads as a heading'
 
             with t.assertRaises(ValueError) as caught:
@@ -81,7 +102,8 @@ class DescriptionLineTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                "description line '  An indented line.  ' reads as a heading",
+                "description line '  An indented line.  \\r' "
+                'reads as a heading',
             )
 
     def test_refusal(t) -> None:
