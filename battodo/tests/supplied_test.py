@@ -361,7 +361,7 @@ class SuppliedFieldsTests(TestCase):
             t.assertEqual(ret, {'TAGS': 'a-tag', 'P': '3'})
 
         with t.subTest('a value read in another form replaces the given one'):
-            t.sf.fields = {'DUE': 'a due date', 'TAGS': 'a-tag'}
+            t.sf._raw_fields = {'DUE': 'a due date', 'TAGS': 'a-tag'}
             given.return_value = {'DUE': '2026-09-01'}
 
             ret = t.sf.checked
@@ -400,7 +400,7 @@ class SuppliedFieldsTests(TestCase):
             )
 
         with t.subTest('a due date as the parser reads it'):
-            t.sf.fields = {'DUE': 'a due date'}
+            t.sf._raw_fields = {'DUE': 'a due date'}
             parse_date.return_value = date(2026, 9, 1)
             ret = t.sf._read
             t.assertEqual(ret['DUE'], '2026-09-01')
@@ -423,7 +423,7 @@ class SuppliedFieldsTests(TestCase):
         }
         for name, (fields, message) in refused.items():
             with t.subTest(name):
-                t.sf.fields = fields
+                t.sf._raw_fields = fields
 
                 with t.assertRaises(ValueError) as caught:
                     _ = t.sf._read
@@ -432,12 +432,12 @@ class SuppliedFieldsTests(TestCase):
 
     def test_priority(t) -> None:
         with t.subTest('the priority, as given'):
-            ret = t.sf.priority
+            ret = t.sf._priority
             t.assertEqual(ret, '3')
 
         with t.subTest('none given: none'):
-            t.sf.fields = {}
-            ret = t.sf.priority
+            t.sf._raw_fields = {}
+            ret = t.sf._priority
             t.assertIsNone(ret)
 
         refused = {
@@ -453,23 +453,34 @@ class SuppliedFieldsTests(TestCase):
         }
         for name, (value, message) in refused.items():
             with t.subTest(name):
-                t.sf.fields = {'P': value}
+                t.sf._raw_fields = {'P': value}
 
                 with t.assertRaises(ValueError) as caught:
-                    _ = t.sf.priority
+                    _ = t.sf._priority
 
                 t.assertEqual(str(caught.exception), message)
+
+    def test__raw_priority(t) -> None:
+        with t.subTest('the value as given'):
+            t.sf._raw_fields = {'P': 'a priority', 'LOE': 'an effort'}
+            ret = t.sf._raw_priority
+            t.assertEqual(ret, 'a priority')
+
+        with t.subTest('none given: none'):
+            t.sf._raw_fields = {}
+            ret = t.sf._raw_priority
+            t.assertIsNone(ret)
 
     def test_loe(t) -> None:
         for value in ('1', '4', '13'):
             with t.subTest('a whole number of 1 or more', value=value):
-                t.sf.fields = {'LOE': value}
-                ret = t.sf.loe
+                t.sf._raw_fields = {'LOE': value}
+                ret = t.sf._loe
                 t.assertEqual(ret, value)
 
         with t.subTest('none given: none'):
-            t.sf.fields = {}
-            ret = t.sf.loe
+            t.sf._raw_fields = {}
+            ret = t.sf._loe
             t.assertIsNone(ret)
 
         refused = {
@@ -496,74 +507,122 @@ class SuppliedFieldsTests(TestCase):
         }
         for name, (value, message) in refused.items():
             with t.subTest(name):
-                t.sf.fields = {'LOE': value}
+                t.sf._raw_fields = {'LOE': value}
 
                 with t.assertRaises(ValueError) as caught:
-                    _ = t.sf.loe
+                    _ = t.sf._loe
 
                 t.assertEqual(str(caught.exception), message)
 
-    @patch(f'{SRC}.parse_date', autospec=True)
-    def test_due(t, parse_date: MagicMock) -> None:
-        with t.subTest('a due date, as the parser reads it'):
-            t.sf.fields = {'DUE': 'a due date'}
-            parse_date.return_value = date(2026, 9, 1)
+    def test__raw_loe(t) -> None:
+        with t.subTest('the value as given'):
+            t.sf._raw_fields = {'P': 'a priority', 'LOE': 'an effort'}
+            ret = t.sf._raw_loe
+            t.assertEqual(ret, 'an effort')
 
-            ret = t.sf.due
+        with t.subTest('none given: none'):
+            t.sf._raw_fields = {}
+            ret = t.sf._raw_loe
+            t.assertIsNone(ret)
 
-            parse_date.assert_called_once_with('a due date')
+    @patch.object(SuppliedFields, '_parsed_due', new_callable=PropertyMock)
+    def test_due(t, parsed_due: PropertyMock) -> None:
+        with t.subTest('a due date in ISO form'):
+            t.sf._raw_fields = {'DUE': 'a due date'}
+            parsed_due.return_value = date(2026, 9, 1)
+
+            ret = t.sf._due
+
             t.assertEqual(ret, '2026-09-01')
 
         with t.subTest('none given: none, and nothing is read'):
-            parse_date.reset_mock()
-            t.sf.fields = {}
+            parsed_due.reset_mock()
+            t.sf._raw_fields = {}
 
-            ret = t.sf.due
+            ret = t.sf._due
 
-            parse_date.assert_not_called()
+            parsed_due.assert_not_called()
             t.assertIsNone(ret)
 
-        with t.subTest('a due date that does not read'):
-            t.sf.fields = {'DUE': 'someday'}
-            parse_date.return_value = None
+        refused = {
+            'a due date that does not read': (
+                'someday',
+                "DUE must be an ISO date, not 'someday'",
+            ),
+            'an empty due date': ('', "DUE must be an ISO date, not ''"),
+        }
+        for name, (value, message) in refused.items():
+            with t.subTest(name):
+                parsed_due.reset_mock()
+                parsed_due.return_value = None
+                t.sf._raw_fields = {'DUE': value}
 
-            with t.assertRaises(ValueError) as caught:
-                _ = t.sf.due
+                with t.assertRaises(ValueError) as caught:
+                    _ = t.sf._due
 
-            t.assertEqual(
-                str(caught.exception), "DUE must be an ISO date, not 'someday'"
-            )
+                t.assertEqual(str(caught.exception), message)
+
+    def test__raw_due(t) -> None:
+        with t.subTest('the value as given'):
+            t.sf._raw_fields = {'DUE': 'a due date', 'REPEAT': 'a recurrence'}
+            ret = t.sf._raw_due
+            t.assertEqual(ret, 'a due date')
+
+        with t.subTest('none given: none'):
+            t.sf._raw_fields = {}
+            ret = t.sf._raw_due
+            t.assertIsNone(ret)
+
+    @patch(f'{SRC}.parse_date', autospec=True)
+    def test__parsed_due(t, parse_date: MagicMock) -> None:
+        t.sf._raw_fields = {'DUE': 'a due date'}
+
+        ret = t.sf._parsed_due
+
+        parse_date.assert_called_once_with('a due date')
+        t.assertIs(ret, parse_date.return_value)
 
     @patch(f'{SRC}.next_due', autospec=True)
     def test_repeat(t, next_due: MagicMock) -> None:
         with t.subTest('a recurrence, read against the day'):
-            t.sf.fields = {'REPEAT': 'a recurrence'}
+            t.sf._raw_fields = {'REPEAT': 'a recurrence'}
 
-            ret = t.sf.repeat
+            ret = t.sf._repeat
 
             next_due.assert_called_once_with('a recurrence', TODAY)
             t.assertEqual(ret, 'a recurrence')
 
         with t.subTest('none given: none, and nothing is read'):
             next_due.reset_mock()
-            t.sf.fields = {}
+            t.sf._raw_fields = {}
 
-            ret = t.sf.repeat
+            ret = t.sf._repeat
 
             next_due.assert_not_called()
             t.assertIsNone(ret)
 
         with t.subTest('a recurrence the scheduler cannot read'):
-            t.sf.fields = {'REPEAT': 'often'}
+            t.sf._raw_fields = {'REPEAT': 'often'}
             next_due.side_effect = ValueError('unrecognised REPEAT value')
 
             with t.assertRaisesRegex(ValueError, 'unrecognised REPEAT'):
-                _ = t.sf.repeat
+                _ = t.sf._repeat
+
+    def test__raw_repeat(t) -> None:
+        with t.subTest('the value as given'):
+            t.sf._raw_fields = {'DUE': 'a due date', 'REPEAT': 'a recurrence'}
+            ret = t.sf._raw_repeat
+            t.assertEqual(ret, 'a recurrence')
+
+        with t.subTest('none given: none'):
+            t.sf._raw_fields = {}
+            ret = t.sf._raw_repeat
+            t.assertIsNone(ret)
 
     def test_refuse_root_fields(t) -> None:
         with t.subTest('the fields a subtask carries, a repeat among them'):
             # Nothing to refuse: the call returns.
-            t.sf.fields = {
+            t.sf._raw_fields = {
                 'LOE': '2',
                 'DUE': '2026-09-01',
                 'REPEAT': '7d',
@@ -583,7 +642,7 @@ class SuppliedFieldsTests(TestCase):
         }
         for name, (fields, message) in refused.items():
             with t.subTest(name):
-                t.sf.fields = fields
+                t.sf._raw_fields = fields
 
                 with t.assertRaises(ValueError) as caught:
                     t.sf.refuse_root_fields()

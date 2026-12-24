@@ -250,8 +250,8 @@ class SuppliedFields:
     """
 
     def __init__(self, fields: dict[str, str], today: date) -> None:
-        self.fields = fields
-        self.today = today
+        self._raw_fields = fields
+        self._today = today
 
     @property
     def ordered(self) -> dict[str, str]:
@@ -273,7 +273,7 @@ class SuppliedFields:
             A `P`, `LOE`, `DUE` or `REPEAT` is refused, checked in that
             order. `RepeatError`, a ValueError, covers `REPEAT`.
         """
-        return {**self.fields, **self._given}
+        return {**self._raw_fields, **self._given}
 
     @property
     def _given(self) -> dict[str, str]:
@@ -288,14 +288,14 @@ class SuppliedFields:
     def _read(self) -> dict[str, str | None]:
         """Each checked field as read, None where none is given."""
         return {
-            'P': self.priority,
-            'LOE': self.loe,
-            'DUE': self.due,
-            'REPEAT': self.repeat,
+            'P': self._priority,
+            'LOE': self._loe,
+            'DUE': self._due,
+            'REPEAT': self._repeat,
         }
 
     @property
-    def priority(self) -> str | None:
+    def _priority(self) -> str | None:
         """The `P` value, or None without one.
 
         Raises
@@ -303,14 +303,23 @@ class SuppliedFields:
         ValueError
             The value is not a whole number.
         """
-        priority = self.fields.get('P')
         # `isdecimal`, not `isdigit`: `int` cannot read a superscript digit.
-        if priority is not None and not priority.isdecimal():
-            raise ValueError(f'P must be a whole number, not {priority!r}')
-        return priority
+        if (
+            self._raw_priority is not None
+            and not self._raw_priority.isdecimal()
+        ):
+            raise ValueError(
+                f'P must be a whole number, not {self._raw_priority!r}'
+            )
+        return self._raw_priority
 
     @property
-    def loe(self) -> str | None:
+    def _raw_priority(self) -> str | None:
+        """The `P` value as given, or None without one."""
+        return self._raw_fields.get('P')
+
+    @property
+    def _loe(self) -> str | None:
         """The `LOE` value, or None without one.
 
         Raises
@@ -318,16 +327,23 @@ class SuppliedFields:
         ValueError
             The value is not a whole number of 1 or more.
         """
-        loe = self.fields.get('LOE')
         # `isdecimal`, not `isdigit`: `int` cannot read a superscript digit.
-        if loe is not None and not (loe.isdecimal() and int(loe) >= 1):
+        if self._raw_loe is not None and not (
+            self._raw_loe.isdecimal() and int(self._raw_loe) >= 1
+        ):
             raise ValueError(
-                f'LOE must be a whole number of 1 or more, not {loe!r}'
+                'LOE must be a whole number of 1 or more, '
+                f'not {self._raw_loe!r}'
             )
-        return loe
+        return self._raw_loe
 
     @property
-    def due(self) -> str | None:
+    def _raw_loe(self) -> str | None:
+        """The `LOE` value as given, or None without one."""
+        return self._raw_fields.get('LOE')
+
+    @property
+    def _due(self) -> str | None:
         """The `DUE` date in ISO form, or None without one.
 
         Raises
@@ -335,19 +351,27 @@ class SuppliedFields:
         ValueError
             The value does not read as a date.
         """
-        due = self.fields.get('DUE')
-        if due is None:
+        if self._raw_due is None:
             return None
-        parsed = parse_date(due)
-        if parsed is None:
-            raise ValueError(f'DUE must be an ISO date, not {due!r}')
+        if self._parsed_due is None:
+            raise ValueError(f'DUE must be an ISO date, not {self._raw_due!r}')
         # Normalised, not passed through: `date.fromisoformat` accepts
         # more spellings on newer interpreters, and a line's meaning
         # must not depend on which one wrote it.
-        return parsed.isoformat()
+        return self._parsed_due.isoformat()
 
     @property
-    def repeat(self) -> str | None:
+    def _raw_due(self) -> str | None:
+        """The `DUE` value as given, or None without one."""
+        return self._raw_fields.get('DUE')
+
+    @property
+    def _parsed_due(self) -> date | None:
+        """The `DUE` value as the parser reads it, or None if it does not."""
+        return parse_date(self._raw_due)
+
+    @property
+    def _repeat(self) -> str | None:
         """The `REPEAT` value, or None without one.
 
         Raises
@@ -356,13 +380,17 @@ class SuppliedFields:
             The value does not read as a recurrence, or its next date
             passes the year 9999.
         """
-        repeat = self.fields.get('REPEAT')
-        if repeat is not None:
+        if self._raw_repeat is not None:
             # Validated by scheduling it and throwing the answer away: the
             # repeat parser is the only definition of a valid spec, and a
             # refused one must fail before a task carries it.
-            next_due(repeat, self.today)
-        return repeat
+            next_due(self._raw_repeat, self._today)
+        return self._raw_repeat
+
+    @property
+    def _raw_repeat(self) -> str | None:
+        """The `REPEAT` value as given, or None without one."""
+        return self._raw_fields.get('REPEAT')
 
     def refuse_root_fields(self) -> None:
         """Refuse a field that only the top-level task carries.
@@ -374,7 +402,7 @@ class SuppliedFields:
             so writing it would read as a change that never happened.
         """
         for name in ROOT_ONLY_FIELDS:
-            if name in self.fields:
+            if name in self._raw_fields:
                 raise ValueError(
                     f'{name} belongs to the top-level task, not to a subtask'
                 )
