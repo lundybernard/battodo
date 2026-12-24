@@ -70,7 +70,8 @@ class ChangesetTests(TestCase):
             t.assertFalse((t.source / 'completed.md').exists())
             t.assertFalse((t.source / '.journal').exists())
 
-    def test_write(t) -> None:
+    @patch('battodo.journal.fsync', autospec=True)
+    def test_write(t, sync: MagicMock) -> None:
         with t.subTest('the list, the log and the journal take its values'):
             t.cs.write()
 
@@ -78,6 +79,8 @@ class ChangesetTests(TestCase):
             other = t.source / 'another-list.md'
             logged = (t.source / 'completed.md').read_text(encoding='utf-8')
             stamp, close = Journal(t.source).events
+            # The journal is synced once for all the events.
+            t.assertEqual(sync.call_count, 1)
             t.assertEqual(written, 'the list as written\n')
             t.assertEqual(
                 other.read_text(encoding='utf-8'),
@@ -142,9 +145,3 @@ class ChangesetTests(TestCase):
             t.assertEqual(written, A_LIST)
             t.assertFalse((source / 'completed.md').exists())
             t.assertFalse((source / '.journal').exists())
-
-    @patch('battodo.journal.fsync', autospec=True)
-    def test_journal_sync(t, sync: MagicMock) -> None:
-        """The journal is synced once for all the events."""
-        t.cs.write()
-        t.assertEqual(sync.call_count, 1)

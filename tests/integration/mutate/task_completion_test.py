@@ -18,7 +18,7 @@ class TaskCompletionTests(TestCase):
     def setUp(t) -> None:
         t.source = a_source(t)
 
-    def test_recorded_changes(t) -> None:
+    def test__delta(t) -> None:
         cases = {
             'a completion: the done': (
                 record_of(t.source, '9o71lx'),
@@ -48,8 +48,8 @@ class TaskCompletionTests(TestCase):
         }
         for name, (record, expected) in cases.items():
             with t.subTest(name):
-                ret = record.event
-                t.assertEqual(ret.payload['delta'], expected)
+                ret = record._delta
+                t.assertEqual(ret, expected)
 
     def test_event(t) -> None:
         with t.subTest('the delta, the task as it was, its path, its day'):
