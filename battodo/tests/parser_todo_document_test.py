@@ -386,6 +386,11 @@ class TodoDocumentTests(TestCase):
             ret = bare.set_title(1, 'Y')
             t.assertEqual(ret, '  - [ ] Y')
 
+        with t.subTest('an empty title leaves one space before the fields'):
+            fielded = TodoDocument('## Open\n- [ ] X [P:1]\n')
+            ret = fielded.set_title(1, '')
+            t.assertEqual(ret, '- [ ] [P:1]')
+
         with t.subTest('a line that is not a task is rejected'):
             with t.assertRaises(ValueError) as caught:
                 t.td.set_title(NOTE_INDEX, 'Gamma')

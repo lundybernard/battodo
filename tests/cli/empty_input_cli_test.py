@@ -102,13 +102,13 @@ class EmptyValueTests(TestCase):
     maxDiff = None
 
     def test_title_of_an_open_task(t) -> None:
-        """An empty title takes the place of the title: both spaces stay."""
+        """An empty title leaves one space before the fields."""
         source = source_dir(t)
         path = write(source, 'a-list', '- [ ] A task [P:1] [ID:ta01ab]')
 
         ret = cli_update(source, 'ta01ab', '--title', '')
 
-        line = '- [ ]  [P:1] [ID:ta01ab]'
+        line = '- [ ] [P:1] [ID:ta01ab]'
         t.assertEqual(ret, (f'{line}\n{path}\n', '', 0))
         t.assertEqual(
             path.read_text(encoding='utf-8'),
@@ -117,13 +117,13 @@ class EmptyValueTests(TestCase):
         t.assertEqual(last_delta(source), '{"title": ["A task", ""]}')
 
     def test_title_of_a_closed_task(t) -> None:
-        """A closed task opens with an empty title: both spaces stay."""
+        """A closed task opens with one space in place of its title."""
         source = a_closed_source(t, 'A closed task', {'ID': 'cl01ab'})
         path = source / 'a-list.md'
 
         ret = cli_update(source, 'cl01ab', '--title', '')
 
-        line = '- [ ]  [ID:cl01ab]'
+        line = '- [ ] [ID:cl01ab]'
         t.assertEqual(ret, (f'{line}\n{path}\n', '', 0))
         t.assertEqual(
             path.read_text(encoding='utf-8'),
