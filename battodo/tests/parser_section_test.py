@@ -16,6 +16,14 @@ SECTION_LINES = [
     '## Done',
 ]
 SECTION_INDICES = list(range(1, 9))
+# Task lines whose indent goes down by less than it went up.
+NESTED_LINES = [
+    '- [ ] A task',
+    '    - [ ] A deep subtask',
+    '  - [ ] A shallow subtask',
+    '      - [ ] A fieldless subtask',
+    '- [ ] Another task',
+]
 
 
 class SectionTests(TestCase):
@@ -82,15 +90,29 @@ class SectionTests(TestCase):
             ret = t.sn._stops
             t.assertEqual(ret, [])
 
+    def test__starts(t) -> None:
+        ret = t.sn._starts
+        t.assertEqual(ret, [2, 7])
+
     def test_end(t) -> None:
         with t.subTest('the index after the last line of the section'):
-            ret = t.sn.end
+            ret = t.sn._end
             t.assertEqual(ret, 9)
 
         with t.subTest('0, where the section is empty'):
             t.sn.indices = []
-            ret = t.sn.end
+            ret = t.sn._end
             t.assertEqual(ret, 0)
+
+    def test__stripped_lines(t) -> None:
+        t.sn.indices = [3, 4, 5]
+
+        ret = t.sn._stripped_lines
+
+        # The lines of the section alone, a comment and a blank one too.
+        t.assertEqual(
+            ret, {3: 'A note line.', 4: '<!-- A comment. -->', 5: ''}
+        )
 
     def test_texts(t) -> None:
         ret = t.sn._texts
@@ -125,15 +147,18 @@ class SectionTests(TestCase):
             t.assertEqual(ret, [None, 0])
 
         with t.subTest('the nearest earlier line with a lower indent'):
-            t.sn.lines = [
-                '- [ ] A task',
-                '    - [ ] A deep subtask',
-                '  - [ ] A shallow subtask',
-                '      - [ ] A fieldless subtask',
-                '- [ ] Another task',
-            ]
+            t.sn.lines = NESTED_LINES
             t.sn.indices = [0, 1, 2, 3, 4]
 
             ret = t.sn.parents
 
             t.assertEqual(ret, [None, 0, 0, 2, None])
+
+    def test__shallower_positions(t) -> None:
+        t.sn.lines = NESTED_LINES
+        t.sn.indices = [0, 1, 2, 3, 4]
+
+        ret = t.sn._shallower_positions
+
+        # A line with an equal indent is not one of them.
+        t.assertEqual(ret, [[], [0], [0], [0, 1, 2], []])

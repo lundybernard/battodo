@@ -94,12 +94,16 @@ class TodoDocument:
         In file order. A section stops at the next `## ` heading or at
         the end of the file.
         """
-        bounds = [*self._heading_indices, len(self.lines)]
         return [
             (start, stop)
-            for start, stop in pairwise(bounds)
+            for start, stop in pairwise(self._bounds)
                 if self.lines[start].strip() == OPEN_HEADING
         ]  # fmt: skip
+
+    @property
+    def _bounds(self) -> list[int]:
+        """The index of every `## ` heading, then the end of the file."""
+        return [*self._heading_indices, len(self.lines)]
 
     @property
     def _heading_indices(self) -> list[int]:
@@ -563,12 +567,16 @@ class Section:
 
         A blank line and a `<!--` comment line hold no text.
         """
-        stripped = {index: self.lines[index].strip() for index in self.indices}
         return {
             index: text
-            for index, text in stripped.items()
+            for index, text in self._stripped_lines.items()
                 if text and not text.startswith('<!--')
         }  # fmt: skip
+
+    @property
+    def _stripped_lines(self) -> dict[int, str]:
+        """Each section line without the space around it, by index."""
+        return {index: self.lines[index].strip() for index in self.indices}
 
     @property
     def _stops(self) -> list[int]:
@@ -577,11 +585,15 @@ class Section:
         At the next task line, or at the end of the section for the last
         one.
         """
-        starts = [line.index for line in self._task_lines]
-        return [stop for _, stop in pairwise([*starts, self.end])]
+        return [stop for _, stop in pairwise([*self._starts, self._end])]
 
     @property
-    def end(self) -> int:
+    def _starts(self) -> list[int]:
+        """The index of each task line, in file order."""
+        return [line.index for line in self._task_lines]
+
+    @property
+    def _end(self) -> int:
         """The index after the last line of the section, 0 if it is empty."""
         return max(self.indices, default=-1) + 1
 
@@ -598,8 +610,18 @@ class Section:
         The parent is the nearest earlier task line of the section with
         a lower indent. A task line with none has None.
         """
+        return [
+            max(above, default=None) for above in self._shallower_positions
+        ]
+
+    @property
+    def _shallower_positions(self) -> list[list[int]]:
+        """The positions of the earlier task lines with a lower indent.
+
+        One list per task line, in file order.
+        """
         indents = [line.indent for line in self._task_lines]
-        shallower = [
+        return [
             [
                 above
                 for above in range(position)
@@ -607,7 +629,6 @@ class Section:
             ]
             for position, indent in enumerate(indents)
         ]  # fmt: skip
-        return [max(above, default=None) for above in shallower]
 
 
 @dataclass
