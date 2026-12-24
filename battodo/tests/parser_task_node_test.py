@@ -32,6 +32,11 @@ class TaskNodeTests(TestCase):
             ret = t.tk.loe
             t.assertIsNone(ret)
 
+        with t.subTest('an empty field reads as absent'):
+            t.tk.fields = {'LOE': ''}
+            ret = t.tk.loe
+            t.assertIsNone(ret)
+
         with t.subTest('a value that is not an integer reads as absent'):
             t.tk.fields = {'LOE': '?'}
             ret = t.tk.loe
@@ -94,6 +99,11 @@ class TaskNodeTests(TestCase):
 
         with t.subTest('an absent field gives no tags'):
             t.tk.fields = {}
+            ret = t.tk.tags
+            t.assertEqual(ret, [])
+
+        with t.subTest('an empty field gives no tags'):
+            t.tk.fields = {'TAGS': ''}
             ret = t.tk.tags
             t.assertEqual(ret, [])
 
