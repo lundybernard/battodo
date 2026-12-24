@@ -2,6 +2,7 @@
 
 import re
 
+from ..list_header import PARKED_MARKER
 from ..parser import FIELD_START_RE
 
 
@@ -39,7 +40,17 @@ class SuppliedListTitle:
             The title is refused as a `SuppliedTitle`, or holds the parked
             marker, which parks the list wherever it stands.
         """
-        raise NotImplementedError
+        if PARKED_MARKER in self._title:
+            raise ValueError(
+                f'title must hold no parked marker {PARKED_MARKER!r}, '
+                f'not {self._title!r}'
+            )
+        return self._title
+
+    @property
+    def _title(self) -> str:
+        """The title, checked as the title of a task is."""
+        return SuppliedTitle(self._raw_text).checked
 
 
 class PlainText:

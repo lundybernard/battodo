@@ -1,9 +1,16 @@
 """The write that makes a new list with no task."""
 
 from pathlib import Path
+from typing import Any
 
 from ..journal import Event
-from ..lists import TodoSource
+from ..list_header import ListHeader
+from ..list_text import ListText
+from ..lists import TodoSource, names_a_list
+from ..parser import OPEN_HEADING
+from ..projection import IMPORTED_EVENT, ListState
+from ..supplied import SuppliedListTitle
+from .changeset import Changeset
 
 
 class ListCreation:
@@ -28,7 +35,7 @@ class ListCreation:
         ValueError
             As `lists` raises it, before the first write.
         """
-        raise NotImplementedError
+        Changeset.from_mutation(self).write()
 
     @property
     def lists(self) -> dict[Path, str]:
@@ -41,24 +48,58 @@ class ListCreation:
             list files of the source yet, the journal or a file has the
             name already, or the title is refused.
         """
-        raise NotImplementedError
+        self._refuse()
+        state = ListState.from_snapshot(self._snapshot)
+        return {self.path: ListText(state).text}
+
+    def _refuse(self) -> None:
+        """Refuse a name that is bad or taken, and a source with no import."""
+        if not names_a_list(self._name):
+            raise ValueError(f'no list file can be named {self._name!r}')
+        self._source.refuse_unimported()
+        if self._name in self._source.states:
+            raise ValueError(f'the list {self._name!r} exists already')
+        try:
+            # Finds a link with no target too.
+            self.path.lstat()
+        except FileNotFoundError:
+            return
+        raise ValueError(f"'{self.path}' exists: btodo does not overwrite it")
 
     @property
     def lists_read(self) -> dict[Path, str]:
         """The empty text, by the path: no file is there yet."""
-        raise NotImplementedError
+        return {self.path: ''}
 
     @property
     def path(self) -> Path:
         """The file of the new list."""
-        raise NotImplementedError
+        return self.source / f'{self._name}.md'
 
     @property
     def source(self) -> Path:
         """The source directory."""
-        raise NotImplementedError
+        return self._source.path
 
     @property
     def events(self) -> list[Event]:
         """One `ListImported`, on a new stream."""
-        raise NotImplementedError
+        stream = f'list/{self._source.draw_task_id()}'
+        return [Event(IMPORTED_EVENT, stream, {'snapshot': self._snapshot})]
+
+    @property
+    def _snapshot(self) -> dict[str, Any]:
+        """The full state of the new list."""
+        return {
+            'name': self._name,
+            'header': ListHeader([OPEN_HEADING]).titled(self._title),
+            'footer': [''],
+            'children': [],
+        }
+
+    @property
+    def _title(self) -> str:
+        """The title given, or else the name, checked."""
+        if self._raw_title is None:
+            return SuppliedListTitle(self._name).checked
+        return SuppliedListTitle(self._raw_title).checked

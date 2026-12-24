@@ -14,6 +14,7 @@ from ..completed_log import (
 from ..journal import COMPLETED_EVENT, SCRATCHED_EVENT, Event, Journal
 from ..lists import TodoSource
 from ..parser import SCHEMA_FIELDS
+from ..projection import IMPORTED_EVENT
 from .list_files import ListFiles
 from .replacement import Replacement
 
@@ -122,11 +123,14 @@ class Changeset:
 
     @cached_property
     def _imported(self) -> bool:
-        """Whether the journal gives the lists of the source.
+        """Whether the journal gives the lists of the source after the write.
 
-        Cached: a write reads the journal file once for the answer.
+        The first list of a source brings the first import. Cached: a write
+        reads the journal file once for the answer.
         """
-        return TodoSource(self._source).imported
+        return TodoSource(self._source).imported or any(
+            event.type == IMPORTED_EVENT for event in self._events
+        )
 
     @property
     def _list_files(self) -> ListFiles:

@@ -27,6 +27,9 @@ journal. `Annotation` records a note on a task and changes nothing in it.
 leaves a list with nothing to stamp unwritten, so file sync sees no
 change.
 
+`ListCreation` makes a list with no task. `ListUpdate` changes the title
+or the parked mark of a list, and keeps each task.
+
 A write to an existing task is built on a `TaskReference`, such as a
 `battodo.task.Task`, so it edits the lists as that object read them.
 
@@ -40,5 +43,7 @@ from .addition import Addition, SubtaskAddition
 from .annotation import Annotation
 from .backfill import Backfill
 from .completion import Completion
+from .list_creation import ListCreation
+from .list_update import ListUpdate
 from .reopen import Reopen
 from .update import Update

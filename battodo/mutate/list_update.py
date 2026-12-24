@@ -1,9 +1,16 @@
 """The write that changes the title or the parked mark of a list."""
 
+from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 from ..journal import Event
-from ..lists import TodoSource
+from ..list_header import PARKED_COMMENT, PARKED_MARKER
+from ..list_text import ListText
+from ..lists import TodoList, TodoSource
+from ..projection import IMPORTED_EVENT, LIST_UPDATED_EVENT, ListState
+from ..supplied import SuppliedListTitle
+from .changeset import Changeset
 
 
 class ListUpdate:
@@ -33,7 +40,7 @@ class ListUpdate:
         ValueError, ListError
             As `lists` raises them, before the first write.
         """
-        raise NotImplementedError
+        Changeset.from_mutation(self).write()
 
     @property
     def lists(self) -> dict[Path, str]:
@@ -48,22 +55,36 @@ class ListUpdate:
         ListError
             No list has the name.
         """
-        raise NotImplementedError
+        self._source.refuse_unimported()
+        text = self._text
+        if self._parked is False:
+            self._refuse_mark(text)
+        return {self.path: text}
+
+    def _refuse_mark(self, text: str) -> None:
+        """Refuse a text that still parks the list."""
+        for line in text.split('\n'):
+            if PARKED_MARKER in line:
+                raise ValueError(
+                    f'{self._name!r} stays parked: btodo takes out only '
+                    f'{PARKED_COMMENT!r}, and the line {line!r} holds the '
+                    'mark too'
+                )
 
     @property
     def lists_read(self) -> dict[Path, str]:
         """The text of the list as the source gives it, by its path."""
-        raise NotImplementedError
+        return {self.path: self._todo.text}
 
     @property
     def path(self) -> Path:
         """The file of the list."""
-        raise NotImplementedError
+        return self._todo.path
 
     @property
     def source(self) -> Path:
         """The source directory."""
-        raise NotImplementedError
+        return self._source.path
 
     @property
     def events(self) -> list[Event]:
@@ -71,4 +92,62 @@ class ListUpdate:
 
         It holds the old and the new value of each change.
         """
-        raise NotImplementedError
+        payload = {'snapshot': {'name': self._name}, 'delta': self._delta}
+        return [Event(LIST_UPDATED_EVENT, self._stream, payload)]
+
+    @property
+    def _text(self) -> str:
+        """The list with the changes, as the replay of the record gives it."""
+        # A copy: the source keeps the state that it read.
+        state = replace(self._state)
+        state.edit(self._delta)
+        return ListText(state).text
+
+    @property
+    def _delta(self) -> dict[str, list[Any]]:
+        """The old and the new value of each change."""
+        delta = {
+            name: [old, new]
+            for name, old, new in (
+                ('title', self._state.title, self._title),
+                ('parked', self._todo.parked, self._parked),
+            )
+                if new not in (None, old)
+        }  # fmt: skip
+        if not delta:
+            raise ValueError(f'nothing to update: {self._no_change}')
+        return delta
+
+    @property
+    def _no_change(self) -> str:
+        """Why the update changes nothing."""
+        if self._title is None and self._parked is None:
+            return 'name a title or a parked mark'
+        return 'the list already holds each given value'
+
+    @property
+    def _title(self) -> str | None:
+        """The title given, checked, or None without one."""
+        if self._raw_title is None:
+            return None
+        return SuppliedListTitle(self._raw_title).checked
+
+    @property
+    def _state(self) -> ListState:
+        """The list, as the journal gives it."""
+        return self._source.states[self._todo.name]
+
+    @property
+    def _todo(self) -> TodoList:
+        """The list that has the name."""
+        return self._source.named(self._name)
+
+    @property
+    def _stream(self) -> str:
+        """The stream of the latest import of the list."""
+        return next(
+            event['stream_id']
+            for event in reversed(self._source.journal.events)
+                if event.get('type') == IMPORTED_EVENT
+                and event['payload']['snapshot']['name'] == self._name
+        )  # fmt: skip

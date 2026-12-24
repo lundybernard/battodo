@@ -159,7 +159,13 @@ class TodoSource:
         ValueError
             The source has a list file, and the journal holds no import.
         """
-        raise NotImplementedError
+        if self.imported or not self.file_lists:
+            return
+        raise ValueError(
+            f'the lists in {self.path} are not in the journal yet: run '
+            'scripts/import_lists.py from the btodo repository, then repeat '
+            'the command'
+        )
 
     @cached_property
     def file_lists(self) -> list['TodoList']:
