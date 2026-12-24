@@ -81,7 +81,8 @@ class ChangesetTests(TestCase):
         t.path = MagicMock(spec=Path)
         t.path.name = 'a-list.md'
         t.path.read_text.return_value = 'the list as read'
-        t.other = MagicMock(spec=Path)
+        named = {'__str__.return_value': 'another-list.md'}
+        t.other = MagicMock(spec=Path, **named)
         t.other.read_text.return_value = 'the other list as read'
         t.events = [
             Event('TaskUpdated', 'task/pp02cd', sentinel.stamp),
@@ -217,15 +218,58 @@ class ChangesetTests(TestCase):
 
             t.assertEqual(steps, ['records', 'other', 'log', 'event', 'event'])
 
-    def test__changed(t) -> None:
-        with t.subTest('each list whose file holds another text'):
+        with t.subTest('a failed write names its file, and nothing follows'):
+            t.other.write_text.reset_mock()
+            steps.clear()
+            changed.return_value = {
+                t.other: 'the other list as written',
+                t.path: 'the list as written',
+            }
+            failure = OSError(28, 'No space left on device')
+            t.other.write_text.side_effect = failure
+
+            with t.assertRaises(OSError) as caught:
+                t.cs.write()
+
+            t.assertIs(caught.exception, failure)
+            t.assertEqual(
+                str(caught.exception),
+                "[Errno 28] No space left on device: 'another-list.md'",
+            )
+            t.assertEqual(steps, ['records'])
+
+    @patch.object(Changeset, '_ordered', new_callable=PropertyMock)
+    def test__changed(t, ordered: PropertyMock) -> None:
+        in_order = [
+            (t.other, 'the other list as written'),
+            (t.path, 'the list as written'),
+        ]
+        ordered.return_value = in_order
+
+        with t.subTest('each list whose file holds another text, in order'):
             ret = t.cs._changed
-            t.assertEqual(ret, t.cs.lists)
+            t.assertEqual([*ret.items()], in_order)
 
         with t.subTest('no list whose file holds its text'):
+            ordered.reset_mock()
             t.path.read_text.return_value = 'the list as written'
+
             ret = t.cs._changed
+
             t.assertEqual(ret, {t.other: 'the other list as written'})
+
+    def test__ordered(t) -> None:
+        at_path = (t.path, 'the list at path')
+        others = [
+            (t.other, 'the other list'),
+            (sentinel.third, 'the third list'),
+        ]
+        t.cs.lists = dict([*others, at_path])
+
+        ret = t.cs._ordered
+
+        # `path` comes first. The other lists keep their order.
+        t.assertEqual(ret, [at_path, *others])
 
     @patch(f'{SRC}.LogEntry', autospec=True)
     def test__entries(t, log_entry: MagicMock) -> None:

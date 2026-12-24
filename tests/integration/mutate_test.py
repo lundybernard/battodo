@@ -1381,7 +1381,7 @@ class UpdateTests(TestCase):
                 t.assertEqual(ret, line)
 
     def test_move(t) -> None:
-        """A move gives the list the task leaves, then the list it joins.
+        """A move writes the list the task joins, then the list it leaves.
 
         The task moves with its subtasks and with its new description, which
         is longer than the one it replaces.
@@ -1393,7 +1393,7 @@ class UpdateTests(TestCase):
             list_name='another-list',
         )
 
-        ret = list(moved.lists.items())
+        ret = Changeset.from_mutation(moved)._ordered
 
         joined = (
             '# Another list\n\n## Open\n'
@@ -1405,8 +1405,8 @@ class UpdateTests(TestCase):
             '  - [ ] A fieldless subtask\n'
         )
         in_order = [
-            (t.source / 'a-list.md', without(A_LIST, 4, 5, 6, 7)),
             (t.source / 'another-list.md', joined),
+            (t.source / 'a-list.md', without(A_LIST, 4, 5, 6, 7)),
         ]
         t.assertEqual(ret, in_order)
 

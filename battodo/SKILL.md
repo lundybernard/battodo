@@ -12,7 +12,9 @@ description: Operate the btodo todo-list CLI — read ranked views, add, update,
 
 - Never hand-edit the markdown lists. Every change goes through
   `btodo`, so the journal records it. A hand edit produces no event and
-  does not survive the next render of the list.
+  does not survive the next render of the list. The one exception is
+  the user's repair of a failed move; see
+  [Reopen and move](#reopen-and-move).
 - Parse `--format json`. Never scrape the text table: it is laid out
   for a human terminal and its columns move with the content.
 - A refusal or a config error prints one line to stderr and exits 1.
@@ -197,6 +199,10 @@ reopens it under the same id.
   `--list`: it moves with its top-level task. `--list` that names the
   task's own list is no change: with no other option, `update` exits 1
   with "nothing to update" and writes nothing.
+- A move writes the list that the task joins, then the list that it
+  leaves. When btodo cannot open the second one to write it, `update`
+  exits 1, names that file, and records no event. The task then stands
+  in both lists: tell the user, who removes one copy by hand.
 - `--with-subtasks` on an open task exits 1.
 - Several closed tasks that match exit 1 and print one per line,
   `<id>  <last event day>  <title>`, as `history` does.
