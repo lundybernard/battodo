@@ -1,0 +1,464 @@
+from datetime import UTC, datetime
+from typing import Any
+from unittest import TestCase
+from unittest.mock import MagicMock, Mock, PropertyMock, call, patch, sentinel
+
+from ..projection import (
+    ListState,
+    Projection,
+    SourceState,
+    TaskChange,
+    TaskState,
+)
+
+SRC = 'battodo.projection'
+
+
+class ProjectionTests(TestCase):
+    """Unit tests for battodo.projection.Projection."""
+
+    def setUp(t) -> None:
+        t.projection = Projection([])
+
+    @patch(f'{SRC}.SourceState', autospec=True)
+    @patch.object(Projection, '_changes', new_callable=PropertyMock)
+    def test_lists(t, changes: PropertyMock, source_state: MagicMock) -> None:
+        changes.return_value = [sentinel.first, sentinel.last]
+        state = source_state.return_value
+        state.lists = sentinel.lists
+
+        ret = t.projection.lists
+        again = t.projection.lists
+
+        t.assertIs(ret, sentinel.lists)
+        t.assertIs(again, sentinel.lists)
+        # One replay answers both reads.
+        t.assertEqual(
+            state.apply.call_args_list,
+            [call(sentinel.first), call(sentinel.last)],
+        )
+
+    @patch.object(Projection, '_own_changes', new_callable=PropertyMock)
+    def test__changes(t, own_changes: PropertyMock) -> None:
+        late = Mock(spec=['key'], key=(2, 'aa'))
+        early = Mock(spec=['key'], key=(1, 'zz'))
+        tied = Mock(spec=['key'], key=(1, 'yy'))
+        own_changes.return_value = [late, early, tied]
+
+        ret = t.projection._changes
+
+        t.assertEqual(ret, [tied, early, late])
+
+    @patch(f'{SRC}.TaskChange', autospec=True)
+    @patch.object(Projection, '_events', new_callable=PropertyMock)
+    def test__own_changes(
+        t, events: PropertyMock, task_change: MagicMock
+    ) -> None:
+        own = Mock(spec=['own'], own=True)
+        child_close = Mock(spec=['own'], own=False)
+        events.return_value = [child_close, own]
+
+        ret = t.projection._own_changes
+
+        t.assertEqual(ret, [task_change.return_value])
+        task_change.assert_called_once_with(own)
+
+    @patch(f'{SRC}.JournalEvent', autospec=True)
+    def test__events(t, journal_event: MagicMock) -> None:
+        t.projection._raw_events = [sentinel.first_raw, sentinel.last_raw]
+        journal_event.side_effect = [sentinel.first, sentinel.last]
+
+        ret = t.projection._events
+
+        t.assertEqual(ret, [sentinel.first, sentinel.last])
+        t.assertEqual(
+            journal_event.call_args_list,
+            [call(sentinel.first_raw), call(sentinel.last_raw)],
+        )
+
+
+def a_change(kind: str = 'TaskUpdated', **values: Any) -> Mock:
+    """A stand-in for the change of one event on the stream `ab12cd`."""
+    change = Mock(spec=['event', 'task_id', 'list_name', 'delta', 'moves'])
+    change.event = Mock(
+        spec=['kind', 'snapshot', 'parent_id', 'closes', 'reopen']
+    )
+    change.event.kind, change.event.parent_id = kind, None
+    change.event.snapshot, change.event.reopen = sentinel.snapshot, False
+    change.task_id, change.list_name = 'ab12cd', 'a-list'
+    change.delta, change.moves = sentinel.delta, False
+    change.configure_mock(**values)
+    return change
+
+
+class SourceStateTests(TestCase):
+    """Unit tests for battodo.projection.SourceState."""
+
+    def setUp(t) -> None:
+        t.ss = SourceState()
+        t.a_list = Mock(spec=ListState)
+        t.task = Mock(spec=TaskState)
+
+    def test_apply(t) -> None:
+        methods = {
+            'ListImported': '_import_list',
+            'TaskAdded': '_update',
+        }
+        for kind, name in methods.items():
+            with (
+                t.subTest(f'{kind} reaches {name}'),
+                patch.object(SourceState, name, autospec=True) as method,
+            ):
+                change = a_change(kind)
+                t.ss.apply(change)
+                method.assert_called_once_with(t.ss, change)
+
+        for kind in ('TaskAnnotated', 'TaskBumped'):
+            with t.subTest(f'{kind} changes no state'):
+                t.ss._tasks = {'ab12cd': t.task}
+                t.ss.apply(a_change(kind))
+                t.assertEqual(t.task.mock_calls, [])
+
+    @patch(f'{SRC}.ListState', autospec=True)
+    @patch.object(SourceState, '_forget', autospec=True)
+    def test__import_list(t, forget: MagicMock, list_state: MagicMock) -> None:
+        first = Mock(spec=['by_id'], by_id={'aa': sentinel.aa})
+        last = Mock(
+            spec=['by_id'], by_id={'bb': sentinel.bb, 'cc': sentinel.cc}
+        )
+        imported = Mock(spec=['name', 'children'], children=[first, last])
+        imported.name = 'a-list'
+        list_state.from_snapshot.return_value = imported
+        t.ss.lists = {'a-list': sentinel.old, 'other': sentinel.other}
+
+        t.ss._import_list(a_change('ListImported'))
+
+        list_state.from_snapshot.assert_called_once_with(sentinel.snapshot)
+        forget.assert_called_once_with(t.ss, 'a-list')
+        t.assertEqual(
+            t.ss.lists, {'a-list': imported, 'other': sentinel.other}
+        )
+        t.assertEqual(
+            t.ss._tasks,
+            {'aa': sentinel.aa, 'bb': sentinel.bb, 'cc': sentinel.cc},
+        )
+
+    def test__forget(t) -> None:
+        kept = Mock(spec=['home_list'])
+        kept.home_list = ListState('other', ['## Open'], [])
+        gone = Mock(spec=['home_list'])
+        gone.home_list = ListState('a-list', ['## Open'], [])
+        t.ss._tasks = {'aa': gone, 'bb': kept}
+
+        t.ss._forget('a-list')
+
+        t.assertEqual(t.ss._tasks, {'bb': kept})
+
+    @patch.object(SourceState, '_task', autospec=True)
+    def test__update(t, task: MagicMock) -> None:
+        change = a_change()
+
+        with t.subTest('no effect in a list with no import'):
+            task.return_value = None
+            t.ss._update(change)
+            t.assertEqual(t.ss.lists, {})
+
+        with t.subTest('the task takes the changes of the event'):
+            task.return_value = t.task
+
+            t.ss._update(change)
+
+            task.assert_called_with(t.ss, change)
+            t.assertEqual(
+                t.task.mock_calls,
+                [
+                    call.edit(sentinel.delta),
+                ],
+            )
+
+    @patch(f'{SRC}.TaskState', autospec=True)
+    @patch.object(SourceState, '_home', autospec=True)
+    def test__start(t, home: MagicMock, task_state: MagicMock) -> None:
+        task_state.from_snapshot.return_value = t.task
+        change = a_change()
+
+        with t.subTest('no task starts in a list with no import'):
+            home.return_value = None
+            t.ss._start(change)
+            t.assertEqual(t.ss._tasks, {})
+
+        with t.subTest('a task goes last in its home, known with its block'):
+            home.return_value = t.a_list
+            t.task.by_id, t.task.done = {'bb': sentinel.child}, False
+
+            t.ss._start(change)
+
+            home.assert_called_with(t.ss, change)
+            task_state.from_snapshot.assert_called_once_with(
+                sentinel.snapshot, t.a_list
+            )
+            t.a_list.take.assert_called_once_with(t.task)
+            t.assertEqual(
+                t.ss._tasks, {'bb': sentinel.child, 'ab12cd': t.task}
+            )
+
+    @patch.object(SourceState, '_start', autospec=True)
+    def test__task(t, start: MagicMock) -> None:
+        change = a_change()
+
+        with t.subTest('none where no task starts: its list has no import'):
+            ret = t.ss._task(change)
+            t.assertIsNone(ret)
+            start.assert_called_once_with(t.ss, change)
+
+        with t.subTest('a known task, which does not start again'):
+            start.reset_mock()
+            t.ss._tasks = {'ab12cd': t.task}
+
+            ret = t.ss._task(change)
+
+            t.assertIs(ret, t.task)
+            start.assert_not_called()
+
+    def test__home(t) -> None:
+        change = a_change()
+
+        with t.subTest('none without an import of the list'):
+            ret = t.ss._home(change)
+            t.assertIsNone(ret)
+
+        with t.subTest('the list that the event names'):
+            t.ss.lists = {'other': sentinel.other, 'a-list': t.a_list}
+            ret = t.ss._home(change)
+            t.assertIs(ret, t.a_list)
+
+        with t.subTest('the list where the parent is not known'):
+            change.event.parent_id = 'pf11pf'
+            ret = t.ss._home(change)
+            t.assertIs(ret, t.a_list)
+
+        with t.subTest('the parent that the event names'):
+            t.ss._tasks = {'other': sentinel.other, 'pf11pf': t.task}
+            ret = t.ss._home(change)
+            t.assertIs(ret, t.task)
+
+
+class TaskChangeTests(TestCase):
+    """Unit tests for battodo.projection.TaskChange."""
+
+    def setUp(t) -> None:
+        t.event = Mock(spec=['raw', 'occurred_at', 'snapshot'])
+        t.tc = TaskChange(t.event)
+
+    def test_key(t) -> None:
+        t.event.occurred_at = datetime(2026, 10, 2, 8, 30, 0, 1, tzinfo=UTC)
+        t.event.raw = {'event_id': 'an-event-id'}
+
+        ret = t.tc.key
+
+        t.assertEqual(
+            ret,
+            (
+                datetime(2026, 10, 2, 8, 30, 0, 1, tzinfo=UTC),
+                'an-event-id',
+            ),
+        )
+
+    def test_task_id(t) -> None:
+        t.event.raw = {'stream_id': 'task/ab12cd'}
+        ret = t.tc.task_id
+        t.assertEqual(ret, 'ab12cd')
+
+    def test_list_name(t) -> None:
+        with t.subTest('the list that the snapshot names'):
+            t.event.snapshot = {'title': 'A title', 'list': 'a-list'}
+            ret = t.tc.list_name
+            t.assertEqual(ret, 'a-list')
+
+        with t.subTest('empty for an old snapshot without a list'):
+            t.event.snapshot = {'title': 'A title'}
+            ret = t.tc.list_name
+            t.assertEqual(ret, '')
+
+    def test_delta(t) -> None:
+        with t.subTest('the changes that the record holds'):
+            t.event.raw = {'payload': {'delta': sentinel.delta}}
+            ret = t.tc.delta
+            t.assertIs(ret, sentinel.delta)
+
+        with t.subTest('none for a record without changes'):
+            t.event.raw = {'payload': {}}
+            ret = t.tc.delta
+            t.assertEqual(ret, {})
+
+
+class ListStateTests(TestCase):
+    """Unit tests for battodo.projection.ListState."""
+
+    def setUp(t) -> None:
+        t.a_list = ListState('a-list', ['# A list', '## Open'], [''])
+
+    @patch(f'{SRC}.TaskState', autospec=True)
+    def test_from_snapshot(t, task_state: MagicMock) -> None:
+        header, footer = ['# A list', '## Open', ''], ['', '## Done']
+        snapshot = {
+            'name': 'a-list',
+            'header': header,
+            'footer': footer,
+            'children': [sentinel.first, sentinel.last],
+        }
+        task_state.from_snapshot.side_effect = [sentinel.one, sentinel.two]
+
+        ret = ListState.from_snapshot(snapshot)
+
+        t.assertEqual(ret.name, 'a-list')
+        t.assertEqual(ret.header, ['# A list', '## Open', ''])
+        t.assertEqual(ret.footer, ['', '## Done'])
+        t.assertEqual(ret.children, [sentinel.one, sentinel.two])
+        t.assertEqual(
+            task_state.from_snapshot.call_args_list,
+            [call(sentinel.first, ret), call(sentinel.last, ret)],
+        )
+        # The state holds copies, so that a replay leaves the record alone.
+        t.assertIsNot(ret.header, header)
+        t.assertIsNot(ret.footer, footer)
+
+    def test_take(t) -> None:
+        with t.subTest('the first task goes under the last line with text'):
+            t.a_list.header = ['# A list', '## Open', '', ' ']
+            t.a_list.footer = ['## Done']
+
+            t.a_list.take(sentinel.first)
+
+            t.assertEqual(t.a_list.header, ['# A list', '## Open'])
+            t.assertEqual(t.a_list.footer, ['', ' ', '## Done'])
+            t.assertEqual(t.a_list.children, [sentinel.first])
+
+        with t.subTest('a later task goes last, and no blank line moves'):
+            t.a_list.header = ['## Open', '']
+            t.a_list.footer = ['## Done']
+
+            t.a_list.take(sentinel.last)
+
+            t.assertEqual(t.a_list.header, ['## Open', ''])
+            t.assertEqual(t.a_list.footer, ['## Done'])
+            t.assertEqual(t.a_list.children, [sentinel.first, sentinel.last])
+
+
+class TaskStateTests(TestCase):
+    """Unit tests for battodo.projection.TaskState."""
+
+    def setUp(t) -> None:
+        t.home = Mock(spec=ListState)
+        t.task = TaskState(
+            title='A title',
+            fields={'P': '3', 'ID': 'ab12cd'},
+            description='a line',
+            done=False,
+            home=t.home,
+            # Default: children=[],
+        )
+
+    def test_from_snapshot(t) -> None:
+        with t.subTest('an old snapshot, without description or children'):
+            fields = {'ID': 'ab12cd'}
+            snapshot = {'title': 'A title', 'done': True, 'fields': fields}
+
+            ret = TaskState.from_snapshot(snapshot, t.home)
+
+            t.assertEqual(ret.title, 'A title')
+            t.assertEqual(ret.fields, {'ID': 'ab12cd'})
+            t.assertIsNone(ret.description)
+            t.assertIs(ret.done, True)
+            t.assertIs(ret.home, t.home)
+            t.assertEqual(ret.children, [])
+            # A copy, so that a replay leaves the event alone.
+            t.assertIsNot(ret.fields, fields)
+
+        with t.subTest('a task with a description and a subtask'):
+            snapshot = {
+                'title': 'A title',
+                'done': False,
+                'fields': {},
+                'description': 'a line\nand another',
+                'children': [{'title': 'A child', 'done': True, 'fields': {}}],
+            }
+
+            ret = TaskState.from_snapshot(snapshot, t.home)
+
+            t.assertEqual(ret.description, 'a line\nand another')
+            t.assertIs(ret.done, False)
+            (child,) = ret.children
+            t.assertEqual(child.title, 'A child')
+            t.assertIs(child.home, ret)
+
+    def test_by_id(t) -> None:
+        child = Mock(spec=['by_id'], by_id={'cc': sentinel.cc})
+
+        with t.subTest('the task, then each task below it'):
+            t.task.children = [child]
+            ret = t.task.by_id
+            t.assertEqual(ret, {'ab12cd': t.task, 'cc': sentinel.cc})
+
+        with t.subTest('a task without an id is left out'):
+            t.task.fields = {'ID': ''}
+            ret = t.task.by_id
+            t.assertEqual(ret, {'cc': sentinel.cc})
+
+    def test_home_list(t) -> None:
+        with t.subTest('the list that holds a top-level task'):
+            ret = t.task.home_list
+            t.assertIs(ret, t.home)
+
+        with t.subTest('the list of the parent of a subtask'):
+            t.task.home = Mock(spec=TaskState, home_list=sentinel.a_list)
+            ret = t.task.home_list
+            t.assertIs(ret, sentinel.a_list)
+
+    def test_take(t) -> None:
+        t.task.children = [sentinel.first]
+        t.task.take(sentinel.last)
+        t.assertEqual(t.task.children, [sentinel.first, sentinel.last])
+
+    def test_edit(t) -> None:
+        with t.subTest('the title, without its outer spaces'):
+            t.task.edit({'title': ['A title', ' A new title ']})
+            t.assertEqual(t.task.title, 'A new title')
+
+        with t.subTest('the description'):
+            t.task.edit({'description': ['a line', 'a line\nand another']})
+            t.assertEqual(t.task.description, 'a line\nand another')
+
+        with t.subTest('a changed field keeps its place, a new one goes last'):
+            t.task.edit({'P': ['3', '1'], 'DUE': [None, '2026-10-02']})
+            t.assertEqual(
+                [*t.task.fields.items()],
+                [('P', '1'), ('ID', 'ab12cd'), ('DUE', '2026-10-02')],
+            )
+
+        with t.subTest('a cleared field goes, also one that is not there'):
+            t.task.edit({'P': ['1', None], 'TAGS': ['x', None]})
+            t.assertEqual(
+                [*t.task.fields.items()],
+                [('ID', 'ab12cd'), ('DUE', '2026-10-02')],
+            )
+
+        with t.subTest('a cleared field that returns goes last'):
+            t.task.edit({'P': [None, '2']})
+            t.assertEqual(
+                [*t.task.fields.items()],
+                [('ID', 'ab12cd'), ('DUE', '2026-10-02'), ('P', '2')],
+            )
+
+        with t.subTest('an empty value keeps the field'):
+            t.task.edit({'P': ['2', '']})
+            t.assertEqual(
+                [*t.task.fields.items()],
+                [('ID', 'ab12cd'), ('DUE', '2026-10-02'), ('P', '')],
+            )
+
+        with t.subTest('a change of the box or the list is no edit'):
+            t.task.edit({'done': [False, True], 'list': ['a-list', 'other']})
+
+            t.assertIs(t.task.done, False)
+            t.assertEqual([*t.task.fields], ['ID', 'DUE', 'P'])

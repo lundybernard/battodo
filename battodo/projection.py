@@ -3,7 +3,175 @@
 The state comes from events alone. This module reads no list file.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import datetime
+from functools import cached_property
+from operator import attrgetter
+from typing import Any
+
+from .history import JournalEvent
+from .journal import (
+    ADDED_EVENT,
+)
+from .parser import FIELD_NAMES
+
+# The type of the event that records the full state of one list.
+IMPORTED_EVENT = 'ListImported'
+
+
+class Projection:
+    """Each list of a source, as the events of its journal leave it.
+
+    The events can stand in any order: the time and the id of each event
+    decide the order of the replay (ADR 0010).
+    """
+
+    def __init__(self, events: list[dict[str, Any]]) -> None:
+        self._raw_events = events
+
+    @cached_property
+    def lists(self) -> dict[str, 'ListState']:
+        """The state of each imported list, by the name of the list.
+
+        Cached: one replay of the events answers every read.
+        """
+        state = SourceState()
+        for change in self._changes:
+            state.apply(change)
+        return state.lists
+
+    @property
+    def _changes(self) -> list['TaskChange']:
+        """The change of each event, in the order of the replay."""
+        return sorted(self._own_changes, key=attrgetter('key'))
+
+    @property
+    def _own_changes(self) -> list['TaskChange']:
+        """The change of each event that is its task's own."""
+        return [
+            TaskChange(event)
+            for event in self._events
+                if event.own
+        ]  # fmt: skip
+
+    @property
+    def _events(self) -> list[JournalEvent]:
+        """Each event, in the order of the journal."""
+        return [JournalEvent(raw) for raw in self._raw_events]
+
+
+class SourceState:
+    """The lists and the tasks of a source, between two events.
+
+    `lists` holds each imported list. A task that closed stays known, so
+    that a later event finds it.
+    """
+
+    def __init__(self) -> None:
+        self.lists: dict[str, ListState] = {}
+        self._tasks: dict[str, TaskState] = {}
+
+    def apply(self, change: 'TaskChange') -> None:
+        """Change the state as one event says.
+
+        An event of a type that this method does not know changes nothing.
+        """
+        if change.event.kind in self._methods:
+            self._methods[change.event.kind](change)
+
+    @property
+    def _methods(self) -> dict[str, Callable[['TaskChange'], None]]:
+        """The method that writes a change, by the type of its event."""
+        return {
+            IMPORTED_EVENT: self._import_list,
+            ADDED_EVENT: self._update,
+        }
+
+    def _import_list(self, change: 'TaskChange') -> None:
+        """Set the full state of one list, as the record holds it."""
+        imported = ListState.from_snapshot(change.event.snapshot)
+        self._forget(imported.name)
+        self.lists[imported.name] = imported
+        for task in imported.children:
+            self._tasks.update(task.by_id)
+
+    def _forget(self, list_name: str) -> None:
+        """Drop each task that belongs to the list, a closed one too."""
+        self._tasks = {
+            task_id: task
+            for task_id, task in self._tasks.items()
+                if task.home_list.name != list_name
+        }  # fmt: skip
+
+    def _update(self, change: 'TaskChange') -> None:
+        """Write the change into its task."""
+        task = self._task(change)
+        if task is None:
+            return
+        task.edit(change.delta)
+
+    def _task(self, change: 'TaskChange') -> 'TaskState | None':
+        """The task of the event. None in a list with no import.
+
+        A task that is not known starts from the snapshot of the event.
+        """
+        if change.task_id not in self._tasks:
+            self._start(change)
+        return self._tasks.get(change.task_id)
+
+    def _start(self, change: 'TaskChange') -> None:
+        """Take a new task from the snapshot, last in its home.
+
+        A list with no import takes no task: its import holds them all.
+        """
+        home = self._home(change)
+        if home is None:
+            return
+        task = TaskState.from_snapshot(change.event.snapshot, home)
+        self._tasks.update(task.by_id)
+        self._tasks[change.task_id] = task
+        home.take(task)
+
+    def _home(self, change: 'TaskChange') -> 'ListState | TaskState | None':
+        """The parent of a new task, or else its list.
+
+        None for a list with no import. A task whose parent is not known
+        goes to the top level, so that no open task is lost.
+        """
+        if change.event.parent_id in self._tasks:
+            return self._tasks[change.event.parent_id]
+        return self.lists.get(change.list_name)
+
+
+class TaskChange:
+    """One event, as the change that it makes to a source."""
+
+    def __init__(self, event: JournalEvent) -> None:
+        self.event = event
+
+    @property
+    def key(self) -> tuple[datetime, str]:
+        """The place of the event in the replay: its time, then its id."""
+        return self.event.occurred_at, self.event.raw['event_id']
+
+    @property
+    def task_id(self) -> str:
+        """The id of the task: the stream id after `task/`."""
+        return self.event.raw['stream_id'].removeprefix('task/')
+
+    @property
+    def list_name(self) -> str:
+        """The list that the event leaves the task in.
+
+        Empty for an old snapshot that names no list.
+        """
+        return self.event.snapshot.get('list', '')
+
+    @property
+    def delta(self) -> dict[str, Any]:
+        """The old and the new value of each change. Absent reads as none."""
+        return self.event.raw['payload'].get('delta', {})
 
 
 @dataclass(eq=False)
@@ -18,6 +186,30 @@ class ListState:
     header: list[str]
     footer: list[str]
     children: list['TaskState'] = field(default_factory=list)
+
+    @classmethod
+    def from_snapshot(cls, snapshot: dict[str, Any]) -> 'ListState':
+        """The list, as the record of its import holds it."""
+        state = cls(
+            snapshot['name'],
+            list(snapshot['header']),
+            list(snapshot['footer']),
+        )
+        state.children = [
+            TaskState.from_snapshot(child, state)
+            for child in snapshot['children']
+        ]
+        return state
+
+    def take(self, task: 'TaskState') -> None:
+        """Put `task` last in the list.
+
+        The first task goes directly under the last header line with
+        text, where btodo adds it. The blank lines go to the footer.
+        """
+        while not self.children and not self.header[-1].strip():
+            self.footer.insert(0, self.header.pop())
+        self.children.append(task)
 
 
 @dataclass(eq=False)
@@ -34,3 +226,63 @@ class TaskState:
     done: bool
     home: 'ListState | TaskState'
     children: list['TaskState'] = field(default_factory=list)
+
+    @classmethod
+    def from_snapshot(
+        cls,
+        snapshot: dict[str, Any],
+        home: 'ListState | TaskState',
+    ) -> 'TaskState':
+        """The task below `home`, with its subtasks, as an event holds it."""
+        state = cls(
+            snapshot['title'],
+            dict(snapshot['fields']),
+            snapshot.get('description'),
+            snapshot['done'],
+            home,
+        )
+        state.children = [
+            cls.from_snapshot(child, state)
+            for child in snapshot.get('children', [])
+        ]
+        return state
+
+    @property
+    def by_id(self) -> dict[str, 'TaskState']:
+        """The task and each task below it that has an id, by that id."""
+        task_id = self.fields.get('ID')
+        found = {task_id: self} if task_id else {}
+        for child in self.children:
+            found.update(child.by_id)
+        return found
+
+    @property
+    def home_list(self) -> ListState:
+        """The list that the task belongs to, at any depth."""
+        if isinstance(self.home, ListState):
+            return self.home
+        return self.home.home_list
+
+    def take(self, task: 'TaskState') -> None:
+        """Put `task` last below this task."""
+        self.children.append(task)
+
+    def edit(self, delta: dict[str, Any]) -> None:
+        """Write each title, description and field that `delta` changes.
+
+        A list reads a title back without its outer spaces.
+        """
+        for name, (_, value) in delta.items():
+            if name == 'title':
+                self.title = value.strip()
+            elif name == 'description':
+                self.description = value
+            elif name in FIELD_NAMES:
+                self._set_field(name, value)
+
+    def _set_field(self, name: str, value: str | None) -> None:
+        """Set one field where it stands, or last. None removes it."""
+        if value is None:
+            self.fields.pop(name, None)
+        else:
+            self.fields[name] = value
