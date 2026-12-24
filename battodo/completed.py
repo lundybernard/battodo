@@ -37,7 +37,7 @@ from batconf import Configuration
 from .lists import category_order
 from .mutate import ATTRIBUTES_MARK, COMPLETED_LOG, DONE_STATUS
 from .parser import FIELD_RE, parse_date
-from .table import Table, column_widths, page_text
+from .table import Page, PageSection
 
 # The field separator a completion is written with. The log's name and
 # its statuses come from `mutate`, which writes them.
@@ -62,15 +62,6 @@ COLUMNS = ('DATE', 'TASK')
 ALIGN = ('<', '<')
 
 
-class CompletedError(Exception):
-    """The source directory holds no completed log.
-
-    Raised rather than reporting an empty period: pointed at the wrong
-    directory, a digest would read as "nothing done". The message
-    always carries the resolved path.
-    """
-
-
 class Digest:
     """What one digest holds: one period of one log, by category."""
 
@@ -90,10 +81,6 @@ class Digest:
         """Build the digest of `period` from a resolved configuration."""
         return cls(Path(conf.view.source_dir), now, period=period)
 
-    @property
-    def _today(self) -> date:
-        return self._now.date()
-
     @cached_property
     def start(self) -> date:
         """The first day the digest covers.
@@ -111,8 +98,40 @@ class Digest:
         return PERIOD_STARTS[self.period](self._today)
 
     @property
+    def _today(self) -> date:
+        return self._now.date()
+
+    @property
     def end(self) -> date:
         return self._today
+
+    @cached_property
+    def records(self) -> list['Record']:
+        """The period's DONE records, oldest first.
+
+        Sorted here rather than trusted from the file: the log is
+        appended to as tasks complete, and a hand-edited one is in no
+        order at all.
+        """
+        return sorted(self._logged, key=lambda record: record.day)
+
+    @cached_property
+    def _logged(self) -> list['Record']:
+        """The period's DONE records, in the order of the log.
+
+        A line feed alone ends a line: a title may hold any other line
+        break, as the list it came from does.
+        """
+        return [
+            record
+            for line in self._text.split('\n')
+                if (record := read_record(line)) is not None
+                if self.start <= record.day <= self.end
+        ]  # fmt: skip
+
+    @cached_property
+    def _text(self) -> str:
+        return self._path.read_text(encoding='utf-8')
 
     @cached_property
     def _path(self) -> Path:
@@ -123,39 +142,18 @@ class Digest:
         CompletedError
             The log is not there.
         """
-        found = self._directory.expanduser() / COMPLETED_LOG
-        if not found.is_file():
-            raise CompletedError(f'completed log not found: {found}')
-        return found
+        if not self._log.is_file():
+            raise CompletedError(f'completed log not found: {self._log}')
+        return self._log
 
     @cached_property
-    def _text(self) -> str:
-        return self._path.read_text(encoding='utf-8')
-
-    @cached_property
-    def records(self) -> list['Record']:
-        """The period's DONE records, oldest first.
-
-        Sorted here rather than trusted from the file: the log is
-        appended to as tasks complete, and a hand-edited one is in no
-        order at all. A line feed alone ends a line: a title may hold
-        any other line break, as the list it came from does.
-        """
-        found = [
-            record
-            for line in self._text.split('\n')
-                if (record := read_record(line)) is not None
-                if self.start <= record.day <= self.end
-        ]  # fmt: skip
-        return sorted(found, key=lambda record: record.day)
+    def _log(self) -> Path:
+        """Where the log sits, whether or not it is there."""
+        return self._directory.expanduser() / COMPLETED_LOG
 
     @cached_property
     def groups(self) -> list['Group']:
         """The records by category, in the order a view shows them."""
-        names = sorted(
-            {record.category for record in self.records},
-            key=category_order,
-        )
         return [
             Group(
                 name,
@@ -165,8 +163,16 @@ class Digest:
                         if record.category == name
                 ],
             )
-            for name in names
+            for name in self._categories
         ]  # fmt: skip
+
+    @cached_property
+    def _categories(self) -> list[str]:
+        """The categories of the records, in the view's order."""
+        return sorted(
+            {record.category for record in self.records},
+            key=category_order,
+        )
 
 
 @dataclass(frozen=True)
@@ -198,6 +204,23 @@ def read_record(line: str) -> Record | None:
     return Record(day, category, clean_title(title), attrs)
 
 
+class CompletedError(Exception):
+    """The source directory holds no completed log.
+
+    Raised rather than reporting an empty period: pointed at the wrong
+    directory, a digest would read as "nothing done". The message
+    always carries the resolved path.
+    """
+
+
+class Group:
+    """One category's records within a digest."""
+
+    def __init__(self, name: str, records: list[Record]) -> None:
+        self.name = name
+        self.records = records
+
+
 def split_attributes(text: str) -> tuple[str, dict[str, str]]:
     """The text before its attribute block, and the attributes in it.
 
@@ -209,6 +232,12 @@ def split_attributes(text: str) -> tuple[str, dict[str, str]]:
         if attrs is not None:
             return text[: found.start()], attrs
     return text, {}
+
+
+def clean_title(title: str) -> str:
+    """The title as a digest shows it: no fields, no double spaces."""
+    text = FIELD_RE.sub('', title)
+    return ' '.join(text.split())
 
 
 def read_attributes(block: str) -> dict[str, str] | None:
@@ -226,32 +255,19 @@ def read_attributes(block: str) -> dict[str, str] | None:
     return found
 
 
-def clean_title(title: str) -> str:
-    """The title as a digest shows it: no fields, no double spaces."""
-    return ' '.join(FIELD_RE.sub('', title).split())
-
-
-class Group:
-    """One category's records within a digest."""
-
-    def __init__(self, name: str, records: list[Record]) -> None:
-        self.name = name
-        self.records = records
-
-
 class DigestView:
     """A digest rendered for a terminal: a header, then a table each."""
 
     def __init__(self, digest: Digest) -> None:
         self._digest = digest
 
+    @cached_property
+    def text(self) -> str:
+        return self._page.text
+
     @property
-    def _span(self) -> str:
-        """The days covered: the first and the last, or the one day."""
-        start, end = self._digest.start, self._digest.end
-        if start == end:
-            return start.isoformat()
-        return f'{start.isoformat()} to {end.isoformat()}'
+    def _page(self) -> Page:
+        return Page(self._header, COLUMNS, ALIGN, self._sections)
 
     @property
     def _header(self) -> str:
@@ -260,35 +276,32 @@ class DigestView:
             f'— {len(self._digest.records)} done'
         )
 
-    @cached_property
-    def _widths(self) -> list[int]:
-        """Each column's width: its widest cell, the name included.
+    @property
+    def _sections(self) -> list[PageSection]:
+        return [GroupView(group).section for group in self._digest.groups]
 
-        Sized against every record at once, so one set of widths serves
-        all of the tables and the columns line up down the whole page.
-        """
-        cells = [RecordView(record).cells for record in self._digest.records]
-        return column_widths(COLUMNS, cells)
+    @property
+    def _span(self) -> str:
+        """The days covered: the first and the last, or the one day."""
+        if self._digest.start == self._digest.end:
+            return self._digest.end.isoformat()
+        return f'{self._digest.start} to {self._digest.end}'
 
-    @cached_property
-    def _tables(self) -> list[Table]:
-        return [
-            Table(
-                group.name,
-                COLUMNS,
-                ALIGN,
-                [RecordView(record).cells for record in group.records],
-                self._widths,
-            )
-            for group in self._digest.groups
-        ]
 
-    @cached_property
-    def text(self) -> str:
-        return page_text(self._header, self._tables)
+class GroupView:
+    """One category's records laid out as a section of the page."""
 
-    def __str__(self) -> str:
-        return self.text
+    def __init__(self, group: Group) -> None:
+        self._group = group
+
+    @property
+    def section(self) -> PageSection:
+        return PageSection(self._group.name, self._rows)
+
+    @property
+    def _rows(self) -> list[tuple[str, ...]]:
+        """The cells of each record."""
+        return [RecordView(record).cells for record in self._group.records]
 
 
 class RecordView:
@@ -299,20 +312,25 @@ class RecordView:
 
     @property
     def cells(self) -> tuple[str, ...]:
-        """The record's two values, in COLUMNS order.
+        """The record's two values, in COLUMNS order."""
+        return (self._record.day.isoformat(), self._task)
 
-        The attributes follow the title in its cell.
-        """
-        title = self._record.title
-        attributes = self._attributes
-        task = f'{title} {attributes}' if attributes else title
-        return (self._record.day.isoformat(), task)
+    @property
+    def _task(self) -> str:
+        """The title, with the attributes after it."""
+        if not self._attributes:
+            return self._record.title
+        return f'{self._record.title} {self._attributes}'
 
     @property
     def _attributes(self) -> str:
-        """Each attribute as `key=value`, in the order logged."""
-        pairs = (f'{key}={value}' for key, value in self._record.attrs.items())
-        return ', '.join(pairs)
+        """The attributes on one line, in the order logged."""
+        return ', '.join(self._pairs)
+
+    @property
+    def _pairs(self) -> list[str]:
+        """Each attribute as `key=value`."""
+        return [f'{key}={value}' for key, value in self._record.attrs.items()]
 
 
 class DigestJsonView:

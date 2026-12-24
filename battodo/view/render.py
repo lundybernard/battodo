@@ -14,11 +14,10 @@ line, and the published form reads the same row, so the two never
 derive a task apart.
 """
 
-from datetime import date
 from functools import cached_property
 from shutil import get_terminal_size
 
-from ..table import Table, column_widths, page_text, table_width
+from ..table import ElasticColumn, Page, PageSection
 from .selection import Category, Row, Selection
 
 COLUMNS = ('RANK', 'P', 'LOE', 'TASK', 'DUE')
@@ -37,73 +36,67 @@ class View:
 
     @cached_property
     def text(self) -> str:
-        return page_text(self._header, self._tables)
+        return self._page.text
 
-    def __str__(self) -> str:
-        return self.text
+    @property
+    def _page(self) -> Page:
+        return Page(
+            self._header,
+            COLUMNS,
+            ALIGN,
+            self._sections,
+            self._task_column,
+        )
 
     @property
     def _header(self) -> str:
-        now = self._selection.now
-        stamp = f'{now.strftime("%A")} {self._today} {now.strftime("%H:%M")}'
-        active = self._selection.active
-        if not active:
-            return stamp
-        return f'{stamp} — active: {", ".join(sorted(active))}'
+        if not self._selection.active:
+            return self._stamp
+        return f'{self._stamp} — active: {self._active}'
 
-    @cached_property
-    def _tables(self) -> list[Table]:
+    @property
+    def _sections(self) -> list[PageSection]:
         return [
-            Table(
-                category.name,
-                COLUMNS,
-                ALIGN,
-                [RowView(row).cells for row in category.shown],
-                self._widths,
-                category.hidden,
-            )
-            for category in self._categories
+            CategoryView(category).section
+            for category in self._selection.categories
         ]
 
     @property
-    def _today(self) -> date:
-        return self._selection.today
+    def _task_column(self) -> ElasticColumn:
+        return ElasticColumn(TASK_COLUMN, MIN_TASK_WIDTH, self._columns)
 
-    @cached_property
-    def _widths(self) -> list[int]:
-        """Each column's width: its widest cell, TASK fitted to the rest.
+    @property
+    def _stamp(self) -> str:
+        """The day of the week, the date, and the time of the view."""
+        return f'{self._selection.now:%A %Y-%m-%d %H:%M}'
 
-        Sized against every row in the view at once, so one set of
-        widths serves all of its tables and the columns line up down the
-        whole page.
-        """
-        cells = [RowView(row).cells for row in self._rows]
-        widths = column_widths(COLUMNS, cells)
-        room = self._columns - (table_width(widths) - widths[TASK_COLUMN])
-        widths[TASK_COLUMN] = max(
-            MIN_TASK_WIDTH,
-            min(widths[TASK_COLUMN], room),
-        )
-        return widths
-
-    @cached_property
-    def _categories(self) -> list[Category]:
-        """The categories this view lays out, in display order."""
-        return self._selection.categories
-
-    @cached_property
-    def _rows(self) -> list[Row]:
-        """Every row the view shows, across all of its categories."""
-        return [
-            row
-            for category in self._categories
-            for row in category.shown
-        ]  # fmt: skip
+    @property
+    def _active(self) -> str:
+        """The active categories on one line, in a settled order."""
+        return ', '.join(sorted(self._selection.active))
 
     @cached_property
     def _columns(self) -> int:
         """The width to lay out in: the terminal's, or 80 if it has none."""
         return get_terminal_size().columns
+
+
+class CategoryView:
+    """One category of a selection laid out as a section of the page."""
+
+    def __init__(self, category: Category) -> None:
+        self._category = category
+
+    @property
+    def section(self) -> PageSection:
+        return PageSection(
+            self._category.name, self._rows, self._category.hidden
+        )
+
+    @property
+    def _rows(self) -> list[tuple[str, ...]]:
+        """The cells of each row the category shows."""
+        return [RowView(row).cells for row in self._category.shown]
 
 
 class RowView:
@@ -119,14 +112,20 @@ class RowView:
     @property
     def cells(self) -> tuple[str, ...]:
         """The five values a table shows, in the order its columns run."""
-        task = self._row.task
         return (
             f'{self._row.rank:.1f}',
             f'{self._row.priority:.1f}',
-            '' if task.loe is None else str(task.loe),
-            f'{task.title}{self._badge}',
+            self._loe,
+            f'{self._row.task.title}{self._badge}',
             self._due_label,
         )
+
+    @property
+    def _loe(self) -> str:
+        """The level of effort, or nothing where there is no estimate."""
+        if self._row.task.loe is None:
+            return ''
+        return str(self._row.task.loe)
 
     @property
     def _badge(self) -> str:
@@ -135,8 +134,7 @@ class RowView:
         `(+2)`, not `(2 subtasks)`: it stays out of the title's way, and
         the count needs no plural.
         """
-        subtasks = self._row.subtasks
-        return f' (+{subtasks})' if subtasks else ''
+        return f' (+{self._row.subtasks})' if self._row.subtasks else ''
 
     @property
     def _due_label(self) -> str:
@@ -145,16 +143,14 @@ class RowView:
         Named apart from the stored `due` field, which `RowJsonView`
         publishes verbatim.
         """
-        due = self._row.task.due
-        if due is None:
+        if self._row.task.due is None:
             return ''
-        parsed = self._row.parsed_due
-        if parsed is None:
+        if self._row.parsed_due is None:
             # A due value that does not parse as a date, such as the
             # placeholder `YYYY-MM-DD`, shows as written.
-            return due
-        if parsed < self._row.today:
+            return self._row.task.due
+        if self._row.parsed_due < self._row.today:
             return 'OVERDUE'
-        if parsed == self._row.today:
+        if self._row.parsed_due == self._row.today:
             return 'TODAY'
-        return due
+        return self._row.task.due

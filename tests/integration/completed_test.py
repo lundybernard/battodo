@@ -146,13 +146,18 @@ class RenderedDigestTests(TestCase):
         ):
             with t.assertRaises(CompletedError) as caught:
                 t.rendered(Path(bare), 'week')
-            t.assertIn(bare, str(caught.exception))
+            t.assertEqual(
+                str(caught.exception),
+                f'completed log not found: {bare}/completed.md',
+            )
 
-        with (
-            t.subTest('so is a period with no definition'),
-            t.assertRaises(ValueError),
-        ):
-            t.rendered(t.source, 'fortnight')
+        with t.subTest('so is a period with no definition'):
+            with t.assertRaises(ValueError) as unknown:
+                t.rendered(t.source, 'fortnight')
+            t.assertEqual(
+                str(unknown.exception),
+                "unknown period 'fortnight'; choose one of today, week, month",
+            )
 
 
 class DigestJsonViewTests(TestCase):

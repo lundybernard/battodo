@@ -52,9 +52,9 @@ class CompletedCommandTests(TestCase):
         t.datetime.now.return_value = FROZEN
         t.env = {SOURCE_VAR: str(TODO_DIR)}
 
-    def render(t, *args: str) -> str:
+    def render(t, *args: str, env: dict[str, str] | None = None) -> str:
         """Run `completed` with `args` and return what it wrote."""
-        out, err, code = run_cli(['completed', *args], t.env)
+        out, err, code = run_cli(['completed', *args], t.env | (env or {}))
         # A failed run reports on stderr and exits non-zero. Check that
         # before diffing stdout.
         t.assertEqual(err, '')
@@ -77,13 +77,45 @@ class CompletedCommandTests(TestCase):
                 out = t.render(*args)
                 t.assertEqual(out, golden(recorded))
 
+    def test_completed_ignores_the_terminal_width(t) -> None:
+        out = t.render(env={'COLUMNS': '40'})
+        # A digest clips no title, however narrow the terminal is.
+        t.assertEqual(out, golden('completed.txt'))
+
+    def test_completed_without_records(t) -> None:
+        # A day long after the last record of the log.
+        t.datetime.now.return_value = datetime(2027, 3, 1, 10, 30, tzinfo=TZ)
+
+        with t.subTest('the text is the header alone'):
+            out = t.render()
+            t.assertEqual(
+                out,
+                'Completed week: 2027-02-23 to 2027-03-01 — 0 done\n',
+            )
+
+        with t.subTest('and the document holds no category'):
+            out = t.render('--format', 'json')
+            t.assertEqual(
+                out,
+                '{\n'
+                '  "period": "week",\n'
+                '  "start": "2027-02-23",\n'
+                '  "end": "2027-03-01",\n'
+                '  "total": 0,\n'
+                '  "categories": []\n'
+                '}\n',
+            )
+
     def test_completed_without_a_log(t) -> None:
         """A source with no log is an error a consumer can branch on."""
         with TemporaryDirectory() as empty:
             out, err, code = run_cli(['completed'], {SOURCE_VAR: empty})
 
         with t.subTest('the message goes to stderr'):
-            t.assertIn('completed log not found', err)
+            t.assertEqual(
+                err,
+                f'completed log not found: {empty}/completed.md\n',
+            )
 
         with t.subTest('stdout stays parseable'):
             t.assertEqual(out, '')
