@@ -5,36 +5,17 @@ from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import Mock, call, patch, sentinel
 
-from ..cli import (
+from ..main import (
     BATCLI,
-    DEFAULT_PERIOD,
     MESSAGES,
-    PERIODS,
     ArgumentParser,
-    Commands,
+    _command_inputs,
+    _set_log_level,
     argparser,
 )
 
-SRC = 'battodo.cli'
-
-
-def clock(t: TestCase) -> Mock:
-    """A stand-in for the clock the commands read.
-
-    It stands in rather than being compared against a real one: a
-    real-value assertion would only catch a zoneless `now()` during the
-    hours when the host's date and the app timezone's disagree.
-    """
-    patcher = patch(f'{SRC}.datetime', autospec=True)
-    t.addCleanup(patcher.stop)
-    return patcher.start()
-
-
-def zone(t: TestCase) -> Mock:
-    """A stand-in for the decoder of the configured zone."""
-    patcher = patch(f'{SRC}.time_zone', autospec=True)
-    t.addCleanup(patcher.stop)
-    return patcher.start()
+SRC = 'battodo.cli.main'
+OUTPUT = 'battodo.cli.command.Command.output'
 
 
 def subparsers(parser):
@@ -80,7 +61,7 @@ def displayed(parser):
 
 
 class MessageCatalogTests(TestCase):
-    """Unit tests for battodo.cli.MESSAGES.
+    """Unit tests for battodo.cli.main.MESSAGES.
 
     Every string the CLI displays is an entry in the catalog.
 
@@ -110,7 +91,7 @@ class MessageCatalogTests(TestCase):
 
 
 class ArgparserTests(TestCase):
-    """Unit tests for battodo.cli.argparser."""
+    """Unit tests for battodo.cli.main.argparser."""
 
     def setUp(t):
         t.parser = argparser()
@@ -218,21 +199,21 @@ class ArgparserTests(TestCase):
 
     def test_every_subcommand_reaches_its_command(t):
         cases = [
-            (['view'], Commands.view),
-            (['add', 'chores', 'Water it'], Commands.add),
-            (['show', 'brush pile'], Commands.show),
-            (['update', 'brush pile', '-p', '3'], Commands.update),
-            (['done', 'brush pile'], Commands.done),
-            (['note', 'brush pile', 'Too wet'], Commands.note),
-            (['history', 'brush pile'], Commands.history),
-            (['backfill'], Commands.backfill),
-            (['completed'], Commands.completed),
-            (['skill'], Commands.skill),
+            (['view'], 'view'),
+            (['add', 'chores', 'Water it'], 'add'),
+            (['show', 'brush pile'], 'show'),
+            (['update', 'brush pile', '-p', '3'], 'update'),
+            (['done', 'brush pile'], 'done'),
+            (['note', 'brush pile', 'Too wet'], 'note'),
+            (['history', 'brush pile'], 'history'),
+            (['backfill'], 'backfill'),
+            (['completed'], 'completed'),
+            (['skill'], 'skill'),
         ]
-        for argv, command in cases:
+        for argv, name in cases:
             with t.subTest(argv[0]):
                 args = t.parser.parse_args(argv)
-                t.assertIs(args.func, command)
+                t.assertEqual(args.command.name, name)
 
     def test_verbosity(t):
         cases = {
@@ -376,9 +357,9 @@ class ArgparserTests(TestCase):
     def test_completed_period(t):
         with t.subTest('the week when none is named'):
             args = t.parser.parse_args(['completed'])
-            t.assertEqual(args.period, DEFAULT_PERIOD)
+            t.assertEqual(args.period, 'week')
 
-        for period in PERIODS:
+        for period in ('today', 'week', 'month'):
             with t.subTest(period):
                 args = t.parser.parse_args(['completed', period])
                 t.assertEqual(args.period, period)
@@ -413,7 +394,7 @@ class ArgparserTests(TestCase):
 
 
 class BATCLITests(TestCase):
-    """Unit tests for battodo.cli.BATCLI."""
+    """Unit tests for battodo.cli.main.BATCLI."""
 
     def setUp(t):
         # The entry point sets a level on the real logger. Patched, so
@@ -428,41 +409,23 @@ class BATCLITests(TestCase):
             setattr(t, name, patcher.start())
             t.addCleanup(patcher.stop)
 
-    def validate_commands(t, commands):
-        for cmd in commands:
-            with t.subTest(cmd):
-                func = '_'.join(cmd.split())
-                with patch(f'{SRC}.Commands.{func}', autospec=True) as m_cmd:
-                    m_cmd.__name__ = func
-                    ARGS = cmd.split()
-
-                    BATCLI(ARGS)
-
-                    args = argparser().parse_args(ARGS)
-                    t.get_config.assert_called_with(
-                        cli_args=args,
-                        config_file_name=args.config_file,
-                        config_env=args.config_env,
-                    )
-                    m_cmd.assert_called_with(t.get_config.return_value, args)
-                    t.exit.assert_called_with(0)
-
-    @patch(f'{SRC}.Commands.view', autospec=True)
-    @patch(f'{SRC}.Commands.set_log_level', autospec=True)
-    def test_set_log_level(t, set_log_level, view):
+    @patch(OUTPUT, autospec=True)
+    @patch(f'{SRC}._set_log_level', autospec=True)
+    def test_set_log_level(t, set_log_level, output):
         args = [
             '--debug',
             'view',
         ]
 
-        BATCLI(args)
+        with redirect_stdout(StringIO()):
+            BATCLI(args)
 
         set_log_level.assert_called_with(t.get_config.return_value)
         t.exit.assert_called_with(0)
 
-    @patch(f'{SRC}.Commands.view', autospec=True)
-    @patch(f'{SRC}.Commands.set_log_level', autospec=True)
-    def test_log_level_error(t, set_log_level, view):
+    @patch(OUTPUT, autospec=True)
+    @patch(f'{SRC}._set_log_level', autospec=True)
+    def test_log_level_error(t, set_log_level, output):
         """a bad log level reports on stderr and leaves stdout clean"""
         msg = (
             "unknown log level 'bogus'; "
@@ -482,14 +445,13 @@ class BATCLITests(TestCase):
             t.assertEqual(out.getvalue(), '')
 
         with t.subTest('the command does not run'):
-            view.assert_not_called()
+            output.assert_not_called()
 
         with t.subTest('the exit code is non-zero'):
             t.assertEqual(t.exit.call_args_list[0], call(1))
 
     def test_missing_command(t):
         """prints help if no arguments are given"""
-        # A real parser, so `func` defaults to the real help closure.
         parser = argparser()
         parser.print_help = Mock(wraps=parser.print_help)
 
@@ -504,13 +466,9 @@ class BATCLITests(TestCase):
     def test_command_error(t):
         """a failing command reports on stderr and leaves stdout clean"""
 
-        exc = Exception('boom')
-
-        def fail(conf, args):
-            raise exc
-
         args = argparser().parse_args([])
-        args.func = fail
+        args.command = Mock(spec=['output'])
+        args.command.output.side_effect = Exception('boom')
         parser = Mock(ArgumentParser)
         parser.parse_args.return_value = args
         out, err = StringIO(), StringIO()
@@ -534,16 +492,39 @@ class BATCLITests(TestCase):
         with t.subTest('the exit code is non-zero'):
             t.assertEqual(t.exit.call_args_list[0], call(1))
 
-    def test_commands(t):
-        commands = [
-            'view',
-        ]
+    @patch(f'{SRC}._command_inputs', autospec=True)
+    @patch(f'{SRC}.argparser', autospec=True)
+    def test_command(t, argparser, command_inputs):
+        """the command gets its inputs, and stdout gets its output"""
+        args = SimpleNamespace(
+            command=Mock(spec=['output']), config_file=None, config_env=None
+        )
+        args.command.output.return_value = 'the output'
+        argparser.return_value.parse_args.return_value = args
+        out = StringIO()
 
-        t.validate_commands(commands)
+        with redirect_stdout(out):
+            BATCLI(['a-command'])
+
+        argparser.return_value.parse_args.assert_called_once_with(
+            ['a-command']
+        )
+        t.get_config.assert_called_once_with(
+            cli_args=args, config_file_name=None, config_env=None
+        )
+        command_inputs.assert_called_once_with(args)
+        args.command.output.assert_called_once_with(
+            t.get_config.return_value, command_inputs.return_value
+        )
+        t.assertEqual(out.getvalue(), 'the output\n')
+        t.exit.assert_called_once_with(0)
 
     def test_config_arguments_reach_the_configuration(t):
         """The two global options are the ones only BATCLI can forward."""
-        with patch(f'{SRC}.Commands.view', autospec=True):
+        with (
+            patch(OUTPUT, autospec=True),
+            redirect_stdout(StringIO()),
+        ):
             BATCLI(['-c', 'other.toml', '-e', 'prod', 'view'])
 
         kwargs = t.get_config.call_args[1]
@@ -551,416 +532,43 @@ class BATCLITests(TestCase):
         t.assertEqual(kwargs['config_env'], 'prod')
 
 
-class CommandsViewTests(TestCase):
-    """Unit tests for battodo.cli.Commands.view."""
+@patch(f'{SRC}.log', autospec=True)
+class SetLogLevelTests(TestCase):
+    """Unit tests for battodo.cli.main._set_log_level."""
 
-    def setUp(t):
-        t.datetime = clock(t)
-        t.time_zone = zone(t)
-        patcher = patch(f'{SRC}.get_view', autospec=True)
-        t.get_view = patcher.start()
-        t.addCleanup(patcher.stop)
-        patcher = patch('builtins.print', autospec=True)
-        t.print = patcher.start()
-        t.addCleanup(patcher.stop)
+    def test_level(t, log):
+        conf = SimpleNamespace(loglevel=sentinel.loglevel)
+        _set_log_level(conf)
+        log.setLevel.assert_called_once_with(sentinel.loglevel)
 
-        t.conf = Mock(spec=['view', 'format'])
-        t.args = Namespace(show_all=True)
+    def test_unknown_level(t, log):
+        log.setLevel.side_effect = ValueError("Unknown level: 'bogus'")
+        conf = SimpleNamespace(loglevel='bogus')
 
-    def test_view(t):
-        Commands.view(t.conf, t.args)
+        with t.assertRaises(ValueError) as raised:
+            _set_log_level(conf)
 
-        with t.subTest('the input reaches the library beside the config'):
-            t.get_view.assert_called_once_with(
-                t.conf,
-                t.datetime.now.return_value,
-                show_all=True,
-            )
-
-        with t.subTest('the clock is read in the configured zone'):
-            t.time_zone.assert_called_with(t.conf)
-            t.datetime.now.assert_called_with(t.time_zone.return_value)
-
-        with t.subTest('and the command prints what comes back'):
-            t.print.assert_called_once_with(t.get_view.return_value)
+        expected = (
+            "unknown log level 'bogus'; "
+            'choose one of CRITICAL, FATAL, ERROR, WARN, WARNING, INFO, '
+            'DEBUG, NOTSET'
+        )
+        t.assertEqual(str(raised.exception), expected)
 
 
-class CommandsBackfillTests(TestCase):
-    """Unit tests for battodo.cli.Commands.backfill."""
+class CommandInputsTests(TestCase):
+    """Unit tests for battodo.cli.main._command_inputs."""
 
-    def setUp(t):
-        t.datetime = clock(t)
-        t.time_zone = zone(t)
-        patcher = patch(f'{SRC}.backfill_items', autospec=True)
-        t.backfill_items = patcher.start()
-        t.addCleanup(patcher.stop)
-        patcher = patch('builtins.print', autospec=True)
-        t.print = patcher.start()
-        t.addCleanup(patcher.stop)
-
-        t.conf = Mock(spec=['view'])
-        t.args = Namespace()
-
-    def test_backfill(t):
-        Commands.backfill(t.conf, t.args)
-
-        with t.subTest('the configuration reaches the library unread'):
-            t.backfill_items.assert_called_once_with(
-                t.conf,
-                t.datetime.now.return_value,
-            )
-
-        with t.subTest('the clock is read in the configured zone'):
-            t.time_zone.assert_called_with(t.conf)
-            t.datetime.now.assert_called_with(t.time_zone.return_value)
-
-        with t.subTest('and the command prints what comes back'):
-            t.print.assert_called_once_with(t.backfill_items.return_value)
-
-
-class CommandsAddTests(TestCase):
-    """Unit tests for battodo.cli.Commands.add."""
-
-    def setUp(t):
-        t.datetime = clock(t)
-        t.time_zone = zone(t)
-        patcher = patch(f'{SRC}.add_item', autospec=True)
-        t.add_item = patcher.start()
-        t.addCleanup(patcher.stop)
-        patcher = patch('builtins.print', autospec=True)
-        t.print = patcher.start()
-        t.addCleanup(patcher.stop)
-
-        t.conf = Mock(spec=['view'])
-        t.args = Namespace(
-            list_name='a list',
-            title='a title',
-            parent='a parent',
-            priority='a priority',
-            loe='a loe',
-            due='a due date',
-            repeat='a repeat',
-            tags='some tags',
-            description='a description',
-            attrs='some attrs',
-            note='a note',
+    def test_names(t) -> None:
+        args = Namespace(
+            command=sentinel.command,
+            config_file='a file',
+            config_env='an environment',
+            an_input='a value',
+            an_absent_input=None,
+            **{'battodo.an_option': 'an option'},
         )
 
-    def test_add(t):
-        Commands.add(t.conf, t.args)
+        ret = _command_inputs(args)
 
-        with t.subTest('the inputs reach the library beside the config'):
-            t.add_item.assert_called_once_with(
-                t.conf,
-                t.datetime.now.return_value,
-                list_name='a list',
-                title='a title',
-                parent='a parent',
-                priority='a priority',
-                loe='a loe',
-                due='a due date',
-                repeat='a repeat',
-                tags='some tags',
-                description='a description',
-                attrs='some attrs',
-                note='a note',
-            )
-
-        with t.subTest('the clock is read in the configured zone'):
-            t.time_zone.assert_called_with(t.conf)
-            t.datetime.now.assert_called_with(t.time_zone.return_value)
-
-        with t.subTest('and the command prints what comes back'):
-            t.print.assert_called_once_with(t.add_item.return_value)
-
-
-class CommandsShowTests(TestCase):
-    """Unit tests for battodo.cli.Commands.show."""
-
-    def setUp(t):
-        t.datetime = clock(t)
-        t.time_zone = zone(t)
-        patcher = patch(f'{SRC}.get_item', autospec=True)
-        t.get_item = patcher.start()
-        t.addCleanup(patcher.stop)
-        patcher = patch('builtins.print', autospec=True)
-        t.print = patcher.start()
-        t.addCleanup(patcher.stop)
-
-        t.conf = Mock(spec=['view', 'format'])
-        t.args = Namespace(selector='a selector')
-
-    def test_show(t):
-        Commands.show(t.conf, t.args)
-
-        with t.subTest('the input reaches the library beside the config'):
-            t.get_item.assert_called_once_with(
-                t.conf,
-                t.datetime.now.return_value,
-                selector='a selector',
-            )
-
-        with t.subTest('the clock is read in the configured zone'):
-            t.time_zone.assert_called_with(t.conf)
-            t.datetime.now.assert_called_with(t.time_zone.return_value)
-
-        with t.subTest('and the command prints what comes back'):
-            t.print.assert_called_once_with(t.get_item.return_value)
-
-
-class CommandsHistoryTests(TestCase):
-    """Unit tests for battodo.cli.Commands.history."""
-
-    def setUp(t):
-        t.datetime = clock(t)
-        t.time_zone = zone(t)
-        patcher = patch(f'{SRC}.get_history', autospec=True)
-        t.get_history = patcher.start()
-        t.addCleanup(patcher.stop)
-        patcher = patch('builtins.print', autospec=True)
-        t.print = patcher.start()
-        t.addCleanup(patcher.stop)
-
-        t.conf = Mock(spec=['view', 'format'])
-        t.args = Namespace(selector='a selector')
-
-    def test_history(t):
-        Commands.history(t.conf, t.args)
-
-        with t.subTest('the input reaches the library beside the config'):
-            t.get_history.assert_called_once_with(
-                t.conf,
-                t.datetime.now.return_value,
-                selector='a selector',
-            )
-
-        with t.subTest('the clock is read in the configured zone'):
-            t.time_zone.assert_called_with(t.conf)
-            t.datetime.now.assert_called_with(t.time_zone.return_value)
-
-        with t.subTest('and the command prints what comes back'):
-            t.print.assert_called_once_with(t.get_history.return_value)
-
-
-class CommandsCompletedTests(TestCase):
-    """Unit tests for battodo.cli.Commands.completed."""
-
-    def setUp(t):
-        t.datetime = clock(t)
-        t.time_zone = zone(t)
-        patcher = patch(f'{SRC}.get_completed', autospec=True)
-        t.get_completed = patcher.start()
-        t.addCleanup(patcher.stop)
-        patcher = patch('builtins.print', autospec=True)
-        t.print = patcher.start()
-        t.addCleanup(patcher.stop)
-
-        t.conf = Mock(spec=['view', 'format'])
-        t.args = Namespace(period='a period')
-
-    def test_completed(t):
-        Commands.completed(t.conf, t.args)
-
-        with t.subTest('the input reaches the library beside the config'):
-            t.get_completed.assert_called_once_with(
-                t.conf,
-                t.datetime.now.return_value,
-                period='a period',
-            )
-
-        with t.subTest('the clock is read in the configured zone'):
-            t.time_zone.assert_called_with(t.conf)
-            t.datetime.now.assert_called_with(t.time_zone.return_value)
-
-        with t.subTest('and the command prints what comes back'):
-            t.print.assert_called_once_with(t.get_completed.return_value)
-
-
-class CommandsUpdateTests(TestCase):
-    """Unit tests for battodo.cli.Commands.update."""
-
-    def setUp(t):
-        t.datetime = clock(t)
-        t.time_zone = zone(t)
-        patcher = patch(f'{SRC}.update_item', autospec=True)
-        t.update_item = patcher.start()
-        t.addCleanup(patcher.stop)
-        patcher = patch('builtins.print', autospec=True)
-        t.print = patcher.start()
-        t.addCleanup(patcher.stop)
-
-        t.conf = Mock(spec=['view'])
-        t.args = Namespace(
-            selector='a selector',
-            title='a title',
-            priority='a priority',
-            due='a due date',
-            repeat='a repeat',
-            tags='some tags',
-            description='a description',
-            attrs='some attrs',
-            note='a note',
-            list_name='a list',
-            with_subtasks=True,
-        )
-
-    def test_update(t):
-        Commands.update(t.conf, t.args)
-
-        with t.subTest('the inputs reach the library beside the config'):
-            t.update_item.assert_called_once_with(
-                t.conf,
-                t.datetime.now.return_value,
-                selector='a selector',
-                title='a title',
-                priority='a priority',
-                due='a due date',
-                repeat='a repeat',
-                tags='some tags',
-                description='a description',
-                attrs='some attrs',
-                note='a note',
-                list_name='a list',
-                with_subtasks=True,
-            )
-
-        with t.subTest('the clock is read in the configured zone'):
-            t.time_zone.assert_called_with(t.conf)
-            t.datetime.now.assert_called_with(t.time_zone.return_value)
-
-        with t.subTest('and the command prints what comes back'):
-            t.print.assert_called_once_with(t.update_item.return_value)
-
-
-class CommandsDoneTests(TestCase):
-    """Unit tests for battodo.cli.Commands.done."""
-
-    def setUp(t):
-        t.datetime = clock(t)
-        t.time_zone = zone(t)
-        patcher = patch(f'{SRC}.complete_item', autospec=True)
-        t.complete_item = patcher.start()
-        t.addCleanup(patcher.stop)
-        patcher = patch('builtins.print', autospec=True)
-        t.print = patcher.start()
-        t.addCleanup(patcher.stop)
-
-        t.conf = Mock(spec=['view'])
-        t.args = Namespace(
-            selector='a selector',
-            date='a date',
-            scratch=True,
-            attrs='some attrs',
-            note='a note',
-        )
-
-    def test_done(t):
-        Commands.done(t.conf, t.args)
-
-        with t.subTest('the inputs reach the library beside the config'):
-            t.complete_item.assert_called_once_with(
-                t.conf,
-                t.datetime.now.return_value,
-                selector='a selector',
-                date='a date',
-                scratch=True,
-                attrs='some attrs',
-                note='a note',
-            )
-
-        with t.subTest('the clock is read in the configured zone'):
-            t.time_zone.assert_called_with(t.conf)
-            t.datetime.now.assert_called_with(t.time_zone.return_value)
-
-        with t.subTest('and the command prints what comes back'):
-            t.print.assert_called_once_with(t.complete_item.return_value)
-
-
-class CommandsNoteTests(TestCase):
-    """Unit tests for battodo.cli.Commands.note."""
-
-    def setUp(t):
-        t.datetime = clock(t)
-        t.time_zone = zone(t)
-        patcher = patch(f'{SRC}.annotate_item', autospec=True)
-        t.annotate_item = patcher.start()
-        t.addCleanup(patcher.stop)
-        patcher = patch('builtins.print', autospec=True)
-        t.print = patcher.start()
-        t.addCleanup(patcher.stop)
-
-        t.conf = Mock(spec=['view'])
-        t.args = Namespace(
-            selector='a selector',
-            text='a note',
-            attrs='some attrs',
-        )
-
-    def test_note(t):
-        Commands.note(t.conf, t.args)
-
-        with t.subTest('the inputs reach the library beside the config'):
-            t.annotate_item.assert_called_once_with(
-                t.conf,
-                t.datetime.now.return_value,
-                selector='a selector',
-                text='a note',
-                attrs='some attrs',
-            )
-
-        with t.subTest('the clock is read in the configured zone'):
-            t.time_zone.assert_called_with(t.conf)
-            t.datetime.now.assert_called_with(t.time_zone.return_value)
-
-        with t.subTest('and the command prints what comes back'):
-            t.print.assert_called_once_with(t.annotate_item.return_value)
-
-
-class CommandsSkillTests(TestCase):
-    """Unit tests for battodo.cli.Commands.skill."""
-
-    def setUp(t):
-        patcher = patch(f'{SRC}.get_manual', autospec=True)
-        t.get_manual = patcher.start()
-        t.addCleanup(patcher.stop)
-        patcher = patch('builtins.print', autospec=True)
-        t.print = patcher.start()
-        t.addCleanup(patcher.stop)
-
-        t.conf = sentinel.conf
-        t.args = Namespace()
-
-    def test_skill(t):
-        Commands.skill(t.conf, t.args)
-
-        with t.subTest('the manual comes from the library'):
-            t.get_manual.assert_called_once_with()
-
-        with t.subTest('and the command prints what comes back'):
-            t.print.assert_called_once_with(t.get_manual.return_value)
-
-
-class CommandsSetLogLevelTests(TestCase):
-    """Unit tests for battodo.cli.Commands.set_log_level."""
-
-    @patch(f'{SRC}.log', autospec=True)
-    def test_set_log_level(t, log):
-        with t.subTest('the level is set on the logger'):
-            conf = SimpleNamespace(loglevel=sentinel.loglevel)
-            Commands.set_log_level(conf)
-            log.setLevel.assert_called_once_with(sentinel.loglevel)
-
-        with t.subTest('an unknown level raises a config refusal'):
-            log.reset_mock()
-            log.setLevel.side_effect = ValueError("Unknown level: 'bogus'")
-            conf = SimpleNamespace(loglevel='bogus')
-
-            with t.assertRaises(ValueError) as raised:
-                Commands.set_log_level(conf)
-
-            expected = (
-                "unknown log level 'bogus'; "
-                'choose one of CRITICAL, FATAL, ERROR, WARN, WARNING, INFO, '
-                'DEBUG, NOTSET'
-            )
-            t.assertEqual(str(raised.exception), expected)
+        t.assertEqual(ret, {'an_input': 'a value', 'an_absent_input': None})

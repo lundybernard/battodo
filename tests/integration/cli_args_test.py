@@ -7,24 +7,23 @@ reaches it. The contract only exists when the real parser and the real
 for, unless a test writes one.
 """
 
-from contextlib import redirect_stdout
 from datetime import datetime
-from io import StringIO
 from json import loads
 from os import environ
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, call, patch
 
 from batconf import TomlSource
 from batconf.types import SourceInterfaceP
 
-from battodo.cli import argparser, get_config
+from battodo.cli.main import _command_inputs, argparser
+from battodo.conf import get_config
 from battodo.journal import Journal
 from battodo.repeat import RepeatError
 from battodo.view import TOP_N
-from tests.environment import TZ, isolate_environ
+from tests.environment import CLOCK, TZ, isolate_environ
 
 SOURCE_VAR = 'BATTODO_VIEW_SOURCE_DIR'
 FROZEN = datetime(2026, 8, 5, 10, 30, tzinfo=TZ)
@@ -106,8 +105,94 @@ class CliArgsResolutionTests(TestCase):
             t.assertEqual(conf.view.top, str(TOP_N))
 
 
+class CommandLibraryTests(TestCase):
+    """Contract tests for the call that each command of battodo.cli makes.
+
+    The `dest` of an input is the keyword of a `lib` function, and a type
+    checker does not see a mismatch. Each stand-in has the signature of its
+    function, so it refuses an unknown keyword.
+    """
+
+    def setUp(t):
+        t.enterContext(isolate_environ({'BATTODO_VIEW_TIME_ZONE': 'UTC'}))
+        t.conf = get_config(config_file=NullFileSource())
+        datetime = t.enterContext(patch(CLOCK, autospec=True))
+        datetime.now.return_value = FROZEN
+
+    def test_output(t):
+        task = {'selector': 'a-selector'}
+        record = {'attrs': 'k=v', 'note': 'a-note'}
+        fields = {
+            'title': 'a-title',
+            'priority': '4',
+            'due': 'a-day',
+            'repeat': '7d',
+            'tags': 'a,b',
+            'description': 'a-text',
+        }
+        field_options = (
+            '-p 4 --due a-day --repeat 7d --tags a,b --description a-text'
+        )
+        record_options = '--attrs k=v --note a-note'
+        cases = {
+            'view --all': ('program.get_view', {'show_all': True}),
+            f'add a-list a-title --loe 2 --parent a-parent {field_options} '
+            f'{record_options}': (
+                'todo_list.add_item',
+                {'list_name': 'a-list', 'loe': '2', 'parent': 'a-parent'}
+                | fields
+                | record,
+            ),
+            'show a-selector': ('task.get_item', task),
+            'history a-selector': ('task.get_history', task),
+            f'update a-selector --title a-title --list a-list '
+            f'--with-subtasks {field_options} {record_options}': (
+                'task.update_item',
+                {'list_name': 'a-list', 'with_subtasks': True}
+                | task
+                | fields
+                | record,
+            ),
+            f'done a-selector --date a-day --scratch {record_options}': (
+                'task.complete_item',
+                {'date': 'a-day', 'scratch': True} | task | record,
+            ),
+            'note a-selector a-note --attrs k=v': (
+                'task.annotate_item',
+                {'text': 'a-note', 'attrs': 'k=v'} | task,
+            ),
+            'backfill': ('program.backfill_items', {}),
+            'completed month': ('program.get_completed', {'period': 'month'}),
+        }
+
+        for line, (function, inputs) in cases.items():
+            with (
+                t.subTest(line),
+                patch(f'battodo.cli.{function}', autospec=True) as called,
+            ):
+                args = argparser().parse_args(line.split())
+
+                ret = args.command.output(t.conf, _command_inputs(args))
+
+                t.assertIs(ret, called.return_value)
+                t.assertEqual(
+                    called.mock_calls, [call(t.conf, FROZEN, **inputs)]
+                )
+
+        with (
+            t.subTest('skill takes no argument'),
+            patch('battodo.cli.program.get_manual', autospec=True) as called,
+        ):
+            args = argparser().parse_args(['skill'])
+
+            ret = args.command.output(t.conf, _command_inputs(args))
+
+            t.assertIs(ret, called.return_value)
+            called.assert_called_once_with()
+
+
 class CommandInputTests(TestCase):
-    """Contract tests for the command inputs of battodo.cli.Commands.
+    """Contract tests for the command inputs of battodo.cli.
 
     A command input passes beside the configuration, so no environment
     variable and no config file reaches it. Each run reads and writes a
@@ -124,7 +209,7 @@ class CommandInputTests(TestCase):
         t.source.mkdir()
         (t.source / 'yard.md').write_text(YARD, encoding='utf-8')
 
-        patcher = patch('battodo.cli.datetime', autospec=True)
+        patcher = patch(CLOCK, autospec=True)
         t.datetime = patcher.start()
         t.addCleanup(patcher.stop)
         t.datetime.now.return_value = FROZEN
@@ -138,21 +223,17 @@ class CommandInputTests(TestCase):
         """Run one command with `env` over an isolated environment.
 
         The configuration reads its sources lazily, so the command runs
-        inside the patched environment. Returns what the command
-        printed.
+        inside the patched environment. Returns the output as the CLI
+        prints it.
         """
         args = argparser().parse_args(argv)
-        out = StringIO()
-        with (
-            isolate_environ({SOURCE_VAR: str(t.source)} | env),
-            redirect_stdout(out),
-        ):
+        with isolate_environ({SOURCE_VAR: str(t.source)} | env):
             conf = get_config(
                 cli_args=args,
                 config_file=config_file or NullFileSource(),
             )
-            args.func(conf, args)
-        return out.getvalue()
+            output = args.command.output(conf, _command_inputs(args))
+        return f'{output}\n'
 
     @patch('battodo.mutate.new_task_id', autospec=True)
     def test_add(t, new_task_id: MagicMock):

@@ -36,7 +36,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
-from tests.environment import TZ
+from tests.environment import CLOCK, TZ
 
 from .cli_runner import run_cli
 
@@ -85,7 +85,7 @@ class ViewCommandTests(TestCase):
     def setUp(t) -> None:
         # Pin the clock: the rendered output depends on it. The instant
         # is fixed, and the configured zone decides its local time.
-        patcher = patch('battodo.cli.datetime', autospec=True)
+        patcher = patch(CLOCK, autospec=True)
         t.datetime = patcher.start()
         t.addCleanup(patcher.stop)
         t.datetime.now.side_effect = FROZEN.astimezone

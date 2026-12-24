@@ -13,9 +13,10 @@ project template, so its design rules are stricter than its size suggests.
   with the project.
 - `docs/decisions/`: the ADRs.
 - `docs/lessons/`: the informal findings log.
-- `battodo/cli.py`: the argparse parser and the `BATCLI` boundary.
+- `battodo/cli/`: the argparse parsers and the `BATCLI` boundary.
 - `battodo/lib.py`: the boundary layer that every UI imports.
-- `battodo/logconf.py`: the logging wiring that `cli.py` applies at import.
+- `battodo/logconf.py`: the logging wiring that `cli/main.py` applies at
+  import.
 - `battodo/conf.py`: the batconf configuration dataclasses and `get_config`.
 
 ## Design rules
@@ -175,8 +176,8 @@ interface.
   shows, and `tests/behavioral/` for a bug that the API shows. The unit
   tests follow.
 - One test method per function under test, `test_<fn>`. Each code path is
-  a `subTest` inside it, as in `CommandsNoteTests.test_note` in
-  `battodo/tests/cli_test.py`. A module-level function that shares no
+  a `subTest` inside it, as in `ConfigFileTests.test_path` in
+  `battodo/tests/conf_test.py`. A module-level function that shares no
   `setUp` with two or more others gets its own `<FnName>Tests` class
   instead, with one `test_<behaviour>` method per behaviour. Never name a
   method `test_<fn>_<behaviour>`.
@@ -185,8 +186,8 @@ interface.
 - Test the unit in isolation. Patch each collaborator, let a
   `return_value` or `side_effect` supply its answer, and assert what the
   unit itself returns, prints, or calls. `BATCLITests` in
-  `battodo/tests/cli_test.py` patches `Commands.set_log_level` and
-  `Commands.view` this way.
+  `battodo/cli/tests/main_test.py` patches `_set_log_level` and
+  `Command.output` this way.
 - Assert the full text of a message with `assertEqual`.
 - Name a test after the function or behaviour under test
   (`test_command_error`). The `subTest` labels carry the expected outcome.

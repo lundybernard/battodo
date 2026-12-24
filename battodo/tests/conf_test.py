@@ -3,13 +3,14 @@ from datetime import UTC
 from os import environ
 from pathlib import Path
 from unittest import TestCase
-from unittest.mock import MagicMock, Mock, patch
+from unittest.mock import MagicMock, Mock, patch, sentinel
 from zoneinfo import ZoneInfoNotFoundError
 
 from ..conf import (
     CONFIG_FILE_ENV_VAR,
     ConfigFile,
     Namespace,
+    current_time,
     get_config,
     time_zone,
 )
@@ -255,6 +256,21 @@ class ConfigFileTests(TestCase):
                 config_env='test',
                 missing_file_option='error',
             )
+
+
+class CurrentTimeTests(TestCase):
+    """Unit tests for battodo.conf.current_time."""
+
+    @patch(f'{SRC}.time_zone', autospec=True)
+    @patch(f'{SRC}.datetime', autospec=True)
+    def test_configured_zone(
+        t, datetime: MagicMock, time_zone: MagicMock
+    ) -> None:
+        ret = current_time(sentinel.conf)
+
+        t.assertIs(ret, datetime.now.return_value)
+        datetime.now.assert_called_once_with(time_zone.return_value)
+        time_zone.assert_called_once_with(sentinel.conf)
 
 
 class TimeZoneTests(TestCase):

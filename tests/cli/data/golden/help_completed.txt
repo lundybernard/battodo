@@ -1,0 +1,10 @@
+usage: btodo completed [-h] [--format {text,json}] [period]
+
+digest the completed log for one period
+
+positional arguments:
+  period                how far back to read: today, week or month; default week
+
+options:
+  -h, --help            show this help message and exit
+  --format {text,json}  output format: text for a terminal, json for agents

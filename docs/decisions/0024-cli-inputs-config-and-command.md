@@ -103,3 +103,10 @@ holds. The flag only turns the full view on. Under a `view.all` of
 `true` in the file, `BATTODO_VIEW_ALL=false` gives one run the abridged
 view, because the environment outranks the file. Issue #102 records the
 ruling.
+
+## Amendment — 2026-12-22
+
+The `dest` of an input is its `lib` keyword, and one call forwards the
+inputs of every command. A new input touches the parser and the `lib`
+signature, so the cost that Option 1 names no longer includes the
+command.

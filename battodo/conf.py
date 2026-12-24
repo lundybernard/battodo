@@ -164,6 +164,17 @@ def get_config(
     return Configuration(source_list, config_class, path=CONFIG_ROOT)
 
 
+def current_time(conf: Configuration) -> datetime:
+    """The time now, in the configured zone.
+
+    Raises
+    ------
+    ValueError
+        The configured name is not a zone the system knows.
+    """
+    return datetime.now(time_zone(conf))
+
+
 def time_zone(conf: Configuration) -> tzinfo:
     """The zone the clock of a run reads: the configured one, or local.
 

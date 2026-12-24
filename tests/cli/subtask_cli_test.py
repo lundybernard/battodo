@@ -18,7 +18,7 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from battodo.journal import Journal
-from tests.environment import TZ
+from tests.environment import CLOCK, TZ
 
 from .cli_runner import run_cli
 
@@ -40,7 +40,7 @@ class SubtaskCommandTests(TestCase):
         copytree(FIXTURES, t.source)
         t.env = {SOURCE_VAR: str(t.source)}
 
-        patcher = patch('battodo.cli.datetime', autospec=True)
+        patcher = patch(CLOCK, autospec=True)
         t.datetime = patcher.start()
         t.addCleanup(patcher.stop)
         t.datetime.now.return_value = FROZEN

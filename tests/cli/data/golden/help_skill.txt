@@ -1,0 +1,6 @@
+usage: btodo skill [-h]
+
+print the manual for an agent that operates btodo, as this install holds it, without its frontmatter
+
+options:
+  -h, --help  show this help message and exit
