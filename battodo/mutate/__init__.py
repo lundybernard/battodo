@@ -2,9 +2,9 @@
 
 A write object derives the new text of one list and the journal events
 that record it. Its `write` method reads every value first, then writes
-the list, the completed-log records and the events, so the markdown
-stays authoritative while the journal accumulates history. The document
-performs every line edit.
+the events, the completed-log records and the list. After an import of the
+lists, btodo generates each list file from the journal (ADR 0009). The
+document performs every line edit.
 
 `Addition` and `SubtaskAddition` create a task. A top-level task
 lands last in the `## Open` section of a named list and carries only
@@ -27,6 +27,9 @@ journal. `Annotation` records a note on a task and changes nothing in it.
 leaves a list with nothing to stamp unwritten, so file sync sees no
 change.
 
+`ListCreation` makes a list with no task. `ListUpdate` changes the title
+or the parked mark of a list, and keeps each task.
+
 A write to an existing task is built on a `TaskReference`, such as a
 `battodo.task.Task`, so it edits the lists as that object read them.
 
@@ -40,5 +43,7 @@ from .addition import Addition, SubtaskAddition
 from .annotation import Annotation
 from .backfill import Backfill
 from .completion import Completion
+from .list_creation import ListCreation
+from .list_update import ListUpdate
 from .reopen import Reopen
 from .update import Update

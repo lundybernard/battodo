@@ -49,9 +49,9 @@ class LogEntryTests(TestCase):
 
         with temporary_source() as source:
             line = LogEntry(logged).text
-            CompletedLog(source).append([line])
             now = datetime.combine(day, datetime.min.time())
-            ret = Digest(source, now, period='today').records
+            with CompletedLog(source).appended([line]):
+                ret = Digest(source, now, period='today').records
 
         t.assertEqual(ret, [expected])
 

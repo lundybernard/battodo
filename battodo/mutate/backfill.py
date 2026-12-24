@@ -1,12 +1,13 @@
 """The write that stamps `[ADDED:]` on tasks that lack it."""
 
+from collections import ChainMap
 from datetime import date
 from functools import cached_property
 from pathlib import Path
 from typing import Any
 
 from ..journal import ADDED_EVENT, Event
-from ..lists import TodoSource
+from ..lists import TodoList, TodoSource
 from ..parser import TaskNode, TodoDocument
 from .changeset import Changeset
 
@@ -25,16 +26,36 @@ class Backfill:
     def write(self) -> None:
         """Write each list that holds a task to stamp.
 
+        After an import, the lists are one write: a list file that fails is
+        then no edit that refuses the next list. Before an import, each list
+        is a write of its own, so a list that fails takes back no event of
+        the lists before it.
+
         Raises
         ------
         ValueError
             A list changed since the read. When it changed during the
             writes, the lists written before it keep their stamps.
         """
+        if self._source.imported:
+            if self.lists:
+                self._changeset.write()
+            return
         for listed in self.lists:
             listed.refuse_changed()
         for listed in self.lists:
             listed.write()
+
+    @property
+    def _changeset(self) -> Changeset:
+        """The changes of every list. Each event names its own list file."""
+        return Changeset(
+            {listed.path: listed.text for listed in self.lists},
+            [event for listed in self.lists for event in listed.events],
+            self.lists[0].path,
+            self._source.path,
+            dict(ChainMap(*(listed.lists_read for listed in self.lists))),
+        )
 
     @cached_property
     def lists(self) -> list['ListBackfill']:
@@ -43,7 +64,7 @@ class Backfill:
         Cached: the write changes the lists the report of it reads.
         """
         found = [
-            ListBackfill(self._source, todo.path, self.today)
+            ListBackfill(self._source, todo, self.today)
             for todo in self._source.lists
         ]
         return [
@@ -61,9 +82,12 @@ class ListBackfill:
     `source` draws each new id.
     """
 
-    def __init__(self, source: TodoSource, path: Path, today: date) -> None:
+    def __init__(
+        self, source: TodoSource, todo: TodoList, today: date
+    ) -> None:
         self._source = source
-        self.path = path
+        self._todo = todo
+        self.path = todo.path
         self.today = today
 
     def refuse_changed(self) -> None:
@@ -92,7 +116,7 @@ class ListBackfill:
     @property
     def lists_read(self) -> dict[Path, str]:
         """The text of the list as read, by its path."""
-        return {self.path: self.parsed.text}
+        return {self.path: self._todo.text}
 
     @property
     def source(self) -> Path:
@@ -107,18 +131,10 @@ class ListBackfill:
     @property
     def document(self) -> TodoDocument:
         """The list as read, each task to stamp given its date and id."""
-        doc = TodoDocument(self.parsed.text)
+        doc = TodoDocument(self._todo.text)
         for index, fields in self.stamps.items():
             doc.set_fields(index, fields)
         return doc
-
-    @cached_property
-    def parsed(self) -> TodoDocument:
-        """The list as read.
-
-        Cached: one read of the file answers every property.
-        """
-        return TodoDocument(self.path.read_text())
 
     @property
     def stamps(self) -> dict[int, dict[str, str]]:
@@ -139,7 +155,7 @@ class ListBackfill:
         """The open top-level tasks to stamp, in file order."""
         return [
             task
-            for task in self.parsed.tasks
+            for task in self._todo.document.tasks
                 if task.needs_added
         ]  # fmt: skip
 
@@ -176,6 +192,7 @@ class ListBackfill:
                     'snapshot': snapshot,
                     'backfilled': True,
                 },
+                self.path.name,
             )
             for stream, snapshot in zip(self._streams, self._snapshots)
         ]

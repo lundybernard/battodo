@@ -1,6 +1,8 @@
 import json
 from datetime import UTC, datetime
-from io import TextIOWrapper
+from errno import ESTALE
+from io import FileIO
+from os import strerror
 from pathlib import Path
 from unittest import TestCase
 from unittest.mock import (
@@ -15,8 +17,6 @@ from unittest.mock import (
 from ..journal import (
     JOURNAL_DIRNAME,
     JOURNAL_FILENAME,
-    LOCK_EX,
-    LOCK_UN,
     SCHEMA_VERSION,
     Event,
     Journal,
@@ -79,17 +79,25 @@ class EventTests(TestCase):
 class JournalTests(TestCase):
     """Unit tests for battodo.journal.Journal.
 
-    The journal with its file, its lock and its clock stood in for.
+    The journal with its file, its append and its clock stood in for.
     """
 
     Path: MagicMock
-    flock: MagicMock
+    append_to: MagicMock
+    write_all: MagicMock
     fsync: MagicMock
     uuid4: MagicMock
     datetime: MagicMock
 
     def setUp(t) -> None:
-        for target in ('Path', 'flock', 'fsync', 'uuid4', 'datetime'):
+        for target in (
+            'Path',
+            'append_to',
+            'write_all',
+            'fsync',
+            'uuid4',
+            'datetime',
+        ):
             patcher = patch(f'{SRC}.{target}', autospec=True)
             setattr(t, target, patcher.start())
             t.addCleanup(patcher.stop)
@@ -102,8 +110,9 @@ class JournalTests(TestCase):
         t.journal_dir = MagicMock(spec=Path)
         t.source.__truediv__.return_value = t.journal_dir
         t.journal_dir.__truediv__.return_value = t.file
-        t.handle = MagicMock(spec=TextIOWrapper)
-        t.file.open.return_value.__enter__.return_value = t.handle
+        t.handle = MagicMock(spec=FileIO)
+        t.append_to.return_value.__enter__.return_value = t.handle
+        t.append_to.return_value.__exit__.return_value = None
 
         t.journal = Journal(sentinel.source_dir)
 
@@ -210,7 +219,7 @@ class JournalTests(TestCase):
 
         with t.subTest('default parameters'):
             ret = t.journal.append(
-                *event,
+                *event[:3],
                 actor='agent',
                 source_file='a-list.md',
                 # Default: occurred_at=None,
@@ -229,7 +238,7 @@ class JournalTests(TestCase):
             extend.reset_mock()
 
             t.journal.append(
-                *event,
+                *event[:3],
                 actor='agent',
                 source_file='a-list.md',
                 occurred_at='2026-08-05T18:00:00+00:00',
@@ -247,7 +256,7 @@ class JournalTests(TestCase):
     @patch.object(Journal, '_take', autospec=True)
     @patch.object(Journal, 'next_event', autospec=True)
     @patch.object(Journal, '_forget', autospec=True)
-    def test_extend(
+    def test_extended(
         t,
         forget: MagicMock,
         next_event: MagicMock,
@@ -255,30 +264,28 @@ class JournalTests(TestCase):
         write_records: MagicMock,
     ) -> None:
         # Each step goes on one record, in order.
-        steps = Mock(
-            spec=['flock', 'forget', 'next_event', 'take', 'write_records']
-        )
-        steps.attach_mock(t.flock, 'flock')
+        steps = Mock(spec=['forget', 'next_event', 'take', 'write_records'])
         steps.attach_mock(forget.mock, 'forget')
         steps.attach_mock(next_event.mock, 'next_event')
         steps.attach_mock(take.mock, 'take')
         steps.attach_mock(write_records.mock, 'write_records')
-        fileno = t.handle.fileno.return_value
         records = [sentinel.stamp, sentinel.added]
         next_event.side_effect = records
         events = [
             Event('TaskUpdated', 'task/aa', {'delta': {}}),
-            Event('TaskAdded', 'task/bb', {'snapshot': {}}),
+            Event('TaskAdded', 'task/bb', {'snapshot': {}}, 'b-list.md'),
         ]
-        stamp, added = events
+        # An event can name a list file of its own.
+        (*stamp, _), (*added, _) = events
 
         with t.subTest('default parameters'):
-            ret = t.journal.extend(
+            with t.journal.extended(
                 events,
                 actor='agent',
                 source_file='a-list.md',
                 # Default: occurred_at=None,
-            )
+            ) as ret:
+                before_block = [*steps.mock_calls]
 
             shared = {
                 'actor': 'agent',
@@ -287,19 +294,21 @@ class JournalTests(TestCase):
                 'recorded_at': STAMP,
             }
             t.assertEqual(ret, records)
-            # One write, under the lock. Each record counts the ones before it.
+            # One write. Each record counts the ones before it.
             t.assertEqual(
-                steps.mock_calls,
+                before_block,
                 [
-                    call.flock(fileno, LOCK_EX),
                     call.forget(t.journal),
                     call.next_event(t.journal, *stamp, **shared),
                     call.take(t.journal, sentinel.stamp),
-                    call.next_event(t.journal, *added, **shared),
+                    call.next_event(
+                        t.journal,
+                        *added,
+                        **shared | {'source_file': 'b-list.md'},
+                    ),
                     call.take(t.journal, sentinel.added),
                     call.write_records(t.journal, t.handle, records),
                     call.forget(t.journal),
-                    call.flock(fileno, LOCK_UN),
                 ],
             )
 
@@ -309,8 +318,8 @@ class JournalTests(TestCase):
                 exist_ok=True,
             )
 
-        with t.subTest('the file opens for append, as UTF-8'):
-            t.file.open.assert_called_once_with('a', encoding='utf-8')
+        with t.subTest('an error takes the append back'):
+            t.append_to.assert_called_once_with(t.file)
 
         with t.subTest('the clock is read once'):
             t.datetime.now.assert_called_once_with(UTC)
@@ -319,34 +328,61 @@ class JournalTests(TestCase):
             next_event.reset_mock()
             next_event.side_effect = [sentinel.stamp]
 
-            t.journal.extend(
+            with t.journal.extended(
                 events[:1],
                 actor='agent',
                 source_file='a-list.md',
                 occurred_at='2026-08-05T18:00:00+00:00',
-            )
+            ):
+                pass
 
             next_event.assert_called_once_with(
                 t.journal,
-                *events[0],
+                *stamp,
                 **shared | {'occurred_at': '2026-08-05T18:00:00+00:00'},
             )
 
-        with t.subTest('a failed write drops the read, and frees the lock'):
+        with t.subTest('a failed write drops the read, and runs no block'):
             steps.reset_mock()
             next_event.side_effect = [sentinel.stamp]
             failure = OSError(28, 'No space left on device')
             write_records.side_effect = failure
 
-            with t.assertRaises(OSError) as caught:
-                t.journal.extend(
+            with (
+                t.assertRaises(OSError) as caught,
+                t.journal.extended(
                     events[:1], actor='agent', source_file='a-list.md'
-                )
+                ),
+            ):
+                t.fail('the block runs')
 
             t.assertIs(caught.exception, failure)
-            t.assertEqual(
-                steps.mock_calls[-2:],
-                [call.forget(t.journal), call.flock(fileno, LOCK_UN)],
+            t.assertEqual(steps.mock_calls[-1], call.forget(t.journal))
+
+    @patch.object(Journal, 'extended', autospec=True)
+    def test_extend(t, extended: MagicMock) -> None:
+        extended.return_value.__enter__.return_value = [sentinel.record]
+        source = {'actor': 'agent', 'source_file': 'a-list.md'}
+
+        with t.subTest('default parameters'):
+            ret = t.journal.extend(
+                [sentinel.event],
+                **source,
+                # Default: occurred_at=None,
+            )
+
+            t.assertEqual(ret, [sentinel.record])
+            extended.assert_called_once_with(
+                t.journal, [sentinel.event], **source, occurred_at=None
+            )
+
+        with t.subTest('a given time goes with the events'):
+            extended.reset_mock()
+
+            t.journal.extend([sentinel.event], **source, occurred_at=STAMP)
+
+            extended.assert_called_once_with(
+                t.journal, [sentinel.event], **source, occurred_at=STAMP
             )
 
     def test__forget(t) -> None:
@@ -506,19 +542,38 @@ class JournalTests(TestCase):
             t.assertEqual(t.journal.events, [{'seq': 1}, {'seq': 3}])
             t.assertEqual(t.journal.next_seq, 4)
 
-    def test__write_records(t) -> None:
+    @patch(f'{SRC}.samestat', autospec=True)
+    @patch(f'{SRC}.fstat', autospec=True)
+    def test__write_records(t, fstat: MagicMock, samestat: MagicMock) -> None:
         t.journal.text = '{"seq": 1}'
 
         t.journal._write_records(t.handle, [{'seq': 2}, {'seq': 3}])
 
         with t.subTest('one write holds each record on a line of its own'):
-            t.handle.write.assert_called_once_with(
-                '\n{"seq": 2}\n{"seq": 3}\n'
+            t.write_all.assert_called_once_with(
+                t.handle, '\n{"seq": 2}\n{"seq": 3}\n'
             )
 
-        with t.subTest('and flushed to the disk it claims to be on'):
-            t.handle.flush.assert_called_once_with()
+        with t.subTest('and synced to the disk it claims to be on'):
             t.fsync.assert_called_once_with(t.handle.fileno.return_value)
+
+        with t.subTest('the file at the path is the file it wrote'):
+            fstat.assert_called_once_with(t.handle.fileno.return_value)
+            samestat.assert_called_once_with(
+                fstat.return_value, t.file.stat.return_value
+            )
+
+        with t.subTest('another file at the path: an error names the path'):
+            samestat.return_value = False
+
+            with t.assertRaises(OSError) as caught:
+                t.journal._write_records(t.handle, [{'seq': 2}])
+
+            t.assertEqual(
+                str(caught.exception),
+                # The number and its text differ by operating system.
+                f'[Errno {ESTALE}] {strerror(ESTALE)}: {str(t.file)!r}',
+            )
 
     def test__lead(t) -> None:
         cases = {

@@ -166,6 +166,7 @@ class UpdateTests(TestCase):
                                 'children': A_TASK_CHILDREN,
                             },
                         },
+                        None,
                     )
                 ],
             )

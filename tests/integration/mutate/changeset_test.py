@@ -90,7 +90,7 @@ class ChangesetTests(TestCase):
             for event, expected in zip((stamp, close), t.events):
                 t.assertEqual(
                     (event['type'], event['stream_id'], event['payload']),
-                    expected,
+                    expected[:3],
                 )
                 t.assertEqual(
                     event['metadata'],
@@ -118,7 +118,7 @@ class ChangesetTests(TestCase):
                 ],
             )
 
-        with t.subTest('the journal is last: its error leaves list and log'):
+        with t.subTest('the journal is first: its error leaves list and log'):
             source = a_dir_of_lists(t)
             # The journal cannot make its directory where a file has its name.
             (source / '.journal').write_text('', encoding='utf-8')
@@ -128,9 +128,8 @@ class ChangesetTests(TestCase):
                 completion.write()
 
             written = (source / 'a-list.md').read_text(encoding='utf-8')
-            logged = (source / 'completed.md').read_text(encoding='utf-8')
-            t.assertEqual(written, completion.lists[completion.path])
-            t.assertEqual(logged, '\n'.join(completion.entries) + '\n')
+            t.assertEqual(written, A_LIST)
+            t.assertFalse((source / 'completed.md').exists())
 
         with t.subTest('an error in a log record leaves every file as it was'):
             source = a_dir_of_lists(t)

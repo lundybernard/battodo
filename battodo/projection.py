@@ -10,17 +10,20 @@ from functools import cached_property
 from operator import attrgetter
 from typing import Any
 
-from .history import JournalEvent
 from .journal import (
     ADDED_EVENT,
     COMPLETED_EVENT,
     SCRATCHED_EVENT,
     UPDATED_EVENT,
 )
+from .journal_event import JournalEvent
+from .list_header import ListHeader
 from .parser import FIELD_NAMES, OPEN_HEADING
 
 # The type of the event that records the full state of one list.
 IMPORTED_EVENT = 'ListImported'
+# The type of the event that changes the title or the mark of one list.
+LIST_UPDATED_EVENT = 'ListUpdated'
 
 
 class Projection:
@@ -88,6 +91,7 @@ class SourceState:
         """The method that writes a change, by the type of its event."""
         return {
             IMPORTED_EVENT: self._import_list,
+            LIST_UPDATED_EVENT: self._update_list,
             ADDED_EVENT: self._update,
             UPDATED_EVENT: self._update,
             COMPLETED_EVENT: self._complete,
@@ -109,6 +113,12 @@ class SourceState:
             for task_id, task in self._tasks.items()
                 if task.home_list.name != list_name
         }  # fmt: skip
+
+    def _update_list(self, change: 'TaskChange') -> None:
+        """Write the change into its list. No effect without an import."""
+        name = change.event.snapshot['name']
+        if name in self.lists:
+            self.lists[name].edit(change.delta)
 
     def _update(self, change: 'TaskChange') -> None:
         """Write the change into its task."""
@@ -245,6 +255,30 @@ class ListState:
             for child in snapshot['children']
         ]
         return state
+
+    @property
+    def title(self) -> str | None:
+        """The title that the header holds, or None without one."""
+        return ListHeader(self.header).title
+
+    def edit(self, delta: dict[str, Any]) -> None:
+        """Write the title and the parked mark that `delta` changes.
+
+        The edit replaces `header` and `footer`, so a shallow copy of the
+        state can take it.
+        """
+        if 'title' in delta:
+            self.header = ListHeader(self.header).titled(delta['title'][1])
+        if 'parked' in delta:
+            self._park(delta['parked'][1])
+
+    def _park(self, parked: bool) -> None:
+        """Put the parked mark in the header, or take out each mark."""
+        if parked:
+            self.header = ListHeader(self.header).parked
+            return
+        self.header = ListHeader(self.header).unparked
+        self.footer = ListHeader(self.footer).unparked
 
     def take(self, task: 'TaskState') -> None:
         """Put `task` last in the list.

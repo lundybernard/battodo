@@ -29,7 +29,7 @@ class FailedWriteTests(TestCase):
     maxDiff = None
 
     def test_no_room(t) -> None:
-        """A list that runs out of room keeps its text."""
+        """A source that runs out of room keeps each file."""
         cases = {
             'add': ['list', 'a-list', 'add', 'A new task'],
             'done': ['task', 'ts01ab', 'done'],
@@ -43,8 +43,9 @@ class FailedWriteTests(TestCase):
                 with no_room():
                     ret = run_on(source, *args)
 
-                listed = source / 'a-list.md'
-                message = f"[Errno 27] File too large: '{listed}'\n"
+                # The journal is the first file that a command writes.
+                journal = source / '.journal' / 'log.jsonl'
+                message = f"[Errno 27] File too large: '{journal}'\n"
                 t.assertEqual(ret, ('', message, 1))
                 t.assertEqual(file_texts(source), SOURCE_FILES)
 
@@ -98,6 +99,24 @@ class FailedWriteTests(TestCase):
         message = f"[Errno 13] Permission denied: '{listed}'\n"
         t.assertEqual(file_texts(source), SOURCE_FILES)
         t.assertEqual(ret, ('', message, 1))
+
+    def test_no_room_for_list(t) -> None:
+        """A list with no room takes the journal and the log back."""
+        source = a_two_list_source(t)
+        listed = source / 'a-list.md'
+        # The list alone is longer than the room.
+        description = '      A line of a long description.\n' * 100
+        listed.write_text(
+            SOURCE_FILES['a-list.md'] + description, encoding='utf-8'
+        )
+        before = file_texts(source)
+
+        with no_room(2000):
+            ret = run_on(source, 'task', 'ts01ab', 'done')
+
+        message = f"[Errno 27] File too large: '{listed}'\n"
+        t.assertEqual(ret, ('', message, 1))
+        t.assertEqual(file_texts(source), before | {'completed.md': ''})
 
 
 def run_on(source: Path, *args: str) -> tuple[str, str, Any]:

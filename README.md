@@ -26,7 +26,7 @@ btodo --help
 
 ```bash
 btodo init              # start a new source in the configured directory
-                        # then write the first list: <list>.md with ## Open
+btodo list chores create  # make a list; the first one too
 btodo view              # open items for the currently active categories
 btodo view --top 10     # ten items a category, rather than the default five
 btodo view --all        # every open item, and every category, active or not
@@ -103,6 +103,17 @@ Every markdown file in the source directory with an `## Open` heading
 is a list. An `## Open` line inside fenced code is an example, not a
 heading, so a guide to the format can sit beside the lists. `btodo`
 skips a file whose name starts with a dot, or is blank before `.md`.
+After the import of a source, its journal holds the lists instead, and
+an edit of a list file by hand does not count. Create, retitle and park a
+list by command instead:
+
+```bash
+btodo list garden create --title 'The garden'
+btodo list garden update --title 'Garden and yard' --parked yes
+```
+
+`create` also makes the first list of an empty source. While a source has
+list files that are not imported yet, both commands refuse.
 
 A list opts out of views by carrying `<!-- battodo:parked -->` anywhere
 in the file. It stays discoverable, so migrations still reach it, and

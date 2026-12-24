@@ -1,5 +1,6 @@
 """What a write changes: list texts, log records and events."""
 
+from functools import cached_property
 from json import dumps
 from pathlib import Path
 from typing import Any, Protocol
@@ -11,7 +12,10 @@ from ..completed_log import (
     CompletedLog,
 )
 from ..journal import COMPLETED_EVENT, SCRATCHED_EVENT, Event, Journal
+from ..lists import TodoSource
 from ..parser import SCHEMA_FIELDS
+from ..projection import IMPORTED_EVENT
+from .list_files import ListFiles
 from .replacement import Replacement
 
 # The status of each event the log records. It records no other event.
@@ -27,9 +31,9 @@ class Changeset:
     """What one write changes in a source: lists, the log, the journal.
 
     `lists` holds the text of each list the write changes, by its path,
-    and `lists_read` the text of each one as the command read it. Each
-    event names `path` as its source file. A write object reads its list
-    texts first, so their refusals come first.
+    and `lists_read` the text of each one as the command read it. The
+    source file of an event is `path`, unless the event names one. A write
+    object reads its list texts first, so their refusals come first.
     """
 
     def __init__(
@@ -64,13 +68,17 @@ class Changeset:
     def refuse_changed(self) -> None:
         """Refuse a list whose file holds another text than the one read.
 
-        A list that went away, or that no longer decodes, is refused too.
+        Without an import, a list that went away, or that no longer decodes,
+        is refused too. After an import, `ListFiles.refuse_edits` decides.
 
         Raises
         ------
         ValueError
             A list changed. The error names its file.
         """
+        if self._imported:
+            self._list_files.refuse_edits()
+            return
         for path, text in self._lists_read.items():
             if _text_of(path) != text:
                 raise ValueError(
@@ -79,16 +87,18 @@ class Changeset:
                 )
 
     def write(self) -> None:
-        """Write each list, then the log records, then the events.
+        """Write the events, then the log records, then each list.
 
         A list that holds its text already is not written, so file sync
-        sees no change. A failed write stops every write after it, so the
-        journal records no change that the lists do not hold.
+        sees no change. A failed write takes the events and the records
+        out again, so the journal records no change that the lists do not
+        hold. After an import, the journal gives the lists: a list file
+        that fails is a warning, and the events and the records stay.
 
         Raises
         ------
         OSError
-            A file cannot be read or written. The error of a list write
+            A file cannot be read, written or synced. The error of a write
             names its file.
         ValueError
             A list changed since the read, or a text cannot be encoded or
@@ -97,12 +107,48 @@ class Changeset:
         # Read before the first write, so an error changes no file.
         entries = self._entries
         self.refuse_changed()
+        self._refuse_unencodable()
+        with (
+            Journal(self._source).extended(
+                self._events, actor=ACTOR, source_file=self._path.name
+            ),
+            CompletedLog(self._source).appended(entries),
+        ):
+            if not self._imported:
+                self._write_lists()
+        # Outside the block: an interrupt here must not take back an event
+        # that a list file shows.
+        if self._imported:
+            self._list_files.generate()
+
+    @cached_property
+    def _imported(self) -> bool:
+        """Whether the journal gives the lists of the source after the write.
+
+        The first list of a source brings the first import. Cached: a write
+        reads the journal file once for the answer.
+        """
+        return TodoSource(self._source).imported or any(
+            event.type == IMPORTED_EVENT for event in self._events
+        )
+
+    @property
+    def _list_files(self) -> ListFiles:
+        """The list files, beside the journal as it is at this read."""
+        return ListFiles(TodoSource(self._source))
+
+    def _refuse_unencodable(self) -> None:
+        """Refuse a new text that a list file cannot hold.
+
+        The journal can hold it, and no list file could follow.
+        """
+        for path, text in self._changed.items():
+            Replacement(path, text).refuse_unencodable()
+
+    def _write_lists(self) -> None:
+        """Write each list that changes from its edited text."""
         for path, text in self._changed.items():
             Replacement(path, text).write()
-        CompletedLog(self._source).append(entries)
-        Journal(self._source).extend(
-            self._events, actor=ACTOR, source_file=self._path.name
-        )
 
     @property
     def _entries(self) -> list[str]:
@@ -129,8 +175,9 @@ class Changeset:
     def _ordered(self) -> list[tuple[Path, str]]:
         """Each list and its text, in write order: the one at `path` first.
 
-        A task that moves joins the list at `path`. A failure of the second
-        write then leaves the task in both lists, never in none.
+        A task that moves joins the list at `path`. Without an import, a
+        failure of the second write then leaves the task in both lists,
+        never in none.
         """
         return sorted(
             self._lists.items(),
@@ -165,7 +212,7 @@ class Mutation(Protocol):
 def _text_of(path: Path) -> str | None:
     """The text of the file at `path`, or None where it holds none."""
     try:
-        return path.read_text()
+        return path.read_text(encoding='utf-8')
     except (FileNotFoundError, UnicodeDecodeError):
         return None
 

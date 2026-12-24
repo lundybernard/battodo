@@ -32,12 +32,24 @@ class Replacement:
         ValueError
             The text cannot be encoded. The error names the file.
         """
+        self.refuse_unencodable()
         try:
             self._complete(self._create())
         except OSError as error:
             raise OSError(
                 error.errno, error.strerror, str(self._path)
             ) from error
+
+    def refuse_unencodable(self) -> None:
+        """Refuse a text that no file can hold.
+
+        Raises
+        ------
+        ValueError
+            The text cannot be encoded. The error names the file.
+        """
+        try:
+            self._text.encode()
         except UnicodeEncodeError as error:
             raise ValueError(
                 f"cannot write '{self._path}': {error}"
@@ -52,6 +64,7 @@ class Replacement:
         return open(
             self._temporary,
             'x',
+            encoding='utf-8',
             opener=_open_private if self._old_status else None,
         )
 

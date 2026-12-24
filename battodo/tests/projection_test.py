@@ -102,6 +102,7 @@ class SourceStateTests(TestCase):
     def test_apply(t) -> None:
         methods = {
             'ListImported': '_import_list',
+            'ListUpdated': '_update_list',
             'TaskAdded': '_update',
             'TaskUpdated': '_update',
             'TaskCompleted': '_complete',
@@ -156,6 +157,19 @@ class SourceStateTests(TestCase):
         t.ss._forget('a-list')
 
         t.assertEqual(t.ss._tasks, {'bb': kept})
+
+    def test__update_list(t) -> None:
+        change = a_change('ListUpdated')
+        change.event.snapshot = {'name': 'a-list'}
+
+        with t.subTest('no effect on a list with no import'):
+            t.ss._update_list(change)
+            t.assertEqual(t.ss.lists, {})
+
+        with t.subTest('the list takes the changes of the event'):
+            t.ss.lists = {'other': sentinel.other, 'a-list': t.a_list}
+            t.ss._update_list(change)
+            t.a_list.edit.assert_called_once_with(sentinel.delta)
 
     @patch.object(SourceState, '_task', autospec=True)
     def test__update(t, task: MagicMock) -> None:
@@ -423,6 +437,51 @@ class ListStateTests(TestCase):
 
     def setUp(t) -> None:
         t.a_list = ListState('a-list', ['# A list', '## Open'], [''])
+
+    @patch(f'{SRC}.ListHeader', autospec=True)
+    def test_title(t, list_header: MagicMock) -> None:
+        ret = t.a_list.title
+
+        t.assertIs(ret, list_header.return_value.title)
+        list_header.assert_called_once_with(['# A list', '## Open'])
+
+    @patch(f'{SRC}.ListHeader', autospec=True)
+    def test_edit(t, list_header: MagicMock) -> None:
+        named = Mock(spec=['titled'])
+        named.titled.return_value = ['# A new title']
+        marked = Mock(spec=['parked', 'unparked'])
+        marked.parked, marked.unparked = ['a mark'], ['no mark']
+        below = Mock(spec=['unparked'], unparked=['no mark below'])
+        headers = {
+            '# A list': named,
+            '# A new title': marked,
+            '## Done': below,
+        }
+        list_header.side_effect = lambda lines: headers[lines[0]]
+        t.a_list.footer = ['## Done']
+
+        with t.subTest('no change'):
+            t.a_list.edit({})
+            t.assertEqual(t.a_list.header, ['# A list', '## Open'])
+
+        with t.subTest('a title'):
+            t.a_list.edit({'title': ['A list', 'A new title']})
+
+            t.assertEqual(t.a_list.header, ['# A new title'])
+            named.titled.assert_called_once_with('A new title')
+
+        with t.subTest('a list that is parked'):
+            t.a_list.edit({'parked': [False, True]})
+            t.assertEqual(t.a_list.header, ['a mark'])
+            t.assertEqual(t.a_list.footer, ['## Done'])
+
+        with t.subTest('a list that is not parked any more'):
+            t.a_list.header = ['# A new title']
+
+            t.a_list.edit({'parked': [True, False]})
+
+            t.assertEqual(t.a_list.header, ['no mark'])
+            t.assertEqual(t.a_list.footer, ['no mark below'])
 
     def test_drop(t) -> None:
         t.a_list.header = ['## Open', '']

@@ -115,8 +115,9 @@ build a new `TodoSource` for the state after a write. Append events through
 a `Journal` that the write builds, never through the journal of the source,
 because an append drops what that journal read. Cache a property only where
 performance or the value, such as a random draw or a file read, requires a
-single read (ADR 0017). Two classes read a list file again: `ListBackfill`,
-and `Changeset`, which compares every list that it writes with its file
+single read (ADR 0017). Two classes read a list file again: `SourceReplay`,
+which compares each file with the journal, and `Changeset`, which compares
+every list that it writes, or every list after an import, with its file
 before the first write.
 
 **Why:** the write itself, or another program, can change a file between two

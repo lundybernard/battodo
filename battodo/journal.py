@@ -5,22 +5,28 @@ events -- a completion cascade, or a parent stamp beside the child that
 names it -- and nothing marks them as one commit, so a partial write is
 not detectable.
 
-While markdown remains authoritative the journal is a *partial* record:
-hand-edits bypass btodo and so bypass this log. Every payload carries a
-full task snapshot, so a later authority flip replays state without
-having observed each change.
+Once the journal holds an import of the lists, it gives the lists, and
+btodo generates each list file from it (ADR 0009). Before that, the list
+files give them, and the journal is a *partial* record: a hand edit
+bypasses it. Every payload carries a full task snapshot, so a replay does
+not need each change.
 """
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
-from fcntl import LOCK_EX, LOCK_UN, flock
+from errno import ESTALE
 from functools import cached_property
+from io import FileIO
 from json import dumps, loads
-from os import fsync
+from os import fstat, fsync, strerror
+from os.path import samestat
 from pathlib import Path
 from secrets import choice
-from typing import Any, NamedTuple, TextIO
+from typing import Any, NamedTuple
 from uuid import uuid4
+
+from .append import append_to, write_all
 
 SCHEMA_VERSION = 1
 JOURNAL_DIRNAME = '.journal'
@@ -142,11 +148,31 @@ class Journal:
         source_file: str,
         occurred_at: str | None = None,
     ) -> list[dict[str, Any]]:
-        """Append the events in one write, and return their records.
+        """Append the events as `extended` does, and return their records."""
+        with self.extended(
+            events,
+            actor=actor,
+            source_file=source_file,
+            occurred_at=occurred_at,
+        ) as records:
+            pass
+        return records
 
+    @contextmanager
+    def extended(
+        self,
+        events: Sequence['Event'],
+        *,
+        actor: str,
+        source_file: str,
+        occurred_at: str | None = None,
+    ) -> Iterator[list[dict[str, Any]]]:
+        """Append the events in one write, then run the block.
+
+        An error of the write or of the block takes the events out again.
         The records share one `recorded_at`. Holds an advisory exclusive
-        `flock` for the read-then-append, so `seq` and `stream_seq` cannot
-        race a second writer, and fsyncs before releasing.
+        `flock` from the read to the end of the block, so `seq` and
+        `stream_seq` cannot race a second writer.
 
         Parameters
         ----------
@@ -161,8 +187,8 @@ class Journal:
             time of the write. A record takes a later time when this one
             is not later than the latest event.
 
-        Returns
-        -------
+        Yields
+        ------
         list[dict[str, Any]]
             The record of each event, in the order of the events.
 
@@ -175,8 +201,7 @@ class Journal:
         recorded_at = _utc_now()
         records: list[dict[str, Any]] = []
 
-        with self.path.open('a', encoding='utf-8') as handle:
-            flock(handle.fileno(), LOCK_EX)
+        with append_to(self.path) as handle:
             try:
                 self._forget()
                 for event in events:
@@ -185,7 +210,7 @@ class Journal:
                         event.stream,
                         event.payload,
                         actor=actor,
-                        source_file=source_file,
+                        source_file=event.source_file or source_file,
                         occurred_at=occurred_at,
                         recorded_at=recorded_at,
                     )
@@ -194,9 +219,7 @@ class Journal:
                 self._write_records(handle, records)
             finally:
                 self._forget()
-                flock(handle.fileno(), LOCK_UN)
-
-        return records
+            yield records
 
     def _forget(self) -> None:
         """Drop the cached text and the events parsed from it."""
@@ -280,13 +303,19 @@ class Journal:
         self.__dict__.pop('events', None)
 
     def _write_records(
-        self, handle: TextIO, records: list[dict[str, Any]]
+        self, handle: FileIO, records: list[dict[str, Any]]
     ) -> None:
-        """Write each record as one JSON line, and sync them to the disk."""
+        """Write each record as one JSON line, and sync them to the disk.
+
+        Another program can rename a new file over the journal after the
+        open. The records are then in a file that has no name, so the write
+        is an error that names the path.
+        """
         lines = ''.join(f'{dumps(record)}\n' for record in records)
-        handle.write(self._lead + lines)
-        handle.flush()
+        write_all(handle, self._lead + lines)
         fsync(handle.fileno())
+        if not samestat(fstat(handle.fileno()), self.path.stat()):
+            raise OSError(ESTALE, strerror(ESTALE), str(self.path))
 
     @property
     def _lead(self) -> str:
@@ -312,8 +341,13 @@ def _event(line: str) -> dict[str, Any] | None:
 
 
 class Event(NamedTuple):
-    """One journal event a write records."""
+    """One journal event a write records.
+
+    `source_file` is the list file that its record names, or None for the
+    one of the write.
+    """
 
     type: str
     stream: str
     payload: dict[str, Any]
+    source_file: str | None = None

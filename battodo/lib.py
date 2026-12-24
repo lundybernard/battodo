@@ -29,11 +29,14 @@ from batconf import Configuration
 from .completed import DEFAULT_PERIOD, PERIODS, Digest
 from .history import TaskHistory
 from .item import Item
+from .journal import Journal
 from .lists import TodoSource, item_count, source_path
 from .lock import SourceLock
 from .mutate import (
     Addition,
     Backfill,
+    ListCreation,
+    ListUpdate,
     Reopen,
     Update,
 )
@@ -47,6 +50,7 @@ from .present import (
     SelectionJsonView,
     View,
 )
+from .replay import SourceReplay
 from .supplied import SuppliedAttributes, SuppliedEdit
 from .task import Task
 from .view import Selection
@@ -60,15 +64,18 @@ __all__ = [
     'annotate_item',
     'backfill_items',
     'complete_item',
+    'create_list',
     'get_completed',
     'get_history',
     'get_item',
     'get_journal_warning',
+    'get_list_warnings',
     'get_manual',
     'get_view',
     'init_source',
     'item_count',
     'update_item',
+    'update_list',
 ]
 
 # The output forms a command that prints can take.
@@ -94,7 +101,40 @@ def get_journal_warning(conf: Configuration) -> str | None:
         One line with the path of the journal and the number of each
         line, or None when every line holds an event.
     """
-    journal = TodoSource.from_config(conf).journal
+    return _journal_warning(TodoSource.from_config(conf).journal)
+
+
+def get_list_warnings(
+    conf: Configuration, *, with_journal: bool = False
+) -> list[str]:
+    """The warning on each list file that btodo does not read as it stands.
+
+    Parameters
+    ----------
+    conf : Configuration
+        The resolved configuration. Only the source directory is read.
+    with_journal : bool, default False
+        Put the warning of `get_journal_warning` first, for a command that
+        prints no journal warning of its own.
+
+    Returns
+    -------
+    list[str]
+        One line for each list file that differs from the journal, or that
+        the journal does not know. With `with_journal`, the journal warning
+        comes first, where the journal has an unreadable line. Empty for a
+        source with no import.
+    """
+    source = TodoSource.from_config(conf)
+    found = SourceReplay(source).warnings
+    if not (with_journal and source.imported):
+        return found
+    skipped = _journal_warning(source.journal)
+    return [skipped, *found] if skipped else found
+
+
+def _journal_warning(journal: Journal) -> str | None:
+    """The warning on each unreadable line of `journal`, or None."""
     if not journal.unreadable:
         return None
     return (
@@ -616,6 +656,85 @@ def annotate_item(
     with SourceLock.from_config(conf):
         annotation = task.annotate(checked)
     return f'{annotation.entry}\n{annotation.path}'
+
+
+def create_list(
+    conf: Configuration, *, list_name: str, title: str | None = None
+) -> str:
+    """Make a new list with no task.
+
+    Parameters
+    ----------
+    conf : Configuration
+        The resolved configuration. Only the source directory is read.
+    list_name : str
+        The name of the new list.
+    title : str or None
+        The title of the list. None takes the name.
+
+    Returns
+    -------
+    str
+        One line that names the file of the list.
+
+    Raises
+    ------
+    ValueError
+        No list file can have the name, a list or a file has it already,
+        the title is refused, or the source has list files that are not in
+        the journal yet. Raised before anything is written.
+    TimeoutError
+        Another process keeps the lock of the source. Raised before
+        anything is written.
+    """
+    with SourceLock.from_config(conf):
+        creation = ListCreation(TodoSource.from_config(conf), list_name, title)
+        creation.write()
+    return f'created {creation.path}'
+
+
+def update_list(
+    conf: Configuration,
+    *,
+    list_name: str,
+    title: str | None = None,
+    parked: bool | None = None,
+) -> str:
+    """Change the title or the parked mark of a list.
+
+    Parameters
+    ----------
+    conf : Configuration
+        The resolved configuration. Only the source directory is read.
+    list_name : str
+        Names the list.
+    title : str or None
+        The new title.
+    parked : bool or None
+        Whether the list opts out of views.
+
+    Returns
+    -------
+    str
+        One line that names the file of the list.
+
+    Raises
+    ------
+    ListError
+        `list_name` names no list.
+    ValueError
+        Nothing named changes the list, the title is refused, btodo cannot
+        take the parked mark out, or the source has list files that are not
+        in the journal yet. Raised before anything is written.
+    TimeoutError
+        Another process keeps the lock of the source. Raised before
+        anything is written.
+    """
+    with SourceLock.from_config(conf):
+        source = TodoSource.from_config(conf)
+        update = ListUpdate(source, list_name, title, parked)
+        update.write()
+    return f'updated {update.path}'
 
 
 def backfill_items(conf: Configuration, now: datetime) -> str:

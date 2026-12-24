@@ -112,9 +112,15 @@ class CommandTests(TestCase):
         ret = parser.parse_args([])
         t.assertEqual(ret, Namespace(command=t.command))
 
+    @patch(f'{SRC}.Command._warn_lists', autospec=True)
     @patch(f'{SRC}.Command._warn', autospec=True)
     @patch(f'{SRC}.current_time', autospec=True)
-    def test_output(t, current_time: MagicMock, _warn: MagicMock) -> None:
+    def test_output(
+        t,
+        current_time: MagicMock,
+        _warn: MagicMock,
+        _warn_lists: MagicMock,
+    ) -> None:
         ret = t.command.output(sentinel.conf, {'an_input': 'a value'})
 
         t.assertIs(ret, t.function.return_value)
@@ -123,6 +129,36 @@ class CommandTests(TestCase):
         )
         current_time.assert_called_once_with(sentinel.conf)
         _warn.assert_called_once_with(t.command, sentinel.conf)
+        _warn_lists.assert_called_once_with(t.command, sentinel.conf)
+
+    @patch(f'{SRC}.get_list_warnings', autospec=True)
+    def test__warn_lists(t, get_list_warnings: MagicMock) -> None:
+        get_list_warnings.return_value = ['a warning', 'another warning']
+        lines = 'a warning\nanother warning\n'
+        cases = {
+            'a command that reads no list: silent': ('task.history', [], ''),
+            'a view asks for the journal warning too': (
+                'view',
+                [call(sentinel.conf, with_journal=True)],
+                lines,
+            ),
+            'a write does not, because `_warn` prints it': (
+                'task.add',
+                [call(sentinel.conf, with_journal=False)],
+                lines,
+            ),
+        }
+        for name, (command, calls, expected) in cases.items():
+            with t.subTest(name):
+                get_list_warnings.reset_mock()
+                t.command.name = command
+                err = StringIO()
+
+                with redirect_stderr(err):
+                    t.command._warn_lists(sentinel.conf)
+
+                t.assertEqual(err.getvalue(), expected)
+                t.assertEqual(get_list_warnings.mock_calls, calls)
 
     @patch(f'{SRC}.get_journal_warning', autospec=True)
     def test__warn(t, get_journal_warning: MagicMock) -> None:

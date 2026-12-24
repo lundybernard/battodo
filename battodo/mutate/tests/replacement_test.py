@@ -69,17 +69,28 @@ class ReplacementTests(TestCase):
 
                 t.assertEqual(str(caught.exception), message)
 
-        with t.subTest('a text that cannot be encoded'):
-            complete.reset_mock()
-            complete.side_effect = UnicodeEncodeError(
-                'utf-8', 'caf\udce9', 3, 4, 'surrogates not allowed'
-            )
+        with t.subTest('a text that cannot be encoded: no file is created'):
+            create.reset_mock()
+            t.rp._text = 'caf\udce9'
 
-            with t.assertRaises(ValueError) as unencodable:
+            with t.assertRaises(ValueError):
                 t.rp.write()
 
+            create.assert_not_called()
+
+    def test_refuse_unencodable(t) -> None:
+        with t.subTest('a text that UTF-8 can hold: no refusal'):
+            t.rp._text = 'caf\u00e9'
+            t.rp.refuse_unencodable()
+
+        with t.subTest('a text that UTF-8 cannot hold'):
+            t.rp._text = 'caf\udce9'
+
+            with t.assertRaises(ValueError) as caught:
+                t.rp.refuse_unencodable()
+
             t.assertEqual(
-                str(unencodable.exception),
+                str(caught.exception),
                 "cannot write '/a-source/a-list.md': 'utf-8' codec can't "
                 "encode character '\\udce9' in position 3: surrogates not "
                 'allowed',
@@ -95,7 +106,9 @@ class ReplacementTests(TestCase):
             ret = t.rp._create()
 
             t.assertIs(ret, t.handle)
-            opened.assert_called_once_with(t.temporary, 'x', opener=None)
+            opened.assert_called_once_with(
+                t.temporary, 'x', encoding='utf-8', opener=None
+            )
 
         with t.subTest('a file to replace: its owner alone has access'):
             opened.reset_mock()
@@ -105,7 +118,7 @@ class ReplacementTests(TestCase):
 
             t.assertIs(ret, t.handle)
             opened.assert_called_once_with(
-                t.temporary, 'x', opener=_open_private
+                t.temporary, 'x', encoding='utf-8', opener=_open_private
             )
 
     @patch(f'{SRC}.replace', autospec=True)

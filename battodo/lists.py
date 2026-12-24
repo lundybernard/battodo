@@ -1,26 +1,30 @@
-"""The todo lists of a source directory: which files, and how they show.
+"""The todo lists of a source directory: which lists, and how they show.
 
-A file is a todo list if it holds an `## Open` heading (ADR 0004), and
-its name is not blank and does not start with a dot.
+Once the journal holds an import, it gives the lists (ADR 0009). Before
+that, a file is a todo list if it holds an `## Open` heading (ADR 0004),
+and its name can name a list.
 Every reader of a source directory finds its lists here.
 """
 
 from functools import cached_property
+from operator import attrgetter
 from pathlib import Path
+from unicodedata import category
 
 from batconf import Configuration
 
+from .completed_log import COMPLETED_LOG
 from .journal import Journal, new_task_id
+from .list_header import PARKED_MARKER
+from .list_text import ListText
 from .parser import TodoDocument
+from .projection import IMPORTED_EVENT, ListState, Projection
 
 CATEGORY_ORDER = ['work', 'chores', 'study', 'career', 'events']
 # What a rejected item count reports, wherever it was configured.
 COUNT_ERROR = 'the item count must be a whole number of 1 or more'
 # The values `view.all` takes: off, then on.
 SWITCHES = ('false', 'true')
-# A list that carries this marker anywhere is parked. Mutations reach it,
-# and a view never shows it (ADR 0006).
-PARKED_MARKER = 'battodo:parked'
 
 
 class TodoSource:
@@ -77,9 +81,98 @@ class TodoSource:
     def lists(self) -> list['TodoList']:
         """Every todo list, by file path.
 
+        Once the journal holds an import, it gives each list and its text,
+        and no list file counts (ADR 0009). Before that, the list files are
+        the lists. Parked lists are included: a write must still reach them.
+        """
+        return self._journal_lists if self.imported else self.file_lists
+
+    @property
+    def _journal_lists(self) -> list['TodoList']:
+        """Every list that the journal holds, by file path."""
+        return sorted(
+            [self._journal_list(state) for state in self.states.values()],
+            key=attrgetter('path'),
+        )
+
+    def _journal_list(self, state: ListState) -> 'TodoList':
+        """The list of `state`, at the path of its file."""
+        return TodoList(self.path / f'{state.name}.md', ListText(state).text)
+
+    @property
+    def states(self) -> dict[str, ListState]:
+        """The state of each imported list that a file can hold, by name."""
+        return {
+            name: state
+            for name, state in self._replayed.items()
+                if names_a_list(name)
+        }  # fmt: skip
+
+    @property
+    def skipped_names(self) -> list[str]:
+        """Each name in the journal that cannot name a list file, sorted."""
+        return sorted(
+            name
+            for name in self._replayed
+                if not names_a_list(name)
+        )  # fmt: skip
+
+    @cached_property
+    def _replayed(self) -> dict[str, ListState]:
+        """The state of each list that the journal holds, by its name.
+
+        Empty without an import. Then no event is replayed, so an odd
+        record cannot stop a command that reads the files.
+        """
+        if not self.imported:
+            return {}
+        return Projection(self.journal.events).lists
+
+    @property
+    def imported(self) -> bool:
+        """Whether the journal holds the import of a list.
+
+        An import that btodo cannot read counts too: the list files must
+        not take the place of the lists of a damaged journal.
+        """
+        return self._unreadable_import or any(
+            event.get('type') == IMPORTED_EVENT
+            for event in self.journal.events
+        )
+
+    @property
+    def _unreadable_import(self) -> bool:
+        """Whether the journal names an import, and has an unreadable line."""
+        return (
+            bool(self.journal.unreadable)
+            and f'"type": "{IMPORTED_EVENT}"' in self.journal.text
+        )
+
+    def refuse_unimported(self) -> None:
+        """Refuse list files that wait for the import into the journal.
+
+        The first list record makes the journal the authority, and it then
+        hides each list file.
+
+        Raises
+        ------
+        ValueError
+            The source has a list file, and the journal holds no import.
+        """
+        if self.imported or not self.file_lists:
+            return
+        raise ValueError(
+            f'the lists in {self.path} are not in the journal yet: run '
+            'scripts/import_lists.py from the btodo repository, then repeat '
+            'the command'
+        )
+
+    @cached_property
+    def file_lists(self) -> list['TodoList']:
+        """Every list file, by file path, whatever the journal holds.
+
         A file is a list if `paths` does not skip its name, and it holds
-        a `## Open` heading outside fenced code. Parked lists are
-        included: a write must still reach them.
+        a `## Open` heading outside fenced code.
         """
         return [
             todo
@@ -90,22 +183,23 @@ class TodoSource:
     @property
     def _files(self) -> list['TodoList']:
         """Every file that can be a list by its name, read."""
-        return [TodoList(path, path.read_text()) for path in self.paths]
+        return [
+            TodoList(path, path.read_text(encoding='utf-8'))
+            for path in self.paths
+        ]
 
     @property
     def paths(self) -> list[Path]:
         """Every markdown file that can be a list by its name.
 
-        A name that starts with a dot, or is blank before `.md`, is
-        skipped. The result is empty where the source is missing.
+        The result is empty where the source is missing.
         """
         if not self.path.is_dir():
             return []
         return sorted(
             path
             for path in self.path.glob('*.md')
-                if path.stem.strip()
-                and not path.stem.startswith('.')
+                if names_a_list(path.stem)
         )  # fmt: skip
 
     @cached_property
@@ -156,6 +250,31 @@ class TodoSource:
         )
 
 
+def names_a_list(name: str) -> bool:
+    """Whether a list file of a source can have the name.
+
+    A name from the journal can hold a separator, and its path then leaves
+    the source. A control character can break the line of a message.
+    """
+    return (
+        bool(name.strip())
+        and name[0] != '.'
+        and '/' not in name
+        # Some file systems ignore the case of a name.
+        and f'{name.casefold()}.md' != COMPLETED_LOG
+        and 'Cc' not in map(category, name)
+        and _fits_a_file(name)
+    )
+
+
+def _fits_a_file(name: str) -> bool:
+    """Whether its file name is UTF-8, and is no longer than 255 bytes."""
+    try:
+        return len(f'{name}.md'.encode()) <= 255
+    except UnicodeEncodeError:
+        return False
+
+
 class UninitializedError(Exception):
     """The configured directory holds no history file, so it is no source.
 
@@ -181,7 +300,11 @@ def source_path(conf: Configuration) -> Path:
 
 
 class TodoList:
-    """One markdown file of a source, as it was read."""
+    """One todo list of a source: the path of its file, and its text.
+
+    The text comes from the file or from the journal. No file needs to
+    stand at the path of a list from the journal.
+    """
 
     def __init__(self, path: Path, text: str) -> None:
         self.path = path
@@ -194,7 +317,7 @@ class TodoList:
 
     @cached_property
     def document(self) -> TodoDocument:
-        """The file, parsed.
+        """The text, parsed.
 
         Part of the snapshot: a writer edits a document of its own.
         """

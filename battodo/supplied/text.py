@@ -2,6 +2,7 @@
 
 import re
 
+from ..list_header import PARKED_MARKER
 from ..parser import FIELD_START_RE
 
 
@@ -21,6 +22,35 @@ class SuppliedTitle:
             The title as given is refused as a `PlainText`.
         """
         return PlainText('title', self._raw_text).checked.strip()
+
+
+class SuppliedListTitle:
+    """A title a caller supplies for a list, read before any write."""
+
+    def __init__(self, text: str) -> None:
+        self._raw_text = text
+
+    @property
+    def checked(self) -> str:
+        """The title, without its outer spaces.
+
+        Raises
+        ------
+        ValueError
+            The title is refused as a `SuppliedTitle`, or holds the parked
+            marker, which parks the list wherever it stands.
+        """
+        if PARKED_MARKER in self._title:
+            raise ValueError(
+                f'title must hold no parked marker {PARKED_MARKER!r}, '
+                f'not {self._title!r}'
+            )
+        return self._title
+
+    @property
+    def _title(self) -> str:
+        """The title, checked as the title of a task is."""
+        return SuppliedTitle(self._raw_text).checked
 
 
 class PlainText:

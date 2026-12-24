@@ -128,8 +128,210 @@ class TodoSourceTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+    @patch.object(TodoSource, 'file_lists', new_callable=PropertyMock)
+    @patch.object(TodoSource, '_journal_lists', new_callable=PropertyMock)
+    @patch.object(TodoSource, 'imported', new_callable=PropertyMock)
+    def test_lists(
+        t,
+        imported: PropertyMock,
+        journal_lists: PropertyMock,
+        file_lists: PropertyMock,
+    ) -> None:
+        imported.return_value = True
+        journal_lists.return_value = [sentinel.journal_list]
+        file_lists.return_value = [sentinel.file_list]
+
+        with t.subTest('each list that the journal holds'):
+            ret = t.ts.lists
+            t.assertEqual(ret, [sentinel.journal_list])
+
+        with t.subTest('a second read answers from the same snapshot'):
+            again = t.ts.lists
+            t.assertIs(again, ret)
+            journal_lists.assert_called_once_with()
+
+        with t.subTest('none, where no name can name a file'):
+            del t.ts.lists
+            journal_lists.return_value = []
+
+            ret = t.ts.lists
+
+            t.assertEqual(ret, [])
+
+        with t.subTest('each list file, where the journal holds no import'):
+            del t.ts.lists
+            imported.return_value = False
+
+            ret = t.ts.lists
+
+            t.assertEqual(ret, [sentinel.file_list])
+
+    @patch.object(TodoSource, '_journal_list', autospec=True)
+    @patch.object(TodoSource, 'states', new_callable=PropertyMock)
+    def test__journal_lists(
+        t, states: PropertyMock, journal_list: MagicMock
+    ) -> None:
+        plain, dashed = (
+            Mock(spec=['path'], path=Path('/a-source', file))
+            for file in ('a.md', 'a-b.md')
+        )
+        states.return_value = {
+            'a': sentinel.a_state,
+            'a-b': sentinel.another_state,
+        }
+        journal_list.side_effect = [plain, dashed]
+
+        ret = t.ts._journal_lists
+
+        # By path, `a-b.md` leads. By name, `a` would.
+        t.assertEqual(ret, [dashed, plain])
+        t.assertEqual(
+            journal_list.mock_calls,
+            [
+                call(t.ts, sentinel.a_state),
+                call(t.ts, sentinel.another_state),
+            ],
+        )
+
+    @patch(f'{SRC}.TodoList', autospec=True)
+    @patch(f'{SRC}.ListText', autospec=True)
+    @patch.object(TodoSource, 'path', Path('/a-source'))
+    def test__journal_list(
+        t, list_text: MagicMock, todo_list: MagicMock
+    ) -> None:
+        state = a_list('a-list')
+
+        ret = t.ts._journal_list(state)
+
+        t.assertIs(ret, todo_list.return_value)
+        todo_list.assert_called_once_with(
+            Path('/a-source/a-list.md'), list_text.return_value.text
+        )
+        list_text.assert_called_once_with(state)
+
+    @patch(f'{SRC}.Projection', autospec=True)
+    @patch.object(TodoSource, 'imported', new_callable=PropertyMock)
+    def test__replayed(
+        t, imported: PropertyMock, projection: MagicMock
+    ) -> None:
+        t.ts.journal = Mock(spec=['events'], events=sentinel.events)
+        projection.return_value = Mock(
+            spec=['lists'], lists={'a-list': sentinel.a_state}
+        )
+
+        with t.subTest('none without an import'):
+            imported.return_value = False
+            ret = t.ts._replayed
+            t.assertEqual(ret, {})
+
+        with t.subTest('the lists of the one replay, for each read'):
+            del t.ts._replayed
+            imported.return_value = True
+
+            ret = t.ts._replayed
+            again = t.ts._replayed
+
+            t.assertEqual(ret, {'a-list': sentinel.a_state})
+            t.assertIs(again, ret)
+            # Once: a journal without an import is not replayed.
+            projection.assert_called_once_with(sentinel.events)
+
+    def test_states(t) -> None:
+        listed = {
+            'a-list': sentinel.a_state,
+            'a list.old': sentinel.an_old,
+            # With `.md`, 255 bytes: the longest name of a file.
+            '\u00e9' * 126: sentinel.a_long,
+        }
+        cases = {
+            'the name of the log in another case': ['Completed'],
+            'a name that is too long for a file': ['\u00e9' * 126 + 'e'],
+            'a name that UTF-8 cannot hold': ['caf\udce9'],
+            'a name that leaves the source': ['../outside', '/a-root', '..'],
+            'a name that starts with a dot': ['.hidden'],
+            'a blank name': [' ', ''],
+            'the name of the completed log': ['completed'],
+            'a name with a control character': ['a\nlist', 'a\x7flist'],
+        }
+        for name, skipped in cases.items():
+            with t.subTest(f'{name}: skipped'):
+                t.ts._replayed = listed | dict.fromkeys(skipped, sentinel.bad)
+                ret = t.ts.states
+                t.assertEqual(ret, listed)
+
+    def test_skipped_names(t) -> None:
+        t.ts._replayed = dict.fromkeys(
+            ['a-list', '.hidden', '../outside'], sentinel.a_state
+        )
+        ret = t.ts.skipped_names
+        t.assertEqual(ret, ['../outside', '.hidden'])
+
+    def test_imported(t) -> None:
+        cases: dict[str, tuple[list[dict[str, str]], bool]] = {
+            'an empty journal': ([], False),
+            'the event of a task': ([{'type': 'TaskAdded'}], False),
+            'a record with no type': ([{'stream_id': 'task/ta01ab'}], False),
+            'an import after another event': (
+                [{'type': 'TaskAdded'}, {'type': 'ListImported'}],
+                True,
+            ),
+        }
+        for name, (events, expected) in cases.items():
+            with t.subTest(name):
+                t.ts.journal = Mock(
+                    spec=['events', 'unreadable'], events=events, unreadable=''
+                )
+                ret = t.ts.imported
+                t.assertIs(ret, expected)
+
+        an_import = '{"seq": 1, "type": "ListImported", "payl'
+        lines = {
+            'an unreadable import': (an_import, '1', True),
+            'another unreadable line': ('{"type": "TaskAdded"', '1', False),
+            'no unreadable line': (an_import, '', False),
+        }
+        for name, (text, unreadable, expected) in lines.items():
+            with t.subTest(name):
+                t.ts.journal = Mock(
+                    spec=['events', 'unreadable', 'text'],
+                    events=[],
+                    unreadable=unreadable,
+                    text=text,
+                )
+                ret = t.ts.imported
+                t.assertIs(ret, expected)
+
+    @patch.object(TodoSource, 'imported', new_callable=PropertyMock)
+    @patch.object(TodoSource, 'path', new_callable=PropertyMock)
+    def test_refuse_unimported(
+        t, path: PropertyMock, imported: PropertyMock
+    ) -> None:
+        path.return_value = Path('/a-source')
+        cases = {
+            'an import, with a list file': (True, [sentinel.a_list]),
+            'neither an import nor a list file': (False, []),
+        }
+        for name, (is_imported, file_lists) in cases.items():
+            with t.subTest(f'{name}: no refusal'):
+                imported.return_value = is_imported
+                t.ts.file_lists = file_lists
+                t.ts.refuse_unimported()
+
+        with t.subTest('a list file, and no import'):
+            t.ts.file_lists = [sentinel.a_list]
+
+            with t.assertRaises(ValueError) as caught:
+                t.ts.refuse_unimported()
+
+            t.assertEqual(
+                str(caught.exception),
+                'the lists in /a-source are not in the journal yet: run '
+                'scripts/import_lists.py from the btodo repository, then '
+                'repeat the command',
+            )
+
     @patch.object(TodoSource, '_files', new_callable=PropertyMock)
-    def test_lists(t, files: PropertyMock) -> None:
+    def test_file_lists(t, files: PropertyMock) -> None:
         listed, prose, another = (
             Mock(spec=['document'], document=document(open_headings))
             for open_headings in ([2], [], [0])
@@ -137,11 +339,11 @@ class TodoSourceTests(TestCase):
         files.return_value = [listed, prose, another]
 
         with t.subTest('each file with an open heading, in file order'):
-            ret = t.ts.lists
+            ret = t.ts.file_lists
             t.assertEqual(ret, [listed, another])
 
         with t.subTest('a second read answers from the same snapshot'):
-            again = t.ts.lists
+            again = t.ts.file_lists
             t.assertIs(again, ret)
             files.assert_called_once_with()
 
@@ -161,6 +363,8 @@ class TodoSourceTests(TestCase):
                 call(paths.return_value[1], 'another-list text'),
             ],
         )
+        for path in paths.return_value:
+            path.read_text.assert_called_once_with(encoding='utf-8')
 
     def test_paths(t) -> None:
         dashed, plain = Path('/a-source/a-b.md'), Path('/a-source/a.md')
@@ -195,6 +399,7 @@ class TodoSourceTests(TestCase):
             'a name of ASCII white space alone': ' \t.md',
             # U+00A0, the no-break space.
             'a name of other white space alone': '\xa0.md',
+            'the completed log': 'completed.md',
         }
         for name, file in skipped.items():
             with t.subTest(f'{name}: skipped'):

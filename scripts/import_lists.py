@@ -174,7 +174,7 @@ class SourceImport:
         """
         for path in self._source.paths:
             _file_text(path)
-        for todo in self._source.lists:
+        for todo in self._source.file_lists:
             _check_lines(
                 _numbered(todo),
                 _file_text(todo.path),
@@ -197,7 +197,7 @@ class SourceImport:
         """The place and the id of each task that has one."""
         return [
             (f'{todo.path.name}:{node.raw_index + 1}', node.task_id)
-            for todo in self._source.lists
+            for todo in self._source.file_lists
             for node in _nodes(todo.document)
                 if node.task_id
         ]  # fmt: skip
@@ -208,7 +208,7 @@ class SourceImport:
             raise ValueError(
                 f'the journal holds the list {name!r}, but it has no list file'
             )
-        for todo in self._source.lists:
+        for todo in self._source.file_lists:
             if todo.name in self._held:
                 _check_lines(
                     _numbered(todo),
@@ -225,7 +225,7 @@ class SourceImport:
     @property
     def _names(self) -> set[str]:
         """The name of each list that has a file."""
-        return {todo.name for todo in self._source.lists}
+        return {todo.name for todo in self._source.file_lists}
 
     @cached_property
     def imports(self) -> list['ListImport']:
@@ -243,7 +243,7 @@ class SourceImport:
         """Each list that the journal does not hold."""
         return [
             todo
-            for todo in self._source.lists
+            for todo in self._source.file_lists
                 if todo.name not in self._held
         ]  # fmt: skip
 

@@ -77,6 +77,14 @@ on a run of three or more backticks or tildes. Only a line that holds
 nothing but a run of the same character, at least as long, closes it.
 `TodoDocument.open_headings` applies this rule.
 
+> Amended 2026-12-24 by
+> [ADR 0009](../0008-journal-authority/0009-journal-becomes-authoritative.md):
+> once the journal holds a `ListImported` event, `TodoSource.lists` gives
+> each list from the replay of the journal, and no file makes a list.
+> `TodoSource.file_lists` applies the rule above. It serves a source with
+> no import, and the import script. `SourceReplay` compares each file with
+> the replay, and each command that reads lists prints its warnings.
+
 ## Adding a task
 
 `btodo add <list> <title>` files one new top-level task, and
@@ -250,6 +258,13 @@ Event types: `TaskAdded`, `TaskUpdated`, `TaskCompleted`,
 was emitted by the retired `bump` command; readers must still tolerate
 the type — see ADR 0005.)
 
+Two types belong to a list, on the stream `list/<id>`. `ListImported`
+holds the full state of one list: its name, its header and footer lines,
+and its tasks. A new list is such a record with no task. `ListUpdated`
+holds the name of the list in `snapshot`, and a `delta` with the old and
+the new value of `title`, `parked`, or both. The replay writes them into
+the header of the list and keeps each task.
+
 The delta contract: `delta` lists every field the mutation wrote to the
 markdown, each as `[before, after]` — bookkeeping stamps (`ID`, `ADDED`)
 included, so a reverse-applier can undo any event by restoring the
@@ -335,12 +350,15 @@ not need a `schema_version` bump.
 
 - Appended with `O_APPEND` under an advisory `flock`, `fsync` on write
   (OFK's durability rules 1–2).
-- A command writes its events last, after the lists and the completed
-  log, in one write with one `fsync`. The events share one
-  `recorded_at`, and their `occurred_at` values rise. `backfill` makes
-  one such write for each list.
-- One write is not all or nothing. A crash or a full disk can leave some
-  whole lines and one cut line.
+- A command writes its events first, in one write with one `fsync`, then
+  the completed log, then the lists. The events share one `recorded_at`,
+  and their `occurred_at` values rise. Before an import of the lists,
+  `backfill` makes one such write for each list.
+- After an import, btodo generates each list file from the journal
+  (ADR 0009). A list file that fails is a warning, because the journal
+  holds the change.
+- A write that fails cuts the journal and the log back to their old size.
+  A crash can leave some whole lines and one cut line.
 - Syncthing conflict files are accepted as manual cleanup. No merge
   logic.
 - Per-device log splitting is retired
