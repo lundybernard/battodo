@@ -192,12 +192,19 @@ class SessionWriteTests(TestCase):
     """Unit tests for the writes of battodo.tui.session.Session."""
 
     Author: MagicMock
+    Closing: MagicMock
     complete_item: MagicMock
     current_time: MagicMock
     get_item: MagicMock
 
     def setUp(t) -> None:
-        for target in ('Author', 'complete_item', 'current_time', 'get_item'):
+        for target in (
+            'Author',
+            'Closing',
+            'complete_item',
+            'current_time',
+            'get_item',
+        ):
             patcher = patch(f'{SRC}.{target}', autospec=True)
             setattr(t, target, patcher.start())
             t.addCleanup(patcher.stop)
@@ -286,14 +293,17 @@ class SessionWriteTests(TestCase):
         t.assertEqual(t.session.notices, ())
 
     def test_close(t) -> None:
-        node = Mock(spec=['title'], title='A task')
-        item = Mock(spec=['category', 'node'], category='a-list', node=node)
-        t.get_item.return_value = item
+        t.get_item.return_value = Mock(
+            spec=['category', 'node'], category='a-list', node=sentinel.node
+        )
+        # The close by a new read is the same one.
+        t.Closing.of_task.return_value = t.closing
         t.complete_item.return_value = sentinel.receipt
 
         for scratch in (False, True):
             with t.subTest(scratch=scratch):
                 t.get_item.reset_mock()
+                t.Closing.of_task.reset_mock()
                 t.complete_item.reset_mock()
                 t.closing.reset_mock()
                 t.closing.scratch = scratch
@@ -307,6 +317,9 @@ class SessionWriteTests(TestCase):
                     sentinel.now,
                     selector='ab12cd',
                     exact_id=True,
+                )
+                t.Closing.of_task.assert_called_once_with(
+                    'a-list', sentinel.node, scratch=scratch
                 )
                 t.complete_item.assert_called_once_with(
                     sentinel.conf,
@@ -330,18 +343,18 @@ class SessionWriteTests(TestCase):
                 t.assertIs(ret, expected.return_value)
                 expected.assert_called_once_with(error)
 
-        for list_name, title in (('b-list', 'A task'), ('a-list', 'A \x1b')):
-            with t.subTest('another task', list_name=list_name, title=title):
-                t.complete_item.reset_mock()
-                t.closing.reset_mock()
-                item.category = list_name
-                node.title = title
+        with t.subTest('a task that changed'):
+            t.complete_item.reset_mock()
+            t.closing.reset_mock()
+            t.Closing.of_task.return_value = Mock(
+                spec=['list_name'], list_name='b-list'
+            )
 
-                ret = t.session.close(t.closing)
+            ret = t.session.close(t.closing)
 
-                t.assertIs(ret, t.closing.after_change.return_value)
-                t.closing.after_change.assert_called_once_with(list_name)
-                t.complete_item.assert_not_called()
+            t.assertIs(ret, t.closing.after_change.return_value)
+            t.closing.after_change.assert_called_once_with('b-list')
+            t.complete_item.assert_not_called()
 
         for error in (RefusalError('why', field='selector'), OSError('why')):
             with t.subTest('a read that fails', error=error):

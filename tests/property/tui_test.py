@@ -156,20 +156,21 @@ class PageTests(TestCase):
             t.assertEqual('\n'.join(lines), replaced(text, but='\n\t'))
         # A write takes the stored values, which no filter changes.
         closing = page.closing(scratch=True)
-        t.assertEqual(closing, Closing(list_name, field, title, True))
+        stored = Closing(list_name, field, title, True, field, 1, field)
+        t.assertEqual(closing, stored)
 
-    @given(TEXTS, TEXTS, TEXTS, TEXTS)
+    @given(TEXTS, TEXTS, TEXTS, TEXTS, TEXTS)
     def test_question(
-        t, title: str, task_id: str, list_name: str, actor: str
+        t, title: str, task_id: str, list_name: str, due: str, actor: str
     ) -> None:
-        closing = Closing(list_name, task_id, title, scratch=False)
+        closing = Closing(list_name, task_id, title, False, due)
 
         page = QuestionPage(closing, actor)
 
         texts = [entry.text for entry in page.entries]
-        values = (list_name, task_id, title, actor)
-        t.assertEqual(texts[:4], [replaced(text) for text in values])
-        t.assertEqual(len(texts), 6)
+        values = (list_name, task_id, title, due or '-', '0 open', actor)
+        t.assertEqual(texts[:6], [replaced(text) for text in values])
+        t.assertEqual(len(texts), 8)
 
     @given(TEXTS, TEXTS, TEXTS)
     def test_notices(t, title: str, field: str, message: str) -> None:
@@ -227,7 +228,9 @@ def a_row(title: str, field: str = '', text: str = '') -> Mock:
     }
     step = specced(**values, description=None, children=[])
     return specced(
-        task=specced(**values, description=text, children=[step]),
+        task=specced(
+            **values, description=text, children=[step], open_subtasks=[step]
+        ),
         rank=6.0,
         priority=3.0,
         subtasks=1,
