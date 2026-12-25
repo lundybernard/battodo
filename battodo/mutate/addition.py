@@ -124,7 +124,7 @@ class Addition:
         return {
             **self._supplied.ordered,
             'ADDED': self._today.isoformat(),
-            'ID': self._new_id,
+            'ID': self.task_id,
         }
 
     @property
@@ -133,7 +133,7 @@ class Addition:
         return SuppliedFields(self._raw_fields, self._today)
 
     @cached_property
-    def _new_id(self) -> str:
+    def task_id(self) -> str:
         """A new id. Cached: drawn at random, so every read names one."""
         return self._source.draw_task_id()
 
@@ -148,7 +148,7 @@ class Addition:
         return [
             TaskEvent(
                 ADDED_EVENT,
-                self._new_id,
+                self.task_id,
                 self._block.node,
                 self.path.stem,
                 delta=self._block.delta,
@@ -257,7 +257,7 @@ class SubtaskAddition:
         then the id. No `[ADDED:]` is stamped: rank reads the add date,
         and only a top-level task is ranked.
         """
-        return {**self._supplied.ordered, 'ID': self._new_id}
+        return {**self._supplied.ordered, 'ID': self.task_id}
 
     @property
     def _supplied(self) -> 'SuppliedFields':
@@ -288,7 +288,7 @@ class SubtaskAddition:
         return ' ' * (self._parent_node.indent + SUBTASK_INDENT)
 
     @cached_property
-    def _new_id(self) -> str:
+    def task_id(self) -> str:
         """A new id. Cached: drawn at random, so every read names one."""
         return self._parent.source.draw_task_id()
 
@@ -317,7 +317,7 @@ class SubtaskAddition:
         """
         return TaskEvent(
             ADDED_EVENT,
-            self._new_id,
+            self.task_id,
             self._block.node,
             self.path.stem,
             delta=self._block.delta,

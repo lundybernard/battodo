@@ -90,6 +90,11 @@ class Completion:
         return self._task.path
 
     @property
+    def task_id(self) -> str:
+        """The id of the task that the close names, a new one included."""
+        return self._lines.ids[self._task.node.raw_index]
+
+    @property
     def _text(self) -> str:
         """The list once the completion is written."""
         self._refuse_repeating_subtask()

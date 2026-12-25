@@ -106,6 +106,11 @@ class Update:
         return self._target.path
 
     @property
+    def task_id(self) -> str:
+        """The id of the task, a new one included."""
+        return self._task_id.value
+
+    @property
     def _target(self) -> TodoList:
         """The list that holds the task once it is written, as read."""
         return self._task.source.named(self._target_name)

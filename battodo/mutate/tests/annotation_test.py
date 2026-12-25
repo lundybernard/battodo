@@ -121,6 +121,11 @@ class AnnotationTests(TestCase):
         ret = t.an._node
         t.assertIs(ret, t.parent)
 
+    def test_task_id(t) -> None:
+        t.an._task_id = Mock(spec=['value'], value='zz01ab')
+        ret = t.an.task_id
+        t.assertEqual(ret, 'zz01ab')
+
     @patch(f'{SRC}.TaskId', autospec=True)
     @patch.object(Annotation, '_node', new_callable=PropertyMock)
     def test__task_id(t, node: PropertyMock, task_id: MagicMock) -> None:

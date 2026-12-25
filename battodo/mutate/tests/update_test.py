@@ -504,6 +504,11 @@ class UpdateTests(TestCase):
                 'nothing to update: the task already holds each given value',
             )
 
+    def test_task_id(t) -> None:
+        t.up._task_id = Mock(spec=['value'], value='zz01ab')
+        ret = t.up.task_id
+        t.assertEqual(ret, 'zz01ab')
+
     @patch(f'{SRC}.TaskId', autospec=True)
     @patch.object(Update, 'node', new_callable=PropertyMock)
     def test__task_id(t, node: PropertyMock, task_id: MagicMock) -> None:

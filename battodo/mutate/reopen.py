@@ -103,6 +103,11 @@ class Reopen:
         """
         return self._restoration.path
 
+    @property
+    def task_id(self) -> str:
+        """The id of the task that the reopen names, from its stream."""
+        return self._restoration.stream.task_id
+
     @cached_property
     def _restoration(self) -> Restoration:
         """The closed task in its list.

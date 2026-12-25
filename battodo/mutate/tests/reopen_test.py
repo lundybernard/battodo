@@ -186,6 +186,12 @@ class ReopenTests(TestCase):
 
             refuse_nested.assert_called_once_with('A subtask')
 
+    def test_task_id(t) -> None:
+        stream = Mock(spec=['task_id'], task_id='cs01ab')
+        t.ro._restoration = Mock(spec=['stream'], stream=stream)
+        ret = t.ro.task_id
+        t.assertEqual(ret, 'cs01ab')
+
     @patch(f'{SRC}.TaskId', autospec=True)
     @patch.object(Reopen, '_opened', new_callable=PropertyMock)
     def test__task_ids(t, opened: PropertyMock, task_id: MagicMock) -> None:

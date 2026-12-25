@@ -60,6 +60,11 @@ class Annotation:
         return self._task.path
 
     @property
+    def task_id(self) -> str:
+        """The id of the task, a new one included."""
+        return self._task_id.value
+
+    @property
     def _text(self) -> str:
         """The list with the task given an id where it carries none."""
         return self._document.text

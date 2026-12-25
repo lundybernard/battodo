@@ -74,6 +74,12 @@ class CompletionTests(TestCase):
         ret = t.co.path
         t.assertIs(ret, t.task.path)
 
+    def test_task_id(t) -> None:
+        t.co._lines = Mock(spec=['ids'], ids={1: 'pp02cd', 3: 'zz01ab'})
+        t.task.node.raw_index = 3
+        ret = t.co.task_id
+        t.assertEqual(ret, 'zz01ab')
+
     @patch.object(Completion, '_refuse_repeating_subtask', autospec=True)
     @patch.object(Completion, '_document', new_callable=PropertyMock)
     def test__text(

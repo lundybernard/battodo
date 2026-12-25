@@ -152,7 +152,7 @@ class AdditionTests(TestCase):
     def test__written(t, supplied: PropertyMock) -> None:
         supplied.return_value = MagicMock(spec=['ordered'])
         supplied.return_value.ordered = {'LOE': '5', 'TAGS': 'a-tag'}
-        t.ad._new_id = 'zz01ab'
+        t.ad.task_id = 'zz01ab'
 
         ret = t.ad._written
 
@@ -178,12 +178,12 @@ class AdditionTests(TestCase):
         )
         t.assertIs(ret, supplied_fields.return_value)
 
-    def test__new_id(t) -> None:
+    def test_task_id(t) -> None:
         # Two reads: an id drawn at random must name one task.
-        ret = t.ad._new_id
+        ret = t.ad.task_id
         t.assertIs(ret, t.source.draw_task_id.return_value)
 
-        again = t.ad._new_id
+        again = t.ad.task_id
         t.assertIs(again, ret)
         t.source.draw_task_id.assert_called_once_with()
 
@@ -196,7 +196,7 @@ class AdditionTests(TestCase):
             node=sentinel.node,
             delta=sentinel.delta,
         )
-        t.ad._new_id = 'zz01ab'
+        t.ad.task_id = 'zz01ab'
         t.ad._attrs = sentinel.attrs
 
         ret = t.ad.events
@@ -354,7 +354,7 @@ class SubtaskAdditionTests(TestCase):
     def test__written(t, supplied: PropertyMock) -> None:
         """The supplied fields as read, then the id."""
         supplied.return_value.ordered = {'LOE': '5', 'TAGS': 'a-tag'}
-        t.sa._new_id = 'cc03ef'
+        t.sa.task_id = 'cc03ef'
 
         ret = t.sa._written
 
@@ -410,12 +410,12 @@ class SubtaskAdditionTests(TestCase):
 
             t.assertEqual(ret, '    ')
 
-    def test__new_id(t) -> None:
+    def test_task_id(t) -> None:
         # Two reads: an id drawn at random must name one task.
-        ret = t.sa._new_id
+        ret = t.sa.task_id
         t.assertIs(ret, t.task.source.draw_task_id.return_value)
 
-        again = t.sa._new_id
+        again = t.sa.task_id
         t.assertIs(again, ret)
         t.task.source.draw_task_id.assert_called_once_with()
 
@@ -466,7 +466,7 @@ class SubtaskAdditionTests(TestCase):
             node=sentinel.node,
             delta=sentinel.delta,
         )
-        t.sa._new_id = 'cc03ef'
+        t.sa.task_id = 'cc03ef'
         t.sa._parent_id = Mock(spec=['value'], value='pp02cd')
         t.sa._attrs = sentinel.attrs
 
