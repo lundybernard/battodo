@@ -13,9 +13,11 @@ from typing import Any
 
 from ..view import Category, Row, Selection
 from .session import Answer
-from .text import one_line
+from .text import one_line, shortened
 
 _NO_TASK = 'no items'
+# The most characters of a notice.
+_NOTICE_LIMIT = 500
 
 
 class HomePage:
@@ -303,7 +305,8 @@ def banner_text(texts: Iterable[str]) -> str:
 
 def with_notices(notices: Iterable[str], banner: str) -> str:
     """Each notice of a write, cut to a length, above the banner of a page."""
-    raise NotImplementedError
+    above = banner_text(shortened(text, _NOTICE_LIMIT) for text in notices)
+    return '\n'.join(text for text in (above, banner) if text)
 
 
 @dataclass(frozen=True)
