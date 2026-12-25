@@ -3,7 +3,16 @@ from typing import Any
 from unittest import TestCase
 from unittest.mock import Mock
 
-from ..task_page import Answer, Block, Entry, Note, TaskKey, TaskPage
+from ..task_page import (
+    Answer,
+    Block,
+    Closing,
+    Entry,
+    Note,
+    QuestionPage,
+    TaskKey,
+    TaskPage,
+)
 
 BARE = {
     'title': 'A task',
@@ -183,6 +192,63 @@ class TaskPageTests(TestCase):
                 Entry('Repeat       ', '7\ufffdd'),
                 Entry('Tags         ', 'yard, a\ufffdtag'),
                 Entry('Added        ', '2026-07-06'),
+            ),
+        )
+
+    def test_closing(t) -> None:
+        for label, task_id, expected in (
+            ('a task with an id', 'ab12cd', 'ab12cd'),
+            ('a task without an id', None, ''),
+        ):
+            with t.subTest(label):
+                t.task.task_id = task_id
+                title = None if task_id else 'A \x1btask'
+                t.page._key = TaskKey('a\tlist', task_id, title, 0)
+
+                ret = t.page.closing(scratch=True)
+
+                t.assertEqual(
+                    ret,
+                    Closing('a\tlist', expected, 'A \x1btask', scratch=True),
+                )
+
+        with t.subTest('a closed task'):
+            t.category.rows = []
+            ret = t.page.closing(scratch=True)
+            t.assertIsNone(ret)
+
+
+class QuestionPageTests(TestCase):
+    """Unit tests for battodo.tui.task_page.QuestionPage."""
+
+    def setUp(t) -> None:
+        closing = Closing('a\tlist', 'ab\x1b', 'A \ntask', scratch=False)
+        t.page = QuestionPage(closing, 'agent')
+
+    def test_heading(t) -> None:
+        for scratch, expected in (
+            (False, 'Complete this task?'),
+            (True, 'Scratch this task? It then closes without a completion.'),
+        ):
+            with t.subTest(scratch=scratch):
+                closing = Closing('a-list', 'ab12cd', 'A task', scratch)
+                t.page._closing = closing
+                ret = t.page.heading
+                t.assertEqual(ret, expected)
+
+    def test_entries(t) -> None:
+        ret = t.page.entries
+        label = 'The name is a label that the writing program supplied.'
+        worth = 'It does not prove who wrote the record.'
+        t.assertEqual(
+            ret,
+            (
+                Entry('List         ', 'a\ufffdlist'),
+                Entry('ID           ', 'ab\ufffd'),
+                Entry('Recorded as  ', 'agent'),
+                Entry('             ', label),
+                Entry('             ', worth),
+                Entry('Title        ', 'A \ufffdtask'),
             ),
         )
 

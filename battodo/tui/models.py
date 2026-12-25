@@ -301,6 +301,11 @@ def banner_text(texts: Iterable[str]) -> str:
     return '\n'.join(one_line(text) for text in texts)
 
 
+def with_notices(notices: Iterable[str], banner: str) -> str:
+    """Each notice of a write, cut to a length, above the banner of a page."""
+    raise NotImplementedError
+
+
 @dataclass(frozen=True)
 class Column:
     """One column of the task lines. The one without a width gives way."""
