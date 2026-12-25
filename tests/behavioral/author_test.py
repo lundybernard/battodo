@@ -55,6 +55,22 @@ class AuthorTests(TestCase):
                 t.assertEqual(caught.exception.field, 'front_end')
                 t.assertEqual(held(source), before)
 
+    def test_front_end(t) -> None:
+        for front_end in ('cli', 'tui'):
+            source = a_source(t)
+            for name, write in writes_of(source_conf(source)).items():
+                with t.subTest(name, front_end=front_end):
+                    known = len(Journal(source).events)
+
+                    write(front_end=front_end)
+
+                    named = [
+                        event['metadata'].get('front_end')
+                        for event in Journal(source).events[known:]
+                    ]
+                    t.assertTrue(named)
+                    t.assertEqual(set(named), {front_end})
+
     def test_configured(t) -> None:
         source = a_source(t)
         writes = writes_of(source_conf(source, actor='a-writer'))

@@ -129,6 +129,7 @@ class Journal:
         *,
         actor: str,
         source_file: str,
+        front_end: str | None = None,
         occurred_at: str | None = None,
     ) -> dict[str, Any]:
         """Append one event and return its record, as `extend` does."""
@@ -146,6 +147,7 @@ class Journal:
         *,
         actor: str,
         source_file: str,
+        front_end: str | None = None,
         occurred_at: str | None = None,
     ) -> list[dict[str, Any]]:
         """Append the events as `extended` does, and return their records."""
@@ -165,6 +167,7 @@ class Journal:
         *,
         actor: str,
         source_file: str,
+        front_end: str | None = None,
         occurred_at: str | None = None,
     ) -> Iterator[list[dict[str, Any]]]:
         """Append the events in one write, then run the block.
@@ -182,6 +185,9 @@ class Journal:
             The writer that the metadata of each record names.
         source_file : str
             The list file that the metadata of each record names.
+        front_end : str, optional
+            The front end that the metadata of each record names. None
+            leaves the key out.
         occurred_at : str, optional
             The change time, which applies to every event. None is the
             time of the write. A record takes a later time when this one
@@ -235,6 +241,7 @@ class Journal:
         *,
         actor: str,
         source_file: str,
+        front_end: str | None = None,
         occurred_at: str | None,
         recorded_at: str,
     ) -> dict[str, Any]:

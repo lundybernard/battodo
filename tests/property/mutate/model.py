@@ -141,6 +141,7 @@ def written(before: Source) -> Iterator[Path]:
                 event['payload'],
                 actor=event['metadata']['actor'],
                 source_file=event['metadata']['source_file'],
+                front_end=event['metadata']['front_end'],
             )
         yield directory
 
@@ -302,7 +303,11 @@ def journal(before: Source, new: list[Appended]) -> list[dict[str, Any]]:
                 'schema_version': 1,
                 'occurred_at': None,
                 'recorded_at': None,
-                'metadata': {'actor': 'agent', 'source_file': event.file},
+                'metadata': {
+                    'actor': 'agent',
+                    'front_end': 'cli',
+                    'source_file': event.file,
+                },
                 'payload': event.payload,
             }
         )

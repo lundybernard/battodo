@@ -32,6 +32,17 @@ class AuthorTests(TestCase):
         t.assertEqual(create['metadata']['actor'], 'a-writer')
         t.assertEqual(add['metadata']['actor'], 'another-writer')
 
+    def test_metadata(t) -> None:
+        (create,) = Journal(t.source).events
+        t.assertEqual(
+            create['metadata'],
+            {
+                'actor': 'a-writer',
+                'front_end': 'cli',
+                'source_file': 'a-list.md',
+            },
+        )
+
     @patch('battodo.author.getpwuid', autospec=True)
     def test_account(t, getpwuid: MagicMock) -> None:
         """No variable of the environment names the account."""

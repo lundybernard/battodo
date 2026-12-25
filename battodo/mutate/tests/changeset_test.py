@@ -27,7 +27,9 @@ class ChangesetTests(TestCase):
     """Unit tests for battodo.mutate.changeset.Changeset."""
 
     def setUp(t) -> None:
-        t.author = Mock(spec=['actor'], actor='a-writer')
+        t.author = Mock(
+            spec=['actor', 'front_end'], actor='a-writer', front_end='tui'
+        )
         t.path = SOURCE / 'a-list.md'
         t.other = SOURCE / 'another-list.md'
         t.events = [
@@ -226,10 +228,15 @@ class ChangesetTests(TestCase):
             completed_log.assert_called_once_with(SOURCE)
             log.appended.assert_called_once_with(['a record'])
 
-        with t.subTest('one write of the events names the actor and the list'):
+        with t.subTest(
+            'one write of the events names the author and the list'
+        ):
             journal.assert_called_once_with(SOURCE)
             extended.assert_called_once_with(
-                t.events, actor='a-writer', source_file='a-list.md'
+                t.events,
+                actor='a-writer',
+                source_file='a-list.md',
+                front_end='tui',
             )
 
         with t.subTest('a failed list: the log and the events go again'):

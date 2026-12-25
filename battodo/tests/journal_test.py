@@ -222,7 +222,7 @@ class JournalTests(TestCase):
                 *event[:3],
                 actor='agent',
                 source_file='a-list.md',
-                # Default: occurred_at=None,
+                # Defaults: front_end=None, occurred_at=None,
             )
 
             t.assertIs(ret, sentinel.record)
@@ -231,16 +231,18 @@ class JournalTests(TestCase):
                 [event],
                 actor='agent',
                 source_file='a-list.md',
+                front_end=None,
                 occurred_at=None,
             )
 
-        with t.subTest('a given time goes with the event'):
+        with t.subTest('a given front end and time go with the event'):
             extend.reset_mock()
 
             t.journal.append(
                 *event[:3],
                 actor='agent',
                 source_file='a-list.md',
+                front_end='tui',
                 occurred_at='2026-08-05T18:00:00+00:00',
             )
 
@@ -249,6 +251,7 @@ class JournalTests(TestCase):
                 [event],
                 actor='agent',
                 source_file='a-list.md',
+                front_end='tui',
                 occurred_at='2026-08-05T18:00:00+00:00',
             )
 
@@ -283,13 +286,14 @@ class JournalTests(TestCase):
                 events,
                 actor='agent',
                 source_file='a-list.md',
-                # Default: occurred_at=None,
+                # Defaults: front_end=None, occurred_at=None,
             ) as ret:
                 before_block = [*steps.mock_calls]
 
             shared = {
                 'actor': 'agent',
                 'source_file': 'a-list.md',
+                'front_end': None,
                 'occurred_at': None,
                 'recorded_at': STAMP,
             }
@@ -327,19 +331,18 @@ class JournalTests(TestCase):
         with t.subTest('the change time is given, the record time is now'):
             next_event.reset_mock()
             next_event.side_effect = [sentinel.stamp]
+            given = {
+                'front_end': 'tui',
+                'occurred_at': '2026-08-05T18:00:00+00:00',
+            }
 
             with t.journal.extended(
-                events[:1],
-                actor='agent',
-                source_file='a-list.md',
-                occurred_at='2026-08-05T18:00:00+00:00',
+                events[:1], actor='agent', source_file='a-list.md', **given
             ):
                 pass
 
             next_event.assert_called_once_with(
-                t.journal,
-                *stamp,
-                **shared | {'occurred_at': '2026-08-05T18:00:00+00:00'},
+                t.journal, *stamp, **shared | given
             )
 
         with t.subTest('a failed write drops the read, and runs no block'):
@@ -368,21 +371,26 @@ class JournalTests(TestCase):
             ret = t.journal.extend(
                 [sentinel.event],
                 **source,
-                # Default: occurred_at=None,
+                # Defaults: front_end=None, occurred_at=None,
             )
 
             t.assertEqual(ret, [sentinel.record])
             extended.assert_called_once_with(
-                t.journal, [sentinel.event], **source, occurred_at=None
+                t.journal,
+                [sentinel.event],
+                **source,
+                front_end=None,
+                occurred_at=None,
             )
 
-        with t.subTest('a given time goes with the events'):
+        with t.subTest('a given front end and time go with the events'):
             extended.reset_mock()
+            given = {'front_end': 'tui', 'occurred_at': STAMP}
 
-            t.journal.extend([sentinel.event], **source, occurred_at=STAMP)
+            t.journal.extend([sentinel.event], **source, **given)
 
             extended.assert_called_once_with(
-                t.journal, [sentinel.event], **source, occurred_at=STAMP
+                t.journal, [sentinel.event], **source, **given
             )
 
     def test__forget(t) -> None:
@@ -457,6 +465,27 @@ class JournalTests(TestCase):
             t.assertEqual(ret['recorded_at'], STAMP)
             _ordered_time.assert_called_once_with(
                 t.journal, '2026-08-05T09:00:00+00:00'
+            )
+
+        with t.subTest('a given front end stands in the metadata'):
+            ret = t.journal.next_event(
+                'TaskUpdated',
+                'task/aa',
+                {},
+                actor='a-writer',
+                source_file='a-list.md',
+                front_end='tui',
+                occurred_at=None,
+                recorded_at=STAMP,
+            )
+
+            t.assertEqual(
+                ret['metadata'],
+                {
+                    'actor': 'a-writer',
+                    'front_end': 'tui',
+                    'source_file': 'a-list.md',
+                },
             )
 
     def test_next_seq(t) -> None:

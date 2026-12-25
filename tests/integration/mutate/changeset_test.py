@@ -95,7 +95,11 @@ class ChangesetTests(TestCase):
                 )
                 t.assertEqual(
                     event['metadata'],
-                    {'actor': 'agent', 'source_file': 'a-list.md'},
+                    {
+                        'actor': 'agent',
+                        'front_end': 'cli',
+                        'source_file': 'a-list.md',
+                    },
                 )
 
         with t.subTest('a list that holds the text already is not written'):
