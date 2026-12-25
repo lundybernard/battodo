@@ -64,6 +64,21 @@ class AuthorTests(TestCase):
             ret = Author.from_config(conf, 'cli')
             t.assertEqual(ret, Author('uid:1000', 'cli'))
 
+        writers = {
+            'a-writer': 'the configured actor a-writer',
+            '': 'the account uid:1000',
+        }
+        for name, writer in writers.items():
+            with t.subTest('one debug record', configured=name):
+                getpwuid.side_effect = KeyError
+                conf = Mock(spec=['actor'], actor=name)
+                message = f'a record of this write names {writer}'
+
+                with t.assertLogs(SRC, 'DEBUG') as logs:
+                    Author.from_config(conf, 'cli')
+
+                t.assertEqual(logs.output, [f'DEBUG:{SRC}:{message}'])
+
     def test___post_init__(t) -> None:
         names = {
             'letters and an inner hyphen': 'a-writer',
