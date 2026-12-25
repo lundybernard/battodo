@@ -17,7 +17,7 @@ from textual.strip import Strip
 from textual.style import Style
 from textual.visual import RenderOptions, Visual
 from textual.widget import Widget
-from textual.widgets import Footer, Header, OptionList, Static
+from textual.widgets import Footer, OptionList, Static
 from textual.widgets.option_list import Option
 
 from .models import (
@@ -32,6 +32,10 @@ from .models import (
 )
 from .session import Session
 
+# The home screen has no such key, because no screen is below it.
+_BACK = Binding('h,escape', 'app.pop_screen', 'Back')
+
+
 _BOLD = Style(bold=True)
 _DIM = Style(dim=True)
 
@@ -39,6 +43,15 @@ _DIM = Style(dim=True)
 class PageScreen(Screen[None]):
     """One page of the last read of a session, in `pane`."""
 
+    DEFAULT_CSS = """
+    PageScreen > #title {
+        height: 1;
+        background: $panel;
+        text-align: center;
+        text-wrap: nowrap;
+        text-overflow: ellipsis;
+    }
+    """
     BINDINGS: ClassVar[list[BindingType]] = [
         Binding('r', 'read_again', 'Read again')
     ]
@@ -50,9 +63,16 @@ class PageScreen(Screen[None]):
 
     def compose(self) -> ComposeResult:
         """The widgets of the screen."""
-        yield Header()
+        # A screen can close before its widgets are complete, and a `Header`
+        # of Textual then ends the program with a traceback.
+        yield Static(self._title_line, id='title')
         yield self._raw_pane
         yield Footer()
+
+    @property
+    def _title_line(self) -> Content:
+        """The name of the program, and the path of the source."""
+        return self.app.format_title(self.app.title, self.app.sub_title)
 
     def on_screen_resume(self) -> None:
         """Show the page: another screen can have read the source again."""
@@ -69,6 +89,24 @@ class PageScreen(Screen[None]):
 
     def show(self) -> None:
         """Show the page in the pane. Each screen has its own page."""
+
+    def on_option_list_option_selected(
+        self, event: OptionList.OptionSelected
+    ) -> None:
+        """Open what the line under the cursor names.
+
+        A second key press can arrive before the new screen does, and it
+        opens nothing.
+        """
+        # The list can show other lines than at the key press, so the position
+        # in the event can name a wrong line. The option holds its line.
+        if self.is_active and isinstance(event.option, LineOption):
+            self._open(event.option.line)
+
+    def _open(self, line: Line) -> None:
+        """Open the list that `line` names."""
+        if isinstance(line, ListLine):
+            self.app.push_screen(ListScreen(self._session, line.list_name))
 
 
 class HomeScreen(PageScreen):
@@ -93,6 +131,21 @@ class HomeScreen(PageScreen):
         """Show each list that the view leaves out too, or hide it again."""
         self._every_list = not self._every_list
         self.show()
+
+
+class ListScreen(PageScreen):
+    """One list in full, parked or not."""
+
+    BINDINGS: ClassVar[list[BindingType]] = [_BACK]
+
+    def __init__(self, session: Session, list_name: str) -> None:
+        self._pane = LinePane()
+        self._list_name = list_name
+        super().__init__(session, self._pane)
+
+    def show(self) -> None:
+        """Show the page of the list in the pane."""
+        self._pane.show(ListPage(self._session.view, self._list_name))
 
 
 class LinePane(Vertical):
