@@ -1,12 +1,14 @@
-"""The page of one task. This module imports no Textual.
+"""The `TaskPage` of one task, and the `QuestionPage` before its close.
 
-Each text of the page is ready for a screen, as in `models.py`.
+This module imports no Textual. Each text of a page is ready for a screen, as
+in `models.py`.
 """
 
 from dataclasses import dataclass
 
 from ..parser import TaskNode
 from ..view import Row, Selection
+from .closing import Closing
 from .models import Section, TaskKey, banner_text, messages
 from .session import Answer, Note
 from .text import many_lines, one_line
@@ -87,6 +89,45 @@ class TaskPage:
         """The task in the view, or None where it is not open any more."""
         section = Section.named(self._view, self._key.list_name)
         return section.row(self._key) if section else None
+
+    def closing(self, *, scratch: bool) -> Closing | None:
+        """The close of the task, or None where it is not open any more.
+
+        Parameters
+        ----------
+        scratch : bool
+            Whether the close drops the task, and does not complete it.
+        """
+        raise NotImplementedError
+
+
+class QuestionPage:
+    """What the user confirms before a close.
+
+    Parameters
+    ----------
+    closing : Closing
+        The close, which the answer writes.
+    actor : str
+        The name that the record gets.
+    """
+
+    def __init__(self, closing: Closing, actor: str) -> None:
+        self._closing = closing
+        self._actor = actor
+
+    @property
+    def heading(self) -> str:
+        """What a yes does."""
+        raise NotImplementedError
+
+    @property
+    def entries(self) -> tuple['Entry', ...]:
+        """What names the task and the writer, each on a line of its own.
+
+        The title comes last, because a long one takes several lines.
+        """
+        raise NotImplementedError
 
 
 @dataclass(frozen=True)

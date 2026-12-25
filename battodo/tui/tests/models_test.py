@@ -13,6 +13,7 @@ from ..models import (
     TaskLine,
     column_widths,
     position_after,
+    with_notices,
 )
 
 WARNED: Answer[Any] = Answer(None, ('a\nwarning', 'another'), 'a\x1brefusal')
@@ -235,6 +236,31 @@ class TaskLineTests(TestCase):
                 (ret,) = page.lines
 
                 t.assertEqual(ret.key, TaskKey('a-list', task_id, title, 0))
+
+
+class WithNoticesTests(TestCase):
+    """Unit tests for battodo.tui.models.with_notices."""
+
+    def test_text(t) -> None:
+        for label, notices, banner, expected in (
+            ('neither', (), '', ''),
+            ('no notice', (), 'a\nbanner', 'a\nbanner'),
+            ('notices', ('a\nb', 'c'), '', 'a\ufffdb\nc'),
+            ('both', ('a',), 'a\nbanner', 'a\na\nbanner'),
+        ):
+            with t.subTest(label):
+                ret = with_notices(notices, banner)
+                t.assertEqual(ret, expected)
+
+    def test_length(t) -> None:
+        text = 'a' * 250 + 'b' * 250
+        for label, notice, expected in (
+            ('at the limit', text, text),
+            ('above it', f'{text}b', f'{"a" * 250}…{"b" * 250}'),
+        ):
+            with t.subTest(label):
+                ret = with_notices((notice,), '')
+                t.assertEqual(ret, expected)
 
 
 class ColumnWidthsTests(TestCase):
