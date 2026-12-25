@@ -1,0 +1,162 @@
+"""The pages that the screens show. This module imports no Textual.
+
+Each text of a page is ready for a screen: a model passes every text from
+outside the program through the filter of `text.py`, and a widget filters
+nothing. A key is no text of a page. It holds the raw values that name a
+list or a task, and no widget shows it.
+"""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from ..view import Selection
+from .session import Answer
+
+
+class HomePage:
+    """The ranked view across the lists: one section per list.
+
+    Parameters
+    ----------
+    view : Answer[Selection]
+        The view of the source, or the refusal of its read.
+    every_list : bool
+        Whether a list that the view leaves out has a section too: a
+        parked list, one outside its time window, and one with no task.
+    """
+
+    def __init__(self, view: Answer[Selection], *, every_list: bool) -> None:
+        self._view = view
+        self._every_list = every_list
+
+    @property
+    def banner(self) -> str:
+        """Each warning on its own line, then the refusal."""
+        raise NotImplementedError
+
+    @property
+    def heading(self) -> str:
+        """The time of the view, and the lists whose window is open."""
+        raise NotImplementedError
+
+    @property
+    def note(self) -> str:
+        """What stands in place of tasks where no list has an open one."""
+        raise NotImplementedError
+
+    @property
+    def lines(self) -> list['Line']:
+        """The lines of each section, in display order."""
+        raise NotImplementedError
+
+
+class ListPage:
+    """One list in full, parked or not.
+
+    Parameters
+    ----------
+    view : Answer[Selection]
+        The view of the source, or the refusal of its read.
+    list_name : str
+        The name of the list.
+    """
+
+    def __init__(self, view: Answer[Selection], list_name: str) -> None:
+        self._view = view
+        self._list_name = list_name
+
+    @property
+    def banner(self) -> str:
+        """Each warning on its own line, then why there is no list."""
+        raise NotImplementedError
+
+    @property
+    def heading(self) -> str:
+        """The title of the list, then its name, which no other list has."""
+        raise NotImplementedError
+
+    @property
+    def note(self) -> str:
+        """What stands in place of tasks where the list has no open one."""
+        raise NotImplementedError
+
+    @property
+    def lines(self) -> list['TaskLine']:
+        """A line for each open task of the list."""
+        raise NotImplementedError
+
+
+@dataclass(frozen=True)
+class ListLine:
+    """A line that opens a list: its heading, or the count of the rest."""
+
+    text: str
+    list_name: str
+    heading: bool
+
+    @property
+    def key(self) -> tuple[str, bool]:
+        """What the line keeps in the next read."""
+        raise NotImplementedError
+
+
+@dataclass(frozen=True)
+class TaskLine:
+    """A line that opens a task: one cell for each of COLUMNS."""
+
+    cells: tuple[str, ...]
+    key: 'TaskKey'
+
+
+@dataclass(frozen=True)
+class TaskKey:
+    """What names one open task of a list in each read.
+
+    `title` is None for a task with an id. `place` counts the earlier
+    tasks of the list that have the same id and title.
+    """
+
+    list_name: str
+    task_id: str | None
+    title: str | None
+    place: int
+
+
+Line = ListLine | TaskLine
+
+
+@dataclass(frozen=True)
+class Column:
+    """One column of the task lines. The one without a width gives way."""
+
+    name: str
+    width: int | None
+    right: bool = False
+
+
+COLUMNS = (
+    Column('RANK', 6, right=True),
+    Column('P', 4, right=True),
+    Column('LOE', 4, right=True),
+    Column('TASK', None),
+    Column('DUE', 14),
+)
+# The space between two columns.
+GAP = 2
+# A title cut below this width identifies nothing, so a narrower line
+# overruns instead.
+_MIN_TITLE = 10
+
+
+def column_widths(line_width: int) -> tuple[int, ...]:
+    """The width of each of COLUMNS on a line of `line_width` cells."""
+    raise NotImplementedError
+
+
+def position_after(lines: Sequence[Line], line: Line, position: int) -> int:
+    """Where the cursor stands in the `lines` of a new read.
+
+    On the line with the key of `line`, or else as near to `position` as
+    the lines go: -1 where there is none.
+    """
+    raise NotImplementedError
