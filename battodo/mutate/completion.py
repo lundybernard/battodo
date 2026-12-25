@@ -48,7 +48,7 @@ class Completion:
         SelectionError, RefusalError, RepeatError
             As `lists` raises them, before the first write.
         """
-        Changeset.from_mutation(self).write()
+        self.warnings = Changeset.from_mutation(self).write()
 
     @property
     def lists(self) -> dict[Path, str]:

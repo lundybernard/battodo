@@ -37,7 +37,7 @@ class ListCreation:
         RefusalError
             As `lists` raises it, before the first write.
         """
-        Changeset.from_mutation(self).write()
+        self.warnings = Changeset.from_mutation(self).write()
 
     @property
     def lists(self) -> dict[Path, str]:

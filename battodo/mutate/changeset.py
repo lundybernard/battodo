@@ -99,6 +99,11 @@ class Changeset:
         hold. After an import, the journal gives the lists: a list file
         that fails is a warning, and the events and the records stay.
 
+        Returns
+        -------
+        tuple[str, ...]
+            The warnings of the list files that failed after an import.
+
         Raises
         ------
         OSError
@@ -123,7 +128,7 @@ class Changeset:
         # Outside the block: an interrupt here must not take back an event
         # that a list file shows.
         if self._imported:
-            self._list_files.generate()
+            return self._list_files.generate()
         return ()
 
     @cached_property

@@ -26,7 +26,7 @@ class Annotation:
 
     def write(self) -> None:
         """Write the list, its log records and its events."""
-        Changeset.from_mutation(self).write()
+        self.warnings = Changeset.from_mutation(self).write()
 
     @property
     def lists(self) -> dict[Path, str]:

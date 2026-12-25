@@ -152,7 +152,9 @@ class WriteCommand(Command):
         return self._present(self._function(conf, now, **inputs))
 
     def _present(self, receipt: Any) -> str:
-        """Lay the receipt out."""
+        """Print the warnings of the receipt on stderr, and lay it out."""
+        for warning in receipt.warnings:
+            print(warning, file=sys.stderr)
         return self._text_view(receipt).text
 
 

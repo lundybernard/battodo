@@ -40,7 +40,7 @@ class Backfill:
         """
         if self._source.imported:
             if self.lists:
-                self._changeset.write()
+                self.warnings = self._changeset.write()
             return
         for listed in self.lists:
             listed.refuse_changed()
