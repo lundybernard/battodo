@@ -33,7 +33,10 @@ def todo_app(t: TestCase, source: object, **settings: str) -> TodoApp:
     # refuses a clock that is patched already.
     clock = Mock(spec=['now'], now=Mock(spec=['__call__'], return_value=NOW))
     t.enterContext(patch(CLOCK, clock))
-    return TodoApp(Session(get_config()))
+    app = TodoApp(Session(get_config()))
+    # A scroll then ends within the key press that starts it.
+    app.animation_level = 'none'
+    return app
 
 
 def rendered(widget: Widget) -> list[str]:
