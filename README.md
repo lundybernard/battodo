@@ -24,7 +24,7 @@ btodo --help
 
 ### Terminal UI
 
-`btodo-tui` reads the lists in a terminal UI, and it writes nothing. Start it
+`btodo-tui` shows the lists in a terminal UI, and it closes a task. Start it
 from a clone, in the environment that holds
 [Textual](https://textual.textualize.io/):
 
@@ -43,8 +43,28 @@ A task opens its fields, its description, its subtasks, and its notes.
 | `l` or `enter` | open the list or the task |
 | `h` or `escape` | go back |
 | `a` | on the home screen: show every list, a parked one too, or not |
+| `d` | on a task: complete it, after a question |
+| `x` | on a task: scratch it, after a question |
+| `J`, `K` | scroll a long message at the top down, or up |
 | `r` | read the source again |
 | `q` or `ctrl+c` | quit. While text is selected, `ctrl+c` copies it |
+
+The question shows the list, the id and the full title of the task, and the
+name that the record gets: see [The writer of a
+record](#the-writer-of-a-record). `y` closes the task, and `n` or `escape`
+goes back. The question takes no key that you pressed before it showed, and
+no `y` that comes less than a second after another `y`, as when you hold the
+key.
+
+A close needs the id of the task, because two tasks can have the same title.
+For a task without an id, the UI shows the command that gives it one. After
+your `y`, the UI reads the task again, and it refuses the close if the title
+or the list changed. The write can then wait up to five seconds for another
+`btodo`, and the UI does not compare the task again after that wait.
+
+The screens stay in use while the UI writes, and a quit waits for the end of
+the write. If the write has a message for you, the UI shows it and stays
+open. A write that never returns leaves no key that ends the program.
 
 A character that would show nothing, or that would change how the terminal
 shows the text, appears as `�`. A joined emoji appears as its parts in a row.
