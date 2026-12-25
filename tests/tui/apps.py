@@ -8,6 +8,7 @@ from unittest import TestCase
 from unittest.mock import Mock, patch
 
 from textual.app import App
+from textual.pilot import Pilot
 from textual.widget import Widget
 
 from battodo.conf import get_config
@@ -52,6 +53,21 @@ def shown(app: App[None], selector: str) -> str:
     """The lines with text of the one widget that `selector` names."""
     lines = rendered(app.screen.query_one(selector))
     return '\n'.join(line.rstrip() for line in lines if line.strip())
+
+
+async def footer(pilot: Pilot[None]) -> list[str]:
+    """Each key that the footer names, with what the key does.
+
+    A key that stands outside the terminal has no text.
+    """
+    await pilot.pause()
+    screen = pilot.app.screen
+    return [
+        ''.join(rendered(key)).strip()
+        if screen.region.contains_region(key.region)
+        else ''
+        for key in screen.query('FooterKey')
+    ]
 
 
 def cursor(app: App[None]) -> str:

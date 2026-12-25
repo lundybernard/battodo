@@ -1,0 +1,168 @@
+"""End-to-end tests of the list screen, with no terminal behind it."""
+
+from asyncio import sleep
+from unittest import IsolatedAsyncioTestCase
+
+from battodo.tui.screens import HomeScreen, LineList
+from tests.sources import source_dir, write
+
+from .apps import cursor, footer, shown, todo_app
+
+HOME = """\
+A list
+   3.0   3.0        One
+… and 2 more"""
+TITLE = 'A list — a-list'
+IN_FULL = """\
+   3.0   3.0        One
+   2.0   2.0        Two
+   1.0   1.0        Three"""
+
+
+class ListScreenTests(IsolatedAsyncioTestCase):
+    """End-to-end tests for battodo.tui.screens.ListScreen."""
+
+    def setUp(t) -> None:
+        t.source = source_dir(t)
+        write(
+            t.source,
+            'a-list',
+            '- [ ] One [P:3]',
+            '- [ ] Two [P:2]',
+            '- [ ] Three [P:1]',
+        )
+        write(t.source, 'attic', '- [ ] A parked task [P:2]', parked=True)
+
+    async def test_open(t) -> None:
+        parked = '   2.0   2.0        A parked task'
+        for label, keys, heading, lines in (
+            ('Enter on a heading', ['enter'], TITLE, IN_FULL),
+            ('l on a heading', ['l'], TITLE, IN_FULL),
+            ('the count of the rest', ['G', 'enter'], TITLE, IN_FULL),
+            (
+                'a parked list',
+                ['a', 'G', 'k', 'enter'],
+                'Attic (parked) — attic',
+                parked,
+            ),
+        ):
+            with t.subTest(label):
+                app = todo_app(t, t.source, top='1')
+
+                async with app.run_test(size=(70, 24)) as pilot:
+                    home = shown(app, 'LineList')
+                    await pilot.press(*keys)
+                    ret = (shown(app, '#heading'), shown(app, 'LineList'))
+
+                t.assertEqual(home, HOME)
+                t.assertEqual(ret, (heading, lines))
+
+    async def test_open_twice(t) -> None:
+        app = todo_app(t, t.source)
+
+        async with app.run_test() as pilot:
+            lines = app.screen.query_one(LineList)
+            lines.action_select()
+            lines.action_select()
+            await pilot.pause()
+            ret = len(app.screen_stack)
+
+        t.assertEqual(ret, 2)
+
+    async def test_lines_change(t) -> None:
+        app = todo_app(t, t.source, top='1')
+
+        async with app.run_test() as pilot:
+            await pilot.press('a', 'G', 'k')
+            home = app.screen
+            assert isinstance(home, HomeScreen)
+            # Both keys arrive before the first one opens the list.
+            home.query_one(LineList).action_select()
+            home.action_every_list()
+            await pilot.pause()
+            ret = shown(app, '#heading')
+
+        t.assertEqual(ret, 'Attic (parked) — attic')
+
+    async def test_fast_keys(t) -> None:
+        app = todo_app(t, t.source)
+
+        async with app.run_test() as pilot:
+            # Each key arrives before the screen of the last one is complete.
+            for key in ('l', 'h', 'l', 'h'):
+                app.simulate_key(key)
+                await sleep(0)
+            await pilot.press('h', 'l')
+            ret = shown(app, '#heading')
+
+        t.assertEqual(ret, TITLE)
+
+    async def test_back(t) -> None:
+        for key in ('escape', 'h'):
+            with t.subTest(key):
+                app = todo_app(t, t.source, top='1')
+
+                async with app.run_test(size=(70, 24)) as pilot:
+                    await pilot.press('G', 'enter')
+                    opened = len(app.screen_stack)
+                    await pilot.press(key)
+                    ret = (len(app.screen_stack), cursor(app))
+                    await pilot.press(key)
+                    depth = len(app.screen_stack)
+
+                t.assertEqual(opened, 2)
+                t.assertEqual(ret, (1, '… and 2 more'))
+                t.assertEqual(depth, 1)
+
+    async def test_keys(t) -> None:
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press('enter')
+            keys = await footer(pilot)
+            for key, line in (
+                ('G', '1.0   1.0        Three'),
+                ('g', '3.0   3.0        One'),
+                ('j', '2.0   2.0        Two'),
+                ('k', '3.0   3.0        One'),
+                ('down', '2.0   2.0        Two'),
+                ('up', '3.0   3.0        One'),
+            ):
+                with t.subTest(key):
+                    await pilot.press(key)
+                    ret = cursor(app)
+                    t.assertEqual(ret, line)
+            await pilot.press('q')
+
+        t.assertEqual(
+            keys,
+            [
+                'j Down',
+                'k Up',
+                'g First',
+                'G Last',
+                'l Open',
+                'r Read again',
+                'h Back',
+                'q Quit',
+            ],
+        )
+        t.assertEqual(app.return_code, 0)
+
+    async def test_read_again(t) -> None:
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(70, 24)) as pilot:
+            await pilot.press('enter')
+            write(t.source, 'a-list', '- [ ] Four [P:4]')
+            await pilot.press('r')
+            changed = shown(app, 'LineList')
+            (t.source / 'a-list.md').unlink()
+            await pilot.press('r')
+            gone = (shown(app, '#banner'), shown(app, 'LineList'))
+            await pilot.press('escape')
+            home = shown(app, 'LineList')
+
+        t.assertEqual(changed, '   4.0   4.0        Four')
+        t.assertEqual(gone, ('this list is not in the source any more', ''))
+        t.assertEqual(home, '')
