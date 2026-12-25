@@ -109,6 +109,36 @@ class TodoDocumentTests(TestCase):
 
             t.assertEqual(outside_tasks, [])
 
+    def test_loose_lines(t) -> None:
+        t.td.lines = ['# A list', '', '- [ ] A task', 'A note', '## Done']
+        t.td._owned = {2, 3}
+
+        ret = t.td.loose_lines
+
+        t.assertEqual(ret, ['# A list', '', '## Done'])
+
+    def test__owned(t) -> None:
+        with t.subTest('each line of the block of each task'):
+            t.td.tasks = [
+                Mock(spec=TaskNode, block=block) for block in ({2, 3}, {5})
+            ]
+
+            ret = t.td._owned
+
+            t.assertEqual(ret, {2, 3, 5})
+
+        with t.subTest('cached: one walk of the tasks'):
+            again = t.td._owned
+            t.assertIs(again, ret)
+
+        with t.subTest('none in a list with no task'):
+            empty = TodoDocument('## Open\n')
+            empty.tasks = []
+
+            ret = empty._owned
+
+            t.assertEqual(ret, set())
+
     @patch.object(TodoDocument, '_open_sections', new_callable=PropertyMock)
     def test_sections(t, open_sections: PropertyMock) -> None:
         open_sections.return_value = [[1, 2], [5]]

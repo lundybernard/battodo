@@ -156,6 +156,16 @@ class TodoDocument:
         return fence
 
     @property
+    def loose_lines(self) -> list[str]:
+        """Each line that belongs to no task, in file order."""
+        raise NotImplementedError
+
+    @cached_property
+    def _owned(self) -> set[int]:
+        """The index of each line that belongs to a task, as it was read."""
+        raise NotImplementedError
+
+    @property
     def ancestries(self) -> list[list['TaskNode']]:
         """Every open task at any depth, each with its ancestry.
 

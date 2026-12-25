@@ -83,7 +83,7 @@ STORED_FIELDS = [
 ]
 # Where a task with no due date sorts among the due dates of its ties.
 NO_DUE = 'zzzz'
-# A list file that holds this marker anywhere is never shown.
+# A list file that holds this marker in a comment line is never shown.
 PARKED = 'battodo:parked'
 # One list file covering the cases the hand-written suites name: an
 # open task, a finished one, a recurrence ahead of today, a one-off
@@ -103,15 +103,24 @@ KNOWN_LINES = [
 ABRIDGED_LINES = [
     f'- [ ] Open task {number} [P:{number}]' for number in range(1, 8)
 ]
-# A list file with the marker in one open task's title, so every case
-# reaches the parked path: a view shows neither task.
-PARKED_LINES = [
+# A list file with the marker in one open task's title: a view shows
+# both tasks.
+MARKED_TASK_LINES = [
     f'- [ ] A title holding {PARKED} [P:2]',
     '- [ ] An unmarked task [P:2]',
 ]
+# The same tasks and a comment line with the marker, so every case
+# reaches the parked path: a view shows neither task.
+PARKED_LINES = [*MARKED_TASK_LINES, f'<!-- {PARKED} -->']
 # The list files every case runs before the generated ones, in the
 # order they run.
-FIXED_LIST_FILES = [KNOWN_LINES, ABRIDGED_LINES, PARKED_LINES, PARENT_LINES]
+FIXED_LIST_FILES = [
+    KNOWN_LINES,
+    ABRIDGED_LINES,
+    MARKED_TASK_LINES,
+    PARKED_LINES,
+    PARENT_LINES,
+]
 
 LIST_FILES = st.lists(grammar.task_lines, max_size=8)
 
@@ -222,7 +231,12 @@ class WrittenList:
     @cached_property
     def held(self) -> list[TaskNode]:
         """The open tasks, or none where the list file is parked."""
-        return [] if PARKED in self.text else self.open_tasks
+        return [] if self.parked else self.open_tasks
+
+    @cached_property
+    def parked(self) -> bool:
+        """Whether a comment line of the list file holds the marker."""
+        return f'<!-- {PARKED} -->' in self.lines
 
     @cached_property
     def text(self) -> str:

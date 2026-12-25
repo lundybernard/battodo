@@ -38,39 +38,37 @@ class ListUpdateTests(TestCase):
         write.assert_called_once_with(sentinel.author)
         t.assertIs(t.lu.warnings, write.return_value)
 
+    @patch.object(ListUpdate, '_refuse_mark', autospec=True)
     @patch.object(ListUpdate, '_text', new_callable=PropertyMock)
-    def test_lists(t, text: PropertyMock) -> None:
+    def test_lists(t, text: PropertyMock, refuse_mark: MagicMock) -> None:
         text.return_value = 'the list as written'
+        written = {Path('/a-source/a-list.md'): 'the list as written'}
+        refusal = ValueError('stays parked')
+        refuse_mark.side_effect = refusal
 
-        with t.subTest('the new text, by the path'):
-            ret = t.lu.lists
-            t.assertEqual(
-                ret, {Path('/a-source/a-list.md'): 'the list as written'}
-            )
-
-        cases = {
-            'a mark that is there, where it stays': (True, 'battodo:parked'),
-            'no mark, where it goes': (False, 'the list as written'),
-        }
-        for name, (parked, written) in cases.items():
-            with t.subTest(name):
-                t.lu._parked, text.return_value = parked, written
+        for parked in (None, True):
+            with t.subTest('the new text, by the path', parked=parked):
+                t.lu._parked = parked
                 ret = t.lu.lists
-                t.assertEqual(ret, {Path('/a-source/a-list.md'): written})
+                t.assertEqual(ret, written)
 
         with t.subTest('a mark that btodo does not take out'):
-            text.return_value = '## Open\n- [ ] A battodo:parked task\n'
+            refuse_mark.reset_mock()
+            t.lu._parked = False
 
-            with t.assertRaises(list_update.RefusalError) as stays:
+            with t.assertRaises(ValueError) as stays:
                 _ = t.lu.lists
 
-            t.assertEqual(
-                str(stays.exception),
-                "'a-list' stays parked: btodo takes out only "
-                "'<!-- battodo:parked -->', and the line "
-                "'- [ ] A battodo:parked task' holds the mark too",
-            )
-            t.assertEqual(stays.exception.field, 'parked')
+            t.assertIs(stays.exception, refusal)
+
+        with t.subTest('no mark that stays'):
+            refuse_mark.reset_mock()
+            refuse_mark.side_effect = None
+
+            ret = t.lu.lists
+
+            t.assertEqual(ret, written)
+            refuse_mark.assert_called_once_with(t.lu, 'the list as written')
 
         with t.subTest('lists that the journal does not hold yet'):
             refusal = ValueError('no import')
@@ -80,6 +78,30 @@ class ListUpdateTests(TestCase):
                 _ = t.lu.lists
 
             t.assertIs(caught.exception, refusal)
+
+    @patch(f'{SRC}.TodoDocument', autospec=True)
+    def test__refuse_mark(t, todo_document: MagicMock) -> None:
+        document = Mock(spec=['loose_lines'], loose_lines=['# A list', ''])
+        todo_document.return_value = document
+
+        with t.subTest('no line that belongs to no task holds the marker'):
+            t.lu._refuse_mark('the list as written')
+            todo_document.assert_called_once_with('the list as written')
+
+        with t.subTest('one does'):
+            todo_document.reset_mock()
+            document.loose_lines = ['# A list', 'A battodo:parked line']
+
+            with t.assertRaises(list_update.RefusalError) as caught:
+                t.lu._refuse_mark('the list as written')
+
+            t.assertEqual(
+                str(caught.exception),
+                "'a-list' stays parked: btodo takes out only "
+                "'<!-- battodo:parked -->', and the line "
+                "'A battodo:parked line' holds the mark too",
+            )
+            t.assertEqual(caught.exception.field, 'parked')
 
     def test_lists_read(t) -> None:
         ret = t.lu.lists_read

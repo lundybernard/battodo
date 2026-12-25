@@ -6,9 +6,10 @@ the code.
 """
 
 from json import dumps
+from pathlib import Path
 from unittest import TestCase
 
-from battodo.lists import TodoSource
+from battodo.lists import TodoList, TodoSource
 from tests.journals import a_list, an_import
 from tests.sources import source_dir, write
 
@@ -17,6 +18,9 @@ A_TIME = '2026-10-01T00:00:00+00:00'
 LONGER_HEADING = '# Longer heading\n\n## Open-prefixed heading\n'
 # A document that shows the list format in a fenced example.
 GUIDE = '# Guide\n\n```markdown\n## Open\n\n- [ ] fenced example task\n```\n'
+MARK = '<!-- battodo:parked -->'
+OPEN = '## Open\n\n'
+TASK = '- [ ] A task\n'
 
 
 class TodoSourceTests(TestCase):
@@ -142,3 +146,56 @@ class TodoSourceTests(TestCase):
 
         # The longer name leads by path, and holds the shorter one.
         t.assertEqual(ret.path, path)
+
+
+class TodoListTests(TestCase):
+    """Contract tests for battodo.lists.TodoList."""
+
+    def test_parked(t) -> None:
+        cases = {
+            'the header': (f'# A list\n\n{MARK}\n\n{OPEN}{TASK}', True),
+            'the title line': (f'# A list {MARK}\n\n{OPEN}{TASK}', True),
+            'above the first task': (f'{OPEN}{MARK}\n{TASK}', True),
+            'a comment line under a task': (
+                f'{OPEN}{TASK}      {MARK}\n      A line.\n',
+                True,
+            ),
+            'a comment line between two tasks': (
+                f'{OPEN}{TASK}\n{MARK}\n\n- [ ] Another task\n',
+                True,
+            ),
+            # The parser reads such a line as a description line.
+            'a plain line between two tasks': (
+                f'{OPEN}{TASK}\nbattodo:parked\n\n- [ ] Another task\n',
+                False,
+            ),
+            'the footer': (f'{OPEN}{TASK}\n## Notes\n\n{MARK}\n', True),
+            'a task below Done': (
+                f'{OPEN}{TASK}\n## Done\n\n- [x] A battodo:parked task\n',
+                True,
+            ),
+            'a list with no task': (f'# A list\n\n{MARK}\n\n{OPEN}', True),
+            'no line': (f'# A list\n\n{OPEN}{TASK}', False),
+            'the title of a task': (
+                f'{OPEN}- [ ] A battodo:parked task\n',
+                False,
+            ),
+            'the title of a closed task': (
+                f'{OPEN}- [x] A battodo:parked task\n',
+                False,
+            ),
+            'a tag': (f'{OPEN}- [ ] A task [TAGS:battodo:parked]\n', False),
+            'a description line': (f'{OPEN}{TASK}      See {MARK}\n', False),
+            'a subtask': (
+                f'{OPEN}{TASK}  - [ ] A battodo:parked subtask\n',
+                False,
+            ),
+            'a description line of a subtask': (
+                f'{OPEN}{TASK}  - [ ] A subtask\n        See {MARK}\n',
+                False,
+            ),
+        }
+        for name, (text, expected) in cases.items():
+            with t.subTest(f'the marker in {name}'):
+                ret = TodoList(Path('/a-source/a-list.md'), text).parked
+                t.assertIs(ret, expected)

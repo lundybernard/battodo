@@ -203,7 +203,6 @@ class ListUpdateTests(TestCase):
 
     def test_refusal(t) -> None:
         mark = '<!-- battodo:parked -->'
-        run_on(t.source, 'task', 'ta02ab', 'update', '--title', f'A {mark}')
         before = file_texts(t.source)
         cases = {
             (*UPDATE,): 'nothing to update: name a title or a parked mark',
@@ -217,11 +216,6 @@ class ListUpdateTests(TestCase):
             ('list', 'no-list', 'update', '--title', 'A title'): (
                 f"no list named 'no-list' in {t.source}; "
                 'available: a-list, another-list'
-            ),
-            ('list', 'another-list', 'update', '--parked', 'no'): (
-                f"'another-list' stays parked: btodo takes out only '{mark}', "
-                f"and the line '- [ ] A {mark} [P:1] [ID:ta02ab]' holds the "
-                'mark too'
             ),
         }
         for args, refusal in cases.items():
@@ -295,6 +289,28 @@ class ListUnparkTests(TestCase):
                 t.assertEqual(ret, (f'updated {source}/{name}.md\n', '', 0))
                 t.assertEqual(files(source)[name], expected)
                 t.assertEqual(journal_texts(source), files(source))
+
+    def test_refusal(t) -> None:
+        """A marker that btodo did not write stays, below the tasks too."""
+        mark = '<!--battodo:parked-->\n'
+        task = '- [ ] A battodo:parked task'
+        lists = {
+            'above-the-tasks': f'{mark}## Open\n{task} [ID:ta03ab]\n',
+            'below-done': f'## Open\n{task} [ID:ta04ab]\n\n## Done\n{mark}',
+        }
+        source = an_imported_source(t, **lists)
+        before = file_texts(source)
+        for name in lists:
+            with t.subTest(name):
+                ret = run_on(source, 'list', name, 'update', '--parked', 'no')
+
+                refusal = (
+                    f"'{name}' stays parked: btodo takes out only "
+                    "'<!-- battodo:parked -->', and the line "
+                    "'<!--battodo:parked-->' holds the mark too\n"
+                )
+                t.assertEqual(ret, ('', refusal, 1))
+                t.assertEqual(file_texts(source), before)
 
 
 class ListSourceTests(TestCase):

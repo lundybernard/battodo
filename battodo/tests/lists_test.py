@@ -766,15 +766,21 @@ class TodoListTests(TestCase):
         todo_document.assert_called_once_with('a-list text')
 
     def test_parked(t) -> None:
-        with t.subTest('a list that holds the marker'):
-            t.tl.text = '# A list\n\n<!-- battodo:parked -->\n'
-            ret = t.tl.parked
-            t.assertIs(ret, True)
+        cases = {
+            'the marker in a line that belongs to no task': (
+                ['# A list', '<!-- battodo:parked -->', ''],
+                True,
+            ),
+            'no such line with it': (['# A list', '', ''], False),
+        }
+        for name, (loose_lines, expected) in cases.items():
+            with t.subTest(name):
+                t.tl.document = Mock(spec=['loose_lines'])
+                t.tl.document.loose_lines = loose_lines
 
-        with t.subTest('a list without it'):
-            t.tl.text = '# A list\n'
-            ret = t.tl.parked
-            t.assertIs(ret, False)
+                ret = t.tl.parked
+
+                t.assertIs(ret, expected)
 
     @patch(f'{SRC}.category_order', autospec=True)
     @patch.object(TodoList, 'name', new_callable=PropertyMock)
