@@ -46,10 +46,17 @@ def rendered(widget: Widget) -> list[str]:
 
 def style(widget: Widget, y: int) -> str:
     """The text style of the first word on the line `y` of `widget`."""
-    line = widget.render_line(y)
-    word = next(segment for segment in line if segment.text.strip())
+    return styles(widget, y)[0]
+
+
+def styles(widget: Widget, y: int) -> list[str]:
+    """The text style of each part of the line `y` of `widget`."""
     names = ('bold', 'dim', 'underline')
-    return ' '.join(name for name in names if getattr(word.style, name))
+    return [
+        ' '.join(name for name in names if getattr(part.style, name))
+        for part in widget.render_line(y)
+            if part.text.strip()
+    ]  # fmt: skip
 
 
 def shown(app: App[None], selector: str) -> str:

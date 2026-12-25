@@ -95,6 +95,24 @@ class Block:
     title: str
     text: str
 
+    @property
+    def entries(self) -> tuple['Entry', ...]:
+        """The lines of the part."""
+        raise NotImplementedError
+
+
+@dataclass(frozen=True)
+class Entry:
+    """One line of a block: what the program says of it, then its text.
+
+    `mark` holds no stored text: it is the label of a field, the box of a
+    subtask, the day of a note, or an indent. A widget gives it a style of
+    its own.
+    """
+
+    mark: str
+    text: str
+
 
 class _Fields:
     """The fields of one task as labelled lines."""
