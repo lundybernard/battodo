@@ -21,9 +21,10 @@ class TextualImportTests(TestCase):
     def test_importers(t) -> None:
         imports = package_imports()
         for name, expected in (
-            ('textual', {'battodo.tui.app'}),
+            ('textual', {'battodo.tui.app', 'battodo.tui.screens'}),
             ('rich', set()),
             ('battodo.tui.app', {'battodo.tui.run'}),
+            ('battodo.tui.screens', {'battodo.tui.app'}),
         ):
             with t.subTest(name):
                 ret = {
