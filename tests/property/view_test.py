@@ -24,12 +24,14 @@ from unittest.mock import patch
 from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
-from battodo.lists import TodoSource
+from battodo.lists import TodoList, TodoSource
 from battodo.parser import TaskNode, TodoDocument, parse_date
 from battodo.present import SelectionJsonView, View
 from battodo.present.selection import RANK_PLACES
+from battodo.projection import Projection
 from battodo.rank import DEFAULT_DUE_CURVE, multiplier, parse_curve, rank
 from battodo.view import TOP_N, Selection
+from tests.journals import a_record, an_import
 from tests.sources import temporary_source
 
 from .rank_test import PARENT_LINES, earliest_due
@@ -83,7 +85,7 @@ STORED_FIELDS = [
 ]
 # Where a task with no due date sorts among the due dates of its ties.
 NO_DUE = 'zzzz'
-# A list file that holds this marker anywhere is never shown.
+# A list file that holds this marker in a comment line is never shown.
 PARKED = 'battodo:parked'
 # One list file covering the cases the hand-written suites name: an
 # open task, a finished one, a recurrence ahead of today, a one-off
@@ -103,17 +105,33 @@ KNOWN_LINES = [
 ABRIDGED_LINES = [
     f'- [ ] Open task {number} [P:{number}]' for number in range(1, 8)
 ]
-# A list file with the marker in one open task's title, so every case
-# reaches the parked path: a view shows neither task.
-PARKED_LINES = [
+# A list file with the marker in one open task's title: a view shows
+# both tasks.
+MARKED_TASK_LINES = [
     f'- [ ] A title holding {PARKED} [P:2]',
     '- [ ] An unmarked task [P:2]',
 ]
+# The same tasks and a comment line with the marker, so every case
+# reaches the parked path: a view shows neither task.
+PARKED_LINES = [*MARKED_TASK_LINES, f'<!-- {PARKED} -->']
 # The list files every case runs before the generated ones, in the
 # order they run.
-FIXED_LIST_FILES = [KNOWN_LINES, ABRIDGED_LINES, PARKED_LINES, PARENT_LINES]
+FIXED_LIST_FILES = [
+    KNOWN_LINES,
+    ABRIDGED_LINES,
+    MARKED_TASK_LINES,
+    PARKED_LINES,
+    PARENT_LINES,
+]
 
 LIST_FILES = st.lists(grammar.task_lines, max_size=8)
+# A text of a task that holds the marker, in a comment or outside one.
+MARKED_TEXTS = st.builds(
+    '{}{}{}'.format,
+    grammar.plain_text(max_size=8),
+    st.sampled_from([PARKED, f'<!-- {PARKED} -->', f'<!-- {PARKED}: later']),
+    grammar.plain_text(max_size=8),
+)
 
 
 def fuzz(test: Callable[..., None]) -> Callable[..., None]:
@@ -222,7 +240,12 @@ class WrittenList:
     @cached_property
     def held(self) -> list[TaskNode]:
         """The open tasks, or none where the list file is parked."""
-        return [] if PARKED in self.text else self.open_tasks
+        return [] if self.parked else self.open_tasks
+
+    @cached_property
+    def parked(self) -> bool:
+        """Whether a comment line of the list file holds the marker."""
+        return f'<!-- {PARKED} -->' in self.lines
 
     @cached_property
     def text(self) -> str:
@@ -327,6 +350,72 @@ def headings(out: list[str]) -> list[str]:
     first column.
     """
     return [line for line in out[1:] if line and not line.startswith(' ')]
+
+
+class ParkedStateTests(TestCase):
+    """Property tests for the parked state of a list.
+
+    No text of a task changes the parked state of its list. The header
+    alone decides it here, with or without the comment.
+    """
+
+    @given(text=MARKED_TEXTS, parked=st.booleans())
+    @settings(deadline=None)
+    def test_file(t, text: str, parked: bool) -> None:
+        """The file of a source with no import."""
+        todo = TodoList(Path(f'{CATEGORY}.md'), marked_list(text, parked))
+
+        ret = todo.parked
+
+        t.assertIs(ret, parked)
+
+    @given(text=MARKED_TEXTS, parked=st.booleans())
+    @settings(deadline=None)
+    def test_journal(t, text: str, parked: bool) -> None:
+        """An import, then an add and an update of a task."""
+        texts = {'title': text, 'description': text, 'TAGS': text}
+        snapshot = {
+            'title': text,
+            'description': text,
+            'done': False,
+            'fields': {'TAGS': text},
+            'list': CATEGORY,
+        }
+        events = [
+            an_import(CATEGORY, marked_list(text, parked)),
+            a_record('TaskAdded', 'ta02ab', snapshot=snapshot),
+            a_record(
+                'TaskUpdated',
+                'ta01ab',
+                snapshot=snapshot,
+                delta={name: ['', value] for name, value in texts.items()},
+            ),
+        ]
+        state = Projection(events).lists[CATEGORY]
+
+        ret = state.parked
+
+        t.assertIs(ret, parked)
+        # The replay took the add.
+        t.assertEqual(len(state.children), 2)
+
+
+def marked_list(text: str, parked: bool) -> str:
+    """A list, parked or not, with `text` in each text of its task.
+
+    A line of a description that starts with a comment is no text of the
+    task, so another text stands before `text` there.
+    """
+    header = [f'<!-- {PARKED} -->', ''] if parked else []
+    lines = [
+        *header,
+        '## Open',
+        '',
+        f'- [ ] {text} [TAGS:{text}] [ID:ta01ab]',
+        f'      A line. {text}',
+        f'  - [ ] {text}',
+    ]
+    return '\n'.join([*lines, ''])
 
 
 class SelectionJsonViewTests(TestCase):

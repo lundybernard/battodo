@@ -234,13 +234,14 @@ class ListState:
     """One list: its name, its top-level tasks, and the lines around them.
 
     `header` holds the lines before the first task, and `footer` the lines
-    after the last one.
+    after the last one. `parked` says whether the list opts out of views.
     """
 
     name: str
     header: list[str]
     footer: list[str]
     children: list['TaskState'] = field(default_factory=list)
+    parked: bool = False
 
     @classmethod
     def from_snapshot(cls, snapshot: dict[str, Any]) -> 'ListState':
@@ -255,6 +256,11 @@ class ListState:
             for child in snapshot['children']
         ]
         return state
+
+    @property
+    def marked_lines(self) -> list[str]:
+        """Each line of the header or the footer that holds a parked mark."""
+        raise NotImplementedError
 
     @property
     def title(self) -> str | None:

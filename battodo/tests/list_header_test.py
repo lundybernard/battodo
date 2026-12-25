@@ -93,6 +93,7 @@ class ListHeaderTests(TestCase):
                 f' {MARK}',
             ),
             'no mark': ('# A list', ''),
+            'the marker outside a comment': ('# A battodo:parked list', ''),
         }
         for name, (line, expected) in cases.items():
             with t.subTest(name):
@@ -186,3 +187,21 @@ class ListHeaderTests(TestCase):
                 t.lh._lines = lines
                 ret = t.lh._text
                 t.assertEqual(ret, expected)
+
+    def test_marked_lines(t) -> None:
+        marked = [
+            MARK,
+            f'# A list {MARK}',
+            '<!--battodo:parked-->',
+            '<!-- battodo:parked: later -->',
+        ]
+        plain = [
+            '# A battodo:parked list',
+            '<!-- See battodo:parked -->',
+            '',
+        ]
+        t.lh._lines = [*marked, *plain]
+
+        ret = t.lh.marked_lines
+
+        t.assertEqual(ret, marked)

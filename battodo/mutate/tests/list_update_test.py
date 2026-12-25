@@ -12,11 +12,10 @@ class ListUpdateTests(TestCase):
     """Unit tests for battodo.mutate.list_update.ListUpdate."""
 
     def setUp(t) -> None:
-        t.todo = Mock(spec=['name', 'path', 'text', 'parked'])
+        t.todo = Mock(spec=['name', 'path', 'text'])
         t.todo.name = 'a-list'
         t.todo.path = Path('/a-source/a-list.md')
         t.todo.text = 'the list as read'
-        t.todo.parked = False
         t.source = Mock(spec=list_update.TodoSource)
         t.source.path = Path('/a-source')
         t.source.named.return_value = t.todo
@@ -38,28 +37,33 @@ class ListUpdateTests(TestCase):
         write.assert_called_once_with(sentinel.author)
         t.assertIs(t.lu.warnings, write.return_value)
 
+    @patch.object(ListUpdate, '_edited', new_callable=PropertyMock)
     @patch.object(ListUpdate, '_text', new_callable=PropertyMock)
-    def test_lists(t, text: PropertyMock) -> None:
-        text.return_value = 'the list as written'
-
-        with t.subTest('the new text, by the path'):
-            ret = t.lu.lists
-            t.assertEqual(
-                ret, {Path('/a-source/a-list.md'): 'the list as written'}
-            )
-
+    def test_lists(t, text: PropertyMock, edited: PropertyMock) -> None:
+        text.return_value = 'the list with a battodo:parked task'
+        edited.return_value = Mock(spec=['marked_lines'])
         cases = {
-            'a mark that is there, where it stays': (True, 'battodo:parked'),
-            'no mark, where it goes': (False, 'the list as written'),
+            'the new text, by the path': (None, ['a mark']),
+            'a mark that is there, where it stays': (True, ['a mark']),
+            'no mark, where it goes': (False, []),
         }
-        for name, (parked, written) in cases.items():
+        for name, (parked, marked_lines) in cases.items():
             with t.subTest(name):
-                t.lu._parked, text.return_value = parked, written
+                edited.reset_mock()
+                t.lu._parked = parked
+                edited.return_value.marked_lines = marked_lines
+
                 ret = t.lu.lists
-                t.assertEqual(ret, {Path('/a-source/a-list.md'): written})
+
+                t.assertEqual(
+                    ret, {Path('/a-source/a-list.md'): text.return_value}
+                )
 
         with t.subTest('a mark that btodo does not take out'):
-            text.return_value = '## Open\n- [ ] A battodo:parked task\n'
+            edited.reset_mock()
+            t.lu._parked = False
+            text.return_value = 'the list as written'
+            edited.return_value.marked_lines = ['a longer mark', 'another']
 
             with t.assertRaises(list_update.RefusalError) as stays:
                 _ = t.lu.lists
@@ -68,7 +72,7 @@ class ListUpdateTests(TestCase):
                 str(stays.exception),
                 "'a-list' stays parked: btodo takes out only "
                 "'<!-- battodo:parked -->', and the line "
-                "'- [ ] A battodo:parked task' holds the mark too",
+                "'a longer mark' holds the mark too",
             )
             t.assertEqual(stays.exception.field, 'parked')
 
@@ -108,20 +112,21 @@ class ListUpdateTests(TestCase):
         t.assertEqual(ret, [('ListUpdated', 'list/li01ab', payload, None)])
 
     @patch(f'{SRC}.ListText', autospec=True)
+    @patch.object(ListUpdate, '_edited', new_callable=PropertyMock)
+    def test__text(t, edited: PropertyMock, list_text: MagicMock) -> None:
+        ret = t.lu._text
+        t.assertIs(ret, list_text.return_value.text)
+        list_text.assert_called_once_with(edited.return_value)
+
     @patch(f'{SRC}.replace', autospec=True)
     @patch.object(ListUpdate, '_delta', new_callable=PropertyMock)
     @patch.object(ListUpdate, '_state', new_callable=PropertyMock)
-    def test__text(
-        t,
-        state: PropertyMock,
-        delta: PropertyMock,
-        replace: MagicMock,
-        list_text: MagicMock,
+    def test__edited(
+        t, state: PropertyMock, delta: PropertyMock, replace: MagicMock
     ) -> None:
-        ret = t.lu._text
+        ret = t.lu._edited
 
-        t.assertIs(ret, list_text.return_value.text)
-        list_text.assert_called_once_with(replace.return_value)
+        t.assertIs(ret, replace.return_value)
         # The state of the source stays as the journal gives it.
         replace.assert_called_once_with(state.return_value)
         replace.return_value.edit.assert_called_once_with(delta.return_value)
@@ -129,7 +134,9 @@ class ListUpdateTests(TestCase):
     @patch.object(ListUpdate, '_title', new_callable=PropertyMock)
     @patch.object(ListUpdate, '_state', new_callable=PropertyMock)
     def test__delta(t, state: PropertyMock, title: PropertyMock) -> None:
-        state.return_value = Mock(spec=['title'], title='A list')
+        state.return_value = Mock(
+            spec=['title', 'parked'], title='A list', parked=False
+        )
         cases = {
             'a new title': (
                 ('A new title', None),

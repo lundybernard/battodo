@@ -103,3 +103,8 @@ class ListHeader:
     def _text(self) -> str:
         """The lines as one text, with a line break before each line."""
         return ''.join(f'\n{line}' for line in self._lines)
+
+    @property
+    def marked_lines(self) -> list[str]:
+        """Each line that holds a parked mark, in any form of the comment."""
+        raise NotImplementedError

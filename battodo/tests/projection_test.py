@@ -463,23 +463,29 @@ class ListStateTests(TestCase):
         with t.subTest('no change'):
             t.a_list.edit({})
             t.assertEqual(t.a_list.header, ['# A list', '## Open'])
+            t.assertIs(t.a_list.parked, False)
 
         with t.subTest('a title'):
             t.a_list.edit({'title': ['A list', 'A new title']})
 
             t.assertEqual(t.a_list.header, ['# A new title'])
+            t.assertIs(t.a_list.parked, False)
             named.titled.assert_called_once_with('A new title')
 
         with t.subTest('a list that is parked'):
             t.a_list.edit({'parked': [False, True]})
+
+            t.assertIs(t.a_list.parked, True)
             t.assertEqual(t.a_list.header, ['a mark'])
             t.assertEqual(t.a_list.footer, ['## Done'])
 
         with t.subTest('a list that is not parked any more'):
             t.a_list.header = ['# A new title']
+            t.a_list.parked = True
 
             t.a_list.edit({'parked': [True, False]})
 
+            t.assertIs(t.a_list.parked, False)
             t.assertEqual(t.a_list.header, ['no mark'])
             t.assertEqual(t.a_list.footer, ['no mark below'])
 
@@ -527,8 +533,11 @@ class ListStateTests(TestCase):
                 t.assertEqual(t.a_list.header, header)
                 t.assertEqual(t.a_list.footer, footer)
 
+    @patch.object(ListState, 'marked_lines', new_callable=PropertyMock)
     @patch(f'{SRC}.TaskState', autospec=True)
-    def test_from_snapshot(t, task_state: MagicMock) -> None:
+    def test_from_snapshot(
+        t, task_state: MagicMock, marked_lines: PropertyMock
+    ) -> None:
         header, footer = ['# A list', '## Open', ''], ['', '## Done']
         snapshot = {
             'name': 'a-list',
@@ -551,6 +560,23 @@ class ListStateTests(TestCase):
         # The state holds copies, so that a replay leaves the record alone.
         t.assertIsNot(ret.header, header)
         t.assertIsNot(ret.footer, footer)
+
+        snapshot['children'] = []
+        for marked, parked in ((['a mark'], True), ([], False)):
+            with t.subTest('parked by a marked line', parked=parked):
+                marked_lines.reset_mock()
+                marked_lines.return_value = marked
+
+                ret = ListState.from_snapshot(snapshot)
+
+                t.assertIs(ret.parked, parked)
+
+    @patch(f'{SRC}.ListHeader', autospec=True)
+    def test_marked_lines(t, list_header: MagicMock) -> None:
+        ret = t.a_list.marked_lines
+
+        t.assertIs(ret, list_header.return_value.marked_lines)
+        list_header.assert_called_once_with(['# A list', '## Open', ''])
 
     def test_take(t) -> None:
         with t.subTest('the first task goes under the last line with text'):

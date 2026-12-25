@@ -343,13 +343,16 @@ class TodoSourceTests(TestCase):
     def test__journal_list(
         t, list_text: MagicMock, todo_list: MagicMock
     ) -> None:
-        state = a_list('a-list')
+        state = Mock(spec=['name', 'parked'], parked=sentinel.parked)
+        state.name = 'a-list'
 
         ret = t.ts._journal_list(state)
 
         t.assertIs(ret, todo_list.return_value)
         todo_list.assert_called_once_with(
-            Path('/a-source/a-list.md'), list_text.return_value.text
+            Path('/a-source/a-list.md'),
+            list_text.return_value.text,
+            sentinel.parked,
         )
         list_text.assert_called_once_with(state)
 
@@ -749,7 +752,20 @@ class TodoListTests(TestCase):
     """Unit tests for battodo.lists.TodoList."""
 
     def setUp(t) -> None:
-        t.tl = TodoList(Path('/a-source/a-list.md'), 'a-list text')
+        t.tl = TodoList(
+            Path('/a-source/a-list.md'),
+            'a-list text',
+            # Default: parked=None,
+        )
+
+    def test___init__(t) -> None:
+        with t.subTest('default parameters'):
+            ret = t.tl._raw_parked
+            t.assertIsNone(ret)
+
+        with t.subTest('the parked state that the journal holds'):
+            todo = TodoList(t.tl.path, 'a-list text', parked=True)
+            t.assertIs(todo._raw_parked, True)
 
     def test_name(t) -> None:
         ret = t.tl.name
@@ -765,16 +781,30 @@ class TodoListTests(TestCase):
         t.assertIs(again, ret)
         todo_document.assert_called_once_with('a-list text')
 
-    def test_parked(t) -> None:
-        with t.subTest('a list that holds the marker'):
-            t.tl.text = '# A list\n\n<!-- battodo:parked -->\n'
-            ret = t.tl.parked
-            t.assertIs(ret, True)
+    @patch(f'{SRC}.ListHeader', autospec=True)
+    def test_parked(t, list_header: MagicMock) -> None:
+        t.tl.document = Mock(
+            spec=['loose_lines'], loose_lines=sentinel.loose_lines
+        )
+        for marked, parked in ((['a mark'], True), ([], False)):
+            with t.subTest('a list from its file', marked=marked):
+                list_header.reset_mock()
+                list_header.return_value.marked_lines = marked
 
-        with t.subTest('a list without it'):
-            t.tl.text = '# A list\n'
-            ret = t.tl.parked
-            t.assertIs(ret, False)
+                ret = t.tl.parked
+
+                t.assertIs(ret, parked)
+                list_header.assert_called_once_with(sentinel.loose_lines)
+
+        for marked, parked in ((['a mark'], False), ([], True)):
+            with t.subTest('a list from the journal', parked=parked):
+                list_header.reset_mock()
+                list_header.return_value.marked_lines = marked
+                t.tl._raw_parked = parked
+
+                ret = t.tl.parked
+
+                t.assertIs(ret, parked)
 
     @patch(f'{SRC}.category_order', autospec=True)
     @patch.object(TodoList, 'name', new_callable=PropertyMock)

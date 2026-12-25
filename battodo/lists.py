@@ -402,12 +402,16 @@ class TodoList:
     """One todo list of a source: the path of its file, and its text.
 
     The text comes from the file or from the journal. No file needs to
-    stand at the path of a list from the journal.
+    stand at the path of a list from the journal. `parked` is the parked
+    state that the journal holds, or None for a list from its file.
     """
 
-    def __init__(self, path: Path, text: str) -> None:
+    def __init__(
+        self, path: Path, text: str, parked: bool | None = None
+    ) -> None:
         self.path = path
         self.text = text
+        self._raw_parked = parked
 
     @property
     def name(self) -> str:

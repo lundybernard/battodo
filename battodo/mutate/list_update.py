@@ -108,6 +108,11 @@ class ListUpdate:
         return ListText(state).text
 
     @property
+    def _edited(self) -> ListState:
+        """The state with the changes, as the replay of the record gives it."""
+        raise NotImplementedError
+
+    @property
     def _delta(self) -> dict[str, list[Any]]:
         """The old and the new value of each change."""
         delta = {
