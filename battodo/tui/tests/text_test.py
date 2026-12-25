@@ -1,6 +1,6 @@
 from unittest import TestCase
 
-from ..text import many_lines, one_line
+from ..text import error_text, many_lines, one_line, shortened
 
 BESIDE = (
     '~\xa0\xac\xae\u061b\u061d\u115e\u1161\u17b3\u1810\u200a\u2010\u2027'
@@ -129,6 +129,32 @@ CASES = (
     ('letters that look alike', 'a\u0430\uff41', 'a\u0430\uff41'),
     ('the characters beside each class', BESIDE, BESIDE),
 )
+
+
+class ShortenedTests(TestCase):
+    """Unit tests for battodo.tui.text.shortened."""
+
+    def test_length(t) -> None:
+        for label, text, expected in (
+            ('a text at the limit', 'abcd', 'abcd'),
+            ('a text above it', 'abcde', 'ab…de'),
+        ):
+            with t.subTest(label):
+                ret = shortened(text, 4)
+                t.assertEqual(ret, expected)
+
+
+class ErrorTextTests(TestCase):
+    """Unit tests for battodo.tui.text.error_text."""
+
+    def test_reason(t) -> None:
+        for error, expected in (
+            (OSError('why'), 'why'),
+            (KeyError(), 'KeyError'),
+        ):
+            with t.subTest(expected):
+                ret = error_text(error)
+                t.assertEqual(ret, expected)
 
 
 class OneLineTests(TestCase):

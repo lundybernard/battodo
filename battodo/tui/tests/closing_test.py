@@ -1,0 +1,107 @@
+from pathlib import Path
+from unittest import TestCase
+from unittest.mock import Mock
+
+from ..closing import Closing, Outcome, RefusalError, TaskReceipt
+
+
+class ClosingTests(TestCase):
+    """Unit tests for battodo.tui.closing.Closing."""
+
+    def setUp(t) -> None:
+        t.closing = Closing('a-list', 'ab12cd', 'A task', scratch=False)
+
+    def test_require_id(t) -> None:
+        with t.subTest('a task with an id'):
+            t.closing.require_id()
+
+        with t.subTest('a task without an id'):
+            closing = Closing('a-list', '', 'A task', scratch=False)
+
+            with t.assertRaises(RefusalError) as caught:
+                closing.require_id()
+
+            t.assertEqual(
+                str(caught.exception),
+                'it has no id. On the command line, a note gives it one: '
+                "btodo task '<a part of its title>' note '<a note>'",
+            )
+
+    def test_progress(t) -> None:
+        for label, title, name in (
+            ('a short title', 'A task', "'A task'"),
+            ('a long title', 'x' * 99 + 'y' * 99, f"'{'x' * 30}…{'y' * 30}'"),
+        ):
+            with t.subTest(label):
+                closing = Closing('a-list', 'ab12cd', title, scratch=False)
+                ret = closing.progress
+                t.assertEqual(
+                    ret,
+                    f'closing {name}: a quit waits for the end of this write, '
+                    'and no other write starts before it',
+                )
+
+    def test_after_change(t) -> None:
+        ret = t.closing.after_change('b-list')
+        message = (
+            "'A task' is not closed: its title or its list is not the one "
+            'that the question showed'
+        )
+        t.assertEqual(ret, Outcome(False, 'b-list', (message,)))
+
+    def test_after_refusal(t) -> None:
+        for label, error, reason in (
+            ('no field', RefusalError('why'), 'why'),
+            (
+                'a field of the UI',
+                RefusalError('why', field='selector'),
+                'id: why',
+            ),
+            (
+                'another field',
+                RefusalError('why', field='actor'),
+                'actor: why',
+            ),
+            ('an error of another type', OSError('why'), 'why'),
+        ):
+            with t.subTest(label):
+                ret = t.closing.after_refusal(error)
+                message = f"'A task' is not closed: {reason}"
+                t.assertEqual(ret, Outcome(False, 'a-list', (message,)))
+
+    def test_after_failure(t) -> None:
+        for label, error, reason in (
+            ('an error with a text', OSError('why'), 'why'),
+            ('an error without a text', KeyError(), 'KeyError'),
+        ):
+            with t.subTest(label):
+                ret = t.closing.after_failure(error)
+                message = (
+                    f"'A task' can be closed or not: {reason}; look at the "
+                    'task before you repeat the change'
+                )
+                t.assertEqual(ret, Outcome(False, 'a-list', (message,)))
+
+    def test_after_write(t) -> None:
+        for label, due, warnings, messages in (
+            ('a plain close', None, (), ()),
+            ('a warning', None, ('a', 'b'), ('a', 'b')),
+            (
+                'a repeating task',
+                '2026-08-12',
+                ('a',),
+                (
+                    'a',
+                    "'A task' repeats: it is open again, and due 2026-08-12",
+                ),
+            ),
+        ):
+            with t.subTest(label):
+                task = Mock(spec=['due'], due=due) if due else None
+                receipt = TaskReceipt(
+                    task, 'ab12cd', ('a line',), Path('a-list.md'), warnings
+                )
+
+                ret = t.closing.after_write(receipt)
+
+                t.assertEqual(ret, Outcome(True, 'a-list', messages))
