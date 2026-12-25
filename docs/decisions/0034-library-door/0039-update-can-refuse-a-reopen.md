@@ -1,6 +1,6 @@
 # 0039 — An update can refuse a reopen
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-24
 
 ## Context

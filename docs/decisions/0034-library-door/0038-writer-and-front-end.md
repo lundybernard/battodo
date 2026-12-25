@@ -1,6 +1,6 @@
 # 0038 — A record names its writer and its front end
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-24
 
 ## Context

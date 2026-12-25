@@ -1,6 +1,6 @@
 # 0036 — A write returns a receipt
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-24
 
 ## Context

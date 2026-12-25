@@ -1,6 +1,6 @@
 # 0035 — One door returns objects
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-24
 
 ## Context

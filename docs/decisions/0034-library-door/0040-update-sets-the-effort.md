@@ -1,6 +1,6 @@
 # 0040 — Update sets the effort of a task
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-24
 
 ## Context

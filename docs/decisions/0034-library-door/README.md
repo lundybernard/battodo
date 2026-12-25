@@ -23,9 +23,9 @@ Branch: `library-door-adr` — Refs: #203 (the prototype of the terminal UI)
 
 | # | Title | Status |
 | - | ----- | ------ |
-| [0035](0035-one-door-returns-objects.md) | One door returns objects | Proposed |
-| [0036](0036-a-write-returns-a-receipt.md) | A write returns a receipt | Proposed |
-| [0037](0037-one-base-class-for-refusals.md) | One refusal base class | Proposed |
-| [0038](0038-writer-and-front-end.md) | Writer and front end | Proposed |
-| [0039](0039-update-can-refuse-a-reopen.md) | Update can refuse a reopen | Proposed |
-| [0040](0040-update-sets-the-effort.md) | Update sets the effort | Proposed |
+| [0035](0035-one-door-returns-objects.md) | One door returns objects | Accepted |
+| [0036](0036-a-write-returns-a-receipt.md) | A write returns a receipt | Accepted |
+| [0037](0037-one-base-class-for-refusals.md) | One refusal base class | Accepted |
+| [0038](0038-writer-and-front-end.md) | Writer and front end | Accepted |
+| [0039](0039-update-can-refuse-a-reopen.md) | Update can refuse a reopen | Accepted |
+| [0040](0040-update-sets-the-effort.md) | Update sets the effort | Accepted |
