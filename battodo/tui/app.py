@@ -20,7 +20,8 @@ from .session import Session
 from .task_page import QuestionPage
 from .text import one_line
 
-# A `y` confirms after this time without another key, in seconds.
+# A `y` confirms, and an `o` opens the form, after this time without another
+# key, in seconds.
 _QUIET = 0.5
 
 
@@ -51,7 +52,7 @@ class TodoApp(App[None]):
         return HomeScreen(self._session)
 
     def on_key(self, event: Key) -> None:
-        """Keep a key from a question that does not take it.
+        """Keep a key from a screen that does not take it.
 
         Every key passes here, and Textual then gives it to the highest
         screen. That screen can be younger than the key.
@@ -60,7 +61,7 @@ class TodoApp(App[None]):
         self._last_key = event
         if self._top is None:
             event.prevent_default()
-        elif isinstance(self._top, QuestionScreen) and not (
+        elif isinstance(self._top, QuestionScreen | LineScreen) and not (
             self._top.takes(event, hurried=hurried)
         ):
             event.prevent_default()
@@ -71,7 +72,7 @@ class TodoApp(App[None]):
             event.prevent_default()
 
     def _hurries(self, key: Key) -> bool:
-        """Whether `key` follows the last one too soon to confirm."""
+        """Whether `key` follows the last one too soon to start a change."""
         last = self._last_key
         return last is not None and key.time - last.time < (
             REPEAT if last.key == key.key else _QUIET
