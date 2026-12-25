@@ -56,7 +56,9 @@ class PageScreen(Screen[None]):
     }
     """
     BINDINGS: ClassVar[list[BindingType]] = [
-        Binding('r', 'read_again', 'Read again')
+        Binding('r', 'read_again', 'Read again'),
+        Binding('J', 'scroll_banner(1)', 'Banner down', show=False),
+        Binding('K', 'scroll_banner(-1)', 'Banner up', show=False),
     ]
 
     def __init__(self, session: Session, pane: Widget) -> None:
@@ -92,6 +94,14 @@ class PageScreen(Screen[None]):
 
     def show(self) -> None:
         """Show the page in the pane. Each screen has its own page."""
+
+    def action_scroll_banner(self, lines: int) -> None:
+        """Scroll a banner that is longer than its part of the screen.
+
+        A key can arrive before the screen has its banner.
+        """
+        for banner in self.query(Banner):
+            banner.scroll_relative(y=lines)
 
     def on_option_list_option_selected(
         self, event: OptionList.OptionSelected
