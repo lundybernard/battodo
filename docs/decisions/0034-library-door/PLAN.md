@@ -324,7 +324,7 @@ request that makes the change.
    rules for one input.
 2. **A bad `format` is named first** (2). The CLI checks `format` before it
    calls the door. Beside a bad `view.top` or `view.all`, and in `completed`
-   on a directory that is no source, `main` names the other fault first.
+   beside any fault of `source_dir`, `main` names the other fault first.
    `view`, `task show` and `task history` still name a bad source first,
    because the CLI reads their warnings before the format. The alternative
    keeps the order of `main` and drops R2.
