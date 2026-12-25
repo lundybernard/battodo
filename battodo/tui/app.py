@@ -4,7 +4,7 @@ from functools import partial
 from typing import Any, ClassVar
 
 from textual.app import App
-from textual.binding import BindingType
+from textual.binding import Binding, BindingType
 from textual.events import Key
 from textual.screen import Screen
 from textual.worker import Worker, WorkerState
@@ -26,9 +26,16 @@ class TodoApp(App[None]):
 
     TITLE = 'battodo'
     ENABLE_COMMAND_PALETTE = False
-    BINDINGS: ClassVar[list[BindingType]] = [('q,ctrl+c', 'quit', 'Quit')]
+    BINDINGS: ClassVar[list[BindingType]] = [
+        ('q,ctrl+c', 'quit', 'Quit'),
+        # The `ctrl+q` of Textual has priority: it overtakes the keys that
+        # wait, and a `y` can be one of them.
+        Binding('ctrl+q', 'quit', show=False),
+    ]
     # The screen that asked for the last write.
     _task_screen: TaskScreen
+    # Whether the user quit while a write ran.
+    _quits = False
 
     def __init__(self, session: Session) -> None:
         super().__init__()
@@ -95,6 +102,16 @@ class TodoApp(App[None]):
             work = partial(self._session.close, asked.closing)
             self.run_worker(work, thread=True)
 
+    async def action_quit(self) -> None:
+        """End the program, or have the end of a write do so.
+
+        A write that has a message for the user keeps the program open.
+        """
+        if self._session.writes:
+            self._quits = True
+        else:
+            self.exit()
+
     async def on_worker_state_changed(
         self, event: Worker.StateChanged
     ) -> None:
@@ -108,6 +125,10 @@ class TodoApp(App[None]):
         The user can stand on another screen by this time, and stays there.
         """
         self._session.end(outcome)
+        quits, self._quits = self._quits, False
+        if quits and not outcome.messages:
+            self.exit()
+            return
         self._task_screen.follow(outcome.list_name)
         if outcome.closed and self._task_screen.is_active:
             # The screen below shows itself.
