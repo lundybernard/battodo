@@ -119,7 +119,8 @@ class LineText:
         """
         if '\n' in self._raw_text or '\r' in self._raw_text:
             raise RefusalError(
-                f'{self._name} must hold no line break, not {self._raw_text!r}',
+                f'{self._name} must hold no line break, '
+                f'not {self._raw_text!r}',
                 field=self._field,
             )
         return self._raw_text

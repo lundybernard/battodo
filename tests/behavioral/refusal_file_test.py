@@ -2,8 +2,12 @@ from collections.abc import Callable
 from functools import partial
 from unittest import TestCase
 
-from battodo.lib import complete_item, get_completed, get_view
-from battodo.refusal import RefusalError
+from battodo.lib import (
+    RefusalError,
+    complete_item,
+    get_completed,
+    get_view,
+)
 from tests.environment import configured
 from tests.sources import empty_dir, held, make_source, write
 

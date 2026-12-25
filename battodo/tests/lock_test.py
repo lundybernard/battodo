@@ -50,10 +50,10 @@ class SourceLockTests(TestCase):
         with t.subTest('an error in the wait closes the directory'):
             wait_until.reset_mock()
             release.reset_mock()
-            failure = TimeoutError('a refusal')
+            failure = LockedError('a refusal')
             wait_until.side_effect = failure
 
-            with t.assertRaises(TimeoutError) as caught:
+            with t.assertRaises(LockedError) as caught:
                 t.sl.__enter__()
 
             t.assertIs(caught.exception, failure)
