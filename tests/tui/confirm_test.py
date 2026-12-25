@@ -2,7 +2,6 @@
 
 from functools import partial
 from threading import Event
-from time import monotonic
 from typing import Any
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import patch
@@ -16,8 +15,10 @@ from battodo.tui.forms import QuestionScreen
 
 from .apps import shown, todo_app
 from .closes import (
+    after_real_keys,
     close_source,
     ended,
+    key_at,
     no_quiet_time,
     questions,
     settled,
@@ -242,18 +243,3 @@ class QuitTests(IsolatedAsyncioTestCase):
         t.assertIn("'A [b]task[/b]' is not closed: ", banner)
         t.assertEqual((ret, after, app.return_code), (None, None, 0))
         t.assertEqual(len(written(t.source)), 1)
-
-
-def after_real_keys() -> float:
-    """A time later than each key that a test presses, in whole seconds.
-
-    A whole number plus an eighth of a second is exact as a float.
-    """
-    return round(monotonic()) + 60.0
-
-
-def key_at(time: float, name: str) -> Key:
-    """The press of a key at `time`, on the clock of `monotonic`."""
-    key = Key(name, name)
-    key.time = time
-    return key
