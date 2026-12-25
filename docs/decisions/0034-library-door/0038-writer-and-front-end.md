@@ -28,6 +28,22 @@ comes from a tool that is no front end. The key is additive, so
 `schema_version` stays 1
 ([ADR 0004](../0000-project-bootstrap/0004-storage-architecture.md)).
 
+`actor` and `front_end` are labels that the writing program supplies. Any
+program that can write the journal can set or change them. They do not
+prove who wrote a record. No rule of btodo grants, refuses, merges or
+orders anything by them.
+
+A reader of the two fields follows one rule:
+
+- An absent, wrongly typed or badly formed value reads as "not recorded".
+- An unknown `front_end` reads as unknown. The reader does not refuse or
+  skip the record for it.
+- A text form replaces control characters, direction marks, and line and
+  paragraph separators. A JSON form keeps the ASCII escapes of
+  `json.dumps`.
+- A terminal UI passes the value as plain content, never as a string that
+  the UI library reads as markup.
+
 ## Options considered
 
 ### Two fields (chosen)
@@ -68,5 +84,7 @@ the program. A setting could contradict it.
   enters the repository.
 - `agent` in a record without `front_end` says nothing about who wrote it.
 - A third front end adds its name to the set of values.
-- No command shows either field yet. A reader that does must accept a
-  record without `front_end`.
+- No command shows either field yet. The first one that does carries the
+  tests of the rule for a reader.
+- A name that no record can hold stops every write. A later version can
+  widen the set of characters, but it cannot change old records.

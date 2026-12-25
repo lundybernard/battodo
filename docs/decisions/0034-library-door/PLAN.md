@@ -39,12 +39,12 @@ item_count(value: str) -> int                                   # unchanged
   `list_name`, `day` and `nested` are public on `main`.
 - **`call`** is the name of the function of the door that the front end
   calls next, such as `'get_view'`. The two command sets of
-  `cli/command.py` move into `lib` with these names as members.
-  `get_lists` joins the calls that read the lists, and `get_closed_tasks`
-  those that read the journal. `call` replaces `with_journal`, which leaves
-  the rule to the caller. The two functions stay apart, because the CLI
-  reads the clock between them, and an unknown time zone must keep its
-  place among the messages.
+  `cli/command.py` move below the door, into `source_warnings.py`, and
+  `lib` exports the two functions. `get_lists` joins the calls that read
+  the lists, and `get_closed_tasks` those that read the journal. `call`
+  replaces `with_journal`, which leaves the rule to the caller. The two
+  functions stay apart, because the CLI reads the clock between them, and
+  an unknown time zone must keep its place among the messages.
 
 Each read resolves its object before it returns, in the order in which the
 presenters meet the refusals on `main`:
@@ -204,16 +204,23 @@ has an output format. `DEFAULT_PERIOD` and `PERIODS` stay.
   counts as absent.
 - The default is the name that the user database gives for the effective
   user id of the process. An environment variable such as `USER` does not
-  decide it. An id without a name reads as its number.
+  decide it.
+- A name matches `[A-Za-z0-9_][A-Za-z0-9._@+-]{0,63}` in full. A configured
+  name of another form stops every write before its first change, with the
+  field `actor`. No read checks it.
+- The record holds `uid:<number>` when the user id has no entry, an empty
+  one, or a name of another form. A name holds no `:`, so no name looks
+  like that form.
 - `schema_version` stays 1, because the key is additive. No code on `main`
-  reads `metadata`, so an old record reads as before. A later reader takes
-  an absent `front_end` as not recorded.
+  reads `metadata`, so an old record reads as before. The rule for a later
+  reader stands in [ADR 0038](0038-writer-and-front-end.md).
 - `Journal.append`, `extend` and `extended` take `front_end: str | None =
   None`, and leave the key out for `None`. The import script is no front
   end: it keeps its actor `import` and names no front end.
 - A frozen dataclass in a new module, `battodo/author.py`, holds the two
   facts: `Author(actor: str, front_end: FrontEnd)`. The door builds it with
-  `Author.from_config(conf, front_end)`.
+  `Author.from_config(conf, front_end)`, one time per call and before the
+  lock.
 - `write` of each write object, each verb of `Task`, and `Changeset.write`
   take `author: Author`. It replaces the constant `ACTOR` in
   `mutate/changeset.py`.
