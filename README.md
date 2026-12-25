@@ -24,6 +24,10 @@ btodo --help
 
 ## Usage
 
+By default, each change records the name of your account in the journal,
+permanently. To record another name, set `BATTODO_ACTOR` first: see
+[The writer of a record](#the-writer-of-a-record).
+
 ```bash
 btodo init              # start a new source in the configured directory
 btodo list chores create  # make a list; the first one too
@@ -293,6 +297,9 @@ it comes from the command line only
 ([ADR 0024](docs/decisions/0024-cli-inputs-config-and-command.md)).
 
 - `source_dir` — the directory the lists are read from. `~/todo`.
+- `actor` — the name that each new record of the journal gives its writer.
+  Empty, which takes the name of your account; see
+  [The writer of a record](#the-writer-of-a-record).
 - `view.top` — how many items a category shows. `5`, and `--top` on the
   command line overrides it.
 - `view.all` — whether `view` shows every open item and every category,
@@ -415,6 +422,41 @@ The item was `view.source_dir`, and the variable
 `BATTODO_VIEW_SOURCE_DIR`. btodo refuses both old names, because a run
 that ignores one reads `~/todo`
 ([ADR 0033](docs/decisions/0033-source-dir-at-the-top-level.md)).
+
+### The writer of a record
+
+Each change adds a record to the journal, and the record names its writer
+([ADR 0038](docs/decisions/0034-library-door/0038-writer-and-front-end.md)).
+The name is a label. btodo checks only its form, so the name does not
+prove who made a change. Without `actor`, btodo records the name of your
+account. The journal is permanent, so the name stays in it and in every
+copy of it. Set another name before the first change:
+
+```bash
+export BATTODO_ACTOR=me
+```
+
+- A new name starts with the next change. The records before it keep the
+  old name, and btodo has no command that takes a name out.
+- An empty value does not hide your account: btodo then records its name.
+  Pick a word, such as `me`.
+- In a config file, write the value in quotes. `false` does not switch the
+  name off there: btodo then records your account.
+- btodo reads one config file, and one environment table of that file. A
+  run that reads another file or table does not find the `actor` that you
+  set. The variable covers every run that has it in its environment.
+- A `battodo.toml` in the working directory takes the place of your own
+  file in `~/.config/battodo`, unless the run names a config file. Its
+  `actor` is then the recorded name, and without one btodo records your
+  account. A `BATTODO_ACTOR` that is not empty outranks every file.
+- Do not put `actor` in a config file that you commit or share. Everyone
+  who uses that file writes under your name.
+
+A name holds 1 to 64 ASCII letters, digits or `._@+-`, and starts with a
+letter, a digit or `_`. Under any other name, a change stops with exit 1
+and writes nothing, and a view still works. An account without a name of
+that form is recorded as `uid:<number>`. With `--debug`, each change prints
+the name that it records, and whether you configured it.
 
 ## Development
 
