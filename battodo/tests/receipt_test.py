@@ -32,6 +32,7 @@ class TaskReceiptTests(TestCase):
             ret,
             TaskReceipt(
                 task=sentinel.task,
+                task_id='ta01ab',
                 entries=('an entry', 'another entry'),
                 path=Path('/a-source/a-list.md'),
                 warnings=('a warning',),

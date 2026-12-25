@@ -33,6 +33,7 @@ class TaskReceipt:
     """
 
     task: TaskNode | None
+    task_id: str
     entries: tuple[str, ...]
     path: Path
     warnings: tuple[str, ...]
@@ -50,6 +51,7 @@ class TaskReceipt:
         selection = TaskSelection(source, written.task_id)
         return cls(
             task=selection.by_id(written.path),
+            task_id='',
             entries=tuple(entries),
             path=written.path,
             warnings=written.warnings,

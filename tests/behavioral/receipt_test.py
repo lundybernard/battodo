@@ -141,6 +141,74 @@ class TaskReceiptTests(TestCase):
 
             t.assertIsNone(ret.task)
 
+    # The draw of an id is random, so the test pins it.
+    @patch('battodo.lists.new_task_id', autospec=True)
+    def test_task_id(t, new_task_id: MagicMock) -> None:
+        """The receipt of each write of a task names it by its id."""
+        new_task_id.return_value = 'nw01ab'
+        # Each case: the write, its inputs, then the id of the task.
+        cases: dict[str, tuple[Callable[..., Any], dict[str, Any], str]] = {
+            'a new task': (
+                add_item,
+                {'list_name': 'a-list', 'title': 'A new task'},
+                'nw01ab',
+            ),
+            'a new subtask': (
+                add_subtask,
+                {'selector': 'ta01ab', 'title': 'A step'},
+                'nw01ab',
+            ),
+            'an update': (
+                update_item,
+                {'selector': 'ta01ab', 'priority': '5'},
+                'ta01ab',
+            ),
+            'a move': (
+                update_item,
+                {'selector': 'ta01ab', 'list_name': 'b-list'},
+                'ta01ab',
+            ),
+            'a reopen': (update_item, {'selector': 'cl01ab'}, 'cl01ab'),
+            'a note': (
+                annotate_item,
+                {'selector': 'ta01ab', 'text': 'A note'},
+                'ta01ab',
+            ),
+            'a completion': (complete_item, {'selector': 'ta01ab'}, 'ta01ab'),
+            'a completion of a repeating task': (
+                complete_item,
+                {'selector': 'ch01ab'},
+                'ch01ab',
+            ),
+            'a scratch': (
+                complete_item,
+                {'selector': 'ta01ab', 'scratch': True},
+                'ta01ab',
+            ),
+        }
+        for name, (call, inputs, expected) in cases.items():
+            with t.subTest(name):
+                conf, path = a_source(t, '- [ ] A closed task [ID:cl01ab]')
+                write(path.parent, 'b-list')
+                complete_item(conf, NOW, front_end='cli', selector='cl01ab')
+
+                ret = call(conf, NOW, front_end='cli', **inputs)
+
+                t.assertEqual(ret.task_id, expected)
+
+    def test_id_from_close(t) -> None:
+        """A task with no id gets one at its close, and it reopens the task."""
+        conf, _ = a_source(t)
+
+        closed = complete_item(conf, NOW, front_end='cli', selector='no id')
+        reopened: Any = update_item(
+            conf, NOW, front_end='cli', selector=closed.task_id
+        )
+
+        t.assertIsNone(closed.task)
+        t.assertEqual(reopened.task.title, 'A task with no id')
+        t.assertEqual(reopened.task_id, closed.task_id)
+
 
 class SourceWriteReceiptTests(TestCase):
     """Behavioral tests for the receipts that hold no task."""
