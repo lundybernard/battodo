@@ -112,7 +112,7 @@ class TerminalBoundaryTests(TestCase):
             with t.subTest(name):
                 t.assertEqual(written_streams(source), set())
 
-        with t.subTest('the reader finds a print of the CLI'):
+        with t.subTest('the reader finds both streams of the CLI'):
             streams = [
                 written_streams(source)
                 for name, source in sources.items()
@@ -121,4 +121,4 @@ class TerminalBoundaryTests(TestCase):
 
             found = set().union(*streams)
 
-            t.assertIn('print', found)
+            t.assertEqual(found, {'print', 'stderr'})

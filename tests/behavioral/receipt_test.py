@@ -9,6 +9,7 @@ from os import strerror
 from pathlib import Path
 from typing import Any
 from unittest import TestCase
+from unittest.mock import MagicMock, patch
 
 from battodo.lib import (
     add_item,
@@ -32,30 +33,36 @@ A_REPEAT = '- [ ] A chore [DUE:2026-08-01] [REPEAT:7d] [ID:ch01ab]'
 class TaskReceiptTests(TestCase):
     """Behavioral tests for the receipt of a write that names one task."""
 
-    def test_open_task(t) -> None:
+    # The draw of an id is random, so the test pins it.
+    @patch('battodo.lists.new_task_id', autospec=True)
+    def test_open_task(t, new_task_id: MagicMock) -> None:
         """The task of the receipt is the task after the write."""
+        new_task_id.return_value = 'nw01ab'
         # Each case: the write, its inputs, then the title and the fields
-        # of the task after it. A new id is the one in the entry.
+        # of the task after it.
         cases: dict[str, tuple[Callable[..., Any], dict[str, Any], Any]] = {
             'a new task': (
                 add_item,
                 {'list_name': 'a-list', 'title': 'A new task', 'loe': '2'},
-                ('A new task', {'LOE': '2', 'ADDED': '2026-08-05'}),
+                (
+                    'A new task',
+                    {'LOE': '2', 'ADDED': '2026-08-05', 'ID': 'nw01ab'},
+                ),
             ),
             'a new subtask': (
                 add_subtask,
                 {'selector': 'ta01ab', 'title': 'A step'},
-                ('A step', {}),
+                ('A step', {'ID': 'nw01ab'}),
             ),
             'an update': (
                 update_item,
                 {'selector': 'ta01ab', 'title': 'Renamed', 'priority': '5'},
-                ('Renamed', {'P': '5'}),
+                ('Renamed', {'P': '5', 'ID': 'ta01ab'}),
             ),
             'a note on a task with no id': (
                 annotate_item,
                 {'selector': 'no id', 'text': 'A note'},
-                ('A task with no id', {}),
+                ('A task with no id', {'ID': 'nw01ab'}),
             ),
             'a completion of a repeating task: its next due date': (
                 complete_item,
@@ -66,6 +73,7 @@ class TaskReceiptTests(TestCase):
                         'DUE': '2026-08-12',
                         'REPEAT': '7d',
                         'ADDED': '2026-08-05',
+                        'ID': 'ch01ab',
                     },
                 ),
             ),
@@ -76,11 +84,7 @@ class TaskReceiptTests(TestCase):
 
                 ret = call(conf, NOW, front_end='cli', **inputs)
 
-                fields = dict(ret.task.fields)
-                task_id = fields.pop('ID')
-                t.assertEqual((ret.task.title, fields), expected)
-                if call is not complete_item:
-                    t.assertIn(f'[ID:{task_id}]', ret.entries[0])
+                t.assertEqual((ret.task.title, ret.task.fields), expected)
 
     def test_closed_task(t) -> None:
         """A close gives no task, also where an open title quotes its id."""
@@ -109,11 +113,12 @@ class TaskReceiptTests(TestCase):
         conf, path = a_source(t)
         joined = write(path.parent, 'b-list')
 
-        ret = update_item(
+        ret: Any = update_item(
             conf, NOW, front_end='cli', selector='ta01ab', list_name='b-list'
         )
 
         t.assertEqual(ret.path, joined)
+        t.assertEqual(ret.task.task_id, 'ta01ab')
         t.assertEqual(ret.entries, (A_TASK,))
 
     def test_copied_id(t) -> None:
