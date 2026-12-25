@@ -8,6 +8,7 @@ from tests.samples import (
     A_LIST,
     A_TASK,
     A_TASK_CHILDREN,
+    AUTHOR,
     NO_ID_TASK,
     a_source,
     annotation_of,
@@ -28,7 +29,7 @@ class AnnotationTests(TestCase):
         with t.subTest('the list and the journal hold its values'):
             unidentified = annotation_of(t.source, 'A task with no id')
 
-            unidentified.write()
+            unidentified.write(AUTHOR)
 
             written = (t.source / 'a-list.md').read_text(encoding='utf-8')
             t.assertEqual(
@@ -47,7 +48,7 @@ class AnnotationTests(TestCase):
             utime(path, ns=(0, 0))
             noted = annotation_of(source, 'ta01ab')
 
-            noted.write()
+            noted.write(AUTHOR)
 
             t.assertEqual(path.stat().st_mtime_ns, 0)
             t.assertEqual(journaled(source), as_journaled(noted.events))

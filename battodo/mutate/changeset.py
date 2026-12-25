@@ -5,6 +5,7 @@ from json import dumps
 from pathlib import Path
 from typing import Any, Protocol
 
+from ..author import Author
 from ..completed_log import (
     ATTRIBUTES_MARK,
     DONE_STATUS,
@@ -24,8 +25,6 @@ LOG_STATUSES = {
     COMPLETED_EVENT: DONE_STATUS,
     SCRATCHED_EVENT: SCRATCHED_STATUS,
 }
-# Whom every journal event names as its actor.
-ACTOR = 'agent'
 
 
 class Changeset:
@@ -90,7 +89,7 @@ class Changeset:
                     'again, then repeat the change'
                 )
 
-    def write(self) -> tuple[str, ...]:
+    def write(self, author: Author) -> tuple[str, ...]:
         """Write the events, then the log records, then each list.
 
         A list that holds its text already is not written, so file sync
@@ -98,6 +97,11 @@ class Changeset:
         out again, so the journal records no change that the lists do not
         hold. After an import, the journal gives the lists: a list file
         that fails is a warning, and the events and the records stay.
+
+        Parameters
+        ----------
+        author : Author
+            Whom each event names.
 
         Returns
         -------
@@ -119,7 +123,7 @@ class Changeset:
         self._refuse_unencodable()
         with (
             Journal(self._source).extended(
-                self._events, actor=ACTOR, source_file=self._path.name
+                self._events, actor=author.actor, source_file=self._path.name
             ),
             CompletedLog(self._source).appended(entries),
         ):

@@ -32,11 +32,11 @@ class AdditionTests(TestCase):
     def test_write(t, changeset: MagicMock) -> None:
         t.assertEqual(t.ad.warnings, ())
 
-        t.ad.write()
+        t.ad.write(sentinel.author)
 
         changeset.from_mutation.assert_called_once_with(t.ad)
         write = changeset.from_mutation.return_value.write
-        write.assert_called_once_with()
+        write.assert_called_once_with(sentinel.author)
         t.assertIs(t.ad.warnings, write.return_value)
 
     @patch.object(Addition, 'path', new_callable=PropertyMock)
@@ -231,11 +231,11 @@ class SubtaskAdditionTests(TestCase):
     def test_write(t, changeset: MagicMock) -> None:
         t.assertEqual(t.sa.warnings, ())
 
-        t.sa.write()
+        t.sa.write(sentinel.author)
 
         changeset.from_mutation.assert_called_once_with(t.sa)
         write = changeset.from_mutation.return_value.write
-        write.assert_called_once_with()
+        write.assert_called_once_with(sentinel.author)
         t.assertIs(t.sa.warnings, write.return_value)
 
     @patch.object(SubtaskAddition, 'path', new_callable=PropertyMock)

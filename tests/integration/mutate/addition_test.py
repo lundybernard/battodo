@@ -9,6 +9,7 @@ from tests.events import as_journaled, journaled
 from tests.samples import (
     A_LIST,
     ANOTHER_LIST,
+    AUTHOR,
     DESCRIPTION,
     DESCRIPTION_LINES,
     TODAY,
@@ -39,7 +40,7 @@ class AdditionTests(TestCase):
 
     def test_write(t) -> None:
         with t.subTest('the list and the journal hold its values'):
-            t.ad.write()
+            t.ad.write(AUTHOR)
 
             written = (t.source / 'a-list.md').read_text(encoding='utf-8')
             t.assertEqual({t.source / 'a-list.md': written}, t.ad.lists)
@@ -52,7 +53,7 @@ class AdditionTests(TestCase):
             title = 'A task that draws an id in use'
             added = Addition(TodoSource(source), 'a-list', title, {}, TODAY)
 
-            added.write()
+            added.write(AUTHOR)
 
             t.assertEqual(journaled(source), [('TaskAdded', 'task/nw01ab')])
 

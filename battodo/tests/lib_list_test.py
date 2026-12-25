@@ -11,15 +11,17 @@ SRC = 'battodo.lib'
 class CreateListTests(TestCase):
     """Unit tests for battodo.lib.create_list."""
 
+    Author: MagicMock
     ListCreation: MagicMock
     SourceLock: MagicMock
     TodoSource: MagicMock
 
     def setUp(t) -> None:
-        for target in ('ListCreation', 'SourceLock', 'TodoSource'):
+        for target in ('Author', 'ListCreation', 'SourceLock', 'TodoSource'):
             patcher = patch(f'{SRC}.{target}', autospec=True)
             setattr(t, target, patcher.start())
             t.addCleanup(patcher.stop)
+        t.author = t.Author.from_config.return_value = sentinel.author
         t.creation = t.ListCreation.return_value
         t.creation.path = Path('/a-source/a-list.md')
         t.creation.warnings = ('a warning',)
@@ -52,27 +54,34 @@ class CreateListTests(TestCase):
 
     def test_locked(t) -> None:
         steps = locked_steps(
-            t.SourceLock, t.TodoSource.from_config, t.creation.write
+            t.Author,
+            t.SourceLock,
+            t.TodoSource.from_config,
+            t.creation.write,
         )
 
         create_list(sentinel.conf, front_end='cli', list_name='a-list')
 
+        t.creation.write.assert_called_once_with(t.author)
+        t.Author.from_config.assert_called_once_with(sentinel.conf, 'cli')
         t.SourceLock.from_config.assert_called_once_with(sentinel.conf)
-        t.assertEqual(steps, ['lock', 'source', 'write', 'free'])
+        t.assertEqual(steps, ['author', 'lock', 'source', 'write', 'free'])
 
 
 class UpdateListTests(TestCase):
     """Unit tests for battodo.lib.update_list."""
 
+    Author: MagicMock
     ListUpdate: MagicMock
     SourceLock: MagicMock
     TodoSource: MagicMock
 
     def setUp(t) -> None:
-        for target in ('ListUpdate', 'SourceLock', 'TodoSource'):
+        for target in ('Author', 'ListUpdate', 'SourceLock', 'TodoSource'):
             patcher = patch(f'{SRC}.{target}', autospec=True)
             setattr(t, target, patcher.start())
             t.addCleanup(patcher.stop)
+        t.author = t.Author.from_config.return_value = sentinel.author
         t.update = t.ListUpdate.return_value
         t.update.path = Path('/a-source/a-list.md')
         t.update.warnings = ('a warning',)
@@ -109,10 +118,15 @@ class UpdateListTests(TestCase):
 
     def test_locked(t) -> None:
         steps = locked_steps(
-            t.SourceLock, t.TodoSource.from_config, t.update.write
+            t.Author,
+            t.SourceLock,
+            t.TodoSource.from_config,
+            t.update.write,
         )
 
         update_list(sentinel.conf, front_end='cli', list_name='a-list')
 
+        t.update.write.assert_called_once_with(t.author)
+        t.Author.from_config.assert_called_once_with(sentinel.conf, 'cli')
         t.SourceLock.from_config.assert_called_once_with(sentinel.conf)
-        t.assertEqual(steps, ['lock', 'source', 'write', 'free'])
+        t.assertEqual(steps, ['author', 'lock', 'source', 'write', 'free'])

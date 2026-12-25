@@ -6,6 +6,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import Any
 
+from ..author import Author
 from ..journal import ADDED_EVENT, Event
 from ..lists import TodoList, TodoSource
 from ..parser import TaskNode, TodoDocument
@@ -24,7 +25,7 @@ class Backfill:
         self.today = today
         self.warnings: tuple[str, ...] = ()
 
-    def write(self) -> None:
+    def write(self, author: Author) -> None:
         """Write each list that holds a task to stamp.
 
         After an import, the lists are one write: a list file that fails is
@@ -40,12 +41,12 @@ class Backfill:
         """
         if self._source.imported:
             if self._lists:
-                self.warnings = self._changeset.write()
+                self.warnings = self._changeset.write(author)
             return
         for listed in self._lists:
             listed.refuse_changed()
         for listed in self._lists:
-            listed.write()
+            listed.write(author)
 
     @property
     def _changeset(self) -> Changeset:
@@ -106,9 +107,9 @@ class ListBackfill:
         """
         Changeset.from_mutation(self).refuse_changed()
 
-    def write(self) -> None:
+    def write(self, author: Author) -> None:
         """Write the list, its log records and its events."""
-        Changeset.from_mutation(self).write()
+        Changeset.from_mutation(self).write(author)
 
     @property
     def lists(self) -> dict[Path, str]:

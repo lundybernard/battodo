@@ -17,6 +17,7 @@ from pathlib import Path
 
 from batconf import Configuration
 
+from .author import Author
 from .lists import TodoSource
 from .mutate import (
     Annotation,
@@ -106,6 +107,8 @@ class Task:
         fields: dict[str, str],
         description: str | None = None,
         attrs: dict[str, str] | None = None,
+        *,
+        author: Author,
     ) -> SubtaskAddition:
         """Write a new subtask, last in the block of the task.
 
@@ -120,6 +123,8 @@ class Task:
             line.
         attrs : dict[str, str] or None
             The attributes of the add, by key.
+        author : Author
+            Whom each event names.
 
         Returns
         -------
@@ -142,16 +147,18 @@ class Task:
             description,
             attrs,
         )
-        addition.write()
+        addition.write(author)
         return addition
 
-    def annotate(self, attrs: dict[str, str]) -> Annotation:
+    def annotate(self, attrs: dict[str, str], *, author: Author) -> Annotation:
         """Write a note on the task: its attributes, on their own event.
 
         Parameters
         ----------
         attrs : dict[str, str]
             The attributes of the note, by key.
+        author : Author
+            Whom each event names.
 
         Returns
         -------
@@ -168,13 +175,15 @@ class Task:
             refusal is raised before anything is written.
         """
         annotation = Annotation(self, attrs)
-        annotation.write()
+        annotation.write(author)
         return annotation
 
     def complete(
         self,
         attrs: dict[str, str] | None = None,
         scratched: bool = False,
+        *,
+        author: Author,
     ) -> Completion:
         """Write the close of the task: its completion, or its scratch.
 
@@ -184,6 +193,8 @@ class Task:
             The attributes of the close, by key.
         scratched : bool
             Whether the close abandons the task without completing it.
+        author : Author
+            Whom each event names.
 
         Returns
         -------
@@ -202,7 +213,7 @@ class Task:
             is raised before anything is written.
         """
         completion = Completion(self, attrs, scratched)
-        completion.write()
+        completion.write(author)
         return completion
 
     def update(
@@ -210,6 +221,8 @@ class Task:
         edit: SuppliedEdit,
         attrs: dict[str, str] | None = None,
         with_subtasks: bool = False,
+        *,
+        author: Author,
     ) -> Update:
         """Write an edit of the open task, or its move to another list.
 
@@ -224,6 +237,8 @@ class Task:
         with_subtasks : bool
             Whether to open the closed subtasks too, which an open task
             refuses.
+        author : Author
+            Whom each event names.
 
         Returns
         -------
@@ -244,7 +259,7 @@ class Task:
             anything is written.
         """
         update = Update(self, edit, attrs, with_subtasks)
-        update.write()
+        update.write(author)
         return update
 
     def reopen(
@@ -252,6 +267,8 @@ class Task:
         edit: SuppliedEdit,
         attrs: dict[str, str] | None = None,
         with_subtasks: bool = False,
+        *,
+        author: Author,
     ) -> Reopen:
         """Open the closed task again, with the edit written to it.
 
@@ -268,6 +285,8 @@ class Task:
             The attributes of the reopen, by key.
         with_subtasks : bool
             Whether to open each closed subtask below the task too.
+        author : Author
+            Whom each event names.
 
         Returns
         -------
@@ -290,7 +309,7 @@ class Task:
             refusal is raised before anything is written.
         """
         reopen = Reopen(self, edit, attrs, with_subtasks)
-        reopen.write()
+        reopen.write(author)
         return reopen
 
     @property

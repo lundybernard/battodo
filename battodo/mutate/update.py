@@ -4,6 +4,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import Any
 
+from ..author import Author
 from ..journal import UPDATED_EVENT, Event
 from ..lists import TodoList
 from ..parser import Ancestry, TaskNode, TodoDocument
@@ -39,7 +40,7 @@ class Update:
         self._with_subtasks = with_subtasks
         self.warnings: tuple[str, ...] = ()
 
-    def write(self) -> None:
+    def write(self, author: Author) -> None:
         """Write the list, its log records and its events.
 
         Raises
@@ -47,7 +48,7 @@ class Update:
         RefusalError, SelectionError, ListError
             As `lists` raises them, before the first write.
         """
-        self.warnings = Changeset.from_mutation(self).write()
+        self.warnings = Changeset.from_mutation(self).write(author)
 
     @property
     def lists(self) -> dict[Path, str]:

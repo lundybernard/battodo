@@ -12,6 +12,9 @@ FrontEnd = Literal['cli', 'tui']
 # Every front end, in the order in which a refusal lists them.
 _FRONT_ENDS: tuple[FrontEnd, ...] = ('cli', 'tui')
 
+# Whom every journal event names as its actor.
+ACTOR = 'agent'
+
 _NAME_RE = re.compile(r'[A-Za-z0-9_][A-Za-z0-9._@+-]{0,63}')
 # A name holds no `:`, so no name reads as an account without one. The
 # largest user id has 10 digits.
@@ -56,7 +59,7 @@ class Author:
         RefusalError
             `front_end` is unknown.
         """
-        raise NotImplementedError
+        return cls(ACTOR, front_end)
 
 
 def _refuse_unfit(name: str) -> None:

@@ -38,11 +38,11 @@ class CompletionTests(TestCase):
     def test_write(t, changeset: MagicMock) -> None:
         t.assertEqual(t.co.warnings, ())
 
-        t.co.write()
+        t.co.write(sentinel.author)
 
         changeset.from_mutation.assert_called_once_with(t.co)
         write = changeset.from_mutation.return_value.write
-        write.assert_called_once_with()
+        write.assert_called_once_with(sentinel.author)
         t.assertIs(t.co.warnings, write.return_value)
 
     @patch.object(Completion, 'path', new_callable=PropertyMock)

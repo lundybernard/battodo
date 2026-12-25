@@ -10,6 +10,7 @@ from tests.samples import (
     A_LIST,
     A_TASK,
     A_TASK_CHILDREN,
+    AUTHOR,
     TODAY,
     TWO_ID_TASKS,
     a_source,
@@ -42,7 +43,7 @@ class UpdateTests(TestCase):
         )
 
     def test_write(t) -> None:
-        t.up.write()
+        t.up.write(AUTHOR)
 
         written = (t.source / 'a-list.md').read_text(encoding='utf-8')
 

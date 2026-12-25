@@ -6,6 +6,7 @@ from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
+from ..author import Author
 from ..journal import COMPLETED_EVENT, SCRATCHED_EVENT, Event
 from ..lists import TodoSource
 from ..parser import Ancestry, TaskNode, TodoDocument
@@ -40,7 +41,7 @@ class Completion:
         self._scratched = scratched
         self.warnings: tuple[str, ...] = ()
 
-    def write(self) -> None:
+    def write(self, author: Author) -> None:
         """Write the list, its log records and its events.
 
         Raises
@@ -48,7 +49,7 @@ class Completion:
         SelectionError, RefusalError, RepeatError
             As `lists` raises them, before the first write.
         """
-        self.warnings = Changeset.from_mutation(self).write()
+        self.warnings = Changeset.from_mutation(self).write(author)
 
     @property
     def lists(self) -> dict[Path, str]:

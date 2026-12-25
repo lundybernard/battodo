@@ -3,6 +3,7 @@
 from pathlib import Path
 from typing import Any
 
+from ..author import Author
 from ..journal import Event
 from ..list_header import ListHeader
 from ..list_text import ListText
@@ -29,7 +30,7 @@ class ListCreation:
         self._raw_title = title
         self.warnings: tuple[str, ...] = ()
 
-    def write(self) -> None:
+    def write(self, author: Author) -> None:
         """Write the record, then the file of the list.
 
         Raises
@@ -37,7 +38,7 @@ class ListCreation:
         RefusalError
             As `lists` raises it, before the first write.
         """
-        self.warnings = Changeset.from_mutation(self).write()
+        self.warnings = Changeset.from_mutation(self).write(author)
 
     @property
     def lists(self) -> dict[Path, str]:

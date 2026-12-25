@@ -4,6 +4,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import Any
 
+from ..author import Author
 from ..journal import UPDATED_EVENT, Event
 from ..parser import Ancestry, TodoDocument
 from ..supplied import SuppliedEdit
@@ -40,7 +41,7 @@ class Reopen:
         self._with_subtasks = with_subtasks
         self.warnings: tuple[str, ...] = ()
 
-    def write(self) -> None:
+    def write(self, author: Author) -> None:
         """Write the list and its events.
 
         Raises
@@ -48,7 +49,7 @@ class Reopen:
         RefusalError, SelectionError, ListError
             As `lists` raises them, before the first write.
         """
-        self.warnings = Changeset.from_mutation(self).write()
+        self.warnings = Changeset.from_mutation(self).write(author)
 
     @property
     def lists(self) -> dict[Path, str]:

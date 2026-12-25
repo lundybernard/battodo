@@ -15,6 +15,7 @@ from tests.events import (
 )
 from tests.samples import (
     A_LIST,
+    AUTHOR,
     FIRST_CHORE,
     LAST_CHORE,
     STEPS_BELOW,
@@ -46,7 +47,7 @@ class ReopenTests(TestCase):
             events = t.ro.events
             before = journaled(t.source)
 
-            t.ro.write()
+            t.ro.write(AUTHOR)
 
             written = (t.source / 'a-list.md').read_text(encoding='utf-8')
             # The journal holds the events of the reopen after the events it
@@ -115,7 +116,7 @@ class ReopenTests(TestCase):
             with_subtasks=True,
         )
 
-        reopen.write()
+        reopen.write(AUTHOR)
 
         written = (source / 'a-list.md').read_text(encoding='utf-8')
         text = (

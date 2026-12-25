@@ -5,7 +5,7 @@ from unittest import TestCase
 from battodo.lists import TodoSource
 from battodo.mutate import Backfill
 from tests.events import as_journaled, journaled
-from tests.samples import A_LIST, NO_ID_TASK, TODAY, a_source
+from tests.samples import A_LIST, AUTHOR, NO_ID_TASK, TODAY, a_source
 
 
 class BackfillTests(TestCase):
@@ -23,7 +23,7 @@ class BackfillTests(TestCase):
     def test_write(t) -> None:
         backfill = Backfill(TodoSource(t.source), TODAY)
 
-        backfill.write()
+        backfill.write(AUTHOR)
 
         (listed,) = backfill._lists
         written = listed.path.read_text(encoding='utf-8')

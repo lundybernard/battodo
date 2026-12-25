@@ -11,6 +11,7 @@ from unittest.mock import patch
 from hypothesis import given
 from hypothesis import strategies as st
 
+from battodo.author import Author
 from battodo.lib import (
     add_item,
     annotate_item,
@@ -82,8 +83,8 @@ class GeneratedListsTests(TestCase):
         edited = dict(LISTS)
         write_changes = Changeset.write
 
-        def write_and_keep(changeset: Changeset) -> None:
-            write_changes(changeset)
+        def write_and_keep(changeset: Changeset, author: Author) -> None:
+            write_changes(changeset, author)
             for path, text in changeset._lists.items():
                 edited[path.stem] = text
 

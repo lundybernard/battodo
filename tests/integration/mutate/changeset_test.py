@@ -11,6 +11,7 @@ from battodo.mutate.changeset import Changeset
 from tests.events import journaled
 from tests.samples import (
     A_LIST,
+    AUTHOR,
     TODAY,
     a_dir_of_lists,
     a_task,
@@ -63,7 +64,7 @@ class ChangesetTests(TestCase):
             completion = completion_of(t.source, 'A subtask that does not')
 
             with t.assertRaises(ValueError) as caught:
-                completion.write()
+                completion.write(AUTHOR)
 
             t.assertEqual(str(caught.exception), 'a refused event')
             t.assertEqual(t.path.read_text(encoding='utf-8'), A_LIST)
@@ -73,7 +74,7 @@ class ChangesetTests(TestCase):
     @patch('battodo.journal.fsync', autospec=True)
     def test_write(t, sync: MagicMock) -> None:
         with t.subTest('the list, the log and the journal take its values'):
-            t.cs.write()
+            t.cs.write(AUTHOR)
 
             written = t.path.read_text(encoding='utf-8')
             other = t.source / 'another-list.md'
@@ -105,7 +106,7 @@ class ChangesetTests(TestCase):
             listed = {path: A_LIST}
             unchanged = Changeset(listed, t.events, path, source, listed)
 
-            unchanged.write()
+            unchanged.write(AUTHOR)
 
             logged = (source / 'completed.md').read_text(encoding='utf-8')
             t.assertEqual(path.stat().st_mtime_ns, 0)
@@ -125,7 +126,7 @@ class ChangesetTests(TestCase):
             completion = completion_of(source, 'A subtask that does not')
 
             with t.assertRaises(FileExistsError):
-                completion.write()
+                completion.write(AUTHOR)
 
             written = (source / 'a-list.md').read_text(encoding='utf-8')
             t.assertEqual(written, A_LIST)
@@ -138,7 +139,7 @@ class ChangesetTests(TestCase):
             completion = completion_of(source, 'ta01ab', attrs)
 
             with t.assertRaises(TypeError) as caught:
-                completion.write()
+                completion.write(AUTHOR)
 
             written = (source / 'a-list.md').read_text(encoding='utf-8')
             t.assertEqual(

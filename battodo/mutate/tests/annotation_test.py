@@ -25,11 +25,11 @@ class AnnotationTests(TestCase):
     def test_write(t, changeset: MagicMock) -> None:
         t.assertEqual(t.an.warnings, ())
 
-        t.an.write()
+        t.an.write(sentinel.author)
 
         changeset.from_mutation.assert_called_once_with(t.an)
         write = changeset.from_mutation.return_value.write
-        write.assert_called_once_with()
+        write.assert_called_once_with(sentinel.author)
         t.assertIs(t.an.warnings, write.return_value)
 
     @patch.object(Annotation, 'path', new_callable=PropertyMock)

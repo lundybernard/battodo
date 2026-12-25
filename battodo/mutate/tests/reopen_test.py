@@ -32,11 +32,11 @@ class ReopenTests(TestCase):
     def test_write(t, changeset: MagicMock) -> None:
         t.assertEqual(t.ro.warnings, ())
 
-        t.ro.write()
+        t.ro.write(sentinel.author)
 
         changeset.from_mutation.assert_called_once_with(t.ro)
         write = changeset.from_mutation.return_value.write
-        write.assert_called_once_with()
+        write.assert_called_once_with(sentinel.author)
         t.assertIs(t.ro.warnings, write.return_value)
 
     @patch.object(Reopen, 'path', new_callable=PropertyMock)

@@ -4,6 +4,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+from ..author import Author
 from ..journal import Event
 from ..list_header import PARKED_COMMENT, PARKED_MARKER
 from ..list_text import ListText
@@ -34,7 +35,7 @@ class ListUpdate:
         self._parked = parked
         self.warnings: tuple[str, ...] = ()
 
-    def write(self) -> None:
+    def write(self, author: Author) -> None:
         """Write the record, then the file of the list.
 
         Raises
@@ -42,7 +43,7 @@ class ListUpdate:
         RefusalError, ListError
             As `lists` raises them, before the first write.
         """
-        self.warnings = Changeset.from_mutation(self).write()
+        self.warnings = Changeset.from_mutation(self).write(author)
 
     @property
     def lists(self) -> dict[Path, str]:

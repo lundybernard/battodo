@@ -27,6 +27,7 @@ class ChangesetTests(TestCase):
     """Unit tests for battodo.mutate.changeset.Changeset."""
 
     def setUp(t) -> None:
+        t.author = Mock(spec=['actor'], actor='a-writer')
         t.path = SOURCE / 'a-list.md'
         t.other = SOURCE / 'another-list.md'
         t.events = [
@@ -213,7 +214,7 @@ class ChangesetTests(TestCase):
         appends = ['records', 'check', 'text', 'events', 'log']
         t.cs._imported = False
 
-        ret = t.cs.write()
+        ret = t.cs.write(t.author)
 
         with t.subTest('no import: the lists go inside both appends'):
             t.assertEqual(
@@ -225,10 +226,10 @@ class ChangesetTests(TestCase):
             completed_log.assert_called_once_with(SOURCE)
             log.appended.assert_called_once_with(['a record'])
 
-        with t.subTest('one write of the events names the agent and the list'):
+        with t.subTest('one write of the events names the actor and the list'):
             journal.assert_called_once_with(SOURCE)
             extended.assert_called_once_with(
-                t.events, actor='agent', source_file='a-list.md'
+                t.events, actor='a-writer', source_file='a-list.md'
             )
 
         with t.subTest('a failed list: the log and the events go again'):
@@ -237,7 +238,7 @@ class ChangesetTests(TestCase):
             write_lists.side_effect = failure
 
             with t.assertRaises(OSError) as caught:
-                t.cs.write()
+                t.cs.write(t.author)
 
             t.assertIs(caught.exception, failure)
             t.assertEqual(steps, [*appends, 'no log', 'no events'])
@@ -246,7 +247,7 @@ class ChangesetTests(TestCase):
             steps.clear()
             t.cs._imported = True
 
-            ret = t.cs.write()
+            ret = t.cs.write(t.author)
 
             t.assertEqual(
                 steps, [*appends, 'log kept', 'events kept', 'files']
@@ -264,7 +265,7 @@ class ChangesetTests(TestCase):
                 check.side_effect = refusal
 
                 with t.assertRaises(ValueError) as refused:
-                    t.cs.write()
+                    t.cs.write(t.author)
 
                 t.assertIs(refused.exception, refusal)
                 t.assertEqual(steps, appends[:count])

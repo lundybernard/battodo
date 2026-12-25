@@ -31,11 +31,11 @@ class ListUpdateTests(TestCase):
     def test_write(t, changeset: MagicMock) -> None:
         t.assertEqual(t.lu.warnings, ())
 
-        t.lu.write()
+        t.lu.write(sentinel.author)
 
         changeset.from_mutation.assert_called_once_with(t.lu)
         write = changeset.from_mutation.return_value.write
-        write.assert_called_once_with()
+        write.assert_called_once_with(sentinel.author)
         t.assertIs(t.lu.warnings, write.return_value)
 
     @patch.object(ListUpdate, '_text', new_callable=PropertyMock)

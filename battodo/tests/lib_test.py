@@ -41,6 +41,7 @@ class AddItemTests(TestCase):
     def setUp(t):
         patches = [
             'Addition',
+            'Author',
             'SourceLock',
             'SuppliedAttributes',
             'TaskReceipt',
@@ -50,6 +51,7 @@ class AddItemTests(TestCase):
             patcher = patch(f'{SRC}.{target}', autospec=True)
             setattr(t, target, patcher.start())
             t.addCleanup(patcher.stop)
+        t.author = t.Author.from_config.return_value = sentinel.author
         t.source = sentinel.source
         t.TodoSource.from_config.return_value = t.source
         t.addition = t.Addition.return_value
@@ -125,6 +127,7 @@ class AddItemTests(TestCase):
 
     def test_locked(t):
         steps = locked_steps(
+            t.Author,
             t.SourceLock,
             t.TodoSource.from_config,
             t.addition.write,
@@ -133,12 +136,15 @@ class AddItemTests(TestCase):
 
         add_item(t.conf, t.now, front_end='cli', **t.inputs)
 
+        t.Author.from_config.assert_called_once_with(t.conf, 'cli')
         t.SourceLock.from_config.assert_called_once_with(t.conf)
-        t.assertEqual(steps, ['lock', 'source', 'write', 'receipt', 'free'])
+        t.assertEqual(
+            steps, ['author', 'lock', 'source', 'write', 'receipt', 'free']
+        )
 
     def test_written(t):
         add_item(t.conf, t.now, front_end='cli', **t.inputs)
-        t.addition.write.assert_called_once_with()
+        t.addition.write.assert_called_once_with(t.author)
 
     def test_result(t):
         ret = add_item(t.conf, t.now, front_end='cli', **t.inputs)
@@ -170,6 +176,7 @@ class AddSubtaskTests(TestCase):
 
     def setUp(t):
         patches = [
+            'Author',
             'SourceLock',
             'SuppliedAttributes',
             'Task',
@@ -179,6 +186,7 @@ class AddSubtaskTests(TestCase):
             patcher = patch(f'{SRC}.{target}', autospec=True)
             setattr(t, target, patcher.start())
             t.addCleanup(patcher.stop)
+        t.author = t.Author.from_config.return_value = sentinel.author
         t.parent = Mock(spec=['add_subtask'])
         t.Task.from_config.return_value = t.parent
         # The parent writes the subtask, so a second write here raises.
@@ -221,6 +229,7 @@ class AddSubtaskTests(TestCase):
             },
             description='A description',
             attrs=t.SuppliedAttributes.return_value.checked,
+            author=t.author,
         )
 
     def test_no_fields(t):
@@ -237,6 +246,7 @@ class AddSubtaskTests(TestCase):
             {},
             description=None,
             attrs=t.SuppliedAttributes.return_value.checked,
+            author=t.author,
         )
         t.SuppliedAttributes.assert_called_once_with(None, None)
 
@@ -276,6 +286,7 @@ class AddSubtaskTests(TestCase):
 
     def test_locked(t):
         steps = locked_steps(
+            t.Author,
             t.SourceLock,
             t.Task.from_config,
             t.parent.add_subtask,
@@ -290,9 +301,12 @@ class AddSubtaskTests(TestCase):
             title='A title',
         )
 
+        t.Author.from_config.assert_called_once_with(t.conf, 'cli')
         t.SourceLock.from_config.assert_called_once_with(t.conf)
         # The task reads no list before the lock.
-        t.assertEqual(steps, ['source', 'lock', 'write', 'receipt', 'free'])
+        t.assertEqual(
+            steps, ['author', 'source', 'lock', 'write', 'receipt', 'free']
+        )
 
 
 class UpdateItemTests(TestCase):
@@ -300,6 +314,7 @@ class UpdateItemTests(TestCase):
 
     def setUp(t):
         patches = [
+            'Author',
             'Task',
             'SourceLock',
             'SuppliedAttributes',
@@ -310,6 +325,7 @@ class UpdateItemTests(TestCase):
             patcher = patch(f'{SRC}.{target}', autospec=True)
             setattr(t, target, patcher.start())
             t.addCleanup(patcher.stop)
+        t.author = t.Author.from_config.return_value = sentinel.author
         t.task = t.Task.return_value
         t.Task.from_config.return_value = t.task
         # The task writes the update, so a second write here raises.
@@ -352,6 +368,7 @@ class UpdateItemTests(TestCase):
             t.SuppliedEdit.return_value,
             attrs=t.SuppliedAttributes.return_value.checked,
             with_subtasks=True,
+            author=t.author,
         )
         t.task.reopen.assert_not_called()
 
@@ -391,6 +408,7 @@ class UpdateItemTests(TestCase):
 
     def test_locked(t):
         steps = locked_steps(
+            t.Author,
             t.SourceLock,
             t.Task.from_config,
             t.task.update,
@@ -399,8 +417,11 @@ class UpdateItemTests(TestCase):
 
         update_item(t.conf, t.now, front_end='cli', **t.inputs)
 
+        t.Author.from_config.assert_called_once_with(t.conf, 'cli')
         t.SourceLock.from_config.assert_called_once_with(t.conf)
-        t.assertEqual(steps, ['source', 'lock', 'write', 'receipt', 'free'])
+        t.assertEqual(
+            steps, ['author', 'source', 'lock', 'write', 'receipt', 'free']
+        )
 
     def test_result(t):
         ret = update_item(t.conf, t.now, front_end='cli', **t.inputs)
@@ -444,6 +465,7 @@ class UpdateItemTests(TestCase):
             t.SuppliedEdit.return_value,
             attrs=t.SuppliedAttributes.return_value.checked,
             with_subtasks=True,
+            author=t.author,
         )
         t.assertIs(ret, t.TaskReceipt.from_write.return_value)
         t.TaskReceipt.from_write.assert_called_once_with(
@@ -455,7 +477,7 @@ class UpdateItemTests(TestCase):
 
         with t.subTest('the check comes first under the lock'):
             steps = locked_steps(
-                t.SourceLock, t.Task.from_config, t.task.update
+                t.Author, t.SourceLock, t.Task.from_config, t.task.update
             )
             refuse.side_effect = lambda: steps.append('check')
 
@@ -463,7 +485,9 @@ class UpdateItemTests(TestCase):
                 t.conf, t.now, front_end='cli', **t.inputs, reopen=False
             )
 
-            t.assertEqual(steps, ['source', 'lock', 'check', 'write', 'free'])
+            t.assertEqual(
+                steps, ['author', 'source', 'lock', 'check', 'write', 'free']
+            )
 
         with t.subTest('a refused selector writes nothing'):
             t.task.update.reset_mock()
@@ -502,11 +526,18 @@ class CompleteItemTests(TestCase):
     """Unit tests for battodo.lib.complete_item."""
 
     def setUp(t):
-        patches = ['Task', 'SourceLock', 'SuppliedAttributes', 'TaskReceipt']
+        patches = [
+            'Author',
+            'Task',
+            'SourceLock',
+            'SuppliedAttributes',
+            'TaskReceipt',
+        ]
         for target in patches:
             patcher = patch(f'{SRC}.{target}', autospec=True)
             setattr(t, target, patcher.start())
             t.addCleanup(patcher.stop)
+        t.author = t.Author.from_config.return_value = sentinel.author
         # autospec builds `from_config` from its signature, so its
         # return value carries no spec. The instance mock does, so the
         # classmethod is pointed at that.
@@ -540,6 +571,7 @@ class CompleteItemTests(TestCase):
 
     def test_locked(t):
         steps = locked_steps(
+            t.Author,
             t.SourceLock,
             t.Task.from_config,
             t.task.complete,
@@ -548,8 +580,11 @@ class CompleteItemTests(TestCase):
 
         complete_item(t.conf, t.now, front_end='cli', selector='a selector')
 
+        t.Author.from_config.assert_called_once_with(t.conf, 'cli')
         t.SourceLock.from_config.assert_called_once_with(t.conf)
-        t.assertEqual(steps, ['source', 'lock', 'write', 'receipt', 'free'])
+        t.assertEqual(
+            steps, ['author', 'source', 'lock', 'write', 'receipt', 'free']
+        )
 
     def test_task(t):
         complete_item(
@@ -572,6 +607,7 @@ class CompleteItemTests(TestCase):
             t.task.complete.assert_called_once_with(
                 attrs=t.SuppliedAttributes.return_value.checked,
                 scratched=False,
+                author=t.author,
             )
 
         with t.subTest('a date left off is None'):
@@ -604,6 +640,7 @@ class CompleteItemTests(TestCase):
             t.task.complete.assert_called_once_with(
                 attrs=t.SuppliedAttributes.return_value.checked,
                 scratched=True,
+                author=t.author,
             )
 
     def test_attributes(t):
@@ -649,11 +686,18 @@ class AnnotateItemTests(TestCase):
     """Unit tests for battodo.lib.annotate_item."""
 
     def setUp(t):
-        patches = ['Task', 'SourceLock', 'SuppliedAttributes', 'TaskReceipt']
+        patches = [
+            'Author',
+            'Task',
+            'SourceLock',
+            'SuppliedAttributes',
+            'TaskReceipt',
+        ]
         for target in patches:
             patcher = patch(f'{SRC}.{target}', autospec=True)
             setattr(t, target, patcher.start())
             t.addCleanup(patcher.stop)
+        t.author = t.Author.from_config.return_value = sentinel.author
         t.Task.from_config.return_value = t.Task.return_value
         # The task writes the note, so a second write here raises.
         t.annotation = Mock(spec=['entry'])
@@ -666,6 +710,7 @@ class AnnotateItemTests(TestCase):
 
     def test_locked(t):
         steps = locked_steps(
+            t.Author,
             t.SourceLock,
             t.Task.from_config,
             t.annotate,
@@ -680,8 +725,11 @@ class AnnotateItemTests(TestCase):
             text='a note',
         )
 
+        t.Author.from_config.assert_called_once_with(t.conf, 'cli')
         t.SourceLock.from_config.assert_called_once_with(t.conf)
-        t.assertEqual(steps, ['source', 'lock', 'write', 'receipt', 'free'])
+        t.assertEqual(
+            steps, ['author', 'source', 'lock', 'write', 'receipt', 'free']
+        )
 
     def test_forwarded(t):
         annotate_item(
@@ -696,7 +744,7 @@ class AnnotateItemTests(TestCase):
             t.conf, t.now, selector='a selector'
         )
         t.annotate.assert_called_once_with(
-            t.SuppliedAttributes.return_value.checked
+            t.SuppliedAttributes.return_value.checked, author=t.author
         )
 
     def test_attributes(t):
@@ -754,11 +802,12 @@ class BackfillItemsTests(TestCase):
     """Unit tests for battodo.lib.backfill_items."""
 
     def setUp(t):
-        patches = ['Backfill', 'SourceLock', 'TodoSource']
+        patches = ['Author', 'Backfill', 'SourceLock', 'TodoSource']
         for target in patches:
             patcher = patch(f'{SRC}.{target}', autospec=True)
             setattr(t, target, patcher.start())
             t.addCleanup(patcher.stop)
+        t.author = t.Author.from_config.return_value = sentinel.author
         t.source = sentinel.source
         t.TodoSource.from_config.return_value = t.source
         t.backfill = t.Backfill.return_value
@@ -780,20 +829,25 @@ class BackfillItemsTests(TestCase):
 
     def test_locked(t):
         steps = locked_steps(
-            t.SourceLock, t.TodoSource.from_config, t.backfill.write
+            t.Author,
+            t.SourceLock,
+            t.TodoSource.from_config,
+            t.backfill.write,
         )
 
         backfill_items(t.conf, t.now, front_end='cli')
 
+        t.Author.from_config.assert_called_once_with(t.conf, 'cli')
         t.SourceLock.from_config.assert_called_once_with(t.conf)
-        t.assertEqual(steps, ['source', 'lock', 'write', 'free'])
+        t.assertEqual(steps, ['author', 'source', 'lock', 'write', 'free'])
 
     def test_written(t):
         backfill_items(t.conf, t.now, front_end='cli')
-        t.backfill.write.assert_called_once_with()
+        t.backfill.write.assert_called_once_with(t.author)
 
 
 def locked_steps(
+    author: Mock,
     source_lock: Mock,
     build: Mock,
     write: Mock,
@@ -814,6 +868,7 @@ def locked_steps(
         return record
 
     lock = source_lock.from_config.return_value = source_lock.return_value
+    author.from_config.side_effect = step('author')
     lock.__enter__.side_effect = step('lock')
     build.side_effect = step('source')
     write.side_effect = step('write')

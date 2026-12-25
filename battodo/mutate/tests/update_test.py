@@ -29,11 +29,11 @@ class UpdateTests(TestCase):
     def test_write(t, changeset: MagicMock) -> None:
         t.assertEqual(t.up.warnings, ())
 
-        t.up.write()
+        t.up.write(sentinel.author)
 
         changeset.from_mutation.assert_called_once_with(t.up)
         write = changeset.from_mutation.return_value.write
-        write.assert_called_once_with()
+        write.assert_called_once_with(sentinel.author)
         t.assertIs(t.up.warnings, write.return_value)
 
     @patch.object(Update, '_joined', new_callable=PropertyMock)

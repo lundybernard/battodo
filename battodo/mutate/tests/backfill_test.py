@@ -25,7 +25,7 @@ class BackfillTests(TestCase):
         t.bf._lists = [lists.first, lists.second]
 
         with t.subTest('no import: each list is a write of its own'):
-            t.bf.write()
+            t.bf.write(sentinel.author)
 
             # Every list is checked before the first one writes itself.
             t.assertEqual(
@@ -33,8 +33,8 @@ class BackfillTests(TestCase):
                 [
                     call.first.refuse_changed(),
                     call.second.refuse_changed(),
-                    call.first.write(),
-                    call.second.write(),
+                    call.first.write(sentinel.author),
+                    call.second.write(sentinel.author),
                 ],
             )
             write.assert_not_called()
@@ -44,9 +44,9 @@ class BackfillTests(TestCase):
             lists.reset_mock()
             t.source.imported = True
 
-            t.bf.write()
+            t.bf.write(sentinel.author)
 
-            write.assert_called_once_with()
+            write.assert_called_once_with(sentinel.author)
             t.assertEqual(lists.mock_calls, [])
             t.assertIs(t.bf.warnings, write.return_value)
 
@@ -54,7 +54,7 @@ class BackfillTests(TestCase):
             write.reset_mock()
             t.bf._lists = []
 
-            t.bf.write()
+            t.bf.write(sentinel.author)
 
             write.assert_not_called()
 
@@ -140,9 +140,10 @@ class ListBackfillTests(TestCase):
 
     @patch(f'{SRC}.Changeset', autospec=True)
     def test_write(t, changeset: MagicMock) -> None:
-        t.lb.write()
+        t.lb.write(sentinel.author)
         changeset.from_mutation.assert_called_once_with(t.lb)
-        changeset.from_mutation.return_value.write.assert_called_once_with()
+        write = changeset.from_mutation.return_value.write
+        write.assert_called_once_with(sentinel.author)
 
     @patch.object(ListBackfill, 'text', new_callable=PropertyMock)
     def test_lists(t, text: PropertyMock) -> None:

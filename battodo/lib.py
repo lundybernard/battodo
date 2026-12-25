@@ -35,7 +35,7 @@ from importlib.resources import files
 
 from batconf import Configuration
 
-from .author import FrontEnd
+from .author import Author, FrontEnd
 from .completed import DEFAULT_PERIOD, PERIODS, Digest
 from .history import TaskHistory, TaskStream
 from .item import Item
@@ -322,7 +322,8 @@ def add_item(
     Parameters
     ----------
     conf : Configuration
-        The resolved configuration. Only the source directory is read.
+        The resolved configuration. Only the source directory and the
+        actor are read.
     now : datetime
         The clock, whose local day is the add date.
     front_end : FrontEnd
@@ -358,6 +359,7 @@ def add_item(
         Another process keeps the lock of the source. Raised before
         anything is written.
     """
+    author = Author.from_config(conf, front_end)
     checked = SuppliedAttributes(attrs, note).checked
     fields = _supplied(
         {
@@ -378,7 +380,7 @@ def add_item(
             description=description,
             attrs=checked,
         )
-        addition.write()
+        addition.write(author)
         return TaskReceipt.from_write(addition, [addition.entry])
 
 
@@ -405,7 +407,8 @@ def add_subtask(
     Parameters
     ----------
     conf : Configuration
-        The resolved configuration. Only the source directory is read.
+        The resolved configuration. Only the source directory and the
+        actor are read.
     now : datetime
         The clock, whose local day validates a `REPEAT`.
     front_end : FrontEnd
@@ -440,6 +443,7 @@ def add_subtask(
         Another process keeps the lock of the source. Raised before
         anything is written.
     """
+    author = Author.from_config(conf, front_end)
     checked = SuppliedAttributes(attrs, note).checked
     fields = _supplied(
         {'LOE': loe, 'DUE': due, 'REPEAT': repeat, 'TAGS': tags}
@@ -451,6 +455,7 @@ def add_subtask(
             fields,
             description=description,
             attrs=checked,
+            author=author,
         )
         return TaskReceipt.from_write(addition, [addition.entry])
 
@@ -486,7 +491,8 @@ def update_item(
     Parameters
     ----------
     conf : Configuration
-        The resolved configuration. Only the source directory is read.
+        The resolved configuration. Only the source directory and the
+        actor are read.
     now : datetime
         The clock, whose local day validates a `REPEAT`, and whose zone
         reads the days of the journal.
@@ -541,6 +547,7 @@ def update_item(
         Another process keeps the lock of the source. Raised before
         anything is written.
     """
+    author = Author.from_config(conf, front_end)
     checked = SuppliedAttributes(attrs, note).checked
     task = Task.from_config(conf, now, selector=selector)
     fields = _supplied(
@@ -562,12 +569,14 @@ def update_item(
                 edit,
                 attrs=checked,
                 with_subtasks=with_subtasks,
+                author=author,
             )
         else:
             update = task.reopen(
                 edit,
                 attrs=checked,
                 with_subtasks=with_subtasks,
+                author=author,
             )
         return TaskReceipt.from_write(update, [update.entry])
 
@@ -588,7 +597,8 @@ def complete_item(
     Parameters
     ----------
     conf : Configuration
-        The resolved configuration. Only the source directory is read.
+        The resolved configuration. Only the source directory and the
+        actor are read.
     now : datetime
         The clock, whose local day stamps the log when `date` is None.
     front_end : FrontEnd
@@ -628,10 +638,13 @@ def complete_item(
         Another process keeps the lock of the source. Raised before
         anything is written.
     """
+    author = Author.from_config(conf, front_end)
     checked = SuppliedAttributes(attrs, note).checked
     task = Task.from_config(conf, now, selector=selector, date=date)
     with SourceLock.from_config(conf):
-        completion = task.complete(attrs=checked, scratched=scratch)
+        completion = task.complete(
+            attrs=checked, scratched=scratch, author=author
+        )
         return TaskReceipt.from_write(completion, completion.entries)
 
 
@@ -649,7 +662,8 @@ def annotate_item(
     Parameters
     ----------
     conf : Configuration
-        The resolved configuration. Only the source directory is read.
+        The resolved configuration. Only the source directory and the
+        actor are read.
     now : datetime
         The clock, whose local day the task is read under.
     front_end : FrontEnd
@@ -677,10 +691,11 @@ def annotate_item(
         Another process keeps the lock of the source. Raised before
         anything is written.
     """
+    author = Author.from_config(conf, front_end)
     checked = SuppliedAttributes(attrs, text, 'text').checked
     task = Task.from_config(conf, now, selector=selector)
     with SourceLock.from_config(conf):
-        annotation = task.annotate(checked)
+        annotation = task.annotate(checked, author=author)
         return TaskReceipt.from_write(annotation, [annotation.entry])
 
 
@@ -696,7 +711,8 @@ def create_list(
     Parameters
     ----------
     conf : Configuration
-        The resolved configuration. Only the source directory is read.
+        The resolved configuration. Only the source directory and the
+        actor are read.
     front_end : FrontEnd
         The front end that writes.
     list_name : str
@@ -719,9 +735,10 @@ def create_list(
         Another process keeps the lock of the source. Raised before
         anything is written.
     """
+    author = Author.from_config(conf, front_end)
     with SourceLock.from_config(conf):
         creation = ListCreation(TodoSource.from_config(conf), list_name, title)
-        creation.write()
+        creation.write(author)
     return ListReceipt(creation.path, creation.warnings)
 
 
@@ -738,7 +755,8 @@ def update_list(
     Parameters
     ----------
     conf : Configuration
-        The resolved configuration. Only the source directory is read.
+        The resolved configuration. Only the source directory and the
+        actor are read.
     front_end : FrontEnd
         The front end that writes.
     list_name : str
@@ -765,10 +783,11 @@ def update_list(
         Another process keeps the lock of the source. Raised before
         anything is written.
     """
+    author = Author.from_config(conf, front_end)
     with SourceLock.from_config(conf):
         source = TodoSource.from_config(conf)
         update = ListUpdate(source, list_name, title, parked)
-        update.write()
+        update.write(author)
     return ListReceipt(update.path, update.warnings)
 
 
@@ -780,7 +799,8 @@ def backfill_items(
     Parameters
     ----------
     conf : Configuration
-        The resolved configuration. Only the source directory is read.
+        The resolved configuration. Only the source directory and the
+        actor are read.
     now : datetime
         The clock, whose local day is stamped.
     front_end : FrontEnd
@@ -800,9 +820,10 @@ def backfill_items(
         Another process keeps the lock of the source. Raised before
         anything is written.
     """
+    author = Author.from_config(conf, front_end)
     backfill = Backfill(TodoSource.from_config(conf), now.date())
     with SourceLock.from_config(conf):
-        backfill.write()
+        backfill.write(author)
     return BackfillReceipt(backfill.stamped, backfill.warnings)
 
 

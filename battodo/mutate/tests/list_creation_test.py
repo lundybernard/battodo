@@ -25,11 +25,11 @@ class ListCreationTests(TestCase):
     def test_write(t, changeset: MagicMock) -> None:
         t.assertEqual(t.lc.warnings, ())
 
-        t.lc.write()
+        t.lc.write(sentinel.author)
 
         changeset.from_mutation.assert_called_once_with(t.lc)
         write = changeset.from_mutation.return_value.write
-        write.assert_called_once_with()
+        write.assert_called_once_with(sentinel.author)
         t.assertIs(t.lc.warnings, write.return_value)
 
     @patch(f'{SRC}.ListText', autospec=True)

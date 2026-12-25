@@ -3,6 +3,7 @@
 from functools import cached_property
 from pathlib import Path
 
+from ..author import Author
 from ..journal import ANNOTATED_EVENT, Event
 from ..parser import Ancestry, TaskNode, TodoDocument
 from ..refusal import RefusalError
@@ -24,9 +25,9 @@ class Annotation:
         self._attrs = attrs
         self.warnings: tuple[str, ...] = ()
 
-    def write(self) -> None:
+    def write(self, author: Author) -> None:
         """Write the list, its log records and its events."""
-        self.warnings = Changeset.from_mutation(self).write()
+        self.warnings = Changeset.from_mutation(self).write(author)
 
     @property
     def lists(self) -> dict[Path, str]:
