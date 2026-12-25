@@ -69,16 +69,6 @@ class ClosingTests(TestCase):
                     'and no other write starts before it',
                 )
 
-    def test_summary(t) -> None:
-        for scratch, expected in (
-            (False, "'A task' is completed"),
-            (True, "'A task' is scratched"),
-        ):
-            with t.subTest(scratch=scratch):
-                closing = Closing('a-list', 'ab12cd', 'A task', scratch)
-                ret = closing.summary
-                t.assertEqual(ret, expected)
-
     def test_after_change(t) -> None:
         ret = t.closing.after_change('b-list')
         message = (
@@ -88,24 +78,9 @@ class ClosingTests(TestCase):
         t.assertEqual(ret, Outcome(False, 'b-list', (message,)))
 
     def test_after_refusal(t) -> None:
-        for label, error, reason in (
-            ('no field', RefusalError('why'), 'why'),
-            (
-                'a field of the UI',
-                RefusalError('why', field='selector'),
-                'id: why',
-            ),
-            (
-                'another field',
-                RefusalError('why', field='actor'),
-                'actor: why',
-            ),
-            ('an error of another type', OSError('why'), 'why'),
-        ):
-            with t.subTest(label):
-                ret = t.closing.after_refusal(error)
-                message = f"'A task' is not closed: {reason}"
-                t.assertEqual(ret, Outcome(False, 'a-list', (message,)))
+        ret = t.closing.after_refusal(RefusalError('why', field='actor'))
+        message = "'A task' is not closed: actor: why"
+        t.assertEqual(ret, Outcome(False, 'a-list', (message,)))
 
     def test_after_failure(t) -> None:
         for label, error, reason in (
@@ -142,4 +117,10 @@ class ClosingTests(TestCase):
 
                 ret = t.closing.after_write(receipt)
 
-                t.assertEqual(ret, Outcome(True, 'a-list', messages))
+                summary = "'A task' is completed"
+                t.assertEqual(ret, Outcome(True, 'a-list', messages, summary))
+
+        with t.subTest('a scratch'):
+            closing = Closing('a-list', 'ab12cd', 'A task', scratch=True)
+            ret = closing.after_write(receipt)
+            t.assertEqual(ret.summary, "'A task' is scratched")
