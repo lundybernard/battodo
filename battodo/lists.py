@@ -21,6 +21,7 @@ from .list_text import ListText
 from .parser import TodoDocument
 from .projection import IMPORTED_EVENT, ListState, Projection
 from .refusal import RefusalError
+from .text_file import read_utf8
 
 # The paths in a source that btodo uses as its own, beside the list files.
 _OWN_NAMES = (
@@ -260,8 +261,7 @@ class TodoSource:
     def _files(self) -> list['TodoList']:
         """Every file that can be a list by its name, read."""
         return [
-            TodoList(path, path.read_text(encoding='utf-8'))
-            for path in self.unlinked_paths
+            TodoList(path, read_utf8(path)) for path in self.unlinked_paths
         ]
 
     @property
@@ -374,13 +374,14 @@ class UninitializedError(RefusalError):
 
 
 def source_path(conf: Configuration) -> Path:
-    """The source directory that a resolved configuration names.
+    """The source directory that a resolved configuration names, `~` expanded.
 
     Raises
     ------
     RefusalError
         The configuration names the source by an old name. Without the
-        refusal, the run reads the default directory.
+        refusal, the run reads the default directory. Or no home directory
+        is known for its `~`.
     """
     if hasattr(conf.view, 'source_dir'):
         raise RefusalError(
@@ -388,7 +389,10 @@ def source_path(conf: Configuration) -> Path:
             'is now BATTODO_SOURCE_DIR: rename it',
             field='view.source_dir',
         )
-    return Path(conf.source_dir)
+    try:
+        return Path(conf.source_dir).expanduser()
+    except RuntimeError as error:
+        raise RefusalError(str(error), field='source_dir') from error
 
 
 def read_list(path: Path) -> 'TodoList | None':

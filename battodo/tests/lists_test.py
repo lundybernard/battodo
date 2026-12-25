@@ -27,13 +27,6 @@ from ..lists import (
 SRC = 'battodo.lists'
 
 
-def md(text: str) -> MagicMock:
-    """A stand-in file: one that can be read."""
-    path = MagicMock(spec=Path)
-    path.read_text.return_value = text
-    return path
-
-
 def file(name: str, is_link: bool, is_file: bool = True) -> Mock:
     """A stand-in path that is a symbolic link, or none."""
     path = Mock(spec=Path)
@@ -513,10 +506,14 @@ class TodoSourceTests(TestCase):
         # The read of the folder fails, and the error names it.
         t.assertEqual(ret, [plain, folder])
 
+    @patch(f'{SRC}.read_utf8', autospec=True)
     @patch(f'{SRC}.TodoList', autospec=True)
     @patch.object(TodoSource, 'unlinked_paths', new_callable=PropertyMock)
-    def test__files(t, paths: PropertyMock, todo_list: MagicMock) -> None:
-        paths.return_value = [md('a-list text'), md('another-list text')]
+    def test__files(
+        t, paths: PropertyMock, todo_list: MagicMock, read_utf8: MagicMock
+    ) -> None:
+        paths.return_value = [sentinel.a_path, sentinel.another_path]
+        read_utf8.side_effect = ['a-list text', 'another-list text']
         todo_list.side_effect = [sentinel.a_list, sentinel.another_list]
 
         ret = t.ts._files
@@ -525,12 +522,14 @@ class TodoSourceTests(TestCase):
         t.assertEqual(
             todo_list.mock_calls,
             [
-                call(paths.return_value[0], 'a-list text'),
-                call(paths.return_value[1], 'another-list text'),
+                call(sentinel.a_path, 'a-list text'),
+                call(sentinel.another_path, 'another-list text'),
             ],
         )
-        for path in paths.return_value:
-            path.read_text.assert_called_once_with(encoding='utf-8')
+        t.assertEqual(
+            read_utf8.mock_calls,
+            [call(sentinel.a_path), call(sentinel.another_path)],
+        )
 
     def test_paths(t) -> None:
         dashed, plain = Path('/a-source/a-b.md'), Path('/a-source/a.md')
@@ -669,12 +668,25 @@ class SourcePathTests(TestCase):
     def setUp(t) -> None:
         t.conf = Mock(spec=['source_dir', 'view'], source_dir='~/a-source-dir')
 
-    def test_configured_path(t) -> None:
+    @patch(f'{SRC}.Path', autospec=True)
+    def test_configured_path(t, path: MagicMock) -> None:
         t.conf.view = Mock(spec=[])
 
         ret = source_path(t.conf)
 
-        t.assertEqual(ret, Path('~/a-source-dir'))
+        t.assertIs(ret, path.return_value.expanduser.return_value)
+        path.assert_called_once_with('~/a-source-dir')
+
+    @patch(f'{SRC}.Path', autospec=True)
+    def test_unknown_home(t, path: MagicMock) -> None:
+        t.conf.view = Mock(spec=[])
+        path.return_value.expanduser.side_effect = RuntimeError('no home')
+
+        with t.assertRaises(RefusalError) as caught:
+            source_path(t.conf)
+
+        t.assertEqual(str(caught.exception), 'no home')
+        t.assertEqual(caught.exception.field, 'source_dir')
 
     def test_old_name(t) -> None:
         t.conf.view = Mock(spec=['source_dir'], source_dir='~/a-source-dir')

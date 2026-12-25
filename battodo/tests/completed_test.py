@@ -34,7 +34,6 @@ class DigestTests(TestCase):
     def setUp(t) -> None:
         t.log = MagicMock(spec=Path)
         t.log.is_file.return_value = True
-        t.log.read_text.return_value = LOG
         t.directory = MagicMock(spec=Path)
         t.directory.expanduser.return_value.__truediv__.return_value = t.log
 
@@ -102,10 +101,14 @@ class DigestTests(TestCase):
             )
             t.assertEqual(caught.exception.field, 'source_dir')
 
-    def test_text(t) -> None:
+    @patch(f'{SRC}.read_utf8', autospec=True)
+    def test_text(t, read_utf8: MagicMock) -> None:
+        read_utf8.return_value = LOG
+
         ret = t.d._text
+
         t.assertEqual(ret, LOG)
-        t.log.read_text.assert_called_once_with(encoding='utf-8')
+        read_utf8.assert_called_once_with(t.log)
 
     def test_records(t) -> None:
         late = Record(TODAY, 'work', 'A late record')
@@ -118,7 +121,10 @@ class DigestTests(TestCase):
         # Oldest first, and one day's records in the order of the log.
         t.assertEqual(ret, [early, early_too, late])
 
-    def test_logged(t) -> None:
+    @patch(f'{SRC}.read_utf8', autospec=True)
+    def test_logged(t, read_utf8: MagicMock) -> None:
+        read_utf8.return_value = LOG
+
         with t.subTest('the DONE records of the period, as the log runs'):
             ret = t.d._logged
 
@@ -130,8 +136,10 @@ class DigestTests(TestCase):
                     'In the other category',
                 ],
             )
+            read_utf8.assert_called_once_with(t.log)
 
         with t.subTest('a shorter period holds fewer of them'):
+            read_utf8.reset_mock()
             digest = Digest(t.directory, NOW, period='today')
 
             ret = digest._logged
@@ -140,12 +148,14 @@ class DigestTests(TestCase):
                 [found.title for found in ret],
                 ['Completed today'],
             )
+            read_utf8.assert_called_once_with(t.log)
 
         with t.subTest('a line ends at a line feed, and nowhere else'):
             # The list parser splits at line feeds alone, so a title
             # may hold any other line break. The title shows it as the
             # space it collapses to.
-            t.log.read_text.return_value = (
+            read_utf8.reset_mock()
+            read_utf8.return_value = (
                 '2026-08-05 | work | DONE | A line\u2028break\n'
                 '2026-08-05 | work | DONE | A next\x85line\n'
             )
@@ -157,6 +167,7 @@ class DigestTests(TestCase):
                 [found.title for found in ret],
                 ['A line break', 'A next line'],
             )
+            read_utf8.assert_called_once_with(t.log)
 
     def test_groups(t) -> None:
         first = Record(TODAY, 'work', 'A record')

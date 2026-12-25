@@ -34,6 +34,7 @@ from .completed_log import ATTRIBUTES_MARK, COMPLETED_LOG, DONE_STATUS
 from .lists import TodoSource, category_order
 from .parser import FIELD_RE, parse_date
 from .refusal import RefusalError
+from .text_file import read_utf8
 
 # The field separator a completion is written with. The log's name and
 # its statuses come from `completed_log`, which a write reads too.
@@ -125,7 +126,7 @@ class Digest:
 
     @cached_property
     def _text(self) -> str:
-        return self._path.read_text(encoding='utf-8')
+        return read_utf8(self._path)
 
     @cached_property
     def _path(self) -> Path:
