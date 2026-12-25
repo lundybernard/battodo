@@ -240,8 +240,8 @@ neither reason can go stale, and nothing reports it.
     integration.
   - `tests/tui/`: the suite of the terminal UI. It drives the app through
     `App.run_test()` in an `IsolatedAsyncioTestCase`. The task `tui` runs
-    it with Textual and holds each module of `battodo/tui/` at 100%
-    coverage.
+    it with Textual and holds each widget module at 100% coverage. The
+    unit gate holds the other modules of `battodo/tui/`.
 - The unit suite runs without Textual. A widget module, which imports
   Textual as `battodo/tui/app.py` does, has its tests in `tests/tui/` and
   a line in the coverage `omit` list of `pyproject.toml`. The other
