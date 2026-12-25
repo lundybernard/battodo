@@ -2,17 +2,21 @@
 
 from asyncio import sleep, timeout
 from collections.abc import Callable
+from functools import partial
 from json import loads
 from os import environ
 from pathlib import Path
+from threading import Event
+from typing import Any
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import Mock, patch
 
 from textual.events import Key, Paste
 from textual.pilot import Pilot
 
-from battodo.lib import RefusalError
+from battodo.lib import RefusalError, complete_item
 from battodo.lock import SourceLock
+from battodo.receipt import TaskReceipt
 from battodo.tui.app import TodoApp
 from battodo.tui.forms import QuestionScreen
 from tests.environment import ACTOR_VAR
@@ -468,6 +472,73 @@ class ConfirmTests(IsolatedAsyncioTestCase):
         t.assertEqual(written(t.source), [])
 
 
+class QuitTests(IsolatedAsyncioTestCase):
+    """End-to-end tests for a quit while a write runs."""
+
+    def setUp(t) -> None:
+        t.source = close_source(t)
+
+    async def test_queued(t) -> None:
+        for name in ('q', 'ctrl+c', 'ctrl+q'):
+            with t.subTest(name):
+                source = close_source(t)
+                app = todo_app(t, source)
+
+                async with app.run_test() as pilot:
+                    await pilot.press('j', 'enter', 'd')
+                    for key in ('y', name):
+                        app.post_message(Key(key, None))
+                    await until(partial(ended, app))
+
+                t.assertEqual(app.return_code, 0)
+                t.assertEqual(len(written(source)), 1)
+
+    async def test_written(t) -> None:
+        for key in ('q', 'ctrl+c', 'ctrl+q'):
+            with t.subTest(key):
+                source = close_source(t)
+                app = todo_app(t, source)
+
+                async with app.run_test() as pilot:
+                    with SourceLock(source):
+                        await pilot.press('j', 'enter', 'd', 'y', key, key)
+                        during = app.return_code
+                    await app.workers.wait_for_complete()
+                    await pilot.pause()
+
+                t.assertEqual((during, app.return_code), (None, 0))
+                t.assertEqual(len(written(source)), 1)
+
+    async def test_refused(t) -> None:
+        app = todo_app(t, t.source)
+        quit_pressed = Event()
+
+        def after_quit(*args: Any, **kwargs: Any) -> TaskReceipt:
+            quit_pressed.wait(10)
+            return complete_item(*args, **kwargs)
+
+        call = t.enterContext(patch(f'{SESSION}.complete_item', autospec=True))
+        call.side_effect = after_quit
+        t.enterContext(patch('battodo.lock.WAIT', 0.05))
+
+        async with app.run_test(size=(200, 24)) as pilot:
+            with SourceLock(t.source):
+                await pilot.press('j', 'enter', 'd', 'y', 'q')
+                quit_pressed.set()
+                await settled(pilot)
+            ret = app.return_code
+            banner = shown(app, '#banner')
+            # The quit is over: the next write does not end the program.
+            await pilot.press('d', 'y')
+            await settled(pilot)
+            after = app.return_code
+            await pilot.press('q')
+
+        t.assertIn("'A [b]task[/b]' is not closed: ", banner)
+        t.assertEqual((ret, after, app.return_code), (None, None, 0))
+        t.assertEqual(len(written(t.source)), 1)
+
+
 async def settled(pilot: Pilot[None]) -> None:
     """Wait for the end of a write, and for the screen after it."""
     await pilot.app.workers.wait_for_complete()
@@ -513,3 +584,8 @@ def close_source(t: IsolatedAsyncioTestCase) -> Path:
 def questions(app: TodoApp) -> int:
     """The count of the questions that stand on the stack of screens."""
     return sum(isinstance(each, QuestionScreen) for each in app.screen_stack)
+
+
+def ended(app: TodoApp) -> bool:
+    """Whether the program is over."""
+    return app.return_code is not None
