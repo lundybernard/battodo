@@ -137,16 +137,13 @@ class QuestionPage:
 
     @property
     def entries(self) -> tuple['Entry', ...]:
-        """What names the task and the writer, each on a line of its own.
-
-        The title comes last, because a long one takes several lines.
-        """
+        """What names the task and the writer, each on a line of its own."""
         return (
             Entry('List         ', one_line(self._closing.list_name)),
             Entry('ID           ', one_line(self._closing.task_id)),
+            Entry('Title        ', one_line(self._closing.title)),
             Entry('Recorded as  ', one_line(self._actor)),
             *(Entry('             ', line) for line in _LABEL),
-            Entry('Title        ', one_line(self._closing.title)),
         )
 
 
