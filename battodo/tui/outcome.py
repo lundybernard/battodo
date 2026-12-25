@@ -29,12 +29,18 @@ class Outcome:
         What the user must know. A plain write has none.
     summary : str
         What the write did. It is empty for a write that is not done.
+    task_id : str
+        The id of a new task.
+    field : str or None
+        The field that a refusal names.
     """
 
     written: bool
     list_name: str
     messages: tuple[str, ...]
     summary: str = ''
+    task_id: str = ''
+    field: str | None = None
 
     @property
     def notices(self) -> tuple[str, ...]:
@@ -62,3 +68,8 @@ def refusal_text(error: Exception) -> str:
     field = error.field if isinstance(error, RefusalError) else None
     prefix = f'{_FIELD_NAMES.get(field, field)}: ' if field else ''
     return f'{prefix}{error_text(error)}'
+
+
+def refused_field(error: Exception) -> str | None:
+    """The field that a refusal names, or None for any other error."""
+    raise NotImplementedError

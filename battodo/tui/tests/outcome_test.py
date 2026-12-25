@@ -6,6 +6,7 @@ from ..outcome import (
     progress_text,
     quoted,
     refusal_text,
+    refused_field,
 )
 
 
@@ -60,6 +61,11 @@ class RefusalTextTests(TestCase):
                 'id: why',
             ),
             (
+                'the list',
+                RefusalError('why', field='list_name'),
+                'list: why',
+            ),
+            (
                 'another field',
                 RefusalError('why', field='actor'),
                 'actor: why',
@@ -68,4 +74,18 @@ class RefusalTextTests(TestCase):
         ):
             with t.subTest(label):
                 ret = refusal_text(error)
+                t.assertEqual(ret, expected)
+
+
+class RefusedFieldTests(TestCase):
+    """Unit tests for battodo.tui.outcome.refused_field."""
+
+    def test_field(t) -> None:
+        for label, error, expected in (
+            ('a refusal', RefusalError('why', field='due'), 'due'),
+            ('a refusal of no field', RefusalError('why'), None),
+            ('an error of another type', OSError('why'), None),
+        ):
+            with t.subTest(label):
+                ret = refused_field(error)
                 t.assertEqual(ret, expected)
