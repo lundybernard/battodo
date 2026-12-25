@@ -13,7 +13,7 @@ REPEAT = 1.0
 # comes within this time after the one before it.
 _BURST = 0.05
 # The keys whose repeats do nothing.
-_ONCE = ('enter',)
+_ONCE = ('enter', 'escape')
 # The name that Textual gives a line feed.
 _LINE_FEED = 'ctrl+j'
 
