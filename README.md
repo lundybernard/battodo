@@ -120,9 +120,14 @@ btodo list garden update --title 'Garden and yard' --parked yes
 `create` also makes the first list of an empty source. While a source has
 list files that are not imported yet, both commands refuse.
 
-A list opts out of views by carrying `<!-- battodo:parked -->` anywhere
-in the file. It stays discoverable, so migrations still reach it, and
-it stays out of `--all` too — opting out is not a time window.
+`--parked yes` takes a list out of views, and btodo writes
+`<!-- battodo:parked -->` in its file as a sign. The journal holds the
+state, so the text of an open task never parks its list
+([ADR 0042](docs/decisions/0042-parked-state-of-a-list-is-a-field.md)).
+Before the import, a comment that starts with `battodo:parked` parks a
+list, on a line that belongs to no task under `## Open`. A parked list
+stays discoverable, so migrations still reach it, and it stays out of
+`--all` too — opting out is not a time window.
 
 ### Attributes on a write
 

@@ -23,7 +23,7 @@ Three additions, each optional — absent is always legal:
 | ----- | ------------- | ---------- |
 | `[ID:xxxxxx]` | [ADR 0004](0004-storage-architecture.md) | by `add` at creation; otherwise lazily, on first mediated mutation |
 | `[ADDED:YYYY-MM-DD]` | [ADR 0005](0005-computed-rank.md) | once, by `add` or `btodo backfill` |
-| `<!-- battodo:parked -->` | [ADR 0006](0006-parked-lists.md) | never — hand-authored, file-level |
+| `<!-- battodo:parked -->` | [ADR 0006](0006-parked-lists.md) | by `list <list> update --parked yes`; by hand before the import; file-level |
 
 ## Parser
 
@@ -265,7 +265,7 @@ holds the full state of one list: its name, its header and footer lines,
 and its tasks. A new list is such a record with no task. `ListUpdated`
 holds the name of the list in `snapshot`, and a `delta` with the old and
 the new value of `title`, `parked`, or both. The replay writes them into
-the header of the list and keeps each task.
+the header of the list, sets the parked state, and keeps each task.
 
 The delta contract: `delta` lists every field the mutation wrote to the
 markdown, each as `[before, after]` — bookkeeping stamps (`ID`, `ADDED`)
@@ -406,9 +406,20 @@ development; the live `~/todo/` is the owner's call.
 
 ## Parked lists
 
-The marker `<!-- battodo:parked -->` may appear anywhere in the file.
+The journal state of a list holds its parked state as a field
+([ADR 0042](../0042-parked-state-of-a-list-is-a-field.md)). The import sets
+the field from the header and the footer: a line that holds a comment which
+starts with `battodo:parked` parks the list, as `<!-- battodo:parked -->` and
+`<!-- battodo:parked: later -->` do. After that, only a `ListUpdated` record
+with `parked` in its `delta` changes the field. The same edit writes or
+removes `<!-- battodo:parked -->` in the lines around the tasks.
+
+A source with no import has no field. The comment then parks the list on any
+line that belongs to no task under `## Open`: in the header, below `## Done`,
+or on a line of its own between two tasks. The text of a task under `## Open`
+never parks a list.
 
 `backlog.md` is the case that motivated it. `van-trip-prep-template.md`
 is the obvious second candidate — a template that has been appearing in
 views as though it were a category. Neither live file is edited by this
-project; adding the marker is the owner's call.
+project; parking it is the owner's call.

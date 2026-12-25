@@ -3,6 +3,13 @@
 Status: Accepted
 Date: 2026-08-08
 
+> **Superseded in part** by
+> [ADR 0042 — The parked state of a list is a field](../0042-parked-state-of-a-list-is-a-field.md),
+> 2026-12-25. The words "anywhere in the file" below no longer hold. A
+> comment that starts with the marker parks a list, on a line that belongs to
+> no task under `## Open`. After the import, a field of the journal state
+> decides, and the comment is output. Everything else here stands.
+
 ## Context
 
 Extracted from [ADR 0005](0005-computed-rank.md), which decided this
