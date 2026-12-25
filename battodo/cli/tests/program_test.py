@@ -28,8 +28,9 @@ class ProgramCommandTests(TestCase):
             patch.multiple(
                 SRC,
                 autospec=True,
-                Command=DEFAULT,
+                WriteCommand=DEFAULT,
                 ReadCommand=DEFAULT,
+                BackfillReceiptView=DEFAULT,
                 DigestJsonView=DEFAULT,
                 DigestView=DEFAULT,
                 SelectionJsonView=DEFAULT,
@@ -64,9 +65,9 @@ class ProgramCommandTests(TestCase):
     def test_backfill(t) -> None:
         ret = backfill()
 
-        t.assertIs(ret, t.mocks.Command.return_value)
-        t.mocks.Command.assert_called_once_with(
-            'backfill', t.mocks.backfill_items
+        t.assertIs(ret, t.mocks.WriteCommand.return_value)
+        t.mocks.WriteCommand.assert_called_once_with(
+            'backfill', t.mocks.backfill_items, t.mocks.BackfillReceiptView
         )
 
     def test_completed(t) -> None:
@@ -169,14 +170,16 @@ class CompletedArgumentsTests(TestCase):
 class ConfigCommandTests(TestCase):
     """Unit tests for battodo.cli.program._ConfigCommand."""
 
-    def test_output(t) -> None:
+    @patch(f'{SRC}.SourceReceiptView', autospec=True)
+    def test_output(t, SourceReceiptView: MagicMock) -> None:
         function = Mock(spec=[])
         command = _ConfigCommand('a-command', function)
 
         ret = command.output(sentinel.conf, {})
 
-        t.assertIs(ret, function.return_value)
+        t.assertIs(ret, SourceReceiptView.return_value.text)
         function.assert_called_once_with(sentinel.conf)
+        SourceReceiptView.assert_called_once_with(function.return_value)
 
 
 class ClocklessCommandTests(TestCase):

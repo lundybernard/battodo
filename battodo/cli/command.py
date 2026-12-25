@@ -56,8 +56,8 @@ class Command:
     name : str
         Its id in `MESSAGES`, such as `list.add`. The last part is the word
         for the command on the command line.
-    function : Callable[..., str]
-        The `lib` function that returns the text to print.
+    function : Callable[..., Any]
+        The `lib` function that the command calls.
     *arguments : ArgumentParser
         The parsers that hold the arguments of the command. The `dest` of
         an input is its keyword in `function`. A config option takes its
@@ -69,7 +69,7 @@ class Command:
     def __init__(
         self,
         name: str,
-        function: Callable[..., str],
+        function: Callable[..., Any],
         *arguments: ArgumentParser,
     ) -> None:
         self.name = name
@@ -106,8 +106,8 @@ class Command:
     def _run(
         self, conf: Configuration, now: datetime, inputs: dict[str, Any]
     ) -> str:
-        """Call the function, and return the text to print."""
-        return self._function(conf, now, **inputs)
+        """Call the function, and lay its result out, in a subclass."""
+        raise NotImplementedError
 
 
 def _own_parser(name: str, *arguments: ArgumentParser) -> ArgumentParser:
@@ -118,6 +118,42 @@ def _own_parser(name: str, *arguments: ArgumentParser) -> ArgumentParser:
         description=MESSAGES[f'{name}.description'],
         parents=arguments,
     )
+
+
+class WriteCommand(Command):
+    """A command that prints the receipt of a write.
+
+    Parameters
+    ----------
+    name : str
+        Its id in `MESSAGES`, as for a `Command`.
+    function : Callable[..., Any]
+        The `lib` function that returns the receipt.
+    text_view : Callable[[Any], TextView]
+        The presenter of the receipt.
+    *arguments : ArgumentParser
+        The parsers that hold the arguments, as for a `Command`.
+    """
+
+    def __init__(
+        self,
+        name: str,
+        function: Callable[..., Any],
+        text_view: Callable[[Any], 'TextView'],
+        *arguments: ArgumentParser,
+    ) -> None:
+        super().__init__(name, function, *arguments)
+        self._text_view = text_view
+
+    def _run(
+        self, conf: Configuration, now: datetime, inputs: dict[str, Any]
+    ) -> str:
+        """Write, then lay the receipt out."""
+        return self._present(self._function(conf, now, **inputs))
+
+    def _present(self, receipt: Any) -> str:
+        """Lay the receipt out."""
+        return self._text_view(receipt).text
 
 
 class ReadCommand(Command):

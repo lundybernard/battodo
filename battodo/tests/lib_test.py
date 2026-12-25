@@ -6,6 +6,8 @@ from unittest import TestCase
 from unittest.mock import DEFAULT, Mock, PropertyMock, call, patch, sentinel
 
 from ..lib import (
+    BackfillReceipt,
+    SourceReceipt,
     add_item,
     add_subtask,
     annotate_item,
@@ -206,6 +208,7 @@ class AddItemTests(TestCase):
             'Addition',
             'SourceLock',
             'SuppliedAttributes',
+            'TaskReceipt',
             'TodoSource',
         ]
         for target in patches:
@@ -215,7 +218,6 @@ class AddItemTests(TestCase):
         t.source = sentinel.source
         t.TodoSource.from_config.return_value = t.source
         t.addition = t.Addition.return_value
-        t.addition.path = Path('~/a-source-dir/a-list.md')
         t.addition.entry = '- [ ] A task title [P:4] [ID:ab12cd]'
 
         t.now = Mock(spec=datetime)
@@ -287,23 +289,30 @@ class AddItemTests(TestCase):
 
     def test_locked(t):
         steps = locked_steps(
-            t.SourceLock, t.TodoSource.from_config, t.addition.write
+            t.SourceLock,
+            t.TodoSource.from_config,
+            t.addition.write,
+            t.TaskReceipt.from_write,
         )
 
         add_item(t.conf, t.now, **t.inputs)
 
         t.SourceLock.from_config.assert_called_once_with(t.conf)
-        t.assertEqual(steps, ['lock', 'source', 'write', 'free'])
+        t.assertEqual(steps, ['lock', 'source', 'write', 'receipt', 'free'])
 
     def test_written(t):
         add_item(t.conf, t.now, **t.inputs)
         t.addition.write.assert_called_once_with()
 
     def test_result(t):
-        written = add_item(t.conf, t.now, **t.inputs)
+        ret = add_item(t.conf, t.now, **t.inputs)
+
         # A P-less add ranks near 0 and will not show in a view, so
         # this is the only confirmation of the write.
-        t.assertEqual(written, f'{t.addition.entry}\n{t.addition.path}')
+        t.assertIs(ret, t.TaskReceipt.from_write.return_value)
+        t.TaskReceipt.from_write.assert_called_once_with(
+            t.addition, [t.addition.entry]
+        )
 
     def test_no_fields(t):
         add_item(t.conf, t.now, list_name='a-list', title='A task title')
@@ -318,7 +327,13 @@ class AddSubtaskTests(TestCase):
     """Unit tests for battodo.lib.add_subtask."""
 
     def setUp(t):
-        for target in ('SourceLock', 'SuppliedAttributes', 'Task'):
+        patches = [
+            'SourceLock',
+            'SuppliedAttributes',
+            'Task',
+            'TaskReceipt',
+        ]
+        for target in patches:
             patcher = patch(f'{SRC}.{target}', autospec=True)
             setattr(t, target, patcher.start())
             t.addCleanup(patcher.stop)
@@ -326,8 +341,7 @@ class AddSubtaskTests(TestCase):
         t.Task.from_config.return_value = t.parent
         # The parent writes the subtask, so a second write here raises.
         t.addition = Mock(
-            spec=['path', 'entry'],
-            path=Path('~/a-source-dir/a-list.md'),
+            spec=['entry'],
             entry='  - [ ] A subtask title [LOE:2] [ID:cd34ef]',
         )
         t.parent.add_subtask.return_value = t.addition
@@ -347,7 +361,10 @@ class AddSubtaskTests(TestCase):
             description='A description',
         )
 
-        t.assertEqual(ret, f'{t.addition.entry}\n{t.addition.path}')
+        t.assertIs(ret, t.TaskReceipt.from_write.return_value)
+        t.TaskReceipt.from_write.assert_called_once_with(
+            t.addition, [t.addition.entry]
+        )
         t.Task.from_config.assert_called_once_with(
             t.conf, t.now, selector='a-parent'
         )
@@ -403,14 +420,17 @@ class AddSubtaskTests(TestCase):
 
     def test_locked(t):
         steps = locked_steps(
-            t.SourceLock, t.Task.from_config, t.parent.add_subtask
+            t.SourceLock,
+            t.Task.from_config,
+            t.parent.add_subtask,
+            t.TaskReceipt.from_write,
         )
 
         add_subtask(t.conf, t.now, selector='a-parent', title='A title')
 
         t.SourceLock.from_config.assert_called_once_with(t.conf)
         # The task reads no list before the lock.
-        t.assertEqual(steps, ['source', 'lock', 'write', 'free'])
+        t.assertEqual(steps, ['source', 'lock', 'write', 'receipt', 'free'])
 
 
 class UpdateItemTests(TestCase):
@@ -422,6 +442,7 @@ class UpdateItemTests(TestCase):
             'SourceLock',
             'SuppliedAttributes',
             'SuppliedEdit',
+            'TaskReceipt',
         ]
         for target in patches:
             patcher = patch(f'{SRC}.{target}', autospec=True)
@@ -430,8 +451,7 @@ class UpdateItemTests(TestCase):
         t.task = t.Task.return_value
         t.Task.from_config.return_value = t.task
         # The task writes the update, so a second write here raises.
-        t.update = Mock(spec=['path', 'entry'])
-        t.update.path = Path('~/a-source-dir/a-list.md')
+        t.update = Mock(spec=['entry'])
         t.update.entry = '- [ ] A task title [P:4] [ID:ab12cd]'
         t.task.update.return_value = t.update
         # An open task answers the selector.
@@ -506,16 +526,25 @@ class UpdateItemTests(TestCase):
             t.Task.from_config.assert_not_called()
 
     def test_locked(t):
-        steps = locked_steps(t.SourceLock, t.Task.from_config, t.task.update)
+        steps = locked_steps(
+            t.SourceLock,
+            t.Task.from_config,
+            t.task.update,
+            t.TaskReceipt.from_write,
+        )
 
         update_item(t.conf, t.now, **t.inputs)
 
         t.SourceLock.from_config.assert_called_once_with(t.conf)
-        t.assertEqual(steps, ['source', 'lock', 'write', 'free'])
+        t.assertEqual(steps, ['source', 'lock', 'write', 'receipt', 'free'])
 
     def test_result(t):
-        written = update_item(t.conf, t.now, **t.inputs)
-        t.assertEqual(written, f'{t.update.entry}\n{t.update.path}')
+        ret = update_item(t.conf, t.now, **t.inputs)
+
+        t.assertIs(ret, t.TaskReceipt.from_write.return_value)
+        t.TaskReceipt.from_write.assert_called_once_with(
+            t.update, [t.update.entry]
+        )
 
     def test_several_open(t):
         t.task.selection.records = [sentinel.record, sentinel.another_record]
@@ -523,14 +552,16 @@ class UpdateItemTests(TestCase):
         ret = update_item(t.conf, t.now, **t.inputs)
 
         # Several open tasks answer: the update, whose write refuses them.
-        t.assertEqual(ret, f'{t.update.entry}\n{t.update.path}')
+        t.assertIs(ret, t.TaskReceipt.from_write.return_value)
+        t.TaskReceipt.from_write.assert_called_once_with(
+            t.update, [t.update.entry]
+        )
         t.task.reopen.assert_not_called()
 
     def test_closed(t):
         t.task.selection.records = []
         # The task writes the reopen, so a second write here raises.
-        reopen = Mock(spec=['path', 'entry'])
-        reopen.path = Path('~/a-source-dir/another-list.md')
+        reopen = Mock(spec=['entry'])
         reopen.entry = '- [ ] A reopened title [P:4] [ID:ef56gh]'
         t.task.reopen.return_value = reopen
 
@@ -550,7 +581,10 @@ class UpdateItemTests(TestCase):
             attrs=t.SuppliedAttributes.return_value.checked,
             with_subtasks=True,
         )
-        t.assertEqual(ret, f'{reopen.entry}\n{reopen.path}')
+        t.assertIs(ret, t.TaskReceipt.from_write.return_value)
+        t.TaskReceipt.from_write.assert_called_once_with(
+            reopen, [reopen.entry]
+        )
 
     def test_option_left_off(t):
         update_item(
@@ -571,7 +605,7 @@ class CompleteItemTests(TestCase):
     """Unit tests for battodo.lib.complete_item."""
 
     def setUp(t):
-        patches = ['Task', 'SourceLock', 'SuppliedAttributes']
+        patches = ['Task', 'SourceLock', 'SuppliedAttributes', 'TaskReceipt']
         for target in patches:
             patcher = patch(f'{SRC}.{target}', autospec=True)
             setattr(t, target, patcher.start())
@@ -598,21 +632,25 @@ class CompleteItemTests(TestCase):
             '2026-08-08 | a-list | DONE | A parent',
         ]
 
-        logged = complete_item(t.conf, t.now, selector='a selector')
+        ret = complete_item(t.conf, t.now, selector='a selector')
 
-        t.assertEqual(
-            logged,
-            '2026-08-08 | a-list | DONE | A parent > A child\n'
-            '2026-08-08 | a-list | DONE | A parent',
+        t.assertIs(ret, t.TaskReceipt.from_write.return_value)
+        t.TaskReceipt.from_write.assert_called_once_with(
+            t.completion, t.completion.entries
         )
 
     def test_locked(t):
-        steps = locked_steps(t.SourceLock, t.Task.from_config, t.task.complete)
+        steps = locked_steps(
+            t.SourceLock,
+            t.Task.from_config,
+            t.task.complete,
+            t.TaskReceipt.from_write,
+        )
 
         complete_item(t.conf, t.now, selector='a selector')
 
         t.SourceLock.from_config.assert_called_once_with(t.conf)
-        t.assertEqual(steps, ['source', 'lock', 'write', 'free'])
+        t.assertEqual(steps, ['source', 'lock', 'write', 'receipt', 'free'])
 
     def test_task(t):
         complete_item(t.conf, t.now, selector='a selector', date='a date')
@@ -693,15 +731,14 @@ class AnnotateItemTests(TestCase):
     """Unit tests for battodo.lib.annotate_item."""
 
     def setUp(t):
-        patches = ['Task', 'SourceLock', 'SuppliedAttributes']
+        patches = ['Task', 'SourceLock', 'SuppliedAttributes', 'TaskReceipt']
         for target in patches:
             patcher = patch(f'{SRC}.{target}', autospec=True)
             setattr(t, target, patcher.start())
             t.addCleanup(patcher.stop)
         t.Task.from_config.return_value = t.Task.return_value
         # The task writes the note, so a second write here raises.
-        t.annotation = Mock(spec=['path', 'entry'])
-        t.annotation.path = Path('~/a-source-dir/a-list.md')
+        t.annotation = Mock(spec=['entry'])
         t.annotation.entry = '- [ ] A task title [ID:ab12cd]'
         t.annotate = t.Task.return_value.annotate
         t.annotate.return_value = t.annotation
@@ -710,12 +747,17 @@ class AnnotateItemTests(TestCase):
         t.conf = sentinel.conf
 
     def test_locked(t):
-        steps = locked_steps(t.SourceLock, t.Task.from_config, t.annotate)
+        steps = locked_steps(
+            t.SourceLock,
+            t.Task.from_config,
+            t.annotate,
+            t.TaskReceipt.from_write,
+        )
 
         annotate_item(t.conf, t.now, selector='a selector', text='a note')
 
         t.SourceLock.from_config.assert_called_once_with(t.conf)
-        t.assertEqual(steps, ['source', 'lock', 'write', 'free'])
+        t.assertEqual(steps, ['source', 'lock', 'write', 'receipt', 'free'])
 
     def test_forwarded(t):
         annotate_item(t.conf, t.now, selector='a selector', text='a note')
@@ -759,14 +801,17 @@ class AnnotateItemTests(TestCase):
             t.Task.from_config.assert_not_called()
 
     def test_result(t):
-        written = annotate_item(
+        ret = annotate_item(
             t.conf,
             t.now,
             selector='a selector',
             text='a note',
         )
 
-        t.assertEqual(written, f'{t.annotation.entry}\n{t.annotation.path}')
+        t.assertIs(ret, t.TaskReceipt.from_write.return_value)
+        t.TaskReceipt.from_write.assert_called_once_with(
+            t.annotation, [t.annotation.entry]
+        )
 
 
 class BackfillItemsTests(TestCase):
@@ -781,22 +826,16 @@ class BackfillItemsTests(TestCase):
         t.source = sentinel.source
         t.TodoSource.from_config.return_value = t.source
         t.backfill = t.Backfill.return_value
-        t.backfill.lists = []
+        t.backfill.stamped = {'a-list.md': 2}
+        t.backfill.warnings = ('a warning',)
 
         t.now = Mock(spec=datetime)
         t.today = t.now.date.return_value
         t.conf = sentinel.conf
 
     def test_result(t):
-        t.backfill.lists = [
-            stamped('a-list.md', 2),
-            stamped('another-list.md', 1),
-        ]
-
         ret = backfill_items(t.conf, t.now)
-
-        # A count per changed list, in name order.
-        t.assertEqual(ret, 'a-list.md: stamped 2\nanother-list.md: stamped 1')
+        t.assertEqual(ret, BackfillReceipt({'a-list.md': 2}, ('a warning',)))
 
     def test_forwarded(t):
         backfill_items(t.conf, t.now)
@@ -817,15 +856,17 @@ class BackfillItemsTests(TestCase):
         backfill_items(t.conf, t.now)
         t.backfill.write.assert_called_once_with()
 
-    def test_nothing_stamped(t):
-        ret = backfill_items(t.conf, t.now)
-        t.assertEqual(ret, 'nothing to backfill')
 
-
-def locked_steps(source_lock: Mock, build: Mock, write: Mock) -> list[str]:
+def locked_steps(
+    source_lock: Mock,
+    build: Mock,
+    write: Mock,
+    receipt: Mock | None = None,
+) -> list[str]:
     """The steps of a write command, each added as its mock is called.
 
     `build` makes the source or the task, which reads the lists later.
+    `receipt` reads the task again, so it goes under the lock.
     """
     steps: list[str] = []
 
@@ -841,15 +882,9 @@ def locked_steps(source_lock: Mock, build: Mock, write: Mock) -> list[str]:
     build.side_effect = step('source')
     write.side_effect = step('write')
     lock.__exit__.side_effect = step('free')
+    if receipt is not None:
+        receipt.side_effect = step('receipt')
     return steps
-
-
-def stamped(name: str, count: int) -> Mock:
-    """A list backfill: its file, and the tasks it stamps."""
-    backfill = Mock(spec=['path', 'tasks'])
-    backfill.path = Path(name)
-    backfill.tasks = [sentinel.task] * count
-    return backfill
 
 
 class InitSourceTests(TestCase):
@@ -883,7 +918,7 @@ class InitSourceTests(TestCase):
 
         ret = init_source(sentinel.conf)
 
-        t.assertEqual(ret, 'initialized /a-source')
+        t.assertEqual(ret, SourceReceipt(Path('/a-source'), created=True))
         t.source.initialize.assert_called_once_with()
         # Not `from_config`, which refuses a directory that is no source.
         t.TodoSource.assert_called_once_with(t.source_path.return_value)
@@ -894,7 +929,7 @@ class InitSourceTests(TestCase):
 
         ret = init_source(sentinel.conf)
 
-        t.assertEqual(ret, '/a-source is already initialized')
+        t.assertEqual(ret, SourceReceipt(Path('/a-source'), created=False))
         t.source.initialize.assert_not_called()
 
 

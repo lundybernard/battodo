@@ -14,8 +14,21 @@ from unittest.mock import Mock, patch
 from hypothesis import strategies as st
 
 from battodo.journal import Journal
+from battodo.lib import (
+    add_item,
+    add_subtask,
+    annotate_item,
+    backfill_items,
+    complete_item,
+    update_item,
+)
 from battodo.lists import ListError
 from battodo.parser import TaskNode, TodoDocument
+from battodo.present import (
+    BackfillReceiptView,
+    CloseReceiptView,
+    TaskReceiptView,
+)
 from battodo.refusal import RefusalError
 from battodo.selector import SelectionError
 from tests.environment import TZ
@@ -43,6 +56,15 @@ NEW_ID_RE = re.compile(r'fresh\[\d{4,}')
 VOLATILE = frozenset({'event_id', 'occurred_at', 'recorded_at'})
 # How a selector that names no open task is refused.
 NO_OPEN_TASK = 'no open task matches'
+# The presenter of the receipt that each write returns.
+VIEWS: dict[Callable[..., Any], Callable[[Any], Any]] = {
+    add_item: TaskReceiptView,
+    add_subtask: TaskReceiptView,
+    annotate_item: TaskReceiptView,
+    backfill_items: BackfillReceiptView,
+    complete_item: CloseReceiptView,
+    update_item: TaskReceiptView,
+}
 
 
 class Source(NamedTuple):
@@ -132,7 +154,7 @@ def configuration(directory: Path) -> Mock:
 
 
 def observed(
-    write: Callable[..., str],
+    write: Callable[..., Any],
     conf: Mock,
     directory: Path,
     **inputs: str | bool | None,
@@ -144,7 +166,7 @@ def observed(
     with patch('battodo.lists.new_task_id', autospec=True) as new_task_id:
         new_task_id.side_effect = drawn_ids(held(directory))
         try:
-            answer = write(conf, NOW, **inputs)
+            answer = VIEWS[write](write(conf, NOW, **inputs)).text
         except RefusalError as error:
             answer = refusal(error)
     named = answer.replace(str(directory), SOURCE)

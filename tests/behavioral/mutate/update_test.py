@@ -215,7 +215,9 @@ class UpdateItemTests(TestCase):
             )
 
             line = '- [ ] A new title [P:2] [ID:nw01ab]'
-            t.assertEqual(ret, f'{line}\n{source}/a-list.md')
+            t.assertEqual(
+                (ret.entries, ret.path), ((line,), source / 'a-list.md')
+            )
 
         with t.subTest('the text after a cleared field goes too'):
             source = a_source(t)
@@ -228,7 +230,9 @@ class UpdateItemTests(TestCase):
             )
 
             line = '- [ ] New [P:1] [ID:ta01ab]'
-            t.assertEqual(ret, f'{line}\n{source}/a-list.md')
+            t.assertEqual(
+                (ret.entries, ret.path), ((line,), source / 'a-list.md')
+            )
 
     def test_written_lists(t) -> None:
         """An update writes what it names, and keeps every other line."""
@@ -359,7 +363,7 @@ class UpdateItemTests(TestCase):
             )
 
             (event,) = Journal(source).events
-            line, _ = ret.split('\n')
+            (line,) = ret.entries
             t.assertEqual(event['stream_id'], f'task/{id_on(line)}')
 
         with t.subTest('a new id, against null'):
@@ -371,7 +375,7 @@ class UpdateItemTests(TestCase):
             )
 
             (event,) = Journal(source).events
-            line, _ = ret.split('\n')
+            (line,) = ret.entries
             t.assertEqual(
                 event['payload']['delta'],
                 {'P': ['2', '5'], 'ID': [None, id_on(line)]},
@@ -431,7 +435,10 @@ class UpdateItemTests(TestCase):
                 list_name='another-list',
             )
 
-            t.assertEqual(ret, f'{A_TASK}\n{source}/another-list.md')
+            t.assertEqual(
+                (ret.entries, ret.path),
+                ((A_TASK,), source / 'another-list.md'),
+            )
 
         with t.subTest('a move: the task as it was, in the list it left'):
             source = a_source(t)

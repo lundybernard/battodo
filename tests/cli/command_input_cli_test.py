@@ -14,7 +14,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
 from unittest import TestCase
-from unittest.mock import MagicMock, call, patch
+from unittest.mock import MagicMock, patch
 
 from batconf import TomlSource
 from batconf.types import SourceInterfaceP
@@ -135,10 +135,12 @@ class CommandLibraryTests(TestCase):
             '--due a-day --repeat 7d --tags a,b --description a-text'
         )
         record_options = '--attrs k=v --note a-note'
-        cases = {
+        # Each command: its function, its text presenter, the inputs.
+        cases: dict[str, tuple[str, str, dict[str, Any]]] = {
             f'list a-list add a-title -p 4 --loe 2 {field_options} '
             f'{record_options}': (
                 'todo_list.add_item',
+                'todo_list.TaskReceiptView',
                 {'list_name': 'a-list', 'priority': '4', 'loe': '2'}
                 | fields
                 | record,
@@ -146,11 +148,13 @@ class CommandLibraryTests(TestCase):
             f'task a-selector add a-title --loe 2 {field_options} '
             f'{record_options}': (
                 'task.add_subtask',
+                'task.TaskReceiptView',
                 {'loe': '2'} | task | fields | record,
             ),
             f'task a-selector update --title a-title --list a-list -p 4 '
             f'--with-subtasks {field_options} {record_options}': (
                 'task.update_item',
+                'task.TaskReceiptView',
                 {'list_name': 'a-list', 'priority': '4', 'with_subtasks': True}
                 | task
                 | fields
@@ -158,31 +162,19 @@ class CommandLibraryTests(TestCase):
             ),
             f'task a-selector done --date a-day --scratch {record_options}': (
                 'task.complete_item',
+                'task.CloseReceiptView',
                 {'date': 'a-day', 'scratch': True} | task | record,
             ),
             'task a-selector note a-note --attrs k=v': (
                 'task.annotate_item',
+                'task.TaskReceiptView',
                 {'text': 'a-note', 'attrs': 'k=v'} | task,
             ),
-            'backfill': ('program.backfill_items', {}),
-        }
-
-        for line, (function, inputs) in cases.items():
-            with (
-                t.subTest(line),
-                patch(f'battodo.cli.{function}', autospec=True) as called,
-            ):
-                args = argparser().parse_args(line.split())
-
-                ret = args.command.output(t.conf, _command_inputs(args))
-
-                t.assertIs(ret, called.return_value)
-                t.assertEqual(
-                    called.mock_calls, [call(t.conf, FROZEN, **inputs)]
-                )
-
-        # Each read: its function, its text presenter, the inputs.
-        reads: dict[str, tuple[str, str, dict[str, Any]]] = {
+            'backfill': (
+                'program.backfill_items',
+                'program.BackfillReceiptView',
+                {},
+            ),
             'task a-selector show': ('task.get_item', 'task.ItemView', task),
             'task a-selector history': (
                 'task.get_history',
@@ -200,7 +192,7 @@ class CommandLibraryTests(TestCase):
                 {'period': 'month'},
             ),
         }
-        for line, (function, view, inputs) in reads.items():
+        for line, (function, view, inputs) in cases.items():
             with (
                 t.subTest(line),
                 patch(f'battodo.cli.{function}', autospec=True) as called,
@@ -217,12 +209,16 @@ class CommandLibraryTests(TestCase):
         with (
             t.subTest('init takes the configuration alone'),
             patch('battodo.cli.program.init_source', autospec=True) as called,
+            patch(
+                'battodo.cli.program.SourceReceiptView', autospec=True
+            ) as presenter,
         ):
             args = argparser().parse_args(['init'])
 
             ret = args.command.output(t.conf, _command_inputs(args))
 
-            t.assertIs(ret, called.return_value)
+            t.assertIs(ret, presenter.return_value.text)
+            presenter.assert_called_once_with(called.return_value)
             called.assert_called_once_with(t.conf)
 
         with (

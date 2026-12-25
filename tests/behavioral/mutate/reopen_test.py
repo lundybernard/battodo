@@ -164,7 +164,9 @@ class ReopenTests(TestCase):
 
                 ret = update_item(conf, TODAY_MORNING, **inputs)
 
-                t.assertEqual(ret, f'{line}\n{source}/{list_file}')
+                t.assertEqual(
+                    (ret.entries, ret.path), ((line,), source / list_file)
+                )
 
     def test_new_ids(t) -> None:
         """A reopen with its subtasks gives an id to each step with none."""

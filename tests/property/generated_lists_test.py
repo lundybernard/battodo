@@ -25,7 +25,7 @@ from tests.sources import make_source
 from .mutate.model import NOW, configuration
 from .strategies import grammar
 
-Write = tuple[Callable[..., str], dict[str, Any]]
+Write = tuple[Callable[..., Any], dict[str, Any]]
 
 LISTS = {
     'a-list': (

@@ -1,0 +1,172 @@
+"""Behavioral tests for the receipt that each write of battodo.lib returns."""
+
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+from unittest import TestCase
+
+from battodo.lib import (
+    add_item,
+    add_subtask,
+    annotate_item,
+    backfill_items,
+    complete_item,
+    create_list,
+    init_source,
+    update_item,
+    update_list,
+)
+from tests.environment import NOW, configured
+from tests.sources import empty_dir, source_dir, write
+
+A_TASK = '- [ ] A task [P:3] [ID:ta01ab]'
+A_REPEAT = '- [ ] A chore [DUE:2026-08-01] [REPEAT:7d] [ID:ch01ab]'
+
+
+class TaskReceiptTests(TestCase):
+    """Behavioral tests for the receipt of a write that names one task."""
+
+    def test_open_task(t) -> None:
+        """The task of the receipt is the task after the write."""
+        # Each case: the write, its inputs, then the title and the fields
+        # of the task after it. A new id is the one in the entry.
+        cases: dict[str, tuple[Callable[..., Any], dict[str, Any], Any]] = {
+            'a new task': (
+                add_item,
+                {'list_name': 'a-list', 'title': 'A new task', 'loe': '2'},
+                ('A new task', {'LOE': '2', 'ADDED': '2026-08-05'}),
+            ),
+            'a new subtask': (
+                add_subtask,
+                {'selector': 'ta01ab', 'title': 'A step'},
+                ('A step', {}),
+            ),
+            'an update': (
+                update_item,
+                {'selector': 'ta01ab', 'title': 'Renamed', 'priority': '5'},
+                ('Renamed', {'P': '5'}),
+            ),
+            'a note on a task with no id': (
+                annotate_item,
+                {'selector': 'no id', 'text': 'A note'},
+                ('A task with no id', {}),
+            ),
+            'a completion of a repeating task: its next due date': (
+                complete_item,
+                {'selector': 'ch01ab'},
+                (
+                    'A chore',
+                    {
+                        'DUE': '2026-08-12',
+                        'REPEAT': '7d',
+                        'ADDED': '2026-08-05',
+                    },
+                ),
+            ),
+        }
+        for name, (call, inputs, expected) in cases.items():
+            with t.subTest(name):
+                conf, _ = a_source(t)
+
+                ret = call(conf, NOW, **inputs)
+
+                fields = dict(ret.task.fields)
+                task_id = fields.pop('ID')
+                t.assertEqual((ret.task.title, fields), expected)
+                if call is not complete_item:
+                    t.assertIn(f'[ID:{task_id}]', ret.entries[0])
+
+    def test_closed_task(t) -> None:
+        """A close gives no task, also where an open title quotes its id."""
+        conf, path = a_source(t, '- [ ] After ta01ab [ID:aa01ab]')
+
+        ret = complete_item(conf, NOW, selector='ta01ab')
+
+        t.assertIsNone(ret.task)
+        t.assertEqual(
+            (ret.entries, ret.path),
+            (('2026-08-05 | a-list | DONE | A task [P:3]',), path),
+        )
+
+    def test_reopened_task(t) -> None:
+        """A reopen gives the task back, open."""
+        conf, path = a_source(t)
+        complete_item(conf, NOW, selector='ta01ab')
+
+        ret: Any = update_item(conf, NOW, selector='ta01ab')
+
+        t.assertEqual((ret.entries, ret.path), ((A_TASK,), path))
+        t.assertEqual((ret.task.task_id, ret.task.done), ('ta01ab', False))
+
+    def test_moved_task(t) -> None:
+        """The path of a move is the list that the task joins."""
+        conf, path = a_source(t)
+        joined = write(path.parent, 'b-list')
+
+        ret = update_item(conf, NOW, selector='ta01ab', list_name='b-list')
+
+        t.assertEqual(ret.path, joined)
+        t.assertEqual(ret.entries, (A_TASK,))
+
+    def test_copied_id(t) -> None:
+        """The task of the receipt is the one in the list of the write."""
+        with t.subTest('a note on the copy'):
+            conf, path = a_source(t)
+            write(path.parent, 'b-list', '- [ ] A copy [ID:ta01ab]')
+
+            ret: Any = annotate_item(
+                conf, NOW, selector='A copy', text='A note'
+            )
+
+            t.assertEqual(ret.task.title, 'A copy')
+
+        with t.subTest('a close of the copy'):
+            conf, path = a_source(t)
+            write(path.parent, 'b-list', '- [ ] A copy [ID:ta01ab]')
+
+            ret = complete_item(conf, NOW, selector='A copy')
+
+            t.assertIsNone(ret.task)
+
+
+class SourceWriteReceiptTests(TestCase):
+    """Behavioral tests for the receipts that hold no task."""
+
+    def test_list(t) -> None:
+        source = source_dir(t)
+        conf: Any = configured({'source_dir': str(source)})
+
+        created = create_list(conf, list_name='a-list')
+        updated = update_list(conf, list_name='a-list', parked=True)
+
+        t.assertEqual(created.path, source / 'a-list.md')
+        t.assertEqual(updated.path, source / 'a-list.md')
+
+    def test_backfill(t) -> None:
+        conf, _ = a_source(t)
+
+        first = backfill_items(conf, NOW)
+        second = backfill_items(conf, NOW)
+
+        t.assertEqual(first.stamped, {'a-list.md': 3})
+        t.assertEqual(second.stamped, {})
+
+    def test_source(t) -> None:
+        directory = empty_dir(t)
+        conf: Any = configured({'source_dir': str(directory)})
+
+        first = init_source(conf)
+        second = init_source(conf)
+
+        resolved = directory.resolve()
+        t.assertEqual((first.path, first.created), (resolved, True))
+        t.assertEqual((second.path, second.created), (resolved, False))
+
+
+def a_source(t: TestCase, *items: str) -> tuple[Any, Path]:
+    """The configuration of a source, and the path of its one list."""
+    source = source_dir(t)
+    path = write(
+        source, 'a-list', A_TASK, A_REPEAT, '- [ ] A task with no id', *items
+    )
+    return configured({'source_dir': str(source)}), path

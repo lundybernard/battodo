@@ -66,7 +66,7 @@ class WrittenIdTests(TestCase):
         """A write gives a new id to a task whose `[ID:]` holds nothing."""
         selector = 'A step with an empty id'
         # Each case: the call, the line it writes, the delta of the id.
-        cases: dict[str, tuple[Callable[..., str], str, list[Any]]] = {
+        cases: dict[str, tuple[Callable[..., Any], str, list[Any]]] = {
             'a note records the empty id as null': (
                 partial(annotate_item, text='A note'),
                 '  - [ ] A step with an empty id [ID:nw01ab]',
@@ -146,7 +146,7 @@ class WrittenIdTests(TestCase):
             t.assertEqual(event['payload']['parent'], 'UC01AB')
 
         # Each case: the call, the line it writes.
-        cases: dict[str, tuple[Callable[..., str], str]] = {
+        cases: dict[str, tuple[Callable[..., Any], str]] = {
             'a note keeps the upper case': (
                 partial(annotate_item, text='A note'),
                 '  - [ ] A step [LOE:1] [ID:UC01AB]',

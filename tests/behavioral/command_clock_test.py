@@ -47,7 +47,9 @@ class CommandClockTests(TestCase):
                 ret = complete_item(conf, now, selector='ta01ab')
 
                 payload = Journal(source).events[-1]['payload']
-                t.assertEqual(ret, f'{day} | a-list | DONE | A task')
+                t.assertEqual(
+                    ret.entries, (f'{day} | a-list | DONE | A task',)
+                )
                 t.assertEqual(payload['completed_on'], day)
 
     def test_day_of_an_add(t) -> None:
@@ -66,7 +68,7 @@ class CommandClockTests(TestCase):
                 )
 
                 line = f'- [ ] A new task [ADDED:{day}] [ID:nt01ab]'
-                t.assertEqual(ret, f'{line}\n{path}')
+                t.assertEqual((ret.entries, ret.path), ((line,), path))
                 t.assertEqual(
                     path.read_text(encoding='utf-8'),
                     '# a-list\n\n## Open\n\n'

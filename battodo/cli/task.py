@@ -14,8 +14,15 @@ from ..lib import (
     update_item,
 )
 from ..messages import MESSAGES
-from ..present import HistoryJsonView, HistoryView, ItemJsonView, ItemView
-from .command import Command, Noun, ReadCommand
+from ..present import (
+    CloseReceiptView,
+    HistoryJsonView,
+    HistoryView,
+    ItemJsonView,
+    ItemView,
+    TaskReceiptView,
+)
+from .command import Command, Noun, ReadCommand, WriteCommand
 from .options import new_task, output_form
 
 
@@ -53,7 +60,9 @@ def history() -> Command:
 
 
 def update() -> Command:
-    return Command('task.update', update_item, _update_arguments())
+    return WriteCommand(
+        'task.update', update_item, TaskReceiptView, _update_arguments()
+    )
 
 
 def _update_arguments() -> ArgumentParser:
@@ -82,7 +91,9 @@ def _update_arguments() -> ArgumentParser:
 
 
 def done() -> Command:
-    return Command('task.done', complete_item, _done_arguments())
+    return WriteCommand(
+        'task.done', complete_item, CloseReceiptView, _done_arguments()
+    )
 
 
 def _done_arguments() -> ArgumentParser:
@@ -99,7 +110,9 @@ def _done_arguments() -> ArgumentParser:
 
 
 def note() -> Command:
-    return Command('task.note', annotate_item, _note_arguments())
+    return WriteCommand(
+        'task.note', annotate_item, TaskReceiptView, _note_arguments()
+    )
 
 
 def _note_arguments() -> ArgumentParser:
@@ -115,4 +128,4 @@ def _note_arguments() -> ArgumentParser:
 
 
 def add() -> Command:
-    return Command('task.add', add_subtask, new_task())
+    return WriteCommand('task.add', add_subtask, TaskReceiptView, new_task())

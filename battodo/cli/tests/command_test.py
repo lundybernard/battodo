@@ -4,7 +4,7 @@ from io import StringIO
 from unittest import TestCase
 from unittest.mock import MagicMock, Mock, call, patch, sentinel
 
-from ..command import Command, Noun, ReadCommand, register
+from ..command import Command, Noun, ReadCommand, WriteCommand, register
 
 SRC = 'battodo.cli.command'
 
@@ -137,14 +137,8 @@ class CommandTests(TestCase):
         _warn_lists.assert_called_once_with(t.command, sentinel.conf)
 
     def test__run(t) -> None:
-        ret = t.command._run(
-            sentinel.conf, sentinel.now, {'an_input': 'a value'}
-        )
-
-        t.assertIs(ret, t.function.return_value)
-        t.function.assert_called_once_with(
-            sentinel.conf, sentinel.now, an_input='a value'
-        )
+        with t.assertRaises(NotImplementedError):
+            t.command._run(sentinel.conf, sentinel.now, {})
 
     @patch(f'{SRC}.get_list_warnings', autospec=True)
     def test__warn_lists(t, get_list_warnings: MagicMock) -> None:
@@ -188,6 +182,31 @@ class CommandTests(TestCase):
                 get_journal_warning.assert_called_once_with(
                     sentinel.conf, call='a_call'
                 )
+
+
+class WriteCommandTests(TestCase):
+    """Unit tests for battodo.cli.command.WriteCommand."""
+
+    def setUp(t) -> None:
+        t.steps = Mock(spec=['function', 'text_view'])
+        t.steps.text_view.return_value.text = 'a text'
+        t.command = WriteCommand(
+            'a-command', t.steps.function, t.steps.text_view
+        )
+
+    def test__run(t) -> None:
+        ret = t.command._run(
+            sentinel.conf, sentinel.now, {'an_input': 'a value'}
+        )
+
+        t.assertEqual(ret, 'a text')
+        t.assertEqual(
+            t.steps.mock_calls,
+            [
+                call.function(sentinel.conf, sentinel.now, an_input='a value'),
+                call.text_view(t.steps.function.return_value),
+            ],
+        )
 
 
 class ReadCommandTests(TestCase):

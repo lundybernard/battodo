@@ -2,7 +2,7 @@ from pathlib import Path
 from unittest import TestCase
 from unittest.mock import MagicMock, patch, sentinel
 
-from ..lib import create_list, update_list
+from ..lib import ListReceipt, create_list, update_list
 from .lib_test import locked_steps
 
 SRC = 'battodo.lib'
@@ -22,12 +22,16 @@ class CreateListTests(TestCase):
             t.addCleanup(patcher.stop)
         t.creation = t.ListCreation.return_value
         t.creation.path = Path('/a-source/a-list.md')
+        t.creation.warnings = ('a warning',)
 
     def test_result(t) -> None:
         with t.subTest('default parameters'):
             ret = create_list(sentinel.conf, list_name='a-list')
 
-            t.assertEqual(ret, 'created /a-source/a-list.md')
+            t.assertEqual(
+                ret,
+                ListReceipt(Path('/a-source/a-list.md'), ('a warning',)),
+            )
             t.TodoSource.from_config.assert_called_once_with(sentinel.conf)
             t.ListCreation.assert_called_once_with(
                 t.TodoSource.from_config.return_value, 'a-list', None
@@ -64,12 +68,16 @@ class UpdateListTests(TestCase):
             t.addCleanup(patcher.stop)
         t.update = t.ListUpdate.return_value
         t.update.path = Path('/a-source/a-list.md')
+        t.update.warnings = ('a warning',)
 
     def test_result(t) -> None:
         with t.subTest('default parameters'):
             ret = update_list(sentinel.conf, list_name='a-list')
 
-            t.assertEqual(ret, 'updated /a-source/a-list.md')
+            t.assertEqual(
+                ret,
+                ListReceipt(Path('/a-source/a-list.md'), ('a warning',)),
+            )
             t.TodoSource.from_config.assert_called_once_with(sentinel.conf)
             t.ListUpdate.assert_called_once_with(
                 t.TodoSource.from_config.return_value, 'a-list', None, None

@@ -8,6 +8,9 @@ input was not given. A script imports the same functions.
 object, and the UI chooses its presenter. Every file read and every
 refusal of such a read happens inside the call.
 
+Each function that writes returns a receipt (`receipt`). The UI chooses
+its presenter, and shows each warning that the receipt holds.
+
 Each function but `init_source` that takes the configuration raises
 UninitializedError where the configured directory is no source. Each one,
 `init_source` included, raises RefusalError where the configuration names
@@ -44,6 +47,12 @@ from .mutate import (
     ListUpdate,
     Reopen,
     Update,
+)
+from .receipt import (
+    BackfillReceipt,
+    ListReceipt,
+    SourceReceipt,
+    TaskReceipt,
 )
 from .refusal import (
     NestedMoveError,
@@ -341,7 +350,7 @@ def add_item(
     description: str | None = None,
     attrs: str | None = None,
     note: str | None = None,
-) -> str:
+) -> TaskReceipt:
     """Write a new top-level task to a list.
 
     Only the field inputs that are not None are written.
@@ -368,8 +377,8 @@ def add_item(
 
     Returns
     -------
-    str
-        The written entry and the file that holds it, one per line.
+    TaskReceipt
+        The new task, its line, and the file that holds it.
 
     Raises
     ------
@@ -404,7 +413,7 @@ def add_item(
             attrs=checked,
         )
         addition.write()
-    return f'{addition.entry}\n{addition.path}'
+        return TaskReceipt.from_write(addition, [addition.entry])
 
 
 def add_subtask(
@@ -420,7 +429,7 @@ def add_subtask(
     description: str | None = None,
     attrs: str | None = None,
     note: str | None = None,
-) -> str:
+) -> TaskReceipt:
     """Write a subtask below the task `selector` names, in its list.
 
     Only the field inputs that are not None are written. A subtask
@@ -447,8 +456,8 @@ def add_subtask(
 
     Returns
     -------
-    str
-        The written entry and the file that holds it, one per line.
+    TaskReceipt
+        The new subtask, its line, and the file that holds it.
 
     Raises
     ------
@@ -474,7 +483,7 @@ def add_subtask(
             description=description,
             attrs=checked,
         )
-    return f'{addition.entry}\n{addition.path}'
+        return TaskReceipt.from_write(addition, [addition.entry])
 
 
 def update_item(
@@ -492,7 +501,7 @@ def update_item(
     note: str | None = None,
     list_name: str | None = None,
     with_subtasks: bool = False,
-) -> str:
+) -> TaskReceipt:
     """Rewrite the task `selector` names, or reopen it once closed.
 
     The selector names an open task, or else a closed task in the
@@ -531,8 +540,8 @@ def update_item(
 
     Returns
     -------
-    str
-        The written entry and the file that holds it, one per line.
+    TaskReceipt
+        The task, its line as written, and the file that holds it.
 
     Raises
     ------
@@ -573,7 +582,7 @@ def update_item(
                 attrs=checked,
                 with_subtasks=with_subtasks,
             )
-    return f'{update.entry}\n{update.path}'
+        return TaskReceipt.from_write(update, [update.entry])
 
 
 def complete_item(
@@ -585,7 +594,7 @@ def complete_item(
     scratch: bool = False,
     attrs: str | None = None,
     note: str | None = None,
-) -> str:
+) -> TaskReceipt:
     """Complete the task `selector` names, or scratch it.
 
     Parameters
@@ -608,8 +617,10 @@ def complete_item(
 
     Returns
     -------
-    str
-        The logged entries, one per line.
+    TaskReceipt
+        The log records, and the file of the list. The task is None,
+        unless its completion repeats it: it is then open, with its next
+        due date.
 
     Raises
     ------
@@ -631,7 +642,7 @@ def complete_item(
     task = Task.from_config(conf, now, selector=selector, date=date)
     with SourceLock.from_config(conf):
         completion = task.complete(attrs=checked, scratched=scratch)
-    return '\n'.join(completion.entries)
+        return TaskReceipt.from_write(completion, completion.entries)
 
 
 def annotate_item(
@@ -641,7 +652,7 @@ def annotate_item(
     selector: str,
     text: str | None = None,
     attrs: str | None = None,
-) -> str:
+) -> TaskReceipt:
     """Note the task `selector` names.
 
     Parameters
@@ -659,9 +670,8 @@ def annotate_item(
 
     Returns
     -------
-    str
-        The task line as written and the file that holds it, one per
-        line.
+    TaskReceipt
+        The task, its line as written, and the file that holds it.
 
     Raises
     ------
@@ -678,12 +688,12 @@ def annotate_item(
     task = Task.from_config(conf, now, selector=selector)
     with SourceLock.from_config(conf):
         annotation = task.annotate(checked)
-    return f'{annotation.entry}\n{annotation.path}'
+        return TaskReceipt.from_write(annotation, [annotation.entry])
 
 
 def create_list(
     conf: Configuration, *, list_name: str, title: str | None = None
-) -> str:
+) -> ListReceipt:
     """Make a new list with no task.
 
     Parameters
@@ -697,8 +707,8 @@ def create_list(
 
     Returns
     -------
-    str
-        One line that names the file of the list.
+    ListReceipt
+        The file of the list.
 
     Raises
     ------
@@ -713,7 +723,7 @@ def create_list(
     with SourceLock.from_config(conf):
         creation = ListCreation(TodoSource.from_config(conf), list_name, title)
         creation.write()
-    return f'created {creation.path}'
+    return ListReceipt(creation.path, creation.warnings)
 
 
 def update_list(
@@ -722,7 +732,7 @@ def update_list(
     list_name: str,
     title: str | None = None,
     parked: bool | None = None,
-) -> str:
+) -> ListReceipt:
     """Change the title or the parked mark of a list.
 
     Parameters
@@ -738,8 +748,8 @@ def update_list(
 
     Returns
     -------
-    str
-        One line that names the file of the list.
+    ListReceipt
+        The file of the list.
 
     Raises
     ------
@@ -757,10 +767,10 @@ def update_list(
         source = TodoSource.from_config(conf)
         update = ListUpdate(source, list_name, title, parked)
         update.write()
-    return f'updated {update.path}'
+    return ListReceipt(update.path, update.warnings)
 
 
-def backfill_items(conf: Configuration, now: datetime) -> str:
+def backfill_items(conf: Configuration, now: datetime) -> BackfillReceipt:
     """Stamp an add date on every task in the source that lacks one.
 
     Parameters
@@ -772,9 +782,8 @@ def backfill_items(conf: Configuration, now: datetime) -> str:
 
     Returns
     -------
-    str
-        A count for each list that changed, one per line, by list
-        name. A run that stamped nothing says so instead.
+    BackfillReceipt
+        The count of the stamped tasks of each list that changed.
 
     Raises
     ------
@@ -788,16 +797,10 @@ def backfill_items(conf: Configuration, now: datetime) -> str:
     backfill = Backfill(TodoSource.from_config(conf), now.date())
     with SourceLock.from_config(conf):
         backfill.write()
-    stamped = backfill.lists
-    if not stamped:
-        return 'nothing to backfill'
-    return '\n'.join(
-        f'{listed.path.name}: stamped {len(listed.tasks)}'
-        for listed in stamped
-    )
+    return BackfillReceipt(backfill.stamped, backfill.warnings)
 
 
-def init_source(conf: Configuration) -> str:
+def init_source(conf: Configuration) -> SourceReceipt:
     """Make the configured directory a source, and leave its lists as they are.
 
     Parameters
@@ -807,9 +810,9 @@ def init_source(conf: Configuration) -> str:
 
     Returns
     -------
-    str
-        One line that names the directory. On an initialized source it
-        says so, and nothing changes.
+    SourceReceipt
+        The directory, and whether this call made it a source. Nothing
+        changes in an initialized source.
 
     Raises
     ------
@@ -822,9 +825,9 @@ def init_source(conf: Configuration) -> str:
     source = TodoSource(source_path(conf))
     source.refuse_links()
     if source.initialized:
-        return f'{source.path.resolve()} is already initialized'
+        return SourceReceipt(source.path.resolve(), created=False)
     source.initialize()
-    return f'initialized {source.path.resolve()}'
+    return SourceReceipt(source.path.resolve(), created=True)
 
 
 def get_manual() -> str:

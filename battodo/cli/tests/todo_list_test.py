@@ -51,6 +51,7 @@ class CreateTests(TestCase):
         SRC,
         autospec=True,
         _HeaderCommand=DEFAULT,
+        ListCreationView=DEFAULT,
         create_list=DEFAULT,
         _create_arguments=DEFAULT,
     )
@@ -61,6 +62,7 @@ class CreateTests(TestCase):
         mocks['_HeaderCommand'].assert_called_once_with(
             'list.create',
             mocks['create_list'],
+            mocks['ListCreationView'],
             mocks['_create_arguments'].return_value,
         )
 
@@ -87,6 +89,7 @@ class UpdateTests(TestCase):
         SRC,
         autospec=True,
         _HeaderCommand=DEFAULT,
+        ListUpdateView=DEFAULT,
         update_list=DEFAULT,
         _update_arguments=DEFAULT,
     )
@@ -97,6 +100,7 @@ class UpdateTests(TestCase):
         mocks['_HeaderCommand'].assert_called_once_with(
             'list.update',
             mocks['update_list'],
+            mocks['ListUpdateView'],
             mocks['_update_arguments'].return_value,
         )
 
@@ -133,11 +137,13 @@ class HeaderCommandTests(TestCase):
     @patch.object(_HeaderCommand, '_warn_lists', autospec=True)
     @patch.object(_HeaderCommand, '_warn', autospec=True)
     def test_output(t, warn: MagicMock, warn_lists: MagicMock) -> None:
-        steps = Mock(spec=['warn', 'warn_lists', 'function'])
+        steps = Mock(spec=['warn', 'warn_lists', 'function', 'text_view'])
         steps.attach_mock(warn, 'warn')
         steps.attach_mock(warn_lists, 'warn_lists')
-        steps.function.return_value = 'the text to print'
-        command = _HeaderCommand('list.create', steps.function)
+        steps.text_view.return_value.text = 'the text to print'
+        command = _HeaderCommand(
+            'list.create', steps.function, steps.text_view
+        )
 
         ret = command.output(sentinel.conf, {'list_name': 'a-list'})
 
@@ -148,6 +154,7 @@ class HeaderCommandTests(TestCase):
                 call.warn(command, sentinel.conf),
                 call.warn_lists(command, sentinel.conf),
                 call.function(sentinel.conf, list_name='a-list'),
+                call.text_view(steps.function.return_value),
             ],
         )
 
@@ -192,7 +199,8 @@ class AddTests(TestCase):
     @patch.multiple(
         SRC,
         autospec=True,
-        Command=DEFAULT,
+        WriteCommand=DEFAULT,
+        TaskReceiptView=DEFAULT,
         add_item=DEFAULT,
         _priority=DEFAULT,
         new_task=DEFAULT,
@@ -200,10 +208,11 @@ class AddTests(TestCase):
     def test_command(t, **mocks: MagicMock) -> None:
         ret = add()
 
-        t.assertIs(ret, mocks['Command'].return_value)
-        mocks['Command'].assert_called_once_with(
+        t.assertIs(ret, mocks['WriteCommand'].return_value)
+        mocks['WriteCommand'].assert_called_once_with(
             'list.add',
             mocks['add_item'],
+            mocks['TaskReceiptView'],
             mocks['_priority'].return_value,
             mocks['new_task'].return_value,
         )

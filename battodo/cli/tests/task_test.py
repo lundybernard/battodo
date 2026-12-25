@@ -60,12 +60,14 @@ class TaskCommandTests(TestCase):
             patch.multiple(
                 SRC,
                 autospec=True,
-                Command=DEFAULT,
+                WriteCommand=DEFAULT,
                 ReadCommand=DEFAULT,
+                CloseReceiptView=DEFAULT,
                 HistoryJsonView=DEFAULT,
                 HistoryView=DEFAULT,
                 ItemJsonView=DEFAULT,
                 ItemView=DEFAULT,
+                TaskReceiptView=DEFAULT,
                 add_subtask=DEFAULT,
                 annotate_item=DEFAULT,
                 complete_item=DEFAULT,
@@ -108,40 +110,44 @@ class TaskCommandTests(TestCase):
     def test_update(t) -> None:
         ret = update()
 
-        t.assertIs(ret, t.mocks.Command.return_value)
-        t.mocks.Command.assert_called_once_with(
+        t.assertIs(ret, t.mocks.WriteCommand.return_value)
+        t.mocks.WriteCommand.assert_called_once_with(
             'task.update',
             t.mocks.update_item,
+            t.mocks.TaskReceiptView,
             t.mocks._update_arguments.return_value,
         )
 
     def test_done(t) -> None:
         ret = done()
 
-        t.assertIs(ret, t.mocks.Command.return_value)
-        t.mocks.Command.assert_called_once_with(
+        t.assertIs(ret, t.mocks.WriteCommand.return_value)
+        t.mocks.WriteCommand.assert_called_once_with(
             'task.done',
             t.mocks.complete_item,
+            t.mocks.CloseReceiptView,
             t.mocks._done_arguments.return_value,
         )
 
     def test_note(t) -> None:
         ret = note()
 
-        t.assertIs(ret, t.mocks.Command.return_value)
-        t.mocks.Command.assert_called_once_with(
+        t.assertIs(ret, t.mocks.WriteCommand.return_value)
+        t.mocks.WriteCommand.assert_called_once_with(
             'task.note',
             t.mocks.annotate_item,
+            t.mocks.TaskReceiptView,
             t.mocks._note_arguments.return_value,
         )
 
     def test_add(t) -> None:
         ret = add()
 
-        t.assertIs(ret, t.mocks.Command.return_value)
-        t.mocks.Command.assert_called_once_with(
+        t.assertIs(ret, t.mocks.WriteCommand.return_value)
+        t.mocks.WriteCommand.assert_called_once_with(
             'task.add',
             t.mocks.add_subtask,
+            t.mocks.TaskReceiptView,
             t.mocks.new_task.return_value,
         )
 
