@@ -1,6 +1,6 @@
 from unittest import TestCase
 
-from ..text import error_text, many_lines, one_line, shortened
+from ..text import error_text, in_place, many_lines, one_line, shortened
 
 BESIDE = (
     '~\xa0\xac\xae\u061b\u061d\u115e\u1161\u17b3\u1810\u200a\u2010\u2027'
@@ -169,6 +169,21 @@ class OneLineTests(TestCase):
     def test_lines(t) -> None:
         ret = one_line('\ta\nb')
         t.assertEqual(ret, '\ufffda\ufffdb')
+
+
+class InPlaceTests(TestCase):
+    """Unit tests for battodo.tui.text.in_place."""
+
+    def test_characters(t) -> None:
+        for label, text, expected in (
+            ('a plain text', 'a b', 'a b'),
+            ('a control character', 'a\x1bb', 'a\ufffdb'),
+            ('a line end and a tab', '\ta\nb', '\ufffda\ufffdb'),
+            ('a joiner in an emoji', '👩\u200d👧', '👩\ufffd👧'),
+        ):
+            with t.subTest(label):
+                ret = in_place(text)
+                t.assertEqual(ret, expected)
 
 
 class ManyLinesTests(TestCase):

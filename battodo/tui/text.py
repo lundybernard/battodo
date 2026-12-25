@@ -93,6 +93,15 @@ def one_line(text: str) -> str:
     return _UNSAFE.sub(_REPLACEMENT, _JOINER.sub('', text))
 
 
+def in_place(text: str) -> str:
+    """Replace what `one_line` replaces, one character for each character.
+
+    A position in the text is then the same position on the screen. A joiner
+    gets a replacement too.
+    """
+    raise NotImplementedError
+
+
 def many_lines(text: str) -> str:
     """Replace what `one_line` replaces, but keep the lines and the tabs.
 

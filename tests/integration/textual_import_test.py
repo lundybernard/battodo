@@ -25,7 +25,6 @@ class TextualImportTests(TestCase):
         widgets = {f'battodo.tui.{name}' for name in WIDGET_MODULES}
         for name, expected in (
             ('textual', widgets),
-            ('rich', set()),
             ('textual.markup', set()),
             ('textual.widgets.Markdown', set()),
             ('textual.widgets.MarkdownViewer', set()),
@@ -43,10 +42,30 @@ class TextualImportTests(TestCase):
                 }  # fmt: skip
                 t.assertEqual(ret, expected)
 
+    def test_rich(t) -> None:
+        ret = {
+            (module, path)
+            for module, path in package_imports()
+                if path.split('.')[0] == 'rich'
+        }  # fmt: skip
+        t.assertEqual(
+            ret,
+            {
+                ('battodo.tui.forms', 'rich.highlighter.Highlighter'),
+                ('battodo.tui.forms', 'rich.text.Text'),
+            },
+        )
+
     def test_attributes(t) -> None:
         attributes = package_attributes()
         t.assertIn(('screens.py', 'format_title'), attributes)
-        for name in ('Markdown', 'MarkdownViewer', 'from_markup', 'from_ansi'):
+        for name in (
+            'Markdown',
+            'MarkdownViewer',
+            'from_markup',
+            'from_ansi',
+            'render_str',
+        ):
             with t.subTest(name):
                 ret = {module for module, found in attributes if found == name}
                 t.assertEqual(ret, set())
