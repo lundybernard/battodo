@@ -1,7 +1,10 @@
 """End-to-end tests of the home screen, with no terminal behind it."""
 
+from asyncio import sleep
 from pathlib import Path
 from unittest import IsolatedAsyncioTestCase
+
+from textual.events import Key
 
 from battodo.tui.screens import LineList
 from tests.journals import ENVELOPE, a_list, an_import, write_journal
@@ -296,6 +299,20 @@ class RefusalTests(IsolatedAsyncioTestCase):
 
                 t.assertEqual(ret, [1, 2, 1, 0, 0])
                 t.assertEqual(others, [0, 0, 0, 0, 0])
+
+    async def test_early_banner_key(t) -> None:
+        app = todo_app(t, home_source(t))
+
+        async with app.run_test() as pilot:
+            app.post_message(Key('enter', None))
+            # The next screen takes a key before it has its widgets.
+            for _ in range(3):
+                await sleep(0)
+            app.post_message(Key('J', 'J'))
+            await pilot.pause()
+            ret = len(app.screen_stack)
+
+        t.assertEqual(ret, 2)
 
     async def test_recovery(t) -> None:
         source = empty_dir(t) / 'later'
