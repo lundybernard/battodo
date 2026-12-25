@@ -1,8 +1,10 @@
+from datetime import UTC, datetime
 from typing import Any
 from unittest import TestCase
 from unittest.mock import Mock, PropertyMock, call, patch, sentinel
 
 from ..lib import (
+    get_closed_tasks,
     get_completed,
     get_history,
     get_item,
@@ -104,6 +106,26 @@ class GetListsTests(TestCase):
         )
         # The call sorts the rows, so each task is read before it returns.
         t.assertEqual(reads.mock_calls, [call.rows()])
+
+
+class GetClosedTasksTests(TestCase):
+    """Unit tests for battodo.lib.get_closed_tasks."""
+
+    @patch(f'{SRC}.TaskStream', autospec=True)
+    @patch(f'{SRC}.TodoSource', autospec=True)
+    def test_streams(t, source_class, stream_class):
+        source_class.from_config.return_value = Mock(
+            spec=['journal'], journal=sentinel.journal
+        )
+        now = datetime(2026, 8, 5, tzinfo=UTC)
+
+        ret = get_closed_tasks(sentinel.conf, now)
+
+        t.assertIs(ret, stream_class.closed_from_journal.return_value)
+        source_class.from_config.assert_called_once_with(sentinel.conf)
+        stream_class.closed_from_journal.assert_called_once_with(
+            sentinel.journal, UTC
+        )
 
 
 def lazy_object(*names: str) -> tuple[Any, Mock]:

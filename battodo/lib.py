@@ -36,7 +36,7 @@ from importlib.resources import files
 from batconf import Configuration
 
 from .completed import DEFAULT_PERIOD, PERIODS, Digest
-from .history import TaskHistory
+from .history import TaskHistory, TaskStream
 from .item import Item
 from .journal import Journal
 from .lists import TodoSource, item_count, source_path
@@ -82,6 +82,7 @@ __all__ = [
     'backfill_items',
     'complete_item',
     'create_list',
+    'get_closed_tasks',
     'get_completed',
     'get_history',
     'get_item',
@@ -369,6 +370,25 @@ def get_lists(conf: Configuration, now: datetime) -> list[Category]:
     for category in selection.every_category:
         _ = category.rows
     return selection.every_category
+
+
+def get_closed_tasks(conf: Configuration, now: datetime) -> list[TaskStream]:
+    """Each closed task of the journal, a closed subtask too.
+
+    Parameters
+    ----------
+    conf : Configuration
+        The resolved configuration. Only the source directory is read.
+    now : datetime
+        The clock, whose zone decides the local day of each event.
+
+    Returns
+    -------
+    list[TaskStream]
+        One stream per task, with its id and its last title, list and day.
+        The one with the newest last event comes first.
+    """
+    raise NotImplementedError
 
 
 def add_item(

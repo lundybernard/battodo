@@ -54,6 +54,7 @@ class WarningTests(TestCase):
             'get_item': (None, [skipped, edited]),
             'get_lists': (None, [skipped, edited]),
             'get_history': (skipped, []),
+            'get_closed_tasks': (skipped, []),
             'get_completed': (None, []),
             'get_manual': (None, []),
             'init_source': (None, []),

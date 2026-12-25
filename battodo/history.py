@@ -205,6 +205,13 @@ class TaskStream:
         self._zone = zone
 
     @classmethod
+    def closed_from_journal(
+        cls, journal: Journal, zone: tzinfo | None
+    ) -> list['TaskStream']:
+        """The stream of each closed task, the newest last event first."""
+        raise NotImplementedError
+
+    @classmethod
     def from_journal(
         cls, journal: Journal, zone: tzinfo | None
     ) -> list['TaskStream']:

@@ -8,6 +8,7 @@ from functools import partial
 from unittest import TestCase
 
 from battodo.lib import (
+    get_closed_tasks,
     get_completed,
     get_history,
     get_item,
@@ -128,6 +129,10 @@ class ReadRefusalOrderTests(TestCase):
 
         for selector in (no_task, EMPTY):
             t.assert_order(read, [NO_HOME, selector])
+
+    def test_get_closed_tasks(t) -> None:
+        for source in (NO_HOME, t.uninitialized):
+            t.assert_order(get_closed_tasks, [source])
 
     def test_get_completed(t) -> None:
         read = partial(get_completed, period='week')

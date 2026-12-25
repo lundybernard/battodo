@@ -208,7 +208,7 @@ def a_stream(task_id: str, title: str, day: int) -> Any:
 
     Its last event is the `day`-th of the journal.
     """
-    stream = Mock(spec=['task_id', 'title', 'day', 'seq'])
+    stream = Mock(spec=['task_id', 'title', 'day', 'seq', 'closed'])
     stream.task_id, stream.title = task_id, title
     stream.day, stream.seq = date(2026, 9, day), day
     return stream
@@ -219,6 +219,18 @@ class TaskStreamTests(TestCase):
 
     def setUp(t) -> None:
         t.ts = TaskStream('task/ta01ab', [], ZONE)
+
+    @patch.object(TaskStream, 'from_journal', autospec=True)
+    def test_closed_from_journal(t, from_journal: MagicMock) -> None:
+        early, late = a_stream('et01ab', '', 1), a_stream('lt01ab', '', 2)
+        still_open = a_stream('ot01ab', '', 3)
+        early.closed, late.closed, still_open.closed = True, True, False
+        from_journal.return_value = [early, still_open, late]
+
+        ret = TaskStream.closed_from_journal(sentinel.journal, sentinel.zone)
+
+        t.assertEqual(ret, [late, early])
+        from_journal.assert_called_once_with(sentinel.journal, sentinel.zone)
 
     def test_from_journal(t) -> None:
         journal = Mock(

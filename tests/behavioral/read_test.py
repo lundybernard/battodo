@@ -1,16 +1,20 @@
 """Behavioral tests for the objects that the reads of the library return."""
 
+from datetime import date
 from functools import partial
 from shutil import copytree, rmtree
 from typing import Any
 from unittest import TestCase
 
 from battodo.lib import (
+    complete_item,
+    get_closed_tasks,
     get_completed,
     get_history,
     get_item,
     get_lists,
     get_view,
+    update_item,
 )
 from battodo.present import (
     DigestJsonView,
@@ -105,6 +109,46 @@ class ReadTests(TestCase):
                 ),
                 ('chores', False, []),
                 ('a-parked-list', True, [('A parked task', [])]),
+            ],
+        )
+
+    def test_closed_tasks(t) -> None:
+        """Each closed task has its id, and needs no file to give it."""
+        source = source_dir(t)
+        write(
+            source,
+            'a-list',
+            '- [ ] A late task [ID:lt01ab]',
+            '- [ ] A drop [ID:dt01ab]',
+            '- [ ] A parent [ID:pa01ab]',
+            '  - [ ] A step [ID:st01ab]',
+            '  - [ ] An open step [ID:os01ab]',
+            '- [ ] A weekly task [REPEAT:1w] [ID:wt01ab]',
+            '- [ ] A reopened task [ID:rt01ab]',
+        )
+        conf: Any = configured({'source_dir': str(source)})
+        close = partial(complete_item, conf, NOW)
+        close(selector='lt01ab', date='2026-08-04')
+        close(selector='dt01ab', date='2026-08-04', scratch=True)
+        close(selector='st01ab', date='2026-08-01')
+        # The next two are open after the last write.
+        close(selector='wt01ab')
+        close(selector='rt01ab')
+        update_item(conf, NOW, selector='rt01ab')
+
+        ret = get_closed_tasks(conf, NOW)
+
+        rmtree(source)
+        closed = [
+            (each.task_id, each.title, each.list_name, each.day, each.nested)
+            for each in ret
+        ]
+        t.assertEqual(
+            closed,
+            [
+                ('dt01ab', 'A drop', 'a-list', date(2026, 8, 4), False),
+                ('lt01ab', 'A late task', 'a-list', date(2026, 8, 4), False),
+                ('st01ab', 'A step', 'a-list', date(2026, 8, 1), True),
             ],
         )
 
