@@ -33,8 +33,10 @@ from .models import (
     TaskKey,
     column_widths,
     position_after,
+    position_of_task,
     with_notices,
 )
+from .outcome import Outcome
 from .session import Session
 from .task_page import Entry, TaskPage
 
@@ -158,6 +160,11 @@ class LineScreen(PageScreen):
         """The name of the list that a new task goes to."""
         return self._pane.list_name
 
+    def point(self, task_id: str) -> None:
+        """Show the page of a new read, with the cursor on a task of it."""
+        self.show()
+        self._pane.point(task_id)
+
 
 class HomeScreen(LineScreen):
     """The ranked view across the lists, one section per list."""
@@ -240,9 +247,9 @@ class TaskScreen(PageScreen):
         if closing:
             self.post_message(self.Asked(self, closing))
 
-    def follow(self, list_name: str) -> None:
-        """Show the task in the list `list_name` from the next page on."""
-        self._key = replace(self._key, list_name=list_name)
+    def follow(self, outcome: Outcome) -> None:
+        """Show the task in the list that a write found it in."""
+        self._key = replace(self._key, list_name=outcome.list_name)
 
 
 class LinePane(Vertical):
@@ -289,6 +296,10 @@ class LinePane(Vertical):
     def list_name(self) -> str | None:
         """The name of the list under the cursor, or None without a line."""
         return self._lines.line.list_name if self._lines.line else None
+
+    def point(self, task_id: str) -> None:
+        """Put the cursor on the line of a task, if a line shows it."""
+        self._lines.point(task_id)
 
 
 class TaskPane(Vertical):
@@ -403,6 +414,21 @@ class LineList(OptionList):
         """The line under the cursor, or None without one."""
         option = self.highlighted_option
         return option.line if isinstance(option, LineOption) else None
+
+    def point(self, task_id: str) -> None:
+        """Put the cursor on the line of a task, if a line shows it."""
+        self.highlighted = position_of_task(
+            self._all_lines, task_id, self.highlighted
+        )
+
+    @property
+    def _all_lines(self) -> list[Line]:
+        """The line of each option, from the top down."""
+        return [
+            option.line
+            for option in self.options
+                if isinstance(option, LineOption)
+        ]  # fmt: skip
 
 
 class LineOption(Option):

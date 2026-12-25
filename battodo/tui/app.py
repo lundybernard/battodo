@@ -1,5 +1,6 @@
 """The Textual app of the terminal UI: a widget module, as `screens.py` is."""
 
+from collections.abc import Callable
 from functools import partial
 from typing import Any, ClassVar
 
@@ -12,15 +13,13 @@ from textual.worker import Worker, WorkerState
 from .addition import Addition
 from .form_page import FormPage
 from .forms import FormScreen, QuestionScreen
+from .keys import REPEAT
 from .outcome import Outcome
 from .screens import HomeScreen, LineScreen, PageScreen, TaskScreen
 from .session import Session
 from .task_page import QuestionPage
 from .text import one_line
 
-# A key that the user holds comes again within this time, in seconds. The
-# first repeat is the late one: a common delay is 0.66 seconds.
-_REPEAT = 1.0
 # A `y` confirms after this time without another key, in seconds.
 _QUIET = 0.5
 
@@ -37,7 +36,7 @@ class TodoApp(App[None]):
         Binding('ctrl+q', 'quit', show=False),
     ]
     # The screen that asked for the last write.
-    _task_screen: TaskScreen
+    _asker: TaskScreen | FormScreen
     # Whether the user quit while a write ran.
     _quits = False
 
@@ -75,7 +74,7 @@ class TodoApp(App[None]):
         """Whether `key` follows the last one too soon to confirm."""
         last = self._last_key
         return last is not None and key.time - last.time < (
-            _REPEAT if last.key == key.key else _QUIET
+            REPEAT if last.key == key.key else _QUIET
         )
 
     @property
@@ -96,7 +95,7 @@ class TodoApp(App[None]):
             return
         if self._session.accepts_addition(Addition(event.list_name)):
             page = FormPage(event.list_name, self._session.actor)
-            self.push_screen(FormScreen(page))
+            self.push_screen(FormScreen(page, self._session, event.screen))
         else:
             event.screen.show()
 
@@ -121,10 +120,25 @@ class TodoApp(App[None]):
         """
         if confirmed:
             self._session.begin(asked.closing)
-            self._task_screen = asked.screen
-            asked.screen.show()
-            work = partial(self._session.close, asked.closing)
-            self.run_worker(work, thread=True)
+            self._start(
+                asked.screen, partial(self._session.close, asked.closing)
+            )
+
+    def on_form_screen_sent(self, event: FormScreen.Sent) -> None:
+        """Write a new task, in a thread of its own.
+
+        No form opens while a write runs, and a form sends nothing until the
+        end of its own write.
+        """
+        self._start(event.screen, partial(self._session.add, event.addition))
+
+    def _start(
+        self, screen: TaskScreen | FormScreen, work: Callable[[], Outcome]
+    ) -> None:
+        """Start the write that `screen` asked for."""
+        self._asker = screen
+        screen.show()
+        self.run_worker(work, thread=True)
 
     async def action_quit(self) -> None:
         """End the program, or have the end of a write do so.
@@ -144,7 +158,7 @@ class TodoApp(App[None]):
             self._show_after(await event.worker.wait())
 
     def _show_after(self, outcome: Outcome) -> None:
-        """Leave a closed task, or show it as it stands.
+        """Leave the screen of a write that is done, or show it again.
 
         The user can stand on another screen by this time, and stays there.
         """
@@ -153,9 +167,9 @@ class TodoApp(App[None]):
         if quits and not outcome.messages:
             self.exit()
             return
-        self._task_screen.follow(outcome.list_name)
-        if outcome.written and self._task_screen.is_active:
+        self._asker.follow(outcome)
+        if outcome.written and self._asker.is_active:
             # The screen below shows itself.
             self.pop_screen()
-        elif isinstance(self.screen, PageScreen):
+        elif isinstance(self.screen, PageScreen | FormScreen):
             self.screen.show()

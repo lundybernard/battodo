@@ -12,6 +12,10 @@ REPEAT = 1.0
 # A terminal that does not mark a paste sends it as keys, and each of them
 # comes within this time after the one before it.
 _BURST = 0.05
+# The keys whose repeats do nothing.
+_ONCE = ('enter',)
+# The name that Textual gives a line feed.
+_LINE_FEED = 'ctrl+j'
 
 
 class Role(Enum):
@@ -57,4 +61,20 @@ class FormKeys:
         time : float
             The time of the key press.
         """
-        raise NotImplementedError
+        last_name, pause = self._last_name, time - self._last_time
+        self._last_name, self._last_time = name, time
+        repeats = name == last_name and name in _ONCE and pause < REPEAT
+        holds, self._repeats = repeats and self._repeats, repeats
+        if holds:
+            return Role.DROP
+        if name == _LINE_FEED or (name == 'enter' and pause < _BURST):
+            # The Enter that sends the form can follow at once: it is no
+            # repeat of a line break.
+            self._last_name = _LINE_FEED
+            return Role.BREAK
+        if repeats:
+            return Role.DROP
+        if name == 'enter':
+            return Role.SEND
+        breaks = last_name in ('enter', _LINE_FEED) and pause < _BURST
+        return Role.PASS_AFTER_BREAK if breaks else Role.PASS
