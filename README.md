@@ -22,6 +22,25 @@ Either way the CLI is available as `btodo`, or `btd` for short:
 btodo --help
 ```
 
+### Terminal UI
+
+`btodo-tui` is the first scaffold of a terminal UI. It shows one header with
+the path of the configured source, and `q` or `ctrl+c` quits. While text is
+selected, `ctrl+c` copies it instead. The program shows no list yet, and it
+writes nothing. Start it from a clone, in the environment that holds
+[Textual](https://textual.textualize.io/):
+
+```bash
+pixi run --locked --environment tui btodo-tui
+```
+
+The lock file holds the versions of Textual and its dependencies that a
+security review covers, so the lock is the supported start. An install of
+the extra `tui` through pip or uv takes versions of the other packages that
+the review does not cover. The installs above do not include Textual, and
+`btodo` does not need it. There, `btodo-tui` prints one line that gives the
+command above, and exits 1.
+
 ## Usage
 
 By default, each change records the name of your account in the journal,
@@ -487,12 +506,13 @@ A config file sets the same value; see
 Tasks run through pixi, in isolated environments.
 
 ```bash
-pixi run tests        # the fast gate: lint, typecheck, and the four suites below
-pixi run matrix       # the four suites on each supported Python
+pixi run tests        # the fast gate: lint, typecheck, and the five suites below
+pixi run matrix       # the suites but the TUI suite, on each supported Python
 pixi run unit         # unit suite under coverage, gated at 100%
 pixi run integration  # integration suite only
 pixi run behavioral   # behavioral suite only
 pixi run cli          # CLI suite only
+pixi run tui          # TUI suite under coverage, gated at 100%
 pixi run test         # unit suite only, no coverage, no gate
 pixi run typecheck    # mypy
 pixi run lint         # ruff check + ruff format --check
