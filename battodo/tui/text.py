@@ -115,9 +115,12 @@ def shortened(text: str, limit: int) -> str:
     A message ends with what the user does next, so its end stays. Filter
     the result, because a cut can part two characters that belong together.
     """
-    raise NotImplementedError
+    if len(text) <= limit:
+        return text
+    half = limit // 2
+    return f'{text[:half]}…{text[-half:]}'
 
 
 def error_text(error: Exception) -> str:
     """The text of an error, or its type where it has no text."""
-    raise NotImplementedError
+    return str(error) or type(error).__name__

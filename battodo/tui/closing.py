@@ -1,13 +1,18 @@
 """The close of one task from the terminal UI. This module imports no Textual.
 
-Each message is raw text on one line or more. The models filter it, and cut
-it to a length.
+Each message is raw text. `models.py` filters it, and cuts it to a length.
 """
 
 from dataclasses import dataclass
 
 from ..lib import RefusalError
 from ..receipt import TaskReceipt
+from .text import error_text, shortened
+
+# The most characters of a title inside a message.
+_NAME_LIMIT = 60
+# The field of a refusal, where the terminal UI has another word for it.
+_FIELD_NAMES = {'selector': 'id'}
 
 
 @dataclass(frozen=True)
@@ -35,12 +40,19 @@ class Closing:
         RefusalError
             The task has no id.
         """
-        raise NotImplementedError
+        if not self.task_id:
+            raise RefusalError(
+                'it has no id. On the command line, a note gives it one: '
+                "btodo task '<a part of its title>' note '<a note>'"
+            )
 
     @property
     def progress(self) -> str:
         """The message while the write runs."""
-        raise NotImplementedError
+        return (
+            f'closing {self._name}: a quit waits for the end of this write, '
+            'and no other write starts before it'
+        )
 
     def after_change(self, list_name: str) -> 'Outcome':
         """The outcome for a task that is not as the question showed it.
@@ -50,19 +62,44 @@ class Closing:
         list_name : str
             The name of the list that holds the task in a new read.
         """
-        raise NotImplementedError
+        reason = (
+            'its title or its list is not the one that the question showed'
+        )
+        return Outcome(False, list_name, (self._refused(reason),))
+
+    def _refused(self, reason: str) -> str:
+        """The message of a close that did not happen."""
+        return f'{self._name} is not closed: {reason}'
 
     def after_refusal(self, error: Exception) -> 'Outcome':
-        """The outcome where btodo refuses, and nothing is written."""
-        raise NotImplementedError
+        """The outcome of an error before the write: nothing is written."""
+        field = error.field if isinstance(error, RefusalError) else None
+        prefix = f'{_FIELD_NAMES.get(field, field)}: ' if field else ''
+        message = self._refused(f'{prefix}{error_text(error)}')
+        return Outcome(False, self.list_name, (message,))
 
     def after_failure(self, error: Exception) -> 'Outcome':
         """The outcome of any other error, which can follow the write."""
-        raise NotImplementedError
+        message = (
+            f'{self._name} can be closed or not: {error_text(error)}; look at '
+            'the task before you repeat the change'
+        )
+        return Outcome(False, self.list_name, (message,))
 
     def after_write(self, receipt: TaskReceipt) -> 'Outcome':
         """The outcome of a write that is done, with each of its warnings."""
-        raise NotImplementedError
+        messages = receipt.warnings
+        if receipt.task:
+            due = receipt.task.due
+            messages += (
+                f'{self._name} repeats: it is open again, and due {due}',
+            )
+        return Outcome(True, self.list_name, messages)
+
+    @property
+    def _name(self) -> str:
+        """The title in quotes, cut to a length."""
+        return f"'{shortened(self.title, _NAME_LIMIT)}'"
 
 
 @dataclass(frozen=True)
@@ -76,9 +113,9 @@ class Outcome:
     list_name : str
         The name of the list that holds the task, or held it.
     messages : tuple[str, ...]
-        What the user must know, the empty tuple for a plain close.
+        What the user must know. A plain close has none.
     """
 
     closed: bool
     list_name: str
-    messages: tuple[str, ...] = ()
+    messages: tuple[str, ...]
