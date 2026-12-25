@@ -185,7 +185,7 @@ class SelectionTests(TestCase):
                 t.assertEqual(ret, expected)
 
     @patch.object(Selection, '_shows', autospec=True)
-    @patch.object(Selection, '_every_category', new_callable=PropertyMock)
+    @patch.object(Selection, 'every_category', new_callable=PropertyMock)
     def test_categories(
         t,
         every_category: PropertyMock,
@@ -207,7 +207,7 @@ class SelectionTests(TestCase):
         # Neither a list the view does not show, nor one with no open task.
         t.assertEqual(ret, [shown])
 
-    @patch.object(Selection, '_every_category', new_callable=PropertyMock)
+    @patch.object(Selection, 'every_category', new_callable=PropertyMock)
     def test_empty(t, every_category: PropertyMock) -> None:
         cases = {
             'no list': ([], True),
@@ -226,13 +226,13 @@ class SelectionTests(TestCase):
                 t.assertEqual(ret, expected)
 
     @patch(f'{SRC}.Category', autospec=True)
-    def test__every_category(t, category: MagicMock) -> None:
+    def test_every_category(t, category: MagicMock) -> None:
         listed, parked = t.todo('a-list'), t.todo('another-list', parked=True)
         t.s._lists = [listed, parked]
         t.s._curve = sentinel.curve
         category.side_effect = [sentinel.category, sentinel.parked]
 
-        ret = t.s._every_category
+        ret = t.s.every_category
 
         # Each ranks its list on the selection's day and curve.
         t.assertEqual(ret, [sentinel.category, sentinel.parked])

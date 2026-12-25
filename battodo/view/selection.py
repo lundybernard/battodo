@@ -180,7 +180,7 @@ class Selection:
         """The categories a view renders, each with its rows."""
         return [
             category
-            for category in self._every_category
+            for category in self.every_category
                 if self._shows(category.todo) and category.rows
         ]  # fmt: skip
 
@@ -190,10 +190,10 @@ class Selection:
 
         A list that the view does not show counts too.
         """
-        return not any(category.rows for category in self._every_category)
+        return not any(category.rows for category in self.every_category)
 
     @cached_property
-    def _every_category(self) -> list['Category']:
+    def every_category(self) -> list['Category']:
         """A category per list, in display order, shown or not.
 
         A curve that does not decode is refused even where the source
