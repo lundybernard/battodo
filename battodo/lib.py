@@ -5,9 +5,9 @@ command inputs as keyword arguments. A keyword of None means that the
 input was not given. A script imports the same functions.
 
 `get_view`, `get_item`, `get_history` and `get_completed` each return an
-object, and the UI chooses its presenter. `get_lists` returns a list of
-objects that have no presenter. Every file read and every refusal of such
-a read happens inside the call.
+object, and the UI chooses its presenter. `get_lists` and
+`get_closed_tasks` each return a list of objects that have no presenter.
+Every file read and every refusal of such a read happens inside the call.
 
 Each function that writes returns a receipt (`receipt`). The UI chooses
 its presenter, and shows each warning that the receipt holds.
@@ -127,6 +127,7 @@ _JOURNAL_CALLS = frozenset(
         'backfill_items',
         'complete_item',
         'create_list',
+        'get_closed_tasks',
         'get_history',
         'update_item',
         'update_list',
@@ -388,7 +389,8 @@ def get_closed_tasks(conf: Configuration, now: datetime) -> list[TaskStream]:
         One stream per task, with its id and its last title, list and day.
         The one with the newest last event comes first.
     """
-    raise NotImplementedError
+    source = TodoSource.from_config(conf)
+    return TaskStream.closed_from_journal(source.journal, now.tzinfo)
 
 
 def add_item(
