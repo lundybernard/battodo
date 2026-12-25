@@ -11,8 +11,9 @@ from .models import Section, TaskKey, banner_text, messages
 from .session import Answer, Note
 from .text import many_lines, one_line
 
+_INDENT = '  '
 # What starts a later line of a note: the width of its day and of the gap.
-_NOTE_INDENT = '\n' + ' ' * 12
+_NOTE_INDENT = ' ' * 12
 
 
 class TaskPage:
@@ -59,26 +60,26 @@ class TaskPage:
     @property
     def blocks(self) -> list['Block']:
         """Each part of the task that holds something."""
-        return [block for block in self._parts if block.text]
+        return [block for block in self._parts if block.entries]
 
     @property
     def _parts(self) -> list['Block']:
         """Every part of an open task."""
         if self._row is None:
             return []
+        task = self._row.task
         return [
-            Block('Fields', _Fields(self._row, self._key.list_name).text),
-            Block('Description', many_lines(self._row.task.description or '')),
-            Block('Subtasks', _Outline(self._row.task).text),
+            Block('Fields', _Fields(self._row, self._key.list_name).entries),
+            Block('Description', _described(task.description)),
+            Block('Subtasks', _Outline(task).entries),
             Block('Notes', self._dated_notes),
         ]
 
     @property
-    def _dated_notes(self) -> str:
-        """Each note beside its day, its later lines below its first."""
-        return '\n'.join(
-            f'{note.day}  {many_lines(note.text)}'.replace('\n', _NOTE_INDENT)
-            for note in self._notes.value or ()
+    def _dated_notes(self) -> tuple['Entry', ...]:
+        """The lines of each note."""
+        return tuple(
+            entry for note in self._notes.value or () for entry in _dated(note)
         )
 
     @property
@@ -93,12 +94,7 @@ class Block:
     """One titled part of a task page, on as many lines as it needs."""
 
     title: str
-    text: str
-
-    @property
-    def entries(self) -> tuple['Entry', ...]:
-        """The lines of the part."""
-        raise NotImplementedError
+    entries: tuple['Entry', ...]
 
 
 @dataclass(frozen=True)
@@ -122,17 +118,15 @@ class _Fields:
         self._list_name = list_name
 
     @property
-    def text(self) -> str:
+    def entries(self) -> tuple[Entry, ...]:
         """A line per field that the task has. A missing id shows as `-`."""
-        return '\n'.join(
-            one_line(f'{label:<{self._width}}  {value}')
-            for label, value in self._present
+        return tuple(
+            self._entry(label, value) for label, value in self._present
         )
 
-    @property
-    def _width(self) -> int:
-        """The width of the longest label."""
-        return max(len(label) for label, _ in self._present)
+    def _entry(self, label: str, value: str) -> Entry:
+        """The line of one field, its label as wide as the longest one."""
+        return Entry(f'{label:<{self._width}}  ', one_line(value))
 
     @property
     def _present(self) -> list[tuple[str, str]]:
@@ -142,6 +136,11 @@ class _Fields:
             for label, value in self._all
                 if value is not None
         ]  # fmt: skip
+
+    @property
+    def _width(self) -> int:
+        """The width of the longest label."""
+        return max(len(label) for label, _ in self._present)
 
     @property
     def _all(self) -> tuple[tuple[str, str | int | None], ...]:
@@ -173,29 +172,30 @@ class _Outline:
         self._task = task
 
     @property
-    def text(self) -> str:
+    def entries(self) -> tuple[Entry, ...]:
         """A line for each task, each level one indent deeper."""
-        return '\n'.join(self._lines)
+        return tuple(
+            entry
+            for subtask in self._task.children
+            for entry in (_checkbox(subtask), *_Outline(subtask)._indented)
+        )
 
     @property
-    def _lines(self) -> list[str]:
-        """The line of each subtask, and those of the tasks below it."""
+    def _indented(self) -> list[Entry]:
+        """The lines, one level deeper."""
         return [
-            line
-            for subtask in self._task.children
-            for line in (
-                f'{_checkbox(subtask)}{_marks(subtask)}',
-                *(f'  {below}' for below in _Outline(subtask)._lines),
-            )
+            Entry(f'{_INDENT}{entry.mark}', entry.text)
+            for entry in self.entries
         ]
 
 
-def _checkbox(task: TaskNode) -> str:
-    """The box and the title of a subtask."""
-    return one_line(f'[{"x" if task.done else " "}] {task.title}')
+def _checkbox(task: TaskNode) -> Entry:
+    """The box of a subtask, then its title and its fields."""
+    title = one_line(task.title)
+    return Entry(f'[{"x" if task.done else " "}] ', f'{title}{_fields(task)}')
 
 
-def _marks(task: TaskNode) -> str:
+def _fields(task: TaskNode) -> str:
     """Each field that `btodo` shows beside a subtask, if it has any."""
     fields = (
         ('LOE', task.loe),
@@ -208,3 +208,18 @@ def _marks(task: TaskNode) -> str:
         for name, value in fields
             if value is not None
     )  # fmt: skip
+
+
+def _described(description: str | None) -> tuple[Entry, ...]:
+    """Each line of a description, or none where the task has none."""
+    if not description:
+        return ()
+    lines = many_lines(description).split('\n')
+    return tuple(Entry(_INDENT, line) for line in lines)
+
+
+def _dated(note: Note) -> tuple[Entry, ...]:
+    """The first line of a note beside its day, and each later one below."""
+    first, *later = many_lines(note.text).split('\n')
+    below = (Entry(_NOTE_INDENT, line) for line in later)
+    return Entry(f'{note.day}  ', first), *below
