@@ -130,7 +130,7 @@ class ListHeaderTests(TestCase):
 
     def test_unparked(t) -> None:
         cases = {
-            'the mark goes, with the blank line below it': (
+            'a mark between two blank lines, with one of them': (
                 ['# A list', '', MARK, '', '## Open'],
                 ['# A list', '', '## Open'],
             ),
@@ -146,9 +146,26 @@ class ListHeaderTests(TestCase):
                 [MARK, '# A list', MARK, '## Open'],
                 ['# A list', '## Open'],
             ),
-            'a mark in the last line leaves a blank one': (
-                ['', MARK],
-                ['', ''],
+            'a mark with a blank line only above it': (
+                ['# A list', '', MARK, '## Open'],
+                ['# A list', '## Open'],
+            ),
+            'a mark in the last line, with the blank line above it': (
+                ['# A list', '', MARK],
+                ['# A list'],
+            ),
+            'a mark in the last line, below text': (
+                ['# A list', MARK],
+                ['# A list'],
+            ),
+            'a mark in the first line, with the blank line below it': (
+                [MARK, '', '## Open'],
+                ['## Open'],
+            ),
+            'a last mark with a line end, which stays': ([MARK, ''], ['']),
+            'the blank line above it goes, and the line end stays': (
+                ['', MARK, ''],
+                [''],
             ),
             'lines without a mark': (['## Open', ''], ['## Open', '']),
             'no line': ([], []),
@@ -157,4 +174,15 @@ class ListHeaderTests(TestCase):
             with t.subTest(name):
                 t.lh._lines = lines
                 ret = t.lh.unparked
+                t.assertEqual(ret, expected)
+
+    def test__text(t) -> None:
+        cases = {
+            'a line break before each line': (['A line', ''], '\nA line\n'),
+            'empty without a line': ([], ''),
+        }
+        for name, (lines, expected) in cases.items():
+            with t.subTest(name):
+                t.lh._lines = lines
+                ret = t.lh._text
                 t.assertEqual(ret, expected)

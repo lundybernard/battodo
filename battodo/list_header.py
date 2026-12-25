@@ -11,9 +11,12 @@ _TITLE_START = '# '
 PARKED_MARKER = 'battodo:parked'
 # The parked mark, as btodo writes it and takes it out.
 PARKED_COMMENT = f'<!-- {PARKED_MARKER} -->'
-# A line of its own goes with the blank line below it.
+_MARK = escape(PARKED_COMMENT)
+# A line that is only the mark goes with the empty line above it, or else
+# with the empty line below it. An empty last line stays, because it can be
+# the line break that ends the file.
 _MARK_RE = compile(
-    rf'^{escape(PARKED_COMMENT)}\n\n?| ?{escape(PARKED_COMMENT)}', MULTILINE
+    rf'\n\n{_MARK}$|\n{_MARK}(?:\n(?=\n))?$| ?{_MARK}', MULTILINE
 )
 # The open heading or a code fence. No line below it is the title.
 _TITLE_END_RE = compile(rf'\s*({OPEN_HEADING}\s*$|{FENCE_RE.pattern})')
@@ -93,7 +96,10 @@ class ListHeader:
     @property
     def unparked(self) -> list[str]:
         """The lines without a parked mark."""
-        # No line at all is not one empty line.
-        if not self._lines:
-            return []
-        return _MARK_RE.sub('', '\n'.join(self._lines)).split('\n')
+        # The first part is the empty text before the first line break.
+        return _MARK_RE.sub('', self._text).split('\n')[1:]
+
+    @property
+    def _text(self) -> str:
+        """The lines as one text, with a line break before each line."""
+        return ''.join(f'\n{line}' for line in self._lines)
