@@ -12,7 +12,7 @@ from .text import error_text, shortened
 # The most characters of a title inside a message.
 _NAME_LIMIT = 60
 # The field of a refusal, where the terminal UI has another word for it.
-_FIELD_NAMES = {'selector': 'id'}
+_FIELD_NAMES = {'selector': 'id', 'list_name': 'list'}
 
 
 @dataclass(frozen=True)
@@ -65,11 +65,11 @@ def progress_text(action: str) -> str:
 
 def refusal_text(error: Exception) -> str:
     """The text of an error, after the field that a refusal names."""
-    field = error.field if isinstance(error, RefusalError) else None
+    field = refused_field(error)
     prefix = f'{_FIELD_NAMES.get(field, field)}: ' if field else ''
     return f'{prefix}{error_text(error)}'
 
 
 def refused_field(error: Exception) -> str | None:
     """The field that a refusal names, or None for any other error."""
-    raise NotImplementedError
+    return error.field if isinstance(error, RefusalError) else None
