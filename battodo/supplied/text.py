@@ -20,8 +20,18 @@ class SuppliedTitle:
         Raises
         ------
         RefusalError
-            The title as given is refused as a `PlainText`.
+            The title as given is refused as a `PlainText`, or holds only
+            white space, checked in that order.
         """
+        if not self._stripped:
+            raise RefusalError(
+                f'title must hold text, not {self._raw_text!r}', field='title'
+            )
+        return self._stripped
+
+    @property
+    def _stripped(self) -> str:
+        """The title, on one line with no field, without its outer spaces."""
         return PlainText('title', self._raw_text, 'title').checked.strip()
 
 

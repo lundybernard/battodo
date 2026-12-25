@@ -321,6 +321,10 @@ btodo list <list> update [--title TITLE] [--parked yes|no]
   `REPEAT` or `TAGS`. A line break is a line feed or a carriage return.
 - `list <list> add`, `task <selector> add` and `task <selector> update
   --title` write a title without its outer spaces.
+- Give a title that holds text, for a task and for a list. btodo refuses
+  an empty one, and one of white space alone: the command exits 1, writes
+  nothing and prints `title must hold text, not '<title>'`. To keep the
+  title of a task or a list, leave `--title` off.
 - `--description` sets the description of a task: each line of `TEXT`
   becomes one description line under the task. `update --description
   None` clears it, as `update --description ''` does. A subtask takes a
