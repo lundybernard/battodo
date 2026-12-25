@@ -29,7 +29,8 @@ from ..lib import (
 # battodo.lib gives no path of the source.
 from ..lists import source_path
 from ..view import Selection
-from .closing import Closing, Outcome
+from .closing import Closing
+from .outcome import Outcome
 from .text import error_text
 
 T = TypeVar('T')
@@ -219,11 +220,9 @@ class Session:
 
     def end(self, outcome: Outcome) -> None:
         """Note that the write is over, and drop the view of before it."""
-        closing, self._running = self._running, None
+        self._running = None
         self.read_again()
-        self._messages = outcome.messages
-        if closing and outcome.closed:
-            self._messages = (closing.summary, *outcome.messages)
+        self._messages = outcome.notices
 
     @property
     def _now(self) -> datetime:

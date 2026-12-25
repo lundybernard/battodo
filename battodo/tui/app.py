@@ -9,8 +9,8 @@ from textual.events import Key
 from textual.screen import Screen
 from textual.worker import Worker, WorkerState
 
-from .closing import Outcome
 from .forms import QuestionScreen
+from .outcome import Outcome
 from .screens import HomeScreen, PageScreen, TaskScreen
 from .session import Session
 from .task_page import QuestionPage
@@ -134,7 +134,7 @@ class TodoApp(App[None]):
             self.exit()
             return
         self._task_screen.follow(outcome.list_name)
-        if outcome.closed and self._task_screen.is_active:
+        if outcome.written and self._task_screen.is_active:
             # The screen below shows itself.
             self.pop_screen()
         elif isinstance(self.screen, PageScreen):

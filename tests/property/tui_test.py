@@ -176,9 +176,10 @@ class PageTests(TestCase):
     def test_notices(t, title: str, field: str, message: str) -> None:
         closing = Closing('a-list', 'ab12cd', title, scratch=False)
         refusal = RefusalError(message, field=field)
+        receipt = specced(task=specced(due=field), warnings=(message,))
         for notice in (
             closing.progress,
-            closing.summary,
+            *closing.after_write(receipt).notices,
             *closing.after_change(title).messages,
             *closing.after_refusal(refusal).messages,
             *closing.after_failure(ValueError(message)).messages,

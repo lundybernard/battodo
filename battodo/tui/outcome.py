@@ -1,0 +1,64 @@
+"""What a write of the terminal UI leaves behind, and the words for it.
+
+This module imports no Textual. Each message is raw text: `models.py` filters
+it, and cuts it to a length.
+"""
+
+from dataclasses import dataclass
+
+from ..lib import RefusalError
+from .text import error_text, shortened
+
+# The most characters of a title inside a message.
+_NAME_LIMIT = 60
+# The field of a refusal, where the terminal UI has another word for it.
+_FIELD_NAMES = {'selector': 'id'}
+
+
+@dataclass(frozen=True)
+class Outcome:
+    """What a write leaves behind.
+
+    Parameters
+    ----------
+    written : bool
+        Whether the write is done.
+    list_name : str
+        The name of the list that holds the task, or held it.
+    messages : tuple[str, ...]
+        What the user must know. A plain write has none.
+    summary : str
+        What the write did. It is empty for a write that is not done.
+    """
+
+    written: bool
+    list_name: str
+    messages: tuple[str, ...]
+    summary: str = ''
+
+    @property
+    def notices(self) -> tuple[str, ...]:
+        """What the write did, then each message."""
+        if self.summary:
+            return (self.summary, *self.messages)
+        return self.messages
+
+
+def quoted(name: str) -> str:
+    """A title or a name in quotes, cut to a length."""
+    return f"'{shortened(name, _NAME_LIMIT)}'"
+
+
+def progress_text(action: str) -> str:
+    """The message while a write runs."""
+    return (
+        f'{action}: a quit waits for the end of this write, '
+        'and no other write starts before it'
+    )
+
+
+def refusal_text(error: Exception) -> str:
+    """The text of an error, after the field that a refusal names."""
+    field = error.field if isinstance(error, RefusalError) else None
+    prefix = f'{_FIELD_NAMES.get(field, field)}: ' if field else ''
+    return f'{prefix}{error_text(error)}'
