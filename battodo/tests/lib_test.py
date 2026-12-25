@@ -55,7 +55,7 @@ class GetJournalWarningTests(TestCase):
     def test_unreadable_lines(t):
         t.journal.unreadable = '2, 5'
 
-        ret = get_journal_warning(sentinel.conf)
+        ret = get_journal_warning(sentinel.conf, call='get_history')
 
         t.assertEqual(
             ret, 'warning: a-journal: skipped each unreadable line: 2, 5'
@@ -64,8 +64,14 @@ class GetJournalWarningTests(TestCase):
 
     def test_whole_journal(t):
         t.journal.unreadable = ''
-        ret = get_journal_warning(sentinel.conf)
+        ret = get_journal_warning(sentinel.conf, call='get_history')
         t.assertIsNone(ret)
+
+    def test_other_call(t):
+        ret = get_journal_warning(sentinel.conf, call='get_view')
+
+        t.assertIsNone(ret)
+        t.TodoSource.from_config.assert_not_called()
 
 
 class GetListWarningsTests(TestCase):
@@ -85,15 +91,16 @@ class GetListWarningsTests(TestCase):
         t.SourceReplay.return_value.warnings = ['a list warning']
         t._journal_warning.return_value = 'a journal warning'
 
-    def test_lists_alone(t):
-        ret = get_list_warnings(sentinel.conf)
+    def test_write(t):
+        """`get_journal_warning` gives a write its journal warning."""
+        ret = get_list_warnings(sentinel.conf, call='add_item')
 
         t.assertEqual(ret, ['a list warning'])
         t.TodoSource.from_config.assert_called_once_with(sentinel.conf)
         t.SourceReplay.assert_called_once_with(t.source)
 
     def test_unreadable_lines(t):
-        ret = get_list_warnings(sentinel.conf, with_journal=True)
+        ret = get_list_warnings(sentinel.conf, call='get_view')
 
         t.assertEqual(ret, ['a journal warning', 'a list warning'])
         # One source: both kinds of warning come from the same read.
@@ -102,16 +109,22 @@ class GetListWarningsTests(TestCase):
 
     def test_whole_journal(t):
         t._journal_warning.return_value = None
-        ret = get_list_warnings(sentinel.conf, with_journal=True)
+        ret = get_list_warnings(sentinel.conf, call='get_view')
         t.assertEqual(ret, ['a list warning'])
 
     def test_no_import(t):
         t.source.imported = False
         t.SourceReplay.return_value.warnings = []
 
-        ret = get_list_warnings(sentinel.conf, with_journal=True)
+        ret = get_list_warnings(sentinel.conf, call='get_view')
 
         t.assertEqual(ret, [])
+
+    def test_other_call(t):
+        ret = get_list_warnings(sentinel.conf, call='get_history')
+
+        t.assertEqual(ret, [])
+        t.TodoSource.from_config.assert_not_called()
 
 
 class GetViewTests(TestCase):

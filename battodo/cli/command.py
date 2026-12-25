@@ -15,37 +15,6 @@ from ..conf import current_time
 from ..lib import get_journal_warning, get_list_warnings
 from ..messages import MESSAGES
 
-# The commands that read the lists: the views, and each write.
-_LIST_COMMANDS = frozenset(
-    {
-        'backfill',
-        'list.add',
-        'list.create',
-        'list.update',
-        'task.add',
-        'task.done',
-        'task.note',
-        'task.show',
-        'task.update',
-        'view',
-    }
-)
-
-# The commands that print the journal warning on every source.
-_JOURNAL_COMMANDS = frozenset(
-    {
-        'backfill',
-        'list.add',
-        'list.create',
-        'list.update',
-        'task.add',
-        'task.done',
-        'task.history',
-        'task.note',
-        'task.update',
-    }
-)
-
 
 def register(
     parser: ArgumentParser,
@@ -122,25 +91,14 @@ class Command:
         return self._function(conf, now, **inputs)
 
     def _warn(self, conf: Configuration) -> None:
-        """Print the journal warning on stderr, for `_JOURNAL_COMMANDS`."""
-        if self.name not in _JOURNAL_COMMANDS:
-            return
-        warning = get_journal_warning(conf)
+        """Print the journal warning of the call on stderr, if it has one."""
+        warning = get_journal_warning(conf, call=self._function.__name__)
         if warning:
             print(warning, file=sys.stderr)
 
     def _warn_lists(self, conf: Configuration) -> None:
-        """Print each list warning on stderr, if the command reads lists.
-
-        After an import, the journal warning comes first for a command
-        that `_warn` skips.
-        """
-        if self.name not in _LIST_COMMANDS:
-            return
-        warnings = get_list_warnings(
-            conf, with_journal=self.name not in _JOURNAL_COMMANDS
-        )
-        for warning in warnings:
+        """Print each list warning of the call on stderr."""
+        for warning in get_list_warnings(conf, call=self._function.__name__):
             print(warning, file=sys.stderr)
 
 

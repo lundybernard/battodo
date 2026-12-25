@@ -2,7 +2,7 @@ from argparse import ArgumentParser, Namespace
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from unittest import TestCase
-from unittest.mock import MagicMock, Mock, call, patch, sentinel
+from unittest.mock import MagicMock, Mock, patch, sentinel
 
 from ..command import Command, Noun, register
 
@@ -87,7 +87,7 @@ class CommandTests(TestCase):
                 f'{SRC}.MESSAGES', {'a-command.description': 'a description'}
             )
         )
-        t.function = Mock(spec=[])
+        t.function = Mock(spec=['__name__'], __name__='a_call')
         first = ArgumentParser(add_help=False)
         first.add_argument('first')
         second = ArgumentParser(add_help=False)
@@ -133,63 +133,46 @@ class CommandTests(TestCase):
 
     @patch(f'{SRC}.get_list_warnings', autospec=True)
     def test__warn_lists(t, get_list_warnings: MagicMock) -> None:
-        get_list_warnings.return_value = ['a warning', 'another warning']
-        lines = 'a warning\nanother warning\n'
         cases = {
-            'a command that reads no list: silent': ('task.history', [], ''),
-            'a view asks for the journal warning too': (
-                'view',
-                [call(sentinel.conf, with_journal=True)],
-                lines,
-            ),
-            'a write does not, because `_warn` prints it': (
-                'task.add',
-                [call(sentinel.conf, with_journal=False)],
-                lines,
+            'no warning: silent': ([], ''),
+            'each warning goes to stderr': (
+                ['a warning', 'another warning'],
+                'a warning\nanother warning\n',
             ),
         }
-        for name, (command, calls, expected) in cases.items():
+        for name, (warnings, expected) in cases.items():
             with t.subTest(name):
                 get_list_warnings.reset_mock()
-                t.command.name = command
+                get_list_warnings.return_value = warnings
                 err = StringIO()
 
                 with redirect_stderr(err):
                     t.command._warn_lists(sentinel.conf)
 
                 t.assertEqual(err.getvalue(), expected)
-                t.assertEqual(get_list_warnings.mock_calls, calls)
+                get_list_warnings.assert_called_once_with(
+                    sentinel.conf, call='a_call'
+                )
 
     @patch(f'{SRC}.get_journal_warning', autospec=True)
     def test__warn(t, get_journal_warning: MagicMock) -> None:
-        read = [call(sentinel.conf)]
         cases = {
-            'a command that reads no journal: silent': (
-                'a-command',
-                'a warning',
-                [],
-                '',
-            ),
-            'a whole journal: silent': ('task.history', None, read, ''),
-            'a warning goes to stderr': (
-                'task.history',
-                'a warning',
-                read,
-                'a warning\n',
-            ),
+            'no warning: silent': (None, ''),
+            'a warning goes to stderr': ('a warning', 'a warning\n'),
         }
-        for name, (command, warning, calls, expected) in cases.items():
+        for name, (warning, expected) in cases.items():
             with t.subTest(name):
                 get_journal_warning.reset_mock()
                 get_journal_warning.return_value = warning
-                t.command.name = command
                 err = StringIO()
 
                 with redirect_stderr(err):
                     t.command._warn(sentinel.conf)
 
                 t.assertEqual(err.getvalue(), expected)
-                t.assertEqual(get_journal_warning.mock_calls, calls)
+                get_journal_warning.assert_called_once_with(
+                    sentinel.conf, call='a_call'
+                )
 
 
 class NounTests(TestCase):
