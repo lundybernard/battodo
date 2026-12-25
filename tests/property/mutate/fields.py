@@ -13,14 +13,15 @@ from .model import SOURCE, Source
 
 UPDATE_OPTIONS = {
     'P': 'priority',
+    'LOE': 'loe',
     'DUE': 'due',
     'REPEAT': 'repeat',
     'TAGS': 'tags',
 }
 # SCHEMA.md's field order, which an add and a log entry write in.
 SCHEMA_FIELDS = ('P', 'LOE', 'DUE', 'REPEAT', 'TAGS')
-# The fields an update clears with `None` (ADR 0028).
-CLEARABLE_FIELDS = ('DUE', 'REPEAT', 'TAGS')
+# The fields an update clears with `None` (ADR 0028 and ADR 0040).
+CLEARABLE_FIELDS = ('LOE', 'DUE', 'REPEAT', 'TAGS')
 # The fields only a top-level task carries.
 ROOT_FIELDS = ('P',)
 # The indent each level of the schema adds.
@@ -105,8 +106,7 @@ def changed(fields: dict[str, str]) -> dict[str, str | None]:
     Raises
     ------
     RefusalError
-        A field does not read, as in `checked`. A `DUE`, `REPEAT` or
-        `TAGS` of None is not read.
+        A field does not read, as in `checked`. A clear is not read.
     """
     cleared = [
         name

@@ -388,6 +388,7 @@ class UpdateItemTests(TestCase):
         t.inputs = {
             'selector': 'a selector',
             'priority': '4',
+            'loe': '2',
             'due': '2026-09-01',
             'repeat': '14d',
             'title': 'A task title',
@@ -403,7 +404,7 @@ class UpdateItemTests(TestCase):
             t.conf, t.now, selector='a selector'
         )
         t.SuppliedEdit.assert_called_once_with(
-            {'P': '4', 'DUE': '2026-09-01', 'REPEAT': '14d'},
+            {'P': '4', 'LOE': '2', 'DUE': '2026-09-01', 'REPEAT': '14d'},
             'A task title',
             'A description',
             t.today,
@@ -494,7 +495,7 @@ class UpdateItemTests(TestCase):
         # No open task answers: the reopen of a closed one.
         t.task.update.assert_not_called()
         t.SuppliedEdit.assert_called_once_with(
-            {'P': '4', 'DUE': '2026-09-01', 'REPEAT': '14d'},
+            {'P': '4', 'LOE': '2', 'DUE': '2026-09-01', 'REPEAT': '14d'},
             'A task title',
             'A description',
             t.today,

@@ -115,6 +115,11 @@ class UpdateItemTests(TestCase):
                 ValueError,
                 unchanged,
             ),
+            'the effort the task holds, and no other change': (
+                {'selector': 'ta01ab', 'loe': '8'},
+                ValueError,
+                unchanged,
+            ),
             'the title the task holds, and no other change': (
                 {'selector': 'ef01ab', 'title': 'A task with every field'},
                 ValueError,
@@ -279,6 +284,25 @@ class UpdateItemTests(TestCase):
                 a_source,
                 {'selector': 'rr01ab', 'description': DESCRIPTION},
                 {'a-list': with_lines(A_LIST, 10, DESCRIPTION_LINES)},
+            ),
+            'an effort of an open task': (
+                a_source,
+                {'selector': 'ta01ab', 'loe': '3'},
+                {'a-list': A_LIST.replace('[LOE:8]', '[LOE:3]')},
+            ),
+            'an effort of None clears it': (
+                a_source,
+                {'selector': 'ta01ab', 'loe': 'None'},
+                {'a-list': A_LIST.replace(' [LOE:8]', '')},
+            ),
+            'an effort of a subtask': (
+                a_stepped_source,
+                {'selector': 'ps01ab', 'loe': '3'},
+                {
+                    'a-stepped-list': STEPPED_LIST.replace(
+                        '[LOE:1] [ID:ps01ab]', '[LOE:3] [ID:ps01ab]'
+                    ),
+                },
             ),
             'a repeat of None clears it, the due date kept': (
                 a_source,

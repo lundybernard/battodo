@@ -180,6 +180,7 @@ class UpdateArgumentsTests(TestCase):
             vars(ret),
             {
                 'priority': None,
+                'loe': None,
                 'due': None,
                 'repeat': None,
                 'tags': None,
@@ -195,7 +196,7 @@ class UpdateArgumentsTests(TestCase):
     def test_every_argument(t) -> None:
         parser = _update_arguments()
         line = (
-            '-p 4 --due a-day --repeat 7d --tags a,b --title a-title '
+            '-p 4 --loe 2 --due a-day --repeat 7d --tags a,b --title a-title '
             '--description a-text --attrs k=v --note a-note '
             '--list a-list --with-subtasks'
         )
@@ -206,6 +207,7 @@ class UpdateArgumentsTests(TestCase):
             vars(ret),
             {
                 'priority': '4',
+                'loe': '2',
                 'due': 'a-day',
                 'repeat': '7d',
                 'tags': 'a,b',

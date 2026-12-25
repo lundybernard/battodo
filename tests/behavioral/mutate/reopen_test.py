@@ -95,6 +95,15 @@ class ReopenTests(TestCase):
                     [task_open, '      A new note.', step, last_step],
                 ),
             ),
+            'an effort, on a task that closed with none': (
+                {'selector': 'ft01ab', 'loe': '3'},
+                'a-list',
+                with_lines(
+                    A_LIST,
+                    RESTORED_INDEX,
+                    [f'{task_open} [LOE:3]', note, step, last_step],
+                ),
+            ),
             'a scratched task, to the list a reopen names': (
                 {'selector': 'sc01ab', 'list_name': 'another-list'},
                 'another-list',

@@ -550,6 +550,7 @@ def update_item(
     selector: str,
     title: str | None = None,
     priority: str | None = None,
+    loe: str | None = None,
     due: str | None = None,
     repeat: str | None = None,
     tags: str | None = None,
@@ -579,9 +580,9 @@ def update_item(
         Names the task.
     title : str or None
         The new title.
-    priority, due, repeat, tags : str or None
-        The new values of the `P`, `DUE`, `REPEAT` and `TAGS` fields. A
-        `due`, `repeat` or `tags` of `None`, the word, removes its field.
+    priority, loe, due, repeat, tags : str or None
+        The new values of the `P`, `LOE`, `DUE`, `REPEAT` and `TAGS`
+        fields. A `None`, the word, removes any of them but the `P`.
     description : str or None
         The new description, one description line per line. An empty
         one, or `None`, the word, clears the description.

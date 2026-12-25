@@ -152,10 +152,11 @@ class CommandLibraryTests(TestCase):
                 {'loe': '2'} | task | fields | record,
             ),
             f'task a-selector update --title a-title --list a-list -p 4 '
-            f'--with-subtasks {field_options} {record_options}': (
+            f'--loe 2 --with-subtasks {field_options} {record_options}': (
                 'task.update_item',
                 'task.TaskReceiptView',
                 {'list_name': 'a-list', 'priority': '4', 'with_subtasks': True}
+                | {'loe': '2'}
                 | task
                 | fields
                 | record,

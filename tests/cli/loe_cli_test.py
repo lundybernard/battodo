@@ -16,7 +16,7 @@ from unittest.mock import patch
 
 from battodo.journal import Journal
 from tests.environment import CLOCK, SOURCE_VAR, TZ
-from tests.sources import source_dir
+from tests.sources import held, source_dir, write
 
 from .cli_runner import run_cli
 
@@ -55,6 +55,36 @@ class LevelOfEffortCommandTests(TestCase):
 
         t.assertEqual((err, code), ('', 0))
         t.assertEqual(loads(shown)['loe'], 13)
+
+    def test_update(t) -> None:
+        """An update writes the value, and `None` clears it."""
+        path = write(t.source, 'a-list', '- [ ] A task [LOE:2] [ID:ta01ab]')
+        # Each value, with the line that the list then holds.
+        cases = {
+            '13': '- [ ] A task [LOE:13] [ID:ta01ab]',
+            'None': '- [ ] A task [ID:ta01ab]',
+        }
+
+        for loe, line in cases.items():
+            with t.subTest(loe):
+                ret = run_cli(
+                    ['task', 'ta01ab', 'update', '--loe', loe], t.env
+                )
+
+                t.assertEqual(ret, (f'{line}\n{path}\n', '', 0))
+                t.assertEqual(
+                    path.read_text(encoding='utf-8'),
+                    f'# a-list\n\n## Open\n\n{line}\n',
+                )
+
+        with t.subTest('a value that does not read is refused'):
+            before = held(t.source)
+
+            ret = run_cli(['task', 'ta01ab', 'update', '--loe', '0'], t.env)
+
+            refusal = "LOE must be a whole number of 1 or more, not '0'\n"
+            t.assertEqual(ret, ('', refusal, 1))
+            t.assertEqual(held(t.source), before)
 
     def test_loe_refused(t) -> None:
         """A refused level of effort reports on stderr and writes nothing."""

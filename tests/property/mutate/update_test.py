@@ -354,8 +354,8 @@ def updated(
     """The task with the named fields and title written over its own.
 
     A description named replaces its description lines, and an empty
-    one clears them. A due date, a repeat or tags of None clear the
-    field. A field value, a title or a description that the task holds
+    one clears them. An effort, a due date, a repeat or tags of None clear
+    the field. A field value, a title or a description that the task holds
     is no change, and so is a clear of a field it does not carry. A task
     with no id is given one.
     The event carries the attributes. A top-level task bound for another

@@ -62,9 +62,10 @@ class SuppliedEditTests(TestCase):
             ret = t.se._cleared
             t.assertEqual(ret, [])
 
-        with t.subTest('each due date, repeat and tags it names'):
+        with t.subTest('each effort, due date, repeat and tags it names'):
             t.se._raw_fields = {
                 'P': '3',
+                'LOE': 'None',
                 'DUE': 'None',
                 'REPEAT': 'None',
                 'TAGS': 'None',
@@ -72,7 +73,7 @@ class SuppliedEditTests(TestCase):
 
             ret = t.se._cleared
 
-            t.assertEqual(ret, ['DUE', 'REPEAT', 'TAGS'])
+            t.assertEqual(ret, ['LOE', 'DUE', 'REPEAT', 'TAGS'])
 
         with t.subTest('not a priority, which reads the token as a value'):
             t.se._raw_fields = {'P': 'None'}

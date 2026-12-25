@@ -247,13 +247,13 @@ def option_values(field: str) -> st.SearchStrategy[str]:
 
     Three draws in four read as the field; the rest are any field value
     of the grammar, or a readable one that ends in one of `breakers`.
-    Half the readable `DUE`, `REPEAT` and `TAGS` draws are `None`, which
-    an update reads as a clear. An add refuses it as a `DUE` or a
-    `REPEAT`, and writes it as tags.
+    Half the readable draws but those of a `P` are `None`, which an update
+    reads as a clear. An add writes it as tags, and refuses it as any
+    other field.
     """
     readable = {
         'P': st.integers(min_value=0, max_value=130).map(str),
-        'LOE': st.integers(min_value=1).map(str),
+        'LOE': either(st.integers(min_value=1).map(str), st.just('None')),
         'DUE': either(near_days(), st.just('None')),
         'REPEAT': either(grammar.repeats, st.just('None')),
         'TAGS': either(grammar.field_values, st.just('None')),
