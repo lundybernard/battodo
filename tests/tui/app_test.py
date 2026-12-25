@@ -14,12 +14,13 @@ class TodoAppTests(IsolatedAsyncioTestCase):
             ('a path that reads as markup', '/[b]/[/x]', '/[b]/[/x]'),
             ('a path with an escape', '/\x1b[2Jlists', '/\ufffd[2Jlists'),
             ('a path with a line feed', '/a\nb/lists', '/a\ufffdb/lists'),
+            ('a path past the edge', '/' + 'x' * 99, '/' + 'x' * 68 + '…'),
         ):
             with t.subTest(label):
                 app = todo_app(t, source)
 
                 async with app.run_test():
-                    ret = app.screen.query_one('HeaderTitle').render_line(0)
+                    ret = app.screen.query_one('#title').render_line(0)
 
                 t.assertEqual(ret.text.strip(), f'battodo — {shown}')
 
