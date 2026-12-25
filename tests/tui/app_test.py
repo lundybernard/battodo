@@ -1,12 +1,8 @@
-"""End-to-end tests of the screens, with no terminal behind them."""
+"""End-to-end tests of the program, with no terminal behind it."""
 
-from unittest import IsolatedAsyncioTestCase, TestCase
+from unittest import IsolatedAsyncioTestCase
 
-from battodo.conf import get_config
-from battodo.tui.app import TodoApp
-from battodo.tui.session import Session
-from tests.environment import SOURCE_VAR, isolate_environ
-from tests.sources import empty_dir
+from .apps import todo_app
 
 
 class TodoAppTests(IsolatedAsyncioTestCase):
@@ -23,7 +19,7 @@ class TodoAppTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, source)
 
                 async with app.run_test():
-                    ret = app.query_one('HeaderTitle').render_line(0)
+                    ret = app.screen.query_one('HeaderTitle').render_line(0)
 
                 t.assertEqual(ret.text.strip(), f'battodo — {shown}')
 
@@ -47,12 +43,3 @@ class TodoAppTests(IsolatedAsyncioTestCase):
             ret = len(app.screen_stack)
 
         t.assertEqual(ret, 1)
-
-
-def todo_app(t: TestCase, source: str) -> TodoApp:
-    """The application on the source directory `source`."""
-    config_home = str(empty_dir(t))
-    values = {'XDG_CONFIG_HOME': config_home, SOURCE_VAR: source}
-    t.enterContext(isolate_environ(values))
-    conf = get_config()
-    return TodoApp(Session(conf))
