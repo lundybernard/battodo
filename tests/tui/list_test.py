@@ -143,6 +143,7 @@ class ListScreenTests(IsolatedAsyncioTestCase):
                 'G Last',
                 'l Open',
                 'r Read again',
+                'o New',
                 'h Back',
                 'q Quit',
             ],

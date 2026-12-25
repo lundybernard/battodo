@@ -79,6 +79,10 @@ class QuestionScreen(FreshScreen[bool]):
             self._keys.update('Wait a moment, then press y again.')
 
 
+class FormScreen(FreshScreen[None]):
+    """The form for a new task."""
+
+
 class BlockText(Widget):
     """The title of a block, and its entries.
 
