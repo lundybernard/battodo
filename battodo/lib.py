@@ -5,8 +5,9 @@ command inputs as keyword arguments. A keyword of None means that the
 input was not given. A script imports the same functions.
 
 `get_view`, `get_item`, `get_history` and `get_completed` each return an
-object, and the UI chooses its presenter. Every file read and every
-refusal of such a read happens inside the call.
+object, and the UI chooses its presenter. `get_lists` returns a list of
+objects that have no presenter. Every file read and every refusal of such
+a read happens inside the call.
 
 Each function that writes returns a receipt (`receipt`). The UI chooses
 its presenter, and shows each warning that the receipt holds.
@@ -110,6 +111,7 @@ _LIST_CALLS = frozenset(
         'complete_item',
         'create_list',
         'get_item',
+        'get_lists',
         'get_view',
         'update_item',
         'update_list',
@@ -362,7 +364,11 @@ def get_lists(conf: Configuration, now: datetime) -> list[Category]:
         `view.all` is not true or false, or the configured due-date curve
         does not decode.
     """
-    raise NotImplementedError
+    selection = Selection.from_config(conf, now, show_all=True)
+    # Each category sorts its rows here, and keeps them.
+    for category in selection.every_category:
+        _ = category.rows
+    return selection.every_category
 
 
 def add_item(
