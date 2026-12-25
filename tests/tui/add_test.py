@@ -11,6 +11,7 @@ from textual.widgets import Input
 from battodo.lib import RefusalError, add_item
 from battodo.lock import SourceLock
 from battodo.tui.app import TodoApp
+from battodo.tui.screens import LineList
 from tests.sources import fault_after_write, write
 
 from .apps import cursor, shown, todo_app
@@ -542,6 +543,41 @@ class EnterTests(IsolatedAsyncioTestCase):
             ret = typed(app)[0]
 
         t.assertEqual((banner, ret), (NO_TITLE, 'b'))
+
+    async def test_held_written(t) -> None:
+        no_burst(t)
+        for label, keys, expected in (
+            (
+                'a held Enter',
+                [(0.5, 'enter'), (1.25, 'enter'), (2.25, 'enter')],
+                [1, 1, 2],
+            ),
+            ('another key', [(0.25, 'k'), (0.5, 'enter')], [1, 2]),
+            (
+                'a second Enter on the list',
+                [(1.0, 'enter'), (1.5, 'enter')],
+                [2, 3],
+            ),
+        ):
+            with t.subTest(label):
+                app = todo_app(t, close_source(t))
+                ret = []
+
+                async with app.run_test() as pilot:
+                    await pilot.press('o')
+                    await fill(pilot, 'A new task', '', '9')
+                    form = app.screen
+                    app.post_message(key_at(t.start, 'enter'))
+                    await pilot.pause()
+                    await sent(pilot, form)
+                    # The first line is the title of the list.
+                    app.screen.query_one(LineList).highlighted = 0
+                    for time, name in keys:
+                        app.post_message(key_at(t.start + time, name))
+                        await settled(pilot)
+                        ret.append(len(app.screen_stack))
+
+                t.assertEqual(ret, expected)
 
 
 def writes(app: TodoApp) -> bool:
