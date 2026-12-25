@@ -19,56 +19,90 @@ from .refusals import EMPTY, MISSING, NO_HOME, Refusal, source_and_fixture
 from .refusals import assert_order as assert_refusal_order
 
 ATTRS = Refusal(
-    'attrs', {'attrs': 'x'}, "attribute must read key=value, not 'x'"
+    'attrs',
+    {'attrs': 'x'},
+    "attribute must read key=value, not 'x'",
+    field='attrs',
 )
-NOTE = Refusal('note', {'note': ''}, "attribute 'note' must hold a value")
+NOTE = Refusal(
+    'note',
+    {'note': ''},
+    "attribute 'note' must hold a value",
+    field='note',
+)
 PRIORITY = Refusal(
-    'priority', {'priority': 'x'}, "P must be a whole number, not 'x'"
+    'priority',
+    {'priority': 'x'},
+    "P must be a whole number, not 'x'",
+    field='priority',
 )
 ROOT_PRIORITY = Refusal(
     'priority of a subtask',
     {'priority': '1'},
     'P belongs to the top-level task, not to a subtask',
+    field='priority',
 )
 LOE = Refusal(
-    'loe', {'loe': '0'}, "LOE must be a whole number of 1 or more, not '0'"
+    'loe',
+    {'loe': '0'},
+    "LOE must be a whole number of 1 or more, not '0'",
+    field='loe',
 )
-DUE = Refusal('due', {'due': 'x'}, "DUE must be an ISO date, not 'x'")
-REPEAT = Refusal('repeat', {'repeat': 'x'}, "unrecognised REPEAT value: 'x'")
+DUE = Refusal(
+    'due',
+    {'due': 'x'},
+    "DUE must be an ISO date, not 'x'",
+    field='due',
+)
+REPEAT = Refusal(
+    'repeat',
+    {'repeat': 'x'},
+    "unrecognised REPEAT value: 'x'",
+    field='repeat',
+)
 TAGS = Refusal(
     'tags',
     {'tags': 'a\nb [P:5]'},
     "TAGS must hold no line break, not 'a\\nb [P:5]'",
+    field='tags',
 )
 TAGS_FIELD = Refusal(
     'field in the tags',
     {'tags': 'a [P:5]'},
     "TAGS must hold no field marker '[P:', not 'a [P:5]'",
+    field='tags',
 )
 TAGS_BRACKET = Refusal(
     'bracket in the tags',
     {'tags': 'a]b'},
     "TAGS must hold no ']', not 'a]b'",
+    field='tags',
 )
 TAG_RULES = (TAGS, TAGS_FIELD, TAGS_BRACKET)
 TITLE = Refusal(
     'title',
     {'title': 'A\nB [P:5]'},
     "title must hold no line break, not 'A\\nB [P:5]'",
+    field='title',
 )
 TITLE_FIELD = Refusal(
     'field in the title',
     {'title': 'A [P:5]'},
     "title must hold no field marker '[P:', not 'A [P:5]'",
+    field='title',
 )
 TITLE_RULES = (TITLE, TITLE_FIELD)
 DESCRIPTION = Refusal(
     'description',
     {'description': '## A'},
     "description line '## A' reads as a heading",
+    field='description',
 )
 DATE = Refusal(
-    'date', {'date': 'x'}, "completion date must be an ISO date, not 'x'"
+    'date',
+    {'date': 'x'},
+    "completion date must be an ISO date, not 'x'",
+    field='date',
 )
 TWINS = "'twin' matches 2 open tasks: 'A twin', 'Another twin'"
 CLOSED_TWINS = (
@@ -91,6 +125,7 @@ class WriteRefusalOrderTests(TestCase):
             {'list_name': 'no-list'},
             f"no list named 'no-list' in {t.source}; "
             'available: a-list, b-list',
+            field='list_name',
         )
 
     def test_add_item(t) -> None:
@@ -128,6 +163,7 @@ class WriteRefusalOrderTests(TestCase):
                 {'with_subtasks': True},
                 "'ta01aa' names an open task: only a closed task reopens "
                 'with its subtasks',
+                field='with_subtasks',
             )
             nothing = Refusal(
                 'nothing named',
@@ -157,9 +193,24 @@ class WriteRefusalOrderTests(TestCase):
         # The task is read at the first input that is compared with it.
         with t.subTest(case='several open tasks'):
             write = partial(update_item, selector='twin')
-            by_field = Refusal('selector, field', {'tags': 'x'}, TWINS)
-            by_text = Refusal('selector, text', {'description': 'New'}, TWINS)
-            by_list = Refusal('selector, list', {'list_name': 'b-list'}, TWINS)
+            by_field = Refusal(
+                'selector, field',
+                {'tags': 'x'},
+                TWINS,
+                field='selector',
+            )
+            by_text = Refusal(
+                'selector, text',
+                {'description': 'New'},
+                TWINS,
+                field='selector',
+            )
+            by_list = Refusal(
+                'selector, list',
+                {'list_name': 'b-list'},
+                TWINS,
+                field='selector',
+            )
 
             t.assert_order(
                 write,
@@ -187,6 +238,7 @@ class WriteRefusalOrderTests(TestCase):
                 {'list_name': 'b-list', 'tags': 'x'},
                 "'A subtask' is a subtask: only a top-level task moves to "
                 'another list',
+                field='list_name',
             )
             move_alone = move._replace(inputs={'list_name': 'b-list'})
             unknown_too = move._replace(
@@ -207,6 +259,7 @@ class WriteRefusalOrderTests(TestCase):
                 'several closed tasks',
                 {'selector': 'closed twin'},
                 CLOSED_TWINS,
+                field='selector',
             )
             values = [ATTRS, NOTE, PRIORITY, DUE, REPEAT, *TAG_RULES]
             last = [t.unknown_list, *TITLE_RULES, DESCRIPTION]
@@ -222,6 +275,7 @@ class WriteRefusalOrderTests(TestCase):
                 {'list_name': 'b-list'},
                 "'A held subtask' is a subtask: only a top-level task moves "
                 'to another list',
+                field='list_name',
             )
 
             t.assert_order(
@@ -238,6 +292,7 @@ class WriteRefusalOrderTests(TestCase):
                 {'list_name': 'b-list'},
                 "'A lost subtask' is a subtask: only a top-level task moves "
                 'to another list',
+                field='list_name',
             )
             no_record = Refusal(
                 'no record',
@@ -271,7 +326,12 @@ class WriteRefusalOrderTests(TestCase):
                 "'A weekly parent' has a repeating subtask, 'A weekly "
                 "subtask' [ID:we02aa]: remove its repeat first",
             )
-            odd = Refusal('repeat', {'selector': 'od01aa'}, REPEAT.text)
+            odd = Refusal(
+                'repeat',
+                {'selector': 'od01aa'},
+                REPEAT.text,
+                field='repeat',
+            )
             weekly_and_odd = Refusal(
                 'repeating subtask, then repeat',
                 {'selector': 'od02aa'},
@@ -291,7 +351,12 @@ class WriteRefusalOrderTests(TestCase):
                 t.assert_order(write, [ATTRS, NOTE, DATE, last])
 
     def test_annotate_item(t) -> None:
-        text = Refusal('text', {'text': ''}, NOTE.text)
+        text = Refusal(
+            'text',
+            {'text': ''},
+            NOTE.text,
+            field='text',
+        )
         nothing = Refusal(
             'nothing named',
             {'text': None},

@@ -17,30 +17,35 @@ FORMAT = Refusal(
     {},
     "unknown format 'x'; choose one of text, json",
     {'format': 'x'},
+    field='format',
 )
 SHOW_ALL = Refusal(
     'view.all',
     {},
     "unknown view.all value 'x'; choose one of false, true",
     {'all': 'x'},
+    field='view.all',
 )
 TOP = Refusal(
     'view.top',
     {},
     'the item count must be a whole number of 1 or more: 0',
     {'top': '0'},
+    field='view.top',
 )
 WINDOWS = Refusal(
     'view.windows',
     {},
     "a view.windows entry must read <category>=<window>: 'x'",
     {'windows': 'x'},
+    field='view.windows',
 )
 CURVE = Refusal(
     'view.rank_due_curve',
     {},
     "a rank due curve point must read days:factor: 'x'",
     {'rank_due_curve': 'x'},
+    field='view.rank_due_curve',
 )
 
 
@@ -65,12 +70,14 @@ class ReadRefusalOrderTests(TestCase):
             f"'{no_source}' is not a btodo source: initialize it, or "
             'correct source_dir',
             {'source_dir': str(no_source)},
+            field='source_dir',
         )
         no_lists = Refusal(
             'lists',
             {},
             f'no todo lists (no file with a "## Open" heading) in: {empty}',
             {'source_dir': str(empty)},
+            field='source_dir',
         )
 
         for form in ('text', 'json'):
@@ -114,6 +121,7 @@ class ReadRefusalOrderTests(TestCase):
             'selector',
             {'selector': 'missing'},
             "no task in the journal matches 'missing'",
+            field='selector',
         )
 
         for form in ('text', 'json'):
@@ -129,12 +137,14 @@ class ReadRefusalOrderTests(TestCase):
             'period',
             {'period': 'x'},
             "unknown period 'x'; choose one of today, week, month",
+            field='period',
         )
         # No task of the fixture has a line in a completed log.
         no_log = Refusal(
             'log',
             {},
             f'completed log not found: {t.source}/completed.md',
+            field='source_dir',
         )
 
         for form in ('text', 'json'):
