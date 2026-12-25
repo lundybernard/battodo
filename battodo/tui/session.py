@@ -215,9 +215,11 @@ class Session:
 
     def end(self, outcome: Outcome) -> None:
         """Note that the write is over, and drop the view of before it."""
-        self._running = None
+        closing, self._running = self._running, None
         self.read_again()
         self._messages = outcome.messages
+        if closing and outcome.closed:
+            self._messages = (closing.summary, *outcome.messages)
 
     @property
     def _now(self) -> datetime:

@@ -63,9 +63,11 @@ your `y`, the UI reads the task again, and it refuses the close if the title
 or the list changed. The write can then wait up to five seconds for another
 `btodo`, and the UI does not compare the task again after that wait.
 
-The screens stay in use while the UI writes, and a quit waits for the end of
-the write. If the write has a message for you, the UI shows it and stays
-open. A write that never returns leaves no key that ends the program.
+After a close, a line at the top of the screen names the action and the title
+of the task. The screens stay in use while the UI writes, and a quit waits for
+the end of the write. If the write has a warning, an error, or the next date
+of a repeating task for you, the UI shows it and stays open. A write that
+never returns leaves no key that ends the program.
 
 A character that would show nothing, or that would change how the terminal
 shows the text, appears as `�`. A joined emoji appears as its parts in a row.
