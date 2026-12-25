@@ -13,6 +13,7 @@ from textual.binding import Binding, BindingType
 from textual.containers import Vertical, VerticalScroll
 from textual.content import Content
 from textual.css.styles import RulesMap
+from textual.events import Key
 from textual.message import Message
 from textual.screen import Screen
 from textual.strip import Strip
@@ -150,6 +151,17 @@ class LineScreen(PageScreen):
         super().__init__(session)
         self._pane = LinePane()
 
+    def takes(self, key: Key, *, hurried: bool) -> bool:
+        """Whether the screen takes `key`.
+
+        An `o` that soon follows another key can be a letter of a text.
+        """
+        return not (hurried and key.key == 'o')
+
+    def refuse(self, key: Key) -> None:
+        """Say how an `o` that the screen did not take can open the form."""
+        self._pane.show_hint()
+
     def action_add(self) -> None:
         """Ask the program for the form, if there is a list for the task."""
         if self._target is not None:
@@ -261,6 +273,10 @@ class LinePane(Vertical):
         text-wrap: nowrap;
         text-overflow: ellipsis;
     }
+    LinePane > #hint {
+        background: $warning-muted;
+        color: $text-warning;
+    }
     LinePane > #heading {
         text-style: bold;
     }
@@ -272,6 +288,7 @@ class LinePane(Vertical):
     def __init__(self) -> None:
         super().__init__()
         self._banner = Banner()
+        self._hint = Static('Wait a moment, then press o again.', id='hint')
         self._heading = Static(id='heading')
         self._note = Static(id='note')
         self._lines = LineList()
@@ -279,6 +296,7 @@ class LinePane(Vertical):
     def compose(self) -> ComposeResult:
         """The widgets of the pane."""
         yield self._banner
+        yield self._hint
         yield self._heading
         yield Static(CellRow(column.name for column in COLUMNS), id='columns')
         yield self._note
@@ -287,10 +305,16 @@ class LinePane(Vertical):
     def show(self, page: HomePage | ListPage, notices: Iterable[str]) -> None:
         """Fill the widgets with `page`, below the notices of a write."""
         self._banner.show(with_notices(notices, page.banner))
+        self._hint.display = False
         self._heading.update(Content(page.heading))
         self._note.update(Content(page.note))
         self._note.display = bool(page.note)
         self._lines.show(page.lines)
+
+    def show_hint(self) -> None:
+        """Show the hint of an early `o`, until the pane shows a page again."""
+        self._hint.display = True
+        self._lines.reveal()
 
     @property
     def list_name(self) -> str | None:
