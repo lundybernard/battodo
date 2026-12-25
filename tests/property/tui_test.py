@@ -178,6 +178,7 @@ class PageTests(TestCase):
         refusal = RefusalError(message, field=field)
         for notice in (
             closing.progress,
+            closing.summary,
             *closing.after_change(title).messages,
             *closing.after_refusal(refusal).messages,
             *closing.after_failure(ValueError(message)).messages,

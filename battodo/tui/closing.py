@@ -54,6 +54,11 @@ class Closing:
             'and no other write starts before it'
         )
 
+    @property
+    def summary(self) -> str:
+        """The message after a write that is done."""
+        raise NotImplementedError
+
     def after_change(self, list_name: str) -> 'Outcome':
         """The outcome for a task that is not as the question showed it.
 
