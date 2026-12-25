@@ -13,11 +13,11 @@ a symbolic link.
 
 Every code path a UI executes runs through this module. The names its
 own input handling needs are re-exported here: the periods, the
-formats, and the count check. Startup wiring stays out: a UI reads its
-logging configuration from `logconf`.
+formats, the count check, and the refusals. Startup wiring stays out: a
+UI reads its logging configuration from `logconf`.
 
 Each function that writes holds the lock of the source from its first
-read to its last write, and raises TimeoutError where another process
+read to its last write, and raises LockedError where another process
 keeps the lock. A `Task` or a `Backfill` built before the lock reads no
 list until it writes.
 """
@@ -32,7 +32,7 @@ from .history import TaskHistory
 from .item import Item
 from .journal import Journal
 from .lists import TodoSource, item_count, source_path
-from .lock import SourceLock
+from .lock import LockedError, SourceLock
 from .mutate import (
     Addition,
     Backfill,
@@ -61,6 +61,8 @@ __all__ = [
     'DEFAULT_PERIOD',
     'FORMATS',
     'PERIODS',
+    'LockedError',
+    'RefusalError',
     'add_item',
     'add_subtask',
     'annotate_item',
@@ -359,7 +361,7 @@ def add_item(
         The attributes do not read, a supplied field is refused, the
         title or a description line is refused, or the list changed since
         the read. Raised before anything is written.
-    TimeoutError
+    LockedError
         Another process keeps the lock of the source. Raised before
         anything is written.
     """
@@ -438,7 +440,7 @@ def add_subtask(
         The attributes do not read, a supplied field is refused, the
         title or a description line is refused, or the list changed since
         the read. Raised before anything is written.
-    TimeoutError
+    LockedError
         Another process keeps the lock of the source. Raised before
         anything is written.
     """
@@ -529,7 +531,7 @@ def update_item(
         A reopen also refuses a journal with an unreadable line, several
         closed tasks, and a subtask line that no list and no record
         holds. Raised before anything is written.
-    TimeoutError
+    LockedError
         Another process keeps the lock of the source. Raised before
         anything is written.
     """
@@ -603,7 +605,7 @@ def complete_item(
         The attributes do not read, `date` is not an ISO date, an open
         subtask below the task repeats, or the list changed since the
         read. Raised before anything is written.
-    TimeoutError
+    LockedError
         Another process keeps the lock of the source. Raised before
         anything is written.
     """
@@ -650,7 +652,7 @@ def annotate_item(
     RefusalError
         The attributes do not read, the note carries nothing, or the
         list changed since the read. Raised before anything is written.
-    TimeoutError
+    LockedError
         Another process keeps the lock of the source. Raised before
         anything is written.
     """
@@ -686,7 +688,7 @@ def create_list(
         No list file can have the name, a list or a file has it already,
         the title is refused, or the source has list files that are not in
         the journal yet. Raised before anything is written.
-    TimeoutError
+    LockedError
         Another process keeps the lock of the source. Raised before
         anything is written.
     """
@@ -729,7 +731,7 @@ def update_list(
         Nothing named changes the list, the title is refused, btodo cannot
         take the parked mark out, or the source has list files that are not
         in the journal yet. Raised before anything is written.
-    TimeoutError
+    LockedError
         Another process keeps the lock of the source. Raised before
         anything is written.
     """
@@ -761,7 +763,7 @@ def backfill_items(conf: Configuration, now: datetime) -> str:
     RefusalError
         A list changed since the read. When it changed during the
         writes, the lists written before it keep their stamps.
-    TimeoutError
+    LockedError
         Another process keeps the lock of the source. Raised before
         anything is written.
     """

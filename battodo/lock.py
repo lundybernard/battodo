@@ -9,6 +9,7 @@ from time import monotonic, sleep
 from batconf import Configuration
 
 from .lists import TodoSource
+from .refusal import RefusalError
 
 # How long a command waits for the lock, in seconds.
 WAIT = 5.0
@@ -38,7 +39,7 @@ class SourceLock:
 
         Raises
         ------
-        TimeoutError
+        LockedError
             Another process holds the lock for all of `WAIT`.
         OSError
             The directory cannot be read, or its file system has no lock.
@@ -61,7 +62,7 @@ class SourceLock:
         """Try to take the lock until it is free, or until `deadline`."""
         while not _take(descriptor):
             if monotonic() >= deadline:
-                raise TimeoutError(
+                raise LockedError(
                     f"'{self._directory}' is in use by another btodo: "
                     'run the command again'
                 )
@@ -81,3 +82,7 @@ def _take(descriptor: int) -> bool:
     except BlockingIOError:
         return False
     return True
+
+
+class LockedError(RefusalError):
+    """Another process holds the lock of the source."""

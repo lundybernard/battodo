@@ -33,7 +33,7 @@ from typing import Any
 from battodo.journal import ID_ALPHABET, ID_LENGTH, Journal
 from battodo.list_text import ListText
 from battodo.lists import TodoList, TodoSource
-from battodo.lock import SourceLock
+from battodo.lock import LockedError, SourceLock
 from battodo.mutate.replacement import Replacement
 from battodo.parser import Ancestry, TaskNode, TodoDocument
 from battodo.projection import IMPORTED_EVENT, ListState, Projection
@@ -58,7 +58,7 @@ def main() -> None:
         # lists and the journal do not agree.
         with SourceLock(args.source):
             _run(args)
-    except TimeoutError as error:
+    except LockedError as error:
         sys.exit(str(error))
 
 
