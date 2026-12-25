@@ -1,0 +1,31 @@
+# 0034 — Library door
+
+**The decision this group names: `battodo.lib` is the one door to the
+library, and every front end is a presenter of what comes through it.**
+The CLI is the first front end. A terminal UI is the second one, and it
+must not copy a rule of the CLI or parse its output.
+
+The components decide what passes through the door in each direction: the
+objects of a read, the result of a write, the refusals, and the two facts
+that a front end adds to a journal record. Two more extend `update` for an
+edit form.
+
+Branch: `library-door-adr` — Refs: #203 (the prototype of the terminal UI)
+
+## Planning docs
+
+| File | Purpose |
+| ---- | ------- |
+| [REQUIREMENTS.md](REQUIREMENTS.md) | Testable acceptance criteria |
+| [PLAN.md](PLAN.md) | Signatures, names, and the pull requests |
+
+## Component ADRs
+
+| # | Title | Status |
+| - | ----- | ------ |
+| [0035](0035-one-door-returns-objects.md) | One door returns objects | Proposed |
+| [0036](0036-a-write-returns-a-receipt.md) | A write returns a receipt | Proposed |
+| [0037](0037-one-base-class-for-refusals.md) | One refusal base class | Proposed |
+| [0038](0038-writer-and-front-end.md) | Writer and front end | Proposed |
+| [0039](0039-update-can-refuse-a-reopen.md) | Update can refuse a reopen | Proposed |
+| [0040](0040-update-sets-the-effort.md) | Update sets the effort | Proposed |
