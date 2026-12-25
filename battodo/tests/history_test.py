@@ -53,19 +53,26 @@ class TaskHistoryTests(TestCase):
 
     @patch(f'{SRC}.StreamSelection', autospec=True)
     @patch.object(TaskHistory, '_streams', new_callable=PropertyMock)
-    def test_stream(
+    def test_selection(
         t,
         streams: PropertyMock,
         stream_selection: MagicMock,
     ) -> None:
         streams.return_value = sentinel.streams
 
-        ret = t.th._stream
+        ret = t.th._selection
+        again = t.th._selection
 
         stream_selection.assert_called_once_with(
             sentinel.streams, 'a selector'
         )
-        t.assertIs(ret, stream_selection.return_value.stream)
+        t.assertIs(ret, stream_selection.return_value)
+        t.assertIs(again, ret)
+
+    def test_stream(t):
+        t.th._selection = Mock(spec=['stream'])
+        ret = t.th._stream
+        t.assertIs(ret, t.th._selection.stream)
 
     @patch(f'{SRC}.TaskStream', autospec=True)
     def test_streams(t, task_stream: MagicMock) -> None:

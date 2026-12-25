@@ -206,6 +206,9 @@ def get_item(
         The clock, whose local day decides the rank.
     selector : str
         Names the item.
+    exact_id : bool
+        Whether the selector must be the exact id of the item. A part of
+        a title then does not count (ADR 0041).
 
     Returns
     -------
@@ -215,11 +218,14 @@ def get_item(
     Raises
     ------
     SelectionError
-        The selector does not name exactly one open task.
+        The selector does not name exactly one open task. With `exact_id`,
+        no open task has it as its id.
     RefusalError
         The configured due-date curve does not decode.
     """
     item = Item.from_config(conf, now, selector=selector)
+    if exact_id:
+        item.require_id()
     # The values that can refuse, in the order of their refusals.
     _ = (item.node, item.rank)
     return item
@@ -242,6 +248,9 @@ def get_history(
         The clock, whose zone decides the local day of each event.
     selector : str
         Names the task: its id, or a part of its current title.
+    exact_id : bool
+        Whether the selector must be the exact id of a task, open or
+        closed. A part of a title then does not count (ADR 0041).
 
     Returns
     -------
@@ -253,9 +262,12 @@ def get_history(
     RefusalError
         The selector does not name exactly one task in the journal.
     SelectionError
-        The selector is empty.
+        The selector is empty. With `exact_id`, no task in the journal has
+        it as its id.
     """
     history = TaskHistory.from_config(conf, now, selector=selector)
+    if exact_id:
+        history.require_id()
     # The values that can refuse, in the order of their refusals.
     _ = (history.title, history.entries)
     return history

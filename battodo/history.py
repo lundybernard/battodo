@@ -18,7 +18,7 @@ from .journal import COMPLETED_EVENT, SCRATCHED_EVENT, Journal
 from .journal_event import JournalEvent
 from .lists import TodoSource
 from .refusal import RefusalError
-from .selector import Selector
+from .selector import SelectionError, Selector
 
 # What separates the values of a candidate line in a refusal.
 _GAP = '  '
@@ -67,7 +67,7 @@ class TaskHistory:
         SelectionError
             The selector is empty, or no task has it as its id.
         """
-        raise NotImplementedError
+        self._selection.require_id()
 
     @property
     def task_id(self) -> str:
@@ -78,8 +78,7 @@ class TaskHistory:
     def _stream(self) -> 'TaskStream':
         """The stream the selector names.
 
-        Cached: each view reads it several times, and each search builds
-        every stream of the journal.
+        Cached: each view reads it several times.
 
         Raises
         ------
@@ -88,7 +87,15 @@ class TaskHistory:
         SelectionError
             The selector is empty.
         """
-        return StreamSelection(self._streams, self._selector).stream
+        return self._selection.stream
+
+    @cached_property
+    def _selection(self) -> 'StreamSelection':
+        """The streams of the journal that the selector reaches.
+
+        Cached: each search builds every stream of the journal.
+        """
+        return StreamSelection(self._streams, self._selector)
 
     @property
     def _streams(self) -> list['TaskStream']:
@@ -151,7 +158,13 @@ class StreamSelection:
         SelectionError
             The selector is empty, or no stream has it as its id.
         """
-        raise NotImplementedError
+        if not any(
+            stream.task_id == self._selector for stream in self.candidates
+        ):
+            raise SelectionError(
+                f'no task in the journal has the id {self._selector!r}',
+                field='selector',
+            )
 
     @property
     def stream(self) -> 'TaskStream':

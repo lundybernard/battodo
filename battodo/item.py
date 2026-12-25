@@ -54,7 +54,7 @@ class Item:
         SelectionError
             The selector is empty, or no open task has it as its id.
         """
-        raise NotImplementedError
+        self._task.selection.require_id()
 
     @property
     def category(self) -> str:
