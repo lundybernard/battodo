@@ -13,6 +13,7 @@ from ..models import (
     TaskLine,
     column_widths,
     position_after,
+    position_of_task,
     with_notices,
 )
 
@@ -306,6 +307,25 @@ class PositionAfterTests(TestCase):
         ):
             with t.subTest(label):
                 ret = position_after(t.lines[:count], gone, position)
+                t.assertEqual(ret, expected)
+
+
+class PositionOfTaskTests(TestCase):
+    """Unit tests for battodo.tui.models.position_of_task."""
+
+    def test_position(t) -> None:
+        lines: list[Line] = [
+            ListLine('A list', 'a-list', heading=True),
+            TaskLine((), TaskKey('a-list', None, 'One', 0)),
+            TaskLine((), TaskKey('a-list', 'ab12cd', None, 0)),
+        ]
+        for task_id, position, expected in (
+            ('ab12cd', 0, 2),
+            ('ef56ab', 1, 1),
+            ('ef56ab', None, None),
+        ):
+            with t.subTest(task_id, position=position):
+                ret = position_of_task(lines, task_id, position)
                 t.assertEqual(ret, expected)
 
 

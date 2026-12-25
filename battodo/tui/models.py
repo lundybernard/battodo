@@ -354,3 +354,10 @@ def position_after(lines: Sequence[Line], line: Line, position: int) -> int:
         if new_line.key == line.key:
             return new_position
     return min(position, len(lines) - 1)
+
+
+def position_of_task(
+    lines: Sequence[Line], task_id: str, position: int | None
+) -> int | None:
+    """Where the line of a task stands, or `position` where none shows it."""
+    raise NotImplementedError

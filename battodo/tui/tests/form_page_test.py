@@ -1,7 +1,6 @@
 from unittest import TestCase
 
-from ..form_page import Block, FormPage
-from ..task_page import Entry
+from ..form_page import Addition, Block, Entry, FormPage
 
 
 class FormPageTests(TestCase):
@@ -24,3 +23,8 @@ class FormPageTests(TestCase):
             Entry('             ', 'It does not prove who wrote the record.'),
         )
         t.assertEqual(ret, Block('Writer', entries))
+
+    def test_addition(t) -> None:
+        texts = {'title': 'A\x1b', 'due': 'b', 'priority': 'c', 'tags': 'd'}
+        ret = t.page.addition(texts)
+        t.assertEqual(ret, Addition('a\tlist', 'A\x1b', 'b', 'c', 'd'))
