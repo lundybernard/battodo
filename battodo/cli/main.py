@@ -5,6 +5,12 @@ from logging.config import dictConfig
 from typing import Any
 
 from ..conf import CONFIG_ROOT, get_config
+from ..lib import (
+    NestedMoveError,
+    OpenTaskError,
+    RepeatingSubtaskError,
+    UninitializedError,
+)
 from ..logconf import logging_config
 from ..messages import MESSAGES
 from .command import register
@@ -17,6 +23,14 @@ log = getLogger('root')
 
 # The bare names on a parsed line that are not inputs of its command.
 _PROGRAM_NAMES = frozenset({'command', 'config_env', 'config_file'})
+
+# The text of each refusal that the CLI words itself, by its type.
+_REFUSAL_TEXTS: dict[type[Exception], str] = {
+    UninitializedError: 'cli.uninitialized.refusal',
+    RepeatingSubtaskError: 'cli.repeating_subtask.refusal',
+    NestedMoveError: 'cli.nested_move.refusal',
+    OpenTaskError: 'cli.open_task.refusal',
+}
 
 
 def BATCLI(ARGS=None):
@@ -116,3 +130,8 @@ def _command_inputs(args: Namespace) -> dict[str, Any]:
             if '.' not in name
             and name not in _PROGRAM_NAMES
     }  # fmt: skip
+
+
+def _error_text(error: Exception) -> str:
+    """The text of an error, a remedy in the words of the CLI."""
+    raise NotImplementedError

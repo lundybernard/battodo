@@ -51,7 +51,13 @@ from .present import (
     SelectionJsonView,
     View,
 )
-from .refusal import RefusalError
+from .refusal import (
+    NestedMoveError,
+    OpenTaskError,
+    RefusalError,
+    RepeatingSubtaskError,
+    UninitializedError,
+)
 from .replay import SourceReplay
 from .supplied import SuppliedAttributes, SuppliedEdit
 from .task import Task
@@ -62,7 +68,11 @@ __all__ = [
     'FORMATS',
     'PERIODS',
     'LockedError',
+    'NestedMoveError',
+    'OpenTaskError',
     'RefusalError',
+    'RepeatingSubtaskError',
+    'UninitializedError',
     'add_item',
     'add_subtask',
     'annotate_item',

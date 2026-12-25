@@ -32,6 +32,17 @@ MESSAGES = {
     'cli.commands.description': 'for details on a command, write --help after'
     ' it',
     'cli.commands.metavar': '<command>',
+    # The refusals whose remedy is a command or an option. The values of each
+    # refusal fill the names in braces.
+    'cli.uninitialized.refusal': "'{path}' is not a btodo source: run btodo"
+    ' init, or correct source_dir',
+    'cli.repeating_subtask.refusal': '{title!r} has a repeating subtask,'
+    ' {subtask}: remove its repeat first with task {selector} update'
+    ' --repeat None',
+    'cli.nested_move.refusal': '{title!r} is a subtask: --list moves a'
+    ' top-level task, and its subtasks with it',
+    'cli.open_task.refusal': '{selector!r} names an open task:'
+    ' --with-subtasks reopens a closed task and its subtasks',
     # The arguments that several commands share.
     'shared.format.help': 'output format: text for a terminal, json for'
     ' agents',

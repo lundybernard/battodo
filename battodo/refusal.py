@@ -4,6 +4,8 @@ A refusal is an input, a configuration item, or a state of the source that
 btodo declines, and nothing changed. An error of the disk stays an OSError.
 """
 
+from pathlib import Path
+
 
 class RefusalError(ValueError):
     """btodo declines what the caller asks for.
@@ -20,3 +22,68 @@ class RefusalError(ValueError):
     def __init__(self, message: str, *, field: str | None = None) -> None:
         super().__init__(message)
         self.field = field
+
+
+class UninitializedError(RefusalError):
+    """The configured directory holds no history file, so it is no source.
+
+    The path can be wrong, so btodo creates nothing there on its own.
+
+    Parameters
+    ----------
+    path : Path
+        The directory, resolved.
+    """
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        raise NotImplementedError
+
+
+class RepeatingSubtaskError(RefusalError):
+    """An open subtask repeats, so its task cannot complete.
+
+    Parameters
+    ----------
+    title : str or None
+        The title of the task.
+    subtask : str
+        The subtask as a message names it: its title in quotes, and its
+        id where it has one.
+    selector : str
+        The id of the subtask, or its title in quotes without one.
+    """
+
+    def __init__(self, title: str | None, subtask: str, selector: str) -> None:
+        self.title = title
+        self.subtask = subtask
+        self.selector = selector
+        raise NotImplementedError
+
+
+class NestedMoveError(RefusalError):
+    """A subtask is given a list, and it moves only with its task.
+
+    Parameters
+    ----------
+    title : str or None
+        The title of the subtask.
+    """
+
+    def __init__(self, title: str | None) -> None:
+        self.title = title
+        raise NotImplementedError
+
+
+class OpenTaskError(RefusalError):
+    """An open task is given a reopen of its subtasks.
+
+    Parameters
+    ----------
+    selector : str
+        What names the task.
+    """
+
+    def __init__(self, selector: str) -> None:
+        self.selector = selector
+        raise NotImplementedError
