@@ -167,9 +167,8 @@ class PageTests(TestCase):
         page = QuestionPage(closing, actor)
 
         texts = [entry.text for entry in page.entries]
-        shown = [replaced(text) for text in (list_name, task_id, actor)]
-        t.assertEqual(texts[:3], shown)
-        t.assertEqual(texts[-1], replaced(title))
+        values = (list_name, task_id, title, actor)
+        t.assertEqual(texts[:4], [replaced(text) for text in values])
         t.assertEqual(len(texts), 6)
 
     @given(TEXTS, TEXTS, TEXTS)

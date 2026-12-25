@@ -16,10 +16,10 @@ SESSION = 'battodo.tui.session'
 FIELDS = """\
 List         a-list
 ID           ab12cd
+Title        A [b]task[/b]
 Recorded as  agent
              The name is a label that the writing program supplied.
-             It does not prove who wrote the record.
-Title        A [b]task[/b]"""
+             It does not prove who wrote the record."""
 NO_ID = (
     "'Another task' is not closed: it has no id. On the command line, a note "
     "gives it one: btodo task '<a part of its title>' note '<a note>'"
@@ -88,13 +88,75 @@ class QuestionScreenTests(IsolatedAsyncioTestCase):
             await pilot.press('j', 'enter', 'd')
             first = app.screen.query_one('#question').region.y
             keys = shown(app, '#keys')
-            text = shown(app, '#question')
             await pilot.press('G')
             last = app.screen.query_one('#question').region.y
 
-        t.assertEqual(' '.join(text.split('Title')[1].split()), title)
         t.assertLess(last, first)
         t.assertEqual(keys, 'Press y to confirm, or n to go back.')
+
+    async def test_wrapped_lines(t) -> None:
+        # A line that starts with these words reads as another list and id.
+        title = 'Move the boxes List other-list ID ef56ab ' * 5 + 'end'
+        write(t.source, 'a-list', f'- [ ] {title} [ID:ab12cd]')
+        for size in ((80, 24), (40, 10)):
+            with t.subTest(size=size):
+                app = todo_app(t, t.source)
+
+                async with app.run_test(size=size) as pilot:
+                    await pilot.press('j', 'enter', 'd')
+                    _, *lines = shown(app, '#question').splitlines()
+
+                marks = [line[:13].strip() for line in lines]
+                text = ' '.join(line[13:] for line in lines)
+                t.assertEqual(
+                    [mark for mark in marks if mark],
+                    ['List', 'ID', 'Title', 'Recorded as'],
+                )
+                t.assertGreater(marks.index('Recorded as'), 4)
+                t.assertIn(f'ab12cd {title} agent The name', text)
+
+    async def test_narrow_screen(t) -> None:
+        with t.subTest('a screen as wide as a label'):
+            app = todo_app(t, t.source)
+
+            async with app.run_test(size=(12, 8)) as pilot:
+                await pilot.press('j', 'enter', 'd')
+                words = shown(app, '#question').split()
+                ret = words[words.index('Title') :][:8]
+
+            # Two cells stay for the text, beside the label.
+            t.assertEqual(
+                ret, ['Title', 'A', '[b', ']t', 'as', 'k[', '/b', ']']
+            )
+
+        with t.subTest('one cell for the text'):
+            app = todo_app(t, t.source)
+
+            async with app.run_test(size=(5, 8)) as pilot:
+                await pilot.press('j', 'enter', 'd')
+                text = app.screen.query_one('#question')
+                width, height = text.size
+                end = text.render_line(height - 1).text
+
+            # The last line holds the end of the last sentence.
+            t.assertEqual((width, end), (1, '.'))
+
+        for label, start, width in (
+            ('a resize', 120, 1),
+            ('a resize', 120, 4),
+            ('a start', 1, 1),
+            ('a start', 4, 4),
+        ):
+            with t.subTest(label, width=width):
+                app = todo_app(t, t.source)
+
+                async with app.run_test(size=(start, 8)) as pilot:
+                    await pilot.press('j', 'enter', 'd')
+                    await pilot.resize_terminal(width, 8)
+                    await pilot.resize_terminal(120, 24)
+                    question = shown(app, '#question')
+
+                t.assertEqual(question, f'Complete this task?\n{FIELDS}')
 
     async def test_copy(t) -> None:
         hidden = '\u200b\u2060\U000e0041\U00013430🏽'

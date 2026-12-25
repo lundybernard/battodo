@@ -245,10 +245,10 @@ class QuestionPageTests(TestCase):
             (
                 Entry('List         ', 'a\ufffdlist'),
                 Entry('ID           ', 'ab\ufffd'),
+                Entry('Title        ', 'A \ufffdtask'),
                 Entry('Recorded as  ', 'agent'),
                 Entry('             ', label),
                 Entry('             ', worth),
-                Entry('Title        ', 'A \ufffdtask'),
             ),
         )
 
