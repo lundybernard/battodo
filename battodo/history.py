@@ -184,9 +184,7 @@ class StreamSelection:
     @property
     def _newest(self) -> list['TaskStream']:
         """The candidates, the one with the newest last event first."""
-        return sorted(
-            self.candidates, key=attrgetter('day', 'seq'), reverse=True
-        )
+        return _newest_first(self.candidates)
 
 
 class TaskStream:
@@ -335,3 +333,8 @@ class HistoryEntry:
     def reopen(self) -> bool:
         """Whether the event reopens the task: done turns false."""
         return self._event.reopen
+
+
+def _newest_first(streams: list['TaskStream']) -> list['TaskStream']:
+    """The streams by the day of the last event, then by its place."""
+    return sorted(streams, key=attrgetter('day', 'seq'), reverse=True)
