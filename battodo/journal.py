@@ -137,6 +137,7 @@ class Journal:
             [Event(event_type, stream_id, payload)],
             actor=actor,
             source_file=source_file,
+            front_end=front_end,
             occurred_at=occurred_at,
         )
         return record
@@ -155,6 +156,7 @@ class Journal:
             events,
             actor=actor,
             source_file=source_file,
+            front_end=front_end,
             occurred_at=occurred_at,
         ) as records:
             pass
@@ -217,6 +219,7 @@ class Journal:
                         event.payload,
                         actor=actor,
                         source_file=event.source_file or source_file,
+                        front_end=front_end,
                         occurred_at=occurred_at,
                         recorded_at=recorded_at,
                     )
@@ -250,6 +253,10 @@ class Journal:
         An `occurred_at` of None is `recorded_at`. The event takes a
         later time when `occurred_at` is not later than the latest event.
         """
+        metadata = {'actor': actor}
+        if front_end is not None:
+            metadata['front_end'] = front_end
+        metadata['source_file'] = source_file
         return {
             'seq': self.next_seq,
             'event_id': str(uuid4()),
@@ -259,10 +266,7 @@ class Journal:
             'schema_version': SCHEMA_VERSION,
             'occurred_at': self._ordered_time(occurred_at or recorded_at),
             'recorded_at': recorded_at,
-            'metadata': {
-                'actor': actor,
-                'source_file': source_file,
-            },
+            'metadata': metadata,
             'payload': payload,
         }
 

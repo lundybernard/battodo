@@ -123,7 +123,10 @@ class Changeset:
         self._refuse_unencodable()
         with (
             Journal(self._source).extended(
-                self._events, actor=author.actor, source_file=self._path.name
+                self._events,
+                actor=author.actor,
+                source_file=self._path.name,
+                front_end=author.front_end,
             ),
             CompletedLog(self._source).appended(entries),
         ):
