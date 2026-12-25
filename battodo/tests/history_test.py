@@ -40,6 +40,11 @@ class TaskHistoryTests(TestCase):
         t.assertEqual(ret._selector, 'a selector')
         t.assertIs(ret._zone, sentinel.zone)
 
+    def test_require_id(t):
+        t.th._selection = Mock(spec=['require_id'])
+        t.th.require_id()
+        t.th._selection.require_id.assert_called_once_with()
+
     @patch.object(TaskHistory, '_stream', new_callable=PropertyMock)
     def test_task_id(t, stream: PropertyMock) -> None:
         stream.return_value = Mock(spec=['task_id'], task_id='ta01ab')
@@ -142,6 +147,34 @@ class StreamSelectionTests(TestCase):
         t.later = a_stream('lt01ab', 'The later tied task', 30)
         t.tied.seq, t.later.seq = 5, 6
         t.ss = StreamSelection(sentinel.streams, 'a selector')
+
+    @patch.object(StreamSelection, 'candidates', new_callable=PropertyMock)
+    def test_require_id(t, candidates: PropertyMock) -> None:
+        selection = StreamSelection(sentinel.streams, 'tt01ab')
+
+        with t.subTest('the stream with the id'):
+            candidates.return_value = [t.tied]
+            selection.require_id()
+
+        for name, found in {
+            'no stream answers': [],
+            'titles alone hold the text': [t.early, t.later],
+        }.items():
+            with t.subTest(name):
+                candidates.reset_mock()
+                candidates.return_value = found
+
+                with t.assertRaises(RefusalError) as caught:
+                    selection.require_id()
+
+                t.assertEqual(
+                    type(caught.exception).__name__, 'SelectionError'
+                )
+                t.assertEqual(
+                    str(caught.exception),
+                    "no task in the journal has the id 'tt01ab'",
+                )
+                t.assertEqual(caught.exception.field, 'selector')
 
     @patch.object(StreamSelection, '_choices', 'the choices')
     @patch.object(StreamSelection, 'candidates', new_callable=PropertyMock)

@@ -47,6 +47,14 @@ class ItemTests(TestCase):
         t.assertIs(ret._task, task.from_config.return_value)
         t.assertEqual(ret._raw_curve, 'a-curve')
 
+    def test_require_id(t) -> None:
+        selection = Mock(spec=['require_id'])
+        t.it._task = Mock(spec=['selection'], selection=selection)
+
+        t.it.require_id()
+
+        selection.require_id.assert_called_once_with()
+
     def test_category(t) -> None:
         ret = t.it.category
         t.assertEqual(ret, 'a-list')

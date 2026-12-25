@@ -59,6 +59,16 @@ class TaskHistory:
         source = TodoSource.from_config(conf)
         return cls(source.journal, selector, now.tzinfo)
 
+    def require_id(self) -> None:
+        """Refuse a selector that is not the id of a task of the journal.
+
+        Raises
+        ------
+        SelectionError
+            The selector is empty, or no task has it as its id.
+        """
+        raise NotImplementedError
+
     @property
     def task_id(self) -> str:
         """The id of the task: its stream id after `task/`."""
@@ -132,6 +142,16 @@ class StreamSelection:
     def __init__(self, streams: list['TaskStream'], selector: str) -> None:
         self._streams = streams
         self._selector = selector
+
+    def require_id(self) -> None:
+        """Refuse a selector that is the id of no stream.
+
+        Raises
+        ------
+        SelectionError
+            The selector is empty, or no stream has it as its id.
+        """
+        raise NotImplementedError
 
     @property
     def stream(self) -> 'TaskStream':

@@ -68,6 +68,19 @@ class GetItemTests(TestCase):
         # The call reads each value that can refuse, in this order.
         t.assertEqual(reads.mock_calls, [call.node(), call.rank()])
 
+    @patch(f'{SRC}.Item', autospec=True)
+    def test_exact_id(t, item_class):
+        item, reads = lazy_object('node', 'rank')
+        item.require_id = Mock(spec=[])
+        reads.attach_mock(item.require_id, 'require_id')
+        item_class.from_config.return_value = item
+
+        get_item(sentinel.conf, sentinel.now, selector='an id', exact_id=True)
+
+        t.assertEqual(
+            reads.mock_calls, [call.require_id(), call.node(), call.rank()]
+        )
+
 
 class GetHistoryTests(TestCase):
     """Unit tests for battodo.lib.get_history."""
@@ -85,6 +98,22 @@ class GetHistoryTests(TestCase):
         )
         # The call reads each value that can refuse, in this order.
         t.assertEqual(reads.mock_calls, [call.title(), call.entries()])
+
+    @patch(f'{SRC}.TaskHistory', autospec=True)
+    def test_exact_id(t, history_class):
+        history, reads = lazy_object('title', 'entries')
+        history.require_id = Mock(spec=[])
+        reads.attach_mock(history.require_id, 'require_id')
+        history_class.from_config.return_value = history
+
+        get_history(
+            sentinel.conf, sentinel.now, selector='an id', exact_id=True
+        )
+
+        t.assertEqual(
+            reads.mock_calls,
+            [call.require_id(), call.title(), call.entries()],
+        )
 
 
 class GetListsTests(TestCase):

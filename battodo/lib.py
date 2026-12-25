@@ -189,7 +189,13 @@ def get_completed(
     return digest
 
 
-def get_item(conf: Configuration, now: datetime, *, selector: str) -> Item:
+def get_item(
+    conf: Configuration,
+    now: datetime,
+    *,
+    selector: str,
+    exact_id: bool = False,
+) -> Item:
     """The one item `selector` names.
 
     Parameters
@@ -220,7 +226,11 @@ def get_item(conf: Configuration, now: datetime, *, selector: str) -> Item:
 
 
 def get_history(
-    conf: Configuration, now: datetime, *, selector: str
+    conf: Configuration,
+    now: datetime,
+    *,
+    selector: str,
+    exact_id: bool = False,
 ) -> TaskHistory:
     """The history of the task `selector` names, from the journal.
 
