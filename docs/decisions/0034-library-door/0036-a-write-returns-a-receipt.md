@@ -81,6 +81,9 @@ write. A read after the lock can show the change of another program.
   holds it.
 - The task in a receipt is found by its id. A selector would fall back to
   a part of a title.
+- Before an import, two open tasks of one list can have the same id. The
+  receipt then holds the first one, also when the write changed or closed
+  the other one. The import refuses such a list.
 - A new write below the door returns its warnings. A test refuses a print
   there.
 - A write that refuses returns no receipt. It changed nothing, so it has no

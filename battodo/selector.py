@@ -111,7 +111,8 @@ class TaskSelection:
         """The open task in the list at `path` whose id is the selector.
 
         None where no task has it. A title that holds the selector does
-        not count, and neither does a copy of the id in another list.
+        not count, and neither does a copy of the id in another list. Where
+        several open tasks of the list have the id, this is the first one.
         """
         return next(
             (
