@@ -52,6 +52,7 @@ class WarningTests(TestCase):
             **dict.fromkeys(WRITES, (skipped, [edited])),
             'get_view': (None, [skipped, edited]),
             'get_item': (None, [skipped, edited]),
+            'get_lists': (None, [skipped, edited]),
             'get_history': (skipped, []),
             'get_completed': (None, []),
             'get_manual': (None, []),

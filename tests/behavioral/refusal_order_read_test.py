@@ -7,7 +7,13 @@ pair of them is broken in one call.
 from functools import partial
 from unittest import TestCase
 
-from battodo.lib import get_completed, get_history, get_item, get_view
+from battodo.lib import (
+    get_completed,
+    get_history,
+    get_item,
+    get_lists,
+    get_view,
+)
 
 from .refusals import EMPTY, MISSING, NO_HOME, Refusal, source_and_fixture
 from .refusals import assert_order as assert_refusal_order
@@ -50,14 +56,10 @@ class ReadRefusalOrderTests(TestCase):
 
     def setUp(t) -> None:
         t.source, t.fixture = source_and_fixture(t)
-
-    def test_get_view(t) -> None:
-        read = partial(get_view, show_all=False)
-        values = [SHOW_ALL, TOP, WINDOWS]
         # The refusals name the resolved path.
         empty = t.source.resolve() / 'no-lists'
         no_source = t.source.resolve() / 'no-source'
-        uninitialized = Refusal(
+        t.uninitialized = Refusal(
             'directory',
             {},
             f"'{no_source}' is not a btodo source: initialize it, or "
@@ -65,7 +67,7 @@ class ReadRefusalOrderTests(TestCase):
             {'source_dir': str(no_source)},
             field='source_dir',
         )
-        no_lists = Refusal(
+        t.no_lists = Refusal(
             'lists',
             {},
             f'no todo lists (no file with a "## Open" heading) in: {empty}',
@@ -73,12 +75,16 @@ class ReadRefusalOrderTests(TestCase):
             field='source_dir',
         )
 
-        for source in (NO_HOME, uninitialized):
+    def test_get_view(t) -> None:
+        read = partial(get_view, show_all=False)
+        values = [SHOW_ALL, TOP, WINDOWS]
+
+        for source in (NO_HOME, t.uninitialized):
             with t.subTest(case=source.rule):
                 t.assert_order(read, [source, *values, CURVE])
 
-        with t.subTest(case=no_lists.rule):
-            t.assert_order(read, [*values, no_lists, CURVE])
+        with t.subTest(case=t.no_lists.rule):
+            t.assert_order(read, [*values, t.no_lists, CURVE])
 
         with t.subTest(case='every list is parked'):
             parked = str(t.source / 'parked')
@@ -96,6 +102,14 @@ class ReadRefusalOrderTests(TestCase):
         with t.subTest(case='a new source'):
             new_source = str(t.source / 'new-source')
             t.assert_order(read, [CURVE], source_dir=new_source)
+
+    def test_get_lists(t) -> None:
+        for source in (NO_HOME, t.uninitialized):
+            with t.subTest(case=source.rule):
+                t.assert_order(get_lists, [source, SHOW_ALL, TOP, CURVE])
+
+        with t.subTest(case=t.no_lists.rule):
+            t.assert_order(get_lists, [SHOW_ALL, TOP, t.no_lists, CURVE])
 
     def test_get_item(t) -> None:
         read = partial(get_item, selector='ta01aa')

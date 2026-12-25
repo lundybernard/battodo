@@ -5,7 +5,13 @@ from shutil import copytree, rmtree
 from typing import Any
 from unittest import TestCase
 
-from battodo.lib import get_completed, get_history, get_item, get_view
+from battodo.lib import (
+    get_completed,
+    get_history,
+    get_item,
+    get_lists,
+    get_view,
+)
 from battodo.present import (
     DigestJsonView,
     DigestView,
@@ -70,6 +76,38 @@ class ReadTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+    def test_lists(t) -> None:
+        """Each list holds its open tasks, and needs no file to give them."""
+        source = source_dir(t)
+        write(source, 'chores')
+        write(source, 'a-parked-list', '- [ ] A parked task', parked=True)
+        write(
+            source,
+            'work',
+            '- [ ] A task [P:1]',
+            '  - [ ] A step',
+            '- [x] A closed task',
+            '- [ ] An urgent task [P:5]',
+        )
+        conf: Any = configured({'source_dir': str(source), 'top': '1'})
+
+        ret = get_lists(conf, NOW)
+
+        rmtree(source)
+        lists = [(each.name, each.todo.parked, tasks(each)) for each in ret]
+        t.assertEqual(
+            lists,
+            [
+                (
+                    'work',
+                    False,
+                    [('An urgent task', []), ('A task', ['A step'])],
+                ),
+                ('chores', False, []),
+                ('a-parked-list', True, [('A parked task', [])]),
+            ],
+        )
+
     def test_due_label(t) -> None:
         """A row of a view holds the label of its earliest due date."""
         source = source_dir(t)
@@ -101,3 +139,11 @@ class ReadTests(TestCase):
                 'An undated task': ('', False),
             },
         )
+
+
+def tasks(category: Any) -> list[tuple[str, list[str]]]:
+    """The title of each row of a category, with those of its subtasks."""
+    return [
+        (row.task.title, [child.title for child in row.task.children])
+        for row in category.rows
+    ]

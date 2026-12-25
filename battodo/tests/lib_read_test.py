@@ -2,7 +2,13 @@ from typing import Any
 from unittest import TestCase
 from unittest.mock import Mock, PropertyMock, call, patch, sentinel
 
-from ..lib import get_completed, get_history, get_item, get_view
+from ..lib import (
+    get_completed,
+    get_history,
+    get_item,
+    get_lists,
+    get_view,
+)
 
 SRC = 'battodo.lib'
 
@@ -77,6 +83,27 @@ class GetHistoryTests(TestCase):
         )
         # The call reads each value that can refuse, in this order.
         t.assertEqual(reads.mock_calls, [call.title(), call.entries()])
+
+
+class GetListsTests(TestCase):
+    """Unit tests for battodo.lib.get_lists."""
+
+    @patch(f'{SRC}.Selection', autospec=True)
+    def test_categories(t, selection_class):
+        category, reads = lazy_object('rows')
+        selection_class.from_config.return_value = Mock(
+            spec=['every_category'], every_category=[category]
+        )
+
+        ret = get_lists(sentinel.conf, sentinel.now)
+
+        t.assertEqual(ret, [category])
+        # A category then holds no row back.
+        selection_class.from_config.assert_called_once_with(
+            sentinel.conf, sentinel.now, show_all=True
+        )
+        # The call sorts the rows, so each task is read before it returns.
+        t.assertEqual(reads.mock_calls, [call.rows()])
 
 
 def lazy_object(*names: str) -> tuple[Any, Mock]:

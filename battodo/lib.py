@@ -64,7 +64,7 @@ from .refusal import (
 from .replay import SourceReplay
 from .supplied import SuppliedAttributes, SuppliedEdit
 from .task import Task
-from .view import Selection
+from .view import Category, Selection
 
 __all__ = [
     'DEFAULT_PERIOD',
@@ -86,6 +86,7 @@ __all__ = [
     'get_item',
     'get_journal_warning',
     'get_list_warnings',
+    'get_lists',
     'get_manual',
     'get_view',
     'init_source',
@@ -334,6 +335,34 @@ def get_history(
     # The values that can refuse, in the order of their refusals.
     _ = (history.title, history.entries)
     return history
+
+
+def get_lists(conf: Configuration, now: datetime) -> list[Category]:
+    """Each list, with every open top-level task, whatever a view shows.
+
+    Parameters
+    ----------
+    conf : Configuration
+        The resolved configuration.
+    now : datetime
+        The clock, whose local day decides every rank.
+
+    Returns
+    -------
+    list[Category]
+        One category per list, in display order. A parked list and a list
+        with no open task are there too.
+
+    Raises
+    ------
+    SourceError
+        The source holds no todo lists, and its history is not empty.
+    RefusalError
+        The configured item count is not a whole number of one or more,
+        `view.all` is not true or false, or the configured due-date curve
+        does not decode.
+    """
+    raise NotImplementedError
 
 
 def add_item(
