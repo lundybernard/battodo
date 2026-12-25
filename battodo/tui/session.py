@@ -18,6 +18,7 @@ from ..conf import current_time
 from ..lib import (
     FrontEnd,
     RefusalError,
+    add_item,
     complete_item,
     get_history,
     get_item,
@@ -167,20 +168,27 @@ class Session:
 
     def accepts(self, closing: Closing) -> bool:
         """Whether the user can confirm a close. The notices say why not."""
+        return self._accepts(closing, closing.require_id)
+
+    def accepts_addition(self, addition: Addition) -> bool:
+        """Whether the form of a new task can open. The notices say why not."""
+        return self._accepts(addition)
+
+    def _accepts(
+        self, change: Closing | Addition, *checks: Callable[[], None]
+    ) -> bool:
+        """Whether a write can start, by each of `checks` and the actor."""
         if self._running:
             return False
         self._messages = ()
         try:
-            closing.require_id()
+            for check in checks:
+                check()
             _ = self.actor
         # A typed value of the configuration can fail with any type of error.
         except Exception as error:  # noqa: BLE001
-            self._messages = closing.after_refusal(error).messages
+            self._messages = change.after_refusal(error).messages
         return not self._messages
-
-    def accepts_addition(self, addition: Addition) -> bool:
-        """Whether the form of a new task can open. The notices say why not."""
-        raise NotImplementedError
 
     def begin(self, change: Closing | Addition) -> None:
         """Note that the write of a change runs."""
@@ -191,7 +199,22 @@ class Session:
 
         It can run in a thread beside the screens, as `close` can.
         """
-        raise NotImplementedError
+        try:
+            receipt = add_item(
+                self._conf,
+                self._now,
+                front_end=_FRONT_END,
+                list_name=addition.list_name,
+                title=addition.title,
+                due=addition.due or None,
+                priority=addition.priority or None,
+                tags=addition.tags or None,
+            )
+        except RefusalError as error:
+            return addition.after_refusal(error)
+        except Exception as error:  # noqa: BLE001
+            return addition.after_failure(error)
+        return addition.after_write(receipt)
 
     def close(self, closing: Closing) -> Outcome:
         """Write a close, if its task is still as the UI last read it.
