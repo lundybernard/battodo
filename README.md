@@ -120,9 +120,13 @@ btodo list garden update --title 'Garden and yard' --parked yes
 `create` also makes the first list of an empty source. While a source has
 list files that are not imported yet, both commands refuse.
 
-A list opts out of views by carrying `<!-- battodo:parked -->` anywhere
-in the file. It stays discoverable, so migrations still reach it, and
-it stays out of `--all` too — opting out is not a time window.
+A list opts out of views by carrying `<!-- battodo:parked -->` on a line
+that belongs to no task
+([ADR 0006](docs/decisions/0000-project-bootstrap/0006-parked-lists.md),
+proposed amendment of 2026-12-25). It stays discoverable, so migrations
+still reach it, and it stays out of `--all` too — opting out is not a time
+window. In the title, the tags or the description of a task, the marker is
+plain text.
 
 ### Attributes on a write
 

@@ -406,7 +406,11 @@ development; the live `~/todo/` is the owner's call.
 
 ## Parked lists
 
-The marker `<!-- battodo:parked -->` may appear anywhere in the file.
+The marker `<!-- battodo:parked -->` may appear on any line that belongs to
+no task: in the header, below `## Done`, or in a comment line, which is a
+line that starts with `<!--`, under a task or between two tasks. In the
+lines of a task it is plain text ([ADR 0006](0006-parked-lists.md),
+proposed amendment of 2026-12-25).
 
 `backlog.md` is the case that motivated it. `van-trip-prep-template.md`
 is the obvious second candidate — a template that has been appearing in

@@ -69,3 +69,29 @@ marker, and a hand edit of the marker no longer counts
 ([ADR 0009](../0008-journal-authority/0009-journal-becomes-authoritative.md),
 as amended on 2026-12-23). The word "Hand-editable" in Option 1 then no
 longer holds. A parked list still stays out of views.
+
+## Amendment — 2026-12-25
+
+Status: Proposed
+
+The marker parks a list only on a line that belongs to no task. This rule
+replaces the words "anywhere in the file" in the Decision. The lines of a
+task are its task line, its description lines, and the lines of its
+subtasks. btodo reads tasks under `## Open` alone, so a line below
+`## Done` belongs to no task.
+
+The text of a task can hold the marker, in a title, a tag or a
+description. Under the words "anywhere in the file", that text takes the
+whole list out of every view, and a move of the task takes its new list
+out too. Text about a task states nothing about its list.
+
+A narrower rule, the header alone, is not chosen. A marker below the tasks
+is a statement about the list, and it still parks the list. So does a
+marker in a comment line, which is a line that starts with `<!--`, under a
+task or between two tasks, because a comment line is not part of a
+description. Any other line with text there is a description line of the
+task above it.
+
+The rest of the decision stays: a parked list is in no view, and each
+write still reaches it. No record changes. A list that only the text of a
+task parked is in the views again.

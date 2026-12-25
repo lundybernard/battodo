@@ -237,8 +237,8 @@ btodo list <list> update [--title TITLE] [--parked yes|no]
   - `nothing to update: name a title or a parked mark`, or `nothing to
     update: the list already holds each given value`.
   - `'<list>' stays parked: btodo takes out only '<!-- battodo:parked
-    -->', and the line '<line>' holds the mark too`: change the task that
-    holds the mark. When the line is not a task, tell the user.
+    -->', and the line '<line>' holds the mark too`: the line belongs to no
+    task under `## Open`. Tell the user.
 - A command writes the journal, then the completed log for a close, then
   the list. When the journal or the log fails, btodo exits 1, prints the
   error, and leaves each file as it was, so the same command works once
