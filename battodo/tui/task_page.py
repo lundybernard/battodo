@@ -16,6 +16,11 @@ from .text import many_lines, one_line
 _INDENT = '  '
 # What starts a later line of a note: the width of its day and of the gap.
 _NOTE_INDENT = ' ' * 12
+# What the name of a writer is worth (ADR 0038).
+_LABEL = (
+    'The name is a label that the writing program supplied.',
+    'It does not prove who wrote the record.',
+)
 
 
 class TaskPage:
@@ -98,7 +103,14 @@ class TaskPage:
         scratch : bool
             Whether the close drops the task, and does not complete it.
         """
-        raise NotImplementedError
+        if self._row is None:
+            return None
+        return Closing(
+            self._key.list_name,
+            self._row.task.task_id or '',
+            self._row.task.title,
+            scratch,
+        )
 
 
 class QuestionPage:
@@ -119,7 +131,9 @@ class QuestionPage:
     @property
     def heading(self) -> str:
         """What a yes does."""
-        raise NotImplementedError
+        if self._closing.scratch:
+            return 'Scratch this task? It then closes without a completion.'
+        return 'Complete this task?'
 
     @property
     def entries(self) -> tuple['Entry', ...]:
@@ -127,7 +141,13 @@ class QuestionPage:
 
         The title comes last, because a long one takes several lines.
         """
-        raise NotImplementedError
+        return (
+            Entry('List         ', one_line(self._closing.list_name)),
+            Entry('ID           ', one_line(self._closing.task_id)),
+            Entry('Recorded as  ', one_line(self._actor)),
+            *(Entry('             ', line) for line in _LABEL),
+            Entry('Title        ', one_line(self._closing.title)),
+        )
 
 
 @dataclass(frozen=True)
