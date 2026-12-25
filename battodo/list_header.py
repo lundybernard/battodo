@@ -6,9 +6,10 @@ from re import MULTILINE, compile, escape
 from .parser import FENCE_RE, OPEN_HEADING
 
 _TITLE_START = '# '
-# A list that carries this marker anywhere is parked. Mutations reach it,
-# and a view never shows it (ADR 0006).
+# A comment that starts with this marker parks a list, on a line outside its
+# tasks. The journal holds the parked state after the import (ADR 0042).
 PARKED_MARKER = 'battodo:parked'
+_MARKED_RE = compile(rf'<!--\s*{PARKED_MARKER}')
 # The parked mark, as btodo writes it and takes it out.
 PARKED_COMMENT = f'<!-- {PARKED_MARKER} -->'
 _MARK = escape(PARKED_COMMENT)
@@ -74,7 +75,7 @@ class ListHeader:
     @property
     def _title_mark(self) -> str:
         """The mark that keeps a list parked by its title line, or ''."""
-        if PARKED_MARKER in self._title_line:
+        if _MARKED_RE.search(self._title_line):
             return f' {PARKED_COMMENT}'
         return ''
 
@@ -107,4 +108,4 @@ class ListHeader:
     @property
     def marked_lines(self) -> list[str]:
         """Each line that holds a parked mark, in any form of the comment."""
-        raise NotImplementedError
+        return [line for line in self._lines if _MARKED_RE.search(line)]

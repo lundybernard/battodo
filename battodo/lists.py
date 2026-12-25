@@ -16,7 +16,7 @@ from batconf import Configuration
 
 from .completed_log import COMPLETED_LOG
 from .journal import JOURNAL_DIRNAME, JOURNAL_FILENAME, Journal, new_task_id
-from .list_header import PARKED_MARKER
+from .list_header import ListHeader
 from .list_text import ListText
 from .parser import TodoDocument
 from .projection import IMPORTED_EVENT, ListState, Projection
@@ -170,7 +170,9 @@ class TodoSource:
 
     def _journal_list(self, state: ListState) -> 'TodoList':
         """The list of `state`, at the path of its file."""
-        return TodoList(self.path / f'{state.name}.md', ListText(state).text)
+        return TodoList(
+            self.path / f'{state.name}.md', ListText(state).text, state.parked
+        )
 
     @property
     def states(self) -> dict[str, ListState]:
@@ -428,8 +430,13 @@ class TodoList:
 
     @property
     def parked(self) -> bool:
-        """Whether the list opts out of views."""
-        return PARKED_MARKER in self.text
+        """Whether the list opts out of views.
+
+        For a list from its file, a mark on a line of no task decides.
+        """
+        if self._raw_parked is None:
+            return bool(ListHeader(self.document.loose_lines).marked_lines)
+        return self._raw_parked
 
     @property
     def order(self) -> tuple[int, str]:
