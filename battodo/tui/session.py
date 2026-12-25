@@ -9,10 +9,15 @@ from typing import Generic, TypeVar
 
 from batconf import Configuration
 
+# battodo.lib gives no name of the writer before a write.
+from ..author import Author
 from ..conf import current_time
 from ..lib import (
+    FrontEnd,
     RefusalError,
+    complete_item,
     get_history,
+    get_item,
     get_journal_warning,
     get_list_warnings,
     get_view,
@@ -21,9 +26,12 @@ from ..lib import (
 # battodo.lib gives no path of the source.
 from ..lists import source_path
 from ..view import Selection
+from .closing import Closing, Outcome
 from .text import error_text
 
 T = TypeVar('T')
+# What each record of this program names as its front end.
+_FRONT_END: FrontEnd = 'tui'
 
 
 class Session:
@@ -31,6 +39,8 @@ class Session:
 
     def __init__(self, conf: Configuration) -> None:
         self._conf = conf
+        self._running: Closing | None = None
+        self._messages: tuple[str, ...] = ()
 
     @property
     def source_dir(self) -> Path:
@@ -119,6 +129,51 @@ class Session:
             return Answer(read(self._now), warnings)
         except Exception as error:  # noqa: BLE001
             return Answer(None, warnings, error_text(error))
+
+    @cached_property
+    def actor(self) -> str:
+        """The name in each record of this program: one read serves them all.
+
+        Raises
+        ------
+        RefusalError
+            No record can hold the configured name.
+        """
+        raise NotImplementedError
+
+    @property
+    def notices(self) -> tuple[str, ...]:
+        """What every screen says of the write that runs, or of the last one.
+
+        A new read by the user drops the messages of the last one.
+        """
+        raise NotImplementedError
+
+    @property
+    def writes(self) -> bool:
+        """Whether a write runs."""
+        raise NotImplementedError
+
+    def accepts(self, closing: Closing) -> bool:
+        """Whether the user can confirm a close. The notices say why not."""
+        raise NotImplementedError
+
+    def begin(self, closing: Closing) -> None:
+        """Note that the write of a close runs."""
+        raise NotImplementedError
+
+    def close(self, closing: Closing) -> Outcome:
+        """Write a close, if its task is still as the question showed it.
+
+        It can run in a thread beside the screens, so it changes nothing of
+        the session. The comparison and the write are two steps. The library
+        checks the exact id again, under the lock of the write.
+        """
+        raise NotImplementedError
+
+    def end(self, outcome: Outcome) -> None:
+        """Note that the write is over, and read the source again."""
+        raise NotImplementedError
 
     @property
     def _now(self) -> datetime:
