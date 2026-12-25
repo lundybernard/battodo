@@ -260,6 +260,11 @@ class TaskLine:
     cells: tuple[str, ...]
     key: 'TaskKey'
 
+    @property
+    def list_name(self) -> str:
+        """The name of the list that holds the task."""
+        return self.key.list_name
+
 
 @dataclass(frozen=True)
 class TaskKey:

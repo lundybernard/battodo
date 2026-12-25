@@ -9,9 +9,11 @@ from textual.events import Key
 from textual.screen import Screen
 from textual.worker import Worker, WorkerState
 
-from .forms import QuestionScreen
+from .addition import Addition
+from .form_page import FormPage
+from .forms import FormScreen, QuestionScreen
 from .outcome import Outcome
-from .screens import HomeScreen, PageScreen, TaskScreen
+from .screens import HomeScreen, LineScreen, PageScreen, TaskScreen
 from .session import Session
 from .task_page import QuestionPage
 from .text import one_line
@@ -64,6 +66,10 @@ class TodoApp(App[None]):
         ):
             event.prevent_default()
             self._top.refuse(event)
+        elif isinstance(self._top, FormScreen) and not self._top.is_fresh(
+            event
+        ):
+            event.prevent_default()
 
     def _hurries(self, key: Key) -> bool:
         """Whether `key` follows the last one too soon to confirm."""
@@ -79,6 +85,20 @@ class TodoApp(App[None]):
         Textual fails on a key without a screen.
         """
         return self.screen if self.screen_stack else None
+
+    def on_line_screen_asked(self, event: LineScreen.Asked) -> None:
+        """Show the form of a new task, or the reason for none.
+
+        A second key press can arrive below the first form, and it opens
+        nothing.
+        """
+        if not event.screen.is_active:
+            return
+        if self._session.accepts_addition(Addition(event.list_name)):
+            page = FormPage(event.list_name, self._session.actor)
+            self.push_screen(FormScreen(page))
+        else:
+            event.screen.show()
 
     def on_task_screen_asked(self, event: TaskScreen.Asked) -> None:
         """Show the question before a close, or the reason for none.
