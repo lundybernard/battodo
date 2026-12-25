@@ -141,9 +141,14 @@ class QuestionPage:
             Entry('Title        ', one_line(self._closing.title)),
             Entry('Due          ', one_line(self._closing.due or '-')),
             Entry('Subtasks     ', f'{self._closing.subtasks} open'),
-            Entry('Recorded as  ', one_line(self._actor)),
-            *(Entry('             ', line) for line in _LABEL),
+            *writer_entries(self._actor),
         )
+
+
+def writer_entries(actor: str) -> tuple['Entry', ...]:
+    """The name that a record gets, and what the name is worth."""
+    worth = (Entry('             ', line) for line in _LABEL)
+    return Entry('Recorded as  ', one_line(actor)), *worth
 
 
 @dataclass(frozen=True)
