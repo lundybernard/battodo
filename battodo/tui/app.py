@@ -55,20 +55,22 @@ class TodoApp(App[None]):
         Every key passes here, and Textual then gives it to the highest
         screen. That screen can be younger than the key.
         """
-        repeated = self._repeats(event)
+        hurried = self._hurries(event)
         self._last_key = event
-        refused = isinstance(self._top, QuestionScreen) and not (
-            self._top.takes(event, repeated=repeated)
-        )
-        if refused or self._top is None:
+        if self._top is None:
             event.prevent_default()
+        elif isinstance(self._top, QuestionScreen) and not (
+            self._top.takes(event, hurried=hurried)
+        ):
+            event.prevent_default()
+            self._top.refuse(event)
 
-    def _repeats(self, key: Key) -> bool:
-        """Whether `key` can come from a key that the user holds."""
+    def _hurries(self, key: Key) -> bool:
+        """Whether `key` follows the last one too soon to confirm."""
         last = self._last_key
-        if last is None or last.key != key.key:
-            return False
-        return key.time - last.time < _REPEAT
+        return last is not None and key.time - last.time < (
+            _REPEAT if last.key == key.key else _QUIET
+        )
 
     @property
     def _top(self) -> Screen[Any] | None:

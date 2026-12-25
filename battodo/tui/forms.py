@@ -36,12 +36,13 @@ class QuestionScreen(Screen[bool]):
         super().__init__()
         self._page = page
         self._shown_at = inf
+        self._keys = Static('Press y to confirm, or n to go back.', id='keys')
 
     def compose(self) -> ComposeResult:
         """The widgets of the screen. A long title scrolls."""
         with TextScroll():
             yield Static(self._text, id='question')
-        yield Static('Press y to confirm, or n to go back.', id='keys')
+        yield self._keys
         yield Footer()
 
     @property
@@ -56,11 +57,16 @@ class QuestionScreen(Screen[bool]):
     def _take_keys(self) -> None:
         self._shown_at = monotonic()
 
-    def takes(self, key: Key, *, repeated: bool) -> bool:
+    def takes(self, key: Key, *, hurried: bool) -> bool:
         """Whether the question takes `key`.
 
-        A key from before the question showed answers something else, and a
-        `y` that repeats can come from a key that the user holds.
+        A key from before the question showed answers something else, and so
+        can a `y` that soon follows another key.
         """
         fresh = key.time > self._shown_at
-        return fresh and not (repeated and key.key == 'y')
+        return fresh and not (hurried and key.key == 'y')
+
+    def refuse(self, key: Key) -> None:
+        """Say how a `y` that the question did not take can confirm."""
+        if key.key == 'y':
+            self._keys.update('Wait a moment, then press y again.')
