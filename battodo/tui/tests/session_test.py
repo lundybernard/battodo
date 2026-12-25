@@ -3,8 +3,7 @@ from pathlib import Path
 from unittest import TestCase
 from unittest.mock import MagicMock, Mock, PropertyMock, patch, sentinel
 
-from ...refusal import RefusalError
-from ..session import Answer, Note, Session
+from ..session import Answer, Note, RefusalError, Session
 
 SRC = 'battodo.tui.session'
 
