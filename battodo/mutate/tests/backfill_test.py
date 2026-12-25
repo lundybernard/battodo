@@ -22,7 +22,7 @@ class BackfillTests(TestCase):
         lists = MagicMock(spec=['first', 'second'])
         lists.first = MagicMock(spec=['refuse_changed', 'write'])
         lists.second = MagicMock(spec=['refuse_changed', 'write'])
-        t.bf.lists = [lists.first, lists.second]
+        t.bf._lists = [lists.first, lists.second]
 
         with t.subTest('no import: each list is a write of its own'):
             t.bf.write()
@@ -52,7 +52,7 @@ class BackfillTests(TestCase):
 
         with t.subTest('an import, and no task to stamp: no write'):
             write.reset_mock()
-            t.bf.lists = []
+            t.bf._lists = []
 
             t.bf.write()
 
@@ -61,7 +61,7 @@ class BackfillTests(TestCase):
     @patch(f'{SRC}.Changeset', autospec=True)
     def test__changeset(t, changeset: MagicMock) -> None:
         paths = [Path('/a-source/a-list.md'), Path('/a-source/b-list.md')]
-        t.bf.lists = [
+        t.bf._lists = [
             Mock(
                 spec=['path', 'text', 'lists_read', 'events'],
                 path=path,
@@ -84,7 +84,7 @@ class BackfillTests(TestCase):
         )
 
     @patch(f'{SRC}.ListBackfill', autospec=True)
-    def test_lists(t, list_backfill: MagicMock) -> None:
+    def test__lists(t, list_backfill: MagicMock) -> None:
         t.source.lists = [sentinel.a_list, sentinel.another_list]
         dated = MagicMock(spec=['tasks'])
         dated.tasks = []
@@ -92,9 +92,9 @@ class BackfillTests(TestCase):
         undated.tasks = [bare_node()]
         list_backfill.side_effect = [dated, undated]
 
-        # Two reads: the write changes the lists the report reads after.
+        # Two reads: the write changes the lists `stamped` reads after.
         # Each discovered list, read on the day; only one has a task.
-        ret = t.bf.lists
+        ret = t.bf._lists
         t.assertEqual(
             list_backfill.call_args_list,
             [
@@ -104,11 +104,11 @@ class BackfillTests(TestCase):
         )
         t.assertEqual(ret, [undated])
 
-        again = t.bf.lists
+        again = t.bf._lists
         t.assertIs(again, ret)
 
     def test_stamped(t) -> None:
-        t.bf.lists = [
+        t.bf._lists = [
             Mock(spec=['path', 'tasks'], path=Path(name), tasks=tasks)
             for name, tasks in (
                 ('/a-source/a-list.md', [sentinel.task, sentinel.another]),

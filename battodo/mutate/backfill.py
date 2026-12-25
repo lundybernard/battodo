@@ -39,30 +39,30 @@ class Backfill:
             writes, the lists written before it keep their stamps.
         """
         if self._source.imported:
-            if self.lists:
+            if self._lists:
                 self.warnings = self._changeset.write()
             return
-        for listed in self.lists:
+        for listed in self._lists:
             listed.refuse_changed()
-        for listed in self.lists:
+        for listed in self._lists:
             listed.write()
 
     @property
     def _changeset(self) -> Changeset:
         """The changes of every list. Each event names its own list file."""
         return Changeset(
-            {listed.path: listed.text for listed in self.lists},
-            [event for listed in self.lists for event in listed.events],
-            self.lists[0].path,
+            {listed.path: listed.text for listed in self._lists},
+            [event for listed in self._lists for event in listed.events],
+            self._lists[0].path,
             self._source.path,
-            dict(ChainMap(*(listed.lists_read for listed in self.lists))),
+            dict(ChainMap(*(listed.lists_read for listed in self._lists))),
         )
 
     @cached_property
-    def lists(self) -> list['ListBackfill']:
+    def _lists(self) -> list['ListBackfill']:
         """The discovered lists that hold a task to stamp, by name.
 
-        Cached: the write changes the lists the report of it reads.
+        Cached: the write changes the lists that `stamped` counts.
         """
         found = [
             ListBackfill(self._source, todo, self.today)
@@ -77,7 +77,7 @@ class Backfill:
     @property
     def stamped(self) -> dict[str, int]:
         """The count of the tasks to stamp, by the name of the list file."""
-        return {listed.path.name: len(listed.tasks) for listed in self.lists}
+        return {listed.path.name: len(listed.tasks) for listed in self._lists}
 
 
 class ListBackfill:

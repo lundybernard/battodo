@@ -25,7 +25,7 @@ class BackfillTests(TestCase):
 
         backfill.write()
 
-        (listed,) = backfill.lists
+        (listed,) = backfill._lists
         written = listed.path.read_text(encoding='utf-8')
         # The one list with a task to stamp holds the text its backfill
         # derives, and the journal holds its events.
@@ -33,7 +33,7 @@ class BackfillTests(TestCase):
         t.assertEqual(journaled(t.source), as_journaled(listed.events))
 
     def test_lists(t) -> None:
-        (ret,) = Backfill(TodoSource(t.source), TODAY).lists
+        (ret,) = Backfill(TodoSource(t.source), TODAY)._lists
 
         with t.subTest('only a list with an undated task to stamp'):
             t.assertEqual(ret.path, t.source / 'a-list.md')
