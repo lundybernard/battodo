@@ -6,6 +6,7 @@ Each message is raw text. `models.py` filters it, and cuts it to a length.
 from dataclasses import dataclass
 
 from ..lib import RefusalError
+from ..parser import TaskNode
 from ..receipt import TaskReceipt
 from .text import error_text, shortened
 
@@ -25,12 +26,29 @@ class Closing:
         What names the task. `task_id` is empty for a task without an id.
     scratch : bool
         Whether the close drops the task, and does not complete it.
+    due : str or None
+        The due date of the task, as its line holds it.
+    subtasks : int
+        How many tasks below it are open, at any depth.
+    added : str or None
+        The entry day of the task. A close of a repeating task rewrites it,
+        also where the next due date is the old one.
     """
 
     list_name: str
     task_id: str
     title: str
     scratch: bool
+    due: str | None = None
+    subtasks: int = 0
+    added: str | None = None
+
+    @classmethod
+    def of_task(
+        cls, list_name: str, task: TaskNode, *, scratch: bool
+    ) -> 'Closing':
+        """The close of a task as one read of its list holds it."""
+        raise NotImplementedError
 
     def require_id(self) -> None:
         """Refuse a task without an id: a title can name another task.

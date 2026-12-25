@@ -25,6 +25,7 @@ BARE = {
     'task_id': None,
     'description': None,
     'children': [],
+    'open_subtasks': [],
 }
 
 
@@ -202,6 +203,9 @@ class TaskPageTests(TestCase):
         ):
             with t.subTest(label):
                 t.task.task_id = task_id
+                t.task.due = '2026-08-\x1b05'
+                t.task.added = '2026-08-01'
+                t.task.open_subtasks = ['a step', 'another step']
                 title = None if task_id else 'A \x1btask'
                 t.page._key = TaskKey('a\tlist', task_id, title, 0)
 
@@ -209,7 +213,15 @@ class TaskPageTests(TestCase):
 
                 t.assertEqual(
                     ret,
-                    Closing('a\tlist', expected, 'A \x1btask', scratch=True),
+                    Closing(
+                        'a\tlist',
+                        expected,
+                        'A \x1btask',
+                        scratch=True,
+                        due='2026-08-\x1b05',
+                        subtasks=2,
+                        added='2026-08-01',
+                    ),
                 )
 
         with t.subTest('a closed task'):
@@ -237,20 +249,32 @@ class QuestionPageTests(TestCase):
                 t.assertEqual(ret, expected)
 
     def test_entries(t) -> None:
-        ret = t.page.entries
         label = 'The name is a label that the writing program supplied.'
         worth = 'It does not prove who wrote the record.'
-        t.assertEqual(
-            ret,
-            (
-                Entry('List         ', 'a\ufffdlist'),
-                Entry('ID           ', 'ab\ufffd'),
-                Entry('Title        ', 'A \ufffdtask'),
-                Entry('Recorded as  ', 'agent'),
-                Entry('             ', label),
-                Entry('             ', worth),
-            ),
-        )
+        for due, subtasks, shown in (
+            (None, 0, ('-', '0 open')),
+            ('2026-08-\x1b05', 2, ('2026-08-\ufffd05', '2 open')),
+        ):
+            with t.subTest(due=due):
+                t.page._closing = Closing(
+                    'a\tlist', 'ab\x1b', 'A \ntask', False, due, subtasks
+                )
+
+                ret = t.page.entries
+
+                t.assertEqual(
+                    ret,
+                    (
+                        Entry('List         ', 'a\ufffdlist'),
+                        Entry('ID           ', 'ab\ufffd'),
+                        Entry('Title        ', 'A \ufffdtask'),
+                        Entry('Due          ', shown[0]),
+                        Entry('Subtasks     ', shown[1]),
+                        Entry('Recorded as  ', 'agent'),
+                        Entry('             ', label),
+                        Entry('             ', worth),
+                    ),
+                )
 
 
 def titled(blocks: list[Block]) -> list[tuple[str, tuple[Entry, ...]]]:

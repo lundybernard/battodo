@@ -11,6 +11,34 @@ class ClosingTests(TestCase):
     def setUp(t) -> None:
         t.closing = Closing('a-list', 'ab12cd', 'A task', scratch=False)
 
+    def test_of_task(t) -> None:
+        task = Mock(
+            spec=['task_id', 'title', 'due', 'open_subtasks', 'added'],
+            task_id='ab12cd',
+            title='A task',
+            due='2026-08-05',
+            open_subtasks=['a step', 'another step'],
+            added='2026-08-01',
+        )
+        for task_id, expected in (('ab12cd', 'ab12cd'), (None, '')):
+            with t.subTest(task_id=task_id):
+                task.task_id = task_id
+
+                ret = Closing.of_task('a-list', task, scratch=True)
+
+                t.assertEqual(
+                    ret,
+                    Closing(
+                        'a-list',
+                        expected,
+                        'A task',
+                        scratch=True,
+                        due='2026-08-05',
+                        subtasks=2,
+                        added='2026-08-01',
+                    ),
+                )
+
     def test_require_id(t) -> None:
         with t.subTest('a task with an id'):
             t.closing.require_id()
@@ -54,8 +82,8 @@ class ClosingTests(TestCase):
     def test_after_change(t) -> None:
         ret = t.closing.after_change('b-list')
         message = (
-            "'A task' is not closed: its title or its list is not the one "
-            'that the question showed'
+            "'A task' is not closed: its title, its list, a date or the count "
+            'of open subtasks changed after the UI last read the task'
         )
         t.assertEqual(ret, Outcome(False, 'b-list', (message,)))
 

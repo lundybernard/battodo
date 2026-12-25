@@ -4,9 +4,10 @@ from os import environ
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import Mock, patch
 
-from battodo.lib import RefusalError
+from battodo.conf import get_config
+from battodo.lib import RefusalError, complete_item
 from battodo.lock import SourceLock
-from tests.environment import ACTOR_VAR
+from tests.environment import ACTOR_VAR, NOW
 from tests.sources import fault_after_write, file_texts, write
 
 from .apps import cursor, footer, shown, styles, todo_app
@@ -17,9 +18,15 @@ FIELDS = """\
 List         a-list
 ID           ab12cd
 Title        A [b]task[/b]
+Due          -
+Subtasks     0 open
 Recorded as  agent
              The name is a label that the writing program supplied.
              It does not prove who wrote the record."""
+CHANGED = (
+    'its title, its list, a date or the count of open subtasks changed after '
+    'the UI last read the task'
+)
 NO_ID = (
     "'Another task' is not closed: it has no id. On the command line, a note "
     "gives it one: btodo task '<a part of its title>' note '<a note>'"
@@ -110,10 +117,10 @@ class QuestionScreenTests(IsolatedAsyncioTestCase):
                 text = ' '.join(line[13:] for line in lines)
                 t.assertEqual(
                     [mark for mark in marks if mark],
-                    ['List', 'ID', 'Title', 'Recorded as'],
+                    ['List', 'ID', 'Title', 'Due', 'Subtasks', 'Recorded as'],
                 )
-                t.assertGreater(marks.index('Recorded as'), 4)
-                t.assertIn(f'ab12cd {title} agent The name', text)
+                t.assertGreater(marks.index('Due'), 4)
+                t.assertIn(f'ab12cd {title} - 0 open agent The name', text)
 
     async def test_narrow_screen(t) -> None:
         with t.subTest('a screen as wide as a label'):
@@ -325,10 +332,7 @@ class WriteTests(IsolatedAsyncioTestCase):
         t.assertEqual(written(t.source), [])
 
     async def test_changed(t) -> None:
-        changed = (
-            "'A [b]task[/b]' is not closed: its title or its list is not the "
-            'one that the question showed'
-        )
+        changed = f"'A [b]task[/b]' is not closed: {CHANGED}"
         for label, name, line, title, message in (
             (
                 'renamed',
@@ -341,6 +345,13 @@ class WriteTests(IsolatedAsyncioTestCase):
                 'moved',
                 'b-list',
                 '- [ ] A [b]task[/b] [ID:ab12cd]',
+                'A [b]task[/b]',
+                changed,
+            ),
+            (
+                'due on another day',
+                'a-list',
+                '- [ ] A [b]task[/b] [P:3] [DUE:2026-08-05] [ID:ab12cd]',
                 'A [b]task[/b]',
                 changed,
             ),
@@ -372,6 +383,57 @@ class WriteTests(IsolatedAsyncioTestCase):
                 t.assertEqual((depth, page[0]), (2, title))
                 t.assertEqual(banner, message)
                 t.assertEqual(written(source), [])
+
+    async def test_closed_meanwhile(t) -> None:
+        for label, fields in (
+            ('another due date', '[DUE:2026-08-05] [REPEAT:7d]'),
+            (
+                'the same due date, after an early close',
+                '[DUE:2026-08-10] [REPEAT:weekly:mon] [ADDED:2026-08-03]',
+            ),
+        ):
+            with t.subTest(label):
+                source = close_source(t)
+                write(source, 'a-list', f'- [ ] A task {fields} [ID:ab12cd]')
+                app = todo_app(t, source)
+
+                async with app.run_test(size=(200, 24)) as pilot:
+                    await pilot.press('j', 'enter', 'd')
+                    complete_item(
+                        get_config(),
+                        NOW,
+                        front_end='cli',
+                        selector='ab12cd',
+                        scratch=False,
+                        exact_id=True,
+                    )
+                    await pilot.press('y')
+                    await settled(pilot)
+                    banner = shown(app, '#banner')
+
+                writers = [front_end for *_, front_end in written(source)]
+                t.assertEqual(writers, ['cli'])
+                t.assertEqual(banner, f"'A task' is not closed: {CHANGED}")
+
+    async def test_new_subtask(t) -> None:
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(200, 24)) as pilot:
+            await pilot.press('j', 'enter', 'd')
+            write(
+                t.source,
+                'a-list',
+                '- [ ] A [b]task[/b] [P:3] [ID:ab12cd]',
+                '  - [ ] A new step',
+            )
+            await pilot.press('y')
+            await settled(pilot)
+            page = shown(app, '#task')
+            banner = shown(app, '#banner')
+
+        t.assertEqual(banner, f"'A [b]task[/b]' is not closed: {CHANGED}")
+        t.assertIn('[ ] A new step', page)
+        t.assertEqual(written(t.source), [])
 
     async def test_errors(t) -> None:
         call = t.enterContext(patch(f'{SESSION}.complete_item', autospec=True))
