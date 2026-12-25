@@ -1,5 +1,6 @@
 from collections.abc import Callable
 from datetime import datetime
+from functools import partial
 from typing import Any
 from unittest import TestCase
 from unittest.mock import DEFAULT, Mock, patch, sentinel
@@ -167,7 +168,8 @@ class AddSubtaskTests(TestCase):
             setattr(t, target, patcher.start())
             t.addCleanup(patcher.stop)
         t.author = t.Author.from_config.return_value = sentinel.author
-        t.parent = Mock(spec=['add_subtask'])
+        t.parent = Mock(spec=['add_subtask', 'selection'])
+        t.parent.selection = Mock(spec=['require_id'])
         t.Task.from_config.return_value = t.parent
         # The parent writes the subtask, so a second write here raises.
         t.addition = Mock(
@@ -287,6 +289,17 @@ class AddSubtaskTests(TestCase):
         t.assertEqual(
             steps, ['author', 'source', 'lock', 'write', 'receipt', 'free']
         )
+
+    def test_exact_id(t):
+        write = partial(
+            add_subtask,
+            t.conf,
+            t.now,
+            front_end='cli',
+            selector='a-parent',
+            title='A title',
+        )
+        assert_id_checked(t, write, t.parent, t.parent.add_subtask)
 
 
 class UpdateItemTests(TestCase):
@@ -523,6 +536,7 @@ class CompleteItemTests(TestCase):
         # classmethod is pointed at that.
         t.task = t.Task.return_value
         t.Task.from_config.return_value = t.task
+        t.task.selection = Mock(spec=['require_id'])
         # The task writes the close, so a second write here raises.
         t.completion = Mock(spec=['entries'], entries=[])
         t.task.complete.return_value = t.completion
@@ -663,6 +677,16 @@ class CompleteItemTests(TestCase):
             t.assertEqual(str(caught.exception), 'a refused attribute')
             t.Task.from_config.assert_not_called()
 
+    def test_exact_id(t):
+        write = partial(
+            complete_item,
+            t.conf,
+            t.now,
+            front_end='cli',
+            selector='a selector',
+        )
+        assert_id_checked(t, write, t.task, t.task.complete)
+
 
 class AnnotateItemTests(TestCase):
     """Unit tests for battodo.lib.annotate_item."""
@@ -681,6 +705,7 @@ class AnnotateItemTests(TestCase):
             t.addCleanup(patcher.stop)
         t.author = t.Author.from_config.return_value = sentinel.author
         t.Task.from_config.return_value = t.Task.return_value
+        t.Task.return_value.selection = Mock(spec=['require_id'])
         # The task writes the note, so a second write here raises.
         t.annotation = Mock(spec=['entry'])
         t.annotation.entry = '- [ ] A task title [ID:ab12cd]'
@@ -778,6 +803,50 @@ class AnnotateItemTests(TestCase):
         t.TaskReceipt.from_write.assert_called_once_with(
             t.annotation, [t.annotation.entry]
         )
+
+    def test_exact_id(t):
+        write = partial(
+            annotate_item,
+            t.conf,
+            t.now,
+            front_end='cli',
+            selector='a selector',
+            text='a note',
+        )
+        assert_id_checked(t, write, t.Task.return_value, t.annotate)
+
+
+def assert_id_checked(
+    t: Any, call: Callable[..., Any], task: Mock, write: Mock
+) -> None:
+    """`call` checks the id on request alone, under the lock and first."""
+    refuse = task.selection.require_id
+
+    with t.subTest('default parameters: no check'):
+        call()
+        refuse.assert_not_called()
+
+    with t.subTest('the check comes first under the lock'):
+        refuse.reset_mock()
+        steps = locked_steps(t.Author, t.SourceLock, t.Task.from_config, write)
+        refuse.side_effect = lambda: steps.append('check')
+
+        call(exact_id=True)
+
+        t.assertEqual(
+            steps, ['author', 'source', 'lock', 'check', 'write', 'free']
+        )
+
+    with t.subTest('a refused id writes nothing'):
+        write.reset_mock()
+        refuse.reset_mock()
+        refuse.side_effect = ValueError('a refused id')
+
+        with t.assertRaises(ValueError) as caught:
+            call(exact_id=True)
+
+        t.assertEqual(str(caught.exception), 'a refused id')
+        write.assert_not_called()
 
 
 def locked_steps(

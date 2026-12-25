@@ -19,7 +19,7 @@ class AnnotateItemTests(TestCase):
 
     def test_refusals(t) -> None:
         # Each case: the inputs, the error, the message.
-        refused: dict[str, tuple[dict[str, str], type[Exception], str]] = {
+        refused: dict[str, tuple[dict[str, Any], type[Exception], str]] = {
             'a note that carries nothing, before the selector': (
                 {'selector': 'nothing'},
                 ValueError,

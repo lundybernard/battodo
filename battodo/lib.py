@@ -402,6 +402,7 @@ def add_subtask(
     description: str | None = None,
     attrs: str | None = None,
     note: str | None = None,
+    exact_id: bool = False,
 ) -> TaskReceipt:
     """Write a subtask below the task `selector` names, in its list.
 
@@ -595,6 +596,7 @@ def complete_item(
     scratch: bool = False,
     attrs: str | None = None,
     note: str | None = None,
+    exact_id: bool = False,
 ) -> TaskReceipt:
     """Complete the task `selector` names, or scratch it.
 
@@ -662,6 +664,7 @@ def annotate_item(
     selector: str,
     text: str | None = None,
     attrs: str | None = None,
+    exact_id: bool = False,
 ) -> TaskReceipt:
     """Note the task `selector` names.
 
