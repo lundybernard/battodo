@@ -176,7 +176,10 @@ class WriteTests(IsolatedAsyncioTestCase):
         no_quiet_time(t)
 
     async def test_record(t) -> None:
-        for key, kind in (('d', 'TaskCompleted'), ('x', 'TaskScratched')):
+        for key, kind, message in (
+            ('d', 'TaskCompleted', "'A [b]task[/b]' is completed"),
+            ('x', 'TaskScratched', "'A [b]task[/b]' is scratched"),
+        ):
             for opener, depth in (
                 (['j', 'enter'], 1),
                 (['enter', 'enter'], 2),
@@ -189,11 +192,11 @@ class WriteTests(IsolatedAsyncioTestCase):
                         await pilot.press(*opener, key, 'y')
                         await settled(pilot)
                         ret = (len(app.screen_stack), cursor(app))
-                        banner = app.screen.query_one('#banner').display
+                        banner = shown(app, '#banner')
 
                     t.assertEqual(ret[0], depth)
                     t.assertIn('A third task', ret[1])
-                    t.assertFalse(banner)
+                    t.assertEqual(banner, message)
                     t.assertEqual(
                         written(source),
                         [(kind, 'task/ab12cd', 'agent', 'tui')],
@@ -228,7 +231,7 @@ class WriteTests(IsolatedAsyncioTestCase):
                 held = written(t.source)
             await settled(pilot)
             after = (len(app.screen_stack), shown(app, '#task'))
-            display = app.screen.query_one('#banner').display
+            last = shown(app, '#banner')
 
         progress = (
             "closing 'A [b]task[/b]': a quit waits for the end of this "
@@ -241,7 +244,7 @@ class WriteTests(IsolatedAsyncioTestCase):
         t.assertEqual(len(written(t.source)), 1)
         # The screen that the user opened meanwhile stays.
         t.assertEqual((after[0], after[1][:12]), (3, 'A third task'))
-        t.assertFalse(display)
+        t.assertEqual(last, "'A [b]task[/b]' is completed")
 
     async def test_locked(t) -> None:
         app = todo_app(t, t.source)
@@ -350,6 +353,7 @@ class WriteTests(IsolatedAsyncioTestCase):
         t.assertEqual(depth, 1)
         t.assertEqual(
             banner,
+            "'A [b]task[/b]' is completed\n"
             'warning: why; the change is written: do not repeat the change',
         )
         t.assertEqual(len(written(t.source)), 1)
@@ -372,7 +376,10 @@ class WriteTests(IsolatedAsyncioTestCase):
             line = cursor(app)
 
         # The next date counts from the day of the close.
-        again = "'A task' repeats: it is open again, and due 2026-08-12"
+        again = (
+            "'A task' is completed\n"
+            "'A task' repeats: it is open again, and due 2026-08-12"
+        )
         t.assertEqual(banners, [again, again])
         t.assertIn('A task', line)
         t.assertEqual(len(written(t.source)), 2)

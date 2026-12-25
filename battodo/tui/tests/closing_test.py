@@ -41,6 +41,16 @@ class ClosingTests(TestCase):
                     'and no other write starts before it',
                 )
 
+    def test_summary(t) -> None:
+        for scratch, expected in (
+            (False, "'A task' is completed"),
+            (True, "'A task' is scratched"),
+        ):
+            with t.subTest(scratch=scratch):
+                closing = Closing('a-list', 'ab12cd', 'A task', scratch)
+                ret = closing.summary
+                t.assertEqual(ret, expected)
+
     def test_after_change(t) -> None:
         ret = t.closing.after_change('b-list')
         message = (

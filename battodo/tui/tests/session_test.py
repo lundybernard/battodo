@@ -205,8 +205,9 @@ class SessionWriteTests(TestCase):
         t.Author.from_config.return_value = author
         t.current_time.return_value = sentinel.now
         t.closing = Mock(
-            spec=['require_id', 'progress', *OUTCOMES, *NAMES],
+            spec=['require_id', 'progress', 'summary', *OUTCOMES, *NAMES],
             progress='closing a task',
+            summary='a task is closed',
             list_name='a-list',
             task_id='ab12cd',
             title='A task',
@@ -265,14 +266,19 @@ class SessionWriteTests(TestCase):
         t.assertEqual(t.session.notices, ('closing a task',))
 
     def test_end(t) -> None:
-        t.session._running = t.closing
-        t.session.__dict__['view'] = sentinel.old_view
+        for closed, notices in (
+            (True, ('a task is closed', 'a message')),
+            (False, ('a message',)),
+        ):
+            with t.subTest(closed=closed):
+                t.session._running = t.closing
+                t.session.__dict__['view'] = sentinel.old_view
 
-        t.session.end(Outcome(True, 'a-list', ('a message',)))
+                t.session.end(Outcome(closed, 'a-list', ('a message',)))
 
-        t.assertFalse(t.session.writes)
-        t.assertEqual(t.session.notices, ('a message',))
-        t.assertNotIn('view', t.session.__dict__)
+                t.assertFalse(t.session.writes)
+                t.assertEqual(t.session.notices, notices)
+                t.assertNotIn('view', t.session.__dict__)
 
     def test_read_again(t) -> None:
         t.session._messages = ('of the last write',)
