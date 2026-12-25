@@ -268,6 +268,23 @@ class WriteRefusalOrderTests(TestCase):
             t.assert_order(write, [*values, MISSING, *last])
             t.assert_order(write, [*values, several, *last])
 
+        # The check stands before each refusal of the edit.
+        with t.subTest(case='a closed task, with the reopen off'):
+            write = partial(update_item, selector='cl01aa', reopen=False)
+            not_open = Refusal(
+                'id of no open task',
+                {
+                    **PRIORITY.inputs,
+                    **TITLE.inputs,
+                    **t.unknown_list.inputs,
+                    'with_subtasks': True,
+                },
+                "no open task has the id 'cl01aa'",
+                field='selector',
+            )
+
+            t.assert_order(write, [ATTRS, NOTE, NO_HOME, EMPTY, not_open])
+
         with t.subTest(case='a closed subtask that its list holds'):
             write = partial(update_item, selector='he01aa')
             values = [ATTRS, NOTE, LOE, DUE, REPEAT, *TAG_RULES]

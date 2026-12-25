@@ -10,6 +10,7 @@ from hypothesis import strategies as st
 from battodo.lib import update_item
 from battodo.parser import TaskNode, TodoDocument
 from battodo.refusal import RefusalError
+from battodo.selector import SelectionError
 
 from ..task_test import LIST_FILE, Answer
 from .fields import (
@@ -50,6 +51,7 @@ from .model import (
     new_ids,
     observed,
     path_of,
+    placed,
     reached,
     snapshot,
     sought,
@@ -82,6 +84,7 @@ class UpdateItemTests(TestCase):
         list_name = data.draw(optional_names)
         mostly_false = either(st.just(False), st.booleans())
         with_subtasks = data.draw(mostly_false)
+        reopen = data.draw(st.booleans())
         unnamed = Attributes(None, None)
         some_attributes = either(st.just(unnamed), supplied_attributes())
         given = data.draw(some_attributes)
@@ -97,6 +100,7 @@ class UpdateItemTests(TestCase):
             list_name,
             selector,
             with_subtasks,
+            reopen,
         )
 
         with written(before) as directory:
@@ -111,6 +115,7 @@ class UpdateItemTests(TestCase):
                 note=given.note,
                 list_name=list_name,
                 with_subtasks=with_subtasks,
+                reopen=reopen,
             )
 
         t.assertEqual(ret, expected)
@@ -208,6 +213,40 @@ class UpdateItemTests(TestCase):
                 directory,
                 selector=selector,
                 with_subtasks=with_subtasks,
+            )
+
+        t.assertEqual(ret, expected)
+
+    @given(st.data())
+    def test_reopen_off(t, data: st.DataObject) -> None:
+        before = data.draw(closed_sources())
+        every_close = closes(before)
+        closed = data.draw(st.sampled_from(every_close))
+        selector = data.draw(closed_selectors(closed))
+        title = data.draw(whole_titles())
+        expected = foreseen(
+            updated,
+            before,
+            sought(before.lists, selector),
+            title,
+            {},
+            None,
+            Attributes(None, None),
+            None,
+            selector,
+            False,
+            False,
+        )
+
+        with written(before) as directory:
+            conf = configuration(directory)
+            ret = observed(
+                update_item,
+                conf,
+                directory,
+                selector=selector,
+                title=title,
+                reopen=False,
             )
 
         t.assertEqual(ret, expected)
@@ -350,6 +389,7 @@ def updated(
     list_name: str | None,
     selector: str,
     with_subtasks: bool,
+    reopen: bool = True,
 ) -> 'Outcome':
     """The task with the named fields and title written over its own.
 
@@ -360,13 +400,16 @@ def updated(
     with no id is given one.
     The event carries the attributes. A top-level task bound for another
     list takes its whole block there, last in the open section. An open
-    task refuses the subtasks of a reopen.
+    task refuses the subtasks of a reopen. With `reopen` False, only the id
+    of an open task names one.
     """
     attrs = attributes(given)
     fields = supplied(options, UPDATE_OPTIONS)
     if not selector.strip():
         # The update refuses a blank selector before it reads the edit.
         reached(found)
+    if not reopen and selector not in open_ids(before.lists):
+        raise SelectionError(f'no open task has the id {selector!r}')
     if isinstance(found, str) and found.startswith(NO_OPEN_TASK):
         # No open task answers, so the update reopens a closed one.
         return reopened(
@@ -458,6 +501,15 @@ def updated(
     event = Appended('TaskUpdated', f'task/{task_id}', payload, name)
     after = Source(lists, before.log, journal(before, [event]))
     return Outcome(f'{entry}\n{SOURCE}/{name}', after)
+
+
+def open_ids(lists: dict[str, str]) -> set[str | None]:
+    """The id of each open task of the lists."""
+    return {
+        ancestry[-1].task_id
+        for *_, ancestry in placed(lists)
+            if not ancestry[-1].done
+    }  # fmt: skip
 
 
 def reached_task(

@@ -379,7 +379,7 @@ class UpdateItemTests(TestCase):
         t.update.entry = '- [ ] A task title [P:4] [ID:ab12cd]'
         t.task.update.return_value = t.update
         # An open task answers the selector.
-        t.task.selection = Mock(spec=['records'])
+        t.task.selection = Mock(spec=['records', 'require_id'])
         t.task.selection.records = [sentinel.record]
 
         t.now = Mock(spec=datetime)
@@ -511,7 +511,35 @@ class UpdateItemTests(TestCase):
             reopen, [reopen.entry]
         )
 
+    def test_reopen_off(t):
+        refuse = t.task.selection.require_id
+
+        with t.subTest('the check comes first under the lock'):
+            steps = locked_steps(
+                t.SourceLock, t.Task.from_config, t.task.update
+            )
+            refuse.side_effect = lambda: steps.append('check')
+
+            update_item(t.conf, t.now, **t.inputs, reopen=False)
+
+            t.assertEqual(steps, ['source', 'lock', 'check', 'write', 'free'])
+
+        with t.subTest('a refused selector writes nothing'):
+            t.task.update.reset_mock()
+            t.task.selection.records = []
+            refuse.side_effect = ValueError('a refused selector')
+
+            with t.assertRaises(ValueError) as caught:
+                update_item(t.conf, t.now, **t.inputs, reopen=False)
+
+            t.assertEqual(str(caught.exception), 'a refused selector')
+            t.task.update.assert_not_called()
+            t.task.reopen.assert_not_called()
+
     def test_option_left_off(t):
+        # The check of the reopen raises, so its default leaves it out.
+        t.task.selection.require_id.side_effect = AssertionError
+
         update_item(
             t.conf,
             t.now,

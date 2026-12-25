@@ -90,6 +90,18 @@ class TaskSelection:
             )
         return records[0]
 
+    def require_id(self) -> None:
+        """Refuse a selector that is not the id of an open task.
+
+        Two open tasks with the id pass: `record` refuses them.
+
+        Raises
+        ------
+        SelectionError
+            The selector is empty, or no open task has it as its id.
+        """
+        raise NotImplementedError
+
     def by_id(self, path: Path) -> TaskNode | None:
         """The open task in the list at `path` whose id is the selector.
 

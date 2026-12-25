@@ -559,6 +559,7 @@ def update_item(
     note: str | None = None,
     list_name: str | None = None,
     with_subtasks: bool = False,
+    reopen: bool = True,
 ) -> TaskReceipt:
     """Rewrite the task `selector` names, or reopen it once closed.
 
@@ -595,6 +596,10 @@ def update_item(
     with_subtasks : bool
         Whether a reopen opens each closed subtask below the task too.
         An open task refuses it.
+    reopen : bool
+        Whether the update can reopen a closed task. With False, the
+        selector is the exact id of an open task, and a part of a title
+        does not count (ADR 0039).
 
     Returns
     -------
@@ -607,7 +612,8 @@ def update_item(
         `list_name` names no list.
     SelectionError
         The selector is empty, names several open tasks, or names no
-        open task and no closed task.
+        open task and no closed task. With `reopen` False, no open task
+        has the selector as its id.
     RefusalError
         The attributes do not read, nothing named changes an open
         task, the task cannot carry a field, a supplied value is
