@@ -27,6 +27,8 @@ from .models import (
     Line,
     ListLine,
     ListPage,
+    TaskKey,
+    TaskPage,
     column_widths,
     position_after,
 )
@@ -38,6 +40,7 @@ _BACK = Binding('h,escape', 'app.pop_screen', 'Back')
 
 _BOLD = Style(bold=True)
 _DIM = Style(dim=True)
+_BLOCK_TITLE = Style(bold=True, underline=True)
 
 
 class PageScreen(Screen[None]):
@@ -104,9 +107,11 @@ class PageScreen(Screen[None]):
             self._open(event.option.line)
 
     def _open(self, line: Line) -> None:
-        """Open the list that `line` names."""
+        """Open the list or the task that `line` names."""
         if isinstance(line, ListLine):
             self.app.push_screen(ListScreen(self._session, line.list_name))
+        else:
+            self.app.push_screen(TaskScreen(self._session, line.key))
 
 
 class HomeScreen(PageScreen):
@@ -148,6 +153,22 @@ class ListScreen(PageScreen):
         self._pane.show(ListPage(self._session.view, self._list_name))
 
 
+class TaskScreen(PageScreen):
+    """One open task: its fields, its description, its subtasks, its notes."""
+
+    BINDINGS: ClassVar[list[BindingType]] = [_BACK]
+
+    def __init__(self, session: Session, key: TaskKey) -> None:
+        self._pane = TaskPane()
+        self._key = key
+        super().__init__(session, self._pane)
+
+    def show(self) -> None:
+        """Show the page of the task in the pane."""
+        notes = self._session.notes(self._key.task_id)
+        self._pane.show(TaskPage(self._session.view, self._key, notes))
+
+
 class LinePane(Vertical):
     """A page of lines: its banner, its heading, and its table."""
 
@@ -187,6 +208,46 @@ class LinePane(Vertical):
         self._note.update(Content(page.note))
         self._note.display = bool(page.note)
         self._lines.show(page.lines)
+
+
+class TaskPane(Vertical):
+    """A page of one task: its banner, and its text."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._banner = Banner()
+        self._text = Static(id='task')
+
+    def compose(self) -> ComposeResult:
+        """The widgets of the pane."""
+        yield self._banner
+        with TextScroll(id='scroll'):
+            yield self._text
+
+    def show(self, page: TaskPage) -> None:
+        """Fill the widgets with `page`."""
+        self._banner.show(page.banner)
+        parts = [Content.styled(page.heading, _BOLD)]
+        for block in page.blocks:
+            title = Content.styled(f'{block.title}\n', _BLOCK_TITLE)
+            parts.append(title + Content(block.text))
+        self._text.update(Content('\n\n').join(parts))
+
+
+class TextScroll(VerticalScroll):
+    """A text that the keys scroll."""
+
+    DEFAULT_CSS = """
+    TextScroll {
+        padding: 0 1;
+    }
+    """
+    BINDINGS: ClassVar[list[BindingType]] = [
+        Binding('j', 'scroll_down', 'Down'),
+        Binding('k', 'scroll_up', 'Up'),
+        Binding('g', 'scroll_home', 'First'),
+        Binding('G', 'scroll_end', 'Last'),
+    ]
 
 
 class Banner(VerticalScroll, can_focus=False):
