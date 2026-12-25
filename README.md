@@ -24,8 +24,8 @@ btodo --help
 
 ### Terminal UI
 
-`btodo-tui` shows the lists in a terminal UI, and it closes a task. Start it
-from a clone, in the environment that holds
+`btodo-tui` shows the lists in a terminal UI, and it adds and closes tasks.
+Start it from a clone, in the environment that holds
 [Textual](https://textual.textualize.io/):
 
 ```bash
@@ -45,6 +45,7 @@ A task opens its fields, its description, its subtasks, and its notes.
 | `a` | on the home screen: show every list, a parked one too, or not |
 | `d` | on a task: complete it, after a question |
 | `x` | on a task: scratch it, after a question |
+| `o` | on the home screen or a list: open the form of a new task |
 | `J`, `K` | scroll a long message at the top down, or up |
 | `r` | read the source again |
 | `q` or `ctrl+c` | quit. While text is selected, `ctrl+c` copies it |
@@ -71,6 +72,42 @@ of the task. The screens stay in use while the UI writes, and a quit waits for
 the end of the write. If the write has a warning, an error, or the next date
 of a repeating task for you, the UI shows it and stays open. A write that
 never returns leaves no key that ends the program.
+
+The form of a new task shows the list that gets the task, and the name that
+the record gets. On the home screen, this is the list under the cursor. An `o`
+opens the form after half a second without a key, or after a full second if
+the last key was an `o` too. If yours comes sooner, the screen asks you to
+wait a moment and press `o` again. The form has four fields: the title, the
+due date, the priority and the tags. Only the title is needed. You can reach
+every field on a screen of 20 columns or more.
+
+| Key in the form | Action |
+| --- | --- |
+| `tab` or `↓`, `shift+tab` or `↑` | go to the next field, or the one before |
+| `enter` | add the task, from any field |
+| `escape` | go back. If a field holds text, press it again after a second |
+| `ctrl+↓`, `ctrl+↑` | scroll a long message at the top down, or up |
+| `ctrl+c` | quit. While text is selected, `ctrl+c` copies it |
+
+Every letter is text in a field, so `q` does not quit there. The form takes no
+key that you pressed before it showed. A paste that the terminal marks goes
+into one field and never adds the task, and each line break inside it becomes
+a space. A terminal without bracketed paste sends a paste as single keys.
+There, an `enter` within 0.05 seconds of another key is a line break of the
+paste. A carriage return that arrives alone counts as `enter`, and a line
+feed never does. If your own `enter` comes that soon after a letter, the form
+asks you to press `enter` again. An `enter` that you hold adds the task once
+and opens nothing after that.
+
+While the UI writes, the form stays open and takes no text. Then the cursor
+stands on the new task, if the screen shows it, and the line at the top holds
+its id. After a refusal, the form stays open with your text, and a `!` marks
+the field. If an error leaves open whether the task is in the list, the UI
+says so and does not add the task again by itself.
+
+A field shows one `�` for each character that a screen cannot show, and the
+form tells you so. The task gets the character that you typed. A copy or a cut
+takes the `�`.
 
 A character that would show nothing, or that would change how the terminal
 shows the text, appears as `�`. A joined emoji appears as its parts in a row.
