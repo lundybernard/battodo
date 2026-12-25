@@ -268,6 +268,35 @@ class RefusalTests(IsolatedAsyncioTestCase):
         # The title, the heading, the columns and the footer take a line each.
         t.assertEqual((banner, lines), (11, 9))
 
+    async def test_banner_keys(t) -> None:
+        source = source_dir(t)
+        description = ['  a line'] * 40
+        write(source, 'a-list', '- [ ] A task [ID:ab12cd]', *description)
+        with (source / '.journal' / 'log.jsonl').open('a') as journal:
+            journal.write('no record\n' * 200)
+
+        for label, keys, top in (
+            ('a refusal on the home screen', [], 'x' * 2000),
+            ('a warning on the task screen', ['j', 'enter'], '5'),
+        ):
+            with t.subTest(label):
+                app = todo_app(t, source, top=top)
+
+                async with app.run_test(size=(30, 24)) as pilot:
+                    await pilot.press(*keys)
+                    await pilot.pause()
+                    banner = app.screen.query_one('Banner')
+                    page = app.screen.focused
+                    assert page
+                    ret, others = [], []
+                    for key in ('J', 'J', 'K', 'K', 'K'):
+                        await pilot.press(key)
+                        ret.append(round(banner.scroll_offset.y))
+                        others.append(round(page.scroll_offset.y))
+
+                t.assertEqual(ret, [1, 2, 1, 0, 0])
+                t.assertEqual(others, [0, 0, 0, 0, 0])
+
     async def test_recovery(t) -> None:
         source = empty_dir(t) / 'later'
         app = todo_app(t, source)
