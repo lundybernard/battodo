@@ -60,9 +60,10 @@ and write nothing.
 [SKILL.md](battodo/SKILL.md#old-command-lines) lists each one beside its
 new form.
 
-`None` is the clear token of `update`: `--due None`, `--repeat None` and
-`--tags None` remove that field, and `--description None` the
-description ([ADR 0028](docs/decisions/0028-update-repeat.md)). `-p` has
+`None` is the clear token of `update`: `--loe None`, `--due None`,
+`--repeat None` and `--tags None` remove that field, and
+`--description None` the description
+([ADR 0028](docs/decisions/0028-update-repeat.md)). `-p` has
 no clear form. A new repeat leaves the due date alone and applies from
 the next completion. An option that names what the task already holds
 changes nothing, and the journal records only what changed. An update of

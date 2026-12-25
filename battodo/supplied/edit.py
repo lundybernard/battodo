@@ -11,7 +11,7 @@ from .text import SuppliedTitle
 # writes (ADR 0028). A word of the CLI, not a credential.
 CLEAR_TOKEN = 'None'  # noqa: S105
 # The fields the clear token clears. Any other field reads it as a value.
-CLEARABLE_FIELDS = ('DUE', 'REPEAT', 'TAGS')
+CLEARABLE_FIELDS = ('LOE', 'DUE', 'REPEAT', 'TAGS')
 
 
 class SuppliedEdit:

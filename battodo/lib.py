@@ -623,7 +623,13 @@ def update_item(
     checked = SuppliedAttributes(attrs, note).checked
     task = Task.from_config(conf, now, selector=selector)
     fields = _supplied(
-        {'P': priority, 'DUE': due, 'REPEAT': repeat, 'TAGS': tags}
+        {
+            'P': priority,
+            'LOE': loe,
+            'DUE': due,
+            'REPEAT': repeat,
+            'TAGS': tags,
+        }
     )
     edit = SuppliedEdit(fields, title, description, now.date(), list_name)
     update: Update | Reopen

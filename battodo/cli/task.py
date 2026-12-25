@@ -70,6 +70,7 @@ def _update_arguments() -> ArgumentParser:
     parser.add_argument(
         '-p', '--priority', help=MESSAGES['task.update.priority.help']
     )
+    parser.add_argument('--loe', help=MESSAGES['task.update.loe.help'])
     parser.add_argument('--due', help=MESSAGES['task.update.due.help'])
     parser.add_argument('--repeat', help=MESSAGES['task.update.repeat.help'])
     parser.add_argument('--tags', help=MESSAGES['task.update.tags.help'])

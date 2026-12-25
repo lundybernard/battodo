@@ -183,6 +183,8 @@ next completion, which is a decision of its own.
 > Amended 2026-10-13 by [ADR 0028](../0028-update-repeat.md): `update`
 > writes `REPEAT` too, and `None` clears it; `LOE` stays deferred.
 > Amended 2026-10-14 by ADR 0028: a value the task holds is no change.
+> [ADR 0040](../0034-library-door/0040-update-sets-the-effort.md) decides
+> the update of `LOE`.
 
 **Subtasks, but not checklist items.** `update` reaches a child at any
 depth and edits it where it stands. A checklist item is refused: a

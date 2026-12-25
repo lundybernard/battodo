@@ -76,6 +76,8 @@ MESSAGES = {
     'task.update.description': 'change the fields or the title of one task',
     'task.update.help': 'for details use task <selector> update --help',
     'task.update.priority.help': 'new priority multiplier, 0 and up',
+    'task.update.loe.help': 'new level of effort, a whole number of 1 or more;'
+    ' None removes it',
     'task.update.due.help': 'new due date, YYYY-MM-DD; None removes it',
     'task.update.repeat.help': 'new recurrence: Nd, Nw, weekly:DAY or'
     ' monthly:N; None removes it',

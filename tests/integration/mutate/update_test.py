@@ -172,7 +172,7 @@ class UpdateTests(TestCase):
                 ],
             )
 
-        # The step has two ids. No call of battodo.lib updates an `LOE`.
+        # The step has two ids.
         with t.subTest('an update keeps both, on the stream of the second'):
             source = source_dir(t)
             write_list(source, 'a-list', *TWO_ID_TASKS)

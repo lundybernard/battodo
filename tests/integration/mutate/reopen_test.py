@@ -95,7 +95,6 @@ class ReopenTests(TestCase):
             '- [ ] A finished task [P:5] [ADDED:2026-07-01] [ID:ft01ab]',
         )
 
-    # No call of battodo.lib updates an `LOE`.
     def test_steps_below(t) -> None:
         """A reopen with its subtasks opens each closed one in file order.
 

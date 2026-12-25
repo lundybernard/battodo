@@ -195,9 +195,9 @@ btodo list <list> add <title> [-p N] [--loe N] [--due YYYY-MM-DD]
                               [--description TEXT]
                               [--attrs ATTRS] [--note TEXT]
 btodo task <selector> add <title>      # a subtask; each option but -p
-btodo task <selector> update [-p N] [--due YYYY-MM-DD] [--repeat R]
-                             [--tags a,b] [--title TITLE]
-                             [--description TEXT]
+btodo task <selector> update [-p N] [--loe N] [--due YYYY-MM-DD]
+                             [--repeat R] [--tags a,b]
+                             [--title TITLE] [--description TEXT]
                              [--list <list>] [--with-subtasks]
                              [--attrs ATTRS] [--note TEXT]
 btodo task <selector> done [--date YYYY-MM-DD] [--scratch]
@@ -282,15 +282,17 @@ btodo list <list> update [--title TITLE] [--parked yes|no]
 - btodo refuses a repeat whose next date passes the year 9999, at `add`,
   `update` and `done`: it exits 1, names the value and the day it counts
   from, and writes nothing.
+- `update --loe N` sets or changes the level of effort of a task at any
+  depth, and `update --loe None` removes it.
 - `update --due None` removes the due date, and `update --tags None`
   removes the tags. `update --tags ''` leaves an empty `[TAGS:]`
   instead. `-p` has no clear: btodo refuses `-p None`.
-- A value that the task already holds is no change: a `-p`, `--due`,
-  `--repeat` or `--tags` value, a `--title` or a `--description`. So is
-  a `None` clear of a field that the task does not carry, and
-  `--description None` or `''` on a task with no description. btodo
-  compares `--due` as a date. It writes only the changes, and the
-  journal delta records only them.
+- A value that the task already holds is no change: a `-p`, `--loe`,
+  `--due`, `--repeat` or `--tags` value, a `--title` or a
+  `--description`. So is a `None` clear of a field that the task does
+  not carry, and `--description None` or `''` on a task with no
+  description. btodo compares `--due` as a date. It writes only the
+  changes, and the journal delta records only them.
   With no change left, `update` on an open task exits 1 and writes
   nothing. When the call names a field, a title, a description or a
   list, it prints
@@ -300,7 +302,7 @@ btodo list <list> update [--title TITLE] [--parked yes|no]
   also beside `--attrs` or `--note`. A closed task still reopens.
 - Give a title and a `--tags` value without `[FIELD:]` markup. Give a
   field through its own option. Leave out a field that the command has
-  no option for, such as `LOE` in `update`. btodo refuses a title or a
+  no option for, such as `P` for a subtask. btodo refuses a title or a
   `--tags` value that holds the start of a field, closed or not: the
   command exits 1, writes nothing and prints
   `<name> must hold no field marker '<marker>', not '<value>'`.
