@@ -48,7 +48,15 @@ class Closing:
         cls, list_name: str, task: TaskNode, *, scratch: bool
     ) -> 'Closing':
         """The close of a task as one read of its list holds it."""
-        raise NotImplementedError
+        return cls(
+            list_name,
+            task.task_id or '',
+            task.title,
+            scratch,
+            task.due,
+            len(task.open_subtasks),
+            task.added,
+        )
 
     def require_id(self) -> None:
         """Refuse a task without an id: a title can name another task.
@@ -88,7 +96,8 @@ class Closing:
             The name of the list that holds the task in a new read.
         """
         reason = (
-            'its title or its list is not the one that the question showed'
+            'its title, its list, a date or the count of open subtasks '
+            'changed after the UI last read the task'
         )
         return Outcome(False, list_name, (self._refused(reason),))
 

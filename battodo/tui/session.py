@@ -188,11 +188,11 @@ class Session:
         checks the exact id again, under the lock of the write.
         """
         try:
-            list_name, title = self._found(closing.task_id)
+            found = self._found(closing)
         except Exception as error:  # noqa: BLE001
             return closing.after_refusal(error)
-        if (list_name, title) != (closing.list_name, closing.title):
-            return closing.after_change(list_name)
+        if found != closing:
+            return closing.after_change(found.list_name)
         try:
             receipt = complete_item(
                 self._conf,
@@ -208,10 +208,14 @@ class Session:
             return closing.after_failure(error)
         return closing.after_write(receipt)
 
-    def _found(self, task_id: str) -> tuple[str, str]:
-        """The list and the title of the open task with exactly this id."""
-        item = get_item(self._conf, self._now, selector=task_id, exact_id=True)
-        return item.category, item.node.title
+    def _found(self, closing: Closing) -> Closing:
+        """The same close, by a new read of the task with exactly its id."""
+        item = get_item(
+            self._conf, self._now, selector=closing.task_id, exact_id=True
+        )
+        return Closing.of_task(
+            item.category, item.node, scratch=closing.scratch
+        )
 
     def end(self, outcome: Outcome) -> None:
         """Note that the write is over, and drop the view of before it."""
