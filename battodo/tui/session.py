@@ -29,6 +29,7 @@ from ..lib import (
 # battodo.lib gives no path of the source.
 from ..lists import source_path
 from ..view import Selection
+from .addition import Addition
 from .closing import Closing
 from .outcome import Outcome
 from .text import error_text
@@ -43,7 +44,7 @@ class Session:
 
     def __init__(self, conf: Configuration) -> None:
         self._conf = conf
-        self._running: Closing | None = None
+        self._running: Closing | Addition | None = None
         self._messages: tuple[str, ...] = ()
 
     @property
@@ -177,9 +178,20 @@ class Session:
             self._messages = closing.after_refusal(error).messages
         return not self._messages
 
-    def begin(self, closing: Closing) -> None:
-        """Note that the write of a close runs."""
-        self._running = closing
+    def accepts_addition(self, addition: Addition) -> bool:
+        """Whether the form of a new task can open. The notices say why not."""
+        raise NotImplementedError
+
+    def begin(self, change: Closing | Addition) -> None:
+        """Note that the write of a change runs."""
+        self._running = change
+
+    def add(self, addition: Addition) -> Outcome:
+        """Write a new task, with the fields that the user filled.
+
+        It can run in a thread beside the screens, as `close` can.
+        """
+        raise NotImplementedError
 
     def close(self, closing: Closing) -> Outcome:
         """Write a close, if its task is still as the UI last read it.
