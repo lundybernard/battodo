@@ -2,6 +2,7 @@
 
 import re
 from dataclasses import dataclass
+from logging import getLogger
 from os import geteuid
 from pwd import getpwuid
 from typing import Literal
@@ -9,6 +10,8 @@ from typing import Literal
 from batconf import Configuration
 
 from .refusal import RefusalError
+
+log = getLogger(__name__)
 
 FrontEnd = Literal['cli', 'tui']
 # Every front end, in the order in which a refusal lists them.
@@ -67,10 +70,12 @@ class Author:
         """
         # batconf raises AttributeError for an item with an empty default.
         configured = getattr(conf, 'actor', None)
-        if not configured:
-            return cls(_account_name(), front_end)
-        _refuse_unfit(configured)
-        return cls(configured, front_end)
+        if configured:
+            _refuse_unfit(configured)
+        author = cls(configured or _account_name(), front_end)
+        kind = 'configured actor' if configured else 'account'
+        log.debug('a record of this write names the %s %s', kind, author.actor)
+        return author
 
 
 def _refuse_unfit(name: str) -> None:
