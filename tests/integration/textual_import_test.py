@@ -14,6 +14,7 @@ import battodo
 from tests.integration.cli_boundary_test import reached
 
 ROOT = Path(battodo.__file__).parent
+WIDGET_MODULES = ('app', 'forms', 'screens')
 
 
 class TextualImportTests(TestCase):
@@ -21,8 +22,9 @@ class TextualImportTests(TestCase):
 
     def test_importers(t) -> None:
         imports = package_imports()
+        widgets = {f'battodo.tui.{name}' for name in WIDGET_MODULES}
         for name, expected in (
-            ('textual', {'battodo.tui.app', 'battodo.tui.screens'}),
+            ('textual', widgets),
             ('rich', set()),
             ('textual.markup', set()),
             ('textual.widgets.Markdown', set()),

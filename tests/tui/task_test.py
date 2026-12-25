@@ -164,6 +164,8 @@ class TaskScreenTests(IsolatedAsyncioTestCase):
                 'g First',
                 'G Last',
                 'r Read again',
+                'd Done',
+                'x Scratch',
                 'h Back',
                 'q Quit',
             ],
