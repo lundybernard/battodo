@@ -438,8 +438,8 @@ export BATTODO_ACTOR=me
 
 - A new name starts with the next change. The records before it keep the
   old name, and btodo has no command that takes a name out.
-- An empty value does not hide your account: btodo then records its name.
-  Pick a word, such as `me`.
+- With no `actor` in the config file, an empty value does not hide your
+  account: btodo then records its name. Pick a word, such as `me`.
 - In a config file, write the value in quotes. `false` does not switch the
   name off there: btodo then records your account.
 - btodo reads one config file, and one environment table of that file. A
