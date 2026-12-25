@@ -13,7 +13,7 @@ from textual.app import ComposeResult
 from textual.binding import Binding, BindingType
 from textual.containers import Horizontal, VerticalScroll
 from textual.content import Content
-from textual.events import Event, Key
+from textual.events import Event, Key, Paste
 from textual.geometry import Size
 from textual.message import Message
 from textual.screen import Screen
@@ -33,6 +33,8 @@ from .task_page import Block, Entry, QuestionPage
 T = TypeVar('T')
 # The keys that a form takes while its write runs.
 _QUIT_KEYS = ('ctrl+c', 'ctrl+q')
+# A paste stands in the row of the keys under this name.
+_PASTE = 'paste'
 _NO_TITLE = 'a title is needed: type one, then press enter'
 _ENTER_AGAIN = 'press enter again to add the task'
 
@@ -157,15 +159,15 @@ class FormScreen(FreshScreen[None]):
             if self.is_fresh(event):
                 self.focus_next()
 
-    def _receive(self, field: 'FormField', event: Key) -> bool:
-        """Do what a key in `field` stands for.
+    def _receive(self, field: 'FormField', event: Key | Paste) -> bool:
+        """Do what a key or a paste in `field` stands for.
 
         The answer says whether the field, or the program, goes on with the
         key.
         """
         if not self.is_fresh(event):
             return False
-        name = event.key
+        name = event.key if isinstance(event, Key) else _PASTE
         role = self._keys.role(name, event.time)
         if self._held and role in (Role.PASS_AFTER_BREAK, Role.BREAK):
             self._held.cancel()
@@ -185,9 +187,13 @@ class FormScreen(FreshScreen[None]):
         if role is Role.SEND:
             self.action_send()
             return False
+        if isinstance(event, Paste):
+            field.put(event.text)
         return role is not Role.BREAK
 
-    def _end_line(self, field: 'FormField', event: Key, role: Role) -> None:
+    def _end_line(
+        self, field: 'FormField', event: Key | Paste, role: Role
+    ) -> None:
         """Put a space for the last line break, if `event` is more text.
 
         A click can move the cursor away from the line break, and no space
@@ -195,9 +201,10 @@ class FormScreen(FreshScreen[None]):
         a tab of a paste still comes to the same field.
         """
         here = (field, field.selection)
-        if event.is_printable and self._broken == here:
+        is_text = isinstance(event, Paste) or event.is_printable
+        if is_text and self._broken == here:
             field.put(' ')
-        if event.key != 'tab':
+        if not (isinstance(event, Key) and event.key == 'tab'):
             self._broken = here if role is Role.BREAK else None
 
     def _say(self, hint: str) -> None:
@@ -314,12 +321,21 @@ class FormField(Input):
             event.stop()
             event.prevent_default()
 
+    def on_paste(self, event: Paste) -> None:
+        """Give a paste to the form: the base would take its first line."""
+        event.prevent_default()
+        self._receive(self, event)
+
     def put(self, text: str) -> None:
         """Put `text` at the cursor, in place of what is selected."""
         self.replace(text, *self.selection)
 
+    def replace(self, text: str, start: int, end: int) -> None:
+        """Put `text` in a range: each new text of a field passes here."""
+        super().replace(' '.join(text.splitlines()), start, end)
 
-Receive = Callable[[FormField, Key], bool]
+
+Receive = Callable[[FormField, Key | Paste], bool]
 
 
 class BlockText(Widget):
