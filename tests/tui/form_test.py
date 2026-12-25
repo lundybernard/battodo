@@ -220,6 +220,19 @@ class QuietTimeTests(IsolatedAsyncioTestCase):
 
                 t.assertEqual(ret, expected)
 
+    async def test_after_form(t) -> None:
+        app = todo_app(t, t.source)
+        ret = []
+
+        async with app.run_test() as pilot:
+            await pilot.press('o')
+            for time, name in ((0, 'escape'), (0.25, 'o'), (1.25, 'o')):
+                app.post_message(key_at(t.start + time, name))
+                await settled(pilot)
+                ret.append(forms(app))
+
+        t.assertEqual(ret, [0, 0, 1])
+
     async def test_hint(t) -> None:
         for label, keys in (('the home screen', []), ('a list', ['enter'])):
             with t.subTest(label):
