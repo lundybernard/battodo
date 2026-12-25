@@ -70,7 +70,7 @@ jobs:
         with:
           pixi-version: v0.85.0
           locked: true
-          environments: test
+          environments: tui
       - run: HYPOTHESIS_PROFILE=ci pixi run --locked fuz
 
   # A survivor does not fail this job: mutmut exits 0 with survivors.

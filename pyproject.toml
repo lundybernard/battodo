@@ -161,8 +161,9 @@ mutate = { depends-on = [{ task = "_mutate", environment = "mutation" }] }
 # fuz: the property suite searches with random inputs. The
 # HYPOTHESIS_PROFILE variable picks the budget: dev runs 100 examples,
 # ci runs 1000. The HYPOTHESIS_EXAMPLES variable replaces the example
-# count of that profile. See tests/property/__init__.py.
-fuz = { depends-on = [{ task = "_property", environment = "test" }] }
+# count of that profile. See tests/property/__init__.py. The suite covers
+# the widget modules too, so it runs in the environment with Textual.
+fuz = { depends-on = [{ task = "_property", environment = "tui" }] }
 # test-module runs while a test is written, check at each commit, and
 # final-check one time, in the final review of a PR.
 # final-check leaves out scripts/check-install.sh, because a task activates
@@ -173,7 +174,7 @@ test-module = { args = ["module"], depends-on = [
 check = { depends-on = ["tests"] }
 final-check = { depends-on = [
     "matrix",
-    { task = "_property_ci", environment = "test" },
+    { task = "_property_ci", environment = "tui" },
     { task = "_remove_mutants", environment = "mutation" },
     "mutate",
     { task = "_survivors", environment = "mutation" },
