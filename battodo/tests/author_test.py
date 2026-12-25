@@ -1,11 +1,19 @@
 from typing import Any
 from unittest import TestCase
+from unittest.mock import Mock
 
 from ..author import Author, RefusalError
 
 
 class AuthorTests(TestCase):
     """Unit tests for battodo.author.Author."""
+
+    def test_from_config(t) -> None:
+        conf: Any = Mock(spec=['actor'], actor='agent')
+
+        ret = Author.from_config(conf, 'tui')
+
+        t.assertEqual(ret, Author('agent', 'tui'))
 
     def test___post_init__(t) -> None:
         names = {

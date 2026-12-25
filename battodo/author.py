@@ -4,6 +4,8 @@ import re
 from dataclasses import dataclass
 from typing import Literal
 
+from batconf import Configuration
+
 from .refusal import RefusalError
 
 FrontEnd = Literal['cli', 'tui']
@@ -44,6 +46,17 @@ class Author:
                 f'choose one of {", ".join(_FRONT_ENDS)}',
                 field='front_end',
             )
+
+    @classmethod
+    def from_config(cls, conf: Configuration, front_end: FrontEnd) -> 'Author':
+        """The author of a write, from a resolved configuration.
+
+        Raises
+        ------
+        RefusalError
+            `front_end` is unknown.
+        """
+        raise NotImplementedError
 
 
 def _refuse_unfit(name: str) -> None:
