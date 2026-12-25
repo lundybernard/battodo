@@ -6,7 +6,13 @@ from unittest import IsolatedAsyncioTestCase
 from tests.sources import write
 
 from .apps import painted, todo_app
-from .closes import close_source, no_quiet_time, settled
+from .closes import (
+    after_real_keys,
+    close_source,
+    key_at,
+    no_quiet_time,
+    settled,
+)
 from .form_fields import fill, no_burst, send
 
 
@@ -46,6 +52,25 @@ class CursorTests(IsolatedAsyncioTestCase):
 
                 t.assertNotIn('Task 40', ret)
                 t.assertIn('Task 41', ret)
+
+
+class HintTests(IsolatedAsyncioTestCase):
+    """End-to-end tests for the cursor below the hint of an early `o`."""
+
+    async def test_cursor(t) -> None:
+        start = after_real_keys()
+        app = todo_app(t, long_source(t), top='60')
+
+        async with app.run_test() as pilot:
+            app.post_message(key_at(start, 'G'))
+            app.post_message(key_at(start + 0.125, 'o'))
+            await settled(pilot)
+            await pilot.pause()
+            hint = app.screen.query_one('#hint').display
+            ret = painted(app, 'LineList')
+
+        t.assertTrue(hint)
+        t.assertIn('Task 49', ret)
 
 
 def long_source(t: IsolatedAsyncioTestCase) -> Path:

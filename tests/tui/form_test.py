@@ -12,8 +12,15 @@ from tests.environment import ACTOR_VAR
 from tests.sources import file_texts, source_dir, write
 
 from .apps import cursor, footer, rendered, shown, todo_app
-from .closes import close_source, no_quiet_time, settled, until
-from .form_fields import focused, forms, typed
+from .closes import (
+    after_real_keys,
+    close_source,
+    key_at,
+    no_quiet_time,
+    settled,
+    until,
+)
+from .form_fields import added, focused, forms, typed
 
 WRITER = """\
 Writer
@@ -33,6 +40,7 @@ class FormScreenTests(IsolatedAsyncioTestCase):
     maxDiff = None
 
     def setUp(t) -> None:
+        no_quiet_time(t)
         t.source = close_source(t)
         write(t.source, 'b [b]list', '- [ ] One')
         write(t.source, 'c-list')
@@ -152,7 +160,6 @@ class FormScreenTests(IsolatedAsyncioTestCase):
         t.assertEqual(ret, (0, NO_NAME))
 
     async def test_running(t) -> None:
-        no_quiet_time(t)
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(200, 24)) as pilot:
@@ -163,6 +170,75 @@ class FormScreenTests(IsolatedAsyncioTestCase):
 
         t.assertEqual(ret[0], 0)
         t.assertIn("closing 'A [b]task[/b]': ", ret[1])
+
+
+class QuietTimeTests(IsolatedAsyncioTestCase):
+    """End-to-end tests for the time without a key before an `o`.
+
+    Each key has a time of its own, so no test waits for one.
+    """
+
+    def setUp(t) -> None:
+        t.source = close_source(t)
+        t.start = after_real_keys()
+
+    async def test_text(t) -> None:
+        for pause in (0.125, 0.25):
+            with t.subTest(pause=pause):
+                app = todo_app(t, t.source)
+                ret = []
+
+                async with app.run_test() as pilot:
+                    for place, name in enumerate((*'to go home', 'enter')):
+                        time = t.start + place * pause
+                        app.post_message(key_at(time, name))
+                        await settled(pilot)
+                        ret.append(forms(app))
+
+                t.assertEqual(ret, [0] * 11)
+                t.assertEqual(added(t.source), [])
+
+    async def test_open(t) -> None:
+        for label, keys, expected in (
+            ('an o too soon', [(0, 'j'), (0.4375, 'o')], 0),
+            ('an o after the time', [(0, 'j'), (0.5, 'o')], 1),
+            (
+                'a second o too soon',
+                [(0, 'j'), (0.25, 'o'), (1.125, 'o')],
+                0,
+            ),
+            ('a second o', [(0, 'j'), (0.25, 'o'), (1.25, 'o')], 1),
+        ):
+            with t.subTest(label):
+                app = todo_app(t, t.source)
+
+                async with app.run_test() as pilot:
+                    for time, name in keys:
+                        app.post_message(key_at(t.start + time, name))
+                    await settled(pilot)
+                    ret = forms(app)
+
+                t.assertEqual(ret, expected)
+
+    async def test_hint(t) -> None:
+        for label, keys in (('the home screen', []), ('a list', ['enter'])):
+            with t.subTest(label):
+                app = todo_app(t, t.source)
+
+                async with app.run_test(size=(40, 10)) as pilot:
+                    await pilot.press(*keys)
+                    before = app.screen.query_one('#hint').display
+                    for time, name in ((0, 'j'), (0.125, 'o')):
+                        app.post_message(key_at(t.start + time, name))
+                    await settled(pilot)
+                    ret = shown(app, '#hint')
+                    app.post_message(key_at(t.start + 2, 'o'))
+                    await settled(pilot)
+                    await pilot.press('escape')
+                    after = app.screen.query_one('#hint').display
+
+                t.assertEqual(ret, 'Wait a moment, then press o again.')
+                t.assertEqual((before, after), (False, False))
 
 
 class EarlyKeyTests(IsolatedAsyncioTestCase):
@@ -213,11 +289,13 @@ class EarlyKeyTests(IsolatedAsyncioTestCase):
         t.assertEqual(ret, (1, ['', '', '', ''], None))
 
     async def test_burst(t) -> None:
+        start = after_real_keys()
         app = todo_app(t, t.source)
 
         async with app.run_test() as pilot:
-            app.post_message(Key('o', 'o'))
-            app.post_message(Key('o', 'o'))
+            # The program was busy between the two.
+            app.post_message(key_at(start, 'o'))
+            app.post_message(key_at(start + 2, 'o'))
             await until(lambda: forms(app) == 1)
             # The form is on the stack, and it is not painted yet.
             for key in 'quit':
