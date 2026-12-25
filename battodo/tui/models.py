@@ -46,8 +46,10 @@ class HomePage:
         """The time of the view, and the lists whose window is open."""
         if self._view.value is None:
             return ''
-        stamp = f'{self._view.value.now:%A %Y-%m-%d %H:%M}'
-        return one_line(f'{stamp}{_active_lists(self._view.value)}')
+        return one_line(
+            f'{self._view.value.now:%A %Y-%m-%d %H:%M}'
+            f'{_active_lists(self._view.value)}'
+        )
 
     @property
     def note(self) -> str:
