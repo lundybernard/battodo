@@ -333,6 +333,7 @@ omit = [
     # A widget module imports Textual, and the unit suite runs without it.
     # The `tui` task holds each one at 100%.
     "battodo/tui/app.py",
+    "battodo/tui/forms.py",
     "battodo/tui/screens.py",
 ]
 
