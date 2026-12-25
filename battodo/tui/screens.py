@@ -1,7 +1,7 @@
 """The screens of the terminal UI: a widget module, which imports Textual.
 
-A widget takes text as `Content`, which reads no markup. A page of
-`models.py` has passed each text through the filter.
+A widget takes text as `Content`, which reads no markup. A page has passed
+each text through the filter.
 """
 
 from collections.abc import Iterable, Sequence
@@ -28,11 +28,11 @@ from .models import (
     ListLine,
     ListPage,
     TaskKey,
-    TaskPage,
     column_widths,
     position_after,
 )
 from .session import Session
+from .task_page import TaskPage
 
 # The home screen has no such key, because no screen is below it.
 _BACK = Binding('h,escape', 'app.pop_screen', 'Back')

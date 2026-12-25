@@ -3,7 +3,7 @@ from typing import Any
 from unittest import TestCase
 from unittest.mock import Mock
 
-from ..models import Answer, Block, Note, TaskKey, TaskPage
+from ..task_page import Answer, Block, Note, TaskKey, TaskPage
 
 BARE = {
     'title': 'A task',
@@ -20,7 +20,7 @@ BARE = {
 
 
 class TaskPageTests(TestCase):
-    """Unit tests for battodo.tui.models.TaskPage."""
+    """Unit tests for battodo.tui.task_page.TaskPage."""
 
     def setUp(t) -> None:
         t.task = a_task(title='A \x1btask')

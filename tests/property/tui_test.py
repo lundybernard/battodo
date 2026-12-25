@@ -14,9 +14,10 @@ from textual.style import Style
 from textual.visual import RenderOptions
 
 from battodo.tui.app import TodoApp
-from battodo.tui.models import COLUMNS, HomePage, ListPage, TaskLine, TaskPage
+from battodo.tui.models import COLUMNS, HomePage, ListPage, TaskLine
 from battodo.tui.screens import CellRow
 from battodo.tui.session import Answer, Note
+from battodo.tui.task_page import TaskPage
 
 # Each range of characters that a screen never shows, beside the controls, the
 # line separators, and the surrogates.
@@ -91,7 +92,7 @@ class TodoAppTests(TestCase):
 
 
 class PageTests(TestCase):
-    """Property tests for the pages of battodo.tui.models."""
+    """Property tests for the pages of the terminal UI."""
 
     @given(TEXTS, TEXTS, TEXTS, TEXTS)
     def test_lines(
