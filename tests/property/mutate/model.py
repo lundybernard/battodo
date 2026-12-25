@@ -108,6 +108,15 @@ def sought(lists: dict[str, str], selector: str) -> Answer:
     return next(task for task in tasks if task[2] is found[2])
 
 
+def open_ids(lists: dict[str, str]) -> set[str | None]:
+    """The id of each open task of the lists."""
+    return {
+        ancestry[-1].task_id
+        for *_, ancestry in placed(lists)
+            if not ancestry[-1].done
+    }  # fmt: skip
+
+
 def foreseen(
     model: Callable[..., 'Outcome'],
     before: Source,

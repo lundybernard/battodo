@@ -50,8 +50,8 @@ from .model import (
     list_selectors,
     new_ids,
     observed,
+    open_ids,
     path_of,
-    placed,
     reached,
     snapshot,
     sought,
@@ -500,15 +500,6 @@ def updated(
     event = Appended('TaskUpdated', f'task/{task_id}', payload, name)
     after = Source(lists, before.log, journal(before, [event]))
     return Outcome(f'{entry}\n{SOURCE}/{name}', after)
-
-
-def open_ids(lists: dict[str, str]) -> set[str | None]:
-    """The id of each open task of the lists."""
-    return {
-        ancestry[-1].task_id
-        for *_, ancestry in placed(lists)
-            if not ancestry[-1].done
-    }  # fmt: skip
 
 
 def reached_task(
