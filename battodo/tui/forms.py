@@ -37,6 +37,8 @@ _QUIT_KEYS = ('ctrl+c', 'ctrl+q')
 _PASTE = 'paste'
 _NO_TITLE = 'a title is needed: type one, then press enter'
 _ENTER_AGAIN = 'press enter again to add the task'
+_AGAIN = 'press escape again to drop what you typed'
+_WAIT = 'wait a moment, then press escape again'
 
 
 class FreshScreen(Screen[T]):
@@ -103,7 +105,7 @@ class FormScreen(FreshScreen[None]):
     """The form for a new task of a list that the screen `below` shows."""
 
     BINDINGS: ClassVar[list[BindingType]] = [
-        Binding('escape', 'dismiss', 'Back'),
+        Binding('escape', 'leave', 'Back'),
     ]
     # What the form says of the last key, below the notices of a write.
     _hint = ''
@@ -111,6 +113,8 @@ class FormScreen(FreshScreen[None]):
     _held: TimerHandle | None = None
     # The place where a line break of a paste waits for the text after it.
     _broken: 'tuple[FormField, Selection] | None' = None
+    # Whether the last key was an Escape that asked for a second one.
+    _leaving = False
 
     class Sent(Message):
         """The user sends the form, on `screen`."""
@@ -162,10 +166,10 @@ class FormScreen(FreshScreen[None]):
     def _receive(self, field: 'FormField', event: Key | Paste) -> bool:
         """Do what a key or a paste in `field` stands for.
 
-        The answer says whether the field, or the program, goes on with the
-        key.
+        The answer says whether the field, or the program, goes on with a
+        key. A key can still wait for the field after the form is gone.
         """
-        if not self.is_fresh(event):
+        if not (self.is_active and self.is_fresh(event)):
             return False
         name = event.key if isinstance(event, Key) else _PASTE
         role = self._keys.role(name, event.time)
@@ -181,8 +185,15 @@ class FormScreen(FreshScreen[None]):
         if self._session.writes:
             return name in _QUIT_KEYS
         if role is Role.DROP:
+            if self._leaving:
+                self._say(_WAIT)
             return False
         self._end_line(field, event, role)
+        # The bindings would run after the keys that wait for the field.
+        if name == 'escape':
+            self.action_leave()
+            return False
+        self._leaving = False  # pragma: no mutate
         self._say(_ENTER_AGAIN if role is Role.BREAK else '')
         if role is Role.SEND:
             self.action_send()
@@ -212,6 +223,18 @@ class FormScreen(FreshScreen[None]):
         if hint != self._hint:
             self._hint = hint
             self.show()
+
+    def action_leave(self) -> None:
+        """Go back, or ask for a second Escape before a typed text goes."""
+        if self._leaving or not any(row.text for row in self._rows):
+            self.dismiss()
+        else:
+            self._leaving = True
+            self._say(_AGAIN)
+
+    def action_scroll_banner(self, lines: int) -> None:
+        """Scroll a banner that is longer than its part of the screen."""
+        self._banner.scroll_relative(y=lines)
 
     def action_send(self) -> None:
         """Send the form, unless the next key shows that Enter was text."""
@@ -307,6 +330,8 @@ class FormField(Input):
         Binding('enter', 'screen.send', 'Add'),
         Binding('up', 'app.focus_previous', show=False),
         Binding('down', 'app.focus_next', show=False),
+        Binding('ctrl+down', 'screen.scroll_banner(1)', show=False),
+        Binding('ctrl+up', 'screen.scroll_banner(-1)', show=False),
     ]
 
     def __init__(self, hint: str, receive: 'Receive') -> None:
