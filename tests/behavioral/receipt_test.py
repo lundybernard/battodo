@@ -24,7 +24,7 @@ from battodo.lib import (
 )
 from tests.environment import NOW, configured
 from tests.import_script import run_script
-from tests.sources import empty_dir, source_dir, write
+from tests.sources import empty_dir, fault_after_write, source_dir, write
 
 A_TASK = '- [ ] A task [P:3] [ID:ta01ab]'
 A_REPEAT = '- [ ] A chore [DUE:2026-08-01] [REPEAT:7d] [ID:ch01ab]'
@@ -208,6 +208,51 @@ class TaskReceiptTests(TestCase):
         t.assertIsNone(closed.task)
         t.assertEqual(reopened.task.title, 'A task with no id')
         t.assertEqual(reopened.task_id, closed.task_id)
+
+    # The draw of an id is random, so the test pins it.
+    @patch('battodo.lists.new_task_id', autospec=True)
+    def test_failed_read(t, new_task_id: MagicMock) -> None:
+        """A write that is done gives a receipt, also where its read fails."""
+        new_task_id.return_value = 'nw01ab'
+        # Each case: what happens to another list after the write, and the
+        # error of its read. It names the list by `{path}`.
+        not_utf8 = (
+            "'utf-8' codec can't decode byte 0xff in position 0: "
+            'invalid start byte'
+        )
+        cases: dict[str, tuple[Callable[[Path], object], str]] = {
+            'a list with no read permission': (
+                lambda other: other.chmod(0),
+                f"[Errno {EACCES}] {strerror(EACCES)}: '{{path}}'",
+            ),
+            'a list that is not UTF-8': (
+                lambda other: other.write_bytes(b'\xff'),
+                not_utf8,
+            ),
+        }
+        for name, (fault, error) in cases.items():
+            with t.subTest(name):
+                conf, path = a_source(t)
+                other = write(path.parent, 'b-list')
+
+                with fault_after_write(partial(fault, other)):
+                    ret = add_item(
+                        conf,
+                        NOW,
+                        front_end='cli',
+                        list_name='a-list',
+                        title='A new task',
+                    )
+
+                entry = '- [ ] A new task [ADDED:2026-08-05] [ID:nw01ab]'
+                warning = (
+                    f'warning: {error.format(path=other)}; '
+                    'the change is written: do not repeat the change'
+                )
+                t.assertEqual((ret.task, ret.task_id), (None, 'nw01ab'))
+                t.assertEqual((ret.entries, ret.path), ((entry,), path))
+                t.assertEqual(ret.warnings, (warning,))
+                t.assertIn(entry, path.read_text(encoding='utf-8'))
 
 
 class SourceWriteReceiptTests(TestCase):

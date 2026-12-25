@@ -4,12 +4,15 @@ Not named `*_test.py`, so the discovery pattern imports it without
 collecting it.
 """
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from shutil import copytree
 from tempfile import TemporaryDirectory
 from unittest import TestCase
+from unittest.mock import patch
+
+from battodo.lists import TodoSource
 
 _PARKED = '<!-- battodo:parked -->'
 
@@ -64,6 +67,18 @@ def write(source: Path, name: str, *items: str, parked: bool = False) -> Path:
         encoding='utf-8',
     )
     return path
+
+
+@contextmanager
+def fault_after_write(fault: Callable[[], object]) -> Iterator[None]:
+    """Run `fault` between a write of a task and the read for its receipt."""
+
+    def read(directory: Path) -> TodoSource:
+        fault()
+        return TodoSource(directory)
+
+    with patch('battodo.receipt.TodoSource', autospec=True, side_effect=read):
+        yield
 
 
 def held(source: Path) -> dict[str, bytes]:
