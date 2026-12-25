@@ -31,7 +31,7 @@ from battodo.present import (
 )
 from battodo.refusal import RefusalError
 from battodo.selector import SelectionError
-from tests.environment import TZ
+from tests.environment import ACTOR, TZ
 from tests.sources import temporary_source
 
 from ..item_test import item_selectors
@@ -147,9 +147,10 @@ def written(before: Source) -> Iterator[Path]:
 
 def configuration(directory: Path) -> Mock:
     """A resolved configuration that names `directory` as the source."""
-    conf = Mock(spec=['view', 'source_dir'])
+    conf = Mock(spec=['view', 'source_dir', 'actor'])
     conf.view = Mock(spec=[])
     conf.source_dir = str(directory)
+    conf.actor = ACTOR
     return conf
 
 

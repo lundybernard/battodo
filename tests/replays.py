@@ -11,7 +11,6 @@ from pathlib import Path
 from typing import Any
 from unittest import TestCase
 
-from battodo.conf import GlobalConfig, ViewConfig
 from battodo.journal import Journal
 from battodo.lib import (
     add_item,
@@ -20,7 +19,7 @@ from battodo.lib import (
     complete_item,
     update_item,
 )
-from tests.environment import TZ
+from tests.environment import TZ, configured
 from tests.journals import an_import
 from tests.sources import source_dir
 
@@ -220,7 +219,7 @@ def written_source(t: TestCase) -> Path:
 
 def write_once(source: Path, write: Any, inputs: dict[str, Any]) -> None:
     """Run one function of `lib` on the source, at a fixed clock."""
-    conf = GlobalConfig(ViewConfig(), source_dir=str(source))
+    conf = configured({'source_dir': str(source)})
     now = datetime(2026, 8, 1, 12, tzinfo=TZ)
     write(conf, now, **inputs)
 
