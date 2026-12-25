@@ -24,6 +24,9 @@ class TaskReceipt:
     task : TaskNode or None
         The task as it stands after the write. None when the task is not
         open.
+    task_id : str
+        The id of the task that the write made, changed or closed, also
+        where `task` is None. A close gives a task without an id a new one.
     entries : tuple[str, ...]
         The task line as written. For a close, each log record.
     path : Path
@@ -51,7 +54,7 @@ class TaskReceipt:
         selection = TaskSelection(source, written.task_id)
         return cls(
             task=selection.by_id(written.path),
-            task_id='',
+            task_id=written.task_id,
             entries=tuple(entries),
             path=written.path,
             warnings=written.warnings,

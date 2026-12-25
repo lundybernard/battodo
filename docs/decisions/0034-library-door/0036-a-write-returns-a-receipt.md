@@ -16,10 +16,11 @@ line.
 
 ## Decision
 
-**A write returns a receipt: the task after the write, the lines and the
-file that it wrote, and the warnings of that write.** The door reads the
-task under the same lock as the write. It is absent when the task is no
-longer open. A write to a list returns a receipt without a task.
+**A write returns a receipt: the task after the write, its id, the lines
+and the file that it wrote, and the warnings of that write.** The door reads
+the task under the same lock as the write. It is absent when the task is no
+longer open, and the id is still there. A write to a list returns a receipt
+without a task.
 
 **Nothing below the door prints.** The front end shows the warnings of the
 receipt. The CLI prints them to stderr, as the library does on `main`.
@@ -72,6 +73,9 @@ write. A read after the lock can show the change of another program.
 
 - A front end can keep the cursor on a new task, and show the next date of
   a repeating one, without a second call.
+- A front end can name a task that it closed, such as to read its history.
+  A close gives a task without an id a new one, and no line of the receipt
+  holds it.
 - The task in a receipt is found by its id. A selector would fall back to
   a part of a title.
 - A new write below the door returns its warnings. A test refuses a print

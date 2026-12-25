@@ -103,8 +103,8 @@ init_source(conf) -> SourceReceipt
 Four frozen dataclasses in a new module, `battodo/receipt.py`:
 
 ```python
-TaskReceipt(task: TaskNode | None, entries: tuple[str, ...], path: Path,
-            warnings: tuple[str, ...])
+TaskReceipt(task: TaskNode | None, task_id: str, entries: tuple[str, ...],
+            path: Path, warnings: tuple[str, ...])
 ListReceipt(path: Path, warnings: tuple[str, ...])
 BackfillReceipt(stamped: dict[str, int], warnings: tuple[str, ...])
 SourceReceipt(path: Path, created: bool)
@@ -113,7 +113,9 @@ SourceReceipt(path: Path, created: bool)
 - `task` is the task that the call names, or the new task, read again under
   the lock and found by its exact id. It is `None` when no open task has
   that id.
-- The door takes that id from the write object. `Addition`,
+- `task_id` is that id, also where `task` is `None`. A close gives a task
+  without an id a new one, and `entries` does not hold it.
+- The door takes `task_id` from the write object. `Addition`,
   `SubtaskAddition`, `Update`, `Reopen`, `Annotation` and `Completion` each
   gain a public `task_id: str`, the id that the write gave the task or
   found on it. On `main`, each one holds it in private attributes.
