@@ -1,6 +1,13 @@
 from datetime import date, datetime
 from unittest import TestCase
-from unittest.mock import MagicMock, Mock, call, patch, sentinel
+from unittest.mock import (
+    MagicMock,
+    Mock,
+    PropertyMock,
+    call,
+    patch,
+    sentinel,
+)
 
 from ..task import RefusalError, Task
 
@@ -19,7 +26,9 @@ class TaskTests(TestCase):
 
         t.source = sentinel.source
         t.tk = Task(t.source, 'a selector', TODAY, sentinel.zone)
-        t.selection = MagicMock(spec=['record'])
+        t.selection = MagicMock(
+            spec=['record', 'require_id', 'has_open_id', 'checked_off']
+        )
         t.selection.record = MagicMock(spec=['path', 'doc', 'ancestry'])
 
         t.now = Mock(spec=datetime)
@@ -42,6 +51,14 @@ class TaskTests(TestCase):
 
         with t.subTest('and the zone'):
             t.assertIs(task.zone, t.now.tzinfo)
+
+        with t.subTest('the id of a closed task refuses only on request'):
+            refusing = Task.from_config(
+                t.conf, t.now, selector='a selector', refuse_closed=True
+            )
+
+            t.assertIs(task._refuse_closed, False)
+            t.assertIs(refusing._refuse_closed, True)
 
         with t.subTest('a given date is that day instead'):
             task = Task.from_config(
@@ -320,6 +337,85 @@ class TaskTests(TestCase):
         t.tk.selection = t.selection
         ret = t.tk.path
         t.assertIs(ret, t.selection.record.path)
+
+    @patch.object(Task, '_known', new_callable=PropertyMock)
+    def test__record(t, known: PropertyMock) -> None:
+        t.selection.require_id.side_effect = ValueError(
+            'no open task has the id'
+        )
+        t.tk.selection = t.selection
+
+        with t.subTest('default parameters: no search for a known task'):
+            known.side_effect = AssertionError
+            t.selection.has_open_id = False
+
+            ret = t.tk._record
+
+            t.assertIs(ret, t.selection.record)
+
+        with t.subTest('an open task has the id: no search either'):
+            t.selection.has_open_id = True
+
+            ret = t.refusing()._record
+
+            t.assertIs(ret, t.selection.record)
+
+        with t.subTest('the selector is the id of no task: one search'):
+            known.reset_mock(side_effect=True)
+            known.return_value = False
+            t.selection.has_open_id = False
+            task = t.refusing()
+
+            ret = task._record
+            again = task._record
+
+            t.assertIs(ret, t.selection.record)
+            t.assertIs(again, ret)
+            known.assert_called_once_with()
+
+        with t.subTest('a task that is not open has the id'):
+            known.reset_mock()
+            known.return_value = True
+            task = t.refusing()
+
+            with t.assertRaises(ValueError) as caught:
+                _ = task._record
+
+            t.assertEqual(str(caught.exception), 'no open task has the id')
+
+    def refusing(t) -> Task:
+        """A task that refuses the id of a closed task."""
+        task = Task(
+            t.source, 'a selector', TODAY, sentinel.zone, refuse_closed=True
+        )
+        task.selection = t.selection
+        return task
+
+    def test__known(t) -> None:
+        t.tk.selection = t.selection
+        t.tk.source = Mock(spec=['journal'])
+        others: dict[str, list[object]] = {
+            'task/another id': [],
+            'a selector': [],
+        }
+        cases = {
+            'the journal has events of the task': (
+                False,
+                {**others, 'task/a selector': []},
+                True,
+            ),
+            'a list alone holds it checked off': (True, others, True),
+            'no task has the id': (False, others, False),
+        }
+
+        for name, (checked_off, streams, expected) in cases.items():
+            with t.subTest(name):
+                t.selection.checked_off = checked_off
+                t.tk.source.journal = Mock(spec=['streams'], streams=streams)
+
+                ret = t.tk._known
+
+                t.assertIs(ret, expected)
 
     def test_doc(t):
         t.tk.selection = t.selection

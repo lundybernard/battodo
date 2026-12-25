@@ -46,10 +46,10 @@ from .model import (
     observed,
     reached,
     snapshot,
-    sought,
     source_lists,
     written,
 )
+from .reopening import named_open
 
 # The options a write reads, by the field each supplies, in the order
 # the write passes them on.
@@ -118,7 +118,6 @@ class AddSubtaskTests(TestCase):
     def test_subtask(t, data: st.DataObject) -> None:
         lists = data.draw(source_lists())
         parent = data.draw(list_selectors(lists))
-        found = sought(lists, parent)
         title = data.draw(supplied_titles())
         some_options = either(st.just({}), supplied_options(SUBTASK_OPTIONS))
         options = data.draw(some_options)
@@ -128,6 +127,7 @@ class AddSubtaskTests(TestCase):
         some_attributes = either(st.just(unnamed), supplied_attributes())
         given = data.draw(some_attributes)
         before = Source(lists, None, [])
+        found = named_open(before, parent)
         expected = foreseen(
             added_below,
             before,
@@ -157,9 +157,9 @@ class AddSubtaskTests(TestCase):
     def test_subtask_alone(t, data: st.DataObject) -> None:
         lists = data.draw(source_lists())
         parent = data.draw(list_selectors(lists))
-        found = sought(lists, parent)
         title = data.draw(whole_titles())
         before = Source(lists, None, [])
+        found = named_open(before, parent)
         expected = foreseen(
             added_below,
             before,

@@ -28,7 +28,7 @@ from .mutate import (
 )
 from .parser import TaskNode, TodoDocument, parse_date
 from .refusal import RefusalError
-from .selector import TaskSelection
+from .selector import TaskRecord, TaskSelection
 from .supplied import SuppliedEdit
 
 
@@ -61,6 +61,9 @@ class Task:
     next one. A `Task` reads its selection once, so a second verb does
     not see what the first one wrote. It refuses the list that the first
     one changed.
+
+    With `refuse_closed`, the id of a closed task refuses, also where the
+    title of an open task holds that id.
     """
 
     def __init__(
@@ -69,11 +72,14 @@ class Task:
         selector: str,
         today: date,
         zone: tzinfo | None,
+        *,
+        refuse_closed: bool = False,
     ) -> None:
         self.source = source
         self.selector = selector
         self.today = today
         self.zone = zone
+        self._refuse_closed = refuse_closed
 
     @classmethod
     def from_config(
@@ -83,6 +89,7 @@ class Task:
         *,
         selector: str,
         date: str | None = None,
+        refuse_closed: bool = False,
     ) -> 'Task':
         """Build a task from a resolved configuration and its inputs.
 
@@ -99,6 +106,7 @@ class Task:
             selector,
             _completion_day(date, now),
             now.tzinfo,
+            refuse_closed=refuse_closed,
         )
 
     def add_subtask(
@@ -316,6 +324,31 @@ class Task:
     def path(self) -> Path:
         """The list file that holds the task."""
         return self.selection.record.path
+
+    @cached_property
+    def _record(self) -> TaskRecord:
+        """The one open task the selector names.
+
+        Cached: each search for a known task builds every stream of the
+        journal.
+
+        Raises
+        ------
+        SelectionError
+            The selector does not name exactly one open task, or it is the
+            id of a closed task and `refuse_closed` is set.
+        """
+        raise NotImplementedError
+
+    @property
+    def _known(self) -> bool:
+        """Whether the selector is the id of a checked-off or recorded task.
+
+        A list can hold a checked-off task that no event records. The
+        journal can hold a subtask without a close, which left its list
+        with its parent.
+        """
+        raise NotImplementedError
 
     @property
     def doc(self) -> TodoDocument:

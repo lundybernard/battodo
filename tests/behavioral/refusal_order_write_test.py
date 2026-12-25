@@ -110,6 +110,12 @@ DATE = Refusal(
     "completion date must be an ISO date, not 'x'",
     field='date',
 )
+CLOSED_ID = Refusal(
+    'id of a closed task',
+    {'selector': 'cl01aa'},
+    "no open task has the id 'cl01aa'",
+    field='selector',
+)
 TWINS = "'twin' matches 2 open tasks: 'A twin', 'Another twin'"
 CLOSED_TWINS = (
     "'closed twin' matches 2 tasks in the journal:\n"
@@ -160,7 +166,7 @@ class WriteRefusalOrderTests(TestCase):
         fields = [LOE, DUE, REPEAT, *TAG_RULES]
         last = [*TITLE_RULES, DESCRIPTION]
 
-        for selector in (MISSING, EMPTY):
+        for selector in (MISSING, EMPTY, CLOSED_ID):
             t.assert_order(write, [ATTRS, NOTE, *fields, selector, *last])
             t.assert_order(write, [ATTRS, NOTE, NO_HOME, *fields, selector])
 
@@ -371,7 +377,7 @@ class WriteRefusalOrderTests(TestCase):
 
             for last in (weekly, odd, weekly_and_odd):
                 t.assert_order(write, [ATTRS, NOTE, DATE, last])
-            for last in (MISSING, EMPTY):
+            for last in (MISSING, EMPTY, CLOSED_ID):
                 t.assert_order(write, [ATTRS, NOTE, NO_HOME, DATE, last])
 
         with t.subTest(case='a scratch'):
@@ -379,7 +385,7 @@ class WriteRefusalOrderTests(TestCase):
                 complete_item, front_end='cli', selector='ta01aa', scratch=True
             )
 
-            for last in (MISSING, EMPTY):
+            for last in (MISSING, EMPTY, CLOSED_ID):
                 t.assert_order(write, [ATTRS, NOTE, DATE, last])
 
     def test_annotate_item(t) -> None:
@@ -398,6 +404,6 @@ class WriteRefusalOrderTests(TestCase):
             annotate_item, front_end='cli', selector='ta01aa', text='A note'
         )
 
-        for selector in (MISSING, EMPTY):
+        for selector in (MISSING, EMPTY, CLOSED_ID):
             t.assert_order(write, [ATTRS, text, NO_HOME, selector])
             t.assert_order(write, [NO_HOME, nothing, selector])

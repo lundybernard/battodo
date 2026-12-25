@@ -107,6 +107,16 @@ class TaskSelection:
                 f'no open task has the id {self._selector!r}', field='selector'
             )
 
+    @property
+    def has_open_id(self) -> bool:
+        """Whether an open task has the selector as its id."""
+        raise NotImplementedError
+
+    @property
+    def checked_off(self) -> bool:
+        """Whether a list holds a checked-off task whose id is the selector."""
+        raise NotImplementedError
+
     def by_id(self, path: Path) -> TaskNode | None:
         """The open task in the list at `path` whose id is the selector.
 

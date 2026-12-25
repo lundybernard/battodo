@@ -33,10 +33,10 @@ from .model import (
     path_of,
     reached,
     snapshot,
-    sought,
     source_lists,
     written,
 )
+from .reopening import named_open
 
 
 class AnnotateItemTests(TestCase):
@@ -51,7 +51,7 @@ class AnnotateItemTests(TestCase):
         log = data.draw(logs())
         given = data.draw(note_inputs())
         before = Source(lists, log, [])
-        found = sought(lists, selector)
+        found = named_open(before, selector)
         expected = foreseen(annotated, before, found, given)
 
         with written(before) as directory:

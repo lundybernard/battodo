@@ -11,7 +11,7 @@ from battodo.parser import OPEN_HEADING, TaskNode, TodoDocument
 from battodo.refusal import RefusalError
 from battodo.selector import SelectionError
 
-from ..task_test import descend
+from ..task_test import Answer, descend
 from .completion import completed, scratched
 from .fields import (
     DESCRIPTION_INDENT,
@@ -37,8 +37,10 @@ from .model import (
     attributes,
     journal,
     new_ids,
+    open_ids,
     path_of,
     placed,
+    sought,
     source_lists,
     state,
 )
@@ -88,6 +90,50 @@ def closed_sources(draw: st.DrawFn) -> Source:
         before = Source(*loads(renamed))
     assume(closes(before))
     return before
+
+
+@st.composite
+def quoted_ids(draw: st.DrawFn) -> tuple[Source, str]:
+    """A source after its closes, and the id of one of the recorded tasks.
+
+    The task is closed, or left its list open with its parent, or is open
+    again under the id. The title of an open task quotes the id, where a
+    task is still open.
+    """
+    before = draw(closed_sources())
+    task_id = draw(st.sampled_from(recorded_ids(before)))
+    places = open_places(before.lists)
+    if not places:
+        return before, task_id
+    place = draw(st.sampled_from(places))
+    file, text, ancestry = placed(before.lists)[place]
+    doc = TodoDocument(text)
+    doc.set_title(ancestry[-1].raw_index, f'A follow-up of {task_id}')
+    lists = {**before.lists, file: doc.text}
+    return before._replace(lists=lists), task_id
+
+
+def named_open(before: Source, selector: str) -> Answer:
+    """The one open task that a write but an update names, or the error.
+
+    A recorded or checked-off id that no open task has matches no title.
+    """
+    done_ids = {
+        ancestry[-1].task_id
+        for *_, ancestry in placed(before.lists)
+            if ancestry[-1].done
+    }  # fmt: skip
+    known_ids = done_ids.union(recorded_ids(before))
+    # A blank selector is refused as an empty one, also where it is an id.
+    if selector.strip() and selector in known_ids - open_ids(before.lists):
+        return f'no open task has the id {selector!r}'
+    return sought(before.lists, selector)
+
+
+def recorded_ids(before: Source) -> list[str]:
+    """The id of each task that an event records, in journal order."""
+    streams = dict.fromkeys(event['stream_id'] for event in before.events)
+    return [stream.removeprefix('task/') for stream in streams]
 
 
 def open_places(lists: dict[str, str]) -> list[int]:

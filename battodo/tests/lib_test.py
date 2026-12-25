@@ -197,7 +197,7 @@ class AddSubtaskTests(TestCase):
             t.addition, [t.addition.entry]
         )
         t.Task.from_config.assert_called_once_with(
-            t.conf, t.now, selector='a-parent'
+            t.conf, t.now, selector='a-parent', refuse_closed=True
         )
         t.parent.add_subtask.assert_called_once_with(
             'A subtask title',
@@ -581,6 +581,7 @@ class CompleteItemTests(TestCase):
                 t.now,
                 selector='a selector',
                 date='a date',
+                refuse_closed=True,
             )
 
         with t.subTest('and is completed with the attributes'):
@@ -603,6 +604,7 @@ class CompleteItemTests(TestCase):
                 t.now,
                 selector='a selector',
                 date=None,
+                refuse_closed=True,
             )
 
         with t.subTest('a scratch closes the task without completing it'):
@@ -721,7 +723,7 @@ class AnnotateItemTests(TestCase):
         )
 
         t.Task.from_config.assert_called_once_with(
-            t.conf, t.now, selector='a selector'
+            t.conf, t.now, selector='a selector', refuse_closed=True
         )
         t.annotate.assert_called_once_with(
             t.SuppliedAttributes.return_value.checked, author=t.author

@@ -16,10 +16,10 @@ from .model import (
     foreseen,
     list_selectors,
     observed,
-    sought,
     source_lists,
     written,
 )
+from .reopening import named_open
 
 
 class CompleteItemTests(TestCase):
@@ -36,7 +36,7 @@ class CompleteItemTests(TestCase):
         scratch = data.draw(st.booleans())
         day = data.draw(completion_days())
         before = Source(lists, log, [])
-        found = sought(lists, selector)
+        found = named_open(before, selector)
         model = scratched if scratch else completed
         expected = foreseen(model, before, found, given, day)
 

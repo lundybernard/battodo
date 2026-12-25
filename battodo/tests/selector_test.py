@@ -169,6 +169,36 @@ class TaskSelectionTests(TestCase):
                 )
                 t.assertEqual(caught.exception.field, 'selector')
 
+    def test_has_open_id(t) -> None:
+        t.child.fields = {'ID': 'zz01ab'}
+        t.sibling.title = 'A task that quotes zz01ab'
+        carrier = TaskRecord(t.path, t.doc, [t.parent, t.child])
+        quoting = TaskRecord(t.path, t.doc, [t.sibling])
+        selection = TaskSelection(t.source, 'zz01ab')
+        cases = {
+            'one of two tasks has the id': ([quoting, carrier], True),
+            'a title alone holds the text': ([quoting], False),
+            'no open task answers': ([], False),
+        }
+        for name, (records, expected) in cases.items():
+            with t.subTest(name):
+                selection.records = records
+                ret = selection.has_open_id
+                t.assertIs(ret, expected)
+
+    def test_checked_off(t) -> None:
+        t.child.fields = {'ID': 'zz01ab'}
+        t.checked.fields = {'ID': 'cc02ab'}
+        cases = {
+            'the id of a checked-off task': ('cc02ab', True),
+            'the id of an open task': ('zz01ab', False),
+            'the title of a checked-off task': ('Checked subtask', False),
+        }
+        for name, (selector, expected) in cases.items():
+            with t.subTest(name):
+                ret = TaskSelection(t.source, selector).checked_off
+                t.assertIs(ret, expected)
+
     def test_by_id(t) -> None:
         t.parent.title = 'A task that quotes zz01ab'
         t.child.fields = {'ID': 'zz01ab'}
