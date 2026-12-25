@@ -10,7 +10,7 @@ from tests.environment import ACTOR_VAR
 from tests.sources import fault_after_write, file_texts, write
 
 from .apps import cursor, footer, shown, styles, todo_app
-from .closes import close_source, questions, settled, written
+from .closes import close_source, no_quiet_time, questions, settled, written
 
 SESSION = 'battodo.tui.session'
 FIELDS = """\
@@ -173,6 +173,7 @@ class WriteTests(IsolatedAsyncioTestCase):
 
     def setUp(t) -> None:
         t.source = close_source(t)
+        no_quiet_time(t)
 
     async def test_record(t) -> None:
         for key, kind in (('d', 'TaskCompleted'), ('x', 'TaskScratched')):
