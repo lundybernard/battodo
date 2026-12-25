@@ -69,12 +69,16 @@ class GlobalConfig:
     `loglevel` names a level for the standard library logger. Its
     default silences every record below an error. `format` names the
     form of the output: text for a terminal, json for an agent.
+
+    `actor` is the name that each new journal record gives its writer.
+    Empty means the name of the account that runs the process (ADR 0038).
     """
 
     view: ViewConfig
     source_dir: str = '~/todo'
     loglevel: str = 'ERROR'
     format: str = 'text'
+    actor: str = ''
 
 
 class ConfigFile:
