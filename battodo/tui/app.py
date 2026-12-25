@@ -1,10 +1,12 @@
 """The Textual app of the terminal UI: a widget module, as `screens.py` is."""
 
 from functools import partial
-from typing import ClassVar
+from typing import Any, ClassVar
 
 from textual.app import App
 from textual.binding import BindingType
+from textual.events import Key
+from textual.screen import Screen
 from textual.worker import Worker, WorkerState
 
 from .closing import Outcome
@@ -13,6 +15,10 @@ from .screens import HomeScreen, PageScreen, TaskScreen
 from .session import Session
 from .task_page import QuestionPage
 from .text import one_line
+
+# A key that the user holds comes again within this time, in seconds. The
+# first repeat is the late one: a common delay is 0.66 seconds.
+_REPEAT = 1.0
 
 
 class TodoApp(App[None]):
@@ -27,11 +33,41 @@ class TodoApp(App[None]):
     def __init__(self, session: Session) -> None:
         super().__init__()
         self._session = session
+        self._last_key: Key | None = None
         self.sub_title = one_line(str(session.source_dir))
 
     def get_default_screen(self) -> HomeScreen:
         """The screen at the bottom of the stack."""
         return HomeScreen(self._session)
+
+    def on_key(self, event: Key) -> None:
+        """Keep a key from a question that does not take it.
+
+        Every key passes here, and Textual then gives it to the highest
+        screen. That screen can be younger than the key.
+        """
+        repeated = self._repeats(event)
+        self._last_key = event
+        refused = isinstance(self._top, QuestionScreen) and not (
+            self._top.takes(event, repeated=repeated)
+        )
+        if refused or self._top is None:
+            event.prevent_default()
+
+    def _repeats(self, key: Key) -> bool:
+        """Whether `key` can come from a key that the user holds."""
+        last = self._last_key
+        if last is None or last.key != key.key:
+            return False
+        return key.time - last.time < _REPEAT
+
+    @property
+    def _top(self) -> Screen[Any] | None:
+        """The highest screen. A program that ends has none.
+
+        Textual fails on a key without a screen.
+        """
+        return self.screen if self.screen_stack else None
 
     def on_task_screen_asked(self, event: TaskScreen.Asked) -> None:
         """Show the question before a close, or the reason for none.
