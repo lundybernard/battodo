@@ -24,15 +24,37 @@ btodo --help
 
 ### Terminal UI
 
-`btodo-tui` is the first scaffold of a terminal UI. It shows one header with
-the path of the configured source, and `q` or `ctrl+c` quits. While text is
-selected, `ctrl+c` copies it instead. The program shows no list yet, and it
-writes nothing. Start it from a clone, in the environment that holds
+`btodo-tui` reads the lists in a terminal UI, and it writes nothing. Start it
+from a clone, in the environment that holds
 [Textual](https://textual.textualize.io/):
 
 ```bash
 pixi run --locked --environment tui btodo-tui
 ```
+
+It has three screens. The home screen shows what `btodo view` shows. From
+there, the title of a list or its count of more tasks opens the list in full.
+A task opens its fields, its description, its subtasks, and its notes.
+
+| Key | Action |
+| --- | --- |
+| `j` or `↓`, `k` or `↑` | move down, or up |
+| `g` or `home`, `G` or `end` | go to the first line, or the last |
+| `l` or `enter` | open the list or the task |
+| `h` or `escape` | go back |
+| `a` | on the home screen: show every list, a parked one too, or not |
+| `r` | read the source again |
+| `q` or `ctrl+c` | quit. While text is selected, `ctrl+c` copies it |
+
+A character that would show nothing, or that would change how the terminal
+shows the text, appears as `�`. A joined emoji appears as its parts in a row.
+A joiner inside a word of an Arabic or Indic script is left out, and a
+non-joiner there stays. Textual measures some spacing marks as zero cells. A
+line in such a script can be cut at the right edge, and on a list its due
+date can move or leave the screen.
+
+A crash report of Textual prints local variables, and these can hold the text
+of a task. Read a report before you share it.
 
 The lock file holds the versions of Textual and its dependencies that a
 security review covers, so the lock is the supported start. An install of
