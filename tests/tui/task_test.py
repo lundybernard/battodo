@@ -7,7 +7,7 @@ from battodo.tui.app import TodoApp
 from tests.journals import ENVELOPE, a_record, write_journal
 from tests.sources import source_dir, write
 
-from .apps import cursor, footer, shown, style, todo_app
+from .apps import cursor, footer, rendered, shown, styles, todo_app
 
 TASK = """\
 A task
@@ -22,8 +22,8 @@ Repeat    7d
 Tags      yard, tools
 Added     2026-08-01
 Description
-A line of the description
-Another line
+  A line of the description
+  Another line
 Subtasks
 [x] A closed step
 [ ] An open step [LOE:2]
@@ -60,15 +60,39 @@ class TaskScreenTests(IsolatedAsyncioTestCase):
                 t.assertFalse(banner)
 
     async def test_styles(t) -> None:
-        app = todo_app(t, t.source)
+        source = source_dir(t)
+        write(
+            source,
+            'a-list',
+            '- [ ] Notes [ID:ab12cd]',
+            '      2026-10-02  Notes',
+            '  - [ ] 2026-10-02  Notes',
+        )
+        write_notes(source, 'Notes\n2026-10-02  Notes')
+        app = todo_app(t, source)
 
         async with app.run_test(size=(80, 40)) as pilot:
             await pilot.press('j', 'enter')
             text = app.screen.query_one('#task')
-            # The title, the name of the first block, and its first line.
-            ret = [style(text, y) for y in (0, 2, 3)]
+            lines = [line.strip() for line in rendered(text)]
+            ret = [
+                (line, *styles(text, y))
+                for y, line in enumerate(lines)
+                    if '-02' in line or line.endswith(('Notes', 'cd'))
+            ]  # fmt: skip
 
-        t.assertEqual(ret, ['bold', 'bold underline', ''])
+        t.assertEqual(
+            ret,
+            [
+                ('Notes', 'bold'),
+                ('ID        ab12cd', 'dim', ''),
+                ('2026-10-02  Notes', ''),
+                ('[ ] 2026-10-02  Notes', 'dim', ''),
+                ('Notes', 'bold underline'),
+                ('2026-10-02  Notes', 'dim', ''),
+                ('2026-10-02  Notes', ''),
+            ],
+        )
 
     async def test_no_id(t) -> None:
         app = todo_app(t, t.source)
@@ -176,7 +200,7 @@ class TaskScreenTests(IsolatedAsyncioTestCase):
             ret = shown(app, '#task')
 
         t.assertEqual(' '.join(ret.split())[:503], title)
-        t.assertIn('\na [b]   tab', ret)
+        t.assertIn('\n  a [b] tab', ret)
 
     async def test_joined_title(t) -> None:
         for label, letter, expected in (

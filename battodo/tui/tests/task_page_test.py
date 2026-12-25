@@ -3,7 +3,7 @@ from typing import Any
 from unittest import TestCase
 from unittest.mock import Mock
 
-from ..task_page import Answer, Block, Note, TaskKey, TaskPage
+from ..task_page import Answer, Block, Entry, Note, TaskKey, TaskPage
 
 BARE = {
     'title': 'A task',
@@ -87,12 +87,17 @@ class TaskPageTests(TestCase):
                 t.assertIs(ret, expected)
 
     def test_blocks(t) -> None:
-        bare = Block(
+        bare = (
             'Fields',
-            'List      a\ufffdlist\nID        -\nRank      6.0\nPriority  3.0',
+            (
+                Entry('List      ', 'a\ufffdlist'),
+                Entry('ID        ', '-'),
+                Entry('Rank      ', '6.0'),
+                Entry('Priority  ', '3.0'),
+            ),
         )
         with t.subTest('a bare task'):
-            ret = t.page.blocks
+            ret = titled(t.page.blocks)
             t.assertEqual(ret, [bare])
 
         with t.subTest('a task with every part'):
@@ -112,25 +117,29 @@ class TaskPageTests(TestCase):
                 )
             )
 
-            ret = t.page.blocks
+            ret = titled(t.page.blocks)
 
+            description = (
+                Entry('  ', 'One\tline'),
+                Entry('  ', 'Another \ufffdline'),
+            )
             steps = (
-                '[x] A \ufffdstep\n'
-                '  [ ] A part [LOE:2] [TAGS:a,b]\n'
-                '[ ] Another [DUE:2026-08-05] [REPEAT:7d]'
+                Entry('[x] ', 'A \ufffdstep'),
+                Entry('  [ ] ', 'A part [LOE:2] [TAGS:a,b]'),
+                Entry('[ ] ', 'Another [DUE:2026-08-05] [REPEAT:7d]'),
             )
             notes = (
-                '2026-08-09  A later\n'
-                '            \ufffdnote\n'
-                '2026-08-07  A note'
+                Entry('2026-08-09  ', 'A later'),
+                Entry('            ', '\ufffdnote'),
+                Entry('2026-08-07  ', 'A note'),
             )
             t.assertEqual(
                 ret,
                 [
                     bare,
-                    Block('Description', 'One\tline\nAnother \ufffdline'),
-                    Block('Subtasks', steps),
-                    Block('Notes', notes),
+                    ('Description', description),
+                    ('Subtasks', steps),
+                    ('Notes', notes),
                 ],
             )
 
@@ -138,12 +147,12 @@ class TaskPageTests(TestCase):
             t.task.description = None
             t.task.children = []
             t.page._notes = Answer(None, (), 'why')
-            ret = t.page.blocks
+            ret = titled(t.page.blocks)
             t.assertEqual(ret, [bare])
 
         with t.subTest('a closed task'):
             t.category.rows = []
-            ret = t.page.blocks
+            ret = titled(t.page.blocks)
             t.assertEqual(ret, [])
 
     def test_fields(t) -> None:
@@ -159,21 +168,28 @@ class TaskPageTests(TestCase):
         t.row.due_below = True
         t.page._key = TaskKey('a\tlist', 'ab12cd', None, 0)
 
-        ret = t.page.blocks
+        ((_, ret),) = titled(t.page.blocks)
 
-        text = (
-            'List         a\ufffdlist\n'
-            'ID           ab12cd\n'
-            'Rank         6.0\n'
-            'Priority     3.0\n'
-            'Effort       8\n'
-            'Due          2026-08-20\n'
-            'Subtask due  2026-08-12\n'
-            'Repeat       7\ufffdd\n'
-            'Tags         yard, a\ufffdtag\n'
-            'Added        2026-07-06'
+        t.assertEqual(
+            ret,
+            (
+                Entry('List         ', 'a\ufffdlist'),
+                Entry('ID           ', 'ab12cd'),
+                Entry('Rank         ', '6.0'),
+                Entry('Priority     ', '3.0'),
+                Entry('Effort       ', '8'),
+                Entry('Due          ', '2026-08-20'),
+                Entry('Subtask due  ', '2026-08-12'),
+                Entry('Repeat       ', '7\ufffdd'),
+                Entry('Tags         ', 'yard, a\ufffdtag'),
+                Entry('Added        ', '2026-07-06'),
+            ),
         )
-        t.assertEqual(ret, [Block('Fields', text)])
+
+
+def titled(blocks: list[Block]) -> list[tuple[str, tuple[Entry, ...]]]:
+    """The title and the entries of each block."""
+    return [(block.title, block.entries) for block in blocks]
 
 
 def a_task(**values: Any) -> Mock:

@@ -2,6 +2,7 @@
 
 from collections.abc import Iterable
 from datetime import UTC, datetime
+from itertools import chain
 from typing import Any
 from unicodedata import category
 from unittest import TestCase
@@ -131,14 +132,20 @@ class PageTests(TestCase):
 
         t.assertEqual(page.heading, replaced(title))
         t.assertFalse(steered(page.banner.replace('\n', '')))
-        fields, description, *_ = blocks = [
-            block.text for block in page.blocks
-        ]
-        t.assertIn(replaced(list_name), fields)
-        for block in blocks:
-            t.assertFalse(steered(block.replace('\n', '').replace('\t', '')))
-        if text:
-            t.assertEqual(description, replaced(text, but='\n\t'))
+        blocks = {block.title: block.entries for block in page.blocks}
+        t.assertEqual(blocks['Fields'][0].text, replaced(list_name))
+        for entry in chain.from_iterable(blocks.values()):
+            t.assertFalse(steered(entry.text.replace('\t', '')))
+        for name, mark in (
+            ('Description', '  '),
+            ('Notes', f'{NOW.date()}  '),
+        ):
+            marks = [entry.mark for entry in blocks.get(name, ())]
+            lines = [entry.text for entry in blocks.get(name, ())]
+            # No line of the text stands without a mark or an indent.
+            t.assertEqual(marks[:1], [mark][: len(marks)])
+            t.assertEqual(''.join(marks[1:]).strip(), '')
+            t.assertEqual('\n'.join(lines), replaced(text, but='\n\t'))
 
 
 class CellRowTests(TestCase):
