@@ -48,7 +48,9 @@ _BLOCK_TITLE = Style(bold=True, underline=True)
 
 
 class PageScreen(Screen[None]):
-    """One page of the last read of a session, in `pane`."""
+    """One page of the last read of a session, in the pane of a subclass."""
+
+    _pane: Widget
 
     DEFAULT_CSS = """
     PageScreen > #title {
@@ -65,17 +67,16 @@ class PageScreen(Screen[None]):
         Binding('K', 'scroll_banner(-1)', 'Banner up', show=False),
     ]
 
-    def __init__(self, session: Session, pane: Widget) -> None:
+    def __init__(self, session: Session) -> None:
         super().__init__()
         self._session = session
-        self._raw_pane = pane
 
     def compose(self) -> ComposeResult:
         """The widgets of the screen."""
         # A screen can close before its widgets are complete, and a `Header`
         # of Textual then ends the program with a traceback.
         yield Static(self._title_line, id='title')
-        yield self._raw_pane
+        yield self._pane
         yield Footer()
 
     @property
@@ -128,18 +129,45 @@ class PageScreen(Screen[None]):
             self.app.push_screen(TaskScreen(self._session, line.key))
 
 
-class HomeScreen(PageScreen):
+class LineScreen(PageScreen):
+    """A page of lines. The user can add a task to a list of the page."""
+
+    BINDINGS: ClassVar[list[BindingType]] = [Binding('o', 'add', 'New')]
+
+    class Asked(Message):
+        """The user asks for the form of a new task, on `screen`."""
+
+        def __init__(self, screen: 'LineScreen', list_name: str) -> None:
+            super().__init__()
+            self.screen = screen
+            self.list_name = list_name
+
+    _pane: 'LinePane'
+
+    def __init__(self, session: Session) -> None:
+        super().__init__(session)
+        self._pane = LinePane()
+
+    def action_add(self) -> None:
+        """Ask the program for the form, if there is a list for the task."""
+        if self._target is not None:
+            self.post_message(self.Asked(self, self._target))
+
+    @property
+    def _target(self) -> str | None:
+        """The name of the list that a new task goes to."""
+        return self._pane.list_name
+
+
+class HomeScreen(LineScreen):
     """The ranked view across the lists, one section per list."""
 
     BINDINGS: ClassVar[list[BindingType]] = [
-        Binding('a', 'every_list', 'Every list')
+        # A longer word moves the last key out of a footer of 80 columns.
+        Binding('a', 'every_list', 'All')
     ]
 
     _every_list = False
-
-    def __init__(self, session: Session) -> None:
-        self._pane = LinePane()
-        super().__init__(session, self._pane)
 
     def show(self) -> None:
         """Show the home page in the pane."""
@@ -152,15 +180,19 @@ class HomeScreen(PageScreen):
         self.show()
 
 
-class ListScreen(PageScreen):
+class ListScreen(LineScreen):
     """One list in full, parked or not."""
 
     BINDINGS: ClassVar[list[BindingType]] = [_BACK]
 
     def __init__(self, session: Session, list_name: str) -> None:
-        self._pane = LinePane()
+        super().__init__(session)
         self._list_name = list_name
-        super().__init__(session, self._pane)
+
+    @property
+    def _target(self) -> str:
+        """The list of the screen, also where it has no line."""
+        return self._list_name
 
     def show(self) -> None:
         """Show the page of the list in the pane."""
@@ -185,10 +217,12 @@ class TaskScreen(PageScreen):
             self.screen = screen
             self.closing = closing
 
+    _pane: 'TaskPane'
+
     def __init__(self, session: Session, key: TaskKey) -> None:
+        super().__init__(session)
         self._pane = TaskPane()
         self._key = key
-        super().__init__(session, self._pane)
 
     def show(self) -> None:
         """Show the page of the task in the pane."""
@@ -250,6 +284,11 @@ class LinePane(Vertical):
         self._note.update(Content(page.note))
         self._note.display = bool(page.note)
         self._lines.show(page.lines)
+
+    @property
+    def list_name(self) -> str | None:
+        """The name of the list under the cursor, or None without a line."""
+        return self._lines.line.list_name if self._lines.line else None
 
 
 class TaskPane(Vertical):
@@ -355,10 +394,15 @@ class LineList(OptionList):
 
     def _position_in(self, lines: Sequence[Line]) -> int:
         """Where the cursor stands in `lines`: on the first one at the start."""
-        option = self.highlighted_option
-        if not isinstance(option, LineOption):
+        if self.line is None:
             return 0
-        return position_after(lines, option.line, self.highlighted or 0)
+        return position_after(lines, self.line, self.highlighted or 0)
+
+    @property
+    def line(self) -> Line | None:
+        """The line under the cursor, or None without one."""
+        option = self.highlighted_option
+        return option.line if isinstance(option, LineOption) else None
 
 
 class LineOption(Option):

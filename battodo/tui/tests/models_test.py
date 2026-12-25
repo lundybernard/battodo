@@ -236,6 +236,7 @@ class TaskLineTests(TestCase):
                 (ret,) = page.lines
 
                 t.assertEqual(ret.key, TaskKey('a-list', task_id, title, 0))
+                t.assertEqual(ret.list_name, 'a-list')
 
 
 class WithNoticesTests(TestCase):

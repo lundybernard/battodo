@@ -5,7 +5,8 @@ Each text of the page is ready for a screen, as in `models.py`.
 
 from dataclasses import dataclass
 
-from .task_page import Block
+from .task_page import Block, Entry, writer_entries
+from .text import one_line
 
 
 @dataclass(frozen=True)
@@ -52,9 +53,10 @@ class FormPage:
     @property
     def target(self) -> Block:
         """The heading of the form, and the name of the list."""
-        raise NotImplementedError
+        entry = Entry('List         ', one_line(self._list_name))
+        return Block('New task', (entry,))
 
     @property
     def writer(self) -> Block:
         """The name that the record gets, and what the name is worth."""
-        raise NotImplementedError
+        return Block('Writer', writer_entries(self._actor))
