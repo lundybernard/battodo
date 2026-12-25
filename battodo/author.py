@@ -2,8 +2,8 @@
 
 import re
 from dataclasses import dataclass
-from os import geteuid  # noqa: F401
-from pwd import getpwuid  # noqa: F401
+from os import geteuid
+from pwd import getpwuid
 from typing import Literal
 
 from batconf import Configuration
@@ -13,9 +13,6 @@ from .refusal import RefusalError
 FrontEnd = Literal['cli', 'tui']
 # Every front end, in the order in which a refusal lists them.
 _FRONT_ENDS: tuple[FrontEnd, ...] = ('cli', 'tui')
-
-# Whom every journal event names as its actor.
-ACTOR = 'agent'
 
 _NAME_RE = re.compile(r'[A-Za-z0-9_][A-Za-z0-9._@+-]{0,63}')
 # A name holds no `:`, so no name reads as an account without one. The
@@ -54,14 +51,26 @@ class Author:
 
     @classmethod
     def from_config(cls, conf: Configuration, front_end: FrontEnd) -> 'Author':
-        """The author of a write, from a resolved configuration.
+        """The author of a write: the configured name, else the account.
+
+        Parameters
+        ----------
+        conf : Configuration
+            The resolved configuration. Only the actor is read.
+        front_end : FrontEnd
+            The front end that writes.
 
         Raises
         ------
         RefusalError
-            `front_end` is unknown.
+            The configured name or `front_end` has another form.
         """
-        return cls(ACTOR, front_end)
+        # batconf raises AttributeError for an item with an empty default.
+        configured = getattr(conf, 'actor', None)
+        if not configured:
+            return cls(_account_name(), front_end)
+        _refuse_unfit(configured)
+        return cls(configured, front_end)
 
 
 def _refuse_unfit(name: str) -> None:
@@ -72,3 +81,17 @@ def _refuse_unfit(name: str) -> None:
             f'and not start with one of .@+-: {name!r}',
             field='actor',
         )
+
+
+def _account_name() -> str:
+    """The name of the account that runs the process.
+
+    `uid:<number>` when the user database has no name for the account, or
+    one that no record can hold.
+    """
+    uid = geteuid()
+    try:
+        name = getpwuid(uid).pw_name
+    except KeyError:
+        name = ''
+    return name if _NAME_RE.fullmatch(name) else f'uid:{uid}'

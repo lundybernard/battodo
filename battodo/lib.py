@@ -18,6 +18,10 @@ UninitializedError where the configured directory is no source. Each one,
 the source by an old name, and where a path of btodo inside the source is
 a symbolic link.
 
+Each function that takes `front_end` raises RefusalError for a `front_end`
+or a configured `actor` that no record can hold, before it reads the
+source. No other function checks `actor`.
+
 Every code path a UI executes runs through this module. The names its
 own input handling needs are re-exported here: the periods, the count
 check, the type of `front_end`, and the refusals. Layout and startup
