@@ -1,4 +1,4 @@
-"""Contract tests for the refusal order of each read that takes a format.
+"""Contract tests for the refusal order of each read of the library.
 
 Each case lists the rules of a call in the order of their refusals, and each
 pair of them is broken in one call.
@@ -12,13 +12,6 @@ from battodo.lib import get_completed, get_history, get_item, get_view
 from .refusals import EMPTY, MISSING, NO_HOME, Refusal, source_and_fixture
 from .refusals import assert_order as assert_refusal_order
 
-FORMAT = Refusal(
-    'format',
-    {},
-    "unknown format 'x'; choose one of text, json",
-    {'format': 'x'},
-    field='format',
-)
 SHOW_ALL = Refusal(
     'view.all',
     {},
@@ -50,7 +43,7 @@ CURVE = Refusal(
 
 
 class ReadRefusalOrderTests(TestCase):
-    """Contract tests for each battodo.lib read that takes a format."""
+    """Contract tests for the reads of battodo.lib that return an object."""
 
     maxDiff = None
     assert_order = assert_refusal_order
@@ -60,7 +53,7 @@ class ReadRefusalOrderTests(TestCase):
 
     def test_get_view(t) -> None:
         read = partial(get_view, show_all=False)
-        values = [SHOW_ALL, TOP, FORMAT, WINDOWS]
+        values = [SHOW_ALL, TOP, WINDOWS]
         # The refusals name the resolved path.
         empty = t.source.resolve() / 'no-lists'
         no_source = t.source.resolve() / 'no-source'
@@ -80,13 +73,12 @@ class ReadRefusalOrderTests(TestCase):
             field='source_dir',
         )
 
-        for form in ('text', 'json'):
-            for source in (NO_HOME, uninitialized):
-                with t.subTest(case=f'the {form} form, {source.rule}'):
-                    t.assert_order(read, [source, *values, CURVE], format=form)
+        for source in (NO_HOME, uninitialized):
+            with t.subTest(case=source.rule):
+                t.assert_order(read, [source, *values, CURVE])
 
-            with t.subTest(case=f'the {form} form, {no_lists.rule}'):
-                t.assert_order(read, [*values, no_lists, CURVE], format=form)
+        with t.subTest(case=no_lists.rule):
+            t.assert_order(read, [*values, no_lists, CURVE])
 
         with t.subTest(case='every list is parked'):
             parked = str(t.source / 'parked')
@@ -139,8 +131,4 @@ class ReadRefusalOrderTests(TestCase):
             field='source_dir',
         )
 
-        for form in ('text', 'json'):
-            with t.subTest(case=f'the {form} form'):
-                t.assert_order(
-                    read, [NO_HOME, FORMAT, period, no_log], format=form
-                )
+        t.assert_order(read, [NO_HOME, period, no_log])

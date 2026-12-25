@@ -29,6 +29,11 @@ class ProgramCommandTests(TestCase):
                 SRC,
                 autospec=True,
                 Command=DEFAULT,
+                ReadCommand=DEFAULT,
+                DigestJsonView=DEFAULT,
+                DigestView=DEFAULT,
+                SelectionJsonView=DEFAULT,
+                View=DEFAULT,
                 _ClocklessCommand=DEFAULT,
                 _ConfigCommand=DEFAULT,
                 backfill_items=DEFAULT,
@@ -46,10 +51,12 @@ class ProgramCommandTests(TestCase):
     def test_view(t) -> None:
         ret = view()
 
-        t.assertIs(ret, t.mocks.Command.return_value)
-        t.mocks.Command.assert_called_once_with(
+        t.assertIs(ret, t.mocks.ReadCommand.return_value)
+        t.mocks.ReadCommand.assert_called_once_with(
             'view',
             t.mocks.get_view,
+            t.mocks.View,
+            t.mocks.SelectionJsonView,
             t.mocks._view_arguments.return_value,
             t.mocks.output_form.return_value,
         )
@@ -65,10 +72,12 @@ class ProgramCommandTests(TestCase):
     def test_completed(t) -> None:
         ret = completed()
 
-        t.assertIs(ret, t.mocks.Command.return_value)
-        t.mocks.Command.assert_called_once_with(
+        t.assertIs(ret, t.mocks.ReadCommand.return_value)
+        t.mocks.ReadCommand.assert_called_once_with(
             'completed',
             t.mocks.get_completed,
+            t.mocks.DigestView,
+            t.mocks.DigestJsonView,
             t.mocks._completed_arguments.return_value,
             t.mocks.output_form.return_value,
         )

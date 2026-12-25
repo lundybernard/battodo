@@ -19,9 +19,7 @@ class GetItemTests(TestCase):
 
     def setUp(t) -> None:
         t.source = source_dir(t)
-        t.conf: Any = configured(
-            {'source_dir': str(t.source), 'format': 'json'}
-        )
+        t.conf: Any = configured({'source_dir': str(t.source)})
 
     def test_description(t) -> None:
         with t.subTest('a ### heading in Open is a line of the task above'):
@@ -84,9 +82,8 @@ class GetItemTests(TestCase):
 
     def titles(t) -> list[str]:
         """The titles of the top-level tasks, the highest rank first."""
-        view = loads(get_view(t.conf, NOW, show_all=True))
-        (category,) = view['categories']
-        return [task['title'] for task in category['tasks']]
+        (category,) = get_view(t.conf, NOW, show_all=True).categories
+        return [row.task.title for row in category.rows]
 
 
 class CompleteItemTests(TestCase):

@@ -6,7 +6,6 @@ from unittest import TestCase
 from unittest.mock import DEFAULT, Mock, PropertyMock, call, patch, sentinel
 
 from ..lib import (
-    RefusalError,
     add_item,
     add_subtask,
     annotate_item,
@@ -130,106 +129,37 @@ class GetListWarningsTests(TestCase):
 class GetViewTests(TestCase):
     """Unit tests for battodo.lib.get_view."""
 
-    def setUp(t):
-        for target in ('Selection', 'View'):
-            patcher = patch(f'{SRC}.{target}', autospec=True)
-            setattr(t, target, patcher.start())
-            t.addCleanup(patcher.stop)
-        t.selection = t.Selection.from_config.return_value
+    @patch(f'{SRC}.Selection', autospec=True)
+    def test_selection(t, selection_class):
+        selection, reads = lazy_object('active', 'categories')
+        selection_class.from_config.return_value = selection
 
-        t.now = sentinel.now
-        t.conf = Mock(spec=['view', 'format'])
-        t.conf.format = 'text'
+        ret = get_view(sentinel.conf, sentinel.now, show_all=True)
 
-    def test_selection(t):
-        get_view(t.conf, t.now, show_all=True)
-        # The configuration is decoded once, by the selection.
-        t.Selection.from_config.assert_called_once_with(
-            t.conf,
-            t.now,
-            show_all=True,
+        t.assertIs(ret, selection)
+        selection_class.from_config.assert_called_once_with(
+            sentinel.conf, sentinel.now, show_all=True
         )
-
-    def test_text(t):
-        rendered = get_view(t.conf, t.now, show_all=True)
-        t.View.assert_called_once_with(t.selection)
-        t.assertEqual(rendered, t.View.return_value.text)
-
-    @patch(f'{SRC}.SelectionJsonView', autospec=True)
-    def test_json(t, selection_json_view):
-        t.conf.format = 'json'
-
-        rendered = get_view(t.conf, t.now, show_all=True)
-
-        selection_json_view.assert_called_once_with(t.selection)
-        t.assertEqual(rendered, selection_json_view.return_value.json)
-        # The JSON view serializes the selection; the text view is not
-        # built.
-        t.View.assert_not_called()
-
-    def test_unknown_format(t):
-        t.conf.format = 'xml'
-
-        with t.assertRaises(RefusalError) as caught:
-            get_view(t.conf, t.now, show_all=True)
-
-        t.assertEqual(
-            str(caught.exception),
-            "unknown format 'xml'; choose one of text, json",
-        )
-        t.assertEqual(caught.exception.field, 'format')
+        # The call reads each value that can refuse, in this order.
+        t.assertEqual(reads.mock_calls, [call.active(), call.categories()])
 
 
 class GetCompletedTests(TestCase):
     """Unit tests for battodo.lib.get_completed."""
 
-    def setUp(t):
-        for target in ('Digest', 'DigestView'):
-            patcher = patch(f'{SRC}.{target}', autospec=True)
-            setattr(t, target, patcher.start())
-            t.addCleanup(patcher.stop)
-        t.digest = t.Digest.from_config.return_value
+    @patch(f'{SRC}.Digest', autospec=True)
+    def test_digest(t, digest_class):
+        digest, reads = lazy_object('start', 'groups')
+        digest_class.from_config.return_value = digest
 
-        t.now = sentinel.now
-        t.conf = Mock(spec=['view', 'format'])
-        t.conf.format = 'text'
+        ret = get_completed(sentinel.conf, sentinel.now, period='a period')
 
-    def test_digest(t):
-        get_completed(t.conf, t.now, period='a period')
-        # The configuration is decoded once, by the digest.
-        t.Digest.from_config.assert_called_once_with(
-            t.conf,
-            t.now,
-            period='a period',
+        t.assertIs(ret, digest)
+        digest_class.from_config.assert_called_once_with(
+            sentinel.conf, sentinel.now, period='a period'
         )
-
-    def test_text(t):
-        rendered = get_completed(t.conf, t.now, period='a period')
-        t.DigestView.assert_called_once_with(t.digest)
-        t.assertEqual(rendered, t.DigestView.return_value.text)
-
-    @patch(f'{SRC}.DigestJsonView', autospec=True)
-    def test_json(t, digest_json_view):
-        t.conf.format = 'json'
-
-        rendered = get_completed(t.conf, t.now, period='a period')
-
-        digest_json_view.assert_called_once_with(t.digest)
-        t.assertEqual(rendered, digest_json_view.return_value.json)
-        # The JSON view serializes the digest; the text view is not built.
-        t.DigestView.assert_not_called()
-
-    def test_unknown_format(t):
-        t.conf.format = 'xml'
-
-        with t.assertRaises(RefusalError) as caught:
-            get_completed(t.conf, t.now, period='a period')
-
-        t.assertEqual(
-            str(caught.exception),
-            "unknown format 'xml'; choose one of text, json",
-        )
-        t.assertEqual(caught.exception.field, 'format')
+        # The call reads each value that can refuse, in this order.
+        t.assertEqual(reads.mock_calls, [call.start(), call.groups()])
 
 
 class GetItemTests(TestCase):

@@ -1,9 +1,12 @@
 """The functions a UI calls to do one whole job.
 
 Each takes the resolved configuration when it reads one, then the
-command inputs as keyword arguments, and returns finished output, so a
-UI holds only its own input and display. A keyword of None means that
-the input was not given. A script imports the same functions.
+command inputs as keyword arguments. A keyword of None means that the
+input was not given. A script imports the same functions.
+
+`get_view`, `get_item`, `get_history` and `get_completed` each return an
+object, and the UI chooses its presenter. Every file read and every
+refusal of such a read happens inside the call.
 
 Each function but `init_source` that takes the configuration raises
 UninitializedError where the configured directory is no source. Each one,
@@ -12,9 +15,10 @@ the source by an old name, and where a path of btodo inside the source is
 a symbolic link.
 
 Every code path a UI executes runs through this module. The names its
-own input handling needs are re-exported here: the periods, the
-formats, the count check, and the refusals. Startup wiring stays out: a
-UI reads its logging configuration from `logconf`.
+own input handling needs are re-exported here: the periods, the count
+check, and the refusals. Layout and startup wiring stay out: a UI imports
+the presenters from `present`, and its logging configuration from
+`logconf`.
 
 Each function that writes holds the lock of the source from its first
 read to its last write, and raises LockedError where another process
@@ -41,12 +45,6 @@ from .mutate import (
     Reopen,
     Update,
 )
-from .present import (
-    DigestJsonView,
-    DigestView,
-    SelectionJsonView,
-    View,
-)
 from .refusal import (
     NestedMoveError,
     OpenTaskError,
@@ -61,7 +59,6 @@ from .view import Selection
 
 __all__ = [
     'DEFAULT_PERIOD',
-    'FORMATS',
     'PERIODS',
     'LockedError',
     'NestedMoveError',
@@ -88,8 +85,6 @@ __all__ = [
     'update_list',
 ]
 
-# The output forms a command that prints can take.
-FORMATS = ('text', 'json')
 # The manual for an agent that operates btodo: a resource of this package.
 _MANUAL = 'SKILL.md'
 # The line that closes the YAML frontmatter at the head of the manual.
@@ -190,23 +185,6 @@ def _journal_warning(journal: Journal) -> str | None:
     )
 
 
-def _is_json(conf: Configuration) -> bool:
-    """Whether the configuration asks for the machine-readable form.
-
-    Raises
-    ------
-    RefusalError
-        The configured format is not one of FORMATS.
-    """
-    form = conf.format
-    if form not in FORMATS:
-        raise RefusalError(
-            f'unknown format {form!r}; choose one of {", ".join(FORMATS)}',
-            field='format',
-        )
-    return form == 'json'
-
-
 def _supplied(fields: dict[str, str | None]) -> dict[str, str]:
     """The fields of `fields` that hold a value. None means not given."""
     return {
@@ -221,13 +199,13 @@ def get_view(
     now: datetime,
     *,
     show_all: bool,
-) -> str:
+) -> Selection:
     """The view the configuration asks for.
 
     Parameters
     ----------
     conf : Configuration
-        The resolved configuration. `format` chooses the form.
+        The resolved configuration.
     now : datetime
         The clock, which decides both the active set and every rank.
     show_all : bool
@@ -236,9 +214,9 @@ def get_view(
 
     Returns
     -------
-    str
-        The rendered view, or the selection as JSON, without a
-        trailing newline.
+    Selection
+        The selection: the active categories, and the rows of each
+        category that the view shows.
 
     Raises
     ------
@@ -246,23 +224,24 @@ def get_view(
         The source holds no todo lists, and its history is not empty.
     RefusalError
         The configured item count is not a whole number of one or more,
-        the configured format is not one of FORMATS, the configured
-        due-date curve does not decode, or `view.all` is not true or
-        false.
+        the configured windows or the configured due-date curve do not
+        decode, or `view.all` is not true or false.
     """
     selection = Selection.from_config(conf, now, show_all=show_all)
-    if _is_json(conf):
-        return SelectionJsonView(selection).json
-    return View(selection).text
+    # The values that can refuse, in the order of their refusals.
+    _ = (selection.active, selection.categories)
+    return selection
 
 
-def get_completed(conf: Configuration, now: datetime, *, period: str) -> str:
+def get_completed(
+    conf: Configuration, now: datetime, *, period: str
+) -> Digest:
     """The completed digest of `period`.
 
     Parameters
     ----------
     conf : Configuration
-        The resolved configuration. `format` chooses the form.
+        The resolved configuration. Only the source directory is read.
     now : datetime
         The clock, whose local day ends the period.
     period : str
@@ -270,22 +249,20 @@ def get_completed(conf: Configuration, now: datetime, *, period: str) -> str:
 
     Returns
     -------
-    str
-        The rendered digest, or the digest as JSON, without a trailing
-        newline.
+    Digest
+        The digest: the days it covers, and its records by category.
 
     Raises
     ------
     CompletedError
         The source directory holds no completed log.
     RefusalError
-        `period` has no definition, or the configured format is not
-        one of FORMATS.
+        `period` has no definition.
     """
     digest = Digest.from_config(conf, now, period=period)
-    if _is_json(conf):
-        return DigestJsonView(digest).json
-    return DigestView(digest).text
+    # The values that can refuse, in the order of their refusals.
+    _ = (digest.start, digest.groups)
+    return digest
 
 
 def get_item(conf: Configuration, now: datetime, *, selector: str) -> Item:

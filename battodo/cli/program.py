@@ -20,12 +20,20 @@ from ..lib import (
     item_count,
 )
 from ..messages import MESSAGES
-from .command import Command
+from ..present import DigestJsonView, DigestView, SelectionJsonView, View
+from .command import Command, ReadCommand
 from .options import output_form
 
 
 def view() -> Command:
-    return Command('view', get_view, _view_arguments(), output_form())
+    return ReadCommand(
+        'view',
+        get_view,
+        View,
+        SelectionJsonView,
+        _view_arguments(),
+        output_form(),
+    )
 
 
 def _view_arguments() -> ArgumentParser:
@@ -67,8 +75,13 @@ def backfill() -> Command:
 
 
 def completed() -> Command:
-    return Command(
-        'completed', get_completed, _completed_arguments(), output_form()
+    return ReadCommand(
+        'completed',
+        get_completed,
+        DigestView,
+        DigestJsonView,
+        _completed_arguments(),
+        output_form(),
     )
 
 

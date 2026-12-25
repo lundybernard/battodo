@@ -12,6 +12,7 @@ from json import loads
 from os import environ
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import Any
 from unittest import TestCase
 from unittest.mock import MagicMock, call, patch
 
@@ -135,7 +136,6 @@ class CommandLibraryTests(TestCase):
         )
         record_options = '--attrs k=v --note a-note'
         cases = {
-            'view --all': ('program.get_view', {'show_all': True}),
             f'list a-list add a-title -p 4 --loe 2 {field_options} '
             f'{record_options}': (
                 'todo_list.add_item',
@@ -165,7 +165,6 @@ class CommandLibraryTests(TestCase):
                 {'text': 'a-note', 'attrs': 'k=v'} | task,
             ),
             'backfill': ('program.backfill_items', {}),
-            'completed month': ('program.get_completed', {'period': 'month'}),
         }
 
         for line, (function, inputs) in cases.items():
@@ -183,12 +182,22 @@ class CommandLibraryTests(TestCase):
                 )
 
         # Each read: its function, its text presenter, the inputs.
-        reads = {
+        reads: dict[str, tuple[str, str, dict[str, Any]]] = {
             'task a-selector show': ('task.get_item', 'task.ItemView', task),
             'task a-selector history': (
                 'task.get_history',
                 'task.HistoryView',
                 task,
+            ),
+            'view --all': (
+                'program.get_view',
+                'program.View',
+                {'show_all': True},
+            ),
+            'completed month': (
+                'program.get_completed',
+                'program.DigestView',
+                {'period': 'month'},
             ),
         }
         for line, (function, view, inputs) in reads.items():
