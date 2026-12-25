@@ -12,6 +12,7 @@ from typing import Protocol
 
 from .lists import TodoSource
 from .parser import TaskNode
+from .refusal import RefusalError
 from .selector import TaskSelection
 
 
@@ -23,7 +24,8 @@ class TaskReceipt:
     ----------
     task : TaskNode or None
         The task as it stands after the write. None when the task is not
-        open.
+        open, or when btodo could not read it again: a warning then says
+        that the change is written.
     task_id : str
         The id of the task that the write made, changed or closed, also
         where `task` is None. A close gives a task without an id a new one.
@@ -48,16 +50,22 @@ class TaskReceipt:
         """The receipt of a write that is done.
 
         It reads the source again. Call it under the lock of the write, or
-        the task can hold the change of another program.
+        the task can hold the change of another program. A read that fails
+        is a warning and no error, because the write is done.
         """
-        source = TodoSource(written.source)
-        selection = TaskSelection(source, written.task_id)
+        task, warnings = None, written.warnings
+        try:
+            source = TodoSource(written.source)
+            task = TaskSelection(source, written.task_id).by_id(written.path)
+        except (OSError, RefusalError) as error:
+            reason = 'the change is written: do not repeat the change'
+            warnings += (f'warning: {error}; {reason}',)
         return cls(
-            task=selection.by_id(written.path),
+            task=task,
             task_id=written.task_id,
             entries=tuple(entries),
             path=written.path,
-            warnings=written.warnings,
+            warnings=warnings,
         )
 
 

@@ -22,6 +22,9 @@ the task under the same lock as the write. It is absent when the task is no
 longer open, and the id is still there. A write to a list returns a receipt
 without a task.
 
+**A failure of that read is a warning, and no error.** The write is done, so
+the receipt has no task, and its warning says not to repeat the change.
+
 **Nothing below the door prints.** The front end shows the warnings of the
 receipt. The CLI prints them to stderr, as the library does on `main`.
 

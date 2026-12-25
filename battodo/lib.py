@@ -624,7 +624,7 @@ def complete_item(
     TaskReceipt
         The log records, and the file of the list. The task is None,
         unless its completion repeats it: it is then open, with its next
-        due date.
+        due date. It is None there too when the read after the write fails.
 
     Raises
     ------

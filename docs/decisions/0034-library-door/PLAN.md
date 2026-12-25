@@ -112,7 +112,8 @@ SourceReceipt(path: Path, created: bool)
 
 - `task` is the task that the call names, or the new task, read again under
   the lock and found by its exact id. It is `None` when no open task has
-  that id.
+  that id. It is also `None` when that read fails: the write is done, and
+  `warnings` then says that nobody must repeat the change.
 - `task_id` is that id, also where `task` is `None`. A close gives a task
   without an id a new one, and `entries` does not hold it.
 - The door takes `task_id` from the write object. `Addition`,

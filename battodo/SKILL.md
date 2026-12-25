@@ -250,6 +250,9 @@ btodo list <list> update [--title TITLE] [--parked yes|no]
 - An error that holds `the file can keep the failed write` names a journal
   or a log that btodo could not cut back. Do not repeat the command: tell
   the user.
+- `warning: <error>; the change is written: do not repeat the change`
+  means that the write is done, with exit code 0, and that btodo could not
+  read the lists after it. Tell the user, who corrects the cause.
 - One write command at a time works on a source directory. Another one
   waits up to 5 seconds for it. Then it exits 1, writes nothing, and
   says `'<source>' is in use by another btodo: try again`. Run the same command
