@@ -86,6 +86,7 @@ tests = { depends-on = [
     { task = "_integration", environment = "test" },
     { task = "_behavioral", environment = "test" },
     { task = "_cli", environment = "test" },
+    { task = "_tui", environment = "tui" },
 ] }
 test = { depends-on = [{ task = "_test", environment = "test" }] }
 unit = { depends-on = [{ task = "_unit", environment = "test" }] }
@@ -96,6 +97,10 @@ behavioral = { depends-on = [
     { task = "_behavioral", environment = "test" },
 ] }
 cli = { depends-on = [{ task = "_cli", environment = "test" }] }
+# tui: the suite of the terminal UI, in the one environment that holds
+# Textual. `pixi run --locked --environment tui btodo-tui` starts the
+# program.
+tui = { depends-on = [{ task = "_tui", environment = "tui" }] }
 # Per supported interpreter: unit-pyNNN runs the unit suite, and
 # tests-pyNNN runs the unit, integration, behavioral, and CLI suites in
 # that order. matrix runs each tests-pyNNN in turn, oldest first. CI runs
@@ -182,7 +187,7 @@ hypothesis = ">=6.167.1,<7"
 # Stdlib unittest, no pytest. Isolation tests live beside the code
 # (battodo/**/tests) and carry the 100% coverage gate. The top-level
 # tests/ suites use real files and real dependencies, and stay outside
-# that gate: coverage measures the isolation suite only.
+# that gate. The TUI suite alone has a coverage gate of its own.
 [tool.pixi.feature.test.tasks]
 # Quick manual run: no coverage, no gate.
 _test = "python -m unittest discover --top-level-directory . --start-directory battodo --pattern '*_test.py'"
@@ -212,6 +217,11 @@ mdurl = "==0.1.2"
 platformdirs = "==4.11.2"
 rich = "==15.0.0"
 uc-micro-py = "==2.0.0"
+
+[tool.pixi.feature.tui.tasks]
+# The --omit replaces the omit list of [tool.coverage.run], which holds
+# the widget modules, so this gate measures every module of battodo.tui.
+_tui = "coverage run --source=battodo.tui --omit='*/tests/*' -m unittest discover --top-level-directory tests --start-directory tests/tui --pattern '*_test.py' && coverage report --fail-under=100"
 
 [tool.pixi.feature.lint.dependencies]
 ruff = "*"
@@ -316,6 +326,9 @@ omit = [
     # Build-time metadata. hatchling reads __version__ from here; nothing
     # imports it at runtime, so no unit test can legitimately reach it.
     "battodo/_version.py",
+    # A widget module imports Textual, and the unit suite runs without it.
+    # The `tui` task holds each one at 100%.
+    "battodo/tui/app.py",
 ]
 
 # No fail_under here — the 100% gate lives in the `unit` task so partial
