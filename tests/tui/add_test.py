@@ -424,6 +424,12 @@ class EnterTests(IsolatedAsyncioTestCase):
         for label, first, keys, text in (
             ('more text', 'a', [(2.0, 'b')], 'a b'),
             ('a move, then text', 'a', [(2.0, 'home'), (3.0, 'b')], 'ba'),
+            (
+                'an Escape, then text',
+                'a',
+                [(2.0, 'escape'), (3.0, 'b')],
+                'ab',
+            ),
             # The title of one space is refused.
             ('an Enter, then text', ' ', [(0.25, 'enter'), (2.0, 'b')], ' b'),
         ):

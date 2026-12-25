@@ -33,6 +33,9 @@ class FormKeysTests(TestCase):
             ('a second Enter', 'enter', 'enter', 1.0, Role.SEND),
             ('a line feed', 'a', 'ctrl+j', 9.0, Role.BREAK),
             ('a line feed after an Enter', 'enter', 'ctrl+j', 0.0, Role.BREAK),
+            ('a held Escape', 'escape', 'escape', 0.9, Role.DROP),
+            ('a second Escape', 'escape', 'escape', 1.0, Role.PASS),
+            ('a held letter', 'a', 'a', 0.0, Role.PASS),
         ):
             with t.subTest(label):
                 t.keys._last_name, t.keys._last_time = last, 0.0
@@ -51,6 +54,11 @@ class FormKeysTests(TestCase):
                 for time in (25.0, 25.5, 25.53, 25.56, 25.64)
             ]
             t.assertEqual(roles, [Role.SEND, *[Role.DROP] * 4])
+
+        with t.subTest('an Enter right after a held Escape'):
+            keys = (('escape', 28.0), ('escape', 28.5), ('enter', 28.53))
+            roles = [t.keys.role(*key) for key in keys]
+            t.assertEqual(roles, [Role.PASS, Role.DROP, Role.BREAK])
 
         for label, name in (('an Enter', 'enter'), ('a line feed', 'ctrl+j')):
             with t.subTest('after a line break', name=label):
