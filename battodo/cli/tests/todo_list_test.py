@@ -140,6 +140,7 @@ class HeaderCommandTests(TestCase):
         steps = Mock(spec=['warn', 'warn_lists', 'function', 'text_view'])
         steps.attach_mock(warn, 'warn')
         steps.attach_mock(warn_lists, 'warn_lists')
+        steps.function.return_value.warnings = ()
         steps.text_view.return_value.text = 'the text to print'
         command = _HeaderCommand(
             'list.create', steps.function, steps.text_view

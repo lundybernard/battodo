@@ -30,9 +30,14 @@ class ReopenTests(TestCase):
 
     @patch(f'{SRC}.Changeset', autospec=True)
     def test_write(t, changeset: MagicMock) -> None:
+        t.assertEqual(t.ro.warnings, ())
+
         t.ro.write()
+
         changeset.from_mutation.assert_called_once_with(t.ro)
-        changeset.from_mutation.return_value.write.assert_called_once_with()
+        write = changeset.from_mutation.return_value.write
+        write.assert_called_once_with()
+        t.assertIs(t.ro.warnings, write.return_value)
 
     @patch.object(Reopen, 'path', new_callable=PropertyMock)
     @patch.object(Reopen, '_text', new_callable=PropertyMock)

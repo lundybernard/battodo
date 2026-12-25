@@ -189,6 +189,7 @@ class WriteCommandTests(TestCase):
 
     def setUp(t) -> None:
         t.steps = Mock(spec=['function', 'text_view'])
+        t.steps.function.return_value.warnings = ()
         t.steps.text_view.return_value.text = 'a text'
         t.command = WriteCommand(
             'a-command', t.steps.function, t.steps.text_view
@@ -207,6 +208,17 @@ class WriteCommandTests(TestCase):
                 call.text_view(t.steps.function.return_value),
             ],
         )
+
+    def test__present(t) -> None:
+        receipt = Mock(spec=['warnings'])
+        receipt.warnings = ('a warning', 'another warning')
+
+        with redirect_stderr(StringIO()) as err:
+            ret = t.command._present(receipt)
+
+        t.assertEqual(ret, 'a text')
+        t.assertEqual(err.getvalue(), 'a warning\nanother warning\n')
+        t.steps.text_view.assert_called_once_with(receipt)
 
 
 class ReadCommandTests(TestCase):

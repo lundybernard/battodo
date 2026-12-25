@@ -23,13 +23,14 @@ class ListCreationTests(TestCase):
 
     @patch(f'{SRC}.Changeset', autospec=True)
     def test_write(t, changeset: MagicMock) -> None:
-        changes = Mock(spec=['write'])
-        changeset.from_mutation.return_value = changes
+        t.assertEqual(t.lc.warnings, ())
 
         t.lc.write()
 
         changeset.from_mutation.assert_called_once_with(t.lc)
-        changes.write.assert_called_once_with()
+        write = changeset.from_mutation.return_value.write
+        write.assert_called_once_with()
+        t.assertIs(t.lc.warnings, write.return_value)
 
     @patch(f'{SRC}.ListText', autospec=True)
     @patch(f'{SRC}.ListState', autospec=True)

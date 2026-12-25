@@ -1,5 +1,3 @@
-from contextlib import redirect_stderr
-from io import StringIO
 from unittest import TestCase
 from unittest.mock import (
     MagicMock,
@@ -68,11 +66,10 @@ class ListFilesTests(TestCase):
         ]
 
         with t.subTest('each outdated file takes the text of its list'):
-            with redirect_stderr(StringIO()) as err:
-                t.lf.generate()
+            ret = t.lf.generate()
 
             t.assertEqual(replacement.mock_calls, writes)
-            t.assertEqual(err.getvalue(), '')
+            t.assertEqual(ret, ())
 
         with t.subTest('a file that fails is a warning, and the next follows'):
             replacement.reset_mock()
@@ -81,16 +78,19 @@ class ListFilesTests(TestCase):
                 ValueError('a text that no file can hold'),
             ]
 
-            with redirect_stderr(StringIO()) as err:
-                t.lf.generate()
+            ret = t.lf.generate()
 
             t.assertEqual(replacement.mock_calls, writes)
             reason = 'the journal holds the change: do not repeat the change'
             t.assertEqual(
-                err.getvalue(),
-                "warning: [Errno 13] Permission denied: 'a-list.md'; "
-                f'{reason}\n'
-                f'warning: a text that no file can hold; {reason}\n',
+                ret,
+                (
+                    (
+                        "warning: [Errno 13] Permission denied: 'a-list.md'; "
+                        f'{reason}'
+                    ),
+                    f'warning: a text that no file can hold; {reason}',
+                ),
             )
 
     def test__outdated(t) -> None:

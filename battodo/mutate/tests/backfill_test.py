@@ -38,6 +38,7 @@ class BackfillTests(TestCase):
                 ],
             )
             write.assert_not_called()
+            t.assertEqual(t.bf.warnings, ())
 
         with t.subTest('an import: one write for every list'):
             lists.reset_mock()
@@ -47,6 +48,7 @@ class BackfillTests(TestCase):
 
             write.assert_called_once_with()
             t.assertEqual(lists.mock_calls, [])
+            t.assertIs(t.bf.warnings, write.return_value)
 
         with t.subTest('an import, and no task to stamp: no write'):
             write.reset_mock()

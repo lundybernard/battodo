@@ -29,13 +29,14 @@ class ListUpdateTests(TestCase):
 
     @patch(f'{SRC}.Changeset', autospec=True)
     def test_write(t, changeset: MagicMock) -> None:
-        changes = Mock(spec=['write'])
-        changeset.from_mutation.return_value = changes
+        t.assertEqual(t.lu.warnings, ())
 
         t.lu.write()
 
         changeset.from_mutation.assert_called_once_with(t.lu)
-        changes.write.assert_called_once_with()
+        write = changeset.from_mutation.return_value.write
+        write.assert_called_once_with()
+        t.assertIs(t.lu.warnings, write.return_value)
 
     @patch.object(ListUpdate, '_text', new_callable=PropertyMock)
     def test_lists(t, text: PropertyMock) -> None:

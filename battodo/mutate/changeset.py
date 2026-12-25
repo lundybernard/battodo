@@ -90,7 +90,7 @@ class Changeset:
                     'again, then repeat the change'
                 )
 
-    def write(self) -> None:
+    def write(self) -> tuple[str, ...]:
         """Write the events, then the log records, then each list.
 
         A list that holds its text already is not written, so file sync
@@ -124,6 +124,7 @@ class Changeset:
         # that a list file shows.
         if self._imported:
             self._list_files.generate()
+        return ()
 
     @cached_property
     def _imported(self) -> bool:

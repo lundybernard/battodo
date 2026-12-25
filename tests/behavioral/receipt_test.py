@@ -1,6 +1,11 @@
 """Behavioral tests for the receipt that each write of battodo.lib returns."""
 
 from collections.abc import Callable
+from contextlib import redirect_stderr, redirect_stdout
+from errno import EACCES
+from functools import partial
+from io import StringIO
+from os import strerror
 from pathlib import Path
 from typing import Any
 from unittest import TestCase
@@ -17,6 +22,7 @@ from battodo.lib import (
     update_list,
 )
 from tests.environment import NOW, configured
+from tests.import_script import run_script
 from tests.sources import empty_dir, source_dir, write
 
 A_TASK = '- [ ] A task [P:3] [ID:ta01ab]'
@@ -163,6 +169,50 @@ class SourceWriteReceiptTests(TestCase):
         t.assertEqual((second.path, second.created), (resolved, False))
 
 
+class WarningReceiptTests(TestCase):
+    """Behavioral tests for a write that a list file does not follow."""
+
+    def test_warnings(t) -> None:
+        """The receipt holds the warning, and the write prints nothing."""
+        cases: dict[str, partial[Any]] = {
+            'a new task': partial(
+                add_item, now=NOW, list_name='a-list', title='A new task'
+            ),
+            'a new subtask': partial(
+                add_subtask, now=NOW, selector='ta01ab', title='A step'
+            ),
+            'an update': partial(
+                update_item, now=NOW, selector='ta01ab', priority='5'
+            ),
+            'a completion': partial(complete_item, now=NOW, selector='ta01ab'),
+            'a note': partial(
+                annotate_item, now=NOW, selector='ta01ab', text='A note'
+            ),
+            'a new list': partial(create_list, list_name='b-list'),
+            'a parked list': partial(
+                update_list, list_name='a-list', parked=True
+            ),
+            'a backfill': partial(backfill_items, now=NOW),
+        }
+        for name, change in cases.items():
+            with t.subTest(name):
+                conf, path = an_unwritable_source(t)
+
+                with (
+                    redirect_stdout(StringIO()) as out,
+                    redirect_stderr(StringIO()) as err,
+                ):
+                    ret = change(conf)
+
+                warning = (
+                    f'warning: [Errno {EACCES}] {strerror(EACCES)}: '
+                    f"'{path}'; "
+                    'the journal holds the change: do not repeat the change'
+                )
+                t.assertEqual(ret.warnings, (warning,))
+                t.assertEqual((out.getvalue(), err.getvalue()), ('', ''))
+
+
 def a_source(t: TestCase, *items: str) -> tuple[Any, Path]:
     """The configuration of a source, and the path of its one list."""
     source = source_dir(t)
@@ -170,3 +220,18 @@ def a_source(t: TestCase, *items: str) -> tuple[Any, Path]:
         source, 'a-list', A_TASK, A_REPEAT, '- [ ] A task with no id', *items
     )
     return configured({'source_dir': str(source)}), path
+
+
+def an_unwritable_source(t: TestCase) -> tuple[Any, Path]:
+    """The configuration of an imported source, and its one list file.
+
+    The file is unreadable as text and unwritable. Each write then has to
+    generate the file, and fails.
+    """
+    conf, path = a_source(t)
+    backup = str(empty_dir(t) / 'copy')
+    _, err, code = run_script(str(path.parent), '--write', '--backup', backup)
+    t.assertEqual((err, code), ('', None))
+    path.write_bytes(b'\xff')
+    path.chmod(0o444)
+    return conf, path

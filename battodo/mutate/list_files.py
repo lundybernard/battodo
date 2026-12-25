@@ -34,7 +34,7 @@ class ListFiles:
                 'the change'
             )
 
-    def generate(self) -> None:
+    def generate(self) -> tuple[str, ...]:
         """Write each list file that differs from the journal.
 
         A file that btodo cannot write is a warning on stderr and no error,
@@ -48,6 +48,7 @@ class ListFiles:
                     f'warning: {error}; the journal holds the change: '
                     'do not repeat the change\n'
                 )
+        return ()
 
     @property
     def _outdated(self) -> list[TodoList]:

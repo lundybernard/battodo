@@ -23,9 +23,14 @@ class AnnotationTests(TestCase):
 
     @patch(f'{SRC}.Changeset', autospec=True)
     def test_write(t, changeset: MagicMock) -> None:
+        t.assertEqual(t.an.warnings, ())
+
         t.an.write()
+
         changeset.from_mutation.assert_called_once_with(t.an)
-        changeset.from_mutation.return_value.write.assert_called_once_with()
+        write = changeset.from_mutation.return_value.write
+        write.assert_called_once_with()
+        t.assertIs(t.an.warnings, write.return_value)
 
     @patch.object(Annotation, 'path', new_callable=PropertyMock)
     @patch.object(Annotation, '_text', new_callable=PropertyMock)

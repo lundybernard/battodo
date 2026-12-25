@@ -27,9 +27,14 @@ class UpdateTests(TestCase):
 
     @patch(f'{SRC}.Changeset', autospec=True)
     def test_write(t, changeset: MagicMock) -> None:
+        t.assertEqual(t.up.warnings, ())
+
         t.up.write()
+
         changeset.from_mutation.assert_called_once_with(t.up)
-        changeset.from_mutation.return_value.write.assert_called_once_with()
+        write = changeset.from_mutation.return_value.write
+        write.assert_called_once_with()
+        t.assertIs(t.up.warnings, write.return_value)
 
     @patch.object(Update, '_joined', new_callable=PropertyMock)
     @patch.object(Update, '_moved', new_callable=PropertyMock)

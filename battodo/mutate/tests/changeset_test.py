@@ -185,6 +185,10 @@ class ChangesetTests(TestCase):
             steps.append('records')
             return ['a record']
 
+        def generate_files() -> tuple[str, ...]:
+            steps.append('files')
+            return ('a warning',)
+
         @contextmanager
         def appended(step: str) -> Iterator[None]:
             steps.append(step)
@@ -201,7 +205,7 @@ class ChangesetTests(TestCase):
         write_lists.side_effect = lambda changeset: steps.append('lists')
         list_files.return_value = Mock(spec=['generate'])
         generate = list_files.return_value.generate
-        generate.side_effect = lambda: steps.append('files')
+        generate.side_effect = generate_files
         log = completed_log.return_value
         log.appended.side_effect = lambda entries: appended('log')
         extended = journal.return_value.extended
@@ -209,12 +213,13 @@ class ChangesetTests(TestCase):
         appends = ['records', 'check', 'text', 'events', 'log']
         t.cs._imported = False
 
-        t.cs.write()
+        ret = t.cs.write()
 
         with t.subTest('no import: the lists go inside both appends'):
             t.assertEqual(
                 steps, [*appends, 'lists', 'log kept', 'events kept']
             )
+            t.assertEqual(ret, ())
 
         with t.subTest('the log of the source takes the records'):
             completed_log.assert_called_once_with(SOURCE)
@@ -241,11 +246,12 @@ class ChangesetTests(TestCase):
             steps.clear()
             t.cs._imported = True
 
-            t.cs.write()
+            ret = t.cs.write()
 
             t.assertEqual(
                 steps, [*appends, 'log kept', 'events kept', 'files']
             )
+            t.assertEqual(ret, ('a warning',))
 
         refusals = {
             'a text that no file can hold': (refuse_unencodable, 2),

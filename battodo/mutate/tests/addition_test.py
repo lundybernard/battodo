@@ -30,9 +30,14 @@ class AdditionTests(TestCase):
 
     @patch(f'{SRC}.Changeset', autospec=True)
     def test_write(t, changeset: MagicMock) -> None:
+        t.assertEqual(t.ad.warnings, ())
+
         t.ad.write()
+
         changeset.from_mutation.assert_called_once_with(t.ad)
-        changeset.from_mutation.return_value.write.assert_called_once_with()
+        write = changeset.from_mutation.return_value.write
+        write.assert_called_once_with()
+        t.assertIs(t.ad.warnings, write.return_value)
 
     @patch.object(Addition, 'path', new_callable=PropertyMock)
     @patch.object(Addition, '_text', new_callable=PropertyMock)
@@ -224,9 +229,14 @@ class SubtaskAdditionTests(TestCase):
 
     @patch(f'{SRC}.Changeset', autospec=True)
     def test_write(t, changeset: MagicMock) -> None:
+        t.assertEqual(t.sa.warnings, ())
+
         t.sa.write()
+
         changeset.from_mutation.assert_called_once_with(t.sa)
-        changeset.from_mutation.return_value.write.assert_called_once_with()
+        write = changeset.from_mutation.return_value.write
+        write.assert_called_once_with()
+        t.assertIs(t.sa.warnings, write.return_value)
 
     @patch.object(SubtaskAddition, 'path', new_callable=PropertyMock)
     @patch.object(SubtaskAddition, '_text', new_callable=PropertyMock)
