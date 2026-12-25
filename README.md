@@ -52,9 +52,10 @@ A task opens its fields, its description, its subtasks, and its notes.
 The question shows the list, the id and the full title of the task, and the
 name that the record gets: see [The writer of a
 record](#the-writer-of-a-record). `y` closes the task, and `n` or `escape`
-goes back. The question takes no key that you pressed before it showed, and
-no `y` that comes less than a second after another `y`, as when you hold the
-key.
+goes back. The question takes no key that you pressed before it showed. A `y`
+confirms after half a second without a key, or after a full second if the last
+key was a `y` too. If yours comes sooner, the question asks you to wait a
+moment and press `y` again.
 
 A close needs the id of the task, because two tasks can have the same title.
 For a task without an id, the UI shows the command that gives it one. After
