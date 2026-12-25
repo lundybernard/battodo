@@ -87,6 +87,6 @@ def after_real_keys() -> float:
 
 def key_at(time: float, name: str) -> Key:
     """The press of a key at `time`, on the clock of `monotonic`."""
-    key = Key(name, name)
+    key = Key(name, name if len(name) == 1 else None)
     key.time = time
     return key

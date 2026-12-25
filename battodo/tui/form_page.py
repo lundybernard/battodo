@@ -3,8 +3,10 @@
 Each text of the page is ready for a screen, as in `models.py`.
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 
+from .addition import Addition
 from .task_page import Block, Entry, writer_entries
 from .text import one_line
 
@@ -60,3 +62,7 @@ class FormPage:
     def writer(self) -> Block:
         """The name that the record gets, and what the name is worth."""
         return Block('Writer', writer_entries(self._actor))
+
+    def addition(self, texts: Mapping[str, str]) -> Addition:
+        """The new task with `texts` in the fields that they name."""
+        raise NotImplementedError

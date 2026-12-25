@@ -1,13 +1,24 @@
-"""What the tests of the form for a new task read of the program.
+"""What the tests of the form for a new task do with the program.
 
 Not named `*_test.py`, so the discovery pattern imports it without
 collecting it.
 """
 
+from json import loads
+from pathlib import Path
+from typing import Any
+from unittest import IsolatedAsyncioTestCase
+from unittest.mock import patch
+
+from textual.pilot import Pilot
+from textual.screen import Screen
 from textual.widgets import Input
 
 from battodo.tui.app import TodoApp
 from battodo.tui.forms import FormScreen
+
+from .apps import rendered
+from .closes import settled, until
 
 
 def forms(app: TodoApp) -> int:
@@ -25,3 +36,60 @@ def focused(app: TodoApp) -> int:
     fields = list(app.screen.query(Input))
     focus = app.screen.focused
     return fields.index(focus) if isinstance(focus, Input) else -1
+
+
+def labels(app: TodoApp) -> list[str]:
+    """The label of each field of the form, with the mark on a refused one."""
+    return [
+        rendered(label)[0].strip()
+        for label in app.screen.query('FormRow > Static')
+    ]
+
+
+def no_burst(t: IsolatedAsyncioTestCase) -> None:
+    """Let an Enter send the form at once, for the rest of a test."""
+    t.enterContext(patch('battodo.tui.keys._BURST', 0.0))
+
+
+async def fill(pilot: Pilot[None], *texts: str) -> None:
+    """Put each of `texts` in a field of the form, from the top down."""
+    for field, text in zip(pilot.app.screen.query(Input), texts):
+        field.value = text
+    await pilot.pause()
+
+
+async def send(pilot: Pilot[None]) -> None:
+    """Press Enter, and wait for the end of the write."""
+    form = pilot.app.screen
+    await pilot.press('enter')
+    await sent(pilot, form)
+
+
+async def sent(pilot: Pilot[None], form: Screen[Any]) -> None:
+    """Wait for the wait of an Enter in `form`, and for the write after it."""
+    await until(lambda: getattr(form, '_held', None) is None)
+    await pilot.pause()
+    await settled(pilot)
+
+
+def added(source: Path) -> list[dict[str, Any]]:
+    """What the journal of a source holds of each new task, but its id."""
+    text = (source / '.journal' / 'log.jsonl').read_text(encoding='utf-8')
+    records = [loads(line) for line in text.splitlines()]
+    return [
+        {
+            'type': record['type'],
+            'actor': record['metadata']['actor'],
+            'front_end': record['metadata']['front_end'],
+            'list': record['payload']['snapshot']['list'],
+            'title': record['payload']['snapshot']['title'],
+            'fields': {
+                name: value
+                for name, value in record['payload']['snapshot'][
+                    'fields'
+                ].items()
+                    if name not in ('ID', 'ADDED')
+            },
+        }
+        for record in records
+    ]  # fmt: skip
