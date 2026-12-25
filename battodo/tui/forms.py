@@ -5,10 +5,13 @@ This is a widget module, as `screens.py` is.
 
 from asyncio import TimerHandle, get_running_loop
 from collections.abc import Callable
+from itertools import accumulate
 from math import inf
 from time import monotonic
 from typing import ClassVar, TypeVar
 
+from rich.highlighter import Highlighter
+from rich.text import Text
 from textual.app import ComposeResult
 from textual.binding import Binding, BindingType
 from textual.containers import Horizontal, VerticalScroll
@@ -29,6 +32,7 @@ from .outcome import Outcome
 from .screens import Banner, LineScreen, TextScroll, titled_lines
 from .session import Session
 from .task_page import Block, Entry, QuestionPage
+from .text import in_place
 
 T = TypeVar('T')
 # The keys that a form takes while its write runs.
@@ -39,6 +43,10 @@ _NO_TITLE = 'a title is needed: type one, then press enter'
 _ENTER_AGAIN = 'press enter again to add the task'
 _AGAIN = 'press escape again to drop what you typed'
 _WAIT = 'wait a moment, then press escape again'
+_REPLACED = (
+    'A field shows \N{REPLACEMENT CHARACTER} for each character that a '
+    'screen cannot show. The task gets the character that you typed.'
+)
 
 
 class FreshScreen(Screen[T]):
@@ -133,6 +141,8 @@ class FormScreen(FreshScreen[None]):
         self._below = below
         self._banner = Banner()
         self._rows = [FormRow(field, self._receive) for field in FIELDS]
+        self._replaced = Static(Content(_REPLACED), id='replaced')
+        self._replaced.display = False
         self._keys = FormKeys()
 
     def compose(self) -> ComposeResult:
@@ -141,8 +151,15 @@ class FormScreen(FreshScreen[None]):
         with FormScroll():
             yield BlockText(self._page.target, id='target')
             yield from self._rows
+            yield self._replaced
             yield BlockText(self._page.writer, id='writer')
         yield Footer()
+
+    def on_input_changed(self) -> None:
+        """Say that a field shows another character than the user typed."""
+        self._replaced.display = any(
+            in_place(row.text) != row.text for row in self._rows
+        )
 
     def on_screen_resume(self) -> None:
         """Show the banner, which has no text at first."""
@@ -335,7 +352,9 @@ class FormField(Input):
     ]
 
     def __init__(self, hint: str, receive: 'Receive') -> None:
-        super().__init__(placeholder=hint, compact=True)
+        super().__init__(
+            placeholder=hint, highlighter=ShownText(self), compact=True
+        )
         # A selected text would go at the first letter that the user types.
         self.select_on_focus = False  # pragma: no mutate
         self._receive = receive
@@ -359,8 +378,45 @@ class FormField(Input):
         """Put `text` in a range: each new text of a field passes here."""
         super().replace(' '.join(text.splitlines()), start, end)
 
+    @property
+    def selected_text(self) -> str:
+        """What a copy or a cut takes: the text that the field shows."""
+        start, end = sorted(self.selection)
+        return in_place(self.value)[start:end]
+
+    # Textual has no public hook for this: a click and a drag of the mouse
+    # each call this method.
+    def _cell_offset_to_index(self, offset: int) -> int:
+        """The position under a click: the base measures the typed text."""
+        shown = in_place(self.value)
+        ends = accumulate(Content(each).cell_length for each in shown)
+        for position, end in enumerate(ends):
+            if offset + self.scroll_offset.x < end:
+                return position
+        return len(self.value)
+
+    # Textual has no public hook for this: the place of the cursor and the
+    # scroll of the field both come from this method.
+    def _position_to_cell(self, position: int) -> int:
+        """The cells before a position: the base counts the typed text."""
+        return Content(in_place(self.value)[:position]).cell_length
+
 
 Receive = Callable[[FormField, Key | Paste], bool]
+
+
+class ShownText(Highlighter):
+    """The filter for the text that `field` draws."""
+
+    def __init__(self, field: Input) -> None:
+        self._field = field
+
+    def highlight(self, text: Text) -> None:
+        """Put the filtered text in `text`.
+
+        Rich drops some control characters, so `text` can miss them.
+        """
+        text.plain = in_place(self._field.value)
 
 
 class BlockText(Widget):
