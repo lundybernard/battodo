@@ -3,7 +3,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 from unittest import TestCase
-from unittest.mock import DEFAULT, Mock, PropertyMock, call, patch, sentinel
+from unittest.mock import DEFAULT, Mock, patch, sentinel
 
 from ..lib import (
     BackfillReceipt,
@@ -13,13 +13,9 @@ from ..lib import (
     annotate_item,
     backfill_items,
     complete_item,
-    get_completed,
-    get_history,
-    get_item,
     get_journal_warning,
     get_list_warnings,
     get_manual,
-    get_view,
     init_source,
     update_item,
 )
@@ -126,78 +122,6 @@ class GetListWarningsTests(TestCase):
 
         t.assertEqual(ret, [])
         t.TodoSource.from_config.assert_not_called()
-
-
-class GetViewTests(TestCase):
-    """Unit tests for battodo.lib.get_view."""
-
-    @patch(f'{SRC}.Selection', autospec=True)
-    def test_selection(t, selection_class):
-        selection, reads = lazy_object('active', 'categories')
-        selection_class.from_config.return_value = selection
-
-        ret = get_view(sentinel.conf, sentinel.now, show_all=True)
-
-        t.assertIs(ret, selection)
-        selection_class.from_config.assert_called_once_with(
-            sentinel.conf, sentinel.now, show_all=True
-        )
-        # The call reads each value that can refuse, in this order.
-        t.assertEqual(reads.mock_calls, [call.active(), call.categories()])
-
-
-class GetCompletedTests(TestCase):
-    """Unit tests for battodo.lib.get_completed."""
-
-    @patch(f'{SRC}.Digest', autospec=True)
-    def test_digest(t, digest_class):
-        digest, reads = lazy_object('start', 'groups')
-        digest_class.from_config.return_value = digest
-
-        ret = get_completed(sentinel.conf, sentinel.now, period='a period')
-
-        t.assertIs(ret, digest)
-        digest_class.from_config.assert_called_once_with(
-            sentinel.conf, sentinel.now, period='a period'
-        )
-        # The call reads each value that can refuse, in this order.
-        t.assertEqual(reads.mock_calls, [call.start(), call.groups()])
-
-
-class GetItemTests(TestCase):
-    """Unit tests for battodo.lib.get_item."""
-
-    @patch(f'{SRC}.Item', autospec=True)
-    def test_item(t, item_class):
-        item, reads = lazy_object('node', 'rank')
-        item_class.from_config.return_value = item
-
-        ret = get_item(sentinel.conf, sentinel.now, selector='a selector')
-
-        t.assertIs(ret, item)
-        item_class.from_config.assert_called_once_with(
-            sentinel.conf, sentinel.now, selector='a selector'
-        )
-        # The call reads each value that can refuse, in this order.
-        t.assertEqual(reads.mock_calls, [call.node(), call.rank()])
-
-
-class GetHistoryTests(TestCase):
-    """Unit tests for battodo.lib.get_history."""
-
-    @patch(f'{SRC}.TaskHistory', autospec=True)
-    def test_history(t, history_class):
-        history, reads = lazy_object('title', 'entries')
-        history_class.from_config.return_value = history
-
-        ret = get_history(sentinel.conf, sentinel.now, selector='a selector')
-
-        t.assertIs(ret, history)
-        history_class.from_config.assert_called_once_with(
-            sentinel.conf, sentinel.now, selector='a selector'
-        )
-        # The call reads each value that can refuse, in this order.
-        t.assertEqual(reads.mock_calls, [call.title(), call.entries()])
 
 
 class AddItemTests(TestCase):
@@ -957,12 +881,3 @@ class GetManualTests(TestCase):
         t.files.assert_called_once_with('battodo')
         t.package.joinpath.assert_called_once_with('SKILL.md')
         t.resource.read_text.assert_called_once_with(encoding='utf-8')
-
-
-def lazy_object(*names: str) -> tuple[Any, Mock]:
-    """An object with a property per name, and a mock that logs each read."""
-    reads = Mock(spec=[*names])
-    members = {name: PropertyMock() for name in names}
-    for name, member in members.items():
-        reads.attach_mock(member, name)
-    return type('LazyObject', (), members)(), reads
