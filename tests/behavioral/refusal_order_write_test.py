@@ -91,7 +91,13 @@ TITLE_FIELD = Refusal(
     "title must hold no field marker '[P:', not 'A [P:5]'",
     field='title',
 )
-TITLE_RULES = (TITLE, TITLE_FIELD)
+TITLE_BLANK = Refusal(
+    'blank title',
+    {'title': ' '},
+    "title must hold text, not ' '",
+    field='title',
+)
+TITLE_RULES = (TITLE, TITLE_FIELD, TITLE_BLANK)
 DESCRIPTION = Refusal(
     'description',
     {'description': '## A'},

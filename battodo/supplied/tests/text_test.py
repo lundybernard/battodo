@@ -20,14 +20,30 @@ class SuppliedTitleTests(TestCase):
 
     @patch(f'{SRC}.PlainText', autospec=True)
     def test_checked(t, plain_text: MagicMock) -> None:
-        plain_text.return_value.checked = '  A plain title  '
+        with t.subTest('the plain text, without its outer spaces'):
+            plain_text.return_value.checked = '  A plain title  '
 
-        ret = t.st.checked
+            ret = t.st.checked
 
-        plain_text.assert_called_once_with(
-            'title', ' A title as given\n', 'title'
-        )
-        t.assertEqual(ret, 'A plain title')
+            plain_text.assert_called_with(
+                'title', ' A title as given\n', 'title'
+            )
+            t.assertEqual(ret, 'A plain title')
+
+        for title in ('', ' ', '\t\u3000'):
+            with t.subTest('a blank title', title=title):
+                plain_text.reset_mock()
+                plain_text.return_value.checked = title
+                t.st._raw_text = title
+
+                with t.assertRaises(RefusalError) as caught:
+                    _ = t.st.checked
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f'title must hold text, not {title!r}',
+                )
+                t.assertEqual(caught.exception.field, 'title')
 
 
 class SuppliedListTitleTests(TestCase):

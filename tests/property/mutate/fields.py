@@ -167,6 +167,20 @@ def refuse_field(name: str, text: str) -> None:
         )
 
 
+def checked_title(title: str) -> str:
+    """The supplied title as written, without its outer spaces.
+
+    Raises
+    ------
+    RefusalError
+        The title is refused as in `refuse_field`, or it is blank.
+    """
+    refuse_field('title', title)
+    if not title.strip():
+        raise RefusalError(f'title must hold text, not {title!r}')
+    return title.strip()
+
+
 def updated_lines(description: str | None) -> list[str] | None:
     """The description lines an update writes, or None for no change.
 

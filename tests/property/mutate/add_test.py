@@ -15,10 +15,10 @@ from .fields import (
     INDENT,
     SCHEMA_FIELDS,
     checked,
+    checked_title,
     describe,
     description_lines,
     list_file,
-    refuse_field,
     supplied,
 )
 from .inputs import (
@@ -200,7 +200,7 @@ def added(
     attrs = attributes(given)
     name = list_file(before, list_name)
     values = checked(supplied(options, ADD_OPTIONS))
-    refuse_field('title', title)
+    title = checked_title(title)
     lines = description_lines(description or '')
     fields = {
         **ordered(values),
@@ -208,7 +208,7 @@ def added(
         'ID': next(new_ids()),
     }
     doc = TodoDocument(before.lists[name])
-    index = doc.append_open(f'- [ ] {title.strip()}')
+    index = doc.append_open(f'- [ ] {title}')
     doc.set_fields(index, fields)
     describe(doc, index, '', lines)
     entry = doc.lines[index]
@@ -243,7 +243,7 @@ def added_below(
     values = checked(supplied(options, SUBTASK_OPTIONS))
     file, text, ancestry = reached(found)
     node = ancestry[-1]
-    refuse_field('title', title)
+    title = checked_title(title)
     lines = description_lines(description or '')
     new = new_ids()
     stamped = not node.task_id
@@ -254,7 +254,7 @@ def added_below(
         doc.set_field(node.raw_index, 'ID', parent_id)
     index = max(node.block) + 1
     indent = ' ' * (node.indent + len(INDENT))
-    doc.insert(index, f'{indent}- [ ] {title.strip()}')
+    doc.insert(index, f'{indent}- [ ] {title}')
     doc.set_fields(index, child_fields)
     describe(doc, index, indent, lines)
     entry = doc.lines[index]

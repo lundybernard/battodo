@@ -18,9 +18,9 @@ from .fields import (
     INDENT,
     UPDATE_OPTIONS,
     changed,
+    checked_title,
     describe,
     list_file,
-    refuse_field,
     refuse_root_fields,
     supplied,
     unheld,
@@ -178,8 +178,7 @@ def reopened(
         refuse_root_fields(fields)
     left, file, doc = restored(before, closed, list_name)
     if title is not None:
-        refuse_field('title', title)
-        title = title.strip()
+        title = checked_title(title)
     lines = updated_lines(description)
     chains = descend(TodoDocument(doc.text).tasks, [])
     task_id = closed_id(closed)

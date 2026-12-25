@@ -111,10 +111,6 @@ class AdditionTests(TestCase):
                 ' A spaced title  ',
                 '- [ ] A spaced title [ADDED:2026-08-08] [ID:nw01ab]',
             ),
-            'an empty title leaves one space before the stamps': (
-                '',
-                '- [ ] [ADDED:2026-08-08] [ID:nw01ab]',
-            ),
         }
         for name, (title, expected) in titles.items():
             with t.subTest(name):

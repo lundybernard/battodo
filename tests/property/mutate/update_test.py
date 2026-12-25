@@ -17,9 +17,9 @@ from .fields import (
     CLEARABLE_FIELDS,
     UPDATE_OPTIONS,
     changed,
+    checked_title,
     describe,
     list_file,
-    refuse_field,
     refuse_root_fields,
     supplied,
     unheld,
@@ -437,9 +437,8 @@ def updated(
         *_, ancestry = reached_task(found, list_name, fields)
         values = unheld(values, ancestry[-1])
     if title is not None:
-        refuse_field('title', title)
+        title = checked_title(title)
         *_, ancestry = reached_task(found, list_name, fields)
-        title = title.strip()
         title = None if title == ancestry[-1].title else title
     lines = updated_lines(description)
     if lines is not None:
