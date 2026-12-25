@@ -4,6 +4,7 @@ from typing import Any
 from unittest import TestCase
 
 from battodo.lib import get_history
+from battodo.present import HistoryView
 from tests.environment import NOW, configured
 from tests.histories import history_source
 from tests.journals import ENVELOPE, OLD_SHAPES, SNAPSHOT, write_journal
@@ -87,6 +88,7 @@ class GetHistoryTests(TestCase):
             with t.subTest(name):
                 write_journal(t.dir, [record | shape])
 
-                ret = get_history(conf, NOW, selector='aa11aa')
+                history = get_history(conf, NOW, selector='aa11aa')
+                ret = HistoryView(history).text
 
                 t.assertEqual(ret, texts[name])

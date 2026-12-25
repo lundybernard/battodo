@@ -3,7 +3,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 from unittest import TestCase
-from unittest.mock import DEFAULT, Mock, patch, sentinel
+from unittest.mock import DEFAULT, Mock, PropertyMock, call, patch, sentinel
 
 from ..lib import (
     RefusalError,
@@ -235,107 +235,37 @@ class GetCompletedTests(TestCase):
 class GetItemTests(TestCase):
     """Unit tests for battodo.lib.get_item."""
 
-    def setUp(t):
-        patches = ['Item', 'ItemView']
-        for target in patches:
-            patcher = patch(f'{SRC}.{target}', autospec=True)
-            setattr(t, target, patcher.start())
-            t.addCleanup(patcher.stop)
-        t.item = t.Item.from_config.return_value
+    @patch(f'{SRC}.Item', autospec=True)
+    def test_item(t, item_class):
+        item, reads = lazy_object('node', 'rank')
+        item_class.from_config.return_value = item
 
-        t.now = sentinel.now
-        t.conf = Mock(spec=['format'])
-        t.conf.format = 'text'
+        ret = get_item(sentinel.conf, sentinel.now, selector='a selector')
 
-    def test_item(t):
-        get_item(t.conf, t.now, selector='a selector')
-        # The configuration is decoded once, by the item.
-        t.Item.from_config.assert_called_once_with(
-            t.conf,
-            t.now,
-            selector='a selector',
+        t.assertIs(ret, item)
+        item_class.from_config.assert_called_once_with(
+            sentinel.conf, sentinel.now, selector='a selector'
         )
-
-    def test_text(t):
-        rendered = get_item(t.conf, t.now, selector='a selector')
-        t.ItemView.assert_called_once_with(t.item)
-        t.assertEqual(rendered, t.ItemView.return_value.text)
-
-    @patch(f'{SRC}.ItemJsonView', autospec=True)
-    def test_json(t, item_json_view):
-        t.conf.format = 'json'
-
-        rendered = get_item(t.conf, t.now, selector='a selector')
-
-        item_json_view.assert_called_once_with(t.item)
-        t.assertEqual(rendered, item_json_view.return_value.json)
-        # The JSON view serializes the item; the text view is not built.
-        t.ItemView.assert_not_called()
-
-    def test_unknown_format(t):
-        t.conf.format = 'xml'
-
-        with t.assertRaises(RefusalError) as caught:
-            get_item(t.conf, t.now, selector='a selector')
-
-        t.assertEqual(
-            str(caught.exception),
-            "unknown format 'xml'; choose one of text, json",
-        )
-        t.assertEqual(caught.exception.field, 'format')
+        # The call reads each value that can refuse, in this order.
+        t.assertEqual(reads.mock_calls, [call.node(), call.rank()])
 
 
 class GetHistoryTests(TestCase):
     """Unit tests for battodo.lib.get_history."""
 
-    def setUp(t):
-        patches = ['TaskHistory', 'HistoryView']
-        for target in patches:
-            patcher = patch(f'{SRC}.{target}', autospec=True)
-            setattr(t, target, patcher.start())
-            t.addCleanup(patcher.stop)
-        t.history = t.TaskHistory.from_config.return_value
+    @patch(f'{SRC}.TaskHistory', autospec=True)
+    def test_history(t, history_class):
+        history, reads = lazy_object('title', 'entries')
+        history_class.from_config.return_value = history
 
-        t.now = sentinel.now
-        t.conf = Mock(spec=['format'])
-        t.conf.format = 'text'
+        ret = get_history(sentinel.conf, sentinel.now, selector='a selector')
 
-    def test_history(t):
-        get_history(t.conf, t.now, selector='a selector')
-        # The configuration is decoded once, by the history.
-        t.TaskHistory.from_config.assert_called_once_with(
-            t.conf,
-            t.now,
-            selector='a selector',
+        t.assertIs(ret, history)
+        history_class.from_config.assert_called_once_with(
+            sentinel.conf, sentinel.now, selector='a selector'
         )
-
-    def test_text(t):
-        rendered = get_history(t.conf, t.now, selector='a selector')
-        t.HistoryView.assert_called_once_with(t.history)
-        t.assertEqual(rendered, t.HistoryView.return_value.text)
-
-    @patch(f'{SRC}.HistoryJsonView', autospec=True)
-    def test_json(t, history_json_view):
-        t.conf.format = 'json'
-
-        rendered = get_history(t.conf, t.now, selector='a selector')
-
-        history_json_view.assert_called_once_with(t.history)
-        t.assertEqual(rendered, history_json_view.return_value.json)
-        # The JSON view serializes the history; the text view is not built.
-        t.HistoryView.assert_not_called()
-
-    def test_unknown_format(t):
-        t.conf.format = 'xml'
-
-        with t.assertRaises(RefusalError) as caught:
-            get_history(t.conf, t.now, selector='a selector')
-
-        t.assertEqual(
-            str(caught.exception),
-            "unknown format 'xml'; choose one of text, json",
-        )
-        t.assertEqual(caught.exception.field, 'format')
+        # The call reads each value that can refuse, in this order.
+        t.assertEqual(reads.mock_calls, [call.title(), call.entries()])
 
 
 class AddItemTests(TestCase):
@@ -1062,3 +992,12 @@ class GetManualTests(TestCase):
         t.files.assert_called_once_with('battodo')
         t.package.joinpath.assert_called_once_with('SKILL.md')
         t.resource.read_text.assert_called_once_with(encoding='utf-8')
+
+
+def lazy_object(*names: str) -> tuple[Any, Mock]:
+    """An object with a property per name, and a mock that logs each read."""
+    reads = Mock(spec=[*names])
+    members = {name: PropertyMock() for name in names}
+    for name, member in members.items():
+        reads.attach_mock(member, name)
+    return type('LazyObject', (), members)(), reads

@@ -2,9 +2,9 @@ from argparse import ArgumentParser, Namespace
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from unittest import TestCase
-from unittest.mock import MagicMock, Mock, patch, sentinel
+from unittest.mock import MagicMock, Mock, call, patch, sentinel
 
-from ..command import Command, Noun, register
+from ..command import Command, Noun, ReadCommand, register
 
 SRC = 'battodo.cli.command'
 
@@ -112,6 +112,7 @@ class CommandTests(TestCase):
         ret = parser.parse_args([])
         t.assertEqual(ret, Namespace(command=t.command))
 
+    @patch(f'{SRC}.Command._run', autospec=True)
     @patch(f'{SRC}.Command._warn_lists', autospec=True)
     @patch(f'{SRC}.Command._warn', autospec=True)
     @patch(f'{SRC}.current_time', autospec=True)
@@ -120,16 +121,30 @@ class CommandTests(TestCase):
         current_time: MagicMock,
         _warn: MagicMock,
         _warn_lists: MagicMock,
+        _run: MagicMock,
     ) -> None:
-        ret = t.command.output(sentinel.conf, {'an_input': 'a value'})
+        ret = t.command.output(sentinel.conf, sentinel.inputs)
 
-        t.assertIs(ret, t.function.return_value)
-        t.function.assert_called_once_with(
-            sentinel.conf, current_time.return_value, an_input='a value'
+        t.assertIs(ret, _run.return_value)
+        _run.assert_called_once_with(
+            t.command,
+            sentinel.conf,
+            current_time.return_value,
+            sentinel.inputs,
         )
         current_time.assert_called_once_with(sentinel.conf)
         _warn.assert_called_once_with(t.command, sentinel.conf)
         _warn_lists.assert_called_once_with(t.command, sentinel.conf)
+
+    def test__run(t) -> None:
+        ret = t.command._run(
+            sentinel.conf, sentinel.now, {'an_input': 'a value'}
+        )
+
+        t.assertIs(ret, t.function.return_value)
+        t.function.assert_called_once_with(
+            sentinel.conf, sentinel.now, an_input='a value'
+        )
 
     @patch(f'{SRC}.get_list_warnings', autospec=True)
     def test__warn_lists(t, get_list_warnings: MagicMock) -> None:
@@ -172,6 +187,51 @@ class CommandTests(TestCase):
                 t.assertEqual(err.getvalue(), expected)
                 get_journal_warning.assert_called_once_with(
                     sentinel.conf, call='a_call'
+                )
+
+
+class ReadCommandTests(TestCase):
+    """Unit tests for battodo.cli.command.ReadCommand."""
+
+    def setUp(t) -> None:
+        t.steps = Mock(spec=['function', 'text_view', 'json_view', 'is_json'])
+        is_json = t.enterContext(patch(f'{SRC}.is_json', autospec=True))
+        is_json.side_effect = t.steps.is_json
+        t.steps.text_view.return_value.text = 'a text'
+        t.steps.json_view.return_value.json = 'a document'
+        t.command = ReadCommand(
+            'a-command',
+            t.steps.function,
+            t.steps.text_view,
+            t.steps.json_view,
+        )
+
+    def test__run(t) -> None:
+        found = t.steps.function.return_value
+        cases = {
+            'the text form': (False, 'a text', call.text_view(found)),
+            'the JSON form': (True, 'a document', call.json_view(found)),
+        }
+        for name, (as_json, expected, presented) in cases.items():
+            with t.subTest(name):
+                t.steps.reset_mock()
+                t.steps.is_json.return_value = as_json
+
+                ret = t.command._run(
+                    sentinel.conf, sentinel.now, {'an_input': 'a value'}
+                )
+
+                t.assertEqual(ret, expected)
+                # A refused format comes before each refusal of the read.
+                t.assertEqual(
+                    t.steps.mock_calls,
+                    [
+                        call.is_json(sentinel.conf),
+                        call.function(
+                            sentinel.conf, sentinel.now, an_input='a value'
+                        ),
+                        presented,
+                    ],
                 )
 
 

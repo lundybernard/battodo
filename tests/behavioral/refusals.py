@@ -122,7 +122,7 @@ def source_and_fixture(t: TestCase) -> tuple[Path, Path]:
 # `t.source` and `t.fixture`.
 def assert_order(
     t,
-    call: Callable[..., str],
+    call: Callable[..., object],
     refusals: list[Refusal],
     **settings: str,
 ) -> None:

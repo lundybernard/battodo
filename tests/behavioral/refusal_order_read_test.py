@@ -108,12 +108,8 @@ class ReadRefusalOrderTests(TestCase):
     def test_get_item(t) -> None:
         read = partial(get_item, selector='ta01aa')
 
-        for form in ('text', 'json'):
-            with t.subTest(case=f'the {form} form'):
-                for selector in (MISSING, EMPTY):
-                    t.assert_order(
-                        read, [NO_HOME, FORMAT, selector, CURVE], format=form
-                    )
+        for selector in (MISSING, EMPTY):
+            t.assert_order(read, [NO_HOME, selector, CURVE])
 
     def test_get_history(t) -> None:
         read = partial(get_history, selector='cl01aa')
@@ -124,12 +120,8 @@ class ReadRefusalOrderTests(TestCase):
             field='selector',
         )
 
-        for form in ('text', 'json'):
-            with t.subTest(case=f'the {form} form'):
-                for selector in (no_task, EMPTY):
-                    t.assert_order(
-                        read, [NO_HOME, FORMAT, selector], format=form
-                    )
+        for selector in (no_task, EMPTY):
+            t.assert_order(read, [NO_HOME, selector])
 
     def test_get_completed(t) -> None:
         read = partial(get_completed, period='week')

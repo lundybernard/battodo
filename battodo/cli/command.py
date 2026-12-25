@@ -7,13 +7,15 @@ names the parser of a command as a parent of the parser that it adds.
 import sys
 from argparse import ArgumentParser
 from collections.abc import Callable, Iterable
-from typing import Any
+from datetime import datetime
+from typing import Any, Protocol
 
 from batconf import Configuration
 
 from ..conf import current_time
 from ..lib import get_journal_warning, get_list_warnings
 from ..messages import MESSAGES
+from .options import is_json
 
 
 def register(
@@ -88,7 +90,7 @@ class Command:
         self._warn(conf)
         now = current_time(conf)
         self._warn_lists(conf)
-        return self._function(conf, now, **inputs)
+        return self._run(conf, now, inputs)
 
     def _warn(self, conf: Configuration) -> None:
         """Print the journal warning of the call on stderr, if it has one."""
@@ -101,6 +103,12 @@ class Command:
         for warning in get_list_warnings(conf, call=self._function.__name__):
             print(warning, file=sys.stderr)
 
+    def _run(
+        self, conf: Configuration, now: datetime, inputs: dict[str, Any]
+    ) -> str:
+        """Call the function, and return the text to print."""
+        return self._function(conf, now, **inputs)
+
 
 def _own_parser(name: str, *arguments: ArgumentParser) -> ArgumentParser:
     """A parser with the arguments, and with the description of `name`."""
@@ -110,6 +118,58 @@ def _own_parser(name: str, *arguments: ArgumentParser) -> ArgumentParser:
         description=MESSAGES[f'{name}.description'],
         parents=arguments,
     )
+
+
+class ReadCommand(Command):
+    """A command that prints the object of a read, as text or as JSON.
+
+    Parameters
+    ----------
+    name : str
+        Its id in `MESSAGES`, as for a `Command`.
+    function : Callable[..., Any]
+        The `lib` function that returns the object.
+    text_view, json_view : Callable[[Any], TextView or JsonView]
+        The presenter of the object for each form.
+    *arguments : ArgumentParser
+        The parsers that hold the arguments, as for a `Command`.
+    """
+
+    def __init__(
+        self,
+        name: str,
+        function: Callable[..., Any],
+        text_view: Callable[[Any], 'TextView'],
+        json_view: Callable[[Any], 'JsonView'],
+        *arguments: ArgumentParser,
+    ) -> None:
+        super().__init__(name, function, *arguments)
+        self._text_view = text_view
+        self._json_view = json_view
+
+    def _run(
+        self, conf: Configuration, now: datetime, inputs: dict[str, Any]
+    ) -> str:
+        """Check the form, then read the object and lay it out."""
+        as_json = is_json(conf)
+        found = self._function(conf, now, **inputs)
+        if as_json:
+            return self._json_view(found).json
+        return self._text_view(found).text
+
+
+class TextView(Protocol):
+    """A presenter that lays an object out as text."""
+
+    @property
+    def text(self) -> str: ...
+
+
+class JsonView(Protocol):
+    """A presenter that lays an object out as a JSON document."""
+
+    @property
+    def json(self) -> str: ...
 
 
 class Noun:

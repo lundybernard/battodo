@@ -1,10 +1,10 @@
 """Contract test for the import boundary of the CLI.
 
 Every code path a UI executes runs through `battodo.lib`, so the CLI
-imports that interface and nothing else of the package except the
-wiring `ALLOWED` names. The source is read rather than the loaded
-module: an import inside a function body binds the collaborator all
-the same.
+imports that interface, the presenters, and nothing else of the package
+except the wiring `ALLOWED` names. The source is read rather than the
+loaded module: an import inside a function body binds the collaborator
+all the same.
 """
 
 import ast
@@ -17,11 +17,11 @@ import battodo
 
 PACKAGE = 'battodo'
 ROOT = Path(battodo.__file__).parent
-# The interface, the modules of the CLI itself, and the wiring a UI
-# starts itself with: the configuration it resolves, the display
-# strings, and the logging setup. Wiring is not domain surface, so it
-# does not pass through lib.
-ALLOWED = frozenset({'lib', 'cli', 'conf', 'messages', 'logconf'})
+# The interface, the presenters, the modules of the CLI itself, and the
+# wiring a UI starts itself with: the configuration it resolves, the
+# display strings, and the logging setup. Wiring is not domain surface,
+# so it does not pass through lib.
+ALLOWED = frozenset({'lib', 'present', 'cli', 'conf', 'messages', 'logconf'})
 
 
 def cli_modules() -> dict[str, str]:

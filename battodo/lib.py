@@ -44,10 +44,6 @@ from .mutate import (
 from .present import (
     DigestJsonView,
     DigestView,
-    HistoryJsonView,
-    HistoryView,
-    ItemJsonView,
-    ItemView,
     SelectionJsonView,
     View,
 )
@@ -292,13 +288,13 @@ def get_completed(conf: Configuration, now: datetime, *, period: str) -> str:
     return DigestView(digest).text
 
 
-def get_item(conf: Configuration, now: datetime, *, selector: str) -> str:
+def get_item(conf: Configuration, now: datetime, *, selector: str) -> Item:
     """The one item `selector` names.
 
     Parameters
     ----------
     conf : Configuration
-        The resolved configuration. `format` chooses the form.
+        The resolved configuration.
     now : datetime
         The clock, whose local day decides the rank.
     selector : str
@@ -306,31 +302,31 @@ def get_item(conf: Configuration, now: datetime, *, selector: str) -> str:
 
     Returns
     -------
-    str
-        The rendered item, or the item as JSON, without a trailing
-        newline.
+    Item
+        The item: its list, its fields, its rank and its subtasks.
 
     Raises
     ------
     SelectionError
         The selector does not name exactly one open task.
     RefusalError
-        The configured format is not one of FORMATS, or the configured
-        due-date curve does not decode.
+        The configured due-date curve does not decode.
     """
     item = Item.from_config(conf, now, selector=selector)
-    if _is_json(conf):
-        return ItemJsonView(item).json
-    return ItemView(item).text
+    # The values that can refuse, in the order of their refusals.
+    _ = (item.node, item.rank)
+    return item
 
 
-def get_history(conf: Configuration, now: datetime, *, selector: str) -> str:
+def get_history(
+    conf: Configuration, now: datetime, *, selector: str
+) -> TaskHistory:
     """The history of the task `selector` names, from the journal.
 
     Parameters
     ----------
     conf : Configuration
-        The resolved configuration. `format` chooses the form.
+        The resolved configuration. Only the source directory is read.
     now : datetime
         The clock, whose zone decides the local day of each event.
     selector : str
@@ -338,22 +334,20 @@ def get_history(conf: Configuration, now: datetime, *, selector: str) -> str:
 
     Returns
     -------
-    str
-        The rendered history, or the history as JSON, without a
-        trailing newline.
+    TaskHistory
+        The history: the id and the title of the task, and its entries.
 
     Raises
     ------
     RefusalError
-        The selector does not name exactly one task in the journal, or
-        the configured format is not one of FORMATS.
+        The selector does not name exactly one task in the journal.
     SelectionError
         The selector is empty.
     """
     history = TaskHistory.from_config(conf, now, selector=selector)
-    if _is_json(conf):
-        return HistoryJsonView(history).json
-    return HistoryView(history).text
+    # The values that can refuse, in the order of their refusals.
+    _ = (history.title, history.entries)
+    return history
 
 
 def add_item(

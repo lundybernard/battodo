@@ -61,6 +61,11 @@ class TaskCommandTests(TestCase):
                 SRC,
                 autospec=True,
                 Command=DEFAULT,
+                ReadCommand=DEFAULT,
+                HistoryJsonView=DEFAULT,
+                HistoryView=DEFAULT,
+                ItemJsonView=DEFAULT,
+                ItemView=DEFAULT,
                 add_subtask=DEFAULT,
                 annotate_item=DEFAULT,
                 complete_item=DEFAULT,
@@ -79,20 +84,24 @@ class TaskCommandTests(TestCase):
     def test_show(t) -> None:
         ret = show()
 
-        t.assertIs(ret, t.mocks.Command.return_value)
-        t.mocks.Command.assert_called_once_with(
+        t.assertIs(ret, t.mocks.ReadCommand.return_value)
+        t.mocks.ReadCommand.assert_called_once_with(
             'task.show',
             t.mocks.get_item,
+            t.mocks.ItemView,
+            t.mocks.ItemJsonView,
             t.mocks.output_form.return_value,
         )
 
     def test_history(t) -> None:
         ret = history()
 
-        t.assertIs(ret, t.mocks.Command.return_value)
-        t.mocks.Command.assert_called_once_with(
+        t.assertIs(ret, t.mocks.ReadCommand.return_value)
+        t.mocks.ReadCommand.assert_called_once_with(
             'task.history',
             t.mocks.get_history,
+            t.mocks.HistoryView,
+            t.mocks.HistoryJsonView,
             t.mocks.output_form.return_value,
         )
 

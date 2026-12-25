@@ -14,7 +14,8 @@ from ..lib import (
     update_item,
 )
 from ..messages import MESSAGES
-from .command import Command, Noun
+from ..present import HistoryJsonView, HistoryView, ItemJsonView, ItemView
+from .command import Command, Noun, ReadCommand
 from .options import new_task, output_form
 
 
@@ -36,11 +37,19 @@ def _selector() -> ArgumentParser:
 
 
 def show() -> Command:
-    return Command('task.show', get_item, output_form())
+    return ReadCommand(
+        'task.show', get_item, ItemView, ItemJsonView, output_form()
+    )
 
 
 def history() -> Command:
-    return Command('task.history', get_history, output_form())
+    return ReadCommand(
+        'task.history',
+        get_history,
+        HistoryView,
+        HistoryJsonView,
+        output_form(),
+    )
 
 
 def update() -> Command:

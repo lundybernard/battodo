@@ -148,8 +148,6 @@ class CommandLibraryTests(TestCase):
                 'task.add_subtask',
                 {'loe': '2'} | task | fields | record,
             ),
-            'task a-selector show': ('task.get_item', task),
-            'task a-selector history': ('task.get_history', task),
             f'task a-selector update --title a-title --list a-list -p 4 '
             f'--with-subtasks {field_options} {record_options}': (
                 'task.update_item',
@@ -183,6 +181,29 @@ class CommandLibraryTests(TestCase):
                 t.assertEqual(
                     called.mock_calls, [call(t.conf, FROZEN, **inputs)]
                 )
+
+        # Each read: its function, its text presenter, the inputs.
+        reads = {
+            'task a-selector show': ('task.get_item', 'task.ItemView', task),
+            'task a-selector history': (
+                'task.get_history',
+                'task.HistoryView',
+                task,
+            ),
+        }
+        for line, (function, view, inputs) in reads.items():
+            with (
+                t.subTest(line),
+                patch(f'battodo.cli.{function}', autospec=True) as called,
+                patch(f'battodo.cli.{view}', autospec=True) as presenter,
+            ):
+                args = argparser().parse_args(line.split())
+
+                ret = args.command.output(t.conf, _command_inputs(args))
+
+                t.assertIs(ret, presenter.return_value.text)
+                presenter.assert_called_once_with(called.return_value)
+                called.assert_called_once_with(t.conf, FROZEN, **inputs)
 
         with (
             t.subTest('init takes the configuration alone'),

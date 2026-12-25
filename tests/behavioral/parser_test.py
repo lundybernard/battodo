@@ -5,6 +5,7 @@ from typing import Any
 from unittest import TestCase
 
 from battodo.lib import complete_item, get_item, get_view
+from battodo.present import ItemJsonView
 from tests.environment import NOW, configured
 from tests.import_script import files
 from tests.sources import source_dir
@@ -78,7 +79,8 @@ class GetItemTests(TestCase):
 
     def item(t, selector: str) -> dict[str, Any]:
         """The item that `selector` names."""
-        return loads(get_item(t.conf, NOW, selector=selector))
+        item = get_item(t.conf, NOW, selector=selector)
+        return loads(ItemJsonView(item).json)
 
     def titles(t) -> list[str]:
         """The titles of the top-level tasks, the highest rank first."""
