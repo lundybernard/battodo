@@ -23,7 +23,10 @@ class QuestionScreen(Screen[bool]):
     }
     """
     BINDINGS: ClassVar[list[BindingType]] = [
-        Binding('n,escape', 'dismiss(False)', 'No')
+        # A click on a key of the footer presses the key. A `y` there could
+        # stand where the click that opened the question was.
+        Binding('y', 'dismiss(True)', 'Yes', show=False),
+        Binding('n,escape', 'dismiss(False)', 'No'),
     ]
 
     def __init__(self, page: QuestionPage) -> None:
