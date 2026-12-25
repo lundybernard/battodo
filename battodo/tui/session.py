@@ -21,6 +21,7 @@ from ..lib import (
 # battodo.lib gives no path of the source.
 from ..lists import source_path
 from ..view import Selection
+from .text import error_text
 
 T = TypeVar('T')
 
@@ -117,8 +118,7 @@ class Session:
             warnings = self._warnings(call)
             return Answer(read(self._now), warnings)
         except Exception as error:  # noqa: BLE001
-            refusal = str(error) or type(error).__name__
-            return Answer(None, warnings, refusal)
+            return Answer(None, warnings, error_text(error))
 
     @property
     def _now(self) -> datetime:
