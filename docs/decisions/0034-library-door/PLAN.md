@@ -16,8 +16,10 @@ blocks leave out its type, `Configuration`, and the type of `now`,
 
 ```python
 get_view(conf, now, *, show_all: bool) -> Selection             # was str
-get_item(conf, now, *, selector: str) -> Item                   # was str
-get_history(conf, now, *, selector: str) -> TaskHistory         # was str
+get_item(conf, now, *, selector: str,
+         exact_id: bool = False) -> Item                        # was str
+get_history(conf, now, *, selector: str,
+            exact_id: bool = False) -> TaskHistory              # was str
 get_completed(conf, now, *, period: str) -> Digest              # was str
 get_lists(conf, now) -> list[Category]                          # new
 get_closed_tasks(conf, now) -> list[TaskStream]                 # new
@@ -66,15 +68,17 @@ add_item(conf, now, *, front_end: FrontEnd, list_name, title,
          description=None, attrs=None, note=None) -> TaskReceipt
 add_subtask(conf, now, *, front_end: FrontEnd, selector, title,
             loe=None, due=None, repeat=None, tags=None,
-            description=None, attrs=None, note=None) -> TaskReceipt
+            description=None, attrs=None, note=None,
+            exact_id=False) -> TaskReceipt
 update_item(conf, now, *, front_end: FrontEnd, selector, title=None,
             priority=None, loe=None, due=None, repeat=None, tags=None,
             description=None, attrs=None, note=None, list_name=None,
             with_subtasks=False, reopen=True) -> TaskReceipt
 complete_item(conf, now, *, front_end: FrontEnd, selector, date=None,
-              scratch=False, attrs=None, note=None) -> TaskReceipt
+              scratch=False, attrs=None, note=None,
+              exact_id=False) -> TaskReceipt
 annotate_item(conf, now, *, front_end: FrontEnd, selector, text=None,
-              attrs=None) -> TaskReceipt
+              attrs=None, exact_id=False) -> TaskReceipt
 create_list(conf, *, front_end: FrontEnd, list_name,
             title=None) -> ListReceipt
 update_list(conf, *, front_end: FrontEnd, list_name, title=None,
@@ -97,6 +101,9 @@ init_source(conf) -> SourceReceipt
   task has the id, and the update would then change another task, whose
   title quotes the id.
 - `loe` takes the clear token: `CLEARABLE_FIELDS` gains `LOE`.
+- [ADR 0041](0041-a-call-can-require-the-exact-id.md) adds `exact_id`. With
+  `True`, `selector` is an exact id, for the two reads of one task too. The
+  CLI leaves it out.
 
 ### Receipts
 
