@@ -157,13 +157,23 @@ class TodoDocument:
 
     @property
     def loose_lines(self) -> list[str]:
-        """Each line that belongs to no task, in file order."""
-        raise NotImplementedError
+        """Each line that belongs to no task, in file order.
+
+        Read it before an edit: an edit moves the lines, not `_owned`.
+        """
+        return [
+            line
+            for index, line in enumerate(self.lines)
+                if index not in self._owned
+        ]  # fmt: skip
 
     @cached_property
     def _owned(self) -> set[int]:
-        """The index of each line that belongs to a task, as it was read."""
-        raise NotImplementedError
+        """The index of each line that belongs to a task, as it was read.
+
+        Cached: one walk of the tasks answers for each line.
+        """
+        return set().union(*(task.block for task in self.tasks))
 
     @property
     def ancestries(self) -> list[list['TaskNode']]:

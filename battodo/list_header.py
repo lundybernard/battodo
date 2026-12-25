@@ -6,8 +6,8 @@ from re import MULTILINE, compile, escape
 from .parser import FENCE_RE, OPEN_HEADING
 
 _TITLE_START = '# '
-# A list that carries this marker anywhere is parked. Mutations reach it,
-# and a view never shows it (ADR 0006).
+# A list that carries this marker on a line of no task is parked. Mutations
+# reach it, and a view never shows it (ADR 0006).
 PARKED_MARKER = 'battodo:parked'
 # The parked mark, as btodo writes it and takes it out.
 PARKED_COMMENT = f'<!-- {PARKED_MARKER} -->'

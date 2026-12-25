@@ -424,8 +424,11 @@ class TodoList:
 
     @property
     def parked(self) -> bool:
-        """Whether the list opts out of views."""
-        return PARKED_MARKER in self.text
+        """Whether the list opts out of views.
+
+        The marker counts only on a line that belongs to no task (ADR 0006).
+        """
+        return any(PARKED_MARKER in line for line in self.document.loose_lines)
 
     @property
     def order(self) -> tuple[int, str]:

@@ -49,7 +49,7 @@ class SuppliedListTitle:
         ------
         RefusalError
             The title is refused as a `SuppliedTitle`, or holds the parked
-            marker, which parks the list wherever it stands.
+            marker, which parks the list from its title line too.
         """
         if PARKED_MARKER in self._title:
             raise RefusalError(

@@ -9,6 +9,7 @@ from ..journal import Event
 from ..list_header import PARKED_COMMENT, PARKED_MARKER
 from ..list_text import ListText
 from ..lists import TodoList, TodoSource
+from ..parser import TodoDocument
 from ..projection import IMPORTED_EVENT, LIST_UPDATED_EVENT, ListState
 from ..refusal import RefusalError
 from ..supplied import SuppliedListTitle
@@ -66,7 +67,7 @@ class ListUpdate:
 
     def _refuse_mark(self, text: str) -> None:
         """Refuse a text that still parks the list."""
-        for line in text.split('\n'):
+        for line in TodoDocument(text).loose_lines:
             if PARKED_MARKER in line:
                 raise RefusalError(
                     f'{self._name!r} stays parked: btodo takes out only '
