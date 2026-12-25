@@ -9,6 +9,8 @@ _UNSAFE = re.compile(
     r'\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069'
     r'\ud800-\udfff]'
 )
+# The same characters, but for the tab and the line feed.
+_UNSAFE_IN_LINES = re.compile(rf'(?![\t\n]){_UNSAFE.pattern}')
 _REPLACEMENT = '\N{REPLACEMENT CHARACTER}'
 
 
@@ -41,4 +43,4 @@ def many_lines(text: str) -> str:
     str
         The text, with its line feeds and its tabs.
     """
-    raise NotImplementedError
+    return _UNSAFE_IN_LINES.sub(_REPLACEMENT, text)
