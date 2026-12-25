@@ -108,6 +108,23 @@ class QuestionScreenTests(IsolatedAsyncioTestCase):
         t.assertLess(last, first)
         t.assertEqual(keys, 'Press y to confirm, or n to go back.')
 
+    async def test_copy(t) -> None:
+        hidden = '\u200b\u2060\U000e0041\U00013430🏽'
+        title = f'a\x1b[2Jb \u202e[@click=quit]c[/]{hidden}'
+        write(t.source, 'a-list', f'- [ ] {title} [ID:ab12cd]')
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(120, 24)) as pilot:
+            await pilot.press('j', 'enter', 'd')
+            app.screen.query_one('#question').text_select_all()
+            await pilot.press('ctrl+c')
+            ret = app.clipboard.splitlines()
+            code = app.return_code
+
+        shown_title = 'a\ufffd[2Jb \ufffd[@click=quit]c[/]' + '\ufffd' * 5
+        t.assertIn(f'Title        {shown_title}', ret)
+        t.assertIsNone(code)
+
     async def test_refused(t) -> None:
         for label, keys, actor, message in (
             (

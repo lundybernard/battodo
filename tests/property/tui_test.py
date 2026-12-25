@@ -14,11 +14,19 @@ from rich.cells import cell_len
 from textual.style import Style
 from textual.visual import RenderOptions
 
+from battodo.lib import RefusalError
 from battodo.tui.app import TodoApp
-from battodo.tui.models import COLUMNS, HomePage, ListPage, TaskLine
+from battodo.tui.closing import Closing
+from battodo.tui.models import (
+    COLUMNS,
+    HomePage,
+    ListPage,
+    TaskLine,
+    with_notices,
+)
 from battodo.tui.screens import CellRow
 from battodo.tui.session import Answer, Note
-from battodo.tui.task_page import TaskPage
+from battodo.tui.task_page import QuestionPage, TaskPage
 
 # Each range of characters that a screen never shows, beside the controls, the
 # line separators, and the surrogates.
@@ -146,6 +154,40 @@ class PageTests(TestCase):
             t.assertEqual(marks[:1], [mark][: len(marks)])
             t.assertEqual(''.join(marks[1:]).strip(), '')
             t.assertEqual('\n'.join(lines), replaced(text, but='\n\t'))
+        # A write takes the stored values, which no filter changes.
+        closing = page.closing(scratch=True)
+        t.assertEqual(closing, Closing(list_name, field, title, True))
+
+    @given(TEXTS, TEXTS, TEXTS, TEXTS)
+    def test_question(
+        t, title: str, task_id: str, list_name: str, actor: str
+    ) -> None:
+        closing = Closing(list_name, task_id, title, scratch=False)
+
+        page = QuestionPage(closing, actor)
+
+        texts = [entry.text for entry in page.entries]
+        shown = [replaced(text) for text in (list_name, task_id, actor)]
+        t.assertEqual(texts[:3], shown)
+        t.assertEqual(texts[-1], replaced(title))
+        t.assertEqual(len(texts), 6)
+
+    @given(TEXTS, TEXTS, TEXTS)
+    def test_notices(t, title: str, field: str, message: str) -> None:
+        closing = Closing('a-list', 'ab12cd', title, scratch=False)
+        refusal = RefusalError(message, field=field)
+        for notice in (
+            closing.progress,
+            *closing.after_change(title).messages,
+            *closing.after_refusal(refusal).messages,
+            *closing.after_failure(ValueError(message)).messages,
+            message,
+        ):
+            ret = with_notices([notice], '')
+
+            t.assertFalse(steered(ret))
+            # The mark of the cut comes on top of the limit.
+            t.assertLessEqual(len(ret), 501)
 
 
 class CellRowTests(TestCase):

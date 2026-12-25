@@ -46,10 +46,39 @@ class TextualImportTests(TestCase):
     def test_attributes(t) -> None:
         attributes = package_attributes()
         t.assertIn(('screens.py', 'format_title'), attributes)
-        for name in ('Markdown', 'MarkdownViewer', 'from_markup'):
+        for name in ('Markdown', 'MarkdownViewer', 'from_markup', 'from_ansi'):
             with t.subTest(name):
                 ret = {module for module, found in attributes if found == name}
                 t.assertEqual(ret, set())
+
+    def test_notify(t) -> None:
+        # Textual reads the text of a notification as markup by default.
+        for call, expected in (
+            ('app.notify(text)', 1),
+            ('app.notify(text, markup=True)', 1),
+            ('app.notify(text, markup=flag)', 1),
+            ('app.notify(text, **options)', 1),
+            ('app.notify(text, markup=False)', 0),
+        ):
+            with t.subTest(call):
+                ret = marked_notices(call)
+                t.assertEqual(ret, expected)
+        for path in ROOT.rglob('*.py'):
+            with t.subTest(path.name):
+                ret = marked_notices(path.read_text(encoding='utf-8'))
+                t.assertEqual(ret, 0)
+
+
+def marked_notices(source: str) -> int:
+    """The count of the `notify` calls that can read their text as markup."""
+    options = [
+        {keyword.arg: ast.unparse(keyword.value) for keyword in node.keywords}
+        for node in ast.walk(ast.parse(source))
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == 'notify'
+    ]  # fmt: skip
+    return sum(each.get('markup') != 'False' for each in options)
 
 
 def package_imports() -> set[tuple[str, str]]:
