@@ -360,4 +360,7 @@ def position_of_task(
     lines: Sequence[Line], task_id: str, position: int | None
 ) -> int | None:
     """Where the line of a task stands, or `position` where none shows it."""
-    raise NotImplementedError
+    for new_position, line in enumerate(lines):
+        if isinstance(line, TaskLine) and line.key.task_id == task_id:
+            return new_position
+    return position

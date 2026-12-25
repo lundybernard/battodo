@@ -3,6 +3,7 @@
 This is a widget module, as `screens.py` is.
 """
 
+from asyncio import TimerHandle, get_running_loop
 from collections.abc import Callable
 from math import inf
 from time import monotonic
@@ -14,15 +15,26 @@ from textual.containers import Horizontal, VerticalScroll
 from textual.content import Content
 from textual.events import Event, Key
 from textual.geometry import Size
+from textual.message import Message
 from textual.screen import Screen
 from textual.widget import Widget
 from textual.widgets import Footer, Input, Static
+from textual.widgets.input import Selection
 
+from .addition import Addition
 from .form_page import FIELDS, Field, FormPage
-from .screens import TextScroll, titled_lines
+from .keys import FormKeys, Role
+from .models import with_notices
+from .outcome import Outcome
+from .screens import Banner, LineScreen, TextScroll, titled_lines
+from .session import Session
 from .task_page import Block, Entry, QuestionPage
 
 T = TypeVar('T')
+# The keys that a form takes while its write runs.
+_QUIT_KEYS = ('ctrl+c', 'ctrl+q')
+_NO_TITLE = 'a title is needed: type one, then press enter'
+_ENTER_AGAIN = 'press enter again to add the task'
 
 
 class FreshScreen(Screen[T]):
@@ -86,31 +98,151 @@ class QuestionScreen(FreshScreen[bool]):
 
 
 class FormScreen(FreshScreen[None]):
-    """The form for a new task: what it is about, and its text fields."""
+    """The form for a new task of a list that the screen `below` shows."""
 
     BINDINGS: ClassVar[list[BindingType]] = [
         Binding('escape', 'dismiss', 'Back'),
     ]
+    # What the form says of the last key, below the notices of a write.
+    _hint = ''
+    # The Enter that waits for the text of a paste.
+    _held: TimerHandle | None = None
+    # The place where a line break of a paste waits for the text after it.
+    _broken: 'tuple[FormField, Selection] | None' = None
 
-    def __init__(self, page: FormPage) -> None:
+    class Sent(Message):
+        """The user sends the form, on `screen`."""
+
+        def __init__(self, screen: 'FormScreen', addition: Addition) -> None:
+            super().__init__()
+            self.screen = screen
+            self.addition = addition
+
+    def __init__(
+        self, page: FormPage, session: Session, below: LineScreen
+    ) -> None:
         super().__init__()
         self._page = page
-        self._rows = [FormRow(field, self.is_fresh) for field in FIELDS]
+        self._session = session
+        self._below = below
+        self._banner = Banner()
+        self._rows = [FormRow(field, self._receive) for field in FIELDS]
+        self._keys = FormKeys()
 
     def compose(self) -> ComposeResult:
         """The widgets of the screen. A form that is too high scrolls."""
+        yield self._banner
         with FormScroll():
             yield BlockText(self._page.target, id='target')
             yield from self._rows
             yield BlockText(self._page.writer, id='writer')
         yield Footer()
 
+    def on_screen_resume(self) -> None:
+        """Show the banner, which has no text at first."""
+        self.show()
+
+    def show(self) -> None:
+        """Show what a write says, and the hint of the form."""
+        self._banner.show(with_notices(self._session.notices, self._hint))
+
     def on_key(self, event: Key) -> None:
-        """Give the focus back to a field: without it, a `q` would quit."""
-        if self.focused is None:
+        """Give the focus back to a field: without it, a `q` would quit.
+
+        The key does no more than that. After a focus report of the terminal,
+        Textual gives the focus back itself, and the first key counts.
+        """
+        if self.focused is None and event.key not in _QUIT_KEYS:
             event.stop()
             if self.is_fresh(event):
                 self.focus_next()
+
+    def _receive(self, field: 'FormField', event: Key) -> bool:
+        """Do what a key in `field` stands for.
+
+        The answer says whether the field, or the program, goes on with the
+        key.
+        """
+        if not self.is_fresh(event):
+            return False
+        name = event.key
+        role = self._keys.role(name, event.time)
+        if self._held and role in (Role.PASS_AFTER_BREAK, Role.BREAK):
+            self._held.cancel()
+            self._held = None
+            self._broken = (field, field.selection)
+            if name in _QUIT_KEYS:
+                # A quit would drop a form that the user can mean to send.
+                return False
+        elif role is not Role.DROP and self._held:
+            self._send()
+        if self._session.writes:
+            return name in _QUIT_KEYS
+        if role is Role.DROP:
+            return False
+        self._end_line(field, event, role)
+        self._say(_ENTER_AGAIN if role is Role.BREAK else '')
+        if role is Role.SEND:
+            self.action_send()
+            return False
+        return role is not Role.BREAK
+
+    def _end_line(self, field: 'FormField', event: Key, role: Role) -> None:
+        """Put a space for the last line break, if `event` is more text.
+
+        A click can move the cursor away from the line break, and no space
+        follows then. Every key but a tab drops the line break: the text after
+        a tab of a paste still comes to the same field.
+        """
+        here = (field, field.selection)
+        if event.is_printable and self._broken == here:
+            field.put(' ')
+        if event.key != 'tab':
+            self._broken = here if role is Role.BREAK else None
+
+    def _say(self, hint: str) -> None:
+        """Show `hint`, or none if it is empty, in place of the last one."""
+        if hint != self._hint:
+            self._hint = hint
+            self.show()
+
+    def action_send(self) -> None:
+        """Send the form, unless the next key shows that Enter was text."""
+        # A timer of Textual can skip its only call on a busy machine.
+        self._held = get_running_loop().call_later(self._keys.wait, self._send)
+
+    def _send(self) -> None:
+        """Send the form, if it has a title."""
+        if self._held:
+            self._held.cancel()
+            self._held = None
+        if self._addition.has_title:
+            self._mark(None)
+            # The form takes no text from here on.
+            self._session.begin(self._addition)
+            self.post_message(self.Sent(self, self._addition))
+        else:
+            self._mark('title')
+            self._say(_NO_TITLE)
+
+    @property
+    def _addition(self) -> Addition:
+        """The new task, with the texts of the fields."""
+        return self._page.addition(
+            {row.field.name: row.text for row in self._rows}
+        )
+
+    def _mark(self, name: str | None) -> None:
+        """Mark the field with this name alone, and put the focus on it."""
+        for row in self._rows:
+            row.mark(refused=row.field.name == name)
+
+    def follow(self, outcome: Outcome) -> None:
+        """Point at the new task below, or mark the field of a refusal."""
+        if outcome.written:
+            self._below.point(outcome.task_id)
+        else:
+            self._mark(outcome.field)
 
 
 class FormScroll(VerticalScroll, can_focus=False):
@@ -138,36 +270,56 @@ class FormRow(Horizontal):
     }
     """
 
-    def __init__(self, field: Field, takes: Callable[[Event], bool]) -> None:
+    def __init__(self, field: Field, receive: 'Receive') -> None:
         super().__init__()
+        self.field = field
         self._label = Static(Content(field.label))
-        self._field = FormField(field.hint, takes)
+        self._input = FormField(field.hint, receive)
 
     def compose(self) -> ComposeResult:
         """The widgets of the row."""
         yield self._label
-        yield self._field
+        yield self._input
+
+    @property
+    def text(self) -> str:
+        """The text of the field, as the user typed it."""
+        return self._input.value
+
+    def mark(self, *, refused: bool) -> None:
+        """Mark a refused field and go to it, or take the mark away."""
+        self._label.update(Content(f'{self.field.label}{" !" * refused}'))
+        if refused:
+            self._input.focus()
 
 
 class FormField(Input):
-    """One line of text. It asks `takes` about each event before it types."""
+    """One line of text. It gives each key to `receive` before it types."""
 
     BINDINGS: ClassVar[list[BindingType]] = [
+        Binding('enter', 'screen.send', 'Add'),
         Binding('up', 'app.focus_previous', show=False),
         Binding('down', 'app.focus_next', show=False),
     ]
 
-    def __init__(self, hint: str, takes: Callable[[Event], bool]) -> None:
+    def __init__(self, hint: str, receive: 'Receive') -> None:
         super().__init__(placeholder=hint, compact=True)
         # A selected text would go at the first letter that the user types.
         self.select_on_focus = False  # pragma: no mutate
-        self._takes = takes
+        self._receive = receive
 
     def on_key(self, event: Key) -> None:
         """Drop a key that the form does not take."""
-        if not self._takes(event):
+        if not self._receive(self, event):
             event.stop()
             event.prevent_default()
+
+    def put(self, text: str) -> None:
+        """Put `text` at the cursor, in place of what is selected."""
+        self.replace(text, *self.selection)
+
+
+Receive = Callable[[FormField, Key], bool]
 
 
 class BlockText(Widget):

@@ -65,4 +65,4 @@ class FormPage:
 
     def addition(self, texts: Mapping[str, str]) -> Addition:
         """The new task with `texts` in the fields that they name."""
-        raise NotImplementedError
+        return Addition(self._list_name, **texts)
