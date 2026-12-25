@@ -1,19 +1,68 @@
 from typing import Any
 from unittest import TestCase
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from ..author import Author, RefusalError
+
+SRC = 'battodo.author'
 
 
 class AuthorTests(TestCase):
     """Unit tests for battodo.author.Author."""
 
-    def test_from_config(t) -> None:
-        conf: Any = Mock(spec=['actor'], actor='agent')
+    @patch(f'{SRC}.getpwuid', autospec=True)
+    @patch(f'{SRC}.geteuid', autospec=True)
+    def test_from_config(t, geteuid: Mock, getpwuid: Mock) -> None:
+        geteuid.return_value = 1000
 
-        ret = Author.from_config(conf, 'tui')
+        with t.subTest('a configured name'):
+            conf: Any = Mock(spec=['actor'], actor='a-writer')
 
-        t.assertEqual(ret, Author('agent', 'tui'))
+            ret = Author.from_config(conf, 'tui')
+
+            t.assertEqual(ret, Author('a-writer', 'tui'))
+            getpwuid.assert_not_called()
+
+        # No setting takes the form of an account without a name.
+        for name in ('a writer', 'uid:1000'):
+            with t.subTest('a refused name', name=name):
+                conf = Mock(spec=['actor'], actor=name)
+
+                with t.assertRaises(RefusalError) as caught:
+                    Author.from_config(conf, 'cli')
+
+                t.assertEqual(caught.exception.field, 'actor')
+
+        no_name: dict[str, Any] = {
+            # batconf raises for an item with an empty default.
+            'an absent name': Mock(spec=[]),
+            'an empty name': Mock(spec=['actor'], actor=''),
+        }
+        for name, conf in no_name.items():
+            with t.subTest(name):
+                getpwuid.reset_mock()
+                account = Mock(spec=['pw_name'], pw_name='an-account')
+                getpwuid.return_value = account
+
+                ret = Author.from_config(conf, 'cli')
+
+                t.assertEqual(ret, Author('an-account', 'cli'))
+                getpwuid.assert_called_once_with(1000)
+
+        conf = Mock(spec=[])
+        for name in ('', 'an account'):
+            with t.subTest('an unfit account name', name=name):
+                account = Mock(spec=['pw_name'], pw_name=name)
+                getpwuid.return_value = account
+
+                ret = Author.from_config(conf, 'cli')
+
+                t.assertEqual(ret, Author('uid:1000', 'cli'))
+
+        with t.subTest('an account that the user database does not hold'):
+            getpwuid.side_effect = KeyError
+            ret = Author.from_config(conf, 'cli')
+            t.assertEqual(ret, Author('uid:1000', 'cli'))
 
     def test___post_init__(t) -> None:
         names = {

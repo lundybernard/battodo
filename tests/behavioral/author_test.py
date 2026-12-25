@@ -3,11 +3,14 @@
 from collections.abc import Callable
 from functools import partial
 from itertools import product
+from os import environ, geteuid
 from pathlib import Path
 from typing import Any
 from unittest import TestCase
+from unittest.mock import MagicMock, Mock, patch
 
 from battodo.conf import GlobalConfig
+from battodo.journal import Journal
 from battodo.lib import (
     RefusalError,
     add_item,
@@ -16,6 +19,8 @@ from battodo.lib import (
     backfill_items,
     complete_item,
     create_list,
+    get_history,
+    get_view,
     update_item,
     update_list,
 )
@@ -50,6 +55,72 @@ class AuthorTests(TestCase):
                 t.assertEqual(caught.exception.field, 'front_end')
                 t.assertEqual(held(source), before)
 
+    def test_configured(t) -> None:
+        source = a_source(t)
+        writes = writes_of(source_conf(source, actor='a-writer'))
+        for name, write in writes.items():
+            with t.subTest(name):
+                known = len(Journal(source).events)
+
+                write(front_end='cli')
+
+                actors = [
+                    event['metadata']['actor']
+                    for event in Journal(source).events[known:]
+                ]
+                t.assertTrue(actors)
+                t.assertEqual(set(actors), {'a-writer'})
+
+    def test_refused(t) -> None:
+        source = a_source(t)
+        before = held(source)
+        conf = source_conf(source, actor='a writer')
+        for name, write in writes_of(conf).items():
+            with t.subTest(name):
+                with t.assertRaises(RefusalError) as caught:
+                    write(front_end='cli')
+
+                t.assertEqual(
+                    str(caught.exception),
+                    'actor must hold 1 to 64 ASCII letters, digits or '
+                    "._@+-, and not start with one of .@+-: 'a writer'",
+                )
+                t.assertEqual(caught.exception.field, 'actor')
+                t.assertEqual(held(source), before)
+
+        with t.subTest('a read does not check it'):
+            view = get_view(conf, NOW, show_all=True)
+            history = get_history(conf, NOW, selector='ct01ab')
+
+            t.assertEqual(len(view.categories), 1)
+            t.assertEqual(history.title, 'A closed task')
+
+    @patch('battodo.lib.SourceLock.__enter__', autospec=True)
+    @patch('battodo.author.getpwuid', autospec=True)
+    def test_account(t, getpwuid: MagicMock, enter: MagicMock) -> None:
+        steps: list[object] = []
+
+        def lookup(uid: int) -> Mock:
+            steps.append(uid)
+            return Mock(spec=['pw_name'], pw_name='an-account')
+
+        getpwuid.side_effect = lookup
+        enter.side_effect = lambda lock: steps.append('lock')
+        others = ('LOGNAME', 'USER', 'LNAME', 'USERNAME', 'SUDO_USER')
+        t.enterContext(patch.dict(environ, dict.fromkeys(others, 'another')))
+        source = a_source(t)
+        # An empty value is no name.
+        for name, write in writes_of(source_conf(source, actor='')).items():
+            with t.subTest(name):
+                steps.clear()
+
+                write(front_end='cli')
+
+                # One lookup, and it does not hold the lock.
+                t.assertEqual(steps, [geteuid(), 'lock'])
+                record = Journal(source).events[-1]
+                t.assertEqual(record['metadata']['actor'], 'an-account')
+
 
 def a_source(t: TestCase) -> Path:
     """A source that the journal gives, with an open and a closed task."""
@@ -68,26 +139,26 @@ def source_conf(source: Path, **settings: str) -> Any:
 def writes_of(conf: GlobalConfig) -> dict[str, Callable[..., object]]:
     """Each write of the door, with every input but its front end.
 
-    Each one changes the source of `a_source`.
+    In this order, each one changes the source of `a_source`.
     """
     door: Any = conf
     update = partial(update_item, door, NOW)
     return {
+        'a backfill': partial(backfill_items, door, NOW),
         'a new task': partial(
             add_item, door, NOW, list_name='a-list', title='A new task'
         ),
-        'a new subtask': partial(
-            add_subtask, door, NOW, selector='ot01ab', title='A new step'
-        ),
         'an update': partial(update, selector='ot01ab', priority='5'),
-        'a reopen': partial(update, selector='ct01ab'),
-        'a close': partial(complete_item, door, NOW, selector='ot01ab'),
         'a note': partial(
             annotate_item, door, NOW, selector='ot01ab', text='A note'
+        ),
+        'a close': partial(complete_item, door, NOW, selector='ot01ab'),
+        'a reopen': partial(update, selector='ct01ab'),
+        'a new subtask': partial(
+            add_subtask, door, NOW, selector='ct01ab', title='A new step'
         ),
         'a new list': partial(create_list, door, list_name='b-list'),
         'an edit of a list': partial(
             update_list, door, list_name='a-list', title='A new title'
         ),
-        'a backfill': partial(backfill_items, door, NOW),
     }

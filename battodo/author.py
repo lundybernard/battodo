@@ -2,6 +2,8 @@
 
 import re
 from dataclasses import dataclass
+from os import geteuid  # noqa: F401
+from pwd import getpwuid  # noqa: F401
 from typing import Literal
 
 from batconf import Configuration
