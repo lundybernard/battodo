@@ -49,19 +49,22 @@ A task opens its fields, its description, its subtasks, and its notes.
 | `r` | read the source again |
 | `q` or `ctrl+c` | quit. While text is selected, `ctrl+c` copies it |
 
-The question shows the list, the id and the full title of the task, and the
-name that the record gets: see [The writer of a
-record](#the-writer-of-a-record). `y` closes the task, and `n` or `escape`
-goes back. The question takes no key that you pressed before it showed. A `y`
-confirms after half a second without a key, or after a full second if the last
-key was a `y` too. If yours comes sooner, the question asks you to wait a
-moment and press `y` again.
+The question shows the list, the id, the full title, the due date and the
+count of open subtasks of the task, and the name that the record gets: see
+[The writer of a record](#the-writer-of-a-record). `y` closes the task, and
+`n` or `escape` goes back. The question takes no key that you pressed before
+it showed. A `y` confirms after half a second without a key, or after a full
+second if the last key was a `y` too. If yours comes sooner, the question asks
+you to wait a moment and press `y` again.
 
 A close needs the id of the task, because two tasks can have the same title.
 For a task without an id, the UI shows the command that gives it one. After
-your `y`, the UI reads the task again, and it refuses the close if the title
-or the list changed. The write can then wait up to five seconds for another
-`btodo`, and the UI does not compare the task again after that wait.
+your `y`, the UI reads the task again. It refuses the close if the title, the
+list, the due date, the day of entry or the count of open subtasks changed.
+The write can then wait up to five seconds for another `btodo`, and the UI
+does not compare the task again after that wait. The UI does not see another
+close of a repeating task if its dates and its count of open subtasks stay the
+same, and it does not see one open subtask in place of another.
 
 After a close, a line at the top of the screen names the action and the title
 of the task. The screens stay in use while the UI writes, and a quit waits for

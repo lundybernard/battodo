@@ -105,11 +105,8 @@ class TaskPage:
         """
         if self._row is None:
             return None
-        return Closing(
-            self._key.list_name,
-            self._row.task.task_id or '',
-            self._row.task.title,
-            scratch,
+        return Closing.of_task(
+            self._key.list_name, self._row.task, scratch=scratch
         )
 
 
@@ -142,6 +139,8 @@ class QuestionPage:
             Entry('List         ', one_line(self._closing.list_name)),
             Entry('ID           ', one_line(self._closing.task_id)),
             Entry('Title        ', one_line(self._closing.title)),
+            Entry('Due          ', one_line(self._closing.due or '-')),
+            Entry('Subtasks     ', f'{self._closing.subtasks} open'),
             Entry('Recorded as  ', one_line(self._actor)),
             *(Entry('             ', line) for line in _LABEL),
         )
