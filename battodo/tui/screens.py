@@ -402,6 +402,11 @@ class LineList(OptionList):
         position = self._position_in(lines)
         self.set_options(LineOption(line) for line in lines)
         self.highlighted = position
+        self.reveal()
+
+    def reveal(self) -> None:
+        """Scroll to the cursor, after a line above has changed the height."""
+        self.call_after_refresh(self.scroll_to_highlight)
 
     def _position_in(self, lines: Sequence[Line]) -> int:
         """Where the cursor stands in `lines`: on the first one at the start."""
