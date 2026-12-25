@@ -30,7 +30,7 @@ class ListFiles:
         if edits:
             raise RefusalError(
                 f'{edits[0]}: undo the edit, or remove the file, then look '
-                'at the task: repeat the command only if the journal lacks '
+                'at the task: repeat the change only if the journal lacks '
                 'the change'
             )
 
@@ -46,7 +46,7 @@ class ListFiles:
             except (OSError, ValueError) as error:
                 sys.stderr.write(
                     f'warning: {error}; the journal holds the change: '
-                    'do not repeat the command\n'
+                    'do not repeat the change\n'
                 )
 
     @property

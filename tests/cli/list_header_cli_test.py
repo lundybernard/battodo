@@ -119,7 +119,7 @@ class ListCreateTests(TestCase):
         t.assertRegex(
             err,
             r'^warning: .*Permission denied.*; the journal holds the change: '
-            r'do not repeat the command\n$',
+            r'do not repeat the change\n$',
         )
         t.assertEqual(files(source), {})
         t.assertEqual(journal_texts(source), {'a-new-list': A_NEW_LIST})
@@ -306,8 +306,8 @@ class ListSourceTests(TestCase):
         before = file_texts(source)
         refusal = (
             f'the lists in {source} are not in the journal yet: run '
-            'scripts/import_lists.py from the btodo repository, then repeat '
-            'the command\n'
+            'scripts/import_lists.py from the btodo repository, then '
+            'try again\n'
         )
         for args in (CREATE, [*UPDATE, '--parked', 'yes']):
             with t.subTest(' '.join(args)):

@@ -236,8 +236,7 @@ class TodoSource:
             return
         raise RefusalError(
             f'the lists in {self.path} are not in the journal yet: run '
-            'scripts/import_lists.py from the btodo repository, then repeat '
-            'the command'
+            'scripts/import_lists.py from the btodo repository, then try again'
         )
 
     @cached_property

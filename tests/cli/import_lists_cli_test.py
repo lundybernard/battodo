@@ -199,9 +199,7 @@ class DryRunTests(TestCase):
         with locked(t.source):
             ret = run_script(str(t.source))
 
-        refusal = (
-            f"'{t.source}' is in use by another btodo: run the command again"
-        )
+        refusal = f"'{t.source}' is in use by another btodo: try again"
         t.assertEqual(ret, ('', '', refusal))
 
 

@@ -53,7 +53,7 @@ class GeneratedListTests(TestCase):
             line = '- [ ] A task [P:4] [ID:ta01ab]'
             warning = (
                 f"warning: [Errno 13] Permission denied: '{t.list}'; "
-                'the journal holds the change: do not repeat the command\n'
+                'the journal holds the change: do not repeat the change\n'
             )
             t.assertEqual(ret, (f'{line}\n{t.list}\n', warning, 0))
             t.assertEqual(t.list.read_text(encoding='utf-8'), A_LIST)
@@ -88,7 +88,7 @@ class GeneratedListTests(TestCase):
         stamped = 'a-list.md: stamped 1\nanother-list.md: stamped 1\n'
         warning = (
             f"warning: [Errno 13] Permission denied: '{t.list}'; "
-            'the journal holds the change: do not repeat the command\n'
+            'the journal holds the change: do not repeat the change\n'
         )
         t.assertEqual(ret, (stamped, warning, 0))
         t.assertIn('[ADDED:', texts['a-list'])
@@ -171,5 +171,5 @@ def refusal(found: str, expected: str) -> str:
         f"'a-list.md':5: '- [ ] A task [{found}] [ID:ta01ab]', "
         f"but the journal has '- [ ] A task [{expected}] [ID:ta01ab]': "
         'undo the edit, or remove the file, then look at the task: '
-        'repeat the command only if the journal lacks the change'
+        'repeat the change only if the journal lacks the change'
     )

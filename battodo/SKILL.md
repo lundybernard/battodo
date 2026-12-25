@@ -45,7 +45,7 @@ description: Operate the btodo todo-list CLI — read ranked views, add, update,
     again: a write of another btodo can cause it for a moment. While the
     file differs, every write to any list exits 1, changes no file, and
     ends its message with `undo the edit, or remove the file, then look at
-    the task: repeat the command only if the journal lacks the change`. Do
+    the task: repeat the change only if the journal lacks the change`. Do
     neither on your own decision: tell the user, who can also wait for the
     file sync. When a warning about an unreadable line of the journal
     stands above it, the file can hold the only copy of a change: the user
@@ -54,7 +54,7 @@ description: Operate the btodo todo-list CLI — read ranked views, add, update,
     has the list; btodo reads the journal`. The next write generates the
     file.
   - `warning: <error>; the journal holds the change: do not repeat the
-    command`. The write is done and exits 0, but btodo cannot write the
+    change`. The write is done and exits 0, but btodo cannot write the
     list file that the error names. A file with the old text refuses the
     next write, as above. Tell the user, who corrects the cause and
     removes the file.
@@ -219,9 +219,8 @@ btodo list <list> update [--title TITLE] [--parked yes|no]
   these two commands. No command renames or removes a list.
 - Both exit 1 and write nothing when they refuse:
   - `the lists in <source> are not in the journal yet: run
-    scripts/import_lists.py from the btodo repository, then repeat the
-    command`: the source has list files and no import. Tell the user, who
-    runs the import.
+    scripts/import_lists.py from the btodo repository, then try again`: the
+    source has list files and no import. Tell the user, who runs the import.
   - `the list '<list>' exists already`, or `'<source>/<list>.md' exists:
     btodo does not overwrite it`: ask the user for another name.
   - `no list file can be named '<list>'`: the name is blank, starts with a
@@ -249,8 +248,8 @@ btodo list <list> update [--title TITLE] [--parked yes|no]
   the user.
 - One write command at a time works on a source directory. Another one
   waits up to 5 seconds for it. Then it exits 1, writes nothing, and
-  says `'<source>' is in use by another btodo: run the command again`.
-  Run the same command again. The read commands do not wait.
+  says `'<source>' is in use by another btodo: try again`. Run the same command
+  again. The read commands do not wait.
 - Every write command, `backfill` included, needs read permission on the
   source directory, and a file system that can lock it. When one is
   missing, btodo exits 1 and writes nothing: `[Errno 13] Permission

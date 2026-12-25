@@ -471,7 +471,7 @@ class TodoSourceTests(TestCase):
                 str(caught.exception),
                 'the lists in /a-source are not in the journal yet: run '
                 'scripts/import_lists.py from the btodo repository, then '
-                'repeat the command',
+                'try again',
             )
             t.assertIsNone(caught.exception.field)
 

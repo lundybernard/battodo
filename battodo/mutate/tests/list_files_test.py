@@ -43,7 +43,7 @@ class ListFilesTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 'an edit of a file: undo the edit, or remove the file, '
-                'then look at the task: repeat the command only if the '
+                'then look at the task: repeat the change only if the '
                 'journal lacks the change',
             )
             t.assertIsNone(caught.exception.field)
@@ -85,7 +85,7 @@ class ListFilesTests(TestCase):
                 t.lf.generate()
 
             t.assertEqual(replacement.mock_calls, writes)
-            reason = 'the journal holds the change: do not repeat the command'
+            reason = 'the journal holds the change: do not repeat the change'
             t.assertEqual(
                 err.getvalue(),
                 "warning: [Errno 13] Permission denied: 'a-list.md'; "

@@ -102,8 +102,7 @@ class SourceLockTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                "'/a-source' is in use by another btodo: run the command "
-                'again',
+                "'/a-source' is in use by another btodo: try again",
             )
             t.assertIsNone(caught.exception.field)
             sleep.assert_called_once_with(0.05)

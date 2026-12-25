@@ -64,7 +64,7 @@ class SourceLock:
             if monotonic() >= deadline:
                 raise LockedError(
                     f"'{self._directory}' is in use by another btodo: "
-                    'run the command again'
+                    'try again'
                 )
             sleep(PAUSE)
 
