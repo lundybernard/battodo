@@ -1,13 +1,43 @@
 """The questions of the terminal UI: a widget module, as `screens.py` is."""
 
-from textual.screen import Screen
+from typing import ClassVar
 
+from textual.app import ComposeResult
+from textual.binding import Binding, BindingType
+from textual.content import Content
+from textual.screen import Screen
+from textual.widgets import Footer, Static
+
+from .screens import TextScroll, titled_lines
 from .task_page import QuestionPage
 
 
 class QuestionScreen(Screen[bool]):
     """The question before a close. Only `y` answers it with True."""
 
+    DEFAULT_CSS = """
+    QuestionScreen > #keys {
+        height: 1;
+        padding: 0 1;
+        text-style: bold;
+    }
+    """
+    BINDINGS: ClassVar[list[BindingType]] = [
+        Binding('n,escape', 'dismiss(False)', 'No')
+    ]
+
     def __init__(self, page: QuestionPage) -> None:
         super().__init__()
         self._page = page
+
+    def compose(self) -> ComposeResult:
+        """The widgets of the screen. A long title scrolls."""
+        with TextScroll():
+            yield Static(self._text, id='question')
+        yield Static('Press y to confirm, or n to go back.', id='keys')
+        yield Footer()
+
+    @property
+    def _text(self) -> Content:
+        """The question, and what it is about."""
+        return titled_lines(self._page.heading, self._page.entries)

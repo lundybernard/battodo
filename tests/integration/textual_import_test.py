@@ -32,7 +32,8 @@ class TextualImportTests(TestCase):
             ('textual.widgets._markdown', set()),
             ('textual.widgets._markdown_viewer', set()),
             ('battodo.tui.app', {'battodo.tui.run'}),
-            ('battodo.tui.screens', {'battodo.tui.app'}),
+            ('battodo.tui.forms', {'battodo.tui.app'}),
+            ('battodo.tui.screens', {'battodo.tui.app', 'battodo.tui.forms'}),
         ):
             with t.subTest(name):
                 ret = {
