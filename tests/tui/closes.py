@@ -63,7 +63,7 @@ def close_source(t: IsolatedAsyncioTestCase) -> Path:
 
 
 def no_quiet_time(t: IsolatedAsyncioTestCase) -> None:
-    """Let a `y` confirm right after another key, for the rest of a test."""
+    """Take a `y` or an `o` right after another key, for the rest of a test."""
     t.enterContext(patch('battodo.tui.app._QUIET', 0.0))
 
 

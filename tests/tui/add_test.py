@@ -19,6 +19,7 @@ from .closes import (
     close_source,
     ended,
     key_at,
+    no_quiet_time,
     settled,
     until,
 )
@@ -62,6 +63,7 @@ class AddTests(IsolatedAsyncioTestCase):
     def setUp(t) -> None:
         t.source = close_source(t)
         no_burst(t)
+        no_quiet_time(t)
 
     async def test_record(t) -> None:
         app = todo_app(t, t.source)
