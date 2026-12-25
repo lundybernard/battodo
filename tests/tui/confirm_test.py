@@ -2,6 +2,7 @@
 
 from functools import partial
 from threading import Event
+from time import monotonic
 from typing import Any
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import patch
@@ -14,9 +15,65 @@ from battodo.receipt import TaskReceipt
 from battodo.tui.forms import QuestionScreen
 
 from .apps import shown, todo_app
-from .closes import close_source, ended, questions, settled, until, written
+from .closes import (
+    close_source,
+    ended,
+    no_quiet_time,
+    questions,
+    settled,
+    until,
+    written,
+)
 
 SESSION = 'battodo.tui.session'
+
+
+class QuietTimeTests(IsolatedAsyncioTestCase):
+    """End-to-end tests for the time without a key before a `y`."""
+
+    def setUp(t) -> None:
+        t.source = close_source(t)
+        t.start = after_real_keys()
+
+    async def test_confirm(t) -> None:
+        app = todo_app(t, t.source)
+        ret = []
+
+        async with app.run_test(size=(40, 10)) as pilot:
+            await pilot.press('j', 'enter', 'd')
+            await pilot.pause()
+            for time, name in (
+                (0.0, 'j'),
+                (0.125, 'y'),
+                (0.25, 'x'),
+                (0.4375, 'y'),
+                (0.5625, 'k'),
+                (1.0, 'y'),
+                (1.125, 'j'),
+                (1.625, 'y'),
+            ):
+                app.post_message(key_at(t.start + time, name))
+                await settled(pilot)
+                ret.append((questions(app), len(written(t.source))))
+
+        t.assertEqual(ret, [(1, 0)] * 7 + [(0, 1)])
+
+    async def test_hint(t) -> None:
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(40, 10)) as pilot:
+            await pilot.press('j', 'enter', 'd')
+            await pilot.pause()
+            ret = []
+            for time, name in ((0.0, 'j'), (0.125, 'y'), (0.25, 'j')):
+                app.post_message(key_at(t.start + time, name))
+                await settled(pilot)
+                ret.append(shown(app, '#keys'))
+
+        again = 'Wait a moment, then press y again.'
+        t.assertEqual(
+            ret, ['Press y to confirm, or n to go back.', again, again]
+        )
 
 
 class ConfirmTests(IsolatedAsyncioTestCase):
@@ -24,6 +81,7 @@ class ConfirmTests(IsolatedAsyncioTestCase):
 
     def setUp(t) -> None:
         t.source = close_source(t)
+        no_quiet_time(t)
 
     async def test_early_key(t) -> None:
         for key in ('y', 'n'):
@@ -88,14 +146,13 @@ class ConfirmTests(IsolatedAsyncioTestCase):
             await pilot.pause()
             question = app.screen
             assert isinstance(question, QuestionScreen)
-            question._shown_at = 100.0
+            start = after_real_keys()
+            question._shown_at = start
             ret = []
             # The first press is early, and each repeat counts from the one
             # before it.
-            for time in (100.0, 100.5, 101.25, 102.25):
-                key = Key('y', 'y')
-                key.time = time
-                app.post_message(key)
+            for time in (0.0, 0.5, 1.25, 2.25):
+                app.post_message(key_at(start + time, 'y'))
                 await settled(pilot)
                 ret.append(questions(app))
 
@@ -124,6 +181,7 @@ class QuitTests(IsolatedAsyncioTestCase):
 
     def setUp(t) -> None:
         t.source = close_source(t)
+        no_quiet_time(t)
 
     async def test_queued(t) -> None:
         for name in ('q', 'ctrl+c', 'ctrl+q'):
@@ -184,3 +242,18 @@ class QuitTests(IsolatedAsyncioTestCase):
         t.assertIn("'A [b]task[/b]' is not closed: ", banner)
         t.assertEqual((ret, after, app.return_code), (None, None, 0))
         t.assertEqual(len(written(t.source)), 1)
+
+
+def after_real_keys() -> float:
+    """A time later than each key that a test presses, in whole seconds.
+
+    A whole number plus an eighth of a second is exact as a float.
+    """
+    return round(monotonic()) + 60.0
+
+
+def key_at(time: float, name: str) -> Key:
+    """The press of a key at `time`, on the clock of `monotonic`."""
+    key = Key(name, name)
+    key.time = time
+    return key

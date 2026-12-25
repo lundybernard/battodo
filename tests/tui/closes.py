@@ -9,6 +9,7 @@ from collections.abc import Callable
 from json import loads
 from pathlib import Path
 from unittest import IsolatedAsyncioTestCase
+from unittest.mock import patch
 
 from textual.pilot import Pilot
 
@@ -57,6 +58,11 @@ def close_source(t: IsolatedAsyncioTestCase) -> Path:
         '- [ ] Another task',
     )
     return source
+
+
+def no_quiet_time(t: IsolatedAsyncioTestCase) -> None:
+    """Let a `y` confirm right after another key, for the rest of a test."""
+    t.enterContext(patch('battodo.tui.app._QUIET', 0.0))
 
 
 def questions(app: TodoApp) -> int:

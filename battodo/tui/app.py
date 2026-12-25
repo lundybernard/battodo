@@ -19,6 +19,8 @@ from .text import one_line
 # A key that the user holds comes again within this time, in seconds. The
 # first repeat is the late one: a common delay is 0.66 seconds.
 _REPEAT = 1.0
+# A `y` confirms after this time without another key, in seconds.
+_QUIET = 0.5
 
 
 class TodoApp(App[None]):
