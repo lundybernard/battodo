@@ -640,6 +640,8 @@ def update_item(
     edit = SuppliedEdit(fields, title, description, now.date(), list_name)
     update: Update | Reopen
     with SourceLock.from_config(conf):
+        if not reopen:
+            task.selection.require_id()
         if task.selection.records:
             update = task.update(
                 edit,

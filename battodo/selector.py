@@ -100,7 +100,12 @@ class TaskSelection:
         SelectionError
             The selector is empty, or no open task has it as its id.
         """
-        raise NotImplementedError
+        if not any(
+            record.task_id == self._selector for record in self.records
+        ):
+            raise SelectionError(
+                f'no open task has the id {self._selector!r}', field='selector'
+            )
 
     def by_id(self, path: Path) -> TaskNode | None:
         """The open task in the list at `path` whose id is the selector.
