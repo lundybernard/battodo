@@ -264,7 +264,7 @@ class Row:
 
     def __init__(self, task: TaskNode, today: date, curve: Curve) -> None:
         self.task = task
-        self.today = today
+        self._today = today
         self._curve = curve
 
     @cached_property
@@ -279,7 +279,7 @@ class Row:
     @cached_property
     def rank(self) -> float:
         """The task's rank on the day and the curve of the view."""
-        return rank(self.task, self.today, self._curve)
+        return rank(self.task, self._today, self._curve)
 
     @cached_property
     def priority(self) -> float:
@@ -300,7 +300,34 @@ class Row:
                 if not child.done
         ]  # fmt: skip
 
+    @property
+    def due_label(self) -> str:
+        """How the earliest due date reads in a view: a label, or the date.
+
+        Nothing for a task without one. The stored date is a field of
+        `task`.
+        """
+        if self.task.earliest_due is None:
+            return ''
+        if self._parsed_due is None:
+            # A due value that does not parse as a date, such as the
+            # placeholder `YYYY-MM-DD`, shows as written.
+            return self.task.earliest_due
+        if self._parsed_due < self._today:
+            return 'OVERDUE'
+        if self._parsed_due == self._today:
+            return 'TODAY'
+        return self.task.earliest_due
+
     @cached_property
-    def parsed_due(self) -> date | None:
+    def _parsed_due(self) -> date | None:
         """The earliest due date as a date, or None if none can be read."""
         return parse_date(self.task.earliest_due)
+
+    @property
+    def due_below(self) -> bool:
+        """Whether the earliest due date is that of an open subtask.
+
+        An edit of the due date of the task does not move such a date.
+        """
+        return self.task.earliest_due != self.task.due

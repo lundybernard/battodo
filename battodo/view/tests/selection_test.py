@@ -404,7 +404,7 @@ class CategoryTests(TestCase):
             [row.task.title for row in ret],
             ['An open task', 'A later recurrence'],
         )
-        t.assertEqual([row.today for row in ret], [TODAY] * 2)
+        t.assertEqual([row._today for row in ret], [TODAY] * 2)
         t.assertEqual([row._curve for row in ret], [sentinel.curve] * 2)
 
     def test_shown(t) -> None:
@@ -455,7 +455,7 @@ class RowTests(TestCase):
         t.multiplier.return_value = 3.0
         t.parse_date.return_value = None
 
-        t.task = Mock(spec=['title', 'earliest_due', 'children'])
+        t.task = Mock(spec=['title', 'due', 'earliest_due', 'children'])
         t.task.title = 'A task'
         t.task.earliest_due = None
         t.task.children = []
@@ -511,24 +511,72 @@ class RowTests(TestCase):
         # A finished child does not count.
         t.assertEqual(ret, [open_child])
 
-    def test_parsed_due(t) -> None:
+    @patch.object(Row, '_parsed_due', new_callable=PropertyMock)
+    def test_due_label(t, parsed_due: PropertyMock) -> None:
+        cases = {
+            'no due date reads as nothing at all': (None, None, ''),
+            'a date already past is called out': (
+                '2026-08-04',
+                date(2026, 8, 4),
+                'OVERDUE',
+            ),
+            'so is the day itself': ('2026-08-05', TODAY, 'TODAY'),
+            'a date still ahead shows as written': (
+                '2026-08-20',
+                date(2026, 8, 20),
+                '2026-08-20',
+            ),
+            'and a date the parser cannot read shows verbatim': (
+                'YYYY-MM-DD',
+                None,
+                'YYYY-MM-DD',
+            ),
+        }
+
+        for name, (due, parsed, expected) in cases.items():
+            with t.subTest(name):
+                parsed_due.reset_mock()
+                t.task.earliest_due = due
+                parsed_due.return_value = parsed
+
+                ret = t.r.due_label
+
+                t.assertEqual(ret, expected)
+
+    def test__parsed_due(t) -> None:
         with t.subTest('the earliest date is read through the parser'):
             t.parse_date.return_value = date(2026, 8, 20)
             t.task.earliest_due = '2026-08-20'
 
-            ret = t.r.parsed_due
+            ret = t.r._parsed_due
 
             t.assertEqual(ret, date(2026, 8, 20))
             t.parse_date.assert_called_once_with('2026-08-20')
 
         with t.subTest('and one the parser cannot read comes back empty'):
             t.parse_date.reset_mock()
-            t.r.__dict__.pop('parsed_due', None)
+            t.r.__dict__.pop('_parsed_due', None)
             t.parse_date.return_value = None
 
-            ret = t.r.parsed_due
+            ret = t.r._parsed_due
 
             t.assertIsNone(ret)
+
+    def test_due_below(t) -> None:
+        cases = {
+            'no due date': (None, None, False),
+            'the date of the task itself': ('2026-08-20', '2026-08-20', False),
+            'the date of a subtask': ('2026-08-20', '2026-08-04', True),
+        }
+
+        for name, (due, earliest, expected) in cases.items():
+            with t.subTest(name):
+                t.task.due = due
+                t.task.earliest_due = earliest
+
+                ret = t.r.due_below
+
+                t.assertIs(ret, expected)
 
 
 def at(iso: str) -> datetime:
