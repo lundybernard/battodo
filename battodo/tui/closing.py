@@ -88,7 +88,7 @@ class Closing:
         )
 
     def after_change(self, list_name: str) -> 'Outcome':
-        """The outcome for a task that is not as the question showed it.
+        """The outcome for a task that changed after the UI last read it.
 
         Parameters
         ----------
