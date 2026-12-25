@@ -89,7 +89,7 @@ class WrittenIdTests(TestCase):
                 t.id_choice.side_effect = 'nw01ab'
                 source, conf = a_source_of(t, *EMPTY_ID_TASKS)
 
-                write(conf, TODAY_MORNING, selector=selector)
+                write(conf, TODAY_MORNING, front_end='cli', selector=selector)
 
                 text = (source / 'a-list.md').read_text(encoding='utf-8')
                 events = Journal(source).events
@@ -105,7 +105,11 @@ class WrittenIdTests(TestCase):
             source, conf = a_source_of(t, *EMPTY_ID_TASKS)
 
             add_subtask(
-                conf, TODAY_MORNING, selector=selector, title='A new subtask'
+                conf,
+                TODAY_MORNING,
+                front_end='cli',
+                selector=selector,
+                title='A new subtask',
             )
 
             stamp, _ = Journal(source).events
@@ -118,7 +122,11 @@ class WrittenIdTests(TestCase):
             journal_events(source, EMPTY_ID_SCRATCH)
 
             update_item(
-                conf, TODAY_MORNING, selector='sc02ab', with_subtasks=True
+                conf,
+                TODAY_MORNING,
+                front_end='cli',
+                selector='sc02ab',
+                with_subtasks=True,
             )
 
             text = (source / 'a-list.md').read_text(encoding='utf-8')
@@ -137,7 +145,11 @@ class WrittenIdTests(TestCase):
             source, conf = a_source_of(t, *UPPERCASE_ID_TASKS)
 
             add_subtask(
-                conf, TODAY_MORNING, selector='UC01AB', title='A new subtask'
+                conf,
+                TODAY_MORNING,
+                front_end='cli',
+                selector='UC01AB',
+                title='A new subtask',
             )
 
             text = (source / 'a-list.md').read_text(encoding='utf-8')
@@ -164,7 +176,7 @@ class WrittenIdTests(TestCase):
             with t.subTest(name):
                 source, conf = a_source_of(t, *UPPERCASE_ID_TASKS)
 
-                write(conf, TODAY_MORNING, selector='UC01AB')
+                write(conf, TODAY_MORNING, front_end='cli', selector='UC01AB')
 
                 text = (source / 'a-list.md').read_text(encoding='utf-8')
                 (event,) = Journal(source).events
@@ -175,7 +187,9 @@ class WrittenIdTests(TestCase):
             source, conf = a_source_of(t, *UPPERCASE_ID_TASKS)
             journal_events(source, a_step_close('UC02AB'))
 
-            update_item(conf, TODAY_MORNING, selector='UC02AB')
+            update_item(
+                conf, TODAY_MORNING, front_end='cli', selector='UC02AB'
+            )
 
             text = (source / 'a-list.md').read_text(encoding='utf-8')
             _, event = Journal(source).events
@@ -199,6 +213,7 @@ class WrittenIdTests(TestCase):
             annotate_item(
                 conf,
                 TODAY_MORNING,
+                front_end='cli',
                 selector=selector,
                 text='A note',
             )
@@ -215,7 +230,11 @@ class WrittenIdTests(TestCase):
             source, conf = a_source_of(t, *TWO_ID_TASKS)
 
             add_subtask(
-                conf, TODAY_MORNING, selector=selector, title='A new subtask'
+                conf,
+                TODAY_MORNING,
+                front_end='cli',
+                selector=selector,
+                title='A new subtask',
             )
 
             text = (source / 'a-list.md').read_text(encoding='utf-8')
@@ -229,7 +248,9 @@ class WrittenIdTests(TestCase):
             source, conf = a_source_of(t, *TWO_ID_TASKS)
             journal_events(source, a_step_close('id04ab'))
 
-            update_item(conf, TODAY_MORNING, selector='id04ab')
+            update_item(
+                conf, TODAY_MORNING, front_end='cli', selector='id04ab'
+            )
 
             text = (source / 'a-list.md').read_text(encoding='utf-8')
             _, event = Journal(source).events

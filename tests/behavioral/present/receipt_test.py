@@ -38,7 +38,11 @@ class TaskReceiptViewTests(TestCase):
             conf, source = a_source(t)
 
             receipt = add_item(
-                conf, NOW, list_name='a-list', title='A new task'
+                conf,
+                NOW,
+                front_end='cli',
+                list_name='a-list',
+                title='A new task',
             )
             ret = TaskReceiptView(receipt).text
 
@@ -51,7 +55,9 @@ class TaskReceiptViewTests(TestCase):
         with t.subTest('an update'):
             conf, source = a_source(t)
 
-            receipt = update_item(conf, NOW, selector='ta01ab', priority='5')
+            receipt = update_item(
+                conf, NOW, front_end='cli', selector='ta01ab', priority='5'
+            )
             ret = TaskReceiptView(receipt).text
 
             t.assertEqual(
@@ -65,7 +71,7 @@ class CloseReceiptViewTests(TestCase):
     def test_record_per_closed_task_and_no_path(t) -> None:
         conf, _ = a_source(t, '  - [ ] An open step [ID:st01ab]')
 
-        receipt = complete_item(conf, NOW, selector='ta01ab')
+        receipt = complete_item(conf, NOW, front_end='cli', selector='ta01ab')
         ret = CloseReceiptView(receipt).text
 
         # The open step leaves the list with its parent. It is not a closed
@@ -80,7 +86,7 @@ class ListCreationViewTests(TestCase):
         source = source_dir(t)
         conf: Any = configured({'source_dir': str(source)})
 
-        receipt = create_list(conf, list_name='a-list')
+        receipt = create_list(conf, front_end='cli', list_name='a-list')
         ret = ListCreationView(receipt).text
 
         t.assertEqual(ret, f'created {source}/a-list.md')
@@ -92,9 +98,11 @@ class ListUpdateViewTests(TestCase):
     def test_updated_path(t) -> None:
         source = source_dir(t)
         conf: Any = configured({'source_dir': str(source)})
-        create_list(conf, list_name='a-list')
+        create_list(conf, front_end='cli', list_name='a-list')
 
-        receipt = update_list(conf, list_name='a-list', parked=True)
+        receipt = update_list(
+            conf, front_end='cli', list_name='a-list', parked=True
+        )
         ret = ListUpdateView(receipt).text
 
         t.assertEqual(ret, f'updated {source}/a-list.md')
@@ -115,15 +123,15 @@ class BackfillReceiptViewTests(TestCase):
         t.conf: Any = configured({'source_dir': str(source)})
 
     def test_count_per_changed_list_in_name_order(t) -> None:
-        receipt = backfill_items(t.conf, NOW)
+        receipt = backfill_items(t.conf, NOW, front_end='cli')
         ret = BackfillReceiptView(receipt).text
 
         t.assertEqual(ret, 'a-list.md: stamped 2\nb-list.md: stamped 1')
 
     def test_nothing_to_backfill(t) -> None:
-        backfill_items(t.conf, NOW)
+        backfill_items(t.conf, NOW, front_end='cli')
 
-        receipt = backfill_items(t.conf, NOW)
+        receipt = backfill_items(t.conf, NOW, front_end='cli')
         ret = BackfillReceiptView(receipt).text
 
         t.assertEqual(ret, 'nothing to backfill')

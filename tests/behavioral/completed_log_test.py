@@ -17,7 +17,9 @@ class AnnotateItemTests(TestCase):
             write(source, 'a-list', '- [ ] A task [ID:ta01ab]')
             conf: Any = configured({'source_dir': str(source)})
 
-            annotate_item(conf, NOW, selector='ta01ab', text='A note')
+            annotate_item(
+                conf, NOW, front_end='cli', selector='ta01ab', text='A note'
+            )
 
             t.assertFalse((source / 'completed.md').exists())
 
@@ -33,7 +35,7 @@ class CompleteItemTests(TestCase):
             log.write_text('# A log', encoding='utf-8')
             conf: Any = configured({'source_dir': str(source)})
 
-            complete_item(conf, NOW, selector='ta01ab')
+            complete_item(conf, NOW, front_end='cli', selector='ta01ab')
 
             t.assertEqual(
                 log.read_text(encoding='utf-8'),

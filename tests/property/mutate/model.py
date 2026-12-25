@@ -167,7 +167,9 @@ def observed(
     with patch('battodo.lists.new_task_id', autospec=True) as new_task_id:
         new_task_id.side_effect = drawn_ids(held(directory))
         try:
-            answer = VIEWS[write](write(conf, NOW, **inputs)).text
+            answer = VIEWS[write](
+                write(conf, NOW, front_end='cli', **inputs)
+            ).text
         except RefusalError as error:
             answer = refusal(error)
     named = answer.replace(str(directory), SOURCE)

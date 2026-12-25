@@ -63,7 +63,7 @@ class AddSubtaskTests(TestCase):
                 before = held(source)
 
                 with t.assertRaises(error) as caught:
-                    add_subtask(conf, TODAY_MORNING, **inputs)
+                    add_subtask(conf, TODAY_MORNING, front_end='cli', **inputs)
 
                 t.assertEqual(str(caught.exception), message)
                 t.assertEqual(held(source), before)

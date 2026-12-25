@@ -102,7 +102,7 @@ class GeneratedListsTests(TestCase):
                     suppress(RefusalError),
                     patch.object(Changeset, 'write', write_and_keep),
                 ):
-                    write(conf, NOW, **inputs)
+                    write(conf, NOW, front_end='cli', **inputs)
 
                 written = files(source)
                 written.pop('completed', None)

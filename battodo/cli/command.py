@@ -149,7 +149,8 @@ class WriteCommand(Command):
         self, conf: Configuration, now: datetime, inputs: dict[str, Any]
     ) -> str:
         """Write, then lay the receipt out."""
-        return self._present(self._function(conf, now, **inputs))
+        receipt = self._function(conf, now, front_end='cli', **inputs)
+        return self._present(receipt)
 
     def _present(self, receipt: Any) -> str:
         """Print the warnings of the receipt on stderr, and lay it out."""

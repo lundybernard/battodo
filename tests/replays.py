@@ -221,7 +221,7 @@ def write_once(source: Path, write: Any, inputs: dict[str, Any]) -> None:
     """Run one function of `lib` on the source, at a fixed clock."""
     conf = configured({'source_dir': str(source)})
     now = datetime(2026, 8, 1, 12, tzinfo=TZ)
-    write(conf, now, **inputs)
+    write(conf, now, front_end='cli', **inputs)
 
 
 def recorded(source: Path) -> list[dict[str, Any]]:

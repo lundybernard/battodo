@@ -154,7 +154,9 @@ class HeaderCommandTests(TestCase):
             [
                 call.warn(command, sentinel.conf),
                 call.warn_lists(command, sentinel.conf),
-                call.function(sentinel.conf, list_name='a-list'),
+                call.function(
+                    sentinel.conf, front_end='cli', list_name='a-list'
+                ),
                 call.text_view(steps.function.return_value),
             ],
         )

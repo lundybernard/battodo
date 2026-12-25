@@ -30,6 +30,7 @@ class ReopenOffTests(TestCase):
             update_item(
                 t.conf,
                 NOW,
+                front_end='cli',
                 selector=selector,
                 title='A new title',
                 reopen=False,
@@ -41,7 +42,7 @@ class ReopenOffTests(TestCase):
 
     def test_closed_task(t) -> None:
         write(t.source, 'a-list', A_TASK)
-        complete_item(t.conf, NOW, selector='ta01ab')
+        complete_item(t.conf, NOW, front_end='cli', selector='ta01ab')
 
         ret = t.refusal('ta01ab')
 
@@ -50,7 +51,7 @@ class ReopenOffTests(TestCase):
     def test_quoted_id(t) -> None:
         """An open task whose title quotes the closed id does not change."""
         write(t.source, 'a-list', A_TASK, A_FOLLOW_UP)
-        complete_item(t.conf, NOW, selector='ta01ab')
+        complete_item(t.conf, NOW, front_end='cli', selector='ta01ab')
 
         ret = t.refusal('ta01ab')
 
@@ -81,7 +82,7 @@ class ReopenOffTests(TestCase):
 
         def close_first(conf: Any) -> SourceLock:
             from_config.side_effect = new_lock
-            complete_item(conf, NOW, selector='ta01ab')
+            complete_item(conf, NOW, front_end='cli', selector='ta01ab')
             closed.update(held(t.source))
             return new_lock(conf)
 
@@ -95,6 +96,7 @@ class ReopenOffTests(TestCase):
             update_item(
                 t.conf,
                 NOW,
+                front_end='cli',
                 selector='ta01ab',
                 title='A new title',
                 reopen=False,
@@ -109,7 +111,12 @@ class ReopenOffTests(TestCase):
         path = write(t.source, 'a-list', A_FOLLOW_UP, A_TASK)
 
         ret = update_item(
-            t.conf, NOW, selector='ta01ab', title='A new title', reopen=False
+            t.conf,
+            NOW,
+            front_end='cli',
+            selector='ta01ab',
+            title='A new title',
+            reopen=False,
         )
 
         line = '- [ ] A new title [P:1] [ID:ta01ab]'

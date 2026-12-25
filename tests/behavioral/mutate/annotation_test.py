@@ -36,7 +36,9 @@ class AnnotateItemTests(TestCase):
                 before = held(t.source)
 
                 with t.assertRaises(error) as caught:
-                    annotate_item(t.conf, TODAY_MORNING, **inputs)
+                    annotate_item(
+                        t.conf, TODAY_MORNING, front_end='cli', **inputs
+                    )
 
                 t.assertEqual(str(caught.exception), message)
                 t.assertEqual(held(t.source), before)

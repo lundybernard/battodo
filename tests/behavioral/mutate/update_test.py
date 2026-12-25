@@ -183,7 +183,7 @@ class UpdateItemTests(TestCase):
                 before = held(source)
 
                 with t.assertRaises(error) as caught:
-                    update_item(conf, TODAY_MORNING, **inputs)
+                    update_item(conf, TODAY_MORNING, front_end='cli', **inputs)
 
                 t.assertEqual(str(caught.exception), message)
                 t.assertEqual(held(source), before)
@@ -195,7 +195,11 @@ class UpdateItemTests(TestCase):
 
             with t.assertRaises(ListError) as unlisted:
                 update_item(
-                    conf, TODAY_MORNING, selector='ta01ab', list_name='no-list'
+                    conf,
+                    TODAY_MORNING,
+                    front_end='cli',
+                    selector='ta01ab',
+                    list_name='no-list',
                 )
 
             t.assertEqual(
@@ -215,6 +219,7 @@ class UpdateItemTests(TestCase):
             ret = update_item(
                 conf,
                 TODAY_MORNING,
+                front_end='cli',
                 selector='A task with no id',
                 title='  A new title ',
             )
@@ -231,7 +236,12 @@ class UpdateItemTests(TestCase):
             conf = configured({'source_dir': str(source)})
 
             ret = update_item(
-                conf, TODAY_MORNING, selector='ta01ab', due='None', title='New'
+                conf,
+                TODAY_MORNING,
+                front_end='cli',
+                selector='ta01ab',
+                due='None',
+                title='New',
             )
 
             line = '- [ ] New [P:1] [ID:ta01ab]'
@@ -354,7 +364,7 @@ class UpdateItemTests(TestCase):
                 conf: Any = configured({'source_dir': str(source)})
                 before = files(source)
 
-                update_item(conf, TODAY_MORNING, **inputs)
+                update_item(conf, TODAY_MORNING, front_end='cli', **inputs)
 
                 t.assertEqual(files(source), {**before, **written})
 
@@ -366,7 +376,11 @@ class UpdateItemTests(TestCase):
             before = files(source)
 
             update_item(
-                conf, TODAY_MORNING, selector='A task with no id', priority='5'
+                conf,
+                TODAY_MORNING,
+                front_end='cli',
+                selector='A task with no id',
+                priority='5',
             )
 
             (event,) = Journal(source).events
@@ -382,6 +396,7 @@ class UpdateItemTests(TestCase):
             ret = update_item(
                 conf,
                 TODAY_MORNING,
+                front_end='cli',
                 selector='A subtask of it',
                 due='2026-09-01',
             )
@@ -395,7 +410,11 @@ class UpdateItemTests(TestCase):
             conf = configured({'source_dir': str(source)})
 
             ret = update_item(
-                conf, TODAY_MORNING, selector='A task with no id', priority='5'
+                conf,
+                TODAY_MORNING,
+                front_end='cli',
+                selector='A task with no id',
+                priority='5',
             )
 
             (event,) = Journal(source).events
@@ -415,6 +434,7 @@ class UpdateItemTests(TestCase):
             update_item(
                 conf,
                 TODAY_MORNING,
+                front_end='cli',
                 selector='A task with no id',
                 due='2026-09-01',
             )
@@ -438,6 +458,7 @@ class UpdateItemTests(TestCase):
             update_item(
                 conf,
                 TODAY_MORNING,
+                front_end='cli',
                 selector='A task with no id',
                 due='2026-09-01',
             )
@@ -455,6 +476,7 @@ class UpdateItemTests(TestCase):
             ret = update_item(
                 conf,
                 TODAY_MORNING,
+                front_end='cli',
                 selector='ta01ab',
                 list_name='another-list',
             )
@@ -471,6 +493,7 @@ class UpdateItemTests(TestCase):
             update_item(
                 conf,
                 TODAY_MORNING,
+                front_end='cli',
                 selector='ta01ab',
                 priority='5',
                 list_name='another-list',
@@ -486,6 +509,7 @@ class UpdateItemTests(TestCase):
             update_item(
                 conf,
                 TODAY_MORNING,
+                front_end='cli',
                 selector='ta01ab',
                 list_name='another-list',
             )

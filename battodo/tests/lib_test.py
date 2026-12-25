@@ -159,7 +159,7 @@ class AddItemTests(TestCase):
         }
 
     def test_forwarded(t):
-        add_item(t.conf, t.now, **t.inputs)
+        add_item(t.conf, t.now, front_end='cli', **t.inputs)
 
         t.TodoSource.from_config.assert_called_once_with(t.conf)
         t.Addition.assert_called_once_with(
@@ -183,6 +183,7 @@ class AddItemTests(TestCase):
             add_item(
                 t.conf,
                 t.now,
+                front_end='cli',
                 **t.inputs,
                 attrs='a_key=a value',
                 note='a note',
@@ -194,7 +195,7 @@ class AddItemTests(TestCase):
         with t.subTest('left off, both are None'):
             t.SuppliedAttributes.reset_mock()
 
-            add_item(t.conf, t.now, **t.inputs)
+            add_item(t.conf, t.now, front_end='cli', **t.inputs)
 
             t.SuppliedAttributes.assert_called_once_with(None, None)
 
@@ -206,7 +207,7 @@ class AddItemTests(TestCase):
             )
 
             with t.assertRaises(ValueError) as caught:
-                add_item(t.conf, t.now, **t.inputs)
+                add_item(t.conf, t.now, front_end='cli', **t.inputs)
 
             t.assertEqual(str(caught.exception), 'a refused attribute')
             t.Addition.assert_not_called()
@@ -219,17 +220,17 @@ class AddItemTests(TestCase):
             t.TaskReceipt.from_write,
         )
 
-        add_item(t.conf, t.now, **t.inputs)
+        add_item(t.conf, t.now, front_end='cli', **t.inputs)
 
         t.SourceLock.from_config.assert_called_once_with(t.conf)
         t.assertEqual(steps, ['lock', 'source', 'write', 'receipt', 'free'])
 
     def test_written(t):
-        add_item(t.conf, t.now, **t.inputs)
+        add_item(t.conf, t.now, front_end='cli', **t.inputs)
         t.addition.write.assert_called_once_with()
 
     def test_result(t):
-        ret = add_item(t.conf, t.now, **t.inputs)
+        ret = add_item(t.conf, t.now, front_end='cli', **t.inputs)
 
         # A P-less add ranks near 0 and will not show in a view, so
         # this is the only confirmation of the write.
@@ -239,7 +240,13 @@ class AddItemTests(TestCase):
         )
 
     def test_no_fields(t):
-        add_item(t.conf, t.now, list_name='a-list', title='A task title')
+        add_item(
+            t.conf,
+            t.now,
+            front_end='cli',
+            list_name='a-list',
+            title='A task title',
+        )
 
         args, kwargs = t.Addition.call_args
 
@@ -276,6 +283,7 @@ class AddSubtaskTests(TestCase):
         ret = add_subtask(
             t.conf,
             t.now,
+            front_end='cli',
             selector='a-parent',
             title='A subtask title',
             loe='2',
@@ -305,7 +313,13 @@ class AddSubtaskTests(TestCase):
         )
 
     def test_no_fields(t):
-        add_subtask(t.conf, t.now, selector='a-parent', title='A title')
+        add_subtask(
+            t.conf,
+            t.now,
+            front_end='cli',
+            selector='a-parent',
+            title='A title',
+        )
 
         t.parent.add_subtask.assert_called_once_with(
             'A title',
@@ -320,6 +334,7 @@ class AddSubtaskTests(TestCase):
             add_subtask(
                 t.conf,
                 t.now,
+                front_end='cli',
                 selector='a-parent',
                 title='A title',
                 attrs='a_key=a value',
@@ -337,7 +352,13 @@ class AddSubtaskTests(TestCase):
             )
 
             with t.assertRaises(ValueError) as caught:
-                add_subtask(t.conf, t.now, selector='a-parent', title='A')
+                add_subtask(
+                    t.conf,
+                    t.now,
+                    front_end='cli',
+                    selector='a-parent',
+                    title='A',
+                )
 
             t.assertEqual(str(caught.exception), 'a refused attribute')
             t.Task.from_config.assert_not_called()
@@ -350,7 +371,13 @@ class AddSubtaskTests(TestCase):
             t.TaskReceipt.from_write,
         )
 
-        add_subtask(t.conf, t.now, selector='a-parent', title='A title')
+        add_subtask(
+            t.conf,
+            t.now,
+            front_end='cli',
+            selector='a-parent',
+            title='A title',
+        )
 
         t.SourceLock.from_config.assert_called_once_with(t.conf)
         # The task reads no list before the lock.
@@ -398,7 +425,7 @@ class UpdateItemTests(TestCase):
         }
 
     def test_forwarded(t):
-        update_item(t.conf, t.now, **t.inputs)
+        update_item(t.conf, t.now, front_end='cli', **t.inputs)
 
         t.Task.from_config.assert_called_once_with(
             t.conf, t.now, selector='a selector'
@@ -422,6 +449,7 @@ class UpdateItemTests(TestCase):
             update_item(
                 t.conf,
                 t.now,
+                front_end='cli',
                 **t.inputs,
                 attrs='a_key=a value',
                 note='a note',
@@ -433,7 +461,7 @@ class UpdateItemTests(TestCase):
         with t.subTest('left off, both are None'):
             t.SuppliedAttributes.reset_mock()
 
-            update_item(t.conf, t.now, **t.inputs)
+            update_item(t.conf, t.now, front_end='cli', **t.inputs)
 
             t.SuppliedAttributes.assert_called_once_with(None, None)
 
@@ -445,7 +473,7 @@ class UpdateItemTests(TestCase):
             )
 
             with t.assertRaises(ValueError) as caught:
-                update_item(t.conf, t.now, **t.inputs)
+                update_item(t.conf, t.now, front_end='cli', **t.inputs)
 
             t.assertEqual(str(caught.exception), 'a refused attribute')
             t.Task.from_config.assert_not_called()
@@ -458,13 +486,13 @@ class UpdateItemTests(TestCase):
             t.TaskReceipt.from_write,
         )
 
-        update_item(t.conf, t.now, **t.inputs)
+        update_item(t.conf, t.now, front_end='cli', **t.inputs)
 
         t.SourceLock.from_config.assert_called_once_with(t.conf)
         t.assertEqual(steps, ['source', 'lock', 'write', 'receipt', 'free'])
 
     def test_result(t):
-        ret = update_item(t.conf, t.now, **t.inputs)
+        ret = update_item(t.conf, t.now, front_end='cli', **t.inputs)
 
         t.assertIs(ret, t.TaskReceipt.from_write.return_value)
         t.TaskReceipt.from_write.assert_called_once_with(
@@ -474,7 +502,7 @@ class UpdateItemTests(TestCase):
     def test_several_open(t):
         t.task.selection.records = [sentinel.record, sentinel.another_record]
 
-        ret = update_item(t.conf, t.now, **t.inputs)
+        ret = update_item(t.conf, t.now, front_end='cli', **t.inputs)
 
         # Several open tasks answer: the update, whose write refuses them.
         t.assertIs(ret, t.TaskReceipt.from_write.return_value)
@@ -490,7 +518,7 @@ class UpdateItemTests(TestCase):
         reopen.entry = '- [ ] A reopened title [P:4] [ID:ef56gh]'
         t.task.reopen.return_value = reopen
 
-        ret = update_item(t.conf, t.now, **t.inputs)
+        ret = update_item(t.conf, t.now, front_end='cli', **t.inputs)
 
         # No open task answers: the reopen of a closed one.
         t.task.update.assert_not_called()
@@ -520,7 +548,9 @@ class UpdateItemTests(TestCase):
             )
             refuse.side_effect = lambda: steps.append('check')
 
-            update_item(t.conf, t.now, **t.inputs, reopen=False)
+            update_item(
+                t.conf, t.now, front_end='cli', **t.inputs, reopen=False
+            )
 
             t.assertEqual(steps, ['source', 'lock', 'check', 'write', 'free'])
 
@@ -530,7 +560,9 @@ class UpdateItemTests(TestCase):
             refuse.side_effect = ValueError('a refused selector')
 
             with t.assertRaises(ValueError) as caught:
-                update_item(t.conf, t.now, **t.inputs, reopen=False)
+                update_item(
+                    t.conf, t.now, front_end='cli', **t.inputs, reopen=False
+                )
 
             t.assertEqual(str(caught.exception), 'a refused selector')
             t.task.update.assert_not_called()
@@ -543,6 +575,7 @@ class UpdateItemTests(TestCase):
         update_item(
             t.conf,
             t.now,
+            front_end='cli',
             selector='a selector',
             tags='a-tag,another-tag',
         )
@@ -585,7 +618,9 @@ class CompleteItemTests(TestCase):
             '2026-08-08 | a-list | DONE | A parent',
         ]
 
-        ret = complete_item(t.conf, t.now, selector='a selector')
+        ret = complete_item(
+            t.conf, t.now, front_end='cli', selector='a selector'
+        )
 
         t.assertIs(ret, t.TaskReceipt.from_write.return_value)
         t.TaskReceipt.from_write.assert_called_once_with(
@@ -600,13 +635,19 @@ class CompleteItemTests(TestCase):
             t.TaskReceipt.from_write,
         )
 
-        complete_item(t.conf, t.now, selector='a selector')
+        complete_item(t.conf, t.now, front_end='cli', selector='a selector')
 
         t.SourceLock.from_config.assert_called_once_with(t.conf)
         t.assertEqual(steps, ['source', 'lock', 'write', 'receipt', 'free'])
 
     def test_task(t):
-        complete_item(t.conf, t.now, selector='a selector', date='a date')
+        complete_item(
+            t.conf,
+            t.now,
+            front_end='cli',
+            selector='a selector',
+            date='a date',
+        )
 
         with t.subTest('the task decodes the configuration and the inputs'):
             t.Task.from_config.assert_called_once_with(
@@ -626,7 +667,9 @@ class CompleteItemTests(TestCase):
             t.Task.from_config.reset_mock()
             t.SuppliedAttributes.reset_mock()
 
-            complete_item(t.conf, t.now, selector='a selector')
+            complete_item(
+                t.conf, t.now, front_end='cli', selector='a selector'
+            )
 
             t.Task.from_config.assert_called_once_with(
                 t.conf,
@@ -639,7 +682,13 @@ class CompleteItemTests(TestCase):
             t.task.complete.reset_mock()
             t.SuppliedAttributes.reset_mock()
 
-            complete_item(t.conf, t.now, selector='a selector', scratch=True)
+            complete_item(
+                t.conf,
+                t.now,
+                front_end='cli',
+                selector='a selector',
+                scratch=True,
+            )
 
             t.task.complete.assert_called_once_with(
                 attrs=t.SuppliedAttributes.return_value.checked,
@@ -651,6 +700,7 @@ class CompleteItemTests(TestCase):
             complete_item(
                 t.conf,
                 t.now,
+                front_end='cli',
                 selector='a selector',
                 attrs='a_key=a value',
                 note='a note',
@@ -662,7 +712,9 @@ class CompleteItemTests(TestCase):
         with t.subTest('left off, both are None'):
             t.SuppliedAttributes.reset_mock()
 
-            complete_item(t.conf, t.now, selector='a selector')
+            complete_item(
+                t.conf, t.now, front_end='cli', selector='a selector'
+            )
 
             t.SuppliedAttributes.assert_called_once_with(None, None)
 
@@ -674,7 +726,9 @@ class CompleteItemTests(TestCase):
             )
 
             with t.assertRaises(ValueError) as caught:
-                complete_item(t.conf, t.now, selector='a selector')
+                complete_item(
+                    t.conf, t.now, front_end='cli', selector='a selector'
+                )
 
             t.assertEqual(str(caught.exception), 'a refused attribute')
             t.Task.from_config.assert_not_called()
@@ -707,13 +761,25 @@ class AnnotateItemTests(TestCase):
             t.TaskReceipt.from_write,
         )
 
-        annotate_item(t.conf, t.now, selector='a selector', text='a note')
+        annotate_item(
+            t.conf,
+            t.now,
+            front_end='cli',
+            selector='a selector',
+            text='a note',
+        )
 
         t.SourceLock.from_config.assert_called_once_with(t.conf)
         t.assertEqual(steps, ['source', 'lock', 'write', 'receipt', 'free'])
 
     def test_forwarded(t):
-        annotate_item(t.conf, t.now, selector='a selector', text='a note')
+        annotate_item(
+            t.conf,
+            t.now,
+            front_end='cli',
+            selector='a selector',
+            text='a note',
+        )
 
         t.Task.from_config.assert_called_once_with(
             t.conf, t.now, selector='a selector'
@@ -727,6 +793,7 @@ class AnnotateItemTests(TestCase):
             annotate_item(
                 t.conf,
                 t.now,
+                front_end='cli',
                 selector='a selector',
                 text='a note',
                 attrs='a_key=a value',
@@ -737,7 +804,9 @@ class AnnotateItemTests(TestCase):
 
         with t.subTest('left off, both are None'):
             t.SuppliedAttributes.reset_mock()
-            annotate_item(t.conf, t.now, selector='a selector')
+            annotate_item(
+                t.conf, t.now, front_end='cli', selector='a selector'
+            )
             t.SuppliedAttributes.assert_called_once_with(None, None, 'text')
 
         with t.subTest('a refusal comes before the task is built'):
@@ -748,7 +817,9 @@ class AnnotateItemTests(TestCase):
             )
 
             with t.assertRaises(ValueError) as caught:
-                annotate_item(t.conf, t.now, selector='a selector')
+                annotate_item(
+                    t.conf, t.now, front_end='cli', selector='a selector'
+                )
 
             t.assertEqual(str(caught.exception), 'a refused attribute')
             t.Task.from_config.assert_not_called()
@@ -757,6 +828,7 @@ class AnnotateItemTests(TestCase):
         ret = annotate_item(
             t.conf,
             t.now,
+            front_end='cli',
             selector='a selector',
             text='a note',
         )
@@ -787,11 +859,11 @@ class BackfillItemsTests(TestCase):
         t.conf = sentinel.conf
 
     def test_result(t):
-        ret = backfill_items(t.conf, t.now)
+        ret = backfill_items(t.conf, t.now, front_end='cli')
         t.assertEqual(ret, BackfillReceipt({'a-list.md': 2}, ('a warning',)))
 
     def test_forwarded(t):
-        backfill_items(t.conf, t.now)
+        backfill_items(t.conf, t.now, front_end='cli')
         t.TodoSource.from_config.assert_called_once_with(t.conf)
         t.Backfill.assert_called_once_with(t.source, t.today)
 
@@ -800,13 +872,13 @@ class BackfillItemsTests(TestCase):
             t.SourceLock, t.TodoSource.from_config, t.backfill.write
         )
 
-        backfill_items(t.conf, t.now)
+        backfill_items(t.conf, t.now, front_end='cli')
 
         t.SourceLock.from_config.assert_called_once_with(t.conf)
         t.assertEqual(steps, ['source', 'lock', 'write', 'free'])
 
     def test_written(t):
-        backfill_items(t.conf, t.now)
+        backfill_items(t.conf, t.now, front_end='cli')
         t.backfill.write.assert_called_once_with()
 
 

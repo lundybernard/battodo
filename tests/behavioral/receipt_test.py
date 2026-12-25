@@ -74,7 +74,7 @@ class TaskReceiptTests(TestCase):
             with t.subTest(name):
                 conf, _ = a_source(t)
 
-                ret = call(conf, NOW, **inputs)
+                ret = call(conf, NOW, front_end='cli', **inputs)
 
                 fields = dict(ret.task.fields)
                 task_id = fields.pop('ID')
@@ -86,7 +86,7 @@ class TaskReceiptTests(TestCase):
         """A close gives no task, also where an open title quotes its id."""
         conf, path = a_source(t, '- [ ] After ta01ab [ID:aa01ab]')
 
-        ret = complete_item(conf, NOW, selector='ta01ab')
+        ret = complete_item(conf, NOW, front_end='cli', selector='ta01ab')
 
         t.assertIsNone(ret.task)
         t.assertEqual(
@@ -97,9 +97,9 @@ class TaskReceiptTests(TestCase):
     def test_reopened_task(t) -> None:
         """A reopen gives the task back, open."""
         conf, path = a_source(t)
-        complete_item(conf, NOW, selector='ta01ab')
+        complete_item(conf, NOW, front_end='cli', selector='ta01ab')
 
-        ret: Any = update_item(conf, NOW, selector='ta01ab')
+        ret: Any = update_item(conf, NOW, front_end='cli', selector='ta01ab')
 
         t.assertEqual((ret.entries, ret.path), ((A_TASK,), path))
         t.assertEqual((ret.task.task_id, ret.task.done), ('ta01ab', False))
@@ -109,7 +109,9 @@ class TaskReceiptTests(TestCase):
         conf, path = a_source(t)
         joined = write(path.parent, 'b-list')
 
-        ret = update_item(conf, NOW, selector='ta01ab', list_name='b-list')
+        ret = update_item(
+            conf, NOW, front_end='cli', selector='ta01ab', list_name='b-list'
+        )
 
         t.assertEqual(ret.path, joined)
         t.assertEqual(ret.entries, (A_TASK,))
@@ -121,7 +123,7 @@ class TaskReceiptTests(TestCase):
             write(path.parent, 'b-list', '- [ ] A copy [ID:ta01ab]')
 
             ret: Any = annotate_item(
-                conf, NOW, selector='A copy', text='A note'
+                conf, NOW, front_end='cli', selector='A copy', text='A note'
             )
 
             t.assertEqual(ret.task.title, 'A copy')
@@ -130,7 +132,7 @@ class TaskReceiptTests(TestCase):
             conf, path = a_source(t)
             write(path.parent, 'b-list', '- [ ] A copy [ID:ta01ab]')
 
-            ret = complete_item(conf, NOW, selector='A copy')
+            ret = complete_item(conf, NOW, front_end='cli', selector='A copy')
 
             t.assertIsNone(ret.task)
 
@@ -142,8 +144,10 @@ class SourceWriteReceiptTests(TestCase):
         source = source_dir(t)
         conf: Any = configured({'source_dir': str(source)})
 
-        created = create_list(conf, list_name='a-list')
-        updated = update_list(conf, list_name='a-list', parked=True)
+        created = create_list(conf, front_end='cli', list_name='a-list')
+        updated = update_list(
+            conf, front_end='cli', list_name='a-list', parked=True
+        )
 
         t.assertEqual(created.path, source / 'a-list.md')
         t.assertEqual(updated.path, source / 'a-list.md')
@@ -151,8 +155,8 @@ class SourceWriteReceiptTests(TestCase):
     def test_backfill(t) -> None:
         conf, _ = a_source(t)
 
-        first = backfill_items(conf, NOW)
-        second = backfill_items(conf, NOW)
+        first = backfill_items(conf, NOW, front_end='cli')
+        second = backfill_items(conf, NOW, front_end='cli')
 
         t.assertEqual(first.stamped, {'a-list.md': 3})
         t.assertEqual(second.stamped, {})
@@ -202,7 +206,7 @@ class WarningReceiptTests(TestCase):
                     redirect_stdout(StringIO()) as out,
                     redirect_stderr(StringIO()) as err,
                 ):
-                    ret = change(conf)
+                    ret = change(conf, front_end='cli')
 
                 warning = (
                     f'warning: [Errno {EACCES}] {strerror(EACCES)}: '

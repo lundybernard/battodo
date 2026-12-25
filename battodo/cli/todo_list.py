@@ -86,7 +86,8 @@ class _HeaderCommand(WriteCommand):
     def output(self, conf: Configuration, inputs: dict[str, Any]) -> str:
         self._warn(conf)
         self._warn_lists(conf)
-        return self._present(self._function(conf, **inputs))
+        receipt = self._function(conf, front_end='cli', **inputs)
+        return self._present(receipt)
 
 
 def add() -> Command:

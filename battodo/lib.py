@@ -20,9 +20,9 @@ a symbolic link.
 
 Every code path a UI executes runs through this module. The names its
 own input handling needs are re-exported here: the periods, the count
-check, and the refusals. Layout and startup wiring stay out: a UI imports
-the presenters from `present`, and its logging configuration from
-`logconf`.
+check, the type of `front_end`, and the refusals. Layout and startup
+wiring stay out: a UI imports the presenters from `present`, and its
+logging configuration from `logconf`.
 
 Each function that writes holds the lock of the source from its first
 read to its last write, and raises LockedError where another process
@@ -35,6 +35,7 @@ from importlib.resources import files
 
 from batconf import Configuration
 
+from .author import FrontEnd
 from .completed import DEFAULT_PERIOD, PERIODS, Digest
 from .history import TaskHistory, TaskStream
 from .item import Item
@@ -70,6 +71,7 @@ from .view import Category, Selection
 __all__ = [
     'DEFAULT_PERIOD',
     'PERIODS',
+    'FrontEnd',
     'LockedError',
     'NestedMoveError',
     'OpenTaskError',
@@ -397,6 +399,7 @@ def add_item(
     conf: Configuration,
     now: datetime,
     *,
+    front_end: FrontEnd,
     list_name: str,
     title: str,
     priority: str | None = None,
@@ -418,6 +421,8 @@ def add_item(
         The resolved configuration. Only the source directory is read.
     now : datetime
         The clock, whose local day is the add date.
+    front_end : FrontEnd
+        The front end that writes.
     list_name : str
         The list that receives the task.
     title : str
@@ -477,6 +482,7 @@ def add_subtask(
     conf: Configuration,
     now: datetime,
     *,
+    front_end: FrontEnd,
     selector: str,
     title: str,
     loe: str | None = None,
@@ -498,6 +504,8 @@ def add_subtask(
         The resolved configuration. Only the source directory is read.
     now : datetime
         The clock, whose local day validates a `REPEAT`.
+    front_end : FrontEnd
+        The front end that writes.
     selector : str
         Names the parent, at any depth.
     title : str
@@ -547,6 +555,7 @@ def update_item(
     conf: Configuration,
     now: datetime,
     *,
+    front_end: FrontEnd,
     selector: str,
     title: str | None = None,
     priority: str | None = None,
@@ -577,6 +586,8 @@ def update_item(
     now : datetime
         The clock, whose local day validates a `REPEAT`, and whose zone
         reads the days of the journal.
+    front_end : FrontEnd
+        The front end that writes.
     selector : str
         Names the task.
     title : str or None
@@ -661,6 +672,7 @@ def complete_item(
     conf: Configuration,
     now: datetime,
     *,
+    front_end: FrontEnd,
     selector: str,
     date: str | None = None,
     scratch: bool = False,
@@ -675,6 +687,8 @@ def complete_item(
         The resolved configuration. Only the source directory is read.
     now : datetime
         The clock, whose local day stamps the log when `date` is None.
+    front_end : FrontEnd
+        The front end that writes.
     selector : str
         Names the task.
     date : str or None
@@ -721,6 +735,7 @@ def annotate_item(
     conf: Configuration,
     now: datetime,
     *,
+    front_end: FrontEnd,
     selector: str,
     text: str | None = None,
     attrs: str | None = None,
@@ -733,6 +748,8 @@ def annotate_item(
         The resolved configuration. Only the source directory is read.
     now : datetime
         The clock, whose local day the task is read under.
+    front_end : FrontEnd
+        The front end that writes.
     selector : str
         Names the task.
     text : str or None
@@ -764,7 +781,11 @@ def annotate_item(
 
 
 def create_list(
-    conf: Configuration, *, list_name: str, title: str | None = None
+    conf: Configuration,
+    *,
+    front_end: FrontEnd,
+    list_name: str,
+    title: str | None = None,
 ) -> ListReceipt:
     """Make a new list with no task.
 
@@ -772,6 +793,8 @@ def create_list(
     ----------
     conf : Configuration
         The resolved configuration. Only the source directory is read.
+    front_end : FrontEnd
+        The front end that writes.
     list_name : str
         The name of the new list.
     title : str or None
@@ -801,6 +824,7 @@ def create_list(
 def update_list(
     conf: Configuration,
     *,
+    front_end: FrontEnd,
     list_name: str,
     title: str | None = None,
     parked: bool | None = None,
@@ -811,6 +835,8 @@ def update_list(
     ----------
     conf : Configuration
         The resolved configuration. Only the source directory is read.
+    front_end : FrontEnd
+        The front end that writes.
     list_name : str
         Names the list.
     title : str or None
@@ -842,7 +868,9 @@ def update_list(
     return ListReceipt(update.path, update.warnings)
 
 
-def backfill_items(conf: Configuration, now: datetime) -> BackfillReceipt:
+def backfill_items(
+    conf: Configuration, now: datetime, *, front_end: FrontEnd
+) -> BackfillReceipt:
     """Stamp an add date on every task in the source that lacks one.
 
     Parameters
@@ -851,6 +879,8 @@ def backfill_items(conf: Configuration, now: datetime) -> BackfillReceipt:
         The resolved configuration. Only the source directory is read.
     now : datetime
         The clock, whose local day is stamped.
+    front_end : FrontEnd
+        The front end that writes.
 
     Returns
     -------

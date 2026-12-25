@@ -204,7 +204,12 @@ class WriteCommandTests(TestCase):
         t.assertEqual(
             t.steps.mock_calls,
             [
-                call.function(sentinel.conf, sentinel.now, an_input='a value'),
+                call.function(
+                    sentinel.conf,
+                    sentinel.now,
+                    front_end='cli',
+                    an_input='a value',
+                ),
                 call.text_view(t.steps.function.return_value),
             ],
         )

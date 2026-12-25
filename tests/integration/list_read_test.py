@@ -70,7 +70,7 @@ class ListReadTests(TestCase):
                     '- [ ] Another task [ID:bb02bb]',
                     '- [ ] A closed task [ID:cc03cc]',
                 )
-                complete_item(conf, NOW, selector='cc03cc')
+                complete_item(conf, NOW, front_end='cli', selector='cc03cc')
 
                 with patch.object(
                     Path,
@@ -78,7 +78,7 @@ class ListReadTests(TestCase):
                     autospec=True,
                     side_effect=Path.read_text,
                 ) as read_text:
-                    change(conf, NOW)
+                    change(conf, NOW, front_end='cli')
 
                 read = [call.args[0].stem for call in read_text.mock_calls]
                 t.assertEqual(read.count('a-list'), a_list)

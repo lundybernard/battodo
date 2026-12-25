@@ -98,7 +98,7 @@ class CompleteItemTests(TestCase):
             )
             conf: Any = configured({'source_dir': str(source)})
 
-            complete_item(conf, NOW, selector='Second task')
+            complete_item(conf, NOW, front_end='cli', selector='Second task')
 
             t.assertEqual(
                 files(source)['a-list'],

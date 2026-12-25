@@ -50,7 +50,9 @@ class CompleteItemTests(TestCase):
                 before = held(source)
 
                 with t.assertRaises(ValueError) as caught:
-                    complete_item(conf, TODAY_MORNING, selector=selector)
+                    complete_item(
+                        conf, TODAY_MORNING, front_end='cli', selector=selector
+                    )
 
                 t.assertEqual(str(caught.exception), message)
                 t.assertEqual(held(source), before)
@@ -68,7 +70,10 @@ class CompleteItemTests(TestCase):
 
             with t.assertRaises(ValueError) as caught:
                 complete_item(
-                    conf, TODAY_MORNING, selector='A recurring chore'
+                    conf,
+                    TODAY_MORNING,
+                    front_end='cli',
+                    selector='A recurring chore',
                 )
 
             t.assertEqual(
@@ -86,7 +91,9 @@ class CompleteItemTests(TestCase):
             before = held(source)
 
             with t.assertRaises(RepeatError) as unread:
-                complete_item(conf, TODAY_MORNING, selector='An odd one')
+                complete_item(
+                    conf, TODAY_MORNING, front_end='cli', selector='An odd one'
+                )
 
             t.assertEqual(
                 str(unread.exception), "unrecognised REPEAT value: 'often'"

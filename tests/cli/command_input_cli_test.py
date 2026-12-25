@@ -124,6 +124,7 @@ class CommandLibraryTests(TestCase):
     def test_output(t):
         task = {'selector': 'a-selector'}
         record = {'attrs': 'k=v', 'note': 'a-note'}
+        write = {'front_end': 'cli'}
         fields = {
             'title': 'a-title',
             'due': 'a-day',
@@ -141,7 +142,8 @@ class CommandLibraryTests(TestCase):
             f'{record_options}': (
                 'todo_list.add_item',
                 'todo_list.TaskReceiptView',
-                {'list_name': 'a-list', 'priority': '4', 'loe': '2'}
+                write
+                | {'list_name': 'a-list', 'priority': '4', 'loe': '2'}
                 | fields
                 | record,
             ),
@@ -149,13 +151,18 @@ class CommandLibraryTests(TestCase):
             f'{record_options}': (
                 'task.add_subtask',
                 'task.TaskReceiptView',
-                {'loe': '2'} | task | fields | record,
+                write | {'loe': '2'} | task | fields | record,
             ),
             f'task a-selector update --title a-title --list a-list -p 4 '
             f'--loe 2 --with-subtasks {field_options} {record_options}': (
                 'task.update_item',
                 'task.TaskReceiptView',
-                {'list_name': 'a-list', 'priority': '4', 'with_subtasks': True}
+                write
+                | {
+                    'list_name': 'a-list',
+                    'priority': '4',
+                    'with_subtasks': True,
+                }
                 | {'loe': '2'}
                 | task
                 | fields
@@ -164,17 +171,17 @@ class CommandLibraryTests(TestCase):
             f'task a-selector done --date a-day --scratch {record_options}': (
                 'task.complete_item',
                 'task.CloseReceiptView',
-                {'date': 'a-day', 'scratch': True} | task | record,
+                write | {'date': 'a-day', 'scratch': True} | task | record,
             ),
             'task a-selector note a-note --attrs k=v': (
                 'task.annotate_item',
                 'task.TaskReceiptView',
-                {'text': 'a-note', 'attrs': 'k=v'} | task,
+                write | {'text': 'a-note', 'attrs': 'k=v'} | task,
             ),
             'backfill': (
                 'program.backfill_items',
                 'program.BackfillReceiptView',
-                {},
+                write,
             ),
             'task a-selector show': ('task.get_item', 'task.ItemView', task),
             'task a-selector history': (

@@ -33,6 +33,7 @@ class ReopenRefusalTests(TestCase):
                 update_item(
                     t.conf,
                     TODAY_MORNING,
+                    front_end='cli',
                     selector='sc01ab',
                     due='x',
                     list_name='no-list',
@@ -51,7 +52,13 @@ class ReopenRefusalTests(TestCase):
             before = held(source)
 
             with t.assertRaises(ValueError) as caught:
-                update_item(conf, TODAY_MORNING, selector='ft01ab', due='x')
+                update_item(
+                    conf,
+                    TODAY_MORNING,
+                    front_end='cli',
+                    selector='ft01ab',
+                    due='x',
+                )
 
             t.assertEqual(
                 str(caught.exception), "DUE must be an ISO date, not 'x'"
@@ -79,7 +86,7 @@ class ReopenRefusalTests(TestCase):
                 before = held(source)
 
                 with t.assertRaises(ValueError) as caught:
-                    update_item(conf, TODAY_MORNING, **inputs)
+                    update_item(conf, TODAY_MORNING, front_end='cli', **inputs)
 
                 t.assertEqual(str(caught.exception), message)
                 t.assertEqual(held(source), before)
@@ -91,7 +98,11 @@ class ReopenRefusalTests(TestCase):
 
             with t.assertRaises(ListError) as unlisted:
                 update_item(
-                    conf, TODAY_MORNING, selector='ft01ab', list_name='no-list'
+                    conf,
+                    TODAY_MORNING,
+                    front_end='cli',
+                    selector='ft01ab',
+                    list_name='no-list',
                 )
 
             t.assertEqual(
@@ -108,7 +119,13 @@ class ReopenRefusalTests(TestCase):
 
         # The journal raises a ValueError too, with a message of its own.
         with t.assertRaises(ValueError) as caught:
-            update_item(t.conf, TODAY_MORNING, selector='ft01ab', due='x')
+            update_item(
+                t.conf,
+                TODAY_MORNING,
+                front_end='cli',
+                selector='ft01ab',
+                due='x',
+            )
 
         t.assertEqual(
             str(caught.exception), "DUE must be an ISO date, not 'x'"
@@ -146,7 +163,9 @@ class ReopenRefusalTests(TestCase):
                 before = held(source)
 
                 with t.assertRaises(error) as caught:
-                    update_item(conf, TODAY_MORNING, selector=selector)
+                    update_item(
+                        conf, TODAY_MORNING, front_end='cli', selector=selector
+                    )
 
                 t.assertEqual(str(caught.exception), message)
                 t.assertEqual(held(source), before)
@@ -159,7 +178,9 @@ class ReopenRefusalTests(TestCase):
             before = held(t.source)
 
             with t.assertRaises(ValueError) as caught:
-                update_item(t.conf, TODAY_MORNING, selector='ls01ab')
+                update_item(
+                    t.conf, TODAY_MORNING, front_end='cli', selector='ls01ab'
+                )
 
             t.assertEqual(
                 str(caught.exception),
@@ -189,7 +210,9 @@ class ReopenRefusalTests(TestCase):
             before = held(source)
 
             with t.assertRaises(ValueError) as caught:
-                update_item(conf, TODAY_MORNING, selector='ls02ab')
+                update_item(
+                    conf, TODAY_MORNING, front_end='cli', selector='ls02ab'
+                )
 
             t.assertEqual(
                 str(caught.exception),

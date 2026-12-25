@@ -26,7 +26,9 @@ class CreateListTests(TestCase):
 
     def test_result(t) -> None:
         with t.subTest('default parameters'):
-            ret = create_list(sentinel.conf, list_name='a-list')
+            ret = create_list(
+                sentinel.conf, front_end='cli', list_name='a-list'
+            )
 
             t.assertEqual(
                 ret,
@@ -38,7 +40,12 @@ class CreateListTests(TestCase):
             )
 
         with t.subTest('a title'):
-            create_list(sentinel.conf, list_name='a-list', title='A title')
+            create_list(
+                sentinel.conf,
+                front_end='cli',
+                list_name='a-list',
+                title='A title',
+            )
             t.ListCreation.assert_called_with(
                 t.TodoSource.from_config.return_value, 'a-list', 'A title'
             )
@@ -48,7 +55,7 @@ class CreateListTests(TestCase):
             t.SourceLock, t.TodoSource.from_config, t.creation.write
         )
 
-        create_list(sentinel.conf, list_name='a-list')
+        create_list(sentinel.conf, front_end='cli', list_name='a-list')
 
         t.SourceLock.from_config.assert_called_once_with(sentinel.conf)
         t.assertEqual(steps, ['lock', 'source', 'write', 'free'])
@@ -72,7 +79,9 @@ class UpdateListTests(TestCase):
 
     def test_result(t) -> None:
         with t.subTest('default parameters'):
-            ret = update_list(sentinel.conf, list_name='a-list')
+            ret = update_list(
+                sentinel.conf, front_end='cli', list_name='a-list'
+            )
 
             t.assertEqual(
                 ret,
@@ -85,7 +94,11 @@ class UpdateListTests(TestCase):
 
         with t.subTest('a title and a mark'):
             update_list(
-                sentinel.conf, list_name='a-list', title='A title', parked=True
+                sentinel.conf,
+                front_end='cli',
+                list_name='a-list',
+                title='A title',
+                parked=True,
             )
             t.ListUpdate.assert_called_with(
                 t.TodoSource.from_config.return_value,
@@ -99,7 +112,7 @@ class UpdateListTests(TestCase):
             t.SourceLock, t.TodoSource.from_config, t.update.write
         )
 
-        update_list(sentinel.conf, list_name='a-list')
+        update_list(sentinel.conf, front_end='cli', list_name='a-list')
 
         t.SourceLock.from_config.assert_called_once_with(sentinel.conf)
         t.assertEqual(steps, ['lock', 'source', 'write', 'free'])

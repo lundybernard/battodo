@@ -135,7 +135,9 @@ class WriteRefusalOrderTests(TestCase):
         )
 
     def test_add_item(t) -> None:
-        write = partial(add_item, list_name='a-list', title='A new task')
+        write = partial(
+            add_item, front_end='cli', list_name='a-list', title='A new task'
+        )
         fields = [PRIORITY, LOE, DUE, REPEAT, *TAG_RULES]
 
         t.assert_order(
@@ -152,7 +154,9 @@ class WriteRefusalOrderTests(TestCase):
         t.assert_order(write, [ATTRS, NOTE, NO_HOME, *fields])
 
     def test_add_subtask(t) -> None:
-        write = partial(add_subtask, selector='ta01aa', title='A step')
+        write = partial(
+            add_subtask, front_end='cli', selector='ta01aa', title='A step'
+        )
         fields = [LOE, DUE, REPEAT, *TAG_RULES]
         last = [*TITLE_RULES, DESCRIPTION]
 
@@ -162,7 +166,7 @@ class WriteRefusalOrderTests(TestCase):
 
     def test_update_item(t) -> None:
         with t.subTest(case='an open task'):
-            write = partial(update_item, selector='ta01aa')
+            write = partial(update_item, front_end='cli', selector='ta01aa')
             fields = [PRIORITY, LOE, DUE, REPEAT, *TAG_RULES]
             with_subtasks = Refusal(
                 'subtasks of an open task',
@@ -198,7 +202,7 @@ class WriteRefusalOrderTests(TestCase):
 
         # The task is read at the first input that is compared with it.
         with t.subTest(case='several open tasks'):
-            write = partial(update_item, selector='twin')
+            write = partial(update_item, front_end='cli', selector='twin')
             by_field = Refusal(
                 'selector, field',
                 {'tags': 'x'},
@@ -238,7 +242,7 @@ class WriteRefusalOrderTests(TestCase):
 
         # A named field refuses the move before the list is looked up.
         with t.subTest(case='an open subtask'):
-            write = partial(update_item, selector='su01aa')
+            write = partial(update_item, front_end='cli', selector='su01aa')
             values = [ATTRS, NOTE, LOE, DUE, REPEAT, *TAG_RULES]
             move = Refusal(
                 'list of a subtask',
@@ -261,7 +265,7 @@ class WriteRefusalOrderTests(TestCase):
             t.assert_order(write, [unknown_too])
 
         with t.subTest(case='a closed task'):
-            write = partial(update_item, selector='cl01aa')
+            write = partial(update_item, front_end='cli', selector='cl01aa')
             several = Refusal(
                 'several closed tasks',
                 {'selector': 'closed twin'},
@@ -276,7 +280,9 @@ class WriteRefusalOrderTests(TestCase):
 
         # The check stands before each refusal of the edit.
         with t.subTest(case='a closed task, with the reopen off'):
-            write = partial(update_item, selector='cl01aa', reopen=False)
+            write = partial(
+                update_item, front_end='cli', selector='cl01aa', reopen=False
+            )
             not_open = Refusal(
                 'id of no open task',
                 {
@@ -292,7 +298,7 @@ class WriteRefusalOrderTests(TestCase):
             t.assert_order(write, [ATTRS, NOTE, NO_HOME, EMPTY, not_open])
 
         with t.subTest(case='a closed subtask that its list holds'):
-            write = partial(update_item, selector='he01aa')
+            write = partial(update_item, front_end='cli', selector='he01aa')
             values = [ATTRS, NOTE, LOE, DUE, REPEAT, *TAG_RULES]
             move = Refusal(
                 'list of a subtask',
@@ -309,7 +315,7 @@ class WriteRefusalOrderTests(TestCase):
 
         # A named field reads the record before a subtask refuses it.
         with t.subTest(case='a closed subtask that no list holds'):
-            write = partial(update_item, selector='lo01aa')
+            write = partial(update_item, front_end='cli', selector='lo01aa')
             values = [ATTRS, NOTE, LOE, DUE, REPEAT, *TAG_RULES]
             move = Refusal(
                 'list of a subtask',
@@ -343,7 +349,7 @@ class WriteRefusalOrderTests(TestCase):
 
     def test_complete_item(t) -> None:
         with t.subTest(case='a completion'):
-            write = partial(complete_item, selector='ta01aa')
+            write = partial(complete_item, front_end='cli', selector='ta01aa')
             weekly = Refusal(
                 'repeating subtask',
                 {'selector': 'we01aa'},
@@ -369,7 +375,9 @@ class WriteRefusalOrderTests(TestCase):
                 t.assert_order(write, [ATTRS, NOTE, NO_HOME, DATE, last])
 
         with t.subTest(case='a scratch'):
-            write = partial(complete_item, selector='ta01aa', scratch=True)
+            write = partial(
+                complete_item, front_end='cli', selector='ta01aa', scratch=True
+            )
 
             for last in (MISSING, EMPTY):
                 t.assert_order(write, [ATTRS, NOTE, DATE, last])
@@ -386,7 +394,9 @@ class WriteRefusalOrderTests(TestCase):
             {'text': None},
             'nothing to note: give a note or an attribute',
         )
-        write = partial(annotate_item, selector='ta01aa', text='A note')
+        write = partial(
+            annotate_item, front_end='cli', selector='ta01aa', text='A note'
+        )
 
         for selector in (MISSING, EMPTY):
             t.assert_order(write, [ATTRS, text, NO_HOME, selector])

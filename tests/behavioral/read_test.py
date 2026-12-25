@@ -127,14 +127,14 @@ class ReadTests(TestCase):
             '- [ ] A reopened task [ID:rt01ab]',
         )
         conf: Any = configured({'source_dir': str(source)})
-        close = partial(complete_item, conf, NOW)
+        close = partial(complete_item, conf, NOW, front_end='cli')
         close(selector='lt01ab', date='2026-08-04')
         close(selector='dt01ab', date='2026-08-04', scratch=True)
         close(selector='st01ab', date='2026-08-01')
         # The next two are open after the last write.
         close(selector='wt01ab')
         close(selector='rt01ab')
-        update_item(conf, NOW, selector='rt01ab')
+        update_item(conf, NOW, front_end='cli', selector='rt01ab')
 
         ret = get_closed_tasks(conf, NOW)
 

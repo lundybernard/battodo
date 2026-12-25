@@ -29,7 +29,7 @@ class UndecodableFileTests(TestCase):
             ),
             'the completed log, in a close': (
                 'completed.md',
-                partial(complete_item, selector='ta01aa'),
+                partial(complete_item, front_end='cli', selector='ta01aa'),
             ),
         }
         for name, (file_name, call) in cases.items():

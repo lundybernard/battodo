@@ -28,10 +28,12 @@ class BlankTitleTests(TestCase):
     def setUp(t) -> None:
         t.source = source_dir(t)
         conf: Any = configured({'source_dir': str(t.source)})
-        create_list(conf, list_name='a-list')
+        create_list(conf, front_end='cli', list_name='a-list')
         for title in ('An open task', 'A closed task'):
-            add_item(conf, NOW, list_name='a-list', title=title)
-        complete_item(conf, NOW, selector='A closed task')
+            add_item(
+                conf, NOW, front_end='cli', list_name='a-list', title=title
+            )
+        complete_item(conf, NOW, front_end='cli', selector='A closed task')
         t.conf = conf
 
     def test_refusal(t) -> None:
@@ -50,7 +52,7 @@ class BlankTitleTests(TestCase):
         for (name, write), title in product(writes.items(), BLANKS):
             with t.subTest(name, title=title):
                 with t.assertRaises(RefusalError) as caught:
-                    write(title=title)
+                    write(front_end='cli', title=title)
 
                 t.assertEqual(
                     str(caught.exception),
