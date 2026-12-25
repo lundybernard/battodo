@@ -74,7 +74,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        task: [typecheck, lint, fuz, mutate]
+        task: [tui, typecheck, lint, fuz, mutate]
     env:
       # Only the property suite (fuz) reads this variable.
       HYPOTHESIS_PROFILE: ci
