@@ -15,8 +15,10 @@ from textual.style import Style
 from textual.visual import RenderOptions
 
 from battodo.lib import RefusalError
+from battodo.tui.addition import Addition
 from battodo.tui.app import TodoApp
 from battodo.tui.closing import Closing
+from battodo.tui.form_page import FormPage
 from battodo.tui.models import (
     COLUMNS,
     HomePage,
@@ -27,6 +29,7 @@ from battodo.tui.models import (
 from battodo.tui.screens import CellRow
 from battodo.tui.session import Answer, Note
 from battodo.tui.task_page import QuestionPage, TaskPage
+from battodo.tui.text import in_place
 
 # Each range of characters that a screen never shows, beside the controls, the
 # line separators, and the surrogates.
@@ -172,12 +175,41 @@ class PageTests(TestCase):
         t.assertEqual(texts[:6], [replaced(text) for text in values])
         t.assertEqual(len(texts), 8)
 
+    @given(TEXTS, TEXTS)
+    def test_form(t, list_name: str, actor: str) -> None:
+        page = FormPage(list_name, actor)
+
+        (target,) = page.target.entries
+        writer, *_ = page.writer.entries
+
+        t.assertEqual(target.text, replaced(list_name))
+        t.assertEqual(writer.text, replaced(actor))
+
+    @given(TEXTS)
+    def test_field(t, text: str) -> None:
+        ret = in_place(text)
+
+        t.assertEqual(
+            ret,
+            ''.join(
+                '\ufffd' if steers(text, place) else character
+                for place, character in enumerate(text)
+            ),
+        )
+
     @given(TEXTS, TEXTS, TEXTS)
     def test_notices(t, title: str, field: str, message: str) -> None:
         closing = Closing('a-list', 'ab12cd', title, scratch=False)
+        addition = Addition(field, title)
         refusal = RefusalError(message, field=field)
-        receipt = specced(task=specced(due=field), warnings=(message,))
+        receipt = specced(
+            task=specced(due=field), task_id=field, warnings=(message,)
+        )
         for notice in (
+            addition.progress,
+            *addition.after_write(receipt).notices,
+            *addition.after_refusal(refusal).messages,
+            *addition.after_failure(ValueError(message)).messages,
             closing.progress,
             *closing.after_write(receipt).notices,
             *closing.after_change(title).messages,
@@ -196,11 +228,11 @@ class CellRowTests(TestCase):
     """Property tests for battodo.tui.screens.CellRow."""
 
     @given(
-        st.tuples(*[TEXTS.map(lambda text: replaced(text)) for _ in COLUMNS]),
+        st.lists(TEXTS, min_size=len(COLUMNS), max_size=len(COLUMNS)),
         st.integers(MIN_WIDTH, 200),
     )
-    def test_render_strips(t, cells: tuple[str, ...], width: int) -> None:
-        row = CellRow(cells)
+    def test_render_strips(t, texts: list[str], width: int) -> None:
+        row = CellRow(tuple(replaced(text) for text in texts))
         options = RenderOptions(
             lambda _: Style.null(), {'text_wrap': 'nowrap'}
         )
