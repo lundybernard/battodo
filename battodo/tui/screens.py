@@ -1,29 +1,250 @@
-"""The screens of the terminal UI: a widget module, which imports Textual."""
+"""The screens of the terminal UI: a widget module, which imports Textual.
 
-from collections.abc import Sequence
+A widget takes text as `Content`, which reads no markup. A page of
+`models.py` has passed each text through the filter.
+"""
+
+from collections.abc import Iterable, Sequence
+from typing import ClassVar
 
 from textual.app import ComposeResult
+from textual.binding import Binding, BindingType
+from textual.containers import Vertical, VerticalScroll
+from textual.content import Content
+from textual.css.styles import RulesMap
 from textual.screen import Screen
-from textual.widgets import Header, OptionList
+from textual.strip import Strip
+from textual.style import Style
+from textual.visual import RenderOptions, Visual
+from textual.widget import Widget
+from textual.widgets import Footer, Header, OptionList, Static
+from textual.widgets.option_list import Option
 
-from .models import Line
+from .models import (
+    COLUMNS,
+    GAP,
+    HomePage,
+    Line,
+    ListLine,
+    ListPage,
+    column_widths,
+    position_after,
+)
 from .session import Session
 
+_BOLD = Style(bold=True)
+_DIM = Style(dim=True)
 
-class HomeScreen(Screen[None]):
-    """The ranked view across the lists, one section per list."""
 
-    def __init__(self, session: Session) -> None:
+class PageScreen(Screen[None]):
+    """One page of the last read of a session, in `pane`."""
+
+    BINDINGS: ClassVar[list[BindingType]] = [
+        Binding('r', 'read_again', 'Read again')
+    ]
+
+    def __init__(self, session: Session, pane: Widget) -> None:
         super().__init__()
         self._session = session
+        self._raw_pane = pane
 
     def compose(self) -> ComposeResult:
         """The widgets of the screen."""
         yield Header()
-        yield LineList()
+        yield self._raw_pane
+        yield Footer()
+
+    def on_screen_resume(self) -> None:
+        """Show the page: another screen can have read the source again."""
+        self.show()
+
+    def action_read_again(self) -> None:
+        """Read the source again, and show the page of the new read.
+
+        The read runs here and in no worker: a read waits for no lock, and
+        it takes about 20 ms for a journal of 1000 records.
+        """
+        self._session.read_again()
+        self.show()
+
+    def show(self) -> None:
+        """Show the page in the pane. Each screen has its own page."""
+
+
+class HomeScreen(PageScreen):
+    """The ranked view across the lists, one section per list."""
+
+    BINDINGS: ClassVar[list[BindingType]] = [
+        Binding('a', 'every_list', 'Every list')
+    ]
+
+    _every_list = False
+
+    def __init__(self, session: Session) -> None:
+        self._pane = LinePane()
+        super().__init__(session, self._pane)
+
+    def show(self) -> None:
+        """Show the home page in the pane."""
+        page = HomePage(self._session.view, every_list=self._every_list)
+        self._pane.show(page)
+
+    def action_every_list(self) -> None:
+        """Show each list that the view leaves out too, or hide it again."""
+        self._every_list = not self._every_list
+        self.show()
+
+
+class LinePane(Vertical):
+    """A page of lines: its banner, its heading, and its table."""
+
+    DEFAULT_CSS = """
+    LinePane > Static {
+        padding: 0 1;
+        text-wrap: nowrap;
+        text-overflow: ellipsis;
+    }
+    LinePane > #heading {
+        text-style: bold;
+    }
+    LinePane > #columns {
+        color: $text-muted;
+    }
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._banner = Banner()
+        self._heading = Static(id='heading')
+        self._note = Static(id='note')
+        self._lines = LineList()
+
+    def compose(self) -> ComposeResult:
+        """The widgets of the pane."""
+        yield self._banner
+        yield self._heading
+        yield Static(CellRow(column.name for column in COLUMNS), id='columns')
+        yield self._note
+        yield self._lines
+
+    def show(self, page: HomePage | ListPage) -> None:
+        """Fill the widgets with `page`."""
+        self._banner.show(page.banner)
+        self._heading.update(Content(page.heading))
+        self._note.update(Content(page.note))
+        self._note.display = bool(page.note)
+        self._lines.show(page.lines)
+
+
+class Banner(VerticalScroll, can_focus=False):
+    """The warnings and the refusal of a page. It is empty without one."""
+
+    DEFAULT_CSS = """
+    Banner {
+        height: auto;
+        max-height: 50%;
+        padding: 0 1;
+        background: $warning-muted;
+        color: $text-warning;
+    }
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._text = Static(id='banner')
+
+    def compose(self) -> ComposeResult:
+        """The widgets of the banner."""
+        yield self._text
+
+    def show(self, text: str) -> None:
+        """Show `text`, or take no room without one."""
+        self._text.update(Content(text))
+        self._text.display = bool(text)
 
 
 class LineList(OptionList):
     """The lines of a page, with a cursor on one of them."""
 
-    lines: Sequence[Line] = ()
+    DEFAULT_CSS = """
+    LineList, LineList:focus {
+        height: 1fr;
+        border: none;
+        padding: 0 1;
+        text-wrap: nowrap;
+        text-overflow: ellipsis;
+    }
+    """
+    BINDINGS: ClassVar[list[BindingType]] = [
+        Binding('j', 'cursor_down', 'Down'),
+        Binding('k', 'cursor_up', 'Up'),
+        Binding('g', 'first', 'First'),
+        Binding('G', 'last', 'Last'),
+        Binding('l', 'select', 'Open'),
+    ]
+
+    def show(self, lines: Sequence[Line]) -> None:
+        """Show `lines`, and keep the cursor on its line."""
+        position = self._position_in(lines)
+        self.set_options(LineOption(line) for line in lines)
+        self.highlighted = position
+
+    def _position_in(self, lines: Sequence[Line]) -> int:
+        """Where the cursor stands in `lines`: on the first one at the start."""
+        option = self.highlighted_option
+        if not isinstance(option, LineOption):
+            return 0
+        return position_after(lines, option.line, self.highlighted or 0)
+
+
+class LineOption(Option):
+    """One option of a `LineList`, with the line that it shows."""
+
+    def __init__(self, line: Line) -> None:
+        super().__init__(_line_visual(line))
+        self.line = line
+
+
+def _line_visual(line: Line) -> Visual:
+    """The line as an option of a `LineList`, a heading in bold."""
+    if isinstance(line, ListLine):
+        return Content.styled(line.text, _BOLD if line.heading else _DIM)
+    return CellRow(line.cells)
+
+
+class CellRow(Visual):
+    """One cell for each of COLUMNS, on one line of the width it gets."""
+
+    def __init__(self, cells: Iterable[str]) -> None:
+        self._cells = list(cells)
+
+    def render_strips(
+        self,
+        width: int,
+        height: int | None,
+        style: Style,
+        options: RenderOptions,
+    ) -> list[Strip]:
+        """The line, each cell cut or padded to the width of its column."""
+        content = self._content(width)
+        return content.render_strips(width, height, style, options)
+
+    def _content(self, width: int) -> Content:
+        """The cells side by side on a line of `width` cells."""
+        cells = [
+            Content(cell).right(size, ellipsis=True)
+            if column.right
+            else Content(cell).truncate(size, ellipsis=True, pad=True)
+            for cell, column, size in zip(
+                self._cells, COLUMNS, column_widths(width)
+            )
+        ]
+        return Content(' ' * GAP).join(cells)
+
+    def get_optimal_width(self, rules: RulesMap, container_width: int) -> int:
+        """The whole width of the container."""
+        return container_width
+
+    def get_height(self, rules: RulesMap, width: int) -> int:
+        """One line, whatever the width."""
+        return 1
