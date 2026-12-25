@@ -1,11 +1,14 @@
 """End-to-end tests of a close from the task screen."""
 
+from asyncio import sleep, timeout
+from collections.abc import Callable
 from json import loads
 from os import environ
 from pathlib import Path
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import Mock, patch
 
+from textual.events import Key, Paste
 from textual.pilot import Pilot
 
 from battodo.lib import RefusalError
@@ -365,11 +368,109 @@ class WriteTests(IsolatedAsyncioTestCase):
         t.assertEqual(len(written(t.source)), 2)
 
 
+class ConfirmTests(IsolatedAsyncioTestCase):
+    """End-to-end tests for the keys that a question does not take."""
+
+    def setUp(t) -> None:
+        t.source = close_source(t)
+
+    async def test_early_key(t) -> None:
+        for key in ('y', 'n'):
+            with t.subTest(key):
+                app = todo_app(t, t.source)
+
+                async with app.run_test() as pilot:
+                    await pilot.press('j', 'enter')
+                    early = Key(key, key)
+                    await pilot.press('d')
+                    app.post_message(early)
+                    await settled(pilot)
+                    ret = questions(app)
+
+                t.assertEqual(ret, 1)
+                t.assertEqual(written(t.source), [])
+
+    async def test_unpainted(t) -> None:
+        t.enterContext(
+            patch.object(QuestionScreen, 'call_after_refresh', autospec=True)
+        )
+        app = todo_app(t, t.source)
+
+        async with app.run_test() as pilot:
+            await pilot.press('j', 'enter', 'd', 'y')
+            await settled(pilot)
+            ret = questions(app)
+
+        t.assertEqual(ret, 1)
+        t.assertEqual(written(t.source), [])
+
+    async def test_burst(t) -> None:
+        app = todo_app(t, t.source)
+
+        async with app.run_test() as pilot:
+            await pilot.press('j', 'enter')
+            app.post_message(Key('d', 'd'))
+            await until(lambda: questions(app) == 1)
+            # The question is on the stack, and it is not painted yet.
+            for key in 'yxynxyd':
+                app.post_message(Key(key, key))
+            await settled(pilot)
+            ret = questions(app)
+
+        t.assertEqual(ret, 1)
+        t.assertEqual(written(t.source), [])
+
+    async def test_held_key(t) -> None:
+        app = todo_app(t, t.source)
+
+        async with app.run_test() as pilot:
+            await pilot.press('j', 'enter', 'd')
+            await pilot.pause()
+            question = app.screen
+            assert isinstance(question, QuestionScreen)
+            question._shown_at = 100.0
+            ret = []
+            # The first press is early, and each repeat counts from the one
+            # before it.
+            for time in (100.0, 100.5, 101.25, 102.25):
+                key = Key('y', 'y')
+                key.time = time
+                app.post_message(key)
+                await settled(pilot)
+                ret.append(questions(app))
+
+        t.assertEqual(ret, [1, 1, 1, 0])
+        t.assertEqual(len(written(t.source)), 1)
+
+    async def test_paste(t) -> None:
+        app = todo_app(t, t.source)
+
+        async with app.run_test() as pilot:
+            await pilot.press('j', 'enter')
+            app.post_message(Paste('dy\nxy'))
+            await settled(pilot)
+            asked = questions(app)
+            await pilot.press('d')
+            app.post_message(Paste('y\ny'))
+            await settled(pilot)
+            ret = questions(app)
+
+        t.assertEqual((asked, ret), (0, 1))
+        t.assertEqual(written(t.source), [])
+
+
 async def settled(pilot: Pilot[None]) -> None:
     """Wait for the end of a write, and for the screen after it."""
     await pilot.app.workers.wait_for_complete()
     await pilot.pause()
     await pilot.pause()
+
+
+async def until(holds: Callable[[], bool]) -> None:
+    """Wait until `holds`, for a time that only a failure takes."""
+    async with timeout(10):
+        while not holds():
+            await sleep(0)
 
 
 def written(source: Path) -> list[tuple[str, str, str, str]]:

@@ -1,5 +1,6 @@
 """The questions of the terminal UI: a widget module, as `screens.py` is."""
 
+from math import inf
 from typing import ClassVar
 
 from textual.app import ComposeResult
@@ -32,6 +33,7 @@ class QuestionScreen(Screen[bool]):
     def __init__(self, page: QuestionPage) -> None:
         super().__init__()
         self._page = page
+        self._shown_at = inf
 
     def compose(self) -> ComposeResult:
         """The widgets of the screen. A long title scrolls."""
