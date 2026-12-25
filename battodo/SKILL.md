@@ -476,6 +476,17 @@ A selector that matches nothing, or more than one open task, is an
 error. The message names the candidates. Narrow the selector, or take
 the id from `--format json` output.
 
+The id of a closed task names no open task by its title: `add`, `note` and
+`done` refuse it, also where an open title quotes it. The command exits 1,
+writes nothing and prints `no open task has the id '<id>'`. So a second
+`done` on the same id refuses, unless the task repeats and is open again.
+The rule also covers a task that btodo recorded and that no list holds: a
+subtask that was open when its parent closed, or a task whose line the user
+removed by hand. An `[ID:]` that the user wrote by hand, and that no event
+records, can still match a title.
+`update` and `show` keep the match on a title: before an `update` with the id
+of a closed task, check that no open title quotes that id.
+
 Every command of `task` refuses an empty selector: it exits 1 and writes
 nothing. A selector that holds only white space is empty. The message
 quotes the selector as given:

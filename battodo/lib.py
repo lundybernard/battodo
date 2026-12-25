@@ -452,7 +452,7 @@ def add_subtask(
     fields = _supplied(
         {'LOE': loe, 'DUE': due, 'REPEAT': repeat, 'TAGS': tags}
     )
-    parent = Task.from_config(conf, now, selector=selector)
+    parent = Task.from_config(conf, now, selector=selector, refuse_closed=True)
     with SourceLock.from_config(conf):
         addition = parent.add_subtask(
             title,
@@ -644,7 +644,9 @@ def complete_item(
     """
     author = Author.from_config(conf, front_end)
     checked = SuppliedAttributes(attrs, note).checked
-    task = Task.from_config(conf, now, selector=selector, date=date)
+    task = Task.from_config(
+        conf, now, selector=selector, date=date, refuse_closed=True
+    )
     with SourceLock.from_config(conf):
         completion = task.complete(
             attrs=checked, scratched=scratch, author=author
@@ -697,7 +699,7 @@ def annotate_item(
     """
     author = Author.from_config(conf, front_end)
     checked = SuppliedAttributes(attrs, text, 'text').checked
-    task = Task.from_config(conf, now, selector=selector)
+    task = Task.from_config(conf, now, selector=selector, refuse_closed=True)
     with SourceLock.from_config(conf):
         annotation = task.annotate(checked, author=author)
         return TaskReceipt.from_write(annotation, [annotation.entry])

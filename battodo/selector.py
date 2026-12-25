@@ -100,9 +100,7 @@ class TaskSelection:
         SelectionError
             The selector is empty, or no open task has it as its id.
         """
-        if not any(
-            record.task_id == self._selector for record in self.records
-        ):
+        if not self.has_open_id:
             raise SelectionError(
                 f'no open task has the id {self._selector!r}', field='selector'
             )
@@ -110,12 +108,16 @@ class TaskSelection:
     @property
     def has_open_id(self) -> bool:
         """Whether an open task has the selector as its id."""
-        raise NotImplementedError
+        return any(record.task_id == self._selector for record in self.records)
 
     @property
     def checked_off(self) -> bool:
         """Whether a list holds a checked-off task whose id is the selector."""
-        raise NotImplementedError
+        return any(
+            ancestry[-1].done and ancestry[-1].task_id == self._selector
+            for todo in self._source.lists
+            for ancestry in todo.document.ancestries
+        )
 
     def by_id(self, path: Path) -> TaskNode | None:
         """The open task in the list at `path` whose id is the selector.

@@ -323,7 +323,7 @@ class Task:
     @property
     def path(self) -> Path:
         """The list file that holds the task."""
-        return self.selection.record.path
+        return self._record.path
 
     @cached_property
     def _record(self) -> TaskRecord:
@@ -338,7 +338,13 @@ class Task:
             The selector does not name exactly one open task, or it is the
             id of a closed task and `refuse_closed` is set.
         """
-        raise NotImplementedError
+        if (
+            self._refuse_closed
+            and not self.selection.has_open_id
+            and self._known
+        ):
+            self.selection.require_id()
+        return self.selection.record
 
     @property
     def _known(self) -> bool:
@@ -348,17 +354,20 @@ class Task:
         journal can hold a subtask without a close, which left its list
         with its parent.
         """
-        raise NotImplementedError
+        return (
+            self.selection.checked_off
+            or f'task/{self.selector}' in self.source.journal.streams
+        )
 
     @property
     def doc(self) -> TodoDocument:
         """The parsed list file that holds the task."""
-        return self.selection.record.doc
+        return self._record.doc
 
     @property
     def ancestry(self) -> list[TaskNode]:
         """The task and every task above it, outermost first."""
-        return self.selection.record.ancestry
+        return self._record.ancestry
 
     @property
     def node(self) -> TaskNode:
