@@ -8,9 +8,11 @@ from asyncio import sleep, timeout
 from collections.abc import Callable
 from json import loads
 from pathlib import Path
+from time import monotonic
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import patch
 
+from textual.events import Key
 from textual.pilot import Pilot
 
 from battodo.tui.app import TodoApp
@@ -73,3 +75,18 @@ def questions(app: TodoApp) -> int:
 def ended(app: TodoApp) -> bool:
     """Whether the program is over."""
     return app.return_code is not None
+
+
+def after_real_keys() -> float:
+    """A time later than each key that a test presses, in whole seconds.
+
+    A whole number plus an eighth of a second is exact as a float.
+    """
+    return round(monotonic()) + 60.0
+
+
+def key_at(time: float, name: str) -> Key:
+    """The press of a key at `time`, on the clock of `monotonic`."""
+    key = Key(name, name)
+    key.time = time
+    return key
