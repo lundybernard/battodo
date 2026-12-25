@@ -5,6 +5,7 @@ each text through the filter.
 """
 
 from collections.abc import Iterable, Sequence
+from dataclasses import replace
 from typing import ClassVar
 
 from textual.app import ComposeResult
@@ -204,6 +205,10 @@ class TaskScreen(PageScreen):
         closing = self._page.closing(scratch=scratch)
         if closing:
             self.post_message(self.Asked(self, closing))
+
+    def follow(self, list_name: str) -> None:
+        """Show the task in the list `list_name` from the next page on."""
+        self._key = replace(self._key, list_name=list_name)
 
 
 class LinePane(Vertical):
