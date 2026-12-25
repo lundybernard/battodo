@@ -4,6 +4,9 @@ from pathlib import Path
 
 from batconf import Configuration
 
+# battodo.lib gives no path of the source.
+from ..lists import source_path
+
 
 class Session:
     """The source that one configuration names."""
@@ -22,4 +25,4 @@ class Session:
         RuntimeError
             The path starts with `~`, and no home directory is known for it.
         """
-        raise NotImplementedError
+        return source_path(self._conf).expanduser().resolve()
