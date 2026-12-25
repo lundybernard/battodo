@@ -181,7 +181,7 @@ class Session:
         self._running = closing
 
     def close(self, closing: Closing) -> Outcome:
-        """Write a close, if its task is still as the question showed it.
+        """Write a close, if its task is still as the UI last read it.
 
         It can run in a thread beside the screens, so it changes nothing of
         the session. The comparison and the write are two steps. The library
