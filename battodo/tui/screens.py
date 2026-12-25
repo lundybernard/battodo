@@ -32,7 +32,7 @@ from .models import (
     position_after,
 )
 from .session import Session
-from .task_page import TaskPage
+from .task_page import Entry, TaskPage
 
 # The home screen has no such key, because no screen is below it.
 _BACK = Binding('h,escape', 'app.pop_screen', 'Back')
@@ -229,9 +229,17 @@ class TaskPane(Vertical):
         self._banner.show(page.banner)
         parts = [Content.styled(page.heading, _BOLD)]
         for block in page.blocks:
-            title = Content.styled(f'{block.title}\n', _BLOCK_TITLE)
-            parts.append(title + Content(block.text))
+            parts.append(titled_lines(block.title, block.entries))
         self._text.update(Content('\n\n').join(parts))
+
+
+def titled_lines(title: str, entries: Iterable[Entry]) -> Content:
+    """A title, then each entry with its mark in a style that no text has."""
+    lines = [Content.styled(title, _BLOCK_TITLE)]
+    for entry in entries:
+        mark = Content.styled(entry.mark, _DIM)
+        lines.append(mark + Content(entry.text))
+    return Content('\n').join(lines)
 
 
 class TextScroll(VerticalScroll):
