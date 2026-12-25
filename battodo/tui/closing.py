@@ -57,7 +57,9 @@ class Closing:
     @property
     def summary(self) -> str:
         """The message after a write that is done."""
-        raise NotImplementedError
+        return (
+            f'{self._name} is {"scratched" if self.scratch else "completed"}'
+        )
 
     def after_change(self, list_name: str) -> 'Outcome':
         """The outcome for a task that is not as the question showed it.
