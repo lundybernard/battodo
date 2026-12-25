@@ -133,12 +133,18 @@ class FormScreen(FreshScreen[None]):
             self.addition = addition
 
     def __init__(
-        self, page: FormPage, session: Session, below: LineScreen
+        self,
+        page: FormPage,
+        session: Session,
+        below: LineScreen,
+        note: Callable[[Key], object],
     ) -> None:
         super().__init__()
         self._page = page
         self._session = session
         self._below = below
+        # The program keeps each key by this call.
+        self._note = note
         self._banner = Banner()
         self._rows = [FormRow(field, self._receive) for field in FIELDS]
         self._replaced = Static(Content(_REPLACED), id='replaced')
@@ -186,6 +192,8 @@ class FormScreen(FreshScreen[None]):
         The answer says whether the field, or the program, goes on with a
         key. A key can still wait for the field after the form is gone.
         """
+        if isinstance(event, Key):
+            self._note(event)
         if not (self.is_active and self.is_fresh(event)):
             return False
         name = event.key if isinstance(event, Key) else _PASTE

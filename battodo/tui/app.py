@@ -40,6 +40,8 @@ class TodoApp(App[None]):
     _asker: TaskScreen | FormScreen
     # Whether the user quit while a write ran.
     _quits = False
+    # Whether the last key is the Enter that sent a form, or a repeat of it.
+    _sent = False
 
     def __init__(self, session: Session) -> None:
         super().__init__()
@@ -54,12 +56,12 @@ class TodoApp(App[None]):
     def on_key(self, event: Key) -> None:
         """Keep a key from a screen that does not take it.
 
-        Every key passes here, and Textual then gives it to the highest
-        screen. That screen can be younger than the key.
+        Every key passes here, but for the keys that a form takes. Textual
+        then gives it to the highest screen, which can be younger than the
+        key.
         """
-        hurried = self._hurries(event)
-        self._last_key = event
-        if self._top is None:
+        hurried = self._note(event)
+        if self._top is None or self._sent:
             event.prevent_default()
         elif isinstance(self._top, QuestionScreen | LineScreen) and not (
             self._top.takes(event, hurried=hurried)
@@ -70,6 +72,16 @@ class TodoApp(App[None]):
             event
         ):
             event.prevent_default()
+
+    def _note(self, key: Key) -> bool:
+        """Keep `key` as the last one, and say whether it came too soon.
+
+        A form gives its keys here too: they do not pass `on_key`.
+        """
+        hurried = self._hurries(key)
+        self._last_key = key
+        self._sent = self._sent and hurried and key.key == 'enter'
+        return hurried
 
     def _hurries(self, key: Key) -> bool:
         """Whether `key` follows the last one too soon to start a change."""
@@ -96,7 +108,9 @@ class TodoApp(App[None]):
             return
         if self._session.accepts_addition(Addition(event.list_name)):
             page = FormPage(event.list_name, self._session.actor)
-            self.push_screen(FormScreen(page, self._session, event.screen))
+            self.push_screen(
+                FormScreen(page, self._session, event.screen, self._note)
+            )
         else:
             event.screen.show()
 
@@ -131,6 +145,7 @@ class TodoApp(App[None]):
         No form opens while a write runs, and a form sends nothing until the
         end of its own write.
         """
+        self._sent = True
         self._start(event.screen, partial(self._session.add, event.addition))
 
     def _start(
