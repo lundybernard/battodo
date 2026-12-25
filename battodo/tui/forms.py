@@ -1,11 +1,13 @@
 """The questions of the terminal UI: a widget module, as `screens.py` is."""
 
 from math import inf
+from time import monotonic
 from typing import ClassVar
 
 from textual.app import ComposeResult
 from textual.binding import Binding, BindingType
 from textual.content import Content
+from textual.events import Key
 from textual.screen import Screen
 from textual.widgets import Footer, Static
 
@@ -46,3 +48,19 @@ class QuestionScreen(Screen[bool]):
     def _text(self) -> Content:
         """The question, and what it is about."""
         return titled_lines(self._page.heading, self._page.entries)
+
+    def on_mount(self) -> None:
+        """Take keys from the time at which the question stands painted."""
+        self.call_after_refresh(self._take_keys)
+
+    def _take_keys(self) -> None:
+        self._shown_at = monotonic()
+
+    def takes(self, key: Key, *, repeated: bool) -> bool:
+        """Whether the question takes `key`.
+
+        A key from before the question showed answers something else, and a
+        `y` that repeats can come from a key that the user holds.
+        """
+        fresh = key.time > self._shown_at
+        return fresh and not (repeated and key.key == 'y')
