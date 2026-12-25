@@ -33,7 +33,7 @@ class Backfill:
 
         Raises
         ------
-        ValueError
+        RefusalError
             A list changed since the read. When it changed during the
             writes, the lists written before it keep their stamps.
         """
@@ -95,7 +95,7 @@ class ListBackfill:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The list changed. The error names its file.
         """
         Changeset.from_mutation(self).refuse_changed()

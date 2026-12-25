@@ -2,7 +2,7 @@ from datetime import date, datetime
 from unittest import TestCase
 from unittest.mock import MagicMock, Mock, call, patch, sentinel
 
-from ..task import Task
+from ..task import RefusalError, Task
 
 SRC = 'battodo.task'
 TODAY = date(2026, 8, 5)
@@ -58,7 +58,7 @@ class TaskTests(TestCase):
             t.parse_date.reset_mock()
             t.parse_date.return_value = None
 
-            with t.assertRaises(ValueError) as caught:
+            with t.assertRaises(RefusalError) as caught:
                 Task.from_config(
                     t.conf,
                     t.now,
@@ -70,6 +70,7 @@ class TaskTests(TestCase):
                 str(caught.exception),
                 "completion date must be an ISO date, not 'yesterday'",
             )
+            t.assertEqual(caught.exception.field, 'date')
 
     @patch(f'{SRC}.SubtaskAddition', autospec=True)
     def test_add_subtask(t, addition: MagicMock) -> None:

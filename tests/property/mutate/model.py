@@ -216,8 +216,11 @@ class Outcome(NamedTuple):
 
 
 def refusal(error: Exception) -> str:
-    """The answer a refused write gives: the error's type and text."""
-    return f'{type(error).__name__}: {error}'
+    """The answer a refused write gives: the error's kind and text."""
+    for kind in (SelectionError, ListError):
+        if isinstance(error, kind):
+            return f'{kind.__name__}: {error}'
+    return f'refused: {error}'
 
 
 def canonical(found: Outcome) -> Any:

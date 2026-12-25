@@ -9,6 +9,7 @@ from ..list_text import ListText
 from ..lists import TodoSource, names_a_list
 from ..parser import OPEN_HEADING
 from ..projection import IMPORTED_EVENT, ListState
+from ..refusal import RefusalError
 from ..supplied import SuppliedListTitle
 from .changeset import Changeset
 
@@ -32,7 +33,7 @@ class ListCreation:
 
         Raises
         ------
-        ValueError
+        RefusalError
             As `lists` raises it, before the first write.
         """
         Changeset.from_mutation(self).write()
@@ -43,7 +44,7 @@ class ListCreation:
 
         Raises
         ------
-        ValueError
+        RefusalError
             No list file can have the name, the journal does not hold the
             list files of the source yet, the journal or a file has the
             name already, or the title is refused.
@@ -55,16 +56,23 @@ class ListCreation:
     def _refuse(self) -> None:
         """Refuse a name that is bad or taken, and a source with no import."""
         if not names_a_list(self._name):
-            raise ValueError(f'no list file can be named {self._name!r}')
+            raise RefusalError(
+                f'no list file can be named {self._name!r}', field='list_name'
+            )
         self._source.refuse_unimported()
         if self._name in self._source.states:
-            raise ValueError(f'the list {self._name!r} exists already')
+            raise RefusalError(
+                f'the list {self._name!r} exists already', field='list_name'
+            )
         try:
             # Finds a link with no target too.
             self.path.lstat()
         except FileNotFoundError:
             return
-        raise ValueError(f"'{self.path}' exists: btodo does not overwrite it")
+        raise RefusalError(
+            f"'{self.path}' exists: btodo does not overwrite it",
+            field='list_name',
+        )
 
     @property
     def lists_read(self) -> dict[Path, str]:

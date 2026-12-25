@@ -11,7 +11,7 @@ from ...tests.samples import (
     named_task,
     parent_node,
 )
-from ..update import Update
+from ..update import RefusalError, Update
 
 SRC = 'battodo.mutate.update'
 
@@ -414,10 +414,11 @@ class UpdateTests(TestCase):
             edit.return_value.empty = True
             moved.return_value = False
 
-            with t.assertRaises(ValueError) as caught:
+            with t.assertRaises(RefusalError) as unchanged:
                 _ = t.up._checked
 
-            t.assertEqual(str(caught.exception), 'the refusal of no change')
+            t.assertEqual(str(unchanged.exception), 'the refusal of no change')
+            t.assertIsNone(unchanged.exception.field)
 
         # The list is refused beside an edit that changes the task, and each
         # refusal hides the ones above it.

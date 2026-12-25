@@ -17,6 +17,7 @@ from batconf import Configuration
 from .journal import COMPLETED_EVENT, SCRATCHED_EVENT, Journal
 from .journal_event import JournalEvent
 from .lists import TodoSource
+from .refusal import RefusalError
 from .selector import Selector
 
 # What separates the values of a candidate line in a refusal.
@@ -72,7 +73,7 @@ class TaskHistory:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The selector names no stream, or several.
         SelectionError
             The selector is empty.
@@ -138,7 +139,7 @@ class StreamSelection:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The selector names no stream, or several. Several are named
             one per line: the id, the day of the last event and the
             title, newest first.
@@ -146,13 +147,15 @@ class StreamSelection:
             The selector is empty.
         """
         if not self.candidates:
-            raise ValueError(
-                f'no task in the journal matches {self._selector!r}'
+            raise RefusalError(
+                f'no task in the journal matches {self._selector!r}',
+                field='selector',
             )
         if len(self.candidates) > 1:
-            raise ValueError(
+            raise RefusalError(
                 f'{self._selector!r} matches {len(self.candidates)} tasks in '
-                f'the journal:\n{self._choices}'
+                f'the journal:\n{self._choices}',
+                field='selector',
             )
         return self.candidates[0]
 

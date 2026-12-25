@@ -25,10 +25,11 @@ from ..lists import (
 )
 from ..parser import OPEN_HEADING, TaskNode, parse_date
 from ..rank import DEFAULT_DUE_CURVE, Curve, multiplier, parse_curve, rank
+from ..refusal import RefusalError
 from .schedule import Schedule
 
 
-class SourceError(Exception):
+class SourceError(RefusalError):
     """The configured source directory yields no todo lists.
 
     Raised rather than rendering an empty view, which reads as
@@ -83,7 +84,7 @@ class Selection:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The configured count is not a whole number of one or more,
             or `view.all` is not true or false.
         """
@@ -137,7 +138,8 @@ class Selection:
         if not self._resolved.lists and not self._resolved.unused:
             raise SourceError(
                 f'no todo lists (no file with a "{OPEN_HEADING}" heading) '
-                f'in: {self._resolved.path}'
+                f'in: {self._resolved.path}',
+                field='source_dir',
             )
         return sorted(self._resolved.lists, key=lambda todo: todo.order)
 
@@ -152,7 +154,7 @@ class Selection:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The configured curve does not decode.
         """
         return parse_curve(self._raw_curve)

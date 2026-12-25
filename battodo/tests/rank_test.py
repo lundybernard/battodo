@@ -4,6 +4,7 @@ from unittest.mock import PropertyMock, patch
 
 from ..rank import (
     DEFAULT_DUE_CURVE,
+    RefusalError,
     TaskNode,
     age_score,
     due_factor,
@@ -268,21 +269,23 @@ class ParseCurveTests(TestCase):
 
         for name, (value, segment) in cases.items():
             with t.subTest(name):
-                with t.assertRaises(ValueError) as caught:
+                with t.assertRaises(RefusalError) as caught:
                     parse_curve(value)
                 t.assertEqual(
                     str(caught.exception),
                     f'a rank due curve point must read days:factor: {segment}',
                 )
+                t.assertEqual(caught.exception.field, 'view.rank_due_curve')
 
         # A day named twice has no one factor, so the value is refused.
         with t.subTest('a day named twice'):
-            with t.assertRaises(ValueError) as caught:
+            with t.assertRaises(RefusalError) as caught:
                 parse_curve('-7:1.0, 0:2.0, 0:3.0')
             t.assertEqual(
                 str(caught.exception),
                 "a rank due curve names a day twice: '0:3.0'",
             )
+            t.assertEqual(caught.exception.field, 'view.rank_due_curve')
 
 
 class ParsePointTests(TestCase):
@@ -311,10 +314,11 @@ class ParsePointTests(TestCase):
 
         for name, segment in cases.items():
             with t.subTest(name):
-                with t.assertRaises(ValueError) as caught:
+                with t.assertRaises(RefusalError) as caught:
                     parse_point(segment)
                 t.assertEqual(
                     str(caught.exception),
                     f'a rank due curve point must read days:factor: '
                     f'{segment!r}',
                 )
+                t.assertEqual(caught.exception.field, 'view.rank_due_curve')

@@ -67,6 +67,7 @@ class TaskSelectionTests(TestCase):
         """The message a failed resolution carries."""
         with t.assertRaises(SelectionError) as caught:
             _ = selection.record
+        t.assertEqual(caught.exception.field, 'selector')
         return str(caught.exception)
 
     @patch(f'{SRC}.Selector', autospec=True)
@@ -230,6 +231,7 @@ class SelectorTests(TestCase):
                 "selector ' ' is empty: name a task by its [ID:] value, "
                 'or by a part of its title',
             )
+            t.assertEqual(caught.exception.field, 'selector')
 
         for text, refusal in {
             '': "selector '' is empty: name a task by its [ID:] value, "
@@ -244,6 +246,7 @@ class SelectorTests(TestCase):
                     selector.matches([])
 
                 t.assertEqual(str(caught.exception), refusal)
+                t.assertEqual(caught.exception.field, 'selector')
 
     def test__in_title(t) -> None:
         cases = {

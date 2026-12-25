@@ -12,6 +12,7 @@ from unittest.mock import (
 
 from ..lists import (
     ListError,
+    RefusalError,
     TodoDocument,
     TodoList,
     TodoSource,
@@ -112,6 +113,7 @@ class TodoSourceTests(TestCase):
                 "'/a-directory' is not a btodo source: run btodo init, or "
                 'correct source_dir',
             )
+            t.assertEqual(caught.exception.field, 'source_dir')
 
     @patch.object(TodoSource, 'links', new_callable=PropertyMock)
     def test_refuse_links(t, links: PropertyMock) -> None:
@@ -125,7 +127,7 @@ class TodoSourceTests(TestCase):
             links.return_value = iter(['a-list.md', 'another-list.md'])
             t.path.__truediv__.side_effect = Path('/a-link').joinpath
 
-            with t.assertRaises(ValueError) as caught:
+            with t.assertRaises(RefusalError) as caught:
                 t.ts.refuse_links()
 
             t.assertEqual(
@@ -134,6 +136,7 @@ class TodoSourceTests(TestCase):
                 'no link inside a source: remove the link, or put a file of '
                 'your own in its place',
             )
+            t.assertIsNone(caught.exception.field)
 
     @patch.object(TodoSource, '_linked_lists', new_callable=PropertyMock)
     def test_links(t, linked_lists: PropertyMock) -> None:
@@ -468,7 +471,7 @@ class TodoSourceTests(TestCase):
         with t.subTest('a list file, and no import'):
             t.ts.file_lists = [sentinel.a_list]
 
-            with t.assertRaises(ValueError) as caught:
+            with t.assertRaises(RefusalError) as caught:
                 t.ts.refuse_unimported()
 
             t.assertEqual(
@@ -477,6 +480,7 @@ class TodoSourceTests(TestCase):
                 'scripts/import_lists.py from the btodo repository, then '
                 'repeat the command',
             )
+            t.assertIsNone(caught.exception.field)
 
     @patch.object(TodoSource, '_files', new_callable=PropertyMock)
     def test_file_lists(t, files: PropertyMock) -> None:
@@ -612,6 +616,7 @@ class TodoSourceTests(TestCase):
                 "no list named 'a-typo' in /a-source; "
                 'available: a-list, another-list',
             )
+            t.assertEqual(caught.exception.field, 'list_name')
 
     def test__names(t) -> None:
         t.ts.lists = [a_list('a-list'), a_list('another-list')]
@@ -674,7 +679,7 @@ class SourcePathTests(TestCase):
     def test_old_name(t) -> None:
         t.conf.view = Mock(spec=['source_dir'], source_dir='~/a-source-dir')
 
-        with t.assertRaises(ValueError) as caught:
+        with t.assertRaises(RefusalError) as caught:
             source_path(t.conf)
 
         t.assertEqual(
@@ -682,6 +687,7 @@ class SourcePathTests(TestCase):
             'view.source_dir is now source_dir, and BATTODO_VIEW_SOURCE_DIR '
             'is now BATTODO_SOURCE_DIR: rename it',
         )
+        t.assertEqual(caught.exception.field, 'view.source_dir')
 
 
 class ReadListTests(TestCase):
@@ -795,7 +801,7 @@ class ItemCountTests(TestCase):
     def test_rejected(t) -> None:
         for value in ('0', '-1', 'five', ''):
             with t.subTest(f'{value!r} is not a count'):
-                with t.assertRaises(ValueError) as caught:
+                with t.assertRaises(RefusalError) as caught:
                     item_count(value)
 
                 t.assertEqual(
@@ -803,6 +809,7 @@ class ItemCountTests(TestCase):
                     'the item count must be a whole number of 1 or more: '
                     f'{value}',
                 )
+                t.assertEqual(caught.exception.field, 'view.top')
 
 
 class FullViewTests(TestCase):
@@ -817,10 +824,11 @@ class FullViewTests(TestCase):
         t.assertIs(ret, False)
 
     def test_unknown(t) -> None:
-        with t.assertRaises(ValueError) as caught:
+        with t.assertRaises(RefusalError) as caught:
             full_view('yes')
 
         t.assertEqual(
             str(caught.exception),
             "unknown view.all value 'yes'; choose one of false, true",
         )
+        t.assertEqual(caught.exception.field, 'view.all')

@@ -16,11 +16,12 @@ from typing import Protocol, TypeVar
 
 from .lists import TodoSource
 from .parser import TaskNode, TodoDocument
+from .refusal import RefusalError
 
 T = TypeVar('T', bound='Named')
 
 
-class SelectionError(Exception):
+class SelectionError(RefusalError):
     """A selector is empty, or did not name exactly one open task.
 
     Carries the record titles when more than one task answers: the
@@ -77,12 +78,15 @@ class TaskSelection:
         """
         records = self.records
         if not records:
-            raise SelectionError(f'no open task matches {self._selector!r}')
+            raise SelectionError(
+                f'no open task matches {self._selector!r}', field='selector'
+            )
         if len(records) > 1:
             titles = ', '.join(repr(record.title) for record in records)
             raise SelectionError(
                 f'{self._selector!r} matches {len(records)} open tasks: '
-                f'{titles}'
+                f'{titles}',
+                field='selector',
             )
         return records[0]
 
@@ -132,7 +136,8 @@ class Selector:
         if not self._text.strip():
             raise SelectionError(
                 f'selector {self._text!r} is empty: name a task by its [ID:] '
-                'value, or by a part of its title'
+                'value, or by a part of its title',
+                field='selector',
             )
         by_id = [
             candidate

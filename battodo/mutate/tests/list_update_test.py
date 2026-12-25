@@ -60,15 +60,16 @@ class ListUpdateTests(TestCase):
         with t.subTest('a mark that btodo does not take out'):
             text.return_value = '## Open\n- [ ] A battodo:parked task\n'
 
-            with t.assertRaises(ValueError) as caught:
+            with t.assertRaises(list_update.RefusalError) as stays:
                 _ = t.lu.lists
 
             t.assertEqual(
-                str(caught.exception),
+                str(stays.exception),
                 "'a-list' stays parked: btodo takes out only "
                 "'<!-- battodo:parked -->', and the line "
                 "'- [ ] A battodo:parked task' holds the mark too",
             )
+            t.assertEqual(stays.exception.field, 'parked')
 
         with t.subTest('lists that the journal does not hold yet'):
             refusal = ValueError('no import')
@@ -159,12 +160,13 @@ class ListUpdateTests(TestCase):
             with t.subTest(reason, title=new_title, parked=parked):
                 title.return_value, t.lu._parked = new_title, parked
 
-                with t.assertRaises(ValueError) as caught:
+                with t.assertRaises(list_update.RefusalError) as caught:
                     _ = t.lu._delta
 
                 t.assertEqual(
                     str(caught.exception), f'nothing to update: {reason}'
                 )
+                t.assertIsNone(caught.exception.field)
 
     @patch(f'{SRC}.SuppliedListTitle', autospec=True)
     def test__title(t, supplied_title: MagicMock) -> None:

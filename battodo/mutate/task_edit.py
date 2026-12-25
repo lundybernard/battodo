@@ -26,7 +26,7 @@ class TaskEdit:
 
         Raises
         ------
-        ValueError
+        RefusalError
             A supplied value is refused.
         """
         return {
@@ -56,7 +56,7 @@ class TaskEdit:
 
         Raises
         ------
-        ValueError
+        RefusalError
             A field is refused, the title is refused, or a description
             line is refused, checked in that order.
         """
@@ -105,7 +105,7 @@ class TaskEdit:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The title or a description line is refused.
         """
         # The fields go first: `set_title` replaces the text before the
@@ -141,7 +141,7 @@ class TaskEdit:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The title or a description line is refused.
         """
         moved = {} if list_change is None else {'list': [*list_change]}

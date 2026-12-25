@@ -20,6 +20,7 @@ from .list_header import PARKED_MARKER
 from .list_text import ListText
 from .parser import TodoDocument
 from .projection import IMPORTED_EVENT, ListState, Projection
+from .refusal import RefusalError
 
 # The paths in a source that btodo uses as its own, beside the list files.
 _OWN_NAMES = (
@@ -50,7 +51,7 @@ class TodoSource:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The configuration names the source by an old name, or
             `refuse_links` refuses the source.
         UninitializedError
@@ -61,7 +62,8 @@ class TodoSource:
         if not source.initialized:
             raise UninitializedError(
                 f"'{source.path.resolve()}' is not a btodo source: run btodo "
-                'init, or correct source_dir'
+                'init, or correct source_dir',
+                field='source_dir',
             )
         return source
 
@@ -72,12 +74,12 @@ class TodoSource:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The error names the first link, below the path as it was given.
         """
         # A path can step back from a directory that is missing.
         for name in TodoSource(self.path.resolve()).links:
-            raise ValueError(
+            raise RefusalError(
                 f"'{self.path / name}' is a symbolic link, and btodo follows "
                 'no link inside a source: remove the link, or put a file of '
                 'your own in its place'
@@ -230,12 +232,12 @@ class TodoSource:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The source has a list file, and the journal holds no import.
         """
         if self.imported or not self.file_lists:
             return
-        raise ValueError(
+        raise RefusalError(
             f'the lists in {self.path} are not in the journal yet: run '
             'scripts/import_lists.py from the btodo repository, then repeat '
             'the command'
@@ -312,7 +314,8 @@ class TodoSource:
         if not found:
             raise ListError(
                 f'no list named {name!r} in {self.path}; '
-                f'available: {self._names}'
+                f'available: {self._names}',
+                field='list_name',
             )
         return found[0]
 
@@ -363,7 +366,7 @@ def _fits_a_file(name: str) -> bool:
         return False
 
 
-class UninitializedError(Exception):
+class UninitializedError(RefusalError):
     """The configured directory holds no history file, so it is no source.
 
     The path can be wrong, so btodo creates nothing there without `init`.
@@ -375,14 +378,15 @@ def source_path(conf: Configuration) -> Path:
 
     Raises
     ------
-    ValueError
+    RefusalError
         The configuration names the source by an old name. Without the
         refusal, the run reads the default directory.
     """
     if hasattr(conf.view, 'source_dir'):
-        raise ValueError(
+        raise RefusalError(
             'view.source_dir is now source_dir, and BATTODO_VIEW_SOURCE_DIR '
-            'is now BATTODO_SOURCE_DIR: rename it'
+            'is now BATTODO_SOURCE_DIR: rename it',
+            field='view.source_dir',
         )
     return Path(conf.source_dir)
 
@@ -437,7 +441,7 @@ class TodoList:
         return category_order(self.name)
 
 
-class ListError(Exception):
+class ListError(RefusalError):
     """No list in the source directory carries that name.
 
     Raised rather than creating the file: an add writes to lists
@@ -465,12 +469,12 @@ def item_count(value: str) -> int:
 
     Raises
     ------
-    ValueError
+    RefusalError
         The value is not a whole number of one or more.
     """
     count = int(value) if value.isdecimal() else 0
     if count < 1:
-        raise ValueError(f'{COUNT_ERROR}: {value}')
+        raise RefusalError(f'{COUNT_ERROR}: {value}', field='view.top')
     return count
 
 
@@ -479,12 +483,13 @@ def full_view(value: str) -> bool:
 
     Raises
     ------
-    ValueError
+    RefusalError
         The value is not one of SWITCHES.
     """
     if value not in SWITCHES:
-        raise ValueError(
+        raise RefusalError(
             f'unknown view.all value {value!r}; '
-            f'choose one of {", ".join(SWITCHES)}'
+            f'choose one of {", ".join(SWITCHES)}',
+            field='view.all',
         )
     return value == 'true'

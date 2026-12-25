@@ -1,7 +1,7 @@
 from unittest import TestCase
 from unittest.mock import MagicMock, Mock, PropertyMock, call, patch
 
-from ..description import DescriptionLine, SuppliedDescription
+from ..description import DescriptionLine, RefusalError, SuppliedDescription
 
 SRC = 'battodo.supplied.description'
 
@@ -97,7 +97,7 @@ class DescriptionLineTests(TestCase):
             refusal.reset_mock()
             refusal.return_value = 'reads as a heading'
 
-            with t.assertRaises(ValueError) as caught:
+            with t.assertRaises(RefusalError) as caught:
                 _ = t.dl.text
 
             t.assertEqual(
@@ -105,6 +105,7 @@ class DescriptionLineTests(TestCase):
                 "description line '  An indented line.  \\r' "
                 'reads as a heading',
             )
+            t.assertEqual(caught.exception.field, 'description')
 
     def test_refusal(t) -> None:
         cases = {

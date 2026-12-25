@@ -73,6 +73,7 @@ class NextDueTests(TestCase):
                     str(caught.exception),
                     f'unrecognised REPEAT value: {spec!r}',
                 )
+                t.assertEqual(caught.exception.field, 'repeat')
 
     def test_last_date(t) -> None:
         eve = date(9999, 12, 30)
@@ -136,3 +137,4 @@ class NextDueTests(TestCase):
                 with t.assertRaises(RepeatError) as caught:
                     next_due(spec, completed)
                 t.assertEqual(str(caught.exception), refusal)
+                t.assertEqual(caught.exception.field, 'repeat')

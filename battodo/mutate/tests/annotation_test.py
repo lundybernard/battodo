@@ -8,7 +8,7 @@ from ...tests.samples import (
     named_task,
     parent_node,
 )
-from ..annotation import Annotation
+from ..annotation import Annotation, RefusalError
 
 SRC = 'battodo.mutate.annotation'
 
@@ -108,13 +108,14 @@ class AnnotationTests(TestCase):
         with t.subTest('a note that carries nothing'):
             t.an._attrs = {}
 
-            with t.assertRaises(ValueError) as caught:
+            with t.assertRaises(RefusalError) as caught:
                 t.an._refuse_empty()
 
             t.assertEqual(
                 str(caught.exception),
                 'nothing to note: give a note or an attribute',
             )
+            t.assertIsNone(caught.exception.field)
 
     def test__node(t) -> None:
         ret = t.an._node

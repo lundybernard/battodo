@@ -42,7 +42,7 @@ class SuppliedEdit:
 
         Raises
         ------
-        ValueError
+        RefusalError
             A supplied value is refused.
         """
         return {**self._supplied.checked, **dict.fromkeys(self._cleared)}
@@ -76,7 +76,7 @@ class SuppliedEdit:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The title is refused.
         """
         if self._raw_title is None:
@@ -92,7 +92,7 @@ class SuppliedEdit:
 
         Raises
         ------
-        ValueError
+        RefusalError
             A description line is refused.
         """
         if self._description_text is None:

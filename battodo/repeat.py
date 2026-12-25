@@ -15,6 +15,8 @@ import re
 from calendar import monthrange
 from datetime import date, timedelta
 
+from .refusal import RefusalError
+
 WEEKDAYS = ('mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun')
 DAYS_PER_UNIT = {'d': 1, 'w': 7}
 
@@ -23,7 +25,7 @@ WEEKLY_RE = re.compile(rf'^weekly:({"|".join(WEEKDAYS)})$')
 MONTHLY_RE = re.compile(r'^monthly:([1-9]|[12][0-9]|3[01])$')
 
 
-class RepeatError(ValueError):
+class RepeatError(RefusalError):
     """A `[REPEAT:]` value that gives btodo no next date.
 
     Raised rather than dropping the recurrence: completing a recurring
@@ -61,10 +63,13 @@ def next_due(spec: str, completed: date) -> date:
     except (OverflowError, ValueError):
         raise RepeatError(
             f'REPEAT must come due by {date.max}, not {spec!r} '
-            f'from {completed}'
+            f'from {completed}',
+            field='repeat',
         ) from None
     if due is None:
-        raise RepeatError(f'unrecognised REPEAT value: {spec!r}')
+        raise RepeatError(
+            f'unrecognised REPEAT value: {spec!r}', field='repeat'
+        )
     return due
 
 

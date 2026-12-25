@@ -4,6 +4,7 @@ import re
 
 from ..list_header import PARKED_MARKER
 from ..parser import FIELD_START_RE
+from ..refusal import RefusalError
 
 
 class SuppliedTitle:
@@ -18,10 +19,10 @@ class SuppliedTitle:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The title as given is refused as a `PlainText`.
         """
-        return PlainText('title', self._raw_text).checked.strip()
+        return PlainText('title', self._raw_text, 'title').checked.strip()
 
 
 class SuppliedListTitle:
@@ -36,14 +37,15 @@ class SuppliedListTitle:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The title is refused as a `SuppliedTitle`, or holds the parked
             marker, which parks the list wherever it stands.
         """
         if PARKED_MARKER in self._title:
-            raise ValueError(
+            raise RefusalError(
                 f'title must hold no parked marker {PARKED_MARKER!r}, '
-                f'not {self._title!r}'
+                f'not {self._title!r}',
+                field='title',
             )
         return self._title
 
@@ -56,12 +58,13 @@ class SuppliedListTitle:
 class PlainText:
     """A supplied text on one line that must hold no field.
 
-    `name` names the text in a refusal.
+    `name` names the text in a refusal. `field` is the keyword of the text.
     """
 
-    def __init__(self, name: str, text: str) -> None:
+    def __init__(self, name: str, text: str, field: str) -> None:
         self._name = name
         self._raw_text = text
+        self._field = field
 
     @property
     def checked(self) -> str:
@@ -69,15 +72,16 @@ class PlainText:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The text is refused as a `LineText`, or holds the start of a
             known field, checked in that order. The parser reads a field
             wherever one starts on a task line.
         """
         if self._marker is not None:
-            raise ValueError(
+            raise RefusalError(
                 f'{self._name} must hold no field marker '
-                f'{self._marker.group()!r}, not {self._raw_text!r}'
+                f'{self._marker.group()!r}, not {self._raw_text!r}',
+                field=self._field,
             )
         return self._line
 
@@ -89,18 +93,19 @@ class PlainText:
     @property
     def _line(self) -> str:
         """The text, on one line."""
-        return LineText(self._name, self._raw_text).checked
+        return LineText(self._name, self._raw_text, self._field).checked
 
 
 class LineText:
     """A supplied text that must hold no line break.
 
-    `name` names the text in a refusal.
+    `name` names the text in a refusal. `field` is the keyword of the text.
     """
 
-    def __init__(self, name: str, text: str) -> None:
+    def __init__(self, name: str, text: str, field: str) -> None:
         self._name = name
         self._raw_text = text
+        self._field = field
 
     @property
     def checked(self) -> str:
@@ -108,12 +113,13 @@ class LineText:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The text holds a line feed or a carriage return. Either ends
             a task line when the list is read again.
         """
         if '\n' in self._raw_text or '\r' in self._raw_text:
-            raise ValueError(
-                f'{self._name} must hold no line break, not {self._raw_text!r}'
+            raise RefusalError(
+                f'{self._name} must hold no line break, not {self._raw_text!r}',
+                field=self._field,
             )
         return self._raw_text

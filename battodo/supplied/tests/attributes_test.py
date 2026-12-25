@@ -1,9 +1,17 @@
 from unittest import TestCase
-from unittest.mock import MagicMock, Mock, PropertyMock, call, patch
+from unittest.mock import (
+    MagicMock,
+    Mock,
+    PropertyMock,
+    call,
+    patch,
+    sentinel,
+)
 
 from ..attributes import (
     AttributePair,
     AttributeSegment,
+    RefusalError,
     SuppliedAttributes,
 )
 
@@ -16,29 +24,27 @@ class SuppliedAttributesTests(TestCase):
     def setUp(t) -> None:
         t.sa = SuppliedAttributes('a_key=a value', 'a note')
 
-    @patch(f'{SRC}.AttributePair', autospec=True)
     @patch.object(SuppliedAttributes, '_pairs', new_callable=PropertyMock)
-    def test_checked(
-        t, pairs: PropertyMock, attribute_pair: MagicMock
-    ) -> None:
-        first = Mock(spec=['checked'], checked=('a_read_key', 'a read value'))
-        other = Mock(
-            spec=['checked'], checked=('other_read_key', 'other read value')
+    def test_checked(t, pairs: PropertyMock) -> None:
+        first = Mock(
+            spec=['checked', 'field'],
+            checked=('a_read_key', 'a read value'),
+            field='a_field',
         )
+        other = Mock(
+            spec=['checked', 'field'],
+            checked=('other_read_key', 'other read value'),
+            field='other_field',
+        )
+        later = Mock(spec=['checked'])
+        later_checked = PropertyMock()
+        type(later).checked = later_checked
 
         with t.subTest('each read key against its value, in the order given'):
-            pairs.return_value = [
-                ('a_key', 'a value'),
-                ('other_key', 'other value'),
-            ]
-            attribute_pair.side_effect = [first, other]
+            pairs.return_value = [first, other]
 
             ret = t.sa.checked
 
-            t.assertEqual(
-                attribute_pair.mock_calls,
-                [call('a_key', 'a value'), call('other_key', 'other value')],
-            )
             in_order = [
                 ('a_read_key', 'a read value'),
                 ('other_read_key', 'other read value'),
@@ -46,7 +52,6 @@ class SuppliedAttributesTests(TestCase):
             t.assertEqual([*ret.items()], in_order)
 
         with t.subTest('no pair: no attribute'):
-            attribute_pair.reset_mock()
             pairs.reset_mock()
             pairs.return_value = []
 
@@ -55,78 +60,81 @@ class SuppliedAttributesTests(TestCase):
             t.assertEqual(ret, {})
 
         with t.subTest('a refused pair: no later pair is read'):
-            attribute_pair.reset_mock()
             pairs.reset_mock()
-            pairs.return_value = [
-                ('a_key', 'a value'),
-                ('other_key', 'other value'),
-            ]
             refused = Mock(spec=['checked'])
             type(refused).checked = PropertyMock(
                 side_effect=ValueError('a refused pair')
             )
-            attribute_pair.side_effect = [refused, other]
+            pairs.return_value = [refused, later]
 
             with t.assertRaises(ValueError) as caught:
                 _ = t.sa.checked
 
             t.assertEqual(str(caught.exception), 'a refused pair')
-            t.assertEqual(
-                attribute_pair.mock_calls, [call('a_key', 'a value')]
-            )
+            later_checked.assert_not_called()
 
         with t.subTest('a key given twice is refused before a later pair'):
-            attribute_pair.reset_mock()
             pairs.reset_mock()
-            pairs.return_value = [
-                ('a_key', 'a value'),
-                ('other_key', 'other value'),
-                ('a_key', 'a second value'),
-                ('a_later_key', 'a later value'),
-            ]
-            attribute_pair.side_effect = [first, other, first]
+            later_checked.reset_mock()
+            second = Mock(
+                spec=['checked', 'field'],
+                checked=('a_read_key', 'a second value'),
+                field='a_second_field',
+            )
+            pairs.return_value = [first, other, second, later]
 
-            with t.assertRaises(ValueError) as caught:
+            with t.assertRaises(RefusalError) as twice:
                 _ = t.sa.checked
 
             t.assertEqual(
-                str(caught.exception), "attribute 'a_read_key' is given twice"
+                str(twice.exception), "attribute 'a_read_key' is given twice"
             )
-            t.assertEqual(
-                attribute_pair.mock_calls,
-                [
-                    call('a_key', 'a value'),
-                    call('other_key', 'other value'),
-                    call('a_key', 'a second value'),
-                ],
-            )
+            t.assertEqual(twice.exception.field, 'a_second_field')
+            later_checked.assert_not_called()
 
+    @patch(f'{SRC}.AttributePair', autospec=True)
     @patch.object(
         SuppliedAttributes, '_segment_pairs', new_callable=PropertyMock
     )
-    def test_pairs(t, segment_pairs: PropertyMock) -> None:
-        segment_pairs.return_value = [('a_key', 'a value')]
+    def test_pairs(
+        t, segment_pairs: PropertyMock, attribute_pair: MagicMock
+    ) -> None:
+        segment_pairs.return_value = [sentinel.segment_pair]
+        with_note = [sentinel.segment_pair, attribute_pair.return_value]
 
         with t.subTest('each segment pair, then the note'):
             ret = t.sa._pairs
-            t.assertEqual(ret, [('a_key', 'a value'), ('note', 'a note')])
+
+            attribute_pair.assert_called_once_with('note', 'a note', 'note')
+            t.assertEqual(ret, with_note)
 
         with t.subTest('the note enters whole, never split'):
+            attribute_pair.reset_mock()
             t.sa._raw_note = 'a note, b_key=b value'
+
             ret = t.sa._pairs
-            t.assertEqual(
-                ret, [('a_key', 'a value'), ('note', 'a note, b_key=b value')]
+
+            attribute_pair.assert_called_once_with(
+                'note', 'a note, b_key=b value', 'note'
             )
+            t.assertEqual(ret, with_note)
 
         with t.subTest('no note: the segment pairs alone'):
+            attribute_pair.reset_mock()
             t.sa._raw_note = None
-            ret = t.sa._pairs
-            t.assertEqual(ret, [('a_key', 'a value')])
 
+            ret = t.sa._pairs
+
+            t.assertEqual(ret, [sentinel.segment_pair])
+
+    @patch(f'{SRC}.AttributePair', autospec=True)
     @patch(f'{SRC}.AttributeSegment', autospec=True)
     @patch.object(SuppliedAttributes, '_segments', new_callable=PropertyMock)
     def test_segment_pairs(
-        t, segments: PropertyMock, attribute_segment: MagicMock
+        t,
+        segments: PropertyMock,
+        attribute_segment: MagicMock,
+        attribute_pair: MagicMock,
     ) -> None:
         segments.return_value = ['a segment', 'other segment']
         first = Mock(spec=['pair'], pair=('a_key', 'a value'))
@@ -134,6 +142,7 @@ class SuppliedAttributesTests(TestCase):
 
         with t.subTest('the pair of each segment, in the order given'):
             attribute_segment.side_effect = [first, other]
+            attribute_pair.side_effect = [sentinel.first, sentinel.other]
 
             ret = t.sa._segment_pairs
 
@@ -142,8 +151,13 @@ class SuppliedAttributesTests(TestCase):
                 [call('a segment'), call('other segment')],
             )
             t.assertEqual(
-                ret, [('a_key', 'a value'), ('other_key', 'other value')]
+                attribute_pair.mock_calls,
+                [
+                    call('a_key', 'a value', 'attrs'),
+                    call('other_key', 'other value', 'attrs'),
+                ],
             )
+            t.assertEqual(ret, [sentinel.first, sentinel.other])
 
         with t.subTest('a refused segment: no later segment is read'):
             segments.reset_mock()
@@ -213,13 +227,15 @@ class AttributePairTests(TestCase):
     """Unit tests for battodo.supplied.attributes.AttributePair."""
 
     def setUp(t) -> None:
-        t.ap = AttributePair('a_number', '4.50')
+        t.ap = AttributePair('a_number', '4.50', 'a_field')
 
     @patch(f'{SRC}.LineText', autospec=True)
     def test_checked(t, line_text: MagicMock) -> None:
         with t.subTest('the key against its value, on one line'):
             ret = t.ap.checked
-            line_text.assert_called_once_with("attribute 'a_number'", '4.50')
+            line_text.assert_called_once_with(
+                "attribute 'a_number'", '4.50', 'a_field'
+            )
             t.assertEqual(ret, ('a_number', line_text.return_value.checked))
 
         refused = {
@@ -248,10 +264,11 @@ class AttributePairTests(TestCase):
             with t.subTest(name):
                 t.ap._raw_key, t.ap._raw_value = key, value
 
-                with t.assertRaises(ValueError) as caught:
+                with t.assertRaises(RefusalError) as caught:
                     _ = t.ap.checked
 
                 t.assertEqual(str(caught.exception), message)
+                t.assertEqual(caught.exception.field, 'a_field')
 
 
 class AttributeSegmentTests(TestCase):
@@ -282,10 +299,11 @@ class AttributeSegmentTests(TestCase):
         with t.subTest('a segment with no = is refused'):
             t.as_._raw_text = 'a value'
 
-            with t.assertRaises(ValueError) as caught:
+            with t.assertRaises(RefusalError) as caught:
                 _ = t.as_.pair
 
             t.assertEqual(
                 str(caught.exception),
                 "attribute must read key=value, not 'a value'",
             )
+            t.assertEqual(caught.exception.field, 'attrs')

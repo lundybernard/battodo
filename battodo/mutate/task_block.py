@@ -31,7 +31,7 @@ class TaskBlock:
 
         Raises
         ------
-        ValueError
+        RefusalError
             `lines` refuses the title or a description line.
         """
         return self.lines[0]
@@ -44,7 +44,7 @@ class TaskBlock:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The title or a description line is refused.
         """
         doc = TodoDocument(f'{self._indent}- [ ] {self._checked_title}')
@@ -72,7 +72,7 @@ class TaskBlock:
 
         Raises
         ------
-        ValueError
+        RefusalError
             `lines` refuses the title or a description line.
         """
         return TodoDocument('\n'.join([OPEN_HEADING, *self.lines])).tasks[0]

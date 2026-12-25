@@ -3,6 +3,7 @@
 import sys
 
 from ..lists import TodoList, TodoSource
+from ..refusal import RefusalError
 from ..replay import SourceReplay
 from .replacement import Replacement
 
@@ -21,13 +22,13 @@ class ListFiles:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The error names the first such file, and its first different
             line.
         """
         edits = SourceReplay(self._source).edits
         if edits:
-            raise ValueError(
+            raise RefusalError(
                 f'{edits[0]}: undo the edit, or remove the file, then look '
                 'at the task: repeat the command only if the journal lacks '
                 'the change'

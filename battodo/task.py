@@ -26,6 +26,7 @@ from .mutate import (
     Update,
 )
 from .parser import TaskNode, TodoDocument, parse_date
+from .refusal import RefusalError
 from .selector import TaskSelection
 from .supplied import SuppliedEdit
 
@@ -35,14 +36,16 @@ def _completion_day(given: str | None, now: datetime) -> date:
 
     Raises
     ------
-    ValueError
+    RefusalError
         `given` is not an ISO date.
     """
     if given is None:
         return now.date()
     day = parse_date(given)
     if day is None:
-        raise ValueError(f'completion date must be an ISO date, not {given!r}')
+        raise RefusalError(
+            f'completion date must be an ISO date, not {given!r}', field='date'
+        )
     return day
 
 
@@ -86,7 +89,7 @@ class Task:
 
         Raises
         ------
-        ValueError
+        RefusalError
             `date` is not an ISO date. Raised before anything is
             written.
         """
@@ -128,7 +131,7 @@ class Task:
         ------
         SelectionError
             The selector does not name exactly one open task.
-        ValueError
+        RefusalError
             A field, the title or a description line is refused. Each
             refusal is raised before anything is written.
         """
@@ -158,7 +161,7 @@ class Task:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The note carries no attribute.
         SelectionError
             The selector does not name exactly one open task. Each
@@ -234,7 +237,7 @@ class Task:
             The selector does not name exactly one open task.
         ListError
             The edit names a list that does not exist.
-        ValueError
+        RefusalError
             `with_subtasks` is set, the edit changes nothing, a field
             is refused, the title or a description line is refused, or
             the task cannot take the edit. Each refusal is raised before
@@ -279,7 +282,7 @@ class Task:
         ListError
             The edit names a list that does not exist, or names none and
             the list that the task left does not exist.
-        ValueError
+        RefusalError
             The journal has an unreadable line, the selector names
             several closed tasks, a field is refused, the title or a
             description line is refused, the task cannot take the edit,

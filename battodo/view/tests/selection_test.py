@@ -119,6 +119,7 @@ class SelectionTests(TestCase):
                 'no todo lists (no file with a "## Open" heading) '
                 'in: /a-source',
             )
+            t.assertEqual(caught.exception.field, 'source_dir')
 
         with t.subTest('every list of the source, in display order'):
             later, earlier = t.todo('study'), t.todo('work')

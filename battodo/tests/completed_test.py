@@ -7,6 +7,7 @@ from ..completed import (
     CompletedError,
     Digest,
     Record,
+    RefusalError,
     read_attributes,
     read_record,
     split_attributes,
@@ -60,13 +61,14 @@ class DigestTests(TestCase):
                 t.assertEqual(ret, expected)
 
         with t.subTest('a period with no definition is an error'):
-            with t.assertRaises(ValueError) as caught:
+            with t.assertRaises(RefusalError) as caught:
                 _ = Digest(t.directory, NOW, period='fortnight').start
 
             t.assertEqual(
                 str(caught.exception),
                 "unknown period 'fortnight'; choose one of today, week, month",
             )
+            t.assertEqual(caught.exception.field, 'period')
 
     def test_end(t) -> None:
         ret = t.d.end
@@ -98,6 +100,7 @@ class DigestTests(TestCase):
                 str(caught.exception),
                 'completed log not found: a-source-dir/completed.md',
             )
+            t.assertEqual(caught.exception.field, 'source_dir')
 
     def test_text(t) -> None:
         ret = t.d._text

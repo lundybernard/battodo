@@ -15,6 +15,7 @@ from ..journal import COMPLETED_EVENT, SCRATCHED_EVENT, Event, Journal
 from ..lists import TodoSource
 from ..parser import SCHEMA_FIELDS
 from ..projection import IMPORTED_EVENT
+from ..refusal import RefusalError
 from .list_files import ListFiles
 from .replacement import Replacement
 
@@ -74,7 +75,7 @@ class Changeset:
 
         Raises
         ------
-        ValueError
+        RefusalError
             A list changed, or a path of btodo is a link. The error names
             the file.
         """
@@ -84,7 +85,7 @@ class Changeset:
             return
         for path, text in self._lists_read.items():
             if _text_of(path) != text:
-                raise ValueError(
+                raise RefusalError(
                     f"'{path}' changed after btodo read it: read the list "
                     'again, then repeat the change'
                 )
@@ -103,7 +104,7 @@ class Changeset:
         OSError
             A file cannot be read, written or synced. The error of a write
             names its file.
-        ValueError
+        RefusalError
             A list changed since the read, or a text cannot be encoded or
             decoded. The error of a list names its file.
         """

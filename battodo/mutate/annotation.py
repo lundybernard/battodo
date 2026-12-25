@@ -5,6 +5,7 @@ from pathlib import Path
 
 from ..journal import ANNOTATED_EVENT, Event
 from ..parser import Ancestry, TaskNode, TodoDocument
+from ..refusal import RefusalError
 from .changeset import Changeset
 from .task_event import TaskEvent
 from .task_id import TaskId
@@ -35,7 +36,7 @@ class Annotation:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The note carries no attribute.
         SelectionError
             The selector does not name exactly one open task.
@@ -77,7 +78,7 @@ class Annotation:
     def _refuse_empty(self) -> None:
         """Refuse a note with no attribute, the key `note` included."""
         if not self._attrs:
-            raise ValueError('nothing to note: give a note or an attribute')
+            raise RefusalError('nothing to note: give a note or an attribute')
 
     @cached_property
     def _task_id(self) -> TaskId:

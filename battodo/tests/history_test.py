@@ -5,6 +5,7 @@ from unittest.mock import MagicMock, Mock, PropertyMock, call, patch, sentinel
 
 from ..history import (
     HistoryEntry,
+    RefusalError,
     StreamSelection,
     TaskHistory,
     TaskStream,
@@ -164,10 +165,11 @@ class StreamSelectionTests(TestCase):
             with t.subTest(name):
                 candidates.return_value = found
 
-                with t.assertRaises(ValueError) as caught:
+                with t.assertRaises(RefusalError) as caught:
                     _ = t.ss.stream
 
                 t.assertEqual(str(caught.exception), message)
+                t.assertEqual(caught.exception.field, 'selector')
 
     @patch(f'{SRC}.Selector', autospec=True)
     def test_candidates(t, selector: MagicMock) -> None:

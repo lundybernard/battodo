@@ -44,7 +44,7 @@ class Reopen:
 
         Raises
         ------
-        ValueError, SelectionError, ListError
+        RefusalError, SelectionError, ListError
             As `lists` raises them, before the first write.
         """
         Changeset.from_mutation(self).write()
@@ -57,7 +57,7 @@ class Reopen:
 
         Raises
         ------
-        ValueError
+        RefusalError
             A supplied value is refused, the journal has an unreadable
             line, the selector names several closed tasks, a subtask is
             given a list or a field only the top-level task carries, no
@@ -91,7 +91,7 @@ class Reopen:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The journal has an unreadable line, the selector names
             several closed tasks, or no list is named, and no list and no
             record holds the line of a subtask.
@@ -197,7 +197,7 @@ class Reopen:
 
         Raises
         ------
-        ValueError, SelectionError, ListError
+        RefusalError, SelectionError, ListError
             As `lists` raises them.
         """
         return self._document.lines[self._restoration.node.raw_index]
@@ -211,7 +211,7 @@ class Reopen:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The journal has an unreadable line, the selector names
             several closed tasks, no list and no record holds the line of
             a subtask, a supplied value is refused, or the title or a

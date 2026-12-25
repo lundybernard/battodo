@@ -3,7 +3,7 @@ from unittest import TestCase
 from unittest.mock import MagicMock, Mock, PropertyMock, call, patch, sentinel
 
 from ...tests.samples import LIST_PATH, bare_node, child_node, parent_node
-from ..restoration import Restoration
+from ..restoration import RefusalError, Restoration
 
 SRC = 'battodo.mutate.restoration'
 
@@ -247,13 +247,14 @@ class RestorationTests(TestCase):
             t.rs.__dict__.pop('stream', None)
             selection.return_value.candidates = []
 
-            with t.assertRaises(Exception) as caught:
+            with t.assertRaises(RefusalError) as caught:
                 _ = t.rs.stream
 
             t.assertEqual(type(caught.exception).__name__, 'SelectionError')
             t.assertEqual(
                 str(caught.exception), "no open task matches 'a selector'"
             )
+            t.assertEqual(caught.exception.field, 'selector')
 
     @patch.object(Restoration, '_record', new_callable=PropertyMock)
     def test__snapshot(t, record: PropertyMock) -> None:
@@ -324,7 +325,7 @@ class RestorationTests(TestCase):
             records.reset_mock()
             records.return_value = []
 
-            with t.assertRaises(ValueError) as caught:
+            with t.assertRaises(RefusalError) as caught:
                 _ = t.rs._record
 
             t.assertEqual(
@@ -332,6 +333,7 @@ class RestorationTests(TestCase):
                 "'A subtask' is a subtask of [ID:pt01ab], and no list and "
                 'no record of a closed task holds its line',
             )
+            t.assertIsNone(caught.exception.field)
 
         with t.subTest('a top-level task is its own record'):
             stream.reset_mock()
@@ -459,7 +461,7 @@ class RestorationTests(TestCase):
         with t.subTest('refused, with the journal and the lines named'):
             t.task.source.journal.unreadable = '2, 5'
 
-            with t.assertRaises(ValueError) as caught:
+            with t.assertRaises(RefusalError) as caught:
                 t.rs._refuse_unreadable_lines()
 
             t.assertEqual(
@@ -467,6 +469,7 @@ class RestorationTests(TestCase):
                 "no open task matches 'a selector'; a reopen reads the "
                 'journal, and these lines of a-journal are unreadable: 2, 5',
             )
+            t.assertIsNone(caught.exception.field)
 
     @patch.object(Restoration, '_target', new_callable=PropertyMock)
     def test_path(t, target: PropertyMock) -> None:

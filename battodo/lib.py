@@ -7,7 +7,7 @@ the input was not given. A script imports the same functions.
 
 Each function but `init_source` that takes the configuration raises
 UninitializedError where the configured directory is no source. Each one,
-`init_source` included, raises ValueError where the configuration names
+`init_source` included, raises RefusalError where the configuration names
 the source by an old name, and where a path of btodo inside the source is
 a symbolic link.
 
@@ -51,6 +51,7 @@ from .present import (
     SelectionJsonView,
     View,
 )
+from .refusal import RefusalError
 from .replay import SourceReplay
 from .supplied import SuppliedAttributes, SuppliedEdit
 from .task import Task
@@ -149,13 +150,14 @@ def _is_json(conf: Configuration) -> bool:
 
     Raises
     ------
-    ValueError
+    RefusalError
         The configured format is not one of FORMATS.
     """
     form = conf.format
     if form not in FORMATS:
-        raise ValueError(
-            f'unknown format {form!r}; choose one of {", ".join(FORMATS)}'
+        raise RefusalError(
+            f'unknown format {form!r}; choose one of {", ".join(FORMATS)}',
+            field='format',
         )
     return form == 'json'
 
@@ -197,7 +199,7 @@ def get_view(
     ------
     SourceError
         The source holds no todo lists, and its history is not empty.
-    ValueError
+    RefusalError
         The configured item count is not a whole number of one or more,
         the configured format is not one of FORMATS, the configured
         due-date curve does not decode, or `view.all` is not true or
@@ -231,7 +233,7 @@ def get_completed(conf: Configuration, now: datetime, *, period: str) -> str:
     ------
     CompletedError
         The source directory holds no completed log.
-    ValueError
+    RefusalError
         `period` has no definition, or the configured format is not
         one of FORMATS.
     """
@@ -263,7 +265,7 @@ def get_item(conf: Configuration, now: datetime, *, selector: str) -> str:
     ------
     SelectionError
         The selector does not name exactly one open task.
-    ValueError
+    RefusalError
         The configured format is not one of FORMATS, or the configured
         due-date curve does not decode.
     """
@@ -293,7 +295,7 @@ def get_history(conf: Configuration, now: datetime, *, selector: str) -> str:
 
     Raises
     ------
-    ValueError
+    RefusalError
         The selector does not name exactly one task in the journal, or
         the configured format is not one of FORMATS.
     SelectionError
@@ -353,7 +355,7 @@ def add_item(
     ------
     ListError
         `list_name` names no list.
-    ValueError
+    RefusalError
         The attributes do not read, a supplied field is refused, the
         title or a description line is refused, or the list changed since
         the read. Raised before anything is written.
@@ -432,7 +434,7 @@ def add_subtask(
     ------
     SelectionError
         The selector does not name exactly one open task.
-    ValueError
+    RefusalError
         The attributes do not read, a supplied field is refused, the
         title or a description line is refused, or the list changed since
         the read. Raised before anything is written.
@@ -519,7 +521,7 @@ def update_item(
     SelectionError
         The selector is empty, names several open tasks, or names no
         open task and no closed task.
-    ValueError
+    RefusalError
         The attributes do not read, nothing named changes an open
         task, the task cannot carry a field, a supplied value is
         refused, the title or a description line is refused, or a list
@@ -597,7 +599,7 @@ def complete_item(
         A completed recurring task carries a `[REPEAT:]` btodo cannot
         read, or one whose next date passes the year 9999. Raised
         before anything is written.
-    ValueError
+    RefusalError
         The attributes do not read, `date` is not an ISO date, an open
         subtask below the task repeats, or the list changed since the
         read. Raised before anything is written.
@@ -645,14 +647,14 @@ def annotate_item(
     ------
     SelectionError
         The selector does not name exactly one open task.
-    ValueError
+    RefusalError
         The attributes do not read, the note carries nothing, or the
         list changed since the read. Raised before anything is written.
     TimeoutError
         Another process keeps the lock of the source. Raised before
         anything is written.
     """
-    checked = SuppliedAttributes(attrs, text).checked
+    checked = SuppliedAttributes(attrs, text, 'text').checked
     task = Task.from_config(conf, now, selector=selector)
     with SourceLock.from_config(conf):
         annotation = task.annotate(checked)
@@ -680,7 +682,7 @@ def create_list(
 
     Raises
     ------
-    ValueError
+    RefusalError
         No list file can have the name, a list or a file has it already,
         the title is refused, or the source has list files that are not in
         the journal yet. Raised before anything is written.
@@ -723,7 +725,7 @@ def update_list(
     ------
     ListError
         `list_name` names no list.
-    ValueError
+    RefusalError
         Nothing named changes the list, the title is refused, btodo cannot
         take the parked mark out, or the source has list files that are not
         in the journal yet. Raised before anything is written.
@@ -756,7 +758,7 @@ def backfill_items(conf: Configuration, now: datetime) -> str:
 
     Raises
     ------
-    ValueError
+    RefusalError
         A list changed since the read. When it changed during the
         writes, the lists written before it keep their stamps.
     TimeoutError
@@ -791,7 +793,7 @@ def init_source(conf: Configuration) -> str:
 
     Raises
     ------
-    ValueError
+    RefusalError
         The configuration names the source by an old name, or a path of
         btodo in the directory is a symbolic link.
     OSError

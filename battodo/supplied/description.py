@@ -1,6 +1,7 @@
 """A supplied description, read line by line."""
 
 from ..parser import CHECKBOX_RE
+from ..refusal import RefusalError
 
 
 class SuppliedDescription:
@@ -19,7 +20,7 @@ class SuppliedDescription:
 
         Raises
         ------
-        ValueError
+        RefusalError
             A line is blank, reads as a task line, a heading or a
             comment, or holds a carriage return. The parser reads such
             a line back as something other than a description line.
@@ -46,13 +47,14 @@ class DescriptionLine:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The line has a refusal. The message names the line as the
             caller gave it.
         """
         if self._refusal is not None:
-            raise ValueError(
-                f'description line {self._raw_text!r} {self._refusal}'
+            raise RefusalError(
+                f'description line {self._raw_text!r} {self._refusal}',
+                field='description',
             )
         return self._stripped
 

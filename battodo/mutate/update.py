@@ -7,6 +7,7 @@ from typing import Any
 from ..journal import UPDATED_EVENT, Event
 from ..lists import TodoList
 from ..parser import Ancestry, TaskNode, TodoDocument
+from ..refusal import RefusalError
 from ..supplied import SuppliedEdit
 from .changeset import Changeset
 from .task_edit import TaskEdit
@@ -42,7 +43,7 @@ class Update:
 
         Raises
         ------
-        ValueError, SelectionError, ListError
+        RefusalError, SelectionError, ListError
             As `lists` raises them, before the first write.
         """
         Changeset.from_mutation(self).write()
@@ -56,12 +57,12 @@ class Update:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The update asks for the subtasks of a reopen, nothing named
             changes the task, or a supplied value is refused.
         SelectionError
             The selector does not name exactly one open task.
-        ValueError
+        RefusalError
             A subtask is given a field only the top-level task carries
             or a list, or the title or a description line is refused.
         ListError
@@ -190,7 +191,7 @@ class Update:
         ------
         SelectionError
             The selector does not name exactly one open task.
-        ValueError
+        RefusalError
             A subtask is given a list or a field only the top-level
             task carries.
         """
@@ -209,7 +210,7 @@ class Update:
         # Both are read. An `and` stops at an edit that changes the task, and
         # leaves an unknown list unread.
         if all([self._edit.empty, not self._moved]):
-            raise ValueError(self._no_change)
+            raise RefusalError(self._no_change)
         return self._edit.fields
 
     @property
@@ -261,7 +262,7 @@ class Update:
 
         Raises
         ------
-        ValueError, SelectionError, ListError
+        RefusalError, SelectionError, ListError
             As `lists` raises them.
         """
         return self._document.lines[self.node.raw_index]
@@ -274,7 +275,7 @@ class Update:
 
         Raises
         ------
-        ValueError, SelectionError, ListError
+        RefusalError, SelectionError, ListError
             As `lists` raises them, those of `node` first.
         """
         return [

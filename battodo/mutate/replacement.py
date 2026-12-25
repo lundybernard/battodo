@@ -10,6 +10,7 @@ from secrets import token_hex
 from typing import TextIO
 
 from ..append import open_unlinked
+from ..refusal import RefusalError
 
 
 class Replacement:
@@ -31,7 +32,7 @@ class Replacement:
         ------
         OSError
             The file cannot be replaced. The error names it.
-        ValueError
+        RefusalError
             The text cannot be encoded. The error names the file.
         """
         self.refuse_unencodable()
@@ -47,13 +48,13 @@ class Replacement:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The text cannot be encoded. The error names the file.
         """
         try:
             self._text.encode()
         except UnicodeEncodeError as error:
-            raise ValueError(
+            raise RefusalError(
                 f"cannot write '{self._path}': {error}"
             ) from error
 

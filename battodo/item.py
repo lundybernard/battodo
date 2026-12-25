@@ -67,7 +67,7 @@ class Item:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The configured curve does not decode.
         """
         return parse_curve(self._raw_curve)

@@ -6,6 +6,7 @@ from unittest import TestCase
 from unittest.mock import DEFAULT, Mock, patch, sentinel
 
 from ..lib import (
+    RefusalError,
     add_item,
     add_subtask,
     annotate_item,
@@ -156,13 +157,14 @@ class GetViewTests(TestCase):
     def test_unknown_format(t):
         t.conf.format = 'xml'
 
-        with t.assertRaises(ValueError) as caught:
+        with t.assertRaises(RefusalError) as caught:
             get_view(t.conf, t.now, show_all=True)
 
         t.assertEqual(
             str(caught.exception),
             "unknown format 'xml'; choose one of text, json",
         )
+        t.assertEqual(caught.exception.field, 'format')
 
 
 class GetCompletedTests(TestCase):
@@ -207,13 +209,14 @@ class GetCompletedTests(TestCase):
     def test_unknown_format(t):
         t.conf.format = 'xml'
 
-        with t.assertRaises(ValueError) as caught:
+        with t.assertRaises(RefusalError) as caught:
             get_completed(t.conf, t.now, period='a period')
 
         t.assertEqual(
             str(caught.exception),
             "unknown format 'xml'; choose one of text, json",
         )
+        t.assertEqual(caught.exception.field, 'format')
 
 
 class GetItemTests(TestCase):
@@ -259,13 +262,14 @@ class GetItemTests(TestCase):
     def test_unknown_format(t):
         t.conf.format = 'xml'
 
-        with t.assertRaises(ValueError) as caught:
+        with t.assertRaises(RefusalError) as caught:
             get_item(t.conf, t.now, selector='a selector')
 
         t.assertEqual(
             str(caught.exception),
             "unknown format 'xml'; choose one of text, json",
         )
+        t.assertEqual(caught.exception.field, 'format')
 
 
 class GetHistoryTests(TestCase):
@@ -311,13 +315,14 @@ class GetHistoryTests(TestCase):
     def test_unknown_format(t):
         t.conf.format = 'xml'
 
-        with t.assertRaises(ValueError) as caught:
+        with t.assertRaises(RefusalError) as caught:
             get_history(t.conf, t.now, selector='a selector')
 
         t.assertEqual(
             str(caught.exception),
             "unknown format 'xml'; choose one of text, json",
         )
+        t.assertEqual(caught.exception.field, 'format')
 
 
 class AddItemTests(TestCase):
@@ -859,13 +864,13 @@ class AnnotateItemTests(TestCase):
                 attrs='a_key=a value',
             )
             t.SuppliedAttributes.assert_called_once_with(
-                'a_key=a value', 'a note'
+                'a_key=a value', 'a note', 'text'
             )
 
         with t.subTest('left off, both are None'):
             t.SuppliedAttributes.reset_mock()
             annotate_item(t.conf, t.now, selector='a selector')
-            t.SuppliedAttributes.assert_called_once_with(None, None)
+            t.SuppliedAttributes.assert_called_once_with(None, None, 'text')
 
         with t.subTest('a refusal comes before the task is built'):
             t.Task.from_config.reset_mock()

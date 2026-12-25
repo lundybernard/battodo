@@ -9,6 +9,7 @@ from ..list_header import PARKED_COMMENT, PARKED_MARKER
 from ..list_text import ListText
 from ..lists import TodoList, TodoSource
 from ..projection import IMPORTED_EVENT, LIST_UPDATED_EVENT, ListState
+from ..refusal import RefusalError
 from ..supplied import SuppliedListTitle
 from .changeset import Changeset
 
@@ -37,7 +38,7 @@ class ListUpdate:
 
         Raises
         ------
-        ValueError, ListError
+        RefusalError, ListError
             As `lists` raises them, before the first write.
         """
         Changeset.from_mutation(self).write()
@@ -48,7 +49,7 @@ class ListUpdate:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The journal does not hold the list files of the source yet, the
             update changes nothing, the title is refused, or the parked mark
             stands where btodo does not take it out.
@@ -65,10 +66,11 @@ class ListUpdate:
         """Refuse a text that still parks the list."""
         for line in text.split('\n'):
             if PARKED_MARKER in line:
-                raise ValueError(
+                raise RefusalError(
                     f'{self._name!r} stays parked: btodo takes out only '
                     f'{PARKED_COMMENT!r}, and the line {line!r} holds the '
-                    'mark too'
+                    'mark too',
+                    field='parked',
                 )
 
     @property
@@ -115,7 +117,7 @@ class ListUpdate:
                 if new not in (None, old)
         }  # fmt: skip
         if not delta:
-            raise ValueError(f'nothing to update: {self._no_change}')
+            raise RefusalError(f'nothing to update: {self._no_change}')
         return delta
 
     @property

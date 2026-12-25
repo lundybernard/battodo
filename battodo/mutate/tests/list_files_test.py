@@ -10,7 +10,7 @@ from unittest.mock import (
     sentinel,
 )
 
-from ..list_files import ListFiles
+from ..list_files import ListFiles, RefusalError
 
 SRC = 'battodo.mutate.list_files'
 
@@ -37,7 +37,7 @@ class ListFilesTests(TestCase):
         with t.subTest('the first edit, and what works'):
             t.replay.edits = ['an edit of a file', 'an edit of another file']
 
-            with t.assertRaises(ValueError) as caught:
+            with t.assertRaises(RefusalError) as caught:
                 t.lf.refuse_edits()
 
             t.assertEqual(
@@ -46,6 +46,7 @@ class ListFilesTests(TestCase):
                 'then look at the task: repeat the command only if the '
                 'journal lacks the change',
             )
+            t.assertIsNone(caught.exception.field)
 
     @patch(f'{SRC}.Replacement', autospec=True)
     @patch.object(ListFiles, '_outdated', new_callable=PropertyMock)

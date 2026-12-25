@@ -5,6 +5,7 @@ from datetime import datetime
 from functools import cached_property
 from typing import NamedTuple
 
+from ..refusal import RefusalError
 from ..repeat import WEEKDAYS
 
 # A window names a day or a run of days, then a span of whole hours.
@@ -66,7 +67,7 @@ class Schedule:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The configured windows do not read.
         """
         return parse_windows(self._raw_windows)
@@ -100,7 +101,7 @@ def parse_windows(text: str) -> dict[str, list['Window']]:
 
     Raises
     ------
-    ValueError
+    RefusalError
         An entry or a window does not read, or two entries name the
         same category.
     """
@@ -109,9 +110,11 @@ def parse_windows(text: str) -> dict[str, list['Window']]:
     for entry in entries:
         name, mark, spans = (part.strip() for part in entry.partition('='))
         if not (name and mark and spans):
-            raise ValueError(f'{ENTRY_ERROR}: {entry.strip()!r}')
+            raise RefusalError(
+                f'{ENTRY_ERROR}: {entry.strip()!r}', field='view.windows'
+            )
         if name in schedule:
-            raise ValueError(f'{NAME_ERROR}: {name!r}')
+            raise RefusalError(f'{NAME_ERROR}: {name!r}', field='view.windows')
         schedule[name] = [parse_window(span) for span in spans.split(',')]
     return schedule
 
@@ -121,20 +124,20 @@ def parse_window(text: str) -> 'Window':
 
     Raises
     ------
-    ValueError
+    RefusalError
         The window does not read, its days run backwards, or its hours
         do not fall inside one day.
     """
     token = text.strip()
     found = WINDOW_RE.fullmatch(token)
     if found is None:
-        raise ValueError(f'{WINDOW_ERROR}: {token!r}')
+        raise RefusalError(f'{WINDOW_ERROR}: {token!r}', field='view.windows')
     last_day = found['last'] or found['first']
     first = WEEKDAYS.index(found['first'].lower())
     last = WEEKDAYS.index(last_day.lower())
     start, end = int(found['start']), int(found['end'])
     if first > last or not start < end <= DAY_HOURS:
-        raise ValueError(f'{WINDOW_ERROR}: {token!r}')
+        raise RefusalError(f'{WINDOW_ERROR}: {token!r}', field='view.windows')
     return Window(first, last, start, end)
 
 

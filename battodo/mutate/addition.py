@@ -58,10 +58,10 @@ class Addition:
         ------
         ListError
             `list_name` names no discovered list.
-        ValueError
+        RefusalError
             A supplied `P`, `LOE`, `DUE`, `REPEAT` or `TAGS` is refused,
             or the title or a description line is refused.
-            `RepeatError`, a ValueError, covers a `REPEAT` that gives no
+            `RepeatError` covers a `REPEAT` that gives no
             next date.
         """
         text = self._text
@@ -191,11 +191,11 @@ class SubtaskAddition:
 
         Raises
         ------
-        ValueError
+        RefusalError
             A supplied field value is refused.
         SelectionError
             The parent's selector does not name exactly one open task.
-        ValueError
+        RefusalError
             The title or a description line is refused.
         """
         text = self._text

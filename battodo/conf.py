@@ -19,6 +19,8 @@ from batconf.types import ConfigP, SourceInterfaceP
 from battodo.rank import DEFAULT_DUE_CURVE
 from battodo.view import TOP_N
 
+from .refusal import RefusalError
+
 # Every lookup path starts here, so a CLI argument carries this prefix to
 # resolve as config.
 CONFIG_ROOT = 'battodo'
@@ -169,7 +171,7 @@ def current_time(conf: Configuration) -> datetime:
 
     Raises
     ------
-    ValueError
+    RefusalError
         The configured name is not a zone the system knows.
     """
     return datetime.now(time_zone(conf))
@@ -182,7 +184,7 @@ def time_zone(conf: Configuration) -> tzinfo:
 
     Raises
     ------
-    ValueError
+    RefusalError
         The configured name is not a zone the system knows.
     """
     try:
@@ -194,4 +196,6 @@ def time_zone(conf: Configuration) -> tzinfo:
     try:
         return ZoneInfo(name)
     except (ZoneInfoNotFoundError, ValueError) as exp:
-        raise ValueError(f'{ZONE_ERROR}: {name!r}') from exp
+        raise RefusalError(
+            f'{ZONE_ERROR}: {name!r}', field='view.time_zone'
+        ) from exp

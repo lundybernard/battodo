@@ -16,6 +16,7 @@ from ..changeset import (
     Changeset,
     Event,
     LogEntry,
+    RefusalError,
     _text_of,
 )
 
@@ -151,7 +152,7 @@ class ChangesetTests(TestCase):
                 text_of.reset_mock()
                 text_of.side_effect = ['the list as read', text]
 
-                with t.assertRaises(ValueError) as caught:
+                with t.assertRaises(RefusalError) as caught:
                     t.cs.refuse_changed()
 
                 t.assertEqual(
@@ -159,6 +160,7 @@ class ChangesetTests(TestCase):
                     f"'{t.other}' changed after btodo read it: read the list "
                     'again, then repeat the change',
                 )
+                t.assertIsNone(caught.exception.field)
 
     @patch(f'{SRC}.Journal', autospec=True)
     @patch(f'{SRC}.CompletedLog', autospec=True)
