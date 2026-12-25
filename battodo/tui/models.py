@@ -11,7 +11,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
 from ..view import Category, Row, Selection
-from .session import Answer
+from .session import Answer, Note
 from .text import one_line
 
 _NO_TASK = 'no items'
@@ -125,6 +125,58 @@ class ListPage:
     def _section(self) -> '_Section | None':
         """The list in the view, or None where the view has no such list."""
         return _Section.named(self._view, self._list_name)
+
+
+class TaskPage:
+    """One open task: its fields, its description, its subtasks, its notes.
+
+    Parameters
+    ----------
+    view : Answer[Selection]
+        The view of the source, or the refusal of its read.
+    key : TaskKey
+        The key of the task, from the line that opens it.
+    notes : Answer[tuple[Note, ...]]
+        The notes of the task, or the refusal of their read.
+    """
+
+    def __init__(
+        self,
+        view: Answer[Selection],
+        key: 'TaskKey',
+        notes: Answer[tuple[Note, ...]],
+    ) -> None:
+        self._view = view
+        self._key = key
+        self._notes = notes
+
+    @property
+    def banner(self) -> str:
+        """Each warning of both reads once, then why a part is missing."""
+        raise NotImplementedError
+
+    @property
+    def heading(self) -> str:
+        """The title of the task in full."""
+        raise NotImplementedError
+
+    @property
+    def blocks(self) -> list['Block']:
+        """Each part of the task that holds something."""
+        raise NotImplementedError
+
+    @property
+    def _row(self) -> Row | None:
+        """The task in the view, or None where it is not open any more."""
+        raise NotImplementedError
+
+
+@dataclass(frozen=True)
+class Block:
+    """One titled part of a task page, on as many lines as it needs."""
+
+    title: str
+    text: str
 
 
 class _Section:

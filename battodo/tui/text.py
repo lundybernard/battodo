@@ -26,3 +26,19 @@ def one_line(text: str) -> str:
         The text on one line, with U+FFFD for each replaced character.
     """
     return _UNSAFE.sub(_REPLACEMENT, text)
+
+
+def many_lines(text: str) -> str:
+    """Replace what `one_line` replaces, but keep the lines and the tabs.
+
+    Parameters
+    ----------
+    text : str
+        Text that can hold several lines: a description or a note.
+
+    Returns
+    -------
+    str
+        The text, with its line feeds and its tabs.
+    """
+    raise NotImplementedError

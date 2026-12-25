@@ -1,6 +1,6 @@
 from unittest import TestCase
 
-from ..text import one_line
+from ..text import many_lines, one_line
 
 
 class OneLineTests(TestCase):
@@ -27,4 +27,17 @@ class OneLineTests(TestCase):
             '\u2065\u206a\ud7ff\ue000'
         )
         ret = one_line(text)
+        t.assertEqual(ret, text)
+
+
+class ManyLinesTests(TestCase):
+    """Unit tests for battodo.tui.text.many_lines."""
+
+    def test_replaced(t) -> None:
+        ret = many_lines('\x08a\x0b\r\x1b\u2028\ud800\n\x9fb')
+        t.assertEqual(ret, '\ufffda\ufffd\ufffd\ufffd\ufffd\ufffd\n\ufffdb')
+
+    def test_kept(t) -> None:
+        text = '\ta\n\n\tb\n'
+        ret = many_lines(text)
         t.assertEqual(ret, text)

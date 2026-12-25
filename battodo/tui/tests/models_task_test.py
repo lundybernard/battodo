@@ -1,0 +1,182 @@
+from datetime import date
+from typing import Any
+from unittest import TestCase
+from unittest.mock import Mock
+
+from ..models import Answer, Block, Note, TaskKey, TaskPage
+
+BARE = {
+    'title': 'A task',
+    'done': False,
+    'loe': None,
+    'due': None,
+    'repeat': None,
+    'tags': [],
+    'added': None,
+    'task_id': None,
+    'description': None,
+    'children': [],
+}
+
+
+class TaskPageTests(TestCase):
+    """Unit tests for battodo.tui.models.TaskPage."""
+
+    def setUp(t) -> None:
+        t.task = a_task(title='A \x1btask')
+        t.row = Mock(
+            spec=['task', 'rank', 'priority', 'due_below'],
+            task=t.task,
+            rank=6.0,
+            priority=3.0,
+            due_below=False,
+        )
+        t.category = Mock(spec=['name', 'rows'], rows=[t.row])
+        t.category.name = 'a\tlist'
+        selection = Mock(spec=['every_category'], every_category=[t.category])
+        t.key = TaskKey('a\tlist', None, 'A \x1btask', 0)
+        t.view: Answer[Any] = Answer(selection, ('of the journal', 'of\na'))
+        t.page = TaskPage(t.view, t.key, Answer(()))
+
+    def test_banner(t) -> None:
+        warned = 'of the journal\nof\ufffda'
+        gone = 'this task is not open in the list any more'
+        with t.subTest('each warning once'):
+            t.page._notes = Answer((), ('of the journal',))
+            ret = t.page.banner
+            t.assertEqual(ret, warned)
+
+        with t.subTest('refused notes'):
+            t.page._notes = Answer(None, (), 'no\nnotes')
+            ret = t.page.banner
+            t.assertEqual(ret, f'no\ufffdnotes\n{warned}')
+
+        t.page._notes = Answer(())
+        with t.subTest('a closed task'):
+            t.category.rows = []
+            ret = t.page.banner
+            t.assertEqual(ret, f'{gone}\n{warned}')
+
+        with t.subTest('no such list'):
+            t.category.name = 'other'
+            ret = t.page.banner
+            t.assertEqual(ret, f'{gone}\n{warned}')
+
+        with t.subTest('a refusal'):
+            t.page._view = Answer(None, (), 'why')
+            ret = t.page.banner
+            t.assertEqual(ret, 'why')
+
+    def test_heading(t) -> None:
+        with t.subTest('the title'):
+            ret = t.page.heading
+            t.assertEqual(ret, 'A \ufffdtask')
+
+        with t.subTest('a closed task'):
+            t.category.rows = []
+            ret = t.page.heading
+            t.assertEqual(ret, '')
+
+    def test__row(t) -> None:
+        second = Mock(spec=['task'], task=a_task(title='A \x1btask'))
+        t.category.rows = [t.row, second]
+        for place, expected in ((0, t.row), (1, second), (2, None)):
+            with t.subTest(place):
+                t.page._key = TaskKey('a\tlist', None, 'A \x1btask', place)
+                ret = t.page._row
+                t.assertIs(ret, expected)
+
+    def test_blocks(t) -> None:
+        bare = Block(
+            'Fields',
+            'List      a\ufffdlist\nID        -\nRank      6.0\nPriority  3.0',
+        )
+        with t.subTest('a bare task'):
+            ret = t.page.blocks
+            t.assertEqual(ret, [bare])
+
+        with t.subTest('a task with every part'):
+            t.task.description = 'One\tline\nAnother \x1bline'
+            t.task.children = [
+                a_task(
+                    title='A \nstep',
+                    done=True,
+                    children=[a_task(title='A part', loe=2, tags=['a', 'b'])],
+                ),
+                a_task(title='Another', due='2026-08-05', repeat='7d'),
+            ]
+            t.page._notes = Answer(
+                (
+                    Note(date(2026, 8, 9), 'A later\n\x1bnote'),
+                    Note(date(2026, 8, 7), 'A note'),
+                )
+            )
+
+            ret = t.page.blocks
+
+            steps = (
+                '[x] A \ufffdstep\n'
+                '  [ ] A part [LOE:2] [TAGS:a,b]\n'
+                '[ ] Another [DUE:2026-08-05] [REPEAT:7d]'
+            )
+            notes = (
+                '2026-08-09  A later\n'
+                '            \ufffdnote\n'
+                '2026-08-07  A note'
+            )
+            t.assertEqual(
+                ret,
+                [
+                    bare,
+                    Block('Description', 'One\tline\nAnother \ufffdline'),
+                    Block('Subtasks', steps),
+                    Block('Notes', notes),
+                ],
+            )
+
+        with t.subTest('refused notes'):
+            t.task.description = None
+            t.task.children = []
+            t.page._notes = Answer(None, (), 'why')
+            ret = t.page.blocks
+            t.assertEqual(ret, [bare])
+
+        with t.subTest('a closed task'):
+            t.category.rows = []
+            ret = t.page.blocks
+            t.assertEqual(ret, [])
+
+    def test_fields(t) -> None:
+        t.row.task = a_task(
+            loe=8,
+            due='2026-08-20',
+            repeat='7\nd',
+            tags=['yard', 'a\x1btag'],
+            added='2026-07-06',
+            task_id='ab12cd',
+            earliest_due='2026-08-12',
+        )
+        t.row.due_below = True
+        t.page._key = TaskKey('a\tlist', 'ab12cd', None, 0)
+
+        ret = t.page.blocks
+
+        text = (
+            'List         a\ufffdlist\n'
+            'ID           ab12cd\n'
+            'Rank         6.0\n'
+            'Priority     3.0\n'
+            'Effort       8\n'
+            'Due          2026-08-20\n'
+            'Subtask due  2026-08-12\n'
+            'Repeat       7\ufffdd\n'
+            'Tags         yard, a\ufffdtag\n'
+            'Added        2026-07-06'
+        )
+        t.assertEqual(ret, [Block('Fields', text)])
+
+
+def a_task(**values: Any) -> Mock:
+    """An open task with no field, but for `values`."""
+    task = BARE | values
+    return Mock(spec=list(task), **task)
