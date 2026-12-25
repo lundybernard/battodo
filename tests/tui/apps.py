@@ -65,6 +65,17 @@ def shown(app: App[None], selector: str) -> str:
     return '\n'.join(line.rstrip() for line in lines if line.strip())
 
 
+def painted(app: App[None], selector: str) -> str:
+    """The part of the screen that the widget `selector` names stands on.
+
+    `shown` renders the widget, also a line that the screen does not hold.
+    """
+    region = app.screen.query_one(selector).region
+    strips = app.screen._compositor.render_strips()
+    lines = [strip.text[region.x : region.right] for strip in strips]
+    return '\n'.join(lines[region.y : region.bottom])
+
+
 async def footer(pilot: Pilot[None]) -> list[str]:
     """Each key that the footer names, with what the key does.
 
