@@ -6,6 +6,7 @@ and its name can name a list.
 Every reader of a source directory finds its lists here.
 """
 
+from collections.abc import Iterator
 from functools import cached_property
 from operator import attrgetter
 from pathlib import Path
@@ -14,12 +15,18 @@ from unicodedata import category
 from batconf import Configuration
 
 from .completed_log import COMPLETED_LOG
-from .journal import Journal, new_task_id
+from .journal import JOURNAL_DIRNAME, JOURNAL_FILENAME, Journal, new_task_id
 from .list_header import PARKED_MARKER
 from .list_text import ListText
 from .parser import TodoDocument
 from .projection import IMPORTED_EVENT, ListState, Projection
 
+# The paths in a source that btodo uses as its own, beside the list files.
+_OWN_NAMES = (
+    JOURNAL_DIRNAME,
+    f'{JOURNAL_DIRNAME}/{JOURNAL_FILENAME}',
+    COMPLETED_LOG,
+)
 CATEGORY_ORDER = ['work', 'chores', 'study', 'career', 'events']
 # What a rejected item count reports, wherever it was configured.
 COUNT_ERROR = 'the item count must be a whole number of 1 or more'
@@ -44,17 +51,76 @@ class TodoSource:
         Raises
         ------
         ValueError
-            The configuration names the source by an old name.
+            The configuration names the source by an old name, or
+            `refuse_links` refuses the source.
         UninitializedError
             The directory holds no history file.
         """
         source = cls(source_path(conf))
+        source.refuse_links()
         if not source.initialized:
             raise UninitializedError(
                 f"'{source.path.resolve()}' is not a btodo source: run btodo "
                 'init, or correct source_dir'
             )
         return source
+
+    def refuse_links(self) -> None:
+        """Refuse a symbolic link at a path that btodo uses as its own.
+
+        The directory itself can be a link, and so can each one above it.
+
+        Raises
+        ------
+        ValueError
+            The error names the first link, below the path as it was given.
+        """
+        # A path can step back from a directory that is missing.
+        for name in TodoSource(self.path.resolve()).links:
+            raise ValueError(
+                f"'{self.path / name}' is a symbolic link, and btodo follows "
+                'no link inside a source: remove the link, or put a file of '
+                'your own in its place'
+            )
+
+    @property
+    def links(self) -> Iterator[str]:
+        """The name of each path of btodo in the source that is a link.
+
+        An iterator, so that no read follows a link of the journal.
+        """
+        for name in _OWN_NAMES:
+            if (self.path / name).is_symlink():
+                yield name
+        yield from self._linked_lists
+
+    @property
+    def _linked_lists(self) -> list[str]:
+        """The file name of each list whose file is a link."""
+        # Without a link, no command pays for a replay of the journal here.
+        if not self._linked_files:
+            return []
+        if not self.imported:
+            return [todo.path.name for todo in self._linked_file_lists]
+        return [
+            todo.path.name
+            for todo in self._journal_lists
+                if todo.path.is_symlink()
+        ]  # fmt: skip
+
+    @property
+    def _linked_files(self) -> list[Path]:
+        """Each path of `paths` that is a link."""
+        return [path for path in self.paths if path.is_symlink()]
+
+    @property
+    def _linked_file_lists(self) -> list['TodoList']:
+        """Each link whose target reads as a list."""
+        return [
+            todo
+            for todo in map(read_list, self._linked_files)
+                if todo and todo.document.open_headings
+        ]  # fmt: skip
 
     @property
     def path(self) -> Path:
@@ -68,9 +134,17 @@ class TodoSource:
         return self.journal.path.resolve().exists()
 
     def initialize(self) -> None:
-        """Create the directory and an empty history file, where missing."""
+        """Create an empty history file, and its directory where missing.
+
+        Raises
+        ------
+        OSError
+            A file, or a symbolic link to no directory, stands at a path to
+            create, or the system refuses the create.
+        """
         self.journal.path.parent.mkdir(parents=True, exist_ok=True)
-        self.journal.path.touch()
+        # A plain touch follows a link, and creates its target.
+        self.journal.path.touch(exist_ok=False)
 
     @property
     def unused(self) -> bool:
@@ -185,8 +259,22 @@ class TodoSource:
         """Every file that can be a list by its name, read."""
         return [
             TodoList(path, path.read_text(encoding='utf-8'))
-            for path in self.paths
+            for path in self.unlinked_paths
         ]
+
+    @property
+    def unlinked_paths(self) -> list[Path]:
+        """Each path of `paths` that is a file or a directory, and no link.
+
+        A pipe or a device is left out, because its read can wait without an
+        end. A directory stays, so that the error of its read names it.
+        """
+        return [
+            path
+            for path in self.paths
+                if not path.is_symlink()
+                and (path.is_file() or path.is_dir())
+        ]  # fmt: skip
 
     @property
     def paths(self) -> list[Path]:
@@ -297,6 +385,21 @@ def source_path(conf: Configuration) -> Path:
             'is now BATTODO_SOURCE_DIR: rename it'
         )
     return Path(conf.source_dir)
+
+
+def read_list(path: Path) -> 'TodoList | None':
+    """The list file, or None where btodo cannot read it.
+
+    None too for a path that is no regular file, because the read of a pipe
+    or of a device can wait without an end.
+    """
+    try:
+        # Before Python 3.14, this check can raise PermissionError.
+        if not path.is_file():
+            return None
+        return TodoList(path, path.read_text(encoding='utf-8'))
+    except (OSError, UnicodeDecodeError):
+        return None
 
 
 class TodoList:

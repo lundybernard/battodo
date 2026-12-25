@@ -19,6 +19,7 @@ from ..lists import (
     category_order,
     full_view,
     item_count,
+    read_list,
     source_path,
 )
 
@@ -29,6 +30,15 @@ def md(text: str) -> MagicMock:
     """A stand-in file: one that can be read."""
     path = MagicMock(spec=Path)
     path.read_text.return_value = text
+    return path
+
+
+def file(name: str, is_link: bool, is_file: bool = True) -> Mock:
+    """A stand-in path that is a symbolic link, or none."""
+    path = Mock(spec=Path)
+    path.name = name
+    path.is_symlink.return_value = is_link
+    path.is_file.return_value = is_file
     return path
 
 
@@ -56,10 +66,14 @@ class TodoSourceTests(TestCase):
         t.directory.expanduser.return_value = t.path
         t.ts = TodoSource(t.directory)
 
+    @patch.object(TodoSource, 'refuse_links', autospec=True)
     @patch.object(TodoSource, 'initialized', new_callable=PropertyMock)
     @patch(f'{SRC}.source_path', autospec=True)
     def test_from_config(
-        t, source_path: MagicMock, initialized: PropertyMock
+        t,
+        source_path: MagicMock,
+        initialized: PropertyMock,
+        refuse_links: MagicMock,
     ) -> None:
         source_path.return_value = t.directory
 
@@ -70,6 +84,19 @@ class TodoSourceTests(TestCase):
 
             t.assertIs(ret._directory, t.directory)
             source_path.assert_called_once_with(sentinel.conf)
+            refuse_links.assert_called_once_with(ret)
+
+        with t.subTest('a link: refused before the history file is sought'):
+            refusal = ValueError('a link')
+            initialized.reset_mock()
+            refuse_links.side_effect = refusal
+
+            with t.assertRaises(ValueError) as refused:
+                TodoSource.from_config(sentinel.conf)
+
+            t.assertIs(refused.exception, refusal)
+            initialized.assert_not_called()
+            refuse_links.side_effect = None
 
         with t.subTest('raises UninitializedError where it is not'):
             source_path.reset_mock()
@@ -85,6 +112,124 @@ class TodoSourceTests(TestCase):
                 "'/a-directory' is not a btodo source: run btodo init, or "
                 'correct source_dir',
             )
+
+    @patch.object(TodoSource, 'links', new_callable=PropertyMock)
+    def test_refuse_links(t, links: PropertyMock) -> None:
+        with t.subTest('no link: no refusal'):
+            links.return_value = iter([])
+            t.ts.refuse_links()
+            # A source can step back from a missing directory.
+            t.path.resolve.assert_called_once_with()
+
+        with t.subTest('the first link, at the path as it was given'):
+            links.return_value = iter(['a-list.md', 'another-list.md'])
+            t.path.__truediv__.side_effect = Path('/a-link').joinpath
+
+            with t.assertRaises(ValueError) as caught:
+                t.ts.refuse_links()
+
+            t.assertEqual(
+                str(caught.exception),
+                "'/a-link/a-list.md' is a symbolic link, and btodo follows "
+                'no link inside a source: remove the link, or put a file of '
+                'your own in its place',
+            )
+
+    @patch.object(TodoSource, '_linked_lists', new_callable=PropertyMock)
+    def test_links(t, linked_lists: PropertyMock) -> None:
+        linked_lists.return_value = ['a-list.md']
+        own = ['.journal', '.journal/log.jsonl', 'completed.md']
+        paths = {name: file(name, True) for name in own}
+        t.path.__truediv__.side_effect = paths.get
+
+        with t.subTest('each path that is a link, the journal first'):
+            ret = [*t.ts.links]
+            t.assertEqual(ret, [*own, 'a-list.md'])
+
+        with t.subTest('a path that is no link'):
+            paths['.journal'].is_symlink.return_value = False
+            paths['completed.md'].is_symlink.return_value = False
+
+            ret = [*t.ts.links]
+
+            t.assertEqual(ret, ['.journal/log.jsonl', 'a-list.md'])
+
+        with t.subTest('no list is read before the journal is checked'):
+            linked_lists.reset_mock()
+            paths['.journal'].is_symlink.return_value = True
+
+            first = next(t.ts.links)
+
+            t.assertEqual(first, '.journal')
+            linked_lists.assert_not_called()
+
+    @patch.object(TodoSource, '_linked_file_lists', new_callable=PropertyMock)
+    @patch.object(TodoSource, '_journal_lists', new_callable=PropertyMock)
+    @patch.object(TodoSource, 'imported', new_callable=PropertyMock)
+    @patch.object(TodoSource, '_linked_files', new_callable=PropertyMock)
+    def test__linked_lists(
+        t,
+        linked_files: PropertyMock,
+        imported: PropertyMock,
+        journal_lists: PropertyMock,
+        linked_file_lists: PropertyMock,
+    ) -> None:
+        linked, plain, linked_file = (
+            Mock(spec=['path'], path=file(name, is_link))
+            for name, is_link in (
+                ('a-link.md', True),
+                ('a-list.md', False),
+                ('a-linked-file.md', True),
+            )
+        )
+        journal_lists.return_value = [linked, plain]
+        linked_file_lists.return_value = [linked_file]
+
+        with t.subTest('no linked file: the journal is not read'):
+            linked_files.return_value = []
+
+            ret = t.ts._linked_lists
+
+            t.assertEqual(ret, [])
+            imported.assert_not_called()
+
+        linked_files.return_value = [sentinel.a_linked_file]
+        cases = {
+            'an import: the linked file of each list': (True, ['a-link.md']),
+            'no import: each linked list': (False, ['a-linked-file.md']),
+        }
+        for name, (is_imported, expected) in cases.items():
+            with t.subTest(name):
+                imported.return_value = is_imported
+                ret = t.ts._linked_lists
+                t.assertEqual(ret, expected)
+
+    @patch.object(TodoSource, 'paths', new_callable=PropertyMock)
+    def test__linked_files(t, paths: PropertyMock) -> None:
+        link, plain = file('a-link.md', True), file('a-list.md', False)
+        paths.return_value = [plain, link]
+
+        ret = t.ts._linked_files
+
+        t.assertEqual(ret, [link])
+
+    @patch(f'{SRC}.read_list', autospec=True)
+    @patch.object(TodoSource, '_linked_files', new_callable=PropertyMock)
+    def test__linked_file_lists(
+        t, linked_files: PropertyMock, read_list: MagicMock
+    ) -> None:
+        listed, prose = (
+            Mock(spec=['document'], document=document(open_headings))
+            for open_headings in ([0], [])
+        )
+        links = [sentinel.no_target, sentinel.prose, sentinel.a_list]
+        linked_files.return_value = links
+        read_list.side_effect = [None, prose, listed]
+
+        ret = t.ts._linked_file_lists
+
+        t.assertEqual(ret, [listed])
+        t.assertEqual(read_list.mock_calls, [call(link) for link in links])
 
     def test_path(t) -> None:
         ret = t.ts.path
@@ -105,10 +250,13 @@ class TodoSourceTests(TestCase):
 
         t.ts.initialize()
 
-        # The touch keeps the text of a file that is there.
+        # The touch refuses a link too, also one with no target.
         t.assertEqual(
             path.mock_calls,
-            [call.parent.mkdir(parents=True, exist_ok=True), call.touch()],
+            [
+                call.parent.mkdir(parents=True, exist_ok=True),
+                call.touch(exist_ok=False),
+            ],
         )
 
     @patch.object(TodoSource, 'initialized', new_callable=PropertyMock)
@@ -347,8 +495,22 @@ class TodoSourceTests(TestCase):
             t.assertIs(again, ret)
             files.assert_called_once_with()
 
-    @patch(f'{SRC}.TodoList', autospec=True)
     @patch.object(TodoSource, 'paths', new_callable=PropertyMock)
+    def test_unlinked_paths(t, paths: PropertyMock) -> None:
+        link, plain = file('a-link.md', True), file('a-list.md', False)
+        pipe = file('a-pipe.md', False, is_file=False)
+        pipe.is_dir.return_value = False
+        folder = file('a-folder.md', False, is_file=False)
+        folder.is_dir.return_value = True
+        paths.return_value = [link, plain, pipe, folder]
+
+        ret = t.ts.unlinked_paths
+
+        # The read of the folder fails, and the error names it.
+        t.assertEqual(ret, [plain, folder])
+
+    @patch(f'{SRC}.TodoList', autospec=True)
+    @patch.object(TodoSource, 'unlinked_paths', new_callable=PropertyMock)
     def test__files(t, paths: PropertyMock, todo_list: MagicMock) -> None:
         paths.return_value = [md('a-list text'), md('another-list text')]
         todo_list.side_effect = [sentinel.a_list, sentinel.another_list]
@@ -520,6 +682,49 @@ class SourcePathTests(TestCase):
             'view.source_dir is now source_dir, and BATTODO_VIEW_SOURCE_DIR '
             'is now BATTODO_SOURCE_DIR: rename it',
         )
+
+
+class ReadListTests(TestCase):
+    """Unit tests for battodo.lists.read_list."""
+
+    def setUp(t) -> None:
+        t.path = MagicMock(spec=Path)
+
+    @patch(f'{SRC}.TodoList', autospec=True)
+    def test_list(t, todo_list: MagicMock) -> None:
+        ret = read_list(t.path)
+
+        t.assertIs(ret, todo_list.return_value)
+        text = t.path.read_text.return_value
+        todo_list.assert_called_once_with(t.path, text)
+        t.path.read_text.assert_called_once_with(encoding='utf-8')
+
+    def test_no_text(t) -> None:
+        errors = {
+            'a file that does not open': PermissionError(),
+            'a file that is not UTF-8': UnicodeDecodeError(
+                'utf-8', b'\xff', 0, 1, 'invalid start byte'
+            ),
+        }
+        for name, error in errors.items():
+            with t.subTest(name):
+                t.path.read_text.side_effect = error
+                ret = read_list(t.path)
+                t.assertIsNone(ret)
+
+    def test_no_file(t) -> None:
+        with t.subTest('a pipe or a device: not read'):
+            t.path.is_file.return_value = False
+
+            ret = read_list(t.path)
+
+            t.assertIsNone(ret)
+            t.path.read_text.assert_not_called()
+
+        with t.subTest('a path whose kind btodo cannot read'):
+            t.path.is_file.side_effect = PermissionError
+            unknown = read_list(t.path)
+            t.assertIsNone(unknown)
 
 
 class TodoListTests(TestCase):

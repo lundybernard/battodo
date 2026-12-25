@@ -2,10 +2,9 @@
 
 from functools import cached_property
 from itertools import zip_longest
-from pathlib import Path
 
 from .list_text import ListText
-from .lists import TodoList, TodoSource
+from .lists import TodoList, TodoSource, read_list
 from .projection import ListState
 
 
@@ -71,7 +70,7 @@ class SourceReplay:
         None for a file that btodo cannot read. Cached: one read of each
         file answers every property.
         """
-        return {path.stem: _read(path) for path in self._source.paths}
+        return {path.stem: read_list(path) for path in self._source.paths}
 
     @property
     def edits(self) -> list[str]:
@@ -141,11 +140,3 @@ class ListReplay:
 def _quoted(line: str | None) -> str:
     """The line as a message shows it. None is a line that is not there."""
     return 'no line' if line is None else repr(line)
-
-
-def _read(path: Path) -> TodoList | None:
-    """The list file, or None where btodo cannot read it."""
-    try:
-        return TodoList(path, path.read_text(encoding='utf-8'))
-    except (OSError, UnicodeDecodeError):
-        return None

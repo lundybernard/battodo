@@ -4,7 +4,8 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from fcntl import LOCK_EX, flock
 from io import FileIO
-from os import fstat, fsync
+from os import O_NOFOLLOW, fstat, fsync
+from os import open as os_open
 from pathlib import Path
 
 
@@ -19,10 +20,10 @@ def append_to(path: Path) -> Iterator[FileIO]:
     Raises
     ------
     OSError
-        The file cannot be opened, locked, or cut back. The error of a cut
-        names the file.
+        The file is a symbolic link, or it cannot be opened, locked, or cut
+        back. The error of an open or of a cut names the file.
     """
-    with path.open('ab', buffering=0) as handle:
+    with open(path, 'ab', buffering=0, opener=open_unlinked) as handle:
         flock(handle.fileno(), LOCK_EX)
         size = fstat(handle.fileno()).st_size
         try:
@@ -30,6 +31,11 @@ def append_to(path: Path) -> Iterator[FileIO]:
         except BaseException:
             _cut(handle, size)
             raise
+
+
+def open_unlinked(path: str, flags: int) -> int:
+    """Open `path`, and follow no symbolic link there, as an `opener` does."""
+    return os_open(path, flags | O_NOFOLLOW, 0o666)
 
 
 def _cut(handle: FileIO, size: int) -> None:

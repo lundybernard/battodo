@@ -983,10 +983,22 @@ class InitSourceTests(TestCase):
             setattr(t, target, patcher.start())
             t.addCleanup(patcher.stop)
         t.source = Mock(
-            spec=['path', 'initialized', 'initialize'], path=Mock(spec=Path)
+            spec=['path', 'refuse_links', 'initialized', 'initialize'],
+            path=Mock(spec=Path),
         )
         t.source.path.resolve.return_value = Path('/a-source')
         t.TodoSource.return_value = t.source
+
+    def test_link(t):
+        refusal = ValueError('a link in the source')
+        t.source.refuse_links.side_effect = refusal
+        t.source.initialized = False
+
+        with t.assertRaises(ValueError) as caught:
+            init_source(sentinel.conf)
+
+        t.assertIs(caught.exception, refusal)
+        t.source.initialize.assert_not_called()
 
     def test_new_source(t):
         t.source.initialized = False

@@ -52,10 +52,7 @@ description: Operate the btodo todo-list CLI — read ranked views, add, update,
     undoes nothing, and repairs the journal.
   - `warning: '<list>.md': no file that btodo can read, but the journal
     has the list; btodo reads the journal`. The next write generates the
-    file. Where the file is a symbolic link, every write to any list exits
-    1, changes no file, and prints `'<list>.md' is a symbolic link to no
-    file that btodo can read, and btodo does not write through it: correct
-    or remove the link`. Tell the user.
+    file.
   - `warning: <error>; the journal holds the change: do not repeat the
     command`. The write is done and exits 0, but btodo cannot write the
     list file that the error names. A file with the old text refuses the
@@ -73,6 +70,15 @@ description: Operate the btodo todo-list CLI — read ranked views, add, update,
   - When the unreadable line is the import itself, btodo still takes no
     list from a file: `view` exits 1 with `no todo lists`, and a write
     finds no list. Tell the user, who repairs the journal.
+- btodo follows no symbolic link inside a source. When `.journal`,
+  `.journal/log.jsonl`, `completed.md` or the file of a list is a link,
+  every command on that source, `init` included, exits 1, writes nothing
+  and prints `'<path>' is a symbolic link, and btodo follows no link inside
+  a source: remove the link, or put a file of your own in its place`. Show
+  that line to the user, and remove or replace nothing yourself. The source
+  directory itself can be a link. A link that is no list of the source
+  stops no command. A pipe, a socket or a device at the path of a list file
+  is no list, and btodo does not read it.
 - A command on one task or one list names it first: `btodo task
   <selector> <command>`, `btodo list <list> add`. Keep that order. `btodo
   task done permit` exits 2 and writes nothing, but `btodo task update

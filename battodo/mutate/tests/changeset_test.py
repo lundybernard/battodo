@@ -96,11 +96,27 @@ class ChangesetTests(TestCase):
                 t.assertEqual(reads.mock_calls, every_read[:count])
                 refusal.side_effect = None
 
+    @patch(f'{SRC}.TodoSource', autospec=True)
     @patch.object(Changeset, '_list_files', new_callable=PropertyMock)
     @patch(f'{SRC}._text_of', autospec=True)
     def test_refuse_changed(
-        t, text_of: MagicMock, list_files: PropertyMock
+        t,
+        text_of: MagicMock,
+        list_files: PropertyMock,
+        todo_source: MagicMock,
     ) -> None:
+        with t.subTest('a link in the source'):
+            refuse_links = todo_source.return_value.refuse_links
+            link = ValueError('a link in the source')
+            refuse_links.side_effect = link
+
+            with t.assertRaises(ValueError) as linked:
+                t.cs.refuse_changed()
+
+            t.assertIs(linked.exception, link)
+            todo_source.assert_called_once_with(SOURCE)
+            refuse_links.side_effect = None
+
         with t.subTest('after an import: each edit of a list file'):
             t.cs._imported = True
             refusal = ValueError('an edit of a list file')
