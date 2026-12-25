@@ -4,6 +4,7 @@ from pathlib import Path
 
 from battodo.lists import ListError
 from battodo.parser import CHECKBOX_RE, TaskNode, TodoDocument, parse_date
+from battodo.refusal import RefusalError
 from battodo.repeat import next_due
 
 from ..strategies import TODAY
@@ -67,24 +68,24 @@ def checked(fields: dict[str, str]) -> dict[str, str]:
 
     Raises
     ------
-    ValueError
+    RefusalError
         A `P`, `LOE`, `DUE`, `REPEAT` or `TAGS` does not read, checked
         in that order.
     """
     values = dict(fields)
     priority = fields.get('P')
     if priority is not None and not priority.isdecimal():
-        raise ValueError(f'P must be a whole number, not {priority!r}')
+        raise RefusalError(f'P must be a whole number, not {priority!r}')
     loe = fields.get('LOE')
     if loe is not None and not (loe.isdecimal() and int(loe) >= 1):
-        raise ValueError(
+        raise RefusalError(
             f'LOE must be a whole number of 1 or more, not {loe!r}'
         )
     due = fields.get('DUE')
     if due is not None:
         day = parse_date(due)
         if day is None:
-            raise ValueError(f'DUE must be an ISO date, not {due!r}')
+            raise RefusalError(f'DUE must be an ISO date, not {due!r}')
         values['DUE'] = day.isoformat()
     if 'REPEAT' in fields:
         next_due(fields['REPEAT'], TODAY)
@@ -92,7 +93,9 @@ def checked(fields: dict[str, str]) -> dict[str, str]:
     if 'TAGS' in fields:
         refuse_field('TAGS', fields['TAGS'])
         if ']' in fields['TAGS']:
-            raise ValueError(f"TAGS must hold no ']', not {fields['TAGS']!r}")
+            raise RefusalError(
+                f"TAGS must hold no ']', not {fields['TAGS']!r}"
+            )
     return values
 
 
@@ -101,7 +104,7 @@ def changed(fields: dict[str, str]) -> dict[str, str | None]:
 
     Raises
     ------
-    ValueError
+    RefusalError
         A field does not read, as in `checked`. A `DUE`, `REPEAT` or
         `TAGS` of None is not read.
     """
@@ -137,11 +140,11 @@ def refuse_broken_line(name: str, text: str) -> None:
 
     Raises
     ------
-    ValueError
+    RefusalError
         `text` holds a line feed or a carriage return.
     """
     if '\n' in text or '\r' in text:
-        raise ValueError(f'{name} must hold no line break, not {text!r}')
+        raise RefusalError(f'{name} must hold no line break, not {text!r}')
 
 
 def refuse_field(name: str, text: str) -> None:
@@ -151,7 +154,7 @@ def refuse_field(name: str, text: str) -> None:
 
     Raises
     ------
-    ValueError
+    RefusalError
         `text` breaks its task line, or holds one of `FIELD_MARKERS`,
         checked in that order. The refusal names the first marker.
     """
@@ -159,7 +162,7 @@ def refuse_field(name: str, text: str) -> None:
     held = [marker for marker in FIELD_MARKERS if marker in text]
     if held:
         first = min(held, key=text.index)
-        raise ValueError(
+        raise RefusalError(
             f'{name} must hold no field marker {first!r}, not {text!r}'
         )
 
@@ -181,7 +184,7 @@ def description_lines(description: str) -> list[str]:
 
     Raises
     ------
-    ValueError
+    RefusalError
         A line is blank, reads as a task line, a heading or a comment,
         or holds a carriage return.
     """
@@ -199,7 +202,7 @@ def description_lines(description: str) -> list[str]:
             else None
         )  # fmt: skip
         if reason is not None:
-            raise ValueError(f'description line {line!r} {reason}')
+            raise RefusalError(f'description line {line!r} {reason}')
     return [line.strip() for line in lines]
 
 
@@ -219,11 +222,11 @@ def refuse_root_fields(fields: dict[str, str]) -> None:
 
     Raises
     ------
-    ValueError
+    RefusalError
         `fields` names one.
     """
     for field in ROOT_FIELDS:
         if field in fields:
-            raise ValueError(
+            raise RefusalError(
                 f'{field} belongs to the top-level task, not to a subtask'
             )

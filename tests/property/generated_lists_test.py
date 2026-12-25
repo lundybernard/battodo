@@ -18,10 +18,11 @@ from battodo.lib import (
     update_item,
 )
 from battodo.mutate.changeset import Changeset
+from battodo.refusal import RefusalError
 from tests.import_script import files, journal_texts, run_script, write_files
 from tests.sources import make_source
 
-from .mutate.model import NOW, REFUSALS, configuration
+from .mutate.model import NOW, configuration
 from .strategies import grammar
 
 Write = tuple[Callable[..., str], dict[str, Any]]
@@ -98,7 +99,7 @@ class GeneratedListsTests(TestCase):
 
             for write, inputs in writes:
                 with (
-                    suppress(*REFUSALS),
+                    suppress(RefusalError),
                     patch.object(Changeset, 'write', write_and_keep),
                 ):
                     write(conf, NOW, **inputs)

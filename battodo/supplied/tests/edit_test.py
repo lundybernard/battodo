@@ -2,7 +2,7 @@ from unittest import TestCase
 from unittest.mock import MagicMock, PropertyMock, patch
 
 from ...tests.samples import TODAY
-from ..edit import SuppliedEdit
+from ..edit import NestedMoveError, SuppliedEdit
 
 SRC = 'battodo.supplied.edit'
 
@@ -173,11 +173,12 @@ class SuppliedEditTests(TestCase):
             with t.subTest('a named list is refused first', name=name):
                 t.se.list_name = name
 
-                with t.assertRaises(ValueError) as caught:
+                with t.assertRaises(NestedMoveError) as caught:
                     t.se.refuse_nested('A subtask')
 
                 t.assertEqual(
                     str(caught.exception),
-                    "'A subtask' is a subtask: --list moves a top-level "
-                    'task, and its subtasks with it',
+                    "'A subtask' is a subtask: only a top-level task moves to "
+                    'another list',
                 )
+                t.assertEqual(caught.exception.field, 'list_name')

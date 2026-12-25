@@ -2,6 +2,7 @@
 
 from datetime import date
 
+from ..refusal import NestedMoveError
 from .description import SuppliedDescription
 from .fields import SuppliedFields
 from .text import SuppliedTitle
@@ -116,12 +117,9 @@ class SuppliedEdit:
 
         Raises
         ------
-        ValueError
+        RefusalError
             A list or such a field is named, checked in that order.
         """
         if self.list_name is not None:
-            raise ValueError(
-                f'{title!r} is a subtask: --list moves a top-level task, '
-                'and its subtasks with it'
-            )
+            raise NestedMoveError(title)
         self._supplied.refuse_root_fields()

@@ -16,6 +16,7 @@ from hypothesis import strategies as st
 from battodo.journal import Journal
 from battodo.lists import ListError
 from battodo.parser import TaskNode, TodoDocument
+from battodo.refusal import RefusalError
 from battodo.selector import SelectionError
 from tests.environment import TZ
 from tests.sources import temporary_source
@@ -42,8 +43,6 @@ NEW_ID_RE = re.compile(r'fresh\[\d{4,}')
 VOLATILE = frozenset({'event_id', 'occurred_at', 'recorded_at'})
 # How a selector that names no open task is refused.
 NO_OPEN_TASK = 'no open task matches'
-# The errors a write refuses with, before it writes anything.
-REFUSALS = (ListError, SelectionError, ValueError)
 
 
 class Source(NamedTuple):
@@ -99,7 +98,7 @@ def foreseen(
     """
     try:
         found = model(before, *args)
-    except REFUSALS as error:
+    except RefusalError as error:
         found = Outcome(refusal(error), before)
     return canonical(found)
 
@@ -146,7 +145,7 @@ def observed(
         new_task_id.side_effect = drawn_ids(held(directory))
         try:
             answer = write(conf, NOW, **inputs)
-        except REFUSALS as error:
+        except RefusalError as error:
             answer = refusal(error)
     named = answer.replace(str(directory), SOURCE)
     after = held(directory)
@@ -177,7 +176,7 @@ def attributes(given: Attributes) -> dict[str, str]:
 
     Raises
     ------
-    ValueError
+    RefusalError
         A segment holds no `=`, a key is outside the grammar, a value
         is empty or broken across lines, or a key repeats, checked in
         that order.
@@ -186,24 +185,26 @@ def attributes(given: Attributes) -> dict[str, str]:
     for segment in given.segments or []:
         key, sign, value = segment.partition('=')
         if not sign:
-            raise ValueError(f'attribute must read key=value, not {segment!r}')
+            raise RefusalError(
+                f'attribute must read key=value, not {segment!r}'
+            )
         pairs.append((key, value))
     if given.note is not None:
         pairs.append(('note', given.note))
     found: dict[str, str] = {}
     for key, value in pairs:
         if not re.fullmatch(ATTRIBUTE_KEY, key):
-            raise ValueError(
+            raise RefusalError(
                 f'attribute key must be a lowercase identifier, not {key!r}'
             )
         if not value:
-            raise ValueError(f'attribute {key!r} must hold a value')
+            raise RefusalError(f'attribute {key!r} must hold a value')
         if '\n' in value or '\r' in value:
-            raise ValueError(
+            raise RefusalError(
                 f'attribute {key!r} must hold no line break, not {value!r}'
             )
         if key in found:
-            raise ValueError(f'attribute {key!r} is given twice')
+            raise RefusalError(f'attribute {key!r} is given twice')
         found[key] = value
     return found
 

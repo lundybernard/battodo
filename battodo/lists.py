@@ -20,7 +20,7 @@ from .list_header import PARKED_MARKER
 from .list_text import ListText
 from .parser import TodoDocument
 from .projection import IMPORTED_EVENT, ListState, Projection
-from .refusal import RefusalError
+from .refusal import RefusalError, UninitializedError
 from .text_file import read_utf8
 
 # The paths in a source that btodo uses as its own, beside the list files.
@@ -61,11 +61,7 @@ class TodoSource:
         source = cls(source_path(conf))
         source.refuse_links()
         if not source.initialized:
-            raise UninitializedError(
-                f"'{source.path.resolve()}' is not a btodo source: run btodo "
-                'init, or correct source_dir',
-                field='source_dir',
-            )
+            raise UninitializedError(source.path.resolve())
         return source
 
     def refuse_links(self) -> None:
@@ -364,13 +360,6 @@ def _fits_a_file(name: str) -> bool:
         return len(f'{name}.md'.encode()) <= 255
     except UnicodeEncodeError:
         return False
-
-
-class UninitializedError(RefusalError):
-    """The configured directory holds no history file, so it is no source.
-
-    The path can be wrong, so btodo creates nothing there without `init`.
-    """
 
 
 def source_path(conf: Configuration) -> Path:

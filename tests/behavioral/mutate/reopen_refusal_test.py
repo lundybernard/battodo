@@ -63,8 +63,8 @@ class ReopenRefusalTests(TestCase):
             'a list for a subtask': (
                 {'selector': 'fs02cd', 'list_name': 'a-list'},
                 (
-                    "'Its subtask' is a subtask: --list moves a top-level "
-                    'task, and its subtasks with it'
+                    "'Its subtask' is a subtask: only a top-level task moves "
+                    'to another list'
                 ),
             ),
             'a field only the top-level task carries, on a subtask': (

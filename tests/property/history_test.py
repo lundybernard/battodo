@@ -20,6 +20,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from battodo.lib import get_history
+from battodo.refusal import RefusalError
 from tests.environment import TZ
 from tests.journals import ENVELOPE, write_journal
 from tests.sources import temporary_source
@@ -183,7 +184,7 @@ def foreseen(
     """What `model` answers, or the error a selector is refused with."""
     try:
         return model(events, selector)
-    except ValueError as error:
+    except RefusalError as error:
         return refusal(error)
 
 
@@ -225,7 +226,7 @@ def stream_of(events: list[Recorded], selector: str) -> str:
 
     Raises
     ------
-    ValueError
+    RefusalError
         The selector names no task in the journal, or several. Several
         are named one per line, newest last event first.
     """
@@ -246,7 +247,7 @@ def stream_of(events: list[Recorded], selector: str) -> str:
             if selector.lower() in title.lower()
     ]  # fmt: skip
     if not matched:
-        raise ValueError(f'no task in the journal matches {selector!r}')
+        raise RefusalError(f'no task in the journal matches {selector!r}')
     if len(matched) > 1:
         newest = sorted(
             matched,
@@ -257,7 +258,7 @@ def stream_of(events: list[Recorded], selector: str) -> str:
             f'{task_id}{INDENT}{last_of(events, task_id)[0]}{INDENT}{title}'
             for task_id, title in newest
         )
-        raise ValueError(
+        raise RefusalError(
             f'{selector!r} matches {len(matched)} tasks in the journal:\n'
             f'{lines}'
         )
@@ -345,6 +346,6 @@ def observed(directory: Path, selector: str, form: str) -> Any:
     conf.format = form
     try:
         answer = get_history(conf, NOW, selector=selector)
-    except ValueError as error:
+    except RefusalError as error:
         return refusal(error)
     return loads(answer) if form == 'json' else answer

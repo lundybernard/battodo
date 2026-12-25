@@ -152,8 +152,8 @@ class UpdateItemTests(TestCase):
                 {'selector': 'ta01ab', 'with_subtasks': True},
                 ValueError,
                 (
-                    "'ta01ab' names an open task: --with-subtasks reopens a "
-                    'closed task and its subtasks'
+                    "'ta01ab' names an open task: only a closed task reopens "
+                    'with its subtasks'
                 ),
             ),
             'a field only the top-level task carries': (
@@ -165,8 +165,8 @@ class UpdateItemTests(TestCase):
                 {'selector': 'A subtask of it', 'list_name': 'another-list'},
                 ValueError,
                 (
-                    "'A subtask of it' is a subtask: --list moves a top-level "
-                    'task, and its subtasks with it'
+                    "'A subtask of it' is a subtask: only a top-level task "
+                    'moves to another list'
                 ),
             ),
         }

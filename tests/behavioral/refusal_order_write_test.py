@@ -126,8 +126,8 @@ class WriteRefusalOrderTests(TestCase):
             with_subtasks = Refusal(
                 'subtasks of an open task',
                 {'with_subtasks': True},
-                "'ta01aa' names an open task: --with-subtasks reopens a "
-                'closed task and its subtasks',
+                "'ta01aa' names an open task: only a closed task reopens "
+                'with its subtasks',
             )
             nothing = Refusal(
                 'nothing named',
@@ -185,8 +185,8 @@ class WriteRefusalOrderTests(TestCase):
             move = Refusal(
                 'list of a subtask',
                 {'list_name': 'b-list', 'tags': 'x'},
-                "'A subtask' is a subtask: --list moves a top-level task, "
-                'and its subtasks with it',
+                "'A subtask' is a subtask: only a top-level task moves to "
+                'another list',
             )
             move_alone = move._replace(inputs={'list_name': 'b-list'})
             unknown_too = move._replace(
@@ -220,8 +220,8 @@ class WriteRefusalOrderTests(TestCase):
             move = Refusal(
                 'list of a subtask',
                 {'list_name': 'b-list'},
-                "'A held subtask' is a subtask: --list moves a top-level "
-                'task, and its subtasks with it',
+                "'A held subtask' is a subtask: only a top-level task moves "
+                'to another list',
             )
 
             t.assert_order(
@@ -236,8 +236,8 @@ class WriteRefusalOrderTests(TestCase):
             move = Refusal(
                 'list of a subtask',
                 {'list_name': 'b-list'},
-                "'A lost subtask' is a subtask: --list moves a top-level "
-                'task, and its subtasks with it',
+                "'A lost subtask' is a subtask: only a top-level task moves "
+                'to another list',
             )
             no_record = Refusal(
                 'no record',
@@ -269,16 +269,14 @@ class WriteRefusalOrderTests(TestCase):
                 'repeating subtask',
                 {'selector': 'we01aa'},
                 "'A weekly parent' has a repeating subtask, 'A weekly "
-                "subtask' [ID:we02aa]: remove its repeat first with task "
-                'we02aa update --repeat None',
+                "subtask' [ID:we02aa]: remove its repeat first",
             )
             odd = Refusal('repeat', {'selector': 'od01aa'}, REPEAT.text)
             weekly_and_odd = Refusal(
                 'repeating subtask, then repeat',
                 {'selector': 'od02aa'},
                 "'An odd parent' has a repeating subtask, 'An odd subtask' "
-                '[ID:od03aa]: remove its repeat first with task od03aa '
-                'update --repeat None',
+                '[ID:od03aa]: remove its repeat first',
             )
 
             for last in (weekly, odd, weekly_and_odd):

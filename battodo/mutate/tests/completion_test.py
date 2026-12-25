@@ -16,6 +16,7 @@ from ...tests.samples import (
 from ..completion import (
     Completion,
     CompletionLines,
+    RepeatingSubtaskError,
     TaskCompletion,
     TaskNode,
 )
@@ -122,14 +123,16 @@ class CompletionTests(TestCase):
             repeating.reset_mock()
             repeating.return_value = [t.child]
 
-            with t.assertRaises(ValueError) as caught:
+            with t.assertRaises(RepeatingSubtaskError) as caught:
                 t.co._refuse_repeating_subtask()
 
             t.assertEqual(
                 str(caught.exception),
                 "'A task' has a repeating subtask, a name: remove its repeat "
-                'first with task a-selector update --repeat None',
+                'first',
             )
+            t.assertIsNone(caught.exception.field)
+            t.assertEqual(caught.exception.selector, 'a-selector')
 
         with t.subTest('a scratch, which completes nothing'):
             # Nothing to refuse: the call returns.

@@ -103,7 +103,7 @@ class TodoSourceTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                "'/a-directory' is not a btodo source: run btodo init, or "
+                "'/a-directory' is not a btodo source: initialize it, or "
                 'correct source_dir',
             )
             t.assertEqual(caught.exception.field, 'source_dir')

@@ -8,6 +8,7 @@ from hypothesis import strategies as st
 
 from battodo.lib import annotate_item
 from battodo.parser import TodoDocument
+from battodo.refusal import RefusalError
 
 from ..task_test import Answer
 from .inputs import (
@@ -89,7 +90,7 @@ def annotated(
     """
     attrs = attributes(given)
     if not attrs:
-        raise ValueError('nothing to note: give a note or an attribute')
+        raise RefusalError('nothing to note: give a note or an attribute')
     file, text, ancestry = reached(found)
     node = ancestry[-1]
     task_id = node.task_id or next(new_ids())

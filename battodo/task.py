@@ -197,7 +197,7 @@ class Task:
         RepeatError
             A completed recurring task carries a `[REPEAT:]` btodo cannot
             read, or one whose next date passes the year 9999.
-        ValueError
+        RefusalError
             An open subtask below a completed task repeats. Each refusal
             is raised before anything is written.
         """

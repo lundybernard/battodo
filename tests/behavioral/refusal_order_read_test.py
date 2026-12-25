@@ -62,7 +62,7 @@ class ReadRefusalOrderTests(TestCase):
         uninitialized = Refusal(
             'directory',
             {},
-            f"'{no_source}' is not a btodo source: run btodo init, or "
+            f"'{no_source}' is not a btodo source: initialize it, or "
             'correct source_dir',
             {'source_dir': str(no_source)},
         )

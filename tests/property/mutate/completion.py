@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from battodo.parser import TaskNode, TodoDocument, parse_date
+from battodo.refusal import RefusalError
 from battodo.repeat import next_due
 
 from ..strategies import TODAY
@@ -148,14 +149,14 @@ def closing_day(day: str | None) -> date:
 
     Raises
     ------
-    ValueError
+    RefusalError
         `day` is not an ISO date.
     """
     if day is None:
         return TODAY
     read = parse_date(day)
     if read is None:
-        raise ValueError(f'completion date must be an ISO date, not {day!r}')
+        raise RefusalError(f'completion date must be an ISO date, not {day!r}')
     return read
 
 
@@ -164,7 +165,7 @@ def refuse_repeating_subtask(task: TaskNode) -> None:
 
     Raises
     ------
-    ValueError
+    RefusalError
         An open subtask below `task` repeats. The message names the
         first in file order, by its id where it has one.
     """
@@ -174,12 +175,11 @@ def refuse_repeating_subtask(task: TaskNode) -> None:
     first = below[0]
     if first.fields.get('ID'):
         named = f'{first.title!r} [ID:{first.fields["ID"]}]'
-        selector = first.fields['ID']
     else:
-        named = selector = repr(first.title)
-    raise ValueError(
+        named = repr(first.title)
+    raise RefusalError(
         f'{task.title!r} has a repeating subtask, {named}: remove its '
-        f'repeat first with task {selector} update --repeat None'
+        'repeat first'
     )
 
 

@@ -51,7 +51,7 @@ def BATCLI(ARGS=None):
     # `BATCLI` prints a command failure on stderr, never a traceback, so
     # stdout carries only command output.
     except Exception as exp:  # noqa: BLE001
-        print(exp, file=sys.stderr)
+        print(_error_text(exp), file=sys.stderr)
         sys.exit(1)
     sys.exit(0)
 
@@ -134,4 +134,7 @@ def _command_inputs(args: Namespace) -> dict[str, Any]:
 
 def _error_text(error: Exception) -> str:
     """The text of an error, a remedy in the words of the CLI."""
-    raise NotImplementedError
+    if type(error) not in _REFUSAL_TEXTS:
+        return str(error)
+    text_id = _REFUSAL_TEXTS[type(error)]
+    return MESSAGES[text_id].format(**vars(error))

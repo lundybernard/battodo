@@ -36,8 +36,12 @@ class UninitializedError(RefusalError):
     """
 
     def __init__(self, path: Path) -> None:
+        super().__init__(
+            f"'{path}' is not a btodo source: initialize it, or correct "
+            'source_dir',
+            field='source_dir',
+        )
         self.path = path
-        raise NotImplementedError
 
 
 class RepeatingSubtaskError(RefusalError):
@@ -55,10 +59,13 @@ class RepeatingSubtaskError(RefusalError):
     """
 
     def __init__(self, title: str | None, subtask: str, selector: str) -> None:
+        super().__init__(
+            f'{title!r} has a repeating subtask, {subtask}: remove its repeat '
+            'first'
+        )
         self.title = title
         self.subtask = subtask
         self.selector = selector
-        raise NotImplementedError
 
 
 class NestedMoveError(RefusalError):
@@ -71,8 +78,12 @@ class NestedMoveError(RefusalError):
     """
 
     def __init__(self, title: str | None) -> None:
+        super().__init__(
+            f'{title!r} is a subtask: only a top-level task moves to another '
+            'list',
+            field='list_name',
+        )
         self.title = title
-        raise NotImplementedError
 
 
 class OpenTaskError(RefusalError):
@@ -85,5 +96,9 @@ class OpenTaskError(RefusalError):
     """
 
     def __init__(self, selector: str) -> None:
+        super().__init__(
+            f'{selector!r} names an open task: only a closed task reopens '
+            'with its subtasks',
+            field='with_subtasks',
+        )
         self.selector = selector
-        raise NotImplementedError

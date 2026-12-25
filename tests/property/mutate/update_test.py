@@ -9,6 +9,7 @@ from hypothesis import strategies as st
 
 from battodo.lib import update_item
 from battodo.parser import TaskNode, TodoDocument
+from battodo.refusal import RefusalError
 
 from ..task_test import LIST_FILE, Answer
 from .fields import (
@@ -379,9 +380,9 @@ def updated(
             with_subtasks,
         )
     if with_subtasks:
-        raise ValueError(
-            f'{selector!r} names an open task: --with-subtasks reopens a '
-            'closed task and its subtasks'
+        raise RefusalError(
+            f'{selector!r} names an open task: only a closed task reopens '
+            'with its subtasks'
         )
     # The lines below drop each held value, so this reads the named inputs
     # first.
@@ -407,11 +408,11 @@ def updated(
     moves = target is not None and target != reached(found)[0]
     if not values and title is None and lines is None and not moves:
         if unnamed:
-            raise ValueError(
+            raise RefusalError(
                 'nothing to update: name a field, a title, a description or '
                 'a list'
             )
-        raise ValueError(
+        raise RefusalError(
             'nothing to update: the task already holds each given value'
         )
     file, text, ancestry = reached_task(found, list_name, fields)
@@ -470,7 +471,7 @@ def reached_task(
     ------
     SelectionError
         The selector reached no open task, or several.
-    ValueError
+    RefusalError
         A subtask is given a list or a field only the top-level task
         carries.
     """
@@ -478,9 +479,9 @@ def reached_task(
     node = ancestry[-1]
     if len(ancestry) > 1:
         if list_name is not None:
-            raise ValueError(
-                f'{node.title!r} is a subtask: --list moves a top-level '
-                'task, and its subtasks with it'
+            raise RefusalError(
+                f'{node.title!r} is a subtask: only a top-level task moves '
+                'to another list'
             )
         refuse_root_fields(fields)
     return file, text, ancestry

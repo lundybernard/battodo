@@ -7,7 +7,7 @@ from typing import Any
 from ..journal import UPDATED_EVENT, Event
 from ..lists import TodoList
 from ..parser import Ancestry, TaskNode, TodoDocument
-from ..refusal import RefusalError
+from ..refusal import OpenTaskError, RefusalError
 from ..supplied import SuppliedEdit
 from .changeset import Changeset
 from .task_edit import TaskEdit
@@ -203,10 +203,7 @@ class Update:
     def _checked(self) -> dict[str, str | None]:
         """The named fields that change the task, read, a cleared one None."""
         if self._with_subtasks:
-            raise ValueError(
-                f'{self._task.selector!r} names an open task: '
-                '--with-subtasks reopens a closed task and its subtasks'
-            )
+            raise OpenTaskError(self._task.selector)
         # Both are read. An `and` stops at an edit that changes the task, and
         # leaves an unknown list unread.
         if all([self._edit.empty, not self._moved]):

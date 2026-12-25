@@ -11,7 +11,7 @@ from ...tests.samples import (
     named_task,
     parent_node,
 )
-from ..update import RefusalError, Update
+from ..update import OpenTaskError, RefusalError, Update
 
 SRC = 'battodo.mutate.update'
 
@@ -445,14 +445,15 @@ class UpdateTests(TestCase):
         with t.subTest('--with-subtasks is refused before a value'):
             t.up._with_subtasks = True
 
-            with t.assertRaises(ValueError) as caught:
+            with t.assertRaises(OpenTaskError) as still_open:
                 _ = t.up._checked
 
             t.assertEqual(
-                str(caught.exception),
-                "'a selector' names an open task: --with-subtasks reopens "
-                'a closed task and its subtasks',
+                str(still_open.exception),
+                "'a selector' names an open task: only a closed task reopens "
+                'with its subtasks',
             )
+            t.assertEqual(still_open.exception.field, 'with_subtasks')
 
     def test__id_field(t) -> None:
         with t.subTest('no field, on a task that has an id'):

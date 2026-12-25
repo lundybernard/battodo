@@ -9,6 +9,7 @@ from typing import Any
 from ..journal import COMPLETED_EVENT, SCRATCHED_EVENT, Event
 from ..lists import TodoSource
 from ..parser import Ancestry, TaskNode, TodoDocument
+from ..refusal import RepeatingSubtaskError
 from ..repeat import next_due
 from .changeset import Changeset, LogEntry
 from .task_event import TaskEvent
@@ -43,7 +44,7 @@ class Completion:
 
         Raises
         ------
-        SelectionError, ValueError, RepeatError
+        SelectionError, RefusalError, RepeatError
             As `lists` raises them, before the first write.
         """
         Changeset.from_mutation(self).write()
@@ -58,7 +59,7 @@ class Completion:
         ------
         SelectionError
             The selector does not name exactly one open task.
-        ValueError
+        RefusalError
             An open subtask below a completed task repeats.
         RepeatError
             A completed recurring task carries a `[REPEAT:]` btodo cannot
@@ -101,10 +102,10 @@ class Completion:
         """
         if self._scratched or not self._repeating_subtasks:
             return
-        raise ValueError(
-            f'{self._task.node.title!r} has a repeating subtask, '
-            f'{self._subtask_name}: remove its repeat first with task '
-            f'{self._subtask_selector} update --repeat None'
+        raise RepeatingSubtaskError(
+            self._task.node.title,
+            self._subtask_name,
+            self._subtask_selector,
         )
 
     @property

@@ -1,8 +1,9 @@
 """Every string the CLI displays, keyed by a stable id.
 
-Pure data: no logic, no imports, no formatting. The CLI in `cli/` holds
-the structure -- flags, dests, choices, defaults -- and looks its wording
-up here, so a translation is a second catalog rather than a
+Pure data: no logic, no imports, no formatting. The text of a refusal
+holds the names of its values in braces, which the CLI fills. The CLI in
+`cli/` holds the structure -- flags, dests, choices, defaults -- and looks
+its wording up here, so a translation is a second catalog rather than a
 second parser.
 
 Ids are `{command}.{argument}.{kind}`, or `{command}.{kind}` for a

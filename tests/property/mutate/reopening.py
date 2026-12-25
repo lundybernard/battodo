@@ -8,6 +8,7 @@ from hypothesis import assume
 from hypothesis import strategies as st
 
 from battodo.parser import OPEN_HEADING, TaskNode, TodoDocument
+from battodo.refusal import RefusalError
 from battodo.selector import SelectionError
 
 from ..task_test import descend
@@ -79,7 +80,7 @@ def closed_sources(draw: st.DrawFn) -> Source:
         close = draw(close_models)
         try:
             after = close(before, named, unnamed, day).source
-        except ValueError:
+        except RefusalError:
             after = scratched(before, named, unnamed, day).source
         # Each close, and the reopen after it, draws new ids of its own.
         old_id = CLOSED_ID.format(number)
@@ -170,9 +171,9 @@ def reopened(
     if nested(closed):
         if list_name is not None:
             subtask_title = closed['payload']['snapshot']['title']
-            raise ValueError(
-                f'{subtask_title!r} is a subtask: --list moves a top-level '
-                'task, and its subtasks with it'
+            raise RefusalError(
+                f'{subtask_title!r} is a subtask: only a top-level task '
+                'moves to another list'
             )
         refuse_root_fields(fields)
     left, file, doc = restored(before, closed, list_name)
@@ -256,7 +257,7 @@ def named_close(before: Source, selector: str) -> dict[str, Any]:
     ------
     SelectionError
         No closed task matches.
-    ValueError
+    RefusalError
         Several match. The refusal names each, the last day first.
     """
     found = closes(before)
@@ -279,7 +280,7 @@ def named_close(before: Source, selector: str) -> dict[str, Any]:
             f'  {each["payload"]["snapshot"]["title"]}'
             for each in newest
         )
-        raise ValueError(
+        raise RefusalError(
             f'{selector!r} matches {len(named)} tasks in the journal:{lines}'
         )
     return named[0]
@@ -306,7 +307,7 @@ def restored(
     ------
     ListError
         No list carries the name.
-    ValueError
+    RefusalError
         No list and no record holds the line of a subtask.
     """
     task_id = closed_id(closed)
@@ -335,7 +336,7 @@ def recording(before: Source, closed: dict[str, Any]) -> dict[str, Any]:
 
     Raises
     ------
-    ValueError
+    RefusalError
         No snapshot holds the id of a subtask.
     """
     if not nested(closed):
@@ -350,7 +351,7 @@ def recording(before: Source, closed: dict[str, Any]) -> dict[str, Any]:
     if not found:
         title = closed['payload']['snapshot']['title']
         parent = closed['payload']['ancestry'].removesuffix(f' > {title}')
-        raise ValueError(
+        raise RefusalError(
             f'{title!r} is a subtask of {parent!r}, and no list and no '
             'record of a closed task holds its line'
         )

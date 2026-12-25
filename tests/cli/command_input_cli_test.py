@@ -394,8 +394,7 @@ class CommandInputTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 "'A chore' has a repeating subtask, 'A repeating step' "
-                '[ID:rs01ab]: remove its repeat first with task rs01ab '
-                'update --repeat None',
+                '[ID:rs01ab]: remove its repeat first',
             )
             t.assertEqual(listed.read_text(encoding='utf-8'), A_STEPPED_LIST)
 
