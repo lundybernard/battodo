@@ -105,6 +105,19 @@ class BackfillTests(TestCase):
         again = t.bf.lists
         t.assertIs(again, ret)
 
+    def test_stamped(t) -> None:
+        t.bf.lists = [
+            Mock(spec=['path', 'tasks'], path=Path(name), tasks=tasks)
+            for name, tasks in (
+                ('/a-source/a-list.md', [sentinel.task, sentinel.another]),
+                ('/a-source/b-list.md', [sentinel.task]),
+            )
+        ]
+
+        ret = t.bf.stamped
+
+        t.assertEqual(ret, {'a-list.md': 2, 'b-list.md': 1})
+
 
 class ListBackfillTests(TestCase):
     """Unit tests for battodo.mutate.backfill.ListBackfill."""

@@ -38,6 +38,7 @@ class Completion:
         self._task = task
         self._attrs = attrs
         self._scratched = scratched
+        self.warnings: tuple[str, ...] = ()
 
     def write(self) -> None:
         """Write the list, its log records and its events.

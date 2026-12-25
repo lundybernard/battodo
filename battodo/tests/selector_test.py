@@ -139,6 +139,30 @@ class TaskSelectionTests(TestCase):
                 "\"The quote's title\", 'The other title'",
             )
 
+    def test_by_id(t) -> None:
+        t.parent.title = 'A task that quotes zz01ab'
+        t.child.fields = {'ID': 'zz01ab'}
+        t.checked.fields = {'ID': 'cc02ab'}
+        other = Path('/a-source/b-list.md')
+        cases = {
+            'the open task with the id, and no title that quotes it': (
+                'zz01ab',
+                t.path,
+                t.child,
+            ),
+            'a closed task has the id': ('cc02ab', t.path, None),
+            'a title alone holds the text': (
+                'A task that quotes',
+                t.path,
+                None,
+            ),
+            'another list has the id': ('zz01ab', other, None),
+        }
+        for name, (selector, path, expected) in cases.items():
+            with t.subTest(name):
+                ret = TaskSelection(t.source, selector).by_id(path)
+                t.assertIs(ret, expected)
+
 
 class TaskRecordTests(TestCase):
     """Unit tests for battodo.selector.TaskRecord."""

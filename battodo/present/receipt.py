@@ -1,0 +1,91 @@
+"""The text presenters of the receipts that the writes return.
+
+No presenter shows the warnings of its receipt: the UI chooses where they
+go.
+"""
+
+from ..receipt import (
+    BackfillReceipt,
+    ListReceipt,
+    SourceReceipt,
+    TaskReceipt,
+)
+
+
+class TaskReceiptView:
+    """The written task line and the file that holds it, one per line."""
+
+    def __init__(self, receipt: TaskReceipt) -> None:
+        self._receipt = receipt
+
+    @property
+    def text(self) -> str:
+        """The entry, then the path."""
+        return '\n'.join([*self._receipt.entries, str(self._receipt.path)])
+
+
+class CloseReceiptView:
+    """The log records of a close, one per line."""
+
+    def __init__(self, receipt: TaskReceipt) -> None:
+        self._receipt = receipt
+
+    @property
+    def text(self) -> str:
+        """The records, without the path of the list."""
+        return '\n'.join(self._receipt.entries)
+
+
+class ListCreationView:
+    """One line that names the file of a new list."""
+
+    def __init__(self, receipt: ListReceipt) -> None:
+        self._receipt = receipt
+
+    @property
+    def text(self) -> str:
+        """The line."""
+        return f'created {self._receipt.path}'
+
+
+class ListUpdateView:
+    """One line that names the file of a changed list."""
+
+    def __init__(self, receipt: ListReceipt) -> None:
+        self._receipt = receipt
+
+    @property
+    def text(self) -> str:
+        """The line."""
+        return f'updated {self._receipt.path}'
+
+
+class BackfillReceiptView:
+    """The count of each list that a backfill changed, one per line."""
+
+    def __init__(self, receipt: BackfillReceipt) -> None:
+        self._receipt = receipt
+
+    @property
+    def text(self) -> str:
+        """The counts, or one line that says that no task lacked a date."""
+        if not self._receipt.stamped:
+            return 'nothing to backfill'
+        return '\n'.join(
+            f'{name}: stamped {count}'
+            for name, count in self._receipt.stamped.items()
+        )
+
+
+class SourceReceiptView:
+    """One line that names the directory of an initialization."""
+
+    def __init__(self, receipt: SourceReceipt) -> None:
+        self._receipt = receipt
+
+    @property
+    def text(self) -> str:
+        """The line, which says whether the directory was a source before."""
+        if not self._receipt.created:
+            return f'{self._receipt.path} is already initialized'
+        return f'initialized {self._receipt.path}'

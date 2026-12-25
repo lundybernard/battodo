@@ -32,6 +32,7 @@ class ListUpdate:
         self._name = name
         self._raw_title = title
         self._parked = parked
+        self.warnings: tuple[str, ...] = ()
 
     def write(self) -> None:
         """Write the record, then the file of the list.

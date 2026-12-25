@@ -27,6 +27,7 @@ class ListCreation:
         self._source = source
         self._name = name
         self._raw_title = title
+        self.warnings: tuple[str, ...] = ()
 
     def write(self) -> None:
         """Write the record, then the file of the list.

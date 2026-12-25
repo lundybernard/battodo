@@ -38,6 +38,7 @@ class Reopen:
         self._supplied = supplied
         self._attrs = attrs
         self._with_subtasks = with_subtasks
+        self.warnings: tuple[str, ...] = ()
 
     def write(self) -> None:
         """Write the list and its events.

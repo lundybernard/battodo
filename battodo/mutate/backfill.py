@@ -22,6 +22,7 @@ class Backfill:
     def __init__(self, source: TodoSource, today: date) -> None:
         self._source = source
         self.today = today
+        self.warnings: tuple[str, ...] = ()
 
     def write(self) -> None:
         """Write each list that holds a task to stamp.
@@ -72,6 +73,11 @@ class Backfill:
             for backfilled in found
                 if backfilled.tasks
         ]  # fmt: skip
+
+    @property
+    def stamped(self) -> dict[str, int]:
+        """The count of the tasks to stamp, by the name of the list file."""
+        return {listed.path.name: len(listed.tasks) for listed in self.lists}
 
 
 class ListBackfill:

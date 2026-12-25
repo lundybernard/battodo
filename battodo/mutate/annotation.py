@@ -22,6 +22,7 @@ class Annotation:
     def __init__(self, task: TaskReference, attrs: dict[str, str]) -> None:
         self._task = task
         self._attrs = attrs
+        self.warnings: tuple[str, ...] = ()
 
     def write(self) -> None:
         """Write the list, its log records and its events."""

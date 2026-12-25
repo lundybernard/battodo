@@ -90,6 +90,22 @@ class TaskSelection:
             )
         return records[0]
 
+    def by_id(self, path: Path) -> TaskNode | None:
+        """The open task in the list at `path` whose id is the selector.
+
+        None where no task has it. A title that holds the selector does
+        not count, and neither does a copy of the id in another list.
+        """
+        return next(
+            (
+                record.ancestry[-1]
+                for record in self._open
+                    if record.path == path
+                    and record.task_id == self._selector
+            ),
+            None,
+        )  # fmt: skip
+
 
 @dataclass
 class TaskRecord:

@@ -43,6 +43,7 @@ class Addition:
         self._today = today
         self._description = description
         self._attrs = attrs
+        self.warnings: tuple[str, ...] = ()
 
     def write(self) -> None:
         """Write the list, its log records and its events."""
@@ -178,6 +179,7 @@ class SubtaskAddition:
         self._raw_fields = fields
         self._description = description
         self._attrs = attrs
+        self.warnings: tuple[str, ...] = ()
 
     def write(self) -> None:
         """Write the list, its log records and its events."""
