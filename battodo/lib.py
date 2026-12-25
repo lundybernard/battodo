@@ -430,6 +430,9 @@ def add_subtask(
         The attributes of the add, as `key=value` segments.
     note : str or None
         A note, which enters the attributes under the key `note`.
+    exact_id : bool
+        Whether the selector must be the exact id of the parent. A part
+        of a title then does not count (ADR 0041).
 
     Returns
     -------
@@ -439,7 +442,8 @@ def add_subtask(
     Raises
     ------
     SelectionError
-        The selector does not name exactly one open task.
+        The selector does not name exactly one open task, or it is the id
+        of a closed one. With `exact_id`, no open task has it as its id.
     RefusalError
         The attributes do not read, a supplied field is refused, the
         title or a description line is refused, or the list changed since
@@ -455,6 +459,8 @@ def add_subtask(
     )
     parent = Task.from_config(conf, now, selector=selector, refuse_closed=True)
     with SourceLock.from_config(conf):
+        if exact_id:
+            parent.selection.require_id()
         addition = parent.add_subtask(
             title,
             fields,
@@ -620,6 +626,9 @@ def complete_item(
         The attributes of the close, as `key=value` segments.
     note : str or None
         A note, which enters the attributes under the key `note`.
+    exact_id : bool
+        Whether the selector must be the exact id of the task. A part of
+        a title then does not count (ADR 0041).
 
     Returns
     -------
@@ -631,7 +640,8 @@ def complete_item(
     Raises
     ------
     SelectionError
-        The selector does not name exactly one open task.
+        The selector does not name exactly one open task, or it is the id
+        of a closed one. With `exact_id`, no open task has it as its id.
     RepeatError
         A completed recurring task carries a `[REPEAT:]` btodo cannot
         read, or one whose next date passes the year 9999. Raised
@@ -650,6 +660,8 @@ def complete_item(
         conf, now, selector=selector, date=date, refuse_closed=True
     )
     with SourceLock.from_config(conf):
+        if exact_id:
+            task.selection.require_id()
         completion = task.complete(
             attrs=checked, scratched=scratch, author=author
         )
@@ -683,6 +695,9 @@ def annotate_item(
         The note, which enters the attributes under the key `note`.
     attrs : str or None
         The attributes of the note, as `key=value` segments.
+    exact_id : bool
+        Whether the selector must be the exact id of the task. A part of
+        a title then does not count (ADR 0041).
 
     Returns
     -------
@@ -692,7 +707,8 @@ def annotate_item(
     Raises
     ------
     SelectionError
-        The selector does not name exactly one open task.
+        The selector does not name exactly one open task, or it is the id
+        of a closed one. With `exact_id`, no open task has it as its id.
     RefusalError
         The attributes do not read, the note carries nothing, or the
         list changed since the read. Raised before anything is written.
@@ -704,6 +720,8 @@ def annotate_item(
     checked = SuppliedAttributes(attrs, text, 'text').checked
     task = Task.from_config(conf, now, selector=selector, refuse_closed=True)
     with SourceLock.from_config(conf):
+        if exact_id:
+            task.selection.require_id()
         annotation = task.annotate(checked, author=author)
         return TaskReceipt.from_write(annotation, [annotation.entry])
 
