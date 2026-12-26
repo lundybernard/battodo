@@ -13,6 +13,7 @@ from tests.sources import file_texts, source_dir, write
 
 from .apps import shown, todo_app
 from .closes import after_real_keys, key_at, settled, unchanged, written
+from .edit_subtask_test import WAIT as WAIT_SUBTASK
 from .form_fields import forms, sent
 from .outline_test import TASK, THREE
 from .subtask_form_test import GONE
@@ -65,6 +66,21 @@ class EditGuardTests(IsolatedAsyncioTestCase):
                 'another key after it',
                 ((0, 'j'), (0.25, 'e'), (1, 'k')),
                 (0, ''),
+            ),
+            (
+                'too soon, for a subtask',
+                ((0, 'j'), (0.4375, 'E')),
+                (0, WAIT_SUBTASK),
+            ),
+            (
+                'too soon after a letter, for a subtask',
+                ((0, 'r'), (1.9375, 'E')),
+                (0, WAIT_SUBTASK),
+            ),
+            (
+                '2 seconds after a letter, for a subtask',
+                ((0, 'r'), (2, 'E')),
+                (1, ''),
             ),
         ):
             with t.subTest(label):

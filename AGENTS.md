@@ -271,7 +271,7 @@ neither reason can go stale, and nothing reports it.
   | Question | `close`, `confirm`, `last_tick` |
   | Task form | `form`, `add`, `leave`, `paste`, `shown_field` |
   | Sub-task form | `subtask_form`, `subtask_guard` |
-  | Edit form | `edit_form`, `edit_change`, `edit_guard` |
+  | Edit form | `edit_form`, `edit_change`, `edit_guard`, `edit_subtask` |
 
   The modules of a form also test the key that opens it. The three forms
   share `forms.py`. Every screen depends on `app.py`, `keys.py` and
