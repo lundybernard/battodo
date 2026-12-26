@@ -4,7 +4,7 @@ from asyncio import TimerHandle, get_running_loop
 from collections.abc import Callable
 from itertools import accumulate
 from math import inf
-from typing import ClassVar
+from typing import Any, ClassVar
 
 from rich.highlighter import Highlighter
 from rich.text import Text
@@ -63,7 +63,7 @@ class FormScreen(FreshScreen[None]):
 
     def __init__(
         self,
-        page: FormPage,
+        page: FormPage[Any],
         session: Session,
         below: PageScreen,
         note: Callable[[Key], object],
@@ -211,7 +211,7 @@ class FormScreen(FreshScreen[None]):
             self._say(self._filled.lack.hint)
 
     @property
-    def _filled(self) -> FormPage:
+    def _filled(self) -> FormPage[Any]:
         """The page with the texts of the fields."""
         return self._page.filled(
             {row.field.name: row.text for row in self._rows}

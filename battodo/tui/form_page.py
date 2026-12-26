@@ -6,10 +6,11 @@ Each text of a page is ready for a screen, as in `models.py`.
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
-from typing import Any, Self
+from typing import Any, Generic, Self
 
 from .addition import Addition
 from .outcome import Outcome
+from .session import C
 from .task_page import Block, Entry, writer_entries
 from .text import one_line
 
@@ -21,7 +22,7 @@ class Field:
     Parameters
     ----------
     name : str
-        The name of the field in an `Addition` and in a refusal.
+        The name of the field in a change and in a refusal.
     label, hint : str
         The word before the field, and the text of the field while it is
         empty.
@@ -30,6 +31,15 @@ class Field:
     name: str
     label: str
     hint: str
+
+
+# The label and the hint of each field, by its name.
+_FIELDS = {
+    'title': ('Title', 'needed'),
+    'due': ('Due', 'such as 2026-08-31'),
+    'priority': ('Priority', 'a whole number'),
+    'tags': ('Tags', 'such as home,garden'),
+}
 
 
 @dataclass(frozen=True)
@@ -48,34 +58,43 @@ class Lack:
     hint: str
 
 
-class FormPage(ABC):
+_NO_TITLE = Lack('title', 'a title is needed: type one, then press enter')
+
+
+class FormPage(ABC, Generic[C]):
     """What a form shows and sends, for one kind of change per subclass.
 
     Parameters
     ----------
-    change : Addition
+    change : Addition or Edit
         The change that the form sends. The fields of the form give its
         texts.
     actor : str
         The name that the record gets.
-    write : Callable[[Addition], Outcome]
+    write : Callable[[C], Outcome]
         The call that writes a change.
     """
 
     def __init__(
-        self,
-        change: Addition,
-        actor: str,
-        write: Callable[[Addition], Outcome],
+        self, change: C, actor: str, write: Callable[[C], Outcome]
     ) -> None:
-        self.change = change
+        self.change: C = change
         self._actor = actor
-        self._write = write
+        self._write: Callable[[C], Outcome] = write
+
+    @property
+    def fields(self) -> tuple[Field, ...]:
+        """The fields, from the top down."""
+        return tuple(self._field(name) for name in self._names)
 
     @property
     @abstractmethod
-    def fields(self) -> tuple[Field, ...]:
-        """The fields, from the top down."""
+    def _names(self) -> tuple[str, ...]:
+        """The name of each field, from the top down."""
+
+    def _field(self, name: str) -> Field:
+        """The field with this name."""
+        return Field(name, *_FIELDS[name])
 
     @property
     @abstractmethod
@@ -105,7 +124,7 @@ class FormPage(ABC):
         """The page with `texts` in the fields that they name."""
         return self._with(replace(self.change, **texts))
 
-    def _with(self, change: Addition) -> Self:
+    def _with(self, change: C) -> Self:
         """The same kind of page, for another change."""
         return type(self)(change, self._actor, self._write)
 
@@ -130,19 +149,14 @@ class FormPage(ABC):
         return self
 
 
-class AdditionPage(FormPage):
+class AdditionPage(FormPage[Addition]):
     """The page of the form for a new task."""
 
     @property
-    def fields(self) -> tuple[Field, ...]:
-        """The fields, without the priority for a subtask, which has none."""
-        priority = Field('priority', 'Priority', 'a whole number')
-        return (
-            Field('title', 'Title', 'needed'),
-            Field('due', 'Due', 'such as 2026-08-31'),
-            *([] if self.change.parent else [priority]),
-            Field('tags', 'Tags', 'such as home,garden'),
-        )
+    def _names(self) -> tuple[str, ...]:
+        """The names, without the priority for a subtask, which has none."""
+        priority = () if self.change.parent else ('priority',)
+        return ('title', 'due', *priority, 'tags')
 
     @property
     def target(self) -> Block:
@@ -166,9 +180,7 @@ class AdditionPage(FormPage):
     @property
     def lack(self) -> Lack | None:
         """The title, if it holds no more than spaces."""
-        if self.change.has_title:
-            return None
-        return Lack('title', 'a title is needed: type one, then press enter')
+        return None if self.change.has_title else _NO_TITLE
 
     @property
     def is_touched(self) -> bool:
