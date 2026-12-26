@@ -4,7 +4,7 @@ Each one is reported on stderr with the name of its field, and the command
 exits 1. The text of a Python error never reaches the user.
 """
 
-from json import loads
+from json import dumps, loads
 from unittest import TestCase
 
 from battodo.journal import Journal
@@ -122,3 +122,29 @@ class UnreadableValueTests(TestCase):
                 with t.subTest(name, command=command):
                     ret = run_cli([command], env)
                     t.assertEqual(ret, ('', text, 1))
+
+    def test_completed_on(t) -> None:
+        """A damaged close stops the history that reads it, and no other."""
+        write(
+            t.source,
+            'a-list',
+            '- [ ] A damaged task [ID:dam01a]',
+            '- [ ] A sound task [ID:sou01a]',
+        )
+        run_cli(['task', 'dam01a', 'done'], t.env)
+        run_cli(['task', 'sou01a', 'done'], t.env)
+        path = Journal(t.source).path
+        records = [loads(line) for line in path.read_text().splitlines()]
+
+        for value in ('no date', 20260805):
+            with t.subTest(value=value):
+                records[0]['payload']['completed_on'] = value
+                lines = [f'{dumps(record)}\n' for record in records]
+                path.write_text(''.join(lines), encoding='utf-8')
+
+                ret = run_cli(['task', 'dam01a', 'history'], t.env)
+                _, *sound = run_cli(['task', 'sou01a', 'history'], t.env)
+
+                text = 'completed_on of the journal record 1 must be an ISO'
+                t.assertEqual(ret, ('', f'{text} date\n', 1))
+                t.assertEqual(sound, ['', 0])

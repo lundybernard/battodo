@@ -5,6 +5,7 @@ from typing import Any
 
 from .journal import COMPLETED_EVENT, SCRATCHED_EVENT
 from .parser import ANCESTRY_SEPARATOR
+from .refusal import RefusalError  # noqa: F401
 
 
 class JournalEvent:
