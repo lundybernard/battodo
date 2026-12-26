@@ -52,7 +52,7 @@ class Reopen:
         RefusalError, SelectionError, ListError
             As `Restoration.require_id` raises them.
         """
-        raise NotImplementedError
+        self._restoration.require_id()
 
     def write(self, author: Author) -> None:
         """Write the list and its events.

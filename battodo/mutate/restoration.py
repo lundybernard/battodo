@@ -45,7 +45,21 @@ class Restoration:
             The list named, or else the one the task left, is not a
             discovered list.
         """
-        raise NotImplementedError
+        if not any(
+            stream.task_id == self._task.selector
+            for stream in self._closed_streams
+        ):
+            raise SelectionError(
+                'no closed task in the journal has the id '
+                f'{self._task.selector!r}',
+                field='selector',
+            )
+        if self._repeated_id:
+            raise SelectionError(
+                'more than one closed line holds the id '
+                f'{self._repeated_id!r}: give one of them another id',
+                field='selector',
+            )
 
     @property
     def _repeated_id(self) -> str | None:
@@ -54,17 +68,30 @@ class Restoration:
         The task itself comes first, then the tasks above. None if no id
         repeats.
         """
-        raise NotImplementedError
+        return next(
+            (
+                task.task_id
+                for task in reversed(self.ancestry)
+                    if task.done and task.task_id
+                    and self._closed_ids.count(task.task_id) > 1
+            ),
+            None,
+        )  # fmt: skip
 
     @property
     def _closed_ids(self) -> list[str]:
         """The id of each closed line, in the lists and in the records."""
-        raise NotImplementedError
+        return [*self._listed_ids, *self._recorded_ids]
 
     @property
     def _listed_ids(self) -> list[str]:
         """The id of each closed line, in every list."""
-        raise NotImplementedError
+        return [
+            task.task_id
+            for document in self._documents
+            for *_, task in document.ancestries
+                if task.done and task.task_id
+        ]  # fmt: skip
 
     @property
     def _recorded_ids(self) -> list[str]:
@@ -74,7 +101,22 @@ class Restoration:
         does not count. In a list, a ticked line with the id of that task
         is a copy, and the record then counts too.
         """
-        raise NotImplementedError
+        return [
+            self.stream.task_id
+            for record in self._records
+                if record.task_id != self.ancestry[0].task_id
+                or (self._holder is not None and self.ancestry[0].done)
+        ]  # fmt: skip
+
+    @property
+    def _documents(self) -> list[TodoDocument]:
+        """The restored list, then each other list as the source read it."""
+        others = [
+            todo.document
+            for todo in self._task.source.lists
+                if todo.path != self.path
+        ]  # fmt: skip
+        return [self._document, *others]
 
     @property
     def text(self) -> str:
@@ -227,7 +269,7 @@ class Restoration:
 
     @cached_property
     def _records(self) -> list[TaskStream]:
-        """Each closed top-level stream whose snapshot holds the subtask.
+        """Each closed top-level stream whose snapshot holds the task.
 
         In journal order. Cached: each search builds every stream of the
         journal, and reads each closed snapshot down to its last step.
@@ -246,9 +288,13 @@ class Restoration:
             return f'[ID:{self.stream.parent_id}]'
         return repr(self.stream.parent_path)
 
-    @property
+    @cached_property
     def _closed_streams(self) -> list[TaskStream]:
-        """Each stream whose task is closed now, in journal order."""
+        """Each stream whose task is closed now, in journal order.
+
+        Cached: a reopen by the exact id reads them twice, and each read
+        builds every stream of the journal.
+        """
         return [
             stream
             for stream in self._streams

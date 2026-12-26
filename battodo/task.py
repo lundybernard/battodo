@@ -327,7 +327,7 @@ class Task:
         """
         reopen = Reopen(self, edit, attrs, with_subtasks, day)
         if exact_id:
-            raise NotImplementedError
+            reopen.require_id()
         reopen.write(author)
         return reopen
 

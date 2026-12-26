@@ -621,9 +621,9 @@ def update_item(
     with SourceLock.from_config(conf):
         if not reopen:
             task.selection.require_id()
-        if exact_id:
-            raise NotImplementedError
-        if task.selection.records:
+        if task.selection.records and (
+            not exact_id or task.selection.has_open_id
+        ):
             update = task.update(
                 edit,
                 attrs=checked,
@@ -637,6 +637,7 @@ def update_item(
                 attrs=checked,
                 with_subtasks=with_subtasks,
                 day=day,
+                exact_id=exact_id,
                 author=author,
             )
         return TaskReceipt.from_write(update, [update.entry], day)
