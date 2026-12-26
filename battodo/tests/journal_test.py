@@ -34,14 +34,18 @@ EVENT = {'stream_id': 'task/aa', 'occurred_at': STAMP}
 class NewTaskIdTests(TestCase):
     """Unit tests for battodo.journal.new_task_id."""
 
-    def test_shape(t) -> None:
-        for _ in range(20):
-            value = new_task_id()
+    @patch(f'{SRC}.choice', autospec=True)
+    def test_shape(t, choice: MagicMock) -> None:
+        choice.side_effect = '1d01ab'
 
-            t.assertEqual(len(value), 6)
-            t.assertTrue(
-                all(c in '0123456789abcdefghijklmnopqrstuvwxyz' for c in value)
-            )
+        ret = new_task_id()
+
+        # Six draws. Each one, the first too, can be a digit or a letter.
+        t.assertEqual(ret, '1d01ab')
+        t.assertEqual(
+            choice.call_args_list,
+            [call('0123456789abcdefghijklmnopqrstuvwxyz')] * 6,
+        )
 
     def test_varies(t) -> None:
         ids = {new_task_id() for _ in range(20)}
@@ -208,9 +212,9 @@ class JournalTests(TestCase):
 
     @patch.object(Journal, 'streams', new_callable=PropertyMock)
     def test_task_ids(t, streams: PropertyMock) -> None:
-        streams.return_value = {'task/bb': [], 'task/aa': []}
+        streams.return_value = {'task/1b': [], 'task/aa': []}
         ret = t.journal.task_ids
-        t.assertEqual(ret, {'aa', 'bb'})
+        t.assertEqual(ret, {'aa', '1b'})
 
     @patch.object(Journal, 'extend', autospec=True)
     def test_append(t, extend: MagicMock) -> None:

@@ -323,14 +323,14 @@ class TodoDocumentTests(TestCase):
     def test_task_ids(t, ancestries: PropertyMock) -> None:
         parent, child, bare, empty = (
             Mock(spec=['task_id'], task_id=task_id)
-            for task_id in ('pa01ab', 'ch01ab', None, '')
+            for task_id in ('pa01ab', '1h01ab', None, '')
         )
         ancestries.return_value = [[parent], [parent, child], [bare], [empty]]
 
         ret = t.td.task_ids
 
         # An `[ID:]` with nothing in it is no id.
-        t.assertEqual(ret, {'pa01ab', 'ch01ab'})
+        t.assertEqual(ret, {'pa01ab', '1h01ab'})
 
     def test_text(t) -> None:
         with t.subTest('the source, byte for byte, until a method writes'):

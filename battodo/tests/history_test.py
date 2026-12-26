@@ -150,14 +150,14 @@ class StreamSelectionTests(TestCase):
     def setUp(t) -> None:
         t.early = a_stream('et01ab', 'An early task', 1)
         # `later` holds the later event of a tie on 2026-09-30.
-        t.tied = a_stream('tt01ab', 'The tied task', 30)
+        t.tied = a_stream('1t01ab', 'The tied task', 30)
         t.later = a_stream('lt01ab', 'The later tied task', 30)
         t.tied.seq, t.later.seq = 5, 6
         t.ss = StreamSelection(sentinel.streams, 'a selector')
 
     @patch.object(StreamSelection, 'candidates', new_callable=PropertyMock)
     def test_require_id(t, candidates: PropertyMock) -> None:
-        selection = StreamSelection(sentinel.streams, 'tt01ab')
+        selection = StreamSelection(sentinel.streams, '1t01ab')
 
         with t.subTest('the stream with the id'):
             candidates.return_value = [t.tied]
@@ -179,7 +179,7 @@ class StreamSelectionTests(TestCase):
                 )
                 t.assertEqual(
                     str(caught.exception),
-                    "no task in the journal has the id 'tt01ab'",
+                    "no task in the journal has the id '1t01ab'",
                 )
                 t.assertEqual(caught.exception.field, 'selector')
 
@@ -232,7 +232,7 @@ class StreamSelectionTests(TestCase):
 
         t.assertEqual(
             ret,
-            'tt01ab  2026-09-30  The tied task\n'
+            '1t01ab  2026-09-30  The tied task\n'
             'et01ab  2026-09-01  An early task',
         )
 
@@ -276,21 +276,26 @@ class TaskStreamTests(TestCase):
         journal = Mock(
             spec=['streams'],
             streams={
-                'task/bb': sentinel.bb_events,
-                'list/cc': sentinel.cc_events,
-                'task/aa': sentinel.aa_events,
+                'task/bb': sentinel.letter_events,
+                'list/cc': sentinel.list_events,
+                'task/1a': sentinel.digit_events,
+                'task/cc': sentinel.last_events,
             },
         )
 
         ret = TaskStream.from_journal(journal, sentinel.zone)
 
         # The stream of a list is not a task.
-        t.assertEqual([stream.task_id for stream in ret], ['bb', 'aa'])
+        t.assertEqual([stream.task_id for stream in ret], ['bb', '1a', 'cc'])
         t.assertEqual(
             [stream._raw_events for stream in ret],
-            [sentinel.bb_events, sentinel.aa_events],
+            [
+                sentinel.letter_events,
+                sentinel.digit_events,
+                sentinel.last_events,
+            ],
         )
-        t.assertEqual([stream._zone for stream in ret], [sentinel.zone] * 2)
+        t.assertEqual([stream._zone for stream in ret], [sentinel.zone] * 3)
 
     def test_task_id(t) -> None:
         ret = t.ts.task_id

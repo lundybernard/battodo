@@ -384,9 +384,12 @@ class TaskChangeTests(TestCase):
         )
 
     def test_task_id(t) -> None:
-        t.event.raw = {'stream_id': 'task/ab12cd'}
-        ret = t.tc.task_id
-        t.assertEqual(ret, 'ab12cd')
+        cases = {'a letter first': 'ab12cd', 'a digit first': '1b12cd'}
+        for name, task_id in cases.items():
+            with t.subTest(name):
+                t.event.raw = {'stream_id': f'task/{task_id}'}
+                ret = t.tc.task_id
+                t.assertEqual(ret, task_id)
 
     def test_list_name(t) -> None:
         t.event.raw = {'payload': {}}

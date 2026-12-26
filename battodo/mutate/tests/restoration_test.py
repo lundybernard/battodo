@@ -130,13 +130,13 @@ class RestorationTests(TestCase):
     @patch.object(Restoration, 'stream', new_callable=PropertyMock)
     def test__holder(t, stream: PropertyMock) -> None:
         stream.return_value = Mock(
-            spec=['nested', 'task_id'], nested=True, task_id='cc03ef'
+            spec=['nested', 'task_id'], nested=True, task_id='1c03ef'
         )
         parent = parent_node()
         closed, another_closed, still_open = (child_node() for _ in range(3))
-        closed.done, closed.fields = True, {'ID': 'cc03ef'}
+        closed.done, closed.fields = True, {'ID': '1c03ef'}
         another_closed.done, another_closed.fields = True, {'ID': 'gc04gh'}
-        still_open.fields = {'ID': 'cc03ef'}
+        still_open.fields = {'ID': '1c03ef'}
         none_closed = a_list([parent], [parent, still_open])
         another_step = a_list([parent], [parent, another_closed])
         first = a_list([parent], [parent, another_closed], [parent, closed])
@@ -279,20 +279,20 @@ class RestorationTests(TestCase):
     @patch.object(Restoration, '_record', new_callable=PropertyMock)
     @patch.object(Restoration, '_snapshot', new_callable=PropertyMock)
     def test__fields(t, snapshot: PropertyMock, record: PropertyMock) -> None:
-        record.return_value = Mock(spec=['task_id'], task_id='ab12cd')
+        record.return_value = Mock(spec=['task_id'], task_id='1b12cd')
         # Each case: the fields recorded, and the fields in their order.
         cases = {
             'an id recorded stays': (
-                {'ID': 'ft01ab', 'P': '2'},
-                [('ID', 'ft01ab'), ('P', '2')],
+                {'ID': '1t01ab', 'P': '2'},
+                [('ID', '1t01ab'), ('P', '2')],
             ),
             'with no id: the id of the stream, last': (
                 {'P': '2'},
-                [('P', '2'), ('ID', 'ab12cd')],
+                [('P', '2'), ('ID', '1b12cd')],
             ),
             'an empty id: the id of the stream, in its place': (
                 {'ID': '', 'P': '2'},
-                [('ID', 'ab12cd'), ('P', '2')],
+                [('ID', '1b12cd'), ('P', '2')],
             ),
         }
         for name, (recorded, expected) in cases.items():
@@ -362,12 +362,12 @@ class RestorationTests(TestCase):
         closed_streams: PropertyMock,
         recorded_task: MagicMock,
     ) -> None:
-        stream.return_value = Mock(spec=['task_id'], task_id='cc03ef')
-        first = a_record({'cc03ef', 'fc01ab'})
+        stream.return_value = Mock(spec=['task_id'], task_id='1c03ef')
+        first = a_record({'1c03ef', 'fc01ab'})
         other = a_record({'gc04gh'})
-        nested = a_record({'cc03ef'}, nested=True)
+        nested = a_record({'1c03ef'}, nested=True)
         bare = a_record(None)
-        last = a_record({'cc03ef'})
+        last = a_record({'1c03ef'})
         closed_streams.return_value = [first, other, nested, bare, last]
         # A snapshot stands here as the ids of the task and its steps.
         recorded_task.side_effect = lambda snapshot, depth: Mock(
@@ -383,9 +383,9 @@ class RestorationTests(TestCase):
         t.assertEqual(
             recorded_task.call_args_list,
             [
-                call({'cc03ef', 'fc01ab'}, 0),
+                call({'1c03ef', 'fc01ab'}, 0),
                 call({'gc04gh'}, 0),
-                call({'cc03ef'}, 0),
+                call({'1c03ef'}, 0),
             ],
         )
 
@@ -486,14 +486,14 @@ class RestorationTests(TestCase):
     @patch.object(Restoration, '_document', new_callable=PropertyMock)
     @patch.object(Restoration, 'stream', new_callable=PropertyMock)
     def test_ancestry(t, stream: PropertyMock, document: PropertyMock) -> None:
-        stream.return_value = Mock(spec=['task_id'], task_id='cc03ef')
+        stream.return_value = Mock(spec=['task_id'], task_id='1c03ef')
         parent = parent_node()
         step, shallow, later = child_node(), bare_node(), bare_node()
         shallow.raw_index, later.raw_index = 6, 7
         closed, open_twin = child_node(), bare_node()
         closed.done = True
         for task in (step, shallow, later, closed, open_twin):
-            task.fields = {'ID': 'cc03ef'}
+            task.fields = {'ID': '1c03ef'}
         # Each case: the tasks of the list in file order, and the ancestry.
         cases = {
             'an open task with the id above the closed step: the open one': (

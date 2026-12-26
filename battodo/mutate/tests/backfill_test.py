@@ -194,7 +194,7 @@ class ListBackfillTests(TestCase):
     @patch.object(ListBackfill, 'tasks', new_callable=PropertyMock)
     def test_stamps(t, tasks: PropertyMock) -> None:
         tasks.return_value = [bare_node(), undated_due_node()]
-        t.lb.ids = {1: 'zz01ab', 6: 'ud05ef'}
+        t.lb.ids = {1: 'zz01ab', 6: '1d05ef'}
 
         ret = t.lb.stamps
 
@@ -224,7 +224,7 @@ class ListBackfillTests(TestCase):
         t.source.draw_task_id.return_value = 'zz01ab'
 
         ret = t.lb.ids
-        t.assertEqual(ret, {1: 'zz01ab', 6: 'ud05ef'})
+        t.assertEqual(ret, {1: 'zz01ab', 6: '1d05ef'})
 
         again = t.lb.ids
         t.assertIs(again, ret)
@@ -270,11 +270,11 @@ class ListBackfillTests(TestCase):
     @patch.object(ListBackfill, 'tasks', new_callable=PropertyMock)
     def test_streams(t, tasks: PropertyMock) -> None:
         tasks.return_value = [bare_node(), undated_due_node()]
-        t.lb.ids = {1: 'zz01ab', 6: 'ud05ef'}
+        t.lb.ids = {1: 'zz01ab', 6: '1d05ef'}
 
         ret = t.lb._streams
 
-        t.assertEqual(ret, ['task/zz01ab', 'task/ud05ef'])
+        t.assertEqual(ret, ['task/zz01ab', 'task/1d05ef'])
 
     @patch.object(TaskNode, 'listed_snapshot', autospec=True)
     @patch.object(ListBackfill, 'tasks', new_callable=PropertyMock)
@@ -296,5 +296,5 @@ def undated_due_node() -> TaskNode:
         indent=0,
         done=False,
         title='A task due soon',
-        fields={'P': '1', 'DUE': '2026-08-20', 'ID': 'ud05ef'},
+        fields={'P': '1', 'DUE': '2026-08-20', 'ID': '1d05ef'},
     )
