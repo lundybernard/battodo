@@ -270,6 +270,16 @@ class Session:
             tags=addition.tags or None,
         )
 
+    def edit(self, edit: Edit) -> Outcome:
+        """Write the fields of a task that the user changed.
+
+        It can run in a thread beside the screens, as `close` can. A task that
+        another writer changed after the last read of the UI stays as it is.
+        The comparison and the write are two steps: a change between them
+        stays, but for a field that the user changed too.
+        """
+        raise NotImplementedError
+
     def close(self, closing: Closing) -> Outcome:
         """Write a close, if its task is still as the UI last read it.
 
