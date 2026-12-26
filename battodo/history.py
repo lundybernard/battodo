@@ -149,7 +149,7 @@ class TaskHistory:
     @property
     def every_entry(self) -> list['HistoryEntry']:
         """Each event of the task's own, in the order of `entries`."""
-        raise NotImplementedError
+        return sorted(self._own_entries, key=attrgetter('day'))[::-1]
 
 
 class StreamSelection:
