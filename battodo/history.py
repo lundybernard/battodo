@@ -423,6 +423,16 @@ class HistoryEntry:
         )
 
     @property
+    def actor(self) -> str | None:
+        """Who wrote the record, or None: a label, and no proof (ADR 0038)."""
+        raise NotImplementedError
+
+    @property
+    def front_end(self) -> str | None:
+        """What the writer used: `cli`, `tui`, `unknown`, or None."""
+        raise NotImplementedError
+
+    @property
     def attrs(self) -> dict[str, str]:
         """The attributes, in recorded order."""
         return self._event.attrs

@@ -22,6 +22,8 @@ class HistoryEvent:
     closes: bool
     changes: dict[str, tuple[str | None, str | None]]
     attrs: dict[str, str]
+    actor: str | None
+    front_end: str | None
 
     @classmethod
     def of_entry(cls, entry: HistoryEntry) -> 'HistoryEvent':
@@ -39,6 +41,8 @@ class HistoryEvent:
                 name: _texts(*step) for name, step in entry.changes.items()
             },
             attrs={name: f'{value}' for name, value in entry.attrs.items()},
+            actor=None,
+            front_end=None,
         )
 
 

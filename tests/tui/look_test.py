@@ -119,7 +119,7 @@ TASK = """\
 HISTORY = """\
                               battodo — /a/source
  History: A task
- 2026-10-02  Note
+ 2026-10-02  Note · agent
              A note
 
 

@@ -99,11 +99,16 @@ class HistoryPage:
 
 @dataclass(frozen=True)
 class EventBlock:
-    """One event: its day, what it did, and the lines of its details."""
+    """One event: its day, what it did, and the lines of its details.
+
+    `writer` ends the line of the headline. It is empty where the record
+    names no writer.
+    """
 
     day: str
     headline: str
     details: tuple[Entry, ...]
+    writer: str
 
 
 class _Event:
@@ -152,7 +157,7 @@ class _Event:
     @property
     def block(self) -> EventBlock:
         """The texts of the event."""
-        return EventBlock(self._event.day, self._headline, self._details)
+        return EventBlock(self._event.day, self._headline, self._details, '')
 
     @property
     def _headline(self) -> str:

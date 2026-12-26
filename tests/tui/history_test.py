@@ -7,6 +7,8 @@ from unittest import IsolatedAsyncioTestCase
 from textual.pilot import Pilot
 
 from battodo.tui.app import TodoApp
+from battodo.tui.history_page import EventBlock
+from battodo.tui.history_screen import EventScroll
 from tests.journals import ENVELOPE, a_record, write_journal
 from tests.sources import source_dir, write
 
@@ -175,6 +177,34 @@ class HistoryScreenTests(IsolatedAsyncioTestCase):
                 ('Priority  3', 'dim', ''),
             ],
         )
+
+    async def test_writer(t) -> None:
+        add = ENVELOPE | a_record('TaskAdded', 'ab12cd', snapshot=SNAPSHOT)
+        metadata = {'actor': 'a-writer', 'front_end': 'tui'}
+        write_journal(t.source, [add | {'metadata': metadata}])
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await open_history(pilot)
+            (headline,) = app.screen.query('#events > *')
+            ret = (event_lines(app), styles(headline, 0))
+
+        line = '2026-10-02  Added · a-writer, tui'
+        t.assertEqual(ret, ([line], ['dim', 'bold', 'dim']))
+
+    async def test_writer_markup(t) -> None:
+        write_events(t.source, ADD)
+        app = todo_app(t, t.source)
+        block = EventBlock('2026-10-02', 'Added', (), ' · a[b]')
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await open_history(pilot)
+            app.screen.query_one(EventScroll).show((block,), '')
+            await pilot.pause()
+            ret = event_lines(app)
+
+        # No record can hold such a name, so no journal shows this line.
+        t.assertEqual(ret, ['2026-10-02  Added · a[b]'])
 
     async def test_scroll(t) -> None:
         write_events(t.source, *[NOTE] * 5)

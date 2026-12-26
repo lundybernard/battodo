@@ -198,12 +198,21 @@ class PageTests(TestCase):
             closes=False,
             changes={name: (text, None), 'title': (None, text)},
             attrs={'note': text, name: text},
+            actor=text,
+            front_end=name,
         )
 
         answer = Answer(History(title, (event,)), (text,), name)
         page = HistoryPage(answer)
 
         (block,) = page.blocks
+        writer = {
+            (True, True): f' · {text}, {name}',
+            (True, False): f' · {text}',
+            (False, True): f' · via {name}',
+            (False, False): '',
+        }[bool(text), bool(name)]
+        t.assertEqual(block.writer, replaced(writer))
         heading = f'History: {title}' if title else 'History'
         t.assertEqual(page.heading, replaced(heading))
         t.assertFalse(steered(block.headline))

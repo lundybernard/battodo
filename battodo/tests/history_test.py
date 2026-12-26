@@ -628,6 +628,16 @@ class HistoryEntryTests(TestCase):
             ret = t.he.day
             t.assertEqual(ret, date(2026, 9, 30))
 
+    def test_actor(t) -> None:
+        t.he._event = Mock(spec=['actor'])
+        ret = t.he.actor
+        t.assertIs(ret, t.he._event.actor)
+
+    def test_front_end(t) -> None:
+        t.he._event = Mock(spec=['front_end'])
+        ret = t.he.front_end
+        t.assertIs(ret, t.he._event.front_end)
+
     def test_attrs(t) -> None:
         ret = t.he.attrs
         t.assertIs(ret, t.event.attrs)

@@ -27,8 +27,15 @@ class HistoryEventTests(TestCase):
                 closes=False,
                 changes={'P': (None, '3'), 'DUE': ('a day', None)},
                 attrs={'note': '4'},
+                actor=None,
+                front_end=None,
             )
             t.assertEqual(ret, event)
+
+        with t.subTest('the writer and the front end'):
+            entry = an_entry(actor='a-writer', front_end='tui')
+            ret = HistoryEvent.of_entry(entry)
+            t.assertEqual((ret.actor, ret.front_end), ('a-writer', 'tui'))
 
         for label, values in (
             ('the kind', {'kind': NoText()}),
@@ -61,5 +68,7 @@ def an_entry(**values: Any) -> Mock:
         'closes': False,
         'changes': {},
         'attrs': {},
+        'actor': None,
+        'front_end': None,
     }
     return Mock(spec=[*own], **{**own, **values})

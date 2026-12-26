@@ -92,6 +92,41 @@ class JournalEventTests(TestCase):
         ret = t.je.occurred_at
         t.assertEqual(ret, datetime(2026, 10, 2, 8, 30, tzinfo=UTC))
 
+    def test_actor(t) -> None:
+        for name, metadata, expected in (
+            ('the recorded name', {'actor': 'a-writer'}, 'a-writer'),
+            ('none where the record names nobody', {}, None),
+        ):
+            with t.subTest(name):
+                t.raw['metadata'] = metadata
+                ret = t.je.actor
+                t.assertEqual(ret, expected)
+
+    def test_front_end(t) -> None:
+        for name, metadata, expected in (
+            ('the recorded front end', {'front_end': 'tui'}, 'tui'),
+            ('none where the record names nothing', {}, None),
+        ):
+            with t.subTest(name):
+                t.raw['metadata'] = metadata
+                ret = t.je.front_end
+                t.assertEqual(ret, expected)
+
+    def test__metadata(t) -> None:
+        with t.subTest('absent reads as empty'):
+            ret = t.je._metadata
+            t.assertEqual(ret, {})
+
+        with t.subTest('a damaged part reads as empty'):
+            t.raw['metadata'] = 'a text'
+            ret = t.je._metadata
+            t.assertEqual(ret, {})
+
+        with t.subTest('the recorded part'):
+            t.raw['metadata'] = {'actor': 'a-writer'}
+            ret = t.je._metadata
+            t.assertIs(ret, t.raw['metadata'])
+
     def test_attrs(t) -> None:
         with t.subTest('absent reads as none'):
             ret = t.je.attrs

@@ -2,7 +2,7 @@ from typing import Any
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
-from ..author import Author, RefusalError
+from ..author import Author, RefusalError, known_actor, known_front_end
 
 SRC = 'battodo.author'
 
@@ -145,3 +145,39 @@ class AuthorTests(TestCase):
                     f'unknown front end {front_end!r}; choose one of cli, tui',
                 )
                 t.assertEqual(caught.exception.field, 'front_end')
+
+
+class KnownActorTests(TestCase):
+    """Unit tests for battodo.author.known_actor."""
+
+    def test_form(t) -> None:
+        for value, expected in (
+            ('a-writer', 'a-writer'),
+            ('uid:1000', 'uid:1000'),
+            ('a writer', None),
+            ('', None),
+            (None, None),
+            (5, None),
+            (['a-writer'], None),
+        ):
+            with t.subTest(value=value):
+                ret = known_actor(value)
+                t.assertEqual(ret, expected)
+
+
+class KnownFrontEndTests(TestCase):
+    """Unit tests for battodo.author.known_front_end."""
+
+    def test_form(t) -> None:
+        for value, expected in (
+            ('cli', 'cli'),
+            ('tui', 'tui'),
+            ('web', 'unknown'),
+            ('', None),
+            (None, None),
+            (5, None),
+            (['tui'], None),
+        ):
+            with t.subTest(value=value):
+                ret = known_front_end(value)
+                t.assertEqual(ret, expected)

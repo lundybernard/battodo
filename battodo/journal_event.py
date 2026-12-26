@@ -62,6 +62,21 @@ class JournalEvent:
         return datetime.fromisoformat(self.raw['occurred_at'])
 
     @property
+    def actor(self) -> str | None:
+        """Who wrote the record, or None where it names nobody."""
+        raise NotImplementedError
+
+    @property
+    def front_end(self) -> str | None:
+        """What the writer used, or None where the record names nothing."""
+        raise NotImplementedError
+
+    @property
+    def _metadata(self) -> dict[str, Any]:
+        """What the record says of its write. A damaged part reads as empty."""
+        raise NotImplementedError
+
+    @property
     def attrs(self) -> dict[str, str]:
         """The attributes, in recorded order. Absent reads as none."""
         return self._payload.get('attrs', {})

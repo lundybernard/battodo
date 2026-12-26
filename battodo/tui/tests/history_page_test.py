@@ -88,8 +88,8 @@ class HistoryPageTests(TestCase):
             ret = t.page.blocks
 
             blocks = (
-                EventBlock('2026-10-02', 'Scratched', ()),
-                EventBlock('2026-10-02', 'Added', ()),
+                EventBlock('2026-10-02', 'Scratched', (), ''),
+                EventBlock('2026-10-02', 'Added', (), ''),
             )
             t.assertEqual(ret, blocks)
 
@@ -141,6 +141,23 @@ class EventBlockTests(TestCase):
                 t.page._history = a_read(event)
                 (ret,) = t.page.blocks
                 t.assertEqual(ret.headline, expected)
+
+    def test_writer(t) -> None:
+        for label, actor, front_end, expected in (
+            ('both', 'a-writer', 'tui', ' · a-writer, tui'),
+            ('the actor only', 'a-writer', None, ' · a-writer'),
+            ('the front end only', None, 'cli', ' · via cli'),
+            ('an unknown front end', None, 'unknown', ' · via unknown'),
+            ('neither', None, None, ''),
+            ('a control character', 'a\x1bb', 'c\nd', ' · a\ufffdb, c\ufffdd'),
+        ):
+            with t.subTest(label):
+                event = an_event('TaskAdded', actor=actor, front_end=front_end)
+                t.page._history = a_read(event)
+
+                (ret,) = t.page.blocks
+
+                t.assertEqual(ret.writer, expected)
 
     def test_details(t) -> None:
         for label, event, expected in (
@@ -274,5 +291,12 @@ def updated(changes: dict[str, Any], **values: Any) -> HistoryEvent:
 
 def an_event(kind: str, **values: Any) -> HistoryEvent:
     """One event, with `values` in place of the empty ones."""
-    empty = {'changes': {}, 'attrs': {}, 'reopen': False, 'closes': False}
+    empty = {
+        'changes': {},
+        'attrs': {},
+        'reopen': False,
+        'closes': False,
+        'actor': None,
+        'front_end': None,
+    }
     return HistoryEvent('2026-10-02', kind, **{**empty, **values})
