@@ -141,16 +141,35 @@ neither reason can go stale, and nothing reports it.
   unit, integration, behavioral, and cli tests against that install. It
   runs outside `pixi run`, because a task activates the project
   environment, and a user's install does not have one.
+- Each phase of a PR has its own task:
+  - Dev loop, at each commit: `check` runs the fast gate, the same tasks
+    as `tests`.
+  - Dev loop, while you write a test: `test-module <module>` runs one test
+    module by its dotted name, such as `tests.property.rank_test`. The
+    command `pixi run -e mutation _mutate 'battodo.rank.*'` runs the
+    mutants of one module and prints their results.
+  - Final review: `final-check` runs the heavy gates one time per PR:
+    `matrix`, then `fuz` with the `ci` profile, then `mutate` and the list
+    of its survivors. It stops at the first failure, and the last
+    `Pixi task` line of the output names the gate. After it passes, run
+    `scripts/check-install.sh`. A finding goes back to the dev loop as a
+    fixup. Then run again the gate that gave the finding and each gate
+    that did not start. For the property gate, that is
+    `HYPOTHESIS_PROFILE=ci pixi run fuz`. A fixup that changes production
+    code outside the finding gets a full `final-check`. The heavy gates
+    take many minutes, so they stay out of the dev loop.
 - Lint before you push. `pixi run lint` runs `ruff check` and
   `ruff format --check` with the repo settings: single quotes, 79-column
   lines. The CI lint job runs the same task.
-- At the PR tip, run `pixi run mutate` and `pixi run fuz` (the property
-  suite). The mutation target is zero surviving mutants; list each
-  survivor in the PR notes. The CI `mutate` job runs the same task, and
-  a survivor does not fail it. After a rename, remove or move aside
-  `mutants/` before the run, because it still maps the tests to the old
-  name. Then read `pixi run -e mutation mutmut results`, because exit
-  code 0 does not prove that no mutant survives.
+- The mutation target is zero surviving mutants; list each survivor in
+  the PR notes. The CI `mutate` job runs the `mutate` task, and a
+  survivor does not fail it. `final-check` starts its mutation run cold.
+  Before any other full mutation run, remove or move aside `mutants/`,
+  because mutmut keeps an old result when only a test changed, and after
+  a rename it still maps the tests to the old name. After a full run,
+  read `pixi run -e mutation mutmut results`, because exit code 0 does
+  not prove that no mutant survives. `final-check` prints that list as
+  its last step.
 - The `mutate` task runs mutmut through `scripts/mutmut_properties.py`,
   so the gate covers the body of a `@property` and of a
   `@cached_property`. Start each run through the task, and remove a

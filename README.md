@@ -487,7 +487,7 @@ A config file sets the same value; see
 Tasks run through pixi, in isolated environments.
 
 ```bash
-pixi run tests        # the full gate: lint, typecheck, and the four suites below
+pixi run tests        # the fast gate: lint, typecheck, and the four suites below
 pixi run matrix       # the four suites on each supported Python
 pixi run unit         # unit suite under coverage, gated at 100%
 pixi run integration  # integration suite only
@@ -497,6 +497,10 @@ pixi run test         # unit suite only, no coverage, no gate
 pixi run typecheck    # mypy
 pixi run lint         # ruff check + ruff format --check
 ```
+
+Three tasks name a phase of a PR: `test-module <module>` runs one test
+module, `check` runs the same tasks as `tests` at each commit, and
+`final-check` runs the heavy gates one time, in the final review.
 
 Tests are stdlib `unittest`. Unit tests live beside the code they cover,
 under `battodo/**/tests/`.
