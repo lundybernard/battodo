@@ -38,6 +38,10 @@ read 2026-10-19 at mutmut 3.8.0 (`HISTORY.rst`). battodo locks 3.8.0
     equal copy of each `return` statement, and start without `mutants/`.
     Every mutant must then survive, because none changes the code. Remove
     `mutants/` after the run.
+- mutmut 3.8.0 has no option that splits a run over several machines. With
+  `MUTATION_SHARE=<number>/<count>`, the script gives mutmut one share of the
+  mutants (#367). `mutmut results` still lists the mutants of the other
+  shares, as `not checked`, so read the report at the end of the run.
 
 ## Resolved upstream
 

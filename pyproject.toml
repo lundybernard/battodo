@@ -156,7 +156,8 @@ lint = { depends-on = [{ task = "_lint", environment = "lint" }] }
 # One class of gate: both stay outside the `tests` aggregator, and
 # final-check runs them.
 # mutate: the target is zero surviving mutants. The command
-# `pixi run -e mutation mutmut results` lists the survivors.
+# `pixi run -e mutation mutmut results` lists the survivors. The variable
+# MUTATION_SHARE=1/4 runs the first of four equal shares of the mutants.
 mutate = { depends-on = [{ task = "_mutate", environment = "mutation" }] }
 # fuz: the property suite searches with random inputs. The
 # HYPOTHESIS_PROFILE variable picks the budget: dev runs 100 examples,
@@ -247,7 +248,7 @@ _typecheck = "mypy battodo scripts tests"
 pytest = "*"
 
 [tool.pixi.feature.mutation.pypi-dependencies]
-# scripts/mutmut_properties.py replaces two functions of mutmut 3.8.
+# scripts/mutmut_properties.py replaces functions of mutmut 3.8.
 # `pixi update` obeys this bound: check for mutmut 3.9 by hand.
 mutmut = ">=3.8,<3.9"
 
