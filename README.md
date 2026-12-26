@@ -47,6 +47,7 @@ A task opens its fields, its description, its subtasks, and its notes.
 | `d` | on a task: complete it, after a question |
 | `x` | on a task: scratch it, after a question |
 | `o` | on the home screen or a list: open the form of a new task |
+| `o` | on a task: open the form of a new subtask |
 | `J`, `K` | scroll a long message at the top down, or up |
 | `r` | read the source again |
 | `q` or `ctrl+c` | quit. While text is selected, `ctrl+c` copies it |
@@ -141,6 +142,27 @@ stands on the new task, if the screen shows it, and the line at the top holds
 its id. After a refusal, the form stays open with your text, and a `!` marks
 the field. If an error leaves open whether the task is in the list, the UI
 says so and does not add the task again by itself.
+
+On a task, `o` opens the same form for a new subtask, after the same time
+without a key. The form names the task and its list, and it has no priority,
+because a subtask takes none. The new subtask becomes the last one directly
+below the task of the page, wherever the cursor stands. A task without an id
+opens no form, and the UI shows the command that gives it one. After the
+write, the page stays open with the cursor on the new subtask. The first
+`space` there only asks you to wait a moment. When you send the form, the UI
+reads the task again. If the task is not open any more, the UI writes nothing.
+If its title or its list changed before this read, the UI writes nothing
+either: the form shows the new ones, and an `enter` a second or more later
+adds the subtask there. If they change between this read and the write, the
+task still gets the subtask, by its id, and the message names the task as the
+UI read it.
+
+An `o` that you type by accident can open this form, also inside a text. If
+the `o` comes half a second or more after another key, the form opens and
+takes the rest of the line, and a later `enter` adds that as a subtask. The
+list screens do the same with a new task. One typed line adds at most one
+subtask or task. A paste adds nothing if the terminal marks it, or if its keys
+come less than 0.05 seconds apart.
 
 A field shows one `�` for each character that a screen cannot show, and the
 form tells you so. The task gets the character that you typed. A copy or a cut
