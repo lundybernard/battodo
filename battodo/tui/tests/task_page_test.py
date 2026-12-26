@@ -29,6 +29,7 @@ BARE = {
     'children': [],
     'open_subtasks': [],
 }
+STEP = Closing('a-list', 'st01ab', 'A step', scratch=False)
 
 
 class TaskPageTests(TestCase):
@@ -148,17 +149,36 @@ class TaskPageTests(TestCase):
 
             ret = t.page.outline
 
-            another = 'Another [DUE:2026-08-05] [REPEAT:7d]'
+            above = ('A \x1btask',)
             t.assertEqual(
                 ret,
                 (
-                    OutlineLine('st01\x1b', 'A \ufffdstep', 0, False, True),
                     OutlineLine(
-                        None, 'A part [LOE:2] [TAGS:a,b]', 1, True, False
+                        'st01\x1b',
+                        'A \ufffdstep',
+                        0,
+                        False,
+                        a_closing('A \nstep', 'st01\x1b', above, subtasks=1),
                     ),
-                    OutlineLine(None, another, 0, True, False),
+                    OutlineLine(
+                        None,
+                        'A part [LOE:2] [TAGS:a,b]',
+                        1,
+                        True,
+                        a_closing('A part', '', ('A \nstep', *above)),
+                    ),
+                    OutlineLine(
+                        None,
+                        'Another [DUE:2026-08-05] [REPEAT:7d]',
+                        0,
+                        True,
+                        a_closing('Another', '', above, due='2026-08-05'),
+                    ),
                 ),
             )
+            # The comparison of two closes leaves these titles out.
+            titles = [line.closing.above for line in ret]
+            t.assertEqual(titles, [above, ('A \nstep', *above), above])
 
         with t.subTest('a closed task'):
             t.category.rows = []
@@ -271,7 +291,7 @@ class OutlineLineTests(TestCase):
             (2, True, '    [ ] '),
         ):
             with t.subTest(mark):
-                line = OutlineLine(None, 'A step', depth, is_open, False)
+                line = OutlineLine(None, 'A step', depth, is_open, STEP)
                 ret = line.entry
                 t.assertEqual(ret, Entry(mark, 'A step'))
 
@@ -283,7 +303,7 @@ class CursorPositionTests(TestCase):
         for states, expected in (((False, True, True), 1), ((False,) * 2, 0)):
             with t.subTest(states):
                 lines = [
-                    OutlineLine('st01ab', 'A step', 0, is_open, False)
+                    OutlineLine('st01ab', 'A step', 0, is_open, STEP)
                     for is_open in states
                 ]
 
@@ -365,9 +385,16 @@ def titled(blocks: list[Block]) -> list[tuple[str, tuple[Entry, ...]]]:
 def outline(ids: str) -> list[OutlineLine]:
     """An open line for each letter of `ids`. A `-` stands for no id."""
     return [
-        OutlineLine(None if name == '-' else name, 'A step', 0, True, False)
+        OutlineLine(None if name == '-' else name, 'A step', 0, True, STEP)
         for name in ids
     ]
+
+
+def a_closing(
+    title: str, task_id: str, above: tuple[str, ...], **values: Any
+) -> Closing:
+    """The close of a subtask in the list of `TaskPageTests`."""
+    return Closing('a\tlist', task_id, title, False, above=above, **values)
 
 
 def a_task(**values: Any) -> Mock:

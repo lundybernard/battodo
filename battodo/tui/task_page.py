@@ -85,7 +85,9 @@ class TaskPage:
     @property
     def outline(self) -> tuple['OutlineLine', ...]:
         """A line for each task below the task."""
-        return _Outline(self._row.task).lines if self._row else ()
+        if self._row is None:
+            return ()
+        return _Outline(self._key.list_name, self._row.task).lines
 
     @property
     def notes(self) -> tuple['Entry', ...]:
@@ -244,15 +246,14 @@ class OutlineLine:
     """The line of one task below the open one.
 
     `task_id` is the stored id, or None. No widget shows it. `depth` is 0 for
-    a direct subtask. An open task at any depth below the line counts for
-    `has_open_children`.
+    a direct subtask. `closing` is the close that a tick of the line writes.
     """
 
     task_id: str | None
     text: str
     depth: int
     is_open: bool
-    has_open_children: bool
+    closing: Closing
 
     @property
     def entry(self) -> Entry:
@@ -262,11 +263,17 @@ class OutlineLine:
 
 
 class _Outline:
-    """The tasks below a task, in the order in which `btodo` shows them."""
+    """The tasks below a task, in the order in which `btodo` shows them.
 
-    def __init__(self, task: TaskNode, depth: int = 0) -> None:
+    `above` holds the titles of the tasks above that task, the nearest first.
+    """
+
+    def __init__(
+        self, list_name: str, task: TaskNode, above: tuple[str, ...] = ()
+    ) -> None:
+        self._list_name = list_name
         self._task = task
-        self._depth = depth
+        self._above = above
 
     @property
     def lines(self) -> tuple[OutlineLine, ...]:
@@ -276,20 +283,26 @@ class _Outline:
             for subtask in self._task.children
             for line in (
                 self._line(subtask),
-                *_Outline(subtask, self._depth + 1).lines,
+                *_Outline(self._list_name, subtask, self._titles).lines,
             )
         )
 
     def _line(self, task: TaskNode) -> OutlineLine:
         """The title and the fields of a direct subtask."""
-        text = f'{one_line(task.title)}{_fields(task)}'
         return OutlineLine(
             task.task_id,
-            text,
-            self._depth,
+            f'{one_line(task.title)}{_fields(task)}',
+            len(self._above),
             is_open=not task.done,
-            has_open_children=bool(task.open_subtasks),
+            closing=Closing.of_task(
+                self._list_name, task, scratch=False, above=self._titles
+            ),
         )
+
+    @property
+    def _titles(self) -> tuple[str, ...]:
+        """The titles of the tasks above a direct subtask."""
+        return self._task.title, *self._above
 
 
 def _fields(task: TaskNode) -> str:

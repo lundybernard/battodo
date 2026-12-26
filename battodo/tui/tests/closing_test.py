@@ -39,6 +39,12 @@ class ClosingTests(TestCase):
                     ),
                 )
 
+        with t.subTest('a subtask'):
+            ret = Closing.of_task(
+                'a-list', task, scratch=False, above=('A group', 'A task')
+            )
+            t.assertEqual(ret.above, ('A group', 'A task'))
+
     def test_require_id(t) -> None:
         with t.subTest('a task with an id'):
             t.closing.require_id()
