@@ -48,6 +48,7 @@ from .lock import LockedError, SourceLock
 from .mutate import (
     Addition,
     Backfill,
+    LastSubtask,
     ListCreation,
     ListUpdate,
     Reopen,
@@ -60,6 +61,7 @@ from .receipt import (
     TaskReceipt,
 )
 from .refusal import (
+    LastSubtaskError,
     NestedMoveError,
     OpenTaskError,
     RefusalError,
@@ -75,6 +77,7 @@ __all__ = [
     'DEFAULT_PERIOD',
     'PERIODS',
     'FrontEnd',
+    'LastSubtaskError',
     'LockedError',
     'NestedMoveError',
     'OpenTaskError',
@@ -625,6 +628,7 @@ def complete_item(
     attrs: str | None = None,
     note: str | None = None,
     exact_id: bool = False,
+    last_subtask: LastSubtask = 'finish',
 ) -> TaskReceipt:
     """Complete the task `selector` names, or scratch it.
 
@@ -651,6 +655,11 @@ def complete_item(
     exact_id : bool
         Whether the selector must be the exact id of the task. A part of
         a title then does not count (ADR 0041).
+    last_subtask : LastSubtask
+        What to do where the close of a subtask also completes its
+        top-level task: 'finish' writes every close, and 'refuse' raises
+        LastSubtaskError (ADR 0043). A scratch completes no other task,
+        so 'refuse' does not stop it.
 
     Returns
     -------
@@ -672,6 +681,9 @@ def complete_item(
         The attributes do not read, `date` is not an ISO date, an open
         subtask below the task repeats, or the list changed since the
         read. Raised before anything is written.
+    LastSubtaskError
+        `last_subtask` is 'refuse', and the close of the subtask also
+        completes its top-level task. Raised before anything is written.
     LockedError
         Another process keeps the lock of the source. Raised before
         anything is written.
@@ -685,7 +697,10 @@ def complete_item(
         if exact_id:
             task.selection.require_id()
         completion = task.complete(
-            attrs=checked, scratched=scratch, author=author
+            attrs=checked,
+            scratched=scratch,
+            last_subtask=last_subtask,
+            author=author,
         )
         return TaskReceipt.from_write(completion, completion.entries)
 

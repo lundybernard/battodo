@@ -8,7 +8,8 @@ must not copy a rule of the CLI or parse its output.
 The components decide what passes through the door in each direction: the
 objects of a read, the result of a write, the refusals, and the two facts
 that a front end adds to a journal record. Two more extend `update` for an
-edit form, and one says which task an id names.
+edit form, one says which task an id names, and one lets a front end ask
+before a last subtask completes its task.
 
 Branch: `library-door-adr` — Refs: #203 (the prototype of the terminal UI)
 
@@ -30,3 +31,4 @@ Branch: `library-door-adr` — Refs: #203 (the prototype of the terminal UI)
 | [0039](0039-update-can-refuse-a-reopen.md) | Update can refuse a reopen | Accepted |
 | [0040](0040-update-sets-the-effort.md) | Update sets the effort | Accepted |
 | [0041](0041-a-call-can-require-the-exact-id.md) | A call can require the exact id | Accepted |
+| [0043](0043-a-close-can-refuse-the-last-subtask.md) | A close can refuse the last subtask | Accepted |

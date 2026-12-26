@@ -4,18 +4,21 @@ from datetime import date
 from functools import cached_property
 from itertools import pairwise
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from ..author import Author
 from ..journal import COMPLETED_EVENT, SCRATCHED_EVENT, Event
 from ..lists import TodoSource
 from ..parser import Ancestry, TaskNode, TodoDocument
-from ..refusal import RepeatingSubtaskError
+from ..refusal import LastSubtaskError, RepeatingSubtaskError
 from ..repeat import next_due
 from .changeset import Changeset, LogEntry
 from .task_event import TaskEvent
 from .task_id import TaskId
 from .task_reference import TaskReference
+
+# What the close of a subtask does where it also completes the top-level task.
+LastSubtask = Literal['finish', 'refuse']
 
 
 class Completion:
@@ -27,7 +30,9 @@ class Completion:
     and loses only its children, so it completes no parent. Once the
     top-level task is done its whole block goes. A scratch drops the
     block of the task without completing it: nothing cascades, and
-    nothing is rescheduled.
+    nothing is rescheduled. With `last_subtask` as 'refuse', the write
+    refuses the close of a subtask that completes the top-level task
+    (ADR 0043).
     """
 
     def __init__(
@@ -35,10 +40,12 @@ class Completion:
         task: TaskReference,
         attrs: dict[str, str] | None = None,
         scratched: bool = False,
+        last_subtask: LastSubtask = 'finish',
     ) -> None:
         self._task = task
         self._attrs = attrs
         self._scratched = scratched
+        self._last_subtask = last_subtask
         self.warnings: tuple[str, ...] = ()
 
     def write(self, author: Author) -> None:
@@ -63,6 +70,9 @@ class Completion:
             The selector does not name exactly one open task.
         RefusalError
             An open subtask below a completed task repeats.
+        LastSubtaskError
+            The caller refuses the close of a subtask that completes the
+            top-level task, and this close is one.
         RepeatError
             A completed recurring task carries a `[REPEAT:]` btodo cannot
             read, or one whose next date passes the year 9999.
@@ -100,6 +110,7 @@ class Completion:
     def _text(self) -> str:
         """The list once the completion is written."""
         self._refuse_repeating_subtask()
+        self._refuse_last_subtask()
         return self._document.text
 
     def _refuse_repeating_subtask(self) -> None:
@@ -113,6 +124,18 @@ class Completion:
             self._task.node.title,
             self._subtask_name,
             self._subtask_selector,
+        )
+
+    def _refuse_last_subtask(self) -> None:
+        """Refuse a close that completes the top-level task, if asked to."""
+        if self._last_subtask == 'finish' or not self._completes_root:
+            return
+        raise LastSubtaskError(
+            self._root.title,
+            self._root.task_id,
+            repeats=bool(self._root.repeat),
+            # The first ancestry is that of the top-level task itself.
+            subtask_count=len(self._root.ancestries) - 1,
         )
 
     @property
@@ -142,6 +165,16 @@ class Completion:
     def _subtask_selector(self) -> str:
         """What names the repeating subtask to an update."""
         return self._subtask.task_id or repr(self._subtask.title)
+
+    @property
+    def _completes_root(self) -> bool:
+        """Whether the close of a subtask completes the top-level task too."""
+        return self._task.node is not self._root and self._lines.root_done
+
+    @property
+    def _root(self) -> TaskNode:
+        """The top-level task that holds the task, or the task itself."""
+        return self._task.ancestry[0]
 
     @cached_property
     def _lines(self) -> 'CompletionLines':
@@ -290,7 +323,7 @@ class CompletionLines:
             return {}
         due = next_due(node.fields['REPEAT'], self._day)
         fields = {'DUE': due.isoformat()}
-        if self._root_done:
+        if self.root_done:
             fields['ADDED'] = self._day.isoformat()
         return fields
 
@@ -340,7 +373,7 @@ class CompletionLines:
             return set().union(
                 *(child.block for child in self._recurrence.children)
             )
-        if self._root_done:
+        if self.root_done:
             return self._ancestry[0].block
         return set()
 
@@ -356,7 +389,7 @@ class CompletionLines:
         return self.ancestries[-1].node
 
     @property
-    def _root_done(self) -> bool:
+    def root_done(self) -> bool:
         """Whether the close finishes the top-level task."""
         return not self.ancestries[-1].nested
 

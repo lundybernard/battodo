@@ -602,6 +602,7 @@ class CompleteItemTests(TestCase):
             t.task.complete.assert_called_once_with(
                 attrs=t.SuppliedAttributes.return_value.checked,
                 scratched=False,
+                last_subtask='finish',
                 author=t.author,
             )
 
@@ -636,6 +637,26 @@ class CompleteItemTests(TestCase):
             t.task.complete.assert_called_once_with(
                 attrs=t.SuppliedAttributes.return_value.checked,
                 scratched=True,
+                last_subtask='finish',
+                author=t.author,
+            )
+
+        with t.subTest('a refused last subtask reaches the close'):
+            t.task.complete.reset_mock()
+            t.SuppliedAttributes.reset_mock()
+
+            complete_item(
+                t.conf,
+                t.now,
+                front_end='cli',
+                selector='a selector',
+                last_subtask='refuse',
+            )
+
+            t.task.complete.assert_called_once_with(
+                attrs=t.SuppliedAttributes.return_value.checked,
+                scratched=False,
+                last_subtask='refuse',
                 author=t.author,
             )
 
