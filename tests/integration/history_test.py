@@ -170,6 +170,27 @@ class TaskHistoryTests(TestCase):
                 ret = history_of(t.dir, selector).entries
                 t.assertEqual([described(entry) for entry in ret], expected)
 
+    def test_every_entry(t) -> None:
+        cases: dict[str, tuple[str, list[Any]]] = {
+            'an add': ('ao01ab', [('TaskAdded', date(2026, 8, 3), {})]),
+            'a plain update beside a reopen': (
+                'rt01ab',
+                [
+                    ('TaskUpdated', date(2026, 8, 10), {}),
+                    ('TaskUpdated', date(2026, 8, 9), {}),
+                    ('TaskCompleted', date(2026, 8, 8), {}),
+                ],
+            ),
+            'without the close of a child that the stream holds': (
+                'no01ab',
+                [],
+            ),
+        }
+        for name, (selector, expected) in cases.items():
+            with t.subTest(name):
+                ret = history_of(t.dir, selector).every_entry
+                t.assertEqual([described(entry) for entry in ret], expected)
+
 
 class StreamSelectionTests(TestCase):
     """Contract tests for battodo.history.StreamSelection."""

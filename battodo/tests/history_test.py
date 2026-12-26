@@ -144,6 +144,19 @@ class TaskHistoryTests(TestCase):
             ],
         )
 
+    @patch.object(TaskHistory, '_own_entries', new_callable=PropertyMock)
+    def test_every_entry(t, own_entries: PropertyMock) -> None:
+        added = an_entry('TaskAdded', date(2026, 9, 1), {})
+        updated = an_entry('TaskUpdated', date(2026, 9, 30), {})
+        backdated = an_entry('TaskCompleted', date(2026, 9, 2), {})
+        reopened = an_entry('TaskUpdated', date(2026, 9, 30), {})
+        own_entries.return_value = [added, updated, backdated, reopened]
+
+        ret = t.th.every_entry
+
+        # Newest first by day, and the later event first in a tie.
+        t.assertEqual(ret, [reopened, updated, backdated, added])
+
 
 class StreamSelectionTests(TestCase):
     """Unit tests for battodo.history.StreamSelection."""

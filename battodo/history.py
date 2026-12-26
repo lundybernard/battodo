@@ -146,6 +146,11 @@ class TaskHistory:
             for event in self._stream.own_events
         ]
 
+    @property
+    def every_entry(self) -> list['HistoryEntry']:
+        """Each event of the task's own, in the order of `entries`."""
+        raise NotImplementedError
+
 
 class StreamSelection:
     """The stream of the journal a selector names (ADR 0022).
