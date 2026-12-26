@@ -248,11 +248,12 @@ class Entry:
 
     `mark` holds no stored text: it is the label of a field, the box of a
     subtask, the day of a note, or an indent. A widget gives it a style of
-    its own.
+    its own. A form shows no more than one line of a text that `is_cut`.
     """
 
     mark: str
     text: str
+    is_cut: bool = False
 
 
 class _Fields:
