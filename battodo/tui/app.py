@@ -245,7 +245,8 @@ class TodoApp(App[None]):
     def _show_after(self, outcome: Outcome) -> None:
         """Leave the screen of a write that is done, or show it again.
 
-        The user can stand on another screen by this time, and stays there.
+        The user can stand on another screen by this time, and stays there. A
+        page of lines stays too, because it shows more than one task.
         """
         self._session.end(outcome)
         quits, self._quits = self._quits, False
@@ -253,8 +254,8 @@ class TodoApp(App[None]):
             self.exit()
             return
         self._asker.follow(outcome)
-        leaves = outcome.written and not outcome.stays
-        if leaves and self._asker.is_active:
+        stays = outcome.stays or isinstance(self._asker, LineScreen)
+        if outcome.written and not stays and self._asker.is_active:
             # The screen below shows itself.
             self.pop_screen()
         elif isinstance(self.screen, PageScreen | FormScreen):
