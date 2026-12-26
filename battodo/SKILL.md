@@ -32,8 +32,8 @@ description: Operate the btodo todo-list CLI — read ranked views, add, update,
   answer of `history` can miss events: it can show an old title, leave
   out a close, or not find a task. Tell the user about
   the warning before you add a task that `history` did not find.
-  A reopen is the exception: it refuses, and exits 1; see
-  [Reopen and move](#reopen-and-move).
+  A reopen and `list <list> create` are the exceptions: each refuses, and
+  exits 1; see [Reopen and move](#reopen-and-move) and [Write](#write).
 - Once the journal holds an import of the lists, btodo reads the lists
   from the journal, and an edit of a list file does not count. Each write
   goes to the journal first, and btodo then generates every list file from
@@ -227,6 +227,10 @@ btodo list <list> update [--title TITLE] [--parked yes|no]
   - `the lists in <source> are not in the journal yet: run
     scripts/import_lists.py from the btodo repository, then try again`: the
     source has list files and no import. Tell the user, who runs the import.
+  - `the list '<list>' is not created; a create reads the journal, and these
+    lines of <path> are unreadable: <line numbers>`, from `create` alone: an
+    unreadable line can hold a list with that name. Ask the user to repair
+    the line, as for a reopen; see [Reopen and move](#reopen-and-move).
   - `the list '<list>' exists already`, or `'<source>/<list>.md' exists:
     btodo does not overwrite it`: ask the user for another name.
   - `no list file can be named '<list>'`: the name is blank, starts with a

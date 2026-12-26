@@ -778,8 +778,9 @@ def create_list(
     ------
     RefusalError
         No list file can have the name, a list or a file has it already,
-        the title is refused, or the source has list files that are not in
-        the journal yet. Raised before anything is written.
+        the title is refused, the journal has an unreadable line, or the
+        source has list files that are not in the journal yet. Raised
+        before anything is written.
     LockedError
         Another process keeps the lock of the source. Raised before
         anything is written.
