@@ -15,6 +15,6 @@ defines it.
 from .attributes import SuppliedAttributes
 from .day import SuppliedDay
 from .description import SuppliedDescription
-from .edit import SuppliedEdit
+from .edit import CLEAR_TOKEN, SuppliedEdit
 from .fields import SuppliedFields
 from .text import SuppliedListTitle, SuppliedTitle
