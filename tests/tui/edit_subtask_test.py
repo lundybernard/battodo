@@ -49,6 +49,10 @@ NO_SUBTASK = (
     'this task has no subtask to change: press e to change the task itself'
 )
 WAIT = 'Wait two seconds, then press E again.'
+MOVED = (
+    'the list changed, and the cursor stands on another subtask: look at it, '
+    'then wait two seconds and press E again.'
+)
 OPEN = ('j', 'enter', 'j', 'E')
 
 
@@ -375,6 +379,41 @@ class EditSubtaskGuardTests(IsolatedAsyncioTestCase):
         t.source = source_dir(t)
         write(t.source, 'a-list', TASK, *THREE)
         t.start = after_real_keys()
+
+    async def test_moved_cursor(t) -> None:
+        steps = [f'  - [ ] Step {n} [ID:st{n:02}ab]' for n in range(20)]
+        for label, scrolls, place in (
+            ('a cursor on the screen', False, 'painted'),
+            ('a cursor that the user scrolled away from', True, 'cut'),
+        ):
+            with t.subTest(label):
+                write(t.source, 'a-list', TASK, *steps)
+                app = todo_app(t, t.source)
+
+                async with app.run_test(size=(80, 14)) as pilot:
+                    await pilot.press('j', 'enter', 'j')
+                    write(t.source, 'a-list', TASK, steps[0], *steps[2:])
+                    await press_at(pilot, t.start, 'r')
+                    if scrolls:
+                        app.screen.query_one('#task').scroll_end(animate=False)
+                        await pilot.pause()
+                        await pilot.pause()
+                    before = under_cursor(app)
+                    await press_at(pilot, t.start + 2, 'E')
+                    await unchanged(pilot)
+                    hint = ' '.join(shown(app, '#banner').split())
+                    first = (forms(app), hint)
+                    after = under_cursor(app)
+                    await press_at(pilot, t.start + 4, 'E')
+                    second = shown(app, '#target') if forms(app) else 'no form'
+
+                t.assertEqual(before, ('[ ] Step 2', place))
+                t.assertEqual(first, (0, MOVED))
+                t.assertEqual(after, ('[ ] Step 2', 'painted'))
+                t.assertEqual(
+                    second,
+                    'Edit subtask\nSubtask      Step 2\nList         a-list',
+                )
 
     async def test_paste(t) -> None:
         app = todo_app(t, t.source)
