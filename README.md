@@ -49,6 +49,7 @@ A task opens its fields, its description, its subtasks, and its notes.
 | `o` | on the home screen or a list: open the form of a new task |
 | `o` | on a task: open the form of a new subtask |
 | `e` | on a task: open the form that changes it |
+| `E` | on a task: open the form that changes the subtask under the cursor |
 | `J`, `K` | scroll a long message at the top down, or up |
 | `r` | read the source again |
 | `q` or `ctrl+c` | quit. While text is selected, `ctrl+c` copies it |
@@ -60,7 +61,7 @@ goes up to the fields. A second `G` goes to the end of the notes, and a second
 `g` to the title. While the cursor stands above the screen, `k` scrolls up by
 one line, so you can read the notes upward. While the cursor stands below the
 screen, `j` scrolls down by one line. A click puts the cursor on a subtask. The
-keys `d` and `x` act on the task of the page, not on the subtask under the
+keys `d`, `x` and `e` act on the task of the page, not on the subtask under the
 cursor. After a new read, the cursor stands on the same subtask, or on the
 nearest one that is left.
 
@@ -165,37 +166,46 @@ list screens do the same with a new task. One typed line adds at most one
 subtask or task. A paste adds nothing if the terminal marks it, or if its keys
 come less than 0.05 seconds apart.
 
-On a task, `e` opens a form with the title, the due date, the priority and the
-tags of the task of the page. The write takes only the fields that you change,
-and each other field stays as it is. An empty due date or an empty tags field
-clears it, and so does the word `None`, as on the command line. The form
-takes no title and no priority away. An `enter` without a change writes
-nothing. After the write, the page stays open, and the line at the top names
-each field that you changed, with its new text. A task without an id opens no
-form.
+On a task, `e` opens a form with the title, the due date, the priority, the
+tags, the effort and the repeat of the task of the page. The write takes only
+the fields that you change, and each other field stays as it is. An empty due
+date, tags, effort or repeat field clears it, and so does the word `None`, as
+on the command line. A new repeat leaves the due date as it is, until the next
+completion. The form takes no title and no priority away. An `enter` without a
+change writes nothing. After the write, the page stays open, and the line at
+the top names each field that you changed, with its new text. A task without
+an id opens no form.
 
-An `e` opens this form after half a second without a key. In the last two
-seconds, only a key that moves the cursor, a `space`, or the `enter` that
-opened the page can come before it. If your `e` comes sooner, the screen asks
-you to wait.
+An `E` opens the same form for the subtask under the cursor, without the
+priority, because a subtask takes none. The write changes that subtask alone,
+by its id, and the cursor then stands on it. A ticked subtask, a subtask
+without an id and a task without a subtask open no form, and the top of the
+screen says why. If a new read moved the cursor to another subtask, the first
+`E` only tells you so.
+
+An `e` or an `E` opens this form after half a second without a key. In the
+last two seconds, only a key that moves the cursor, a `space`, or the `enter`
+that opened the page can come before it. If your key comes sooner, the screen
+asks you to wait.
 
 Text that you type into the wrong window can change a title, at any typing
-speed. If a line starts with `e` and comes two seconds or more after the last
-key of a text, the form opens, the rest of the line goes to the end of the
+speed. If a line starts with `e` or `E` and comes two seconds or more after the
+last key of a text, the form opens, the rest of the line goes to the end of the
 title, and the `enter` of the line saves it. At a second or more per key, an
-`e` inside a line can do the same. Only these protect you: the wait of two
-seconds, the rule for a paste, the message that names the task and its new
-title, and the journal, which keeps the old title.
+`e` or an `E` inside a line can do the same. Only these protect you: the wait
+of two seconds, the rule for a paste, the message that names the task and its
+new title, and the journal, which keeps the old title.
 
 When you send this form, the UI reads the task again. If the title, the list,
-the due date, the priority or the tags changed, the UI writes nothing. The
-fields that you did not change then show the new values, your own texts stay,
-and an `enter` a second or more later saves them. The message names each field
-that you both changed, with the value that your text would replace. This
-comparison runs before the write takes the lock of the source, and the write
-can wait some seconds for the lock. The UI does not see a change by another
-writer in that time, and your text replaces it if both changed the same field.
-The journal keeps it.
+the due date, the priority, the tags, the effort or the repeat changed, the UI
+writes nothing. The fields that you did not change then show the new values,
+your own texts stay, and an `enter` a second or more later saves them. The
+message names each field that you both changed, with the value that your text
+would replace. Of a value over 36 characters, it shows only the start and the
+end. This comparison runs before the write takes the lock of the source, and
+the write can wait some seconds for the lock. The UI does not see a change by
+another writer in that time, and your text replaces it if both changed the same
+field. The journal keeps it.
 
 A field shows one `�` for each character that a screen cannot show, and the
 form tells you so. The text of the task keeps the character itself. A copy or a
