@@ -48,6 +48,10 @@ class MultiplierTests(TestCase):
             '33': 2.32,
             '98': 4.92,
             '125': 5.0,
+            # Stored numbers that a float, or int() itself, cannot hold.
+            '9' * 310: 5.0,
+            '9' * 4301: 5.0,
+            '-' + '9' * 310: -999_999_999.0,
             # Hand-edited files: a value that is not a number at all.
             'N': 1.0,
             '': 1.0,
