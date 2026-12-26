@@ -65,25 +65,6 @@ class TaskScreen(PageScreen):
         BACK,
     ]
 
-    class Asked(Message):
-        """The user asks to close the task that `screen` shows."""
-
-        def __init__(self, screen: 'TaskScreen', closing: Closing) -> None:
-            super().__init__()
-            self.screen = screen
-            self.closing = closing
-
-    class Ticked(Asked):
-        """The user ticks a subtask of the task that `screen` shows."""
-
-    class EditAsked(Message):
-        """The user asks for the form of an edit, on `screen`."""
-
-        def __init__(self, screen: 'TaskScreen', edit: Edit) -> None:
-            super().__init__()
-            self.screen = screen
-            self.edit = edit
-
     _pane: 'TaskPane'
 
     def __init__(self, session: Session, key: TaskKey) -> None:

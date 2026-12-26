@@ -265,8 +265,8 @@ neither reason can go stale, and nothing reports it.
 
   | Screen | Modules |
   | --- | --- |
-  | Home | `home`, `cursor`, `cell_row`, `shown_text`, `look` |
-  | List | `list`, `cursor`, `cell_row`, `shown_text`, `look` |
+  | Home | `home`, `cursor`, `cell_row`, `shown_text`, `look`, `page_ask` |
+  | List | `list`, `cursor`, `cell_row`, `shown_text`, `look`, `page_ask` |
   | Task page | `task`, `outline`, `tick`, `tick_hint`, `shown_text`, `look` |
   | Question | `close`, `confirm`, `last_tick`, `look` |
   | Task form | `form`, `add`, `leave`, `paste`, `shown_field`, `look` |

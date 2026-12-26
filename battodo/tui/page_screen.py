@@ -20,6 +20,8 @@ from textual.widget import Widget
 from textual.widgets import Footer, Static
 
 from .addition import Addition
+from .closing import Closing
+from .edit import Edit
 from .outcome import Outcome
 from .session import Session
 from .task_page import Entry
@@ -76,6 +78,25 @@ class PageScreen(FreshScreen[None]):
             super().__init__()
             self.screen = screen
             self.addition = addition
+
+    class EditAsked(Message):
+        """The user asks for the form of an edit, on `screen`."""
+
+        def __init__(self, screen: 'PageScreen', edit: Edit) -> None:
+            super().__init__()
+            self.screen = screen
+            self.edit = edit
+
+    class Asked(Message):
+        """The user asks on `screen` to close a task."""
+
+        def __init__(self, screen: 'PageScreen', closing: Closing) -> None:
+            super().__init__()
+            self.screen = screen
+            self.closing = closing
+
+    class Ticked(Asked):
+        """The user ticks a subtask on `screen`."""
 
     def __init__(self, session: Session) -> None:
         super().__init__()

@@ -41,7 +41,7 @@ class TodoApp(App[None]):
         Binding('ctrl+q', 'quit', show=False),
     ]
     # The screen that asked for the last write.
-    _asker: TaskScreen | FormScreen
+    _asker: PageScreen | FormScreen
     # Whether the user quit while a write ran.
     _quits = False
     # Whether the last key is the Enter that sent a form, or a repeat of it.
@@ -142,7 +142,7 @@ class TodoApp(App[None]):
         )
         self._open_form(event.screen, event.addition, new_page)
 
-    def on_task_screen_edit_asked(self, event: TaskScreen.EditAsked) -> None:
+    def on_page_screen_edit_asked(self, event: PageScreen.EditAsked) -> None:
         """Show the form of a stored task, or the reason for none."""
         new_page = partial(EditPage, event.edit, write=self._session.edit)
         self._open_form(event.screen, event.edit, new_page)
@@ -168,7 +168,7 @@ class TodoApp(App[None]):
         else:
             screen.show()
 
-    def on_task_screen_asked(self, event: TaskScreen.Asked) -> None:
+    def on_page_screen_asked(self, event: PageScreen.Asked) -> None:
         """Show the question before a close, or the reason for none.
 
         A second key press can arrive below the first question, and it asks
@@ -182,7 +182,7 @@ class TodoApp(App[None]):
         else:
             event.screen.show()
 
-    def _write(self, asked: TaskScreen.Asked, key: str | None) -> None:
+    def _write(self, asked: PageScreen.Asked, key: str | None) -> None:
         """Write a close that a key confirmed.
 
         No question opens while a write runs, so no second write starts.
@@ -190,7 +190,7 @@ class TodoApp(App[None]):
         if key:
             self._close(asked.screen, asked.closing)
 
-    def on_task_screen_ticked(self, event: TaskScreen.Ticked) -> None:
+    def on_page_screen_ticked(self, event: PageScreen.Ticked) -> None:
         """Write a tick, or show the reason for none.
 
         The library refuses the tick of a last subtask, so no tick closes the
@@ -203,7 +203,7 @@ class TodoApp(App[None]):
         else:
             event.screen.show()
 
-    def _close(self, screen: TaskScreen, closing: Closing) -> None:
+    def _close(self, screen: PageScreen, closing: Closing) -> None:
         """Write a close, in a thread of its own."""
         self._session.begin(closing)
         self._start(screen, partial(self._session.close, closing))
@@ -218,7 +218,7 @@ class TodoApp(App[None]):
         self._start(event.screen, event.work)
 
     def _start(
-        self, screen: TaskScreen | FormScreen, work: Callable[[], Outcome]
+        self, screen: PageScreen | FormScreen, work: Callable[[], Outcome]
     ) -> None:
         """Start the write that `screen` asked for."""
         self._asker = screen
