@@ -11,7 +11,7 @@ from textual.screen import Screen
 from textual.worker import Worker, WorkerState
 
 from .closing import Closing
-from .form_page import AdditionPage, FormPage
+from .form_page import AdditionPage, EditPage, FormPage
 from .forms import FormScreen
 from .keys import REPEAT, Press, TickKeys
 from .outcome import Change, Outcome
@@ -23,8 +23,8 @@ from .task_page import QuestionPage
 from .task_screen import TaskScreen
 from .text import one_line
 
-# A `y` confirms, and an `o` opens the form, after this time without another
-# key, in seconds.
+# A `y` confirms, and an `o` or an `e` opens a form, after this time without
+# another key, in seconds.
 _QUIET = 0.5
 
 
@@ -98,7 +98,13 @@ class TodoApp(App[None]):
         return hurried
 
     def _hurries(self, key: Key) -> bool:
-        """Whether `key` follows the last one too soon to start a change."""
+        """Whether `key` follows the last one too soon to start a change.
+
+        An `e` is the most common letter of a text, so it needs the longer
+        pause of a tick (ADR 0046).
+        """
+        if key.key == 'e' and self._tick_keys.follows_text:
+            return True
         last = self._last_key
         return last is not None and key.time - last.time < (
             REPEAT if last.key == key.key else _QUIET
@@ -134,6 +140,11 @@ class TodoApp(App[None]):
             AdditionPage, event.addition, write=self._session.add
         )
         self._open_form(event.screen, event.addition, new_page)
+
+    def on_task_screen_edit_asked(self, event: TaskScreen.EditAsked) -> None:
+        """Show the form of a stored task, or the reason for none."""
+        new_page = partial(EditPage, event.edit, write=self._session.edit)
+        self._open_form(event.screen, event.edit, new_page)
 
     def _open_form(
         self,

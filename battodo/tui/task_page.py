@@ -135,7 +135,9 @@ class TaskPage:
     @property
     def edit(self) -> Edit | None:
         """An edit of the task, or None where it is not open any more."""
-        raise NotImplementedError
+        if self._row is None:
+            return None
+        return Edit.of_task(self._key.list_name, self._row.task)
 
 
 class QuestionPage:
