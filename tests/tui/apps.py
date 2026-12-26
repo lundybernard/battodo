@@ -5,6 +5,7 @@ collecting it.
 """
 
 from asyncio import get_running_loop
+from collections.abc import Awaitable, Callable
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
@@ -40,6 +41,15 @@ def todo_app(t: TestCase, source: object, **settings: str) -> TodoApp:
     # The test case turns on the debug mode of the loop, which slows each test.
     get_running_loop().set_debug(False)
     return app
+
+
+def use_wait(t: TestCase, wait: Callable[..., Awaitable[None]]) -> None:
+    """End each key press, and each pause without a time, with `wait`.
+
+    A test gives `wait_for_idle` of Textual for a screen that never rests.
+    """
+    for module in ('app', 'pilot'):
+        t.enterContext(patch(f'textual.{module}.wait_for_idle', wait))
 
 
 def rendered(widget: Widget) -> list[str]:
