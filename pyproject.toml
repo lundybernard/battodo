@@ -226,7 +226,7 @@ uc-micro-py = "==2.0.0"
 # The --omit replaces the omit list of [tool.coverage.run]. It holds each
 # module that imports no Textual, because the unit suite measures those, so
 # this gate measures the widget modules.
-_tui = "coverage run --source=battodo.tui --omit='*/tests/*,battodo/tui/addition.py,battodo/tui/closing.py,battodo/tui/form_page.py,battodo/tui/keys.py,battodo/tui/models.py,battodo/tui/outcome.py,battodo/tui/run.py,battodo/tui/session.py,battodo/tui/task_page.py,battodo/tui/text.py' -m unittest discover --top-level-directory tests --start-directory tests/tui --pattern '*_test.py' && coverage report --fail-under=100"
+_tui = "coverage run --source=battodo.tui --omit='*/tests/*,battodo/tui/addition.py,battodo/tui/closing.py,battodo/tui/edit.py,battodo/tui/form_page.py,battodo/tui/keys.py,battodo/tui/models.py,battodo/tui/outcome.py,battodo/tui/run.py,battodo/tui/session.py,battodo/tui/task_page.py,battodo/tui/text.py' -m unittest discover --top-level-directory tests --start-directory tests/tui --pattern '*_test.py' && coverage report --fail-under=100"
 
 [tool.pixi.feature.lint.dependencies]
 ruff = "*"
