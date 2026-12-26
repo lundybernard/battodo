@@ -3,9 +3,10 @@
 Each message is raw text. `models.py` filters it, and cuts it to a length.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 
-from ..lib import RefusalError
+from ..lib import LastSubtaskError, RefusalError
 from ..parser import TaskNode
 from ..receipt import TaskReceipt
 from .outcome import Outcome, progress_text, quoted, refusal_text
@@ -32,6 +33,15 @@ class Closing:
     above : tuple[str, ...]
         The titles of the tasks above a subtask, the nearest first. It is
         empty for a top-level task.
+    others : int
+        How many other subtasks of the top-level task are open, without the
+        groups that hold the subtask.
+    last : LastSubtaskError or None
+        The refusal that the user confirmed: the close also completes the
+        top-level task.
+    again : bool
+        Whether the question of a last subtask comes back, because the
+        source changed after the user confirmed another one.
     """
 
     list_name: str
@@ -43,6 +53,9 @@ class Closing:
     added: str | None = None
     # Two closes are equal by their own task, not by the tasks above it.
     above: tuple[str, ...] = field(default=(), compare=False)
+    others: int = field(default=0, compare=False)
+    last: LastSubtaskError | None = field(default=None, compare=False)
+    again: bool = field(default=False, compare=False)
 
     @classmethod
     def of_task(
@@ -65,6 +78,17 @@ class Closing:
             above,
         )
 
+    def below(self, tasks: Sequence[TaskNode]) -> 'Closing':
+        """The same close, with what a read says of the tasks above it.
+
+        Parameters
+        ----------
+        tasks : Sequence[TaskNode]
+            The tasks above the subtask, the top-level one first. It is empty
+            for a top-level task.
+        """
+        raise NotImplementedError
+
     def require_id(self) -> None:
         """Refuse a task without an id: a title can name another task.
 
@@ -78,6 +102,18 @@ class Closing:
                 'it has no id. On the command line, a note gives it one: '
                 "btodo task '<a part of its title>' note '<a note>'"
             )
+
+    def confirms(self, found: 'Closing', error: LastSubtaskError) -> bool:
+        """Whether the user confirmed the question that `error` asks.
+
+        Parameters
+        ----------
+        found : Closing
+            The same close, by a new read.
+        error : LastSubtaskError
+            The refusal of that close.
+        """
+        raise NotImplementedError
 
     @property
     def progress(self) -> str:
@@ -102,8 +138,18 @@ class Closing:
         """The message of a close that did not happen."""
         return f'{self._name} is not closed: {reason}'
 
-    def after_refusal(self, error: Exception) -> Outcome:
-        """The outcome of an error before the write: nothing is written."""
+    def after_refusal(
+        self, error: Exception, *, again: bool = False
+    ) -> Outcome:
+        """The outcome of an error before the write: nothing is written.
+
+        Parameters
+        ----------
+        error : Exception
+            The error.
+        again : bool
+            Whether the user confirmed a question of this close before.
+        """
         message = self._refused(refusal_text(error))
         return Outcome(False, self.list_name, (message,))
 
@@ -115,8 +161,19 @@ class Closing:
         )
         return Outcome(False, self.list_name, (message,))
 
-    def after_write(self, receipt: TaskReceipt) -> Outcome:
-        """The outcome of a write that is done, with each of its warnings."""
+    def after_write(
+        self, receipt: TaskReceipt, reopened: TaskNode | None = None
+    ) -> Outcome:
+        """The outcome of a write that is done, with each of its warnings.
+
+        Parameters
+        ----------
+        receipt : TaskReceipt
+            The receipt of the write.
+        reopened : TaskNode or None
+            The top-level task of a last subtask, if it is open after the
+            write.
+        """
         messages = receipt.warnings
         if receipt.task:
             due = receipt.task.due
