@@ -1,5 +1,6 @@
 """The Textual app of the terminal UI: a widget module, as `screens.py` is."""
 
+from collections.abc import Callable
 from functools import partial
 from typing import Any, ClassVar
 
@@ -9,17 +10,18 @@ from textual.events import Key
 from textual.screen import Screen
 from textual.worker import Worker, WorkerState
 
-from .closing import Outcome
-from .forms import QuestionScreen
-from .screens import HomeScreen, PageScreen, TaskScreen
+from .addition import Addition
+from .form_page import FormPage
+from .forms import FormScreen, QuestionScreen
+from .keys import REPEAT
+from .outcome import Outcome
+from .screens import HomeScreen, LineScreen, PageScreen, TaskScreen
 from .session import Session
 from .task_page import QuestionPage
 from .text import one_line
 
-# A key that the user holds comes again within this time, in seconds. The
-# first repeat is the late one: a common delay is 0.66 seconds.
-_REPEAT = 1.0
-# A `y` confirms after this time without another key, in seconds.
+# A `y` confirms, and an `o` opens the form, after this time without another
+# key, in seconds.
 _QUIET = 0.5
 
 
@@ -35,9 +37,11 @@ class TodoApp(App[None]):
         Binding('ctrl+q', 'quit', show=False),
     ]
     # The screen that asked for the last write.
-    _task_screen: TaskScreen
+    _asker: TaskScreen | FormScreen
     # Whether the user quit while a write ran.
     _quits = False
+    # Whether the last key is the Enter that sent a form, or a repeat of it.
+    _sent = False
 
     def __init__(self, session: Session) -> None:
         super().__init__()
@@ -50,26 +54,40 @@ class TodoApp(App[None]):
         return HomeScreen(self._session)
 
     def on_key(self, event: Key) -> None:
-        """Keep a key from a question that does not take it.
+        """Keep a key from a screen that does not take it.
 
-        Every key passes here, and Textual then gives it to the highest
-        screen. That screen can be younger than the key.
+        Every key passes here, but for the keys that a form takes. Textual
+        then gives it to the highest screen, which can be younger than the
+        key.
         """
-        hurried = self._hurries(event)
-        self._last_key = event
-        if self._top is None:
+        hurried = self._note(event)
+        if self._top is None or self._sent:
             event.prevent_default()
-        elif isinstance(self._top, QuestionScreen) and not (
+        elif isinstance(self._top, QuestionScreen | LineScreen) and not (
             self._top.takes(event, hurried=hurried)
         ):
             event.prevent_default()
             self._top.refuse(event)
+        elif isinstance(self._top, FormScreen) and not self._top.is_fresh(
+            event
+        ):
+            event.prevent_default()
+
+    def _note(self, key: Key) -> bool:
+        """Keep `key` as the last one, and say whether it came too soon.
+
+        A form gives its keys here too: they do not pass `on_key`.
+        """
+        hurried = self._hurries(key)
+        self._last_key = key
+        self._sent = self._sent and hurried and key.key == 'enter'
+        return hurried
 
     def _hurries(self, key: Key) -> bool:
-        """Whether `key` follows the last one too soon to confirm."""
+        """Whether `key` follows the last one too soon to start a change."""
         last = self._last_key
         return last is not None and key.time - last.time < (
-            _REPEAT if last.key == key.key else _QUIET
+            REPEAT if last.key == key.key else _QUIET
         )
 
     @property
@@ -79,6 +97,22 @@ class TodoApp(App[None]):
         Textual fails on a key without a screen.
         """
         return self.screen if self.screen_stack else None
+
+    def on_line_screen_asked(self, event: LineScreen.Asked) -> None:
+        """Show the form of a new task, or the reason for none.
+
+        A second key press can arrive below the first form, and it opens
+        nothing.
+        """
+        if not event.screen.is_active:
+            return
+        if self._session.accepts_addition(Addition(event.list_name)):
+            page = FormPage(event.list_name, self._session.actor)
+            self.push_screen(
+                FormScreen(page, self._session, event.screen, self._note)
+            )
+        else:
+            event.screen.show()
 
     def on_task_screen_asked(self, event: TaskScreen.Asked) -> None:
         """Show the question before a close, or the reason for none.
@@ -101,10 +135,26 @@ class TodoApp(App[None]):
         """
         if confirmed:
             self._session.begin(asked.closing)
-            self._task_screen = asked.screen
-            asked.screen.show()
-            work = partial(self._session.close, asked.closing)
-            self.run_worker(work, thread=True)
+            self._start(
+                asked.screen, partial(self._session.close, asked.closing)
+            )
+
+    def on_form_screen_sent(self, event: FormScreen.Sent) -> None:
+        """Write a new task, in a thread of its own.
+
+        No form opens while a write runs, and a form sends nothing until the
+        end of its own write.
+        """
+        self._sent = True
+        self._start(event.screen, partial(self._session.add, event.addition))
+
+    def _start(
+        self, screen: TaskScreen | FormScreen, work: Callable[[], Outcome]
+    ) -> None:
+        """Start the write that `screen` asked for."""
+        self._asker = screen
+        screen.show()
+        self.run_worker(work, thread=True)
 
     async def action_quit(self) -> None:
         """End the program, or have the end of a write do so.
@@ -124,7 +174,7 @@ class TodoApp(App[None]):
             self._show_after(await event.worker.wait())
 
     def _show_after(self, outcome: Outcome) -> None:
-        """Leave a closed task, or show it as it stands.
+        """Leave the screen of a write that is done, or show it again.
 
         The user can stand on another screen by this time, and stays there.
         """
@@ -133,9 +183,9 @@ class TodoApp(App[None]):
         if quits and not outcome.messages:
             self.exit()
             return
-        self._task_screen.follow(outcome.list_name)
-        if outcome.closed and self._task_screen.is_active:
+        self._asker.follow(outcome)
+        if outcome.written and self._asker.is_active:
             # The screen below shows itself.
             self.pop_screen()
-        elif isinstance(self.screen, PageScreen):
+        elif isinstance(self.screen, PageScreen | FormScreen):
             self.screen.show()

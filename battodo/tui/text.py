@@ -90,7 +90,16 @@ def one_line(text: str) -> str:
     str
         The text on one line, with U+FFFD for each replaced character.
     """
-    return _UNSAFE.sub(_REPLACEMENT, _JOINER.sub('', text))
+    return in_place(_JOINER.sub('', text))
+
+
+def in_place(text: str) -> str:
+    """Replace what `one_line` replaces, one character for each character.
+
+    A position in the text is then the same position on the screen. A joiner
+    gets a replacement too.
+    """
+    return _UNSAFE.sub(_REPLACEMENT, text)
 
 
 def many_lines(text: str) -> str:

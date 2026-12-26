@@ -120,7 +120,8 @@ class HomeScreenTests(IsolatedAsyncioTestCase):
                 'G Last',
                 'l Open',
                 'r Read again',
-                'a Every list',
+                'o New',
+                'a All',
                 'q Quit',
             ],
         )

@@ -18,6 +18,7 @@ from ..conf import current_time
 from ..lib import (
     FrontEnd,
     RefusalError,
+    add_item,
     complete_item,
     get_history,
     get_item,
@@ -29,7 +30,9 @@ from ..lib import (
 # battodo.lib gives no path of the source.
 from ..lists import source_path
 from ..view import Selection
-from .closing import Closing, Outcome
+from .addition import Addition
+from .closing import Closing
+from .outcome import Outcome
 from .text import error_text
 
 T = TypeVar('T')
@@ -42,7 +45,7 @@ class Session:
 
     def __init__(self, conf: Configuration) -> None:
         self._conf = conf
-        self._running: Closing | None = None
+        self._running: Closing | Addition | None = None
         self._messages: tuple[str, ...] = ()
 
     @property
@@ -165,23 +168,56 @@ class Session:
 
     def accepts(self, closing: Closing) -> bool:
         """Whether the user can confirm a close. The notices say why not."""
+        return self._accepts(closing, closing.require_id)
+
+    def accepts_addition(self, addition: Addition) -> bool:
+        """Whether the form of a new task can open. The notices say why not."""
+        return self._accepts(addition)
+
+    def _accepts(
+        self, change: Closing | Addition, *checks: Callable[[], None]
+    ) -> bool:
+        """Whether a write can start, by each of `checks` and the actor."""
         if self._running:
             return False
         self._messages = ()
         try:
-            closing.require_id()
+            for check in checks:
+                check()
             _ = self.actor
         # A typed value of the configuration can fail with any type of error.
         except Exception as error:  # noqa: BLE001
-            self._messages = closing.after_refusal(error).messages
+            self._messages = change.after_refusal(error).messages
         return not self._messages
 
-    def begin(self, closing: Closing) -> None:
-        """Note that the write of a close runs."""
-        self._running = closing
+    def begin(self, change: Closing | Addition) -> None:
+        """Note that the write of a change runs."""
+        self._running = change
+
+    def add(self, addition: Addition) -> Outcome:
+        """Write a new task, with the fields that the user filled.
+
+        It can run in a thread beside the screens, as `close` can.
+        """
+        try:
+            receipt = add_item(
+                self._conf,
+                self._now,
+                front_end=_FRONT_END,
+                list_name=addition.list_name,
+                title=addition.title,
+                due=addition.due or None,
+                priority=addition.priority or None,
+                tags=addition.tags or None,
+            )
+        except RefusalError as error:
+            return addition.after_refusal(error)
+        except Exception as error:  # noqa: BLE001
+            return addition.after_failure(error)
+        return addition.after_write(receipt)
 
     def close(self, closing: Closing) -> Outcome:
-        """Write a close, if its task is still as the question showed it.
+        """Write a close, if its task is still as the UI last read it.
 
         It can run in a thread beside the screens, so it changes nothing of
         the session. The comparison and the write are two steps. The library
@@ -219,11 +255,9 @@ class Session:
 
     def end(self, outcome: Outcome) -> None:
         """Note that the write is over, and drop the view of before it."""
-        closing, self._running = self._running, None
+        self._running = None
         self.read_again()
-        self._messages = outcome.messages
-        if closing and outcome.closed:
-            self._messages = (closing.summary, *outcome.messages)
+        self._messages = outcome.notices
 
     @property
     def _now(self) -> datetime:

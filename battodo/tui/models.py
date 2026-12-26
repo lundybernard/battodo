@@ -46,8 +46,10 @@ class HomePage:
         """The time of the view, and the lists whose window is open."""
         if self._view.value is None:
             return ''
-        stamp = f'{self._view.value.now:%A %Y-%m-%d %H:%M}'
-        return one_line(f'{stamp}{_active_lists(self._view.value)}')
+        return one_line(
+            f'{self._view.value.now:%A %Y-%m-%d %H:%M}'
+            f'{_active_lists(self._view.value)}'
+        )
 
     @property
     def note(self) -> str:
@@ -260,6 +262,11 @@ class TaskLine:
     cells: tuple[str, ...]
     key: 'TaskKey'
 
+    @property
+    def list_name(self) -> str:
+        """The name of the list that holds the task."""
+        return self.key.list_name
+
 
 @dataclass(frozen=True)
 class TaskKey:
@@ -349,3 +356,13 @@ def position_after(lines: Sequence[Line], line: Line, position: int) -> int:
         if new_line.key == line.key:
             return new_position
     return min(position, len(lines) - 1)
+
+
+def position_of_task(
+    lines: Sequence[Line], task_id: str, position: int | None
+) -> int | None:
+    """Where the line of a task stands, or `position` where none shows it."""
+    for new_position, line in enumerate(lines):
+        if isinstance(line, TaskLine) and line.key.task_id == task_id:
+            return new_position
+    return position

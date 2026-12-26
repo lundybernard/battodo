@@ -40,6 +40,8 @@ class NamedTaskTests(TestCase):
     def test_closed_id(t, data: st.DataObject) -> None:
         """A recorded id that no open task has refuses, also in a title."""
         before, task_id = data.draw(quoted_ids())
+        # A blank selector is refused as an empty one, also where it is an id.
+        assume(task_id.strip())
         assume(task_id not in open_ids(before.lists))
         write, inputs = data.draw(st.sampled_from(WRITES))
         refusal = f'SelectionError: no open task has the id {task_id!r}'

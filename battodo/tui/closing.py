@@ -8,12 +8,8 @@ from dataclasses import dataclass
 from ..lib import RefusalError
 from ..parser import TaskNode
 from ..receipt import TaskReceipt
-from .text import error_text, shortened
-
-# The most characters of a title inside a message.
-_NAME_LIMIT = 60
-# The field of a refusal, where the terminal UI has another word for it.
-_FIELD_NAMES = {'selector': 'id'}
+from .outcome import Outcome, progress_text, quoted, refusal_text
+from .text import error_text
 
 
 @dataclass(frozen=True)
@@ -75,20 +71,10 @@ class Closing:
     @property
     def progress(self) -> str:
         """The message while the write runs."""
-        return (
-            f'closing {self._name}: a quit waits for the end of this write, '
-            'and no other write starts before it'
-        )
+        return progress_text(f'closing {self._name}')
 
-    @property
-    def summary(self) -> str:
-        """The message after a write that is done."""
-        return (
-            f'{self._name} is {"scratched" if self.scratch else "completed"}'
-        )
-
-    def after_change(self, list_name: str) -> 'Outcome':
-        """The outcome for a task that is not as the question showed it.
+    def after_change(self, list_name: str) -> Outcome:
+        """The outcome for a task that changed after the UI last read it.
 
         Parameters
         ----------
@@ -105,14 +91,12 @@ class Closing:
         """The message of a close that did not happen."""
         return f'{self._name} is not closed: {reason}'
 
-    def after_refusal(self, error: Exception) -> 'Outcome':
+    def after_refusal(self, error: Exception) -> Outcome:
         """The outcome of an error before the write: nothing is written."""
-        field = error.field if isinstance(error, RefusalError) else None
-        prefix = f'{_FIELD_NAMES.get(field, field)}: ' if field else ''
-        message = self._refused(f'{prefix}{error_text(error)}')
+        message = self._refused(refusal_text(error))
         return Outcome(False, self.list_name, (message,))
 
-    def after_failure(self, error: Exception) -> 'Outcome':
+    def after_failure(self, error: Exception) -> Outcome:
         """The outcome of any other error, which can follow the write."""
         message = (
             f'{self._name} can be closed or not: {error_text(error)}; look at '
@@ -120,7 +104,7 @@ class Closing:
         )
         return Outcome(False, self.list_name, (message,))
 
-    def after_write(self, receipt: TaskReceipt) -> 'Outcome':
+    def after_write(self, receipt: TaskReceipt) -> Outcome:
         """The outcome of a write that is done, with each of its warnings."""
         messages = receipt.warnings
         if receipt.task:
@@ -128,28 +112,16 @@ class Closing:
             messages += (
                 f'{self._name} repeats: it is open again, and due {due}',
             )
-        return Outcome(True, self.list_name, messages)
+        return Outcome(True, self.list_name, messages, self._summary)
+
+    @property
+    def _summary(self) -> str:
+        """What the close did."""
+        return (
+            f'{self._name} is {"scratched" if self.scratch else "completed"}'
+        )
 
     @property
     def _name(self) -> str:
         """The title in quotes, cut to a length."""
-        return f"'{shortened(self.title, _NAME_LIMIT)}'"
-
-
-@dataclass(frozen=True)
-class Outcome:
-    """What a close leaves behind.
-
-    Parameters
-    ----------
-    closed : bool
-        Whether the write is done, also where the task repeats.
-    list_name : str
-        The name of the list that holds the task, or held it.
-    messages : tuple[str, ...]
-        What the user must know. A plain close has none.
-    """
-
-    closed: bool
-    list_name: str
-    messages: tuple[str, ...]
+        return quoted(self.title)
