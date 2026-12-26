@@ -1,0 +1,266 @@
+"""The look of each kind of screen of the terminal UI, as painted text.
+
+Each page here is in a state that shows many parts of its screen. A change of
+a layout, of a column or of a key changes the page in this file. The tests do
+not see a colour or a text style.
+"""
+
+from pathlib import Path
+from unittest import IsolatedAsyncioTestCase
+
+from battodo.tui.app import TodoApp
+from tests.sources import source_dir, write
+
+from .apps import todo_app
+from .closes import after_real_keys, key_at, unchanged
+from .form_fields import fill, no_burst, send
+from .task_test import write_notes
+
+HOME = """\
+                              battodo — /a/source
+ 'A task without an id' is not closed: it has no id. On the command line, a
+ note gives it one: btodo task '<a part of its title>' note '<a note>'
+ Wait a moment, then press o again.
+ Wednesday 2026-08-05 10:30
+   RANK     P   LOE  TASK                                        DUE
+ A list
+    7.7   3.0     8  A task with each part (+1)                  OVERDUE
+    2.0   2.0        A task without an id
+ … and 1 more
+
+
+
+
+
+
+
+
+
+
+
+
+
+ j Down  k Up  g First  G Last  l Open  r Read again  o New  a All  q Quit"""
+LIST = """\
+                              battodo — /a/source
+ A list — a-list
+   RANK     P   LOE  TASK                                        DUE
+    7.7   3.0     8  A task with each part (+1)                  OVERDUE
+    2.0   2.0        A task without an id
+    1.0   1.0        A task that the view holds back
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ j Down  k Up  g First  G Last  l Open  r Read again  o New  h Back  q Quit"""
+EMPTY_LIST = """\
+                              battodo — /a/source
+ Empty list — empty-list
+   RANK     P   LOE  TASK                                        DUE
+ no items
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ j Down  k Up  g First  G Last  l Open  r Read again  o New  h Back  q Quit"""
+TASK = """\
+                              battodo — /a/source
+ Wait a moment, then press o again.
+ A task with each part
+
+ Fields
+ List      a-list
+ ID        ab12cd
+ Rank      7.7
+ Priority  3.0
+ Effort    8
+ Due       2026-08-01
+
+ Description
+   A line of the description
+
+ Subtasks
+ [x] A closed step
+ [ ] An open step
+
+ Notes
+ 2026-10-02  A note
+
+
+ j Down  k Up  space Tick  e/E Edit  o New  d Done  x Scratch  h Back  q Quit"""
+FORM = """\
+ a title is needed: type one, then press enter
+ New task
+ List         a-list
+ Title !      needed
+ Due          such as 2026-08-31
+ Priority     a whole number
+ Tags         home�
+ A field shows � for each character that a screen cannot show. The text of the
+ task keeps the character itself.
+ Writer
+ Recorded as  agent
+              The name is a label that the writing program supplied.
+              It does not prove who wrote the record.
+
+
+
+
+
+
+
+
+
+
+ ⏎ Save  esc Back"""
+QUESTION = """\
+ Complete this task?
+ List         a-list
+ ID           ab12cd
+ Title        A task with each part
+ Due          2026-08-01
+ Subtasks     1 open
+ Recorded as  agent
+              The name is a label that the writing program supplied.
+              It does not prove who wrote the record.
+
+
+
+
+
+
+
+
+
+
+
+
+
+ Press y to confirm, or n to go back.
+ j Down  k Up  g First  G Last  n No  q Quit"""
+
+
+class LookTests(IsolatedAsyncioTestCase):
+    """End-to-end tests for the look of each screen of battodo.tui."""
+
+    maxDiff = None
+
+    async def asyncSetUp(t) -> None:
+        # The application needs the running loop of the test.
+        t.app = todo_app(t, look_source(t), top='2')
+        # The path of a temporary directory is another one for each test.
+        t.app.sub_title = '/a/source'
+
+    async def test_home(t) -> None:
+        start = after_real_keys()
+
+        async with t.app.run_test(size=(80, 24)) as pilot:
+            # The refusal of a close stays in the banner of the home screen.
+            await pilot.press('j', 'j', 'enter', 'd', 'escape')
+            for time, name in ((0.0, 'k'), (0.125, 'o')):
+                t.app.post_message(key_at(start + time, name))
+            await unchanged(pilot)
+            ret = page(t.app)
+
+        t.assertEqual(ret, HOME)
+
+    async def test_list(t) -> None:
+        async with t.app.run_test(size=(80, 24)) as pilot:
+            await pilot.press('enter')
+            ret = page(t.app)
+
+        t.assertEqual(ret, LIST)
+
+    async def test_empty_list(t) -> None:
+        async with t.app.run_test(size=(80, 24)) as pilot:
+            await pilot.press('a', 'G', 'enter')
+            ret = page(t.app)
+
+        t.assertEqual(ret, EMPTY_LIST)
+
+    async def test_task(t) -> None:
+        start = after_real_keys()
+
+        async with t.app.run_test(size=(80, 24)) as pilot:
+            await pilot.press('j', 'enter')
+            for time, name in ((0.0, 'j'), (0.125, 'o')):
+                t.app.post_message(key_at(start + time, name))
+            await unchanged(pilot)
+            ret = page(t.app)
+
+        t.assertEqual(ret, TASK)
+
+    async def test_form(t) -> None:
+        no_burst(t)
+
+        async with t.app.run_test(size=(80, 24)) as pilot:
+            await pilot.press('o')
+            # The form refuses an empty title, and it marks a character that
+            # shows nothing.
+            await fill(pilot, '', '', '', 'home\u200b')
+            await send(pilot)
+            await unchanged(pilot)
+            ret = page(t.app)
+
+        t.assertEqual(ret, FORM)
+
+    async def test_question(t) -> None:
+        async with t.app.run_test(size=(80, 24)) as pilot:
+            await pilot.press('j', 'enter', 'd')
+            await pilot.pause()
+            ret = page(t.app)
+
+        t.assertEqual(ret, QUESTION)
+
+
+def look_source(t: IsolatedAsyncioTestCase) -> Path:
+    """A list whose first task has each part of a page, and an empty list."""
+    source = source_dir(t)
+    write(
+        source,
+        'a-list',
+        '- [ ] A task with each part'
+        ' [P:3] [LOE:8] [DUE:2026-08-01] [ID:ab12cd]',
+        '      A line of the description',
+        '  - [x] A closed step',
+        '  - [ ] An open step [ID:st01ab]',
+        '- [ ] A task without an id [P:2]',
+        '- [ ] A task that the view holds back [P:1]',
+    )
+    write(source, 'empty-list')
+    write_notes(source, 'A note')
+    return source
+
+
+def page(app: TodoApp) -> str:
+    """Each line of the screen, without the space at its end."""
+    strips = app.screen._compositor.render_strips()
+    return '\n'.join(strip.text.rstrip() for strip in strips)

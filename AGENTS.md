@@ -265,11 +265,11 @@ neither reason can go stale, and nothing reports it.
 
   | Screen | Modules |
   | --- | --- |
-  | Home | `home`, `cursor`, `cell_row`, `shown_text` |
-  | List | `list`, `cursor`, `cell_row`, `shown_text` |
-  | Task page | `task`, `outline`, `tick`, `tick_hint`, `shown_text` |
-  | Question | `close`, `confirm`, `last_tick` |
-  | Task form | `form`, `add`, `leave`, `paste`, `shown_field` |
+  | Home | `home`, `cursor`, `cell_row`, `shown_text`, `look` |
+  | List | `list`, `cursor`, `cell_row`, `shown_text`, `look` |
+  | Task page | `task`, `outline`, `tick`, `tick_hint`, `shown_text`, `look` |
+  | Question | `close`, `confirm`, `last_tick`, `look` |
+  | Task form | `form`, `add`, `leave`, `paste`, `shown_field`, `look` |
   | Sub-task form | `subtask_form`, `subtask_guard` |
   | Edit form | `edit_form`, `edit_change`, `edit_guard`, `edit_subtask` |
 
