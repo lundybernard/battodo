@@ -67,6 +67,25 @@ TextScroll {
     padding: 0 1;
 }
 
+/* The history of a task. */
+
+HistoryPane > #heading {
+    padding: 0 1;
+    text-style: bold;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+}
+
+IndentedText {
+    height: auto;
+}
+
+/* The details stand below the headline, which follows the day and two
+ * spaces. */
+EventScroll > .details {
+    padding-left: 12;
+}
+
 /* The question before a close: the line that names its keys. */
 
 QuestionScreen > #keys {

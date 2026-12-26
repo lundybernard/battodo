@@ -15,6 +15,7 @@ from textual.widgets import Static
 
 from .addition import Addition
 from .edit import Edit
+from .history_screen import HistoryScreen
 from .models import TaskKey, with_notices
 from .outcome import Outcome
 from .page_screen import (
@@ -47,6 +48,7 @@ _TALL = (
     'the screen has no room for the whole line of this subtask, so the '
     'space key does not tick it: make the window larger.'
 )
+_NO_HISTORY = 'This task has no id, so the journal holds no history of it.'
 
 
 class TaskScreen(PageScreen):
@@ -61,6 +63,7 @@ class TaskScreen(PageScreen):
         Binding('o', 'add', 'New'),
         Binding('d', 'close(False)', 'Done'),
         Binding('x', 'close(True)', 'Scratch'),
+        Binding('i', 'history', 'Info'),
         BACK,
     ]
 
@@ -196,6 +199,21 @@ class TaskScreen(PageScreen):
         else:
             self.post_message(asked(self, change))
 
+    def action_history(self) -> None:
+        """Open the history of the task, or say why there is none.
+
+        A second key press can arrive below the new screen, and it opens
+        nothing.
+        """
+        if not self.is_active:
+            return
+        if self._key.task_id:
+            self.app.push_screen(
+                HistoryScreen(self._session, self._key.task_id)
+            )
+        else:
+            self._tell(_NO_HISTORY)
+
     def follow(self, outcome: Outcome) -> None:
         """If the task left its list, show it in the list of the write.
 
@@ -237,8 +255,9 @@ class TaskText(TextScroll):
     from the cursor, a key toward it scrolls back, one line at a time.
     """
 
-    # The footer has no room for these two at 80 columns.
+    # The footer has no room for these at 80 columns.
     BINDINGS: ClassVar[list[BindingType]] = [
+        Binding('k', 'scroll_up', show=False),
         Binding('g', 'scroll_home', show=False),
         Binding('G', 'scroll_end', show=False),
     ]
