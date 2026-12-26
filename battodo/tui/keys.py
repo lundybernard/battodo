@@ -136,13 +136,13 @@ class TickKeys:
         if not (self._opens or self._before.name in _TICK_KEYS):
             self._text_time = self._before.time
 
-    def note_paste(self, time: float) -> None:
-        """Keep a marked paste as a key that is a text.
+    def note_text(self, time: float) -> None:
+        """Keep what is a text for sure, such as a marked paste.
 
         Parameters
         ----------
         time : float
-            The time of the paste.
+            The time of the text.
         """
         self._last = _Noted(time=time)
 
@@ -194,7 +194,7 @@ class TickKeys:
 class _Noted:
     """One key that `TickKeys` keeps, by the parameters of `note`.
 
-    The defaults stand for no key, and an empty name for a paste.
+    The defaults stand for no key, and an empty name for a text.
     """
 
     name: str = ''
