@@ -229,7 +229,9 @@ class PageTests(TestCase):
         t, list_name: str, title: str, value: str, actor: str
     ) -> None:
         values = dict.fromkeys(('DUE', 'P', 'TAGS', 'LOE', 'REPEAT'), value)
-        task = specced(task_id='ab12cd', title=title, fields=values)
+        task = specced(
+            task_id='ab12cd', title=title, fields=values, description=value
+        )
         for is_subtask, left_out in ((False, ()), (True, ('priority',))):
             edit = Edit.of_task(list_name, task, is_subtask=is_subtask)
 
@@ -271,9 +273,10 @@ class PageTests(TestCase):
             entries=('a line', 'another line'),
             warnings=(message,),
         )
-        stored = specced(title=title, task_id='', fields={'DUE': field})
+        due = {'DUE': field}
+        stored = specced(title=title, task_id='', fields=due, description=None)
         edit = replace(Edit.of_task('a-list', stored), title='A task', due='')
-        changed = specced(title=message, fields={'DUE': field})
+        changed = specced(title=message, fields=due, description=field)
         edited = specced(task=changed, warnings=(message,))
         ticked = OutlineLine(None, title, 0, False, closing, edit)
         tick = replace(closing, above=(field,))

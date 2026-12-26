@@ -16,7 +16,7 @@ from .closes import (
     until,
     written,
 )
-from .edit_form_test import LABELS, NO_CHANGE, OPEN, STORED, TASK
+from .edit_form_test import LABELS, LINE, NO_CHANGE, OPEN, STORED, TASK
 from .form_fields import fill, forms, labels, no_burst, send, sent, typed
 from .outline_test import THREE
 from .tick_test import events, press_at
@@ -40,9 +40,10 @@ class EditChangeTests(IsolatedAsyncioTestCase):
                 TASK.replace(due, '2026-10-01')
                 .replace('[TAGS:home,,yard]', '')
                 .replace('[LOE:2] ', '')
-                .replace('7d', '1w'),
+                .replace('7d', '1w')
+                .replace(LINE, 'A text'),
                 'a-list',
-                ['A title', '2026-10-01', priority, '', '', '1w'],
+                ['A title', '2026-10-01', priority, '', '', '1w', 'A text'],
                 '',
             ),
             (
@@ -149,7 +150,9 @@ class EditChangeTests(IsolatedAsyncioTestCase):
             'you did not change show the new values. Press enter again to '
             'save',
         )
-        t.assertEqual(texts, [STORED[0], '2026-09-12', '5', 'a', *STORED[4:]])
+        line = LINE.replace('[b]', '\u202e')
+        expected = [STORED[0], '2026-09-12', '5', 'a', *STORED[4:6], line]
+        t.assertEqual(texts, expected)
         t.assertEqual(len(written(source)), 1)
 
     async def test_same_value(t) -> None:

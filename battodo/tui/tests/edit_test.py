@@ -7,9 +7,11 @@ from unittest.mock import Mock, patch
 from ..edit import Edit, Outcome, TaskReceipt, _Texts
 
 SRC = 'battodo.tui.edit'
-STORED = _Texts('A task', '2026-08-31', '3', 'home', '2', '7d')
+STORED = _Texts(
+    'A task', '2026-08-31', '3', 'home', '2', '7d', 'A line\nAnother'
+)
 # The texts of a task that has only a title.
-BARE = _Texts('A task', '', '', '', '', '')
+BARE = _Texts('A task', '', '', '', '', '', '')
 
 
 class EditTests(TestCase):
@@ -30,8 +32,10 @@ class EditTests(TestCase):
             t.assertEqual(ret, replace(t.edit, is_subtask=True))
 
     def test_over(t) -> None:
-        new = _Texts('A chore', '2026-09-01', '4', 'garden', '5', '1w')
-        every = _Texts('a', 'b', 'c', 'd', 'e', 'f')
+        new = _Texts(
+            'A chore', '2026-09-01', '4', 'garden', '5', '1w', 'A text'
+        )
+        every = _Texts('a', 'b', 'c', 'd', 'e', 'f', 'g')
         for label, typed, texts in (
             ('no change', {}, new),
             ('a changed field', {'due': 'x'}, replace(new, due='x')),
@@ -76,13 +80,14 @@ class EditTests(TestCase):
             {'tags': 'home,'},
             {'loe': '02'},
             {'repeat': '7D'},
+            {'description': 'A line'},
         ):
             with t.subTest(typed):
                 ret = changed(t.edit, **typed).is_changed
                 t.assertIs(ret, True)
 
     def test_given(t) -> None:
-        for name in ('title', 'due', 'priority', 'tags', 'loe', 'repeat'):
+        for name in asdict(STORED):
             for edit in (t.edit, t.bare):
                 with t.subTest('no change', name=name, edit=edit):
                     ret = edit.given(name)
@@ -193,7 +198,7 @@ class EditTests(TestCase):
                 )
 
         with t.subTest('a long text in every field'):
-            stored = _Texts(*(name * 100 for name in 'abcdef'))
+            stored = _Texts(*(name * 100 for name in 'abcdefg'))
             names = tuple(asdict(stored))
             edit = replace(an_edit(STORED, stored=stored), rewritten=names)
 
@@ -219,18 +224,30 @@ class EditTests(TestCase):
         for label, typed, written, summary in (
             (
                 'each field, as the task holds it',
-                _Texts(' A chore ', '20260912', '4', 'a,b', '5', '1W'),
-                _Texts('A chore', '2026-09-12', '4', 'a,b', '5', '1W'),
+                _Texts(
+                    ' A chore ', '20260912', '4', 'a,b', '5', '1W', 'a\nb\nc'
+                ),
+                _Texts('A chore', '2026-09-12', '4', 'a,b', '5', '1W', 'a\nb'),
                 (
                     "'A task' is changed: title 'A chore', due '2026-09-12', "
-                    "priority '4', tags 'a,b', effort '5', repeat '1W'"
+                    "priority '4', tags 'a,b', effort '5', repeat '1W', "
+                    "description 'a…'"
                 ),
+            ),
+            (
+                'a description of one line',
+                replace(STORED, description='a'),
+                replace(STORED, description='a'),
+                "'A task' is changed: description 'a'",
             ),
             (
                 'cleared fields',
                 replace(BARE, priority='3', tags='None'),
                 replace(BARE, priority='3'),
-                "'A task' is changed: no due, no tags, no effort, no repeat",
+                (
+                    "'A task' is changed: no due, no tags, no effort, no "
+                    'repeat, no description'
+                ),
             ),
             (
                 'a field that another writer changed',
@@ -258,7 +275,7 @@ class TextsTests(TestCase):
     """Unit tests for battodo.tui.edit._Texts."""
 
     def test_of_task(t) -> None:
-        for label, title, fields, expected in (
+        for label, title, fields, description, expected in (
             (
                 'raw texts',
                 'A \x1btask',
@@ -269,22 +286,31 @@ class TextsTests(TestCase):
                     'LOE': 'some',
                     'REPEAT': 'often',
                 },
-                _Texts('A \x1btask', 'soon', '03', 'a,,b, c', 'some', 'often'),
+                'A\x1b\nline',
+                _Texts(
+                    'A \x1btask',
+                    *('soon', '03', 'a,,b, c', 'some', 'often'),
+                    'A\x1b\nline',
+                ),
             ),
-            ('no field', 'A task', {}, BARE),
+            ('no field', 'A task', {}, None, BARE),
         ):
             with t.subTest(label):
-                task = Mock(spec=['title', 'fields'], fields=fields)
-                task.title = title
+                task = Mock(
+                    spec=['title', 'fields', 'description'],
+                    title=title,
+                    fields=fields,
+                    description=description,
+                )
 
                 ret = _Texts.of_task(task)
 
                 t.assertEqual(ret, expected)
 
     def test_short(t) -> None:
-        long = replace(STORED, title='a' * 36, tags='b' * 18 + 'c' * 19)
+        long = replace(STORED, title='a' * 28, tags='b' * 14 + 'c' * 15)
         ret = long.short
-        t.assertEqual(ret, replace(long, tags='b' * 18 + '…' + 'c' * 18))
+        t.assertEqual(ret, replace(long, tags='b' * 14 + '…' + 'c' * 14))
 
 
 def an_edit(
@@ -306,7 +332,7 @@ def changed(edit: Edit, **texts: Any) -> Edit:
 
 
 def a_task(texts: _Texts, task_id: str | None = 'ab12cd') -> Any:
-    """A task whose line holds `texts`."""
+    """A task whose lines hold `texts`."""
     fields = {
         'P': texts.priority,
         'DUE': texts.due,
@@ -315,10 +341,11 @@ def a_task(texts: _Texts, task_id: str | None = 'ab12cd') -> Any:
         'REPEAT': texts.repeat,
     }
     return Mock(
-        spec=['task_id', 'title', 'fields'],
+        spec=['task_id', 'title', 'fields', 'description'],
         task_id=task_id,
         title=texts.title,
         fields=fields,
+        description=texts.description or None,
     )
 
 

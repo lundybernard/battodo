@@ -12,10 +12,9 @@ from unittest.mock import patch
 
 from textual.pilot import Pilot
 from textual.screen import Screen
-from textual.widgets import Input
 
 from battodo.tui.app import TodoApp
-from battodo.tui.forms import FormScreen
+from battodo.tui.forms import FormRow, FormScreen
 
 from .apps import rendered
 from .closes import settled, until
@@ -28,14 +27,13 @@ def forms(app: TodoApp) -> int:
 
 def typed(app: TodoApp) -> list[str]:
     """The text of each field of the form, from the top down."""
-    return [field.value for field in app.screen.query(Input)]
+    return [row.text for row in app.screen.query(FormRow)]
 
 
 def focused(app: TodoApp) -> int:
     """The position of the field that has the focus, or -1."""
-    fields = list(app.screen.query(Input))
-    focus = app.screen.focused
-    return fields.index(focus) if isinstance(focus, Input) else -1
+    rows = [row.has_focus_within for row in app.screen.query(FormRow)]
+    return rows.index(True) if any(rows) else -1
 
 
 def labels(app: TodoApp) -> list[str]:
@@ -53,8 +51,8 @@ def no_burst(t: IsolatedAsyncioTestCase) -> None:
 
 async def fill(pilot: Pilot[None], *texts: str) -> None:
     """Put each of `texts` in a field of the form, from the top down."""
-    for field, text in zip(pilot.app.screen.query(Input), texts):
-        field.value = text
+    for row, text in zip(pilot.app.screen.query(FormRow), texts):
+        row.fill(text)
     await pilot.pause()
 
 

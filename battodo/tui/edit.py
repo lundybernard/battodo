@@ -37,7 +37,7 @@ class Edit:
         The id of the task. It is empty for a task without one.
     stored : _Texts
         The texts of the task as the UI last read them.
-    title, due, priority, tags, loe, repeat : str
+    title, due, priority, tags, loe, repeat, description : str
         The raw text of each field of the form. `loe` is the effort.
     is_subtask : bool
         Whether the form is that of a subtask, which takes no priority.
@@ -54,6 +54,7 @@ class Edit:
     tags: str
     loe: str
     repeat: str
+    description: str
     is_subtask: bool
     # Two edits are equal by what one read holds and by what the user typed.
     rewritten: tuple[str, ...] = field(default=(), compare=False)
@@ -236,17 +237,16 @@ class _Texts:
     tags: str
     loe: str
     repeat: str
+    description: str
 
     @classmethod
     def of_task(cls, task: TaskNode) -> '_Texts':
-        """The texts that the line of a task holds."""
-        return cls(
-            task.title,
-            *(
-                task.fields.get(name, '')
-                for name in ('DUE', 'P', 'TAGS', 'LOE', 'REPEAT')
-            ),
+        """The texts that the lines of a task hold."""
+        due, priority, tags, loe, repeat = (
+            task.fields.get(name, '')
+            for name in ('DUE', 'P', 'TAGS', 'LOE', 'REPEAT')
         )
+        return cls(task.title, due, priority, tags, loe, repeat, '')
 
     @property
     def short(self) -> '_Texts':

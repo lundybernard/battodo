@@ -11,7 +11,7 @@ from hypothesis import strategies as st
 from battodo.tui.edit import Edit
 
 # Few texts, so that two reads of a task share some. One text can be empty.
-STORED = st.lists(st.sampled_from(['', 'a', 'b']), min_size=6, max_size=6)
+STORED = st.lists(st.sampled_from(['', 'a', 'b']), min_size=7, max_size=7)
 
 
 class EditTests(TestCase):
@@ -41,8 +41,12 @@ class EditTests(TestCase):
 
 def a_stored(texts: list[str]) -> Mock:
     """A stored task with a text for each field that a form changes."""
-    title, *rest = texts
+    title, *rest, description = texts
     values = dict(zip(('DUE', 'P', 'TAGS', 'LOE', 'REPEAT'), rest))
-    task = Mock(spec=['task_id', 'title', 'fields'], fields=values)
-    task.task_id, task.title = 'ab12cd', title
-    return task
+    return Mock(
+        spec=['task_id', 'title', 'fields', 'description'],
+        task_id='ab12cd',
+        title=title,
+        fields=values,
+        description=description or None,
+    )

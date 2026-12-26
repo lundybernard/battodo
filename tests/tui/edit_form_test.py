@@ -31,12 +31,21 @@ from .task_test import scroll
 from .tick_test import SIZES, events
 
 SESSION = 'battodo.tui.session'
+LINE = 'A line [b]of text'
 TASK = (
     '- [ ] A [b]task [P:3] [LOE:2] [DUE:2026-08-31] [REPEAT:7d] '
-    '[TAGS:home,,yard] [ID:ab12cd]'
+    f'[TAGS:home,,yard] [ID:ab12cd]\n      {LINE}'
 )
-STORED = ['A [b]task', '2026-08-31', '3', 'home,,yard', '2', '7d']
-LABELS = ['Title', 'Due', 'Priority', 'Tags', 'Effort', 'Repeat']
+STORED = ['A [b]task', '2026-08-31', '3', 'home,,yard', '2', '7d', LINE]
+LABELS = [
+    'Title',
+    'Due',
+    'Priority',
+    'Tags',
+    'Effort',
+    'Repeat',
+    'Description',
+]
 TARGET = """\
 Edit task
 Task         A [b]task
@@ -186,15 +195,20 @@ class EditWriteTests(IsolatedAsyncioTestCase):
         for label, texts, options, changes in (
             (
                 'every field',
-                ['A new [b]title', '2026-09-12', '4', 'a,b', '5', '1w'],
+                [
+                    *('A new [b]title', '2026-09-12', '4', 'a,b'),
+                    *('5', '1w', 'A text'),
+                ],
                 [
                     *('--title', 'A new [b]title', '--due', '2026-09-12'),
                     *('-p', '4', '--tags', 'a,b'),
                     *('--loe', '5', '--repeat', '1w'),
+                    *('--description', 'A text'),
                 ],
                 (
                     "title 'A new [b]title', due '2026-09-12', priority '4', "
-                    "tags 'a,b', effort '5', repeat '1w'"
+                    "tags 'a,b', effort '5', repeat '1w', description "
+                    "'A text'"
                 ),
             ),
             (
@@ -205,12 +219,13 @@ class EditWriteTests(IsolatedAsyncioTestCase):
             ),
             (
                 'emptied fields',
-                [STORED[0], '', '3', '', '', ''],
+                [STORED[0], '', '3', '', '', '', ''],
                 [
                     *('--due', 'None', '--tags', 'None'),
                     *('--loe', 'None', '--repeat', 'None'),
+                    *('--description', ''),
                 ],
-                'no due, no tags, no effort, no repeat',
+                'no due, no tags, no effort, no repeat, no description',
             ),
             (
                 'the word that clears a field',
@@ -374,13 +389,22 @@ class EditWriteTests(IsolatedAsyncioTestCase):
                 "LOE must be a whole number of 1 or more, not '0'",
             ),
             (5, 'repeat', 'often', "unrecognised REPEAT value: 'often'"),
+            (
+                6,
+                'description',
+                '- [ ] A step',
+                "description line '- [ ] A step' reads as a task line",
+            ),
         ):
             with t.subTest(name, text=text):
                 source = source_dir(t)
                 write(source, 'a-list', TASK, *THREE)
                 before = file_texts(source)
                 app = todo_app(t, source)
-                texts = ['A title', '2026-09-12', '4', 'a,b', '5', '1w']
+                texts = [
+                    *('A title', '2026-09-12', '4', 'a,b', '5', '1w'),
+                    'A text',
+                ]
                 fixed, marked = list(texts), list(LABELS)
                 texts[position] = text
                 marked[position] += ' !'
@@ -424,7 +448,7 @@ class EditWriteTests(IsolatedAsyncioTestCase):
         t.assertEqual(ret, LABELS)
 
     async def test_gone(t) -> None:
-        texts = ['A title', '2026-09-12', '4', 'a,b', '5', '1w']
+        texts = ['A title', '2026-09-12', '4', 'a,b', '5', '1w', 'A text']
         for label, lines in (
             ('closed', [TASK.replace('[ ]', '[x]'), *THREE]),
             ('removed', ['- [ ] Another task [ID:cd34ef]']),

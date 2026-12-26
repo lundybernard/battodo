@@ -60,6 +60,7 @@ class SessionEditTests(TestCase):
                 tags=('tags', 'a word'),
                 loe=('loe', 'a word'),
                 repeat=('repeat', 'a word'),
+                description=('description', 'a word'),
                 reopen=False,
             )
 

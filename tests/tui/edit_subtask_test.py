@@ -35,8 +35,8 @@ LINES = (
     STEP,
     '  - [ ] Three [ID:st03ab]',
 )
-STORED = ['A [b]step', '2026-08-31', 'home,,yard', '2', '7d']
-LABELS = ['Title', 'Due', 'Tags', 'Effort', 'Repeat']
+STORED = ['A [b]step', '2026-08-31', 'home,,yard', '2', '7d', '']
+LABELS = ['Title', 'Due', 'Tags', 'Effort', 'Repeat', 'Description']
 TARGET = """\
 Edit subtask
 Subtask      A [b]step
@@ -159,19 +159,21 @@ class EditSubtaskTests(IsolatedAsyncioTestCase):
             for label, texts, options, changes in (
                 (
                     'every field',
-                    ['A [i]new step', '2026-09-12', 'a,b', '5', '1w'],
+                    ['A [i]new step', '2026-09-12', 'a,b', '5', '1w', 'Text'],
                     [
                         *('--title', 'A [i]new step', '--due', '2026-09-12'),
                         *('--tags', 'a,b', '--loe', '5', '--repeat', '1w'),
+                        *('--description', 'Text'),
                     ],
                     (
                         "title 'A [i]new step', due '2026-09-12', "
-                        "tags 'a,b', effort '5', repeat '1w'"
+                        "tags 'a,b', effort '5', repeat '1w', description "
+                        "'Text'"
                     ),
                 ),
                 (
                     'emptied fields',
-                    [STORED[0], '', '', '', ''],
+                    [STORED[0], '', '', '', '', ''],
                     [
                         *('--due', 'None', '--tags', 'None'),
                         *('--loe', 'None', '--repeat', 'None'),
@@ -225,7 +227,7 @@ class EditSubtaskTests(IsolatedAsyncioTestCase):
             ret = (labels(app), focused(app))
             banner = shown(app, '#banner')
 
-        t.assertEqual(ret, ([*LABELS[:3], 'Effort !', 'Repeat'], 3))
+        t.assertEqual(ret, ([*LABELS[:3], 'Effort !', *LABELS[4:]], 3))
         t.assertEqual(
             banner,
             "'A [b]step' is not changed: effort: LOE must be a whole number "
