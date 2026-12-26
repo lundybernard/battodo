@@ -165,12 +165,12 @@ class TaskScreenTests(IsolatedAsyncioTestCase):
             keys,
             [
                 'j Down',
-                'k Up',
                 'space Tick',
                 'e/E Edit',
                 'o New',
                 'd Done',
                 'x Scratch',
+                'i Info',
                 'h Back',
                 'q Quit',
             ],

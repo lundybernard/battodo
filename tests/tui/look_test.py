@@ -115,7 +115,32 @@ TASK = """\
  2026-10-02  A note
 
 
- j Down  k Up  space Tick  e/E Edit  o New  d Done  x Scratch  h Back  q Quit"""
+ j Down  space Tick  e/E Edit  o New  d Done  x Scratch  i Info  h Back  q Quit"""
+HISTORY = """\
+                              battodo — /a/source
+ History: A task
+ 2026-10-02  Note
+             A note
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ j Down  k Up  g First  G Last  r Read again  h Back  q Quit"""
 FORM = """\
  a title is needed: type one, then press enter
  New task
@@ -217,6 +242,14 @@ class LookTests(IsolatedAsyncioTestCase):
             ret = page(t.app)
 
         t.assertEqual(ret, TASK)
+
+    async def test_history(t) -> None:
+        async with t.app.run_test(size=(80, 24)) as pilot:
+            await pilot.press('j', 'enter', 'i')
+            await pilot.pause()
+            ret = page(t.app)
+
+        t.assertEqual(ret, HISTORY)
 
     async def test_form(t) -> None:
         no_burst(t)

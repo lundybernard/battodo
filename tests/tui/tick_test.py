@@ -1,6 +1,7 @@
 """End-to-end tests of the tick on the subtasks of the task screen."""
 
 from asyncio import sleep
+from itertools import product
 from pathlib import Path
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import patch
@@ -232,21 +233,27 @@ class TickGuardTests(IsolatedAsyncioTestCase):
         no_burst_time(t)
 
     async def test_prose(t) -> None:
-        for size in SIZES:
-            for pause in (0.0, 0.125, 0.25):
-                with t.subTest(size=size, pause=pause):
+        for text, expected in (
+            # The first `i` opens the history, which takes the other keys.
+            ('buy milk g jk mint ', ('', 3)),
+            ('buy a jug g jk nut ', (WAIT, 2)),
+            # Into the history, back, and then a space.
+            ('i h j ', (WAIT, 2)),
+        ):
+            for size, pause in product(SIZES, (0.0, 0.125, 0.25)):
+                with t.subTest(text, size=size, pause=pause):
                     app = todo_app(t, t.source)
 
                     async with app.run_test(size=size) as pilot:
                         await pilot.press('j', 'enter')
-                        for place, name in enumerate('buy milk g jk mint '):
+                        for place, name in enumerate(text):
                             time = t.start + place * pause
                             await press_at(pilot, time, name)
                         await unchanged(pilot)
                         banner = shown(app, '#banner')
                         depth = len(app.screen_stack)
 
-                    t.assertEqual((banner, depth), (WAIT, 2))
+                    t.assertEqual((banner, depth), expected)
                     t.assertEqual(written(t.source), [])
 
     async def test_no_subtask(t) -> None:
