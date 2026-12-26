@@ -11,7 +11,7 @@ from textual.screen import Screen
 from textual.worker import Worker, WorkerState
 
 from .closing import Closing
-from .form_page import FormPage
+from .form_page import AdditionPage
 from .forms import FormScreen
 from .keys import REPEAT, Press, TickKeys
 from .outcome import Outcome
@@ -137,7 +137,9 @@ class TodoApp(App[None]):
         if not event.screen.is_active:
             return
         if self._session.accepts_addition(event.addition):
-            page = FormPage(event.addition, self._session.actor)
+            page = AdditionPage(
+                event.addition, self._session.actor, self._session.add
+            )
             self.push_screen(
                 FormScreen(page, self._session, event.screen, self._note)
             )
@@ -185,13 +187,13 @@ class TodoApp(App[None]):
         self._start(screen, partial(self._session.close, closing))
 
     def on_form_screen_sent(self, event: FormScreen.Sent) -> None:
-        """Write a new task, in a thread of its own.
+        """Write the change of a form, in a thread of its own.
 
         No form opens while a write runs, and a form sends nothing until the
         end of its own write.
         """
         self._sent = True
-        self._start(event.screen, partial(self._session.add, event.addition))
+        self._start(event.screen, event.work)
 
     def _start(
         self, screen: TaskScreen | FormScreen, work: Callable[[], Outcome]
