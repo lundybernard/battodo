@@ -5,7 +5,7 @@ from ..session import Outcome, RefusalError, Session
 
 SRC = 'battodo.tui.session'
 # What a write reads of a new task.
-FIELDS = ('list_name', 'title', 'due', 'priority', 'tags')
+FIELDS = ('list_name', 'title', 'due', 'priority', 'tags', 'parent')
 OUTCOMES = ('after_failure', 'after_refusal', 'after_write')
 
 
@@ -27,11 +27,12 @@ class SessionAddTests(TestCase):
             spec=['progress', *FIELDS, *OUTCOMES],
             progress='adding a task',
             list_name='a-list',
-            title='A task',
-            due='2026-08-05',
-            priority='3',
-            tags='a,b',
+            title='A title',
         )
+        t.subtask = Mock(spec=['below', *FIELDS, *OUTCOMES], title='A title')
+        # The constructor of a mock takes `parent` for itself.
+        t.addition.parent = None
+        t.subtask.parent = Mock(spec=['task_id'], task_id='ab12cd')
         t.addition.after_refusal.return_value = Outcome(False, '', ('why',))
         t.session = Session(sentinel.conf)
 
@@ -59,51 +60,134 @@ class SessionAddTests(TestCase):
             t.assertFalse(ret)
             t.assertEqual(t.session.notices, ('adding a task',))
 
+    @patch(f'{SRC}.add_subtask', autospec=True)
     @patch(f'{SRC}.add_item', autospec=True)
-    def test_add(t, add_item: MagicMock) -> None:
-        add_item.return_value = sentinel.receipt
-        with t.subTest('every field'):
-            ret = t.session.add(t.addition)
+    @patch(f'{SRC}.get_item', autospec=True)
+    def test_add(
+        t, get_item: MagicMock, add_item: MagicMock, add_subtask: MagicMock
+    ) -> None:
+        # The addition below the parent of a new read is the same one.
+        below = t.subtask.below
+        below.return_value = t.subtask
+        get_item.return_value = Mock(
+            spec=['category', 'node'], category='a-list', node=sentinel.node
+        )
 
-            t.assertIs(ret, t.addition.after_write.return_value)
-            t.addition.after_write.assert_called_once_with(sentinel.receipt)
-            add_item.assert_called_once_with(
-                sentinel.conf,
-                sentinel.now,
-                front_end='tui',
-                list_name='a-list',
-                title='A task',
-                due='2026-08-05',
-                priority='3',
-                tags='a,b',
-            )
-
-        with t.subTest('a title alone'):
-            add_item.reset_mock()
-            t.addition.configure_mock(due='', priority='', tags='')
-
-            t.session.add(t.addition)
-
-            add_item.assert_called_once_with(
-                sentinel.conf,
-                sentinel.now,
-                front_end='tui',
-                list_name='a-list',
-                title='A task',
-                due=None,
-                priority=None,
-                tags=None,
-            )
-
-        for error, expected in (
-            (RefusalError('why', field='due'), t.addition.after_refusal),
-            (OSError('why'), t.addition.after_failure),
+        for label, addition, write, texts, expected in (
+            (
+                'a task with every field',
+                t.addition,
+                add_item,
+                {'due': '2026-08-05', 'priority': '3', 'tags': 'a,b'},
+                {
+                    'list_name': 'a-list',
+                    'due': '2026-08-05',
+                    'priority': '3',
+                    'tags': 'a,b',
+                },
+            ),
+            (
+                'a task with a title alone',
+                t.addition,
+                add_item,
+                {'due': '', 'priority': '', 'tags': ''},
+                {
+                    'list_name': 'a-list',
+                    'due': None,
+                    'priority': None,
+                    'tags': None,
+                },
+            ),
+            (
+                'a subtask with every field',
+                t.subtask,
+                add_subtask,
+                {'due': '2026-08-05', 'tags': 'a,b'},
+                {
+                    'selector': 'ab12cd',
+                    'exact_id': True,
+                    'due': '2026-08-05',
+                    'tags': 'a,b',
+                },
+            ),
+            (
+                'a subtask with a title alone',
+                t.subtask,
+                add_subtask,
+                {'due': '', 'tags': ''},
+                {
+                    'selector': 'ab12cd',
+                    'exact_id': True,
+                    'due': None,
+                    'tags': None,
+                },
+            ),
         ):
-            with t.subTest(error=error):
-                t.addition.reset_mock()
-                add_item.side_effect = error
+            with t.subTest(label):
+                addition.reset_mock()
+                write.reset_mock()
+                addition.configure_mock(**texts)
 
-                ret = t.session.add(t.addition)
+                ret = t.session.add(addition)
 
-                t.assertIs(ret, expected.return_value)
-                expected.assert_called_once_with(error)
+                t.assertIs(ret, addition.after_write.return_value)
+                addition.after_write.assert_called_once_with(
+                    write.return_value
+                )
+                write.assert_called_once_with(
+                    sentinel.conf,
+                    sentinel.now,
+                    front_end='tui',
+                    title='A title',
+                    **expected,
+                )
+
+        with t.subTest('the read of the parent'):
+            get_item.reset_mock()
+            below.reset_mock()
+
+            t.session.add(t.subtask)
+
+            get_item.assert_called_once_with(
+                sentinel.conf, sentinel.now, selector='ab12cd', exact_id=True
+            )
+            below.assert_called_once_with('a-list', sentinel.node)
+
+        for addition, write in (
+            (t.addition, add_item),
+            (t.subtask, add_subtask),
+        ):
+            for error, after in (
+                (RefusalError('why', field='due'), addition.after_refusal),
+                (OSError('why'), addition.after_failure),
+            ):
+                with t.subTest('a write that fails', write=write, error=error):
+                    addition.reset_mock()
+                    write.side_effect = error
+
+                    ret = t.session.add(addition)
+
+                    t.assertIs(ret, after.return_value)
+                    after.assert_called_once_with(error)
+
+        with t.subTest('a parent that changed'):
+            add_subtask.reset_mock()
+            below.return_value = Mock(spec=['after_change'])
+
+            ret = t.session.add(t.subtask)
+
+            t.assertIs(ret, below.return_value.after_change.return_value)
+            below.return_value.after_change.assert_called_once_with()
+            add_subtask.assert_not_called()
+
+        for error in (RefusalError('why', field='selector'), OSError('why')):
+            with t.subTest('a read that fails', error=error):
+                t.subtask.reset_mock()
+                add_subtask.reset_mock()
+                get_item.side_effect = error
+
+                ret = t.session.add(t.subtask)
+
+                t.assertIs(ret, t.subtask.after_refusal.return_value)
+                t.subtask.after_refusal.assert_called_once_with(error)
+                add_subtask.assert_not_called()

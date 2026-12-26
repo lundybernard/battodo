@@ -8,6 +8,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from .addition import Addition
+from .outcome import Outcome
 from .task_page import Block, Entry, writer_entries
 from .text import one_line
 
@@ -63,6 +64,20 @@ class FormPage:
         """The name that the record gets, and what the name is worth."""
         return Block('Writer', writer_entries(self._actor))
 
+    @property
+    def enter_again(self) -> str:
+        """What the form says of an Enter that can be a part of a paste."""
+        raise NotImplementedError
+
+    @property
+    def replaced(self) -> str:
+        """What the form says of a field that shows another character."""
+        raise NotImplementedError
+
     def filled(self, texts: Mapping[str, Any]) -> Addition:
         """The new task with `texts` in the fields that they name."""
         return replace(self._addition, **texts)
+
+    def after(self, outcome: Outcome) -> 'FormPage':
+        """The page for the next send: a refusal can hold a changed parent."""
+        raise NotImplementedError
