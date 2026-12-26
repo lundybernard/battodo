@@ -33,7 +33,7 @@ from .models import (
     with_notices,
 )
 from .outcome import Outcome
-from .page_screen import BACK, BOLD, DIM, WAIT_TO_ADD, Banner, PageScreen
+from .page_screen import BACK, TONES, WAIT_TO_ADD, Banner, PageScreen
 from .session import Session
 from .task_screen import TaskScreen
 
@@ -270,7 +270,8 @@ class LineOption(Option):
 def _line_visual(line: Line) -> Visual:
     """The line as an option of a `LineList`, a heading in bold."""
     if isinstance(line, ListLine):
-        return Content.styled(line.text, BOLD if line.heading else DIM)
+        tone = 'heading' if line.heading else 'rest'
+        return Content.styled(line.text, TONES[tone])
     return CellRow(line.cells)
 
 

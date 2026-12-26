@@ -30,9 +30,15 @@ BACK = Binding('h,escape', 'app.pop_screen', 'Back')
 
 
 WAIT_TO_ADD = 'Wait a moment, then press o again.'
-BOLD = Style(bold=True)
-DIM = Style(dim=True)
-_BLOCK_TITLE = Style(bold=True, underline=True)
+# The style of each kind of text inside a widget: the heading of a list or a
+# task, the count of the rest of a list, the mark before an entry, and the
+# title of a block.
+TONES = {
+    'heading': Style(bold=True),
+    'rest': Style(dim=True),
+    'mark': Style(dim=True),
+    'block title': Style(bold=True, underline=True),
+}
 
 
 class FreshScreen(Screen[T]):
@@ -127,14 +133,14 @@ class PageScreen(FreshScreen[None]):
 
 def titled_lines(title: str, entries: Iterable[Entry]) -> Content:
     """A title, then each entry on a line of its own."""
-    lines = [Content.styled(title, _BLOCK_TITLE)]
+    lines = [Content.styled(title, TONES['block title'])]
     lines += [marked_line(entry) for entry in entries]
     return Content('\n').join(lines)
 
 
 def marked_line(entry: Entry) -> Content:
     """An entry, with its mark in a style that no text has."""
-    return Content.styled(entry.mark, DIM) + Content(entry.text)
+    return Content.styled(entry.mark, TONES['mark']) + Content(entry.text)
 
 
 class TextScroll(VerticalScroll):

@@ -20,7 +20,7 @@ from .models import TaskKey, with_notices
 from .outcome import Outcome
 from .page_screen import (
     BACK,
-    BOLD,
+    TONES,
     WAIT_TO_ADD,
     Banner,
     PageScreen,
@@ -456,7 +456,7 @@ def _rows(lines: Sequence[OutlineLine]) -> list[tuple[str | None, Entry]]:
 
 def _above_outline(page: TaskPage) -> Content:
     """The heading, each block, and the title of the outline."""
-    parts = [Content.styled(page.heading, BOLD)]
+    parts = [Content.styled(page.heading, TONES['heading'])]
     for block in page.blocks:
         parts.append(titled_lines(block.title, block.entries))
     if page.outline:
