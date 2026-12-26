@@ -121,14 +121,14 @@ class JournalEventTests(TestCase):
 
                 t.assertIs(ret, expected)
 
-    def test__delta(t) -> None:
+    def test_delta(t) -> None:
         with t.subTest('absent reads as none'):
-            ret = t.je._delta
+            ret = t.je.delta
             t.assertEqual(ret, {})
 
         with t.subTest('the recorded changes'):
             t.payload['delta'] = sentinel.delta
-            ret = t.je._delta
+            ret = t.je.delta
             t.assertIs(ret, sentinel.delta)
 
     def test_title(t) -> None:

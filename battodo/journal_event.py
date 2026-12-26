@@ -69,10 +69,10 @@ class JournalEvent:
     @property
     def reopen(self) -> bool:
         """Whether the event reopens the task: done turns false."""
-        return self._delta.get('done') == [True, False]
+        return self.delta.get('done') == [True, False]
 
     @property
-    def _delta(self) -> dict[str, Any]:
+    def delta(self) -> dict[str, Any]:
         """The old and the new value of each change. Absent reads as none."""
         return self._payload.get('delta', {})
 
@@ -89,7 +89,7 @@ class JournalEvent:
     @property
     def _title_delta(self) -> list[str] | None:
         """The old and the new title, or None without a rename."""
-        return self._delta.get('title')
+        return self.delta.get('title')
 
     @property
     def _snapshot_title(self) -> str:
@@ -115,7 +115,7 @@ class JournalEvent:
         """
         if self.kind == SCRATCHED_EVENT:
             return True
-        return self.kind == COMPLETED_EVENT and 'DUE' not in self._delta
+        return self.kind == COMPLETED_EVENT and 'DUE' not in self.delta
 
     @property
     def nested(self) -> bool:
