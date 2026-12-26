@@ -7,7 +7,7 @@ from itertools import chain, pairwise
 from typing import Any
 from unicodedata import category
 from unittest import TestCase
-from unittest.mock import Mock
+from unittest.mock import Mock, sentinel
 
 from hypothesis import given
 from hypothesis import strategies as st
@@ -19,7 +19,7 @@ from battodo.lib import LastSubtaskError, RefusalError
 from battodo.tui.addition import Addition
 from battodo.tui.app import TodoApp
 from battodo.tui.closing import Closing
-from battodo.tui.form_page import FormPage
+from battodo.tui.form_page import AdditionPage
 from battodo.tui.keys import Press, TickKeys
 from battodo.tui.models import (
     COLUMNS,
@@ -216,9 +216,10 @@ class PageTests(TestCase):
     @given(TEXTS, TEXTS, TEXTS)
     def test_form(t, list_name: str, title: str, actor: str) -> None:
         addition = Addition(list_name)
-        page = FormPage(addition, actor)
+        page = AdditionPage(addition, actor, sentinel.write)
         task = specced(task_id='ab12cd', title=title)
-        subtask_page = FormPage(addition.below(list_name, task), actor)
+        subtask = addition.below(list_name, task)
+        subtask_page = AdditionPage(subtask, actor, sentinel.write)
 
         (target,) = page.target.entries
         targets = [entry.text for entry in subtask_page.target.entries]
