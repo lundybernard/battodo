@@ -125,6 +125,63 @@ class ShareTests(TestCase):
                 t.assertEqual((out, mutmut.tested), ('', []))
 
 
+class CleanRunTests(TestCase):
+    """CLI tests for the clean run of scripts/mutmut_properties.py."""
+
+    def setUp(t) -> None:
+        t.codes: dict[str, int | None] = {'caught': 1}
+
+    def test_clean_run(t) -> None:
+        with t.subTest('skipped in a share after a full stats run'):
+            mutmut = MutmutMain(codes=t.codes)
+
+            out, code = run_script(mutmut, '1/1')
+
+            t.assertEqual(mutmut.runner.runs, ['stats'])
+            t.assertEqual(
+                out.splitlines(),
+                [
+                    'Skipping the clean run: the stats run passed every test',
+                    'Share 1/1: 1 of 1 mutants, 0 without a failed test',
+                ],
+            )
+            t.assertEqual((mutmut.tested, code), (['caught'], 0))
+
+        with t.subTest('kept without a share'):
+            mutmut = MutmutMain(codes=t.codes)
+
+            out, code = run_script(mutmut)
+
+            t.assertEqual(mutmut.runner.runs, ['stats', 'clean'])
+            t.assertEqual((out, code), ('', 0))
+
+        with t.subTest('kept in a share that reuses saved stats'):
+            mutmut = MutmutMain(codes=t.codes, saved_stats=True)
+
+            _, code = run_script(mutmut, '1/1')
+
+            t.assertEqual(mutmut.runner.runs, ['clean'])
+            t.assertEqual(code, 0)
+
+        with t.subTest('kept in a share that adds new tests to saved stats'):
+            mutmut = MutmutMain(
+                codes=t.codes, saved_stats=True, new_tests={'new'}
+            )
+
+            _, code = run_script(mutmut, '1/1')
+
+            t.assertEqual(mutmut.runner.runs, ['stats', 'clean'])
+            t.assertEqual(code, 0)
+
+        with t.subTest('not reached in a share when the stats run fails'):
+            mutmut = MutmutMain(codes=t.codes, stats_code=1)
+
+            out, code = run_script(mutmut, '1/1')
+
+            t.assertEqual(mutmut.runner.runs, ['stats'])
+            t.assertEqual((out, mutmut.tested, code), ('', [], 1))
+
+
 class CheckMutmutTests(TestCase):
     """CLI tests for the check of mutmut in scripts/mutmut_properties.py."""
 
@@ -139,6 +196,8 @@ class CheckMutmutTests(TestCase):
                 'collect_source_file_mutation_data',
             ),
             (MutmutMain, '_run', '_run'),
+            (MutmutMain, 'run_stats_collection', 'run_stats_collection'),
+            (Runner, 'run_clean_tests', 'MutantRunner.run_clean_tests'),
         ):
             with t.subTest(path), patch.object(owner, name, autospec=True):
                 delattr(owner, name)
@@ -176,15 +235,35 @@ class CheckMutmutTests(TestCase):
         t.assertEqual(t.mutmut.tested, [])
 
 
+class Runner:
+    """A stand-in for a runner of mutmut. It records its suite runs."""
+
+    def __init__(self) -> None:
+        self.runs: list[str] = []
+
+    def run_clean_tests(self, tests: Any) -> int:
+        self.runs.append('clean')
+        return 0
+
+
 class MutmutMain(ModuleType):
     """A stand-in for `mutmut.__main__`: the steps of `mutmut run`."""
+
+    MutantRunner = Runner
 
     def __init__(
         self,
         codes: dict[str, int | None],
         mutant_names: tuple[str, ...] = (),
+        saved_stats: bool = False,
+        new_tests: set[str] | None = None,
+        stats_code: int = 0,
     ) -> None:
         super().__init__('mutmut.__main__')
+        self.runner = Runner()
+        self._saved_stats = saved_stats
+        self._new_tests = new_tests
+        self._stats_code = stats_code
         self.status_by_exit_code = {0: 'survived', 1: 'killed', 36: 'timeout'}
         self.tested: list[str] = []
         self._codes = codes
@@ -195,12 +274,23 @@ class MutmutMain(ModuleType):
         sys.exit(0)
 
     def _run(self, mutant_names: Any, max_children: Any) -> None:
+        if not self._saved_stats:
+            self.run_stats_collection(self.runner)
+        elif self._new_tests:
+            self.run_stats_collection(self.runner, tests=self._new_tests)
         mutants, _ = self.collect_source_file_mutation_data(
             mutant_names=mutant_names
         )
+        if self.runner.run_clean_tests(tests=set()) != 0:
+            sys.exit(1)
         for data, name, _ in mutants:
             data.exit_code_by_key[name] = self._codes[name]
             self.tested.append(name)
+
+    def run_stats_collection(self, runner: Any, tests: Any = None) -> None:
+        runner.runs.append('stats')
+        if self._stats_code:
+            sys.exit(self._stats_code)
 
     def collect_source_file_mutation_data(self, *, mutant_names: Any) -> Any:
         data = SimpleNamespace(exit_code_by_key=dict.fromkeys(self._codes))
