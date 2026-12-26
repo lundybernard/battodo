@@ -1,4 +1,4 @@
-"""The question before a close: a widget module, as `screens.py` is."""
+"""The question before a write: a widget module, as `screens.py` is."""
 
 from typing import ClassVar
 
@@ -10,6 +10,7 @@ from textual.widgets import Footer, Static
 
 from .forms import BlockText
 from .page_screen import FreshScreen, TextScroll
+from .reopen_page import ReopenPage
 from .task_page import Block, QuestionPage
 
 
@@ -20,7 +21,7 @@ class QuestionScreen(FreshScreen[str]):
         Binding('n,escape', 'dismiss', 'No'),
     ]
 
-    def __init__(self, page: QuestionPage) -> None:
+    def __init__(self, page: QuestionPage | ReopenPage) -> None:
         super().__init__()
         self._page = page
         self._block = Block(page.heading, page.entries)

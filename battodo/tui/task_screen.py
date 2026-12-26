@@ -102,7 +102,8 @@ class TaskScreen(PageScreen):
     def action_tick(self) -> None:
         """Ask the program to tick the subtask under the cursor.
 
-        A line that the user cannot see, or did not choose, takes no tick.
+        For a ticked one, it asks to open the subtask again. A line that the
+        user cannot see, or did not choose, takes neither.
         """
         subtask = self._text.subtask
         if subtask is None:
@@ -113,6 +114,8 @@ class TaskScreen(PageScreen):
             self.call_after_refresh(self._explain_tall_line)
         elif not self._text.is_chosen(subtask):
             self._ask_again('press space')
+        elif subtask.reopening:
+            self.post_message(self.ReopenAsked(self, subtask.reopening))
         elif subtask.refusal:
             self._tell(subtask.refusal)
         else:

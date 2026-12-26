@@ -346,12 +346,7 @@ class OutlineLine:
 
     @property
     def refusal(self) -> str:
-        """Why the line takes no tick, as raw text, or nothing if it does."""
-        if not self.is_open:
-            return (
-                f'{self._name} is ticked already: this page does not open it '
-                'again'
-            )
+        """Why an open line takes no tick, as raw text, or nothing."""
         if self.closing.subtasks == 1:
             return f'{self._name} has 1 open subtask: tick it first'
         if self.closing.subtasks:
@@ -366,7 +361,7 @@ class OutlineLine:
         """Why the line opens no form, as raw text, or nothing if it does."""
         if not self.is_open:
             return (
-                f'{self._name} is ticked already: this page does not change it'
+                f'{self._name} is ticked already: this page does not edit it'
             )
         return self.edit.refusal
 
@@ -412,8 +407,13 @@ class _Outline:
                 self._list_name, task, scratch=False, above=self._titles
             ),
             edit=Edit.of_task(self._list_name, task, is_subtask=True),
-            reopening=None,
+            reopening=self._reopening(task) if task.done else None,
         )
+
+    def _reopening(self, task: TaskNode) -> Reopening:
+        """The reopen of a direct subtask."""
+        ancestry = [*reversed(self._tasks), task]
+        return Reopening.of_task(self._list_name, ancestry)
 
     @property
     def _titles(self) -> tuple[str, ...]:

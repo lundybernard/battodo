@@ -23,6 +23,7 @@ from .addition import Addition
 from .closing import Closing
 from .edit import Edit
 from .outcome import Outcome
+from .reopening import Reopening
 from .session import Session
 from .task_page import Entry
 
@@ -100,6 +101,14 @@ class PageScreen(FreshScreen[None]):
 
     class Ticked(Asked):
         """The user ticks a subtask on `screen`."""
+
+    class ReopenAsked(Message):
+        """The user asks on `screen` to open a ticked subtask again."""
+
+        def __init__(self, screen: 'PageScreen', reopening: Reopening) -> None:
+            super().__init__()
+            self.screen = screen
+            self.reopening = reopening
 
     def __init__(self, session: Session) -> None:
         super().__init__()

@@ -81,12 +81,13 @@ text that you type or paste by accident ticks almost nothing. A `space` that
 you hold ticks one subtask, and a click never ticks. A `space` during a write
 ticks nothing, so press it again after the write.
 
-A `space` does not open a ticked subtask again. It does not tick a subtask
-that has open subtasks, or one without an id, and the top of the screen says
-why. If the screen does not show the whole line under the cursor, `space`
-scrolls to it. A line that is taller than the screen takes no tick until you
-make the window larger. If a new read moved the cursor to another subtask, the
-first `space` only tells you so.
+A `space` on a ticked subtask asks whether to open it again, with each ticked
+task above it. A `y` opens it, and any other key writes nothing. A `space`
+does not tick a subtask that has open subtasks, or one
+without an id. The top of the screen says why. If the screen does not show the
+whole line under the cursor, `space` scrolls to it. A line that is taller than
+the screen takes no tick until you make the window larger. If a new read moved
+the cursor to another subtask, the first `space` only tells you so.
 
 The question before the last tick also names the parent task. It counts the
 subtasks that are removed, if the task repeats or if an open subtask stands

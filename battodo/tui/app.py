@@ -17,6 +17,7 @@ from .keys import REPEAT, Press, TickKeys
 from .outcome import Change, Outcome
 from .page_screen import PageScreen
 from .question_screen import QuestionScreen
+from .reopen_page import ReopenPage
 from .screens import HomeScreen, LineScreen
 from .session import Session
 from .task_page import QuestionPage
@@ -207,6 +208,30 @@ class TodoApp(App[None]):
         """Write a close, in a thread of its own."""
         self._session.begin(closing)
         self._start(screen, partial(self._session.close, closing))
+
+    def on_page_screen_reopen_asked(
+        self, event: PageScreen.ReopenAsked
+    ) -> None:
+        """Show the question before a reopen, or the reason for none.
+
+        As before a close, a second key press asks nothing.
+        """
+        if not event.screen.is_active:
+            return
+        if self._session.accepts(event.reopening):
+            page = ReopenPage(event.reopening, self._session.actor)
+            self.push_screen(
+                QuestionScreen(page), partial(self._reopen, event)
+            )
+        else:
+            event.screen.show()
+
+    def _reopen(self, asked: PageScreen.ReopenAsked, key: str | None) -> None:
+        """Write a reopen that a key confirmed, in a thread of its own."""
+        if key:
+            self._session.begin(asked.reopening)
+            work = partial(self._session.reopen, asked.reopening)
+            self._start(asked.screen, work)
 
     def on_form_screen_sent(self, event: FormScreen.Sent) -> None:
         """Write the change of a form, in a thread of its own.

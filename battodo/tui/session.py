@@ -212,9 +212,9 @@ class Session:
         """Whether a write runs."""
         return self._running is not None
 
-    def accepts(self, closing: Closing) -> bool:
-        """Whether the user can confirm a close. The notices say why not."""
-        return self._accepts(closing, closing.require_id)
+    def accepts(self, change: Closing | Reopening) -> bool:
+        """Whether the user can confirm a change. The notices say why not."""
+        return self._accepts(change, change.require_id)
 
     def accepts_form(self, change: Change) -> bool:
         """Whether the form of a change can open. The notices say why not."""
