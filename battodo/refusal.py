@@ -95,11 +95,14 @@ class LastSubtaskError(RefusalError):
         repeats: bool,
         subtask_count: int,
     ) -> None:
+        super().__init__(
+            f'the close of this subtask also completes {title!r}',
+            field='selector',
+        )
         self.title = title
         self.task_id = task_id
         self.repeats = repeats
         self.subtask_count = subtask_count
-        raise NotImplementedError
 
 
 class NestedMoveError(RefusalError):
