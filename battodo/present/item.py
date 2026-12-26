@@ -10,6 +10,7 @@ from typing import Any
 
 from ..item import Item
 from ..parser import TaskNode
+from ..shown_text import shown_lines
 from .selection import RANK_PLACES
 
 _INDENT = '  '
@@ -40,7 +41,7 @@ class ItemView:
         if self._item.subtasks:
             lines.append(f'{_INDENT}subtasks')
             lines.extend(self._outline)
-        return '\n'.join(lines)
+        return shown_lines(lines)
 
     @property
     def _rows(self) -> list[tuple[str, str]]:

@@ -26,6 +26,7 @@ from .lists import TodoSource
 from .projection import ListState, TaskChange, TaskState
 from .refusal import RefusalError
 from .selector import SelectionError, Selector
+from .shown_text import shown_lines
 
 # What separates the values of a candidate line in a refusal.
 _GAP = '  '
@@ -223,9 +224,11 @@ class StreamSelection:
     @property
     def _choices(self) -> str:
         """Each candidate on a line: its id, its day and its title."""
-        return '\n'.join(
-            f'{stream.task_id}{_GAP}{stream.day}{_GAP}{stream.title}'
-            for stream in self._newest
+        return shown_lines(
+            [
+                f'{stream.task_id}{_GAP}{stream.day}{_GAP}{stream.title}'
+                for stream in self._newest
+            ]
         )
 
     @property

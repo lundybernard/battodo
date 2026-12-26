@@ -108,7 +108,7 @@ def shown_lines(lines: Iterable[str]) -> str:
     str
         The text, without a trailing line feed.
     """
-    raise NotImplementedError
+    return '\n'.join(one_line(line) for line in lines)
 
 
 def in_place(text: str) -> str:

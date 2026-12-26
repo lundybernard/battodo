@@ -15,6 +15,7 @@ from batconf import Configuration
 from ..conf import current_time
 from ..lib import get_journal_warning, get_list_warnings
 from ..messages import MESSAGES
+from ..shown_text import one_line
 from .options import is_json
 
 
@@ -96,12 +97,12 @@ class Command:
         """Print the journal warning of the call on stderr, if it has one."""
         warning = get_journal_warning(conf, call=self._function.__name__)
         if warning:
-            print(warning, file=sys.stderr)
+            print(one_line(warning), file=sys.stderr)
 
     def _warn_lists(self, conf: Configuration) -> None:
         """Print each list warning of the call on stderr."""
         for warning in get_list_warnings(conf, call=self._function.__name__):
-            print(warning, file=sys.stderr)
+            print(one_line(warning), file=sys.stderr)
 
     def _run(
         self, conf: Configuration, now: datetime, inputs: dict[str, Any]
@@ -155,7 +156,7 @@ class WriteCommand(Command):
     def _present(self, receipt: Any) -> str:
         """Print the warnings of the receipt on stderr, and lay it out."""
         for warning in receipt.warnings:
-            print(warning, file=sys.stderr)
+            print(one_line(warning), file=sys.stderr)
         return self._text_view(receipt).text
 
 

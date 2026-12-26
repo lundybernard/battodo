@@ -10,6 +10,7 @@ from ..receipt import (
     SourceReceipt,
     TaskReceipt,
 )
+from ..shown_text import one_line, shown_lines
 
 
 class TaskReceiptView:
@@ -37,7 +38,7 @@ class TaskReceiptView:
     @property
     def _lines(self) -> str:
         """The entry, then the path."""
-        return '\n'.join([*self._receipt.entries, str(self._receipt.path)])
+        return shown_lines([*self._receipt.entries, str(self._receipt.path)])
 
 
 class CloseReceiptView:
@@ -49,7 +50,7 @@ class CloseReceiptView:
     @property
     def text(self) -> str:
         """The records, without the path of the list."""
-        return '\n'.join(self._receipt.entries)
+        return shown_lines(self._receipt.entries)
 
 
 class ListCreationView:
@@ -61,7 +62,7 @@ class ListCreationView:
     @property
     def text(self) -> str:
         """The line."""
-        return f'created {self._receipt.path}'
+        return one_line(f'created {self._receipt.path}')
 
 
 class ListUpdateView:
@@ -73,7 +74,7 @@ class ListUpdateView:
     @property
     def text(self) -> str:
         """The line."""
-        return f'updated {self._receipt.path}'
+        return one_line(f'updated {self._receipt.path}')
 
 
 class BackfillReceiptView:
@@ -87,9 +88,11 @@ class BackfillReceiptView:
         """The counts, or one line that says that no task lacked a date."""
         if not self._receipt.stamped:
             return 'nothing to backfill'
-        return '\n'.join(
-            f'{name}: stamped {count}'
-            for name, count in self._receipt.stamped.items()
+        return shown_lines(
+            [
+                f'{name}: stamped {count}'
+                for name, count in self._receipt.stamped.items()
+            ]
         )
 
 
@@ -103,5 +106,5 @@ class SourceReceiptView:
     def text(self) -> str:
         """The line, which says whether the directory was a source before."""
         if not self._receipt.created:
-            return f'{self._receipt.path} is already initialized'
-        return f'initialized {self._receipt.path}'
+            return one_line(f'{self._receipt.path} is already initialized')
+        return one_line(f'initialized {self._receipt.path}')

@@ -2,7 +2,7 @@ import sys
 from argparse import ArgumentParser, Namespace
 from logging import getLevelNamesMapping, getLogger
 from logging.config import dictConfig
-from typing import Any
+from typing import Any, NoReturn
 
 from ..conf import CONFIG_ROOT, get_config
 from ..lib import (
@@ -13,6 +13,7 @@ from ..lib import (
 )
 from ..logconf import logging_config
 from ..messages import MESSAGES
+from ..shown_text import one_line, shown_lines
 from .command import register
 from .program import backfill, completed, init, skill, view
 from .task import task
@@ -57,7 +58,7 @@ def BATCLI(ARGS=None):
 
 
 def argparser():
-    p = ArgumentParser(description=MESSAGES['cli.description'])
+    p = _Parser(description=MESSAGES['cli.description'])
     p.set_defaults(command=None)
 
     p.add_argument(
@@ -104,6 +105,14 @@ def argparser():
     return p
 
 
+class _Parser(ArgumentParser):
+    """The parser of the program. argparse makes each subparser one too."""
+
+    def error(self, message: str) -> NoReturn:
+        """Exit with a message that can quote what the user typed."""
+        super().error(one_line(message))
+
+
 def _set_log_level(conf):
     """Set the level the config names on the root logger.
 
@@ -133,6 +142,12 @@ def _command_inputs(args: Namespace) -> dict[str, Any]:
 
 
 def _error_text(error: Exception) -> str:
+    """The text of an error, each line as a terminal shows it."""
+    lines = _worded(error).split('\n')
+    return shown_lines(lines)
+
+
+def _worded(error: Exception) -> str:
     """The text of an error, a remedy in the words of the CLI."""
     if type(error) not in _REFUSAL_TEXTS:
         return str(error)
