@@ -30,6 +30,8 @@ from battodo.tui.models import (
     TaskLine,
     with_notices,
 )
+from battodo.tui.reopen_page import ReopenPage
+from battodo.tui.reopening import Reopening
 from battodo.tui.screens import CellRow
 from battodo.tui.session import Answer, History, Note
 from battodo.tui.task_page import (
@@ -244,6 +246,19 @@ class PageTests(TestCase):
         )
         t.assertEqual(rest, [*page.entries])
 
+    @given(TEXTS, TEXTS, TEXTS, TEXTS, TEXTS)
+    def test_reopen_question(
+        t, title: str, task_id: str, list_name: str, group: str, actor: str
+    ) -> None:
+        reopening = Reopening(list_name, task_id, title, (group,))
+
+        page = ReopenPage(reopening, actor)
+
+        texts = [entry.text for entry in page.entries]
+        values = (list_name, task_id, title, group, actor)
+        t.assertEqual(texts[:5], [replaced(text) for text in values])
+        t.assertEqual(len(texts), 7)
+
     @given(TEXTS, TEXTS, TEXTS)
     def test_form(t, list_name: str, title: str, actor: str) -> None:
         addition = Addition(list_name)
@@ -317,6 +332,7 @@ class PageTests(TestCase):
         ticked = OutlineLine(None, title, 0, False, closing, edit, None)
         tick = replace(closing, above=(field,))
         last = LastSubtaskError(field, None, repeats=True, subtask_count=1)
+        reopening = Reopening('a-list', 'ab12cd', title, (field,))
         for notice in (
             addition.progress,
             *addition.after_write(receipt).notices,
@@ -341,6 +357,11 @@ class PageTests(TestCase):
             *closing.after_failure(ValueError(message)).messages,
             *tick.after_write(receipt, specced(due=message)).notices,
             *tick.after_refusal(last).messages,
+            reopening.progress,
+            *reopening.after_write(receipt).notices,
+            *reopening.after_change().messages,
+            *reopening.after_refusal(refusal).messages,
+            *reopening.after_failure(ValueError(message)).messages,
             message,
         ):
             ret = with_notices([notice], '')
