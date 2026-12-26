@@ -284,6 +284,10 @@ btodo list <list> update [--title TITLE] [--parked yes|no]
   effort, a whole number of 1 or more. `--repeat` is `Nd`, `Nw`,
   `weekly:DAY` or `monthly:N`. In a month with fewer than N days,
   `monthly:N` falls on the last day. `--tags` is a comma-separated list.
+- Give a `-p` and an `--loe` value of at most 9 digits. btodo refuses a
+  longer one at `add` and `update`: the command exits 1, writes nothing
+  and prints `<name> must hold at most 9 digits, not <count>`. `<name>` is
+  `P` or `LOE`.
 - `update --repeat R` sets or changes the repeat of a task at any
   depth. `update --repeat None` removes it; btodo refuses an empty
   `--repeat`. `DUE` stays as it is: the new rule applies at the next
