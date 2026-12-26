@@ -197,13 +197,21 @@ class PageTests(TestCase):
         t, title: str, task_id: str, list_name: str, due: str, actor: str
     ) -> None:
         closing = Closing(list_name, task_id, title, False, due)
+        last = LastSubtaskError(actor, title, repeats=True, subtask_count=1)
 
         page = QuestionPage(closing, actor)
+        last_page = QuestionPage(replace(closing, last=last), actor)
 
         texts = [entry.text for entry in page.entries]
         values = (list_name, task_id, title, due or '-', '0 open', actor)
         t.assertEqual(texts[:6], [replaced(text) for text in values])
         t.assertEqual(len(texts), 8)
+        parent, parent_id, *rest = last_page.entries
+        names = [parent.text, parent_id.text]
+        t.assertEqual(
+            names, [replaced(name or '-') for name in (actor, title)]
+        )
+        t.assertEqual(rest, [*page.entries])
 
     @given(TEXTS, TEXTS)
     def test_form(t, list_name: str, actor: str) -> None:
