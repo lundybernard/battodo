@@ -16,6 +16,7 @@ from tests.integration.cli_boundary_test import reached
 ROOT = Path(battodo.__file__).parent
 WIDGET_MODULES = (
     'app',
+    'form_box',
     'forms',
     'page_screen',
     'question_screen',

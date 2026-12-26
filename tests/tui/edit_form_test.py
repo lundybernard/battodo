@@ -418,7 +418,7 @@ class EditWriteTests(IsolatedAsyncioTestCase):
                     banner = shown(app, '#banner')
                     refused = file_texts(source)
                     await fill(pilot, *fixed)
-                    await send(pilot)
+                    await send(pilot, 'ctrl+s')
                     depth = len(app.screen_stack)
 
                 t.assertEqual(ret, (texts, position, marked))

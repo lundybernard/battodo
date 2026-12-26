@@ -68,6 +68,10 @@ class EditSubtaskTests(IsolatedAsyncioTestCase):
         no_quiet_time(t)
 
     async def test_form(t) -> None:
+        *above, three = LINES
+        lines = ('          One [b]line', '          Two')
+        write(t.source, 'a-list', *above, *lines, three)
+        stored = [*STORED[:-1], 'One [b]line\nTwo']
         before = file_texts(t.source)
         for size in SIZES:
             with t.subTest(size=size):
@@ -85,8 +89,9 @@ class EditSubtaskTests(IsolatedAsyncioTestCase):
                     left = (forms(app), under_cursor(app)[1])
 
                 t.assertEqual(target, TARGET)
-                t.assertEqual(ret, (LABELS, STORED, 0))
-                t.assertIn(f'{LABELS[-1]:<13}{STORED[-1]}', screen)
+                t.assertEqual(ret, (LABELS, stored, 0))
+                rows = [line.strip() for line in screen.splitlines()]
+                t.assertIn(f'{LABELS[-1]:<13}One [b]line', rows)
                 t.assertEqual(' '.join(hint.split()), NO_CHANGE)
                 t.assertEqual(left, (0, 'painted'))
                 t.assertEqual(file_texts(t.source), before)
@@ -155,20 +160,21 @@ class EditSubtaskTests(IsolatedAsyncioTestCase):
                     t.assertEqual((ret, count), (message, 0))
 
     async def test_record(t) -> None:
+        text = 'Text\nMore'
         for size in SIZES:
             for label, texts, options, changes in (
                 (
                     'every field',
-                    ['A [i]new step', '2026-09-12', 'a,b', '5', '1w', 'Text'],
+                    ['A [i]new step', '2026-09-12', 'a,b', '5', '1w', text],
                     [
                         *('--title', 'A [i]new step', '--due', '2026-09-12'),
                         *('--tags', 'a,b', '--loe', '5', '--repeat', '1w'),
-                        *('--description', 'Text'),
+                        *('--description', text),
                     ],
                     (
                         "title 'A [i]new step', due '2026-09-12', "
                         "tags 'a,b', effort '5', repeat '1w', description "
-                        "'Text'"
+                        "'Text…'"
                     ),
                 ),
                 (
@@ -194,7 +200,7 @@ class EditSubtaskTests(IsolatedAsyncioTestCase):
                     async with app.run_test(size=size) as pilot:
                         await pilot.press(*OPEN)
                         await fill(pilot, *texts)
-                        await send(pilot)
+                        await send(pilot, 'ctrl+s')
                         banner = ' '.join(shown(app, '#banner').split())
                         line, place = under_cursor(app)
                         depth = len(app.screen_stack)
@@ -211,10 +217,10 @@ class EditSubtaskTests(IsolatedAsyncioTestCase):
                         [('TaskUpdated', 'task/st02ab', 'agent', 'tui')],
                     )
                     t.assertEqual(events(source), events(twin))
-                    text = file_texts(source)['a-list.md']
-                    t.assertEqual(text, file_texts(twin)['a-list.md'])
+                    stored = file_texts(source)['a-list.md']
+                    t.assertEqual(stored, file_texts(twin)['a-list.md'])
                     for other in (LINES[0], LINES[1], LINES[3]):
-                        t.assertIn(f'{other}\n', text)
+                        t.assertIn(f'{other}\n', stored)
 
     async def test_refused_field(t) -> None:
         app = todo_app(t, t.source)

@@ -1,16 +1,26 @@
 """End-to-end tests of the description in the form of an edit."""
 
+from json import dumps
 from unittest import IsolatedAsyncioTestCase
 
+from textual.events import Paste
+
+from battodo.tui.app import TodoApp
+from battodo.tui.form_box import FormBox
+from tests.cli.cli_runner import run_cli
+from tests.environment import SOURCE_VAR
 from tests.sources import file_texts, source_dir, write
 
-from .apps import shown, todo_app
-from .closes import no_quiet_time, unchanged, written
-from .form_fields import fill, no_burst, send
-from .tick_test import SIZES
+from .apps import footer, rendered, shown, todo_app
+from .closes import after_real_keys, key_at, no_quiet_time, unchanged, written
+from .form_fields import fill, focused, forms, labels, no_burst, send, typed
+from .tick_test import SIZES, events
 
 TASK = ('- [ ] A task [ID:ab12cd]', '      One [b]line', '      Two')
 OPEN = ('j', 'enter', 'e')
+# What Textual makes of each character that is no text.
+NAMES = {'\r': 'enter', '\t': 'tab', '\x13': 'ctrl+s'}
+AGAIN = 'press enter again to save the task'
 REDUCED = (
     'The list keeps no blank line, no indent and no tab of a description.'
 )
@@ -43,6 +53,205 @@ class DescriptionTests(IsolatedAsyncioTestCase):
                     await send(pilot, 'ctrl+s')
 
                 t.assertEqual(len(written(source)), 1)
+
+    async def test_lines(t) -> None:
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press(*OPEN, 'shift+tab')
+            box = app.screen.query_one(FormBox)
+            lines = [line.rstrip() for line in rendered(box)]
+            place, keys = box.cursor_location, await footer(pilot)
+            note = shown(app, '#replaced')
+            # The keys come as fast as those of a text.
+            await pilot.press('x', 'enter', 'y', 'ctrl+j', 'z')
+            await unchanged(pilot)
+            ret = (typed(app)[-1], forms(app), shown(app, '#banner'))
+
+        t.assertEqual(lines, ['One [b]line', 'Two', ''])
+        t.assertEqual((place, keys), ((0, 0), ['^s Save', 'esc Back']))
+        # The box shows each line break as one.
+        t.assertEqual(note, '')
+        t.assertEqual(ret, ('x\ny\nzOne [b]line\nTwo', 1, ''))
+        t.assertEqual(written(t.source), [])
+
+    async def test_record(t) -> None:
+        no_burst(t)
+        words = 'A long line. ' * 20
+        text = f'- One [DUE:x]\n{words}# * `two`\nOne [b]line\nTwo'
+        twin = source_dir(t)
+        write(twin, 'a-list', *TASK)
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press(*OPEN, 'shift+tab')
+            app.post_message(Paste(f'- One [DUE:x]\r\n{words}# * `two`\n'))
+            await unchanged(pilot)
+            pasted = (typed(app)[-1], len(written(t.source)))
+            await send(pilot, 'ctrl+s')
+            banner = shown(app, '#banner')
+            page = ' '.join(shown(app, '#task').split())
+        *_, code = run_cli(
+            ['task', 'ab12cd', 'update', '--description', text],
+            {SOURCE_VAR: str(twin)},
+        )
+
+        t.assertEqual(pasted, (text, 0))
+        said = "'A task' is changed: description '- One [DUE:x]…'"
+        t.assertEqual(banner, said)
+        # The page wraps the long line.
+        t.assertIn(f'Description {" ".join(text.split())}', page)
+        writer = ('TaskUpdated', 'task/ab12cd', 'agent', 'tui')
+        t.assertEqual((written(t.source), code), ([writer], 0))
+        t.assertEqual(events(t.source), events(twin))
+        files, expected = file_texts(t.source), file_texts(twin)
+        t.assertIn(dumps(text), files['.journal/log.jsonl'])
+        t.assertEqual(files['a-list.md'], expected['a-list.md'])
+
+    async def test_no_chord(t) -> None:
+        no_burst(t)
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press(*OPEN, 'shift+tab', 'x', 'tab')
+            await send(pilot, 'enter')
+
+        t.assertEqual(len(written(t.source)), 1)
+        text = file_texts(t.source)['a-list.md']
+        t.assertIn('\n      xOne [b]line\n      Two\n', text)
+
+    async def test_refused(t) -> None:
+        no_burst(t)
+        text = 'One\n- [ ] Two'
+        message = (
+            "'A task' is not changed: description: description line "
+            "'- [ ] Two' reads as a task line"
+        )
+        for size in SIZES:
+            for leave in ([], ['tab']):
+                with t.subTest(size=size, leave=leave):
+                    app = todo_app(t, t.source)
+
+                    async with app.run_test(size=size) as pilot:
+                        await pilot.press(*OPEN)
+                        await fill(pilot, 'A task', *[''] * 5, text)
+                        await pilot.press('shift+tab', 'down', 'right', *leave)
+                        await send(pilot, 'ctrl+s')
+                        await unchanged(pilot)
+                        ret = (typed(app)[-1], focused(app), labels(app)[-1])
+                        place = app.screen.query_one(FormBox).cursor_location
+                        sees = shows_cursor(app)
+                        banner = ' '.join(shown(app, '#banner').split())
+
+                    t.assertEqual(ret, (text, 6, 'Description !'))
+                    t.assertEqual((place, sees), ((1, 1), True))
+                    t.assertEqual(banner, message)
+                    t.assertEqual(written(t.source), [])
+
+    async def test_paste_as_keys(t) -> None:
+        start = after_real_keys()
+        hint = 'press ctrl+s again to save the task'
+        box, title = ('shift+tab',), ()
+        for label, keys, sent, texts, banner in (
+            ('some lines', box, 'a\rb\rc', ('A task', 'a\nb\nc'), ''),
+            ('a tab', box, 'a\tb\r', ('A taskb', 'a'), AGAIN),
+            ('a ctrl+s', box, 'a\x13b', ('A task', 'ab'), ''),
+            ('a ctrl+s first', box, '\x13b', ('A task', 'b'), ''),
+            ('a ctrl+s, then a line', box, '\x13\r', ('A task', '\n'), ''),
+            ('a ctrl+s last', box, 'a\x13', ('A task', 'a'), hint),
+            ('a ctrl+s in a title', title, 'a\x13b', ('A taskab', ''), ''),
+            ('the same, first', title, '\x13b', ('A taskb', ''), ''),
+        ):
+            with t.subTest(label):
+                app = todo_app(t, t.source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press(*OPEN)
+                    await fill(pilot, 'A task', *[''] * 6)
+                    await pilot.press(*keys)
+                    for place, each in enumerate(sent):
+                        name = NAMES.get(each, each)
+                        app.post_message(key_at(start + place / 32, name))
+                        if name == 'tab':
+                            # The focus moves after the tab.
+                            await pilot.pause()
+                    await unchanged(pilot)
+                    ret = (typed(app)[0], typed(app)[-1])
+                    said = shown(app, '#banner')
+
+                t.assertEqual((ret, said), (texts, banner))
+                t.assertEqual(written(t.source), [])
+
+    async def test_move(t) -> None:
+        for size in SIZES:
+            with t.subTest(size=size):
+                app = todo_app(t, t.source)
+                ret = []
+
+                async with app.run_test(size=size) as pilot:
+                    await pilot.press(*OPEN, 'shift+tab')
+                    for key in ('down', 'up', 'up', 'down', 'tab'):
+                        await pilot.press(key)
+                        await unchanged(pilot)
+                        ret.append(focused(app))
+                    await pilot.press('shift+tab', *['enter'] * 12)
+                    sees = shows_cursor(app)
+
+                t.assertEqual(ret, [6, 6, 5, 6, 0])
+                t.assertTrue(sees)
+
+    async def test_hidden_characters(t) -> None:
+        no_burst(t)
+        stored = 'a\x0cb\u2028c\n\x1b[2Jd\u202e'
+        first, second = stored.split('\n')
+        write(t.source, 'a-list', TASK[0], f'      {first}', f'      {second}')
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press(*OPEN, 'shift+tab')
+            box = app.screen.query_one(FormBox)
+            lines = [line.rstrip() for line in rendered(box)]
+            note = app.screen.query_one('#replaced').display
+            before = typed(app)[-1]
+            await pilot.press('x')
+            after = typed(app)[-1]
+            # A terminal gives no cell to any of these characters.
+            text = '\u200b\u200bab\n' + '\x1b' * 90 + 'END'
+            await fill(pilot, 'A task', *[''] * 5, text)
+            wide, width = rendered(box), box.size.width
+            await pilot.click(box, offset=(3, 0))
+            await pilot.press('X')
+            clicked = typed(app)[-1]
+            await fill(pilot, 'A title', *[''] * 5, stored)
+            await send(pilot, 'ctrl+s')
+            banner = shown(app, '#banner')
+
+        # The box starts a line at each character that Python splits at.
+        t.assertEqual(lines, ['a', 'b', 'c', '\ufffd[2Jd\ufffd'])
+        t.assertEqual((note, before), (True, stored))
+        t.assertEqual(after, 'xa\nb\nc\n\x1b[2Jd\u202e')
+        t.assertTrue(all(len(line) <= width for line in wide))
+        rows = [line.rstrip() for line in wide]
+        t.assertEqual(rows[0], '\ufffd\ufffdab')
+        t.assertEqual(''.join(rows[1:]), '\ufffd' * 90 + 'END')
+        t.assertEqual(clicked, text.replace('ab', 'aXb'))
+        t.assertEqual(banner, "'A task' is changed: title 'A title'")
+        text = file_texts(t.source)['a-list.md']
+        t.assertIn(f'\n      {first}\n      {second}\n', text)
+
+        for character in '\x0c\x85\u2028':
+            with t.subTest('no other character', character=character):
+                source = source_dir(t)
+                write(source, 'a-list', TASK[0], f'      a{character}b')
+                app = todo_app(t, source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press(*OPEN, 'shift+tab')
+                    note = app.screen.query_one('#replaced').display
+                    await pilot.press('x')
+                    after = typed(app)[-1]
+
+                t.assertEqual((note, after), (True, 'xa\nb'))
 
     async def test_reduced(t) -> None:
         no_burst(t)
@@ -80,3 +289,32 @@ class DescriptionTests(IsolatedAsyncioTestCase):
                     stored = file_texts(t.source)['a-list.md'].splitlines()
                     kept = [line.strip() for line in stored[5:]]
                     t.assertEqual(kept, lines)
+
+    async def test_tab(t) -> None:
+        no_burst(t)
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press(*OPEN)
+            await fill(pilot, 'A task', *[''] * 6)
+            await pilot.press('shift+tab')
+            app.post_message(Paste('One\r\n\tb\tc\r\nab\t\td'))
+            await pilot.pause()
+            box = app.screen.query_one(FormBox)
+            drawn = [line.rstrip() for line in rendered(box)]
+            note = ' '.join(shown(app, '#reduced').split())
+            await send(pilot, 'ctrl+s')
+
+        t.assertEqual(drawn, ['One', '    b   c', 'ab      d'])
+        t.assertEqual(note, REDUCED)
+        # The list writes each line behind an indent of its own.
+        stored = file_texts(t.source)['a-list.md'].splitlines()
+        kept = [f'      {line.strip()}' for line in drawn]
+        t.assertEqual(stored[5:], kept)
+
+
+def shows_cursor(app: TodoApp) -> bool:
+    """Whether the cursor of the box stands on the screen."""
+    box = app.screen.query_one(FormBox)
+    region = app.screen.query_one('FormScroll').region
+    return region.contains(*box.cursor_screen_offset)

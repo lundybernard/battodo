@@ -102,6 +102,11 @@ def in_place(text: str) -> str:
     return _UNSAFE.sub(_REPLACEMENT, text)
 
 
+def in_place_lines(text: str) -> str:
+    """Do what `in_place` does, but keep the lines and the tabs."""
+    raise NotImplementedError
+
+
 def many_lines(text: str) -> str:
     """Replace what `one_line` replaces, but keep the lines and the tabs.
 

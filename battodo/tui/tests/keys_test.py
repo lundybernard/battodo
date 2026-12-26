@@ -48,6 +48,19 @@ class FormKeysTests(TestCase):
                 ret = t.keys.role(name, time)
                 t.assertIs(ret, expected)
 
+        for label, last, name, time, expected in (
+            ('an Enter in a text', 'a', 'enter', 0.0, Role.LINE),
+            ('a held Enter', 'enter', 'enter', 0.9, Role.LINE),
+            ('a line feed', 'a', 'ctrl+j', 9.0, Role.LINE),
+            ('a letter after an Enter', 'enter', 'a', 1.0, Role.PASS),
+            ('a ctrl+s', 'enter', 'ctrl+s', 0.05, Role.SEND),
+            ('a ctrl+s in a text', 'enter', 'ctrl+s', 0.04, Role.BREAK),
+        ):
+            with t.subTest('a field with several lines', key=label):
+                t.keys._last_name, t.keys._last_time = last, 0.0
+                ret = t.keys.role(name, time, lines=True)
+                t.assertIs(ret, expected)
+
         with t.subTest('a repeat counts from the key before it'):
             times = (20.0, 20.5, 21.25, 22.25)
             roles = [t.keys.role('enter', time) for time in times]

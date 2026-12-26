@@ -43,6 +43,8 @@ class Role(Enum):
     # A repeat of a held key does nothing, and so does a key that would send
     # the form too soon after `ask`.
     DROP = auto()
+    # The key starts a line in a field with several lines.
+    LINE = auto()
 
 
 class FormKeys:
@@ -61,7 +63,7 @@ class FormKeys:
         """How long a save waits for the text of a paste."""
         return _BURST
 
-    def role(self, name: str, time: float) -> Role:
+    def role(self, name: str, time: float, *, lines: bool = False) -> Role:
         """What the next key does.
 
         No user presses a key within the wait of a save, so every key there
@@ -73,6 +75,8 @@ class FormKeys:
             The name that Textual gives the key.
         time : float
             The time of the key press.
+        lines : bool
+            Whether the field of the key holds several lines.
         """
         last_name, pause = self._last_name, time - self._last_time
         self._last_name, self._last_time = name, time

@@ -258,6 +258,16 @@ class EditPageTests(TestCase):
                 ret = t.page.fields
                 t.assertEqual(ret, expected)
 
+    def test_replaced(t) -> None:
+        ret = t.page.replaced
+        expected = (
+            'A field shows \ufffd for each character that a screen cannot '
+            'show. The text of the task keeps the character itself. A '
+            'description can show a line break instead, and an edit of the '
+            'description stores the line break.'
+        )
+        t.assertEqual(ret, expected)
+
     def test_filled(t) -> None:
         texts: dict[str, Any] = {
             'title': ' A',
