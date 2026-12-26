@@ -74,7 +74,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        task: [tui, typecheck, lint, fuz, mutate]
+        task: [tui, typecheck, lint, fuz]
+        # One leg for each equal share of the mutants, as in ci.yml.
+        include:
+          - {task: mutate, share: 1/4}
+          - {task: mutate, share: 2/4}
+          - {task: mutate, share: 3/4}
+          - {task: mutate, share: 4/4}
     env:
       # Only the property suite (fuz) reads this variable.
       HYPOTHESIS_PROFILE: ci
@@ -90,4 +96,9 @@ jobs:
         with:
           pixi-version: v0.85.0
           run-install: false
-      - run: pixi run --locked ${{ matrix.task }}
+      - run: pixi run --locked "$TASK"
+        env:
+          TASK: ${{ matrix.task }}
+          # Only the mutation run (mutate) reads this variable. It is empty
+          # in the other legs.
+          MUTATION_SHARE: ${{ matrix.share }}
