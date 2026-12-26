@@ -14,7 +14,7 @@ import battodo
 from tests.integration.cli_boundary_test import reached
 
 ROOT = Path(battodo.__file__).parent
-WIDGET_MODULES = ('app', 'forms', 'screens')
+WIDGET_MODULES = ('app', 'forms', 'page_screen', 'screens', 'task_screen')
 
 
 class TextualImportTests(TestCase):
@@ -32,7 +32,20 @@ class TextualImportTests(TestCase):
             ('textual.widgets._markdown_viewer', set()),
             ('battodo.tui.app', {'battodo.tui.run'}),
             ('battodo.tui.forms', {'battodo.tui.app'}),
+            (
+                'battodo.tui.page_screen',
+                {
+                    'battodo.tui.app',
+                    'battodo.tui.forms',
+                    'battodo.tui.screens',
+                    'battodo.tui.task_screen',
+                },
+            ),
             ('battodo.tui.screens', {'battodo.tui.app', 'battodo.tui.forms'}),
+            (
+                'battodo.tui.task_screen',
+                {'battodo.tui.app', 'battodo.tui.screens'},
+            ),
         ):
             with t.subTest(name):
                 ret = {
@@ -58,7 +71,7 @@ class TextualImportTests(TestCase):
 
     def test_attributes(t) -> None:
         attributes = package_attributes()
-        t.assertIn(('screens.py', 'format_title'), attributes)
+        t.assertIn(('page_screen.py', 'format_title'), attributes)
         for name in (
             'Markdown',
             'MarkdownViewer',

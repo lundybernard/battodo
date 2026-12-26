@@ -29,7 +29,8 @@ from .form_page import FIELDS, Field, FormPage
 from .keys import FormKeys, Role
 from .models import with_notices
 from .outcome import Outcome
-from .screens import Banner, LineScreen, TextScroll, titled_lines
+from .page_screen import Banner, TextScroll, titled_lines
+from .screens import LineScreen
 from .session import Session
 from .task_page import Block, Entry, QuestionPage
 from .text import in_place
