@@ -15,6 +15,7 @@ from batconf import Configuration
 # battodo.lib gives no name of the writer before a write.
 from ..author import Author
 from ..conf import current_time
+from ..history import TaskHistory
 from ..lib import (
     FrontEnd,
     LastSubtaskError,
@@ -120,20 +121,26 @@ class Session:
         self, now: datetime, task_id: str
     ) -> tuple['Note', ...]:
         """The notes at `now`, or none for a task that has no history."""
-        try:
-            history = get_history(
-                self._conf, now, selector=task_id, exact_id=True
-            )
-        except RefusalError as error:
-            if error.field == 'selector':
-                return ()
-            raise
+        history = self._task_history(now, task_id)
+        if history is None:
+            return ()
         # A damaged record can hold a value that is no text.
         return tuple(
             Note(entry.day, f'{entry.attrs["note"]}')
             for entry in history.entries
                 if 'note' in entry.attrs
         )  # fmt: skip
+
+    def _task_history(self, now: datetime, task_id: str) -> TaskHistory | None:
+        """The history at `now`, or None where the journal holds none."""
+        try:
+            return get_history(
+                self._conf, now, selector=task_id, exact_id=True
+            )
+        except RefusalError as error:
+            if error.field == 'selector':
+                return None
+            raise
 
     def _answer(self, call: str, read: Callable[[datetime], T]) -> 'Answer[T]':
         """What `read` gives, after the warnings on `call`.
