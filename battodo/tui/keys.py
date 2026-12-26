@@ -8,7 +8,8 @@ from enum import Enum, auto
 from math import inf
 
 # A key that the user holds comes again within this time. The first repeat is
-# the late one: a common delay is 0.66 seconds.
+# the late one: a common delay is 0.66 seconds. `FormKeys.ask` gives the user
+# the same time to read.
 REPEAT = 1.0
 # A terminal that does not mark a paste sends it as keys, and each of them
 # comes within this time after the one before it.
@@ -48,6 +49,8 @@ class FormKeys:
     # Whether the last key was a repeat. The first repeat of a held key comes
     # late, and the later ones can come as fast as the keys of a paste.
     _repeats = False
+    # No Enter sends the form before this time.
+    _send_from = -inf
 
     @property
     def wait(self) -> float:
@@ -84,6 +87,16 @@ class FormKeys:
             return Role.SEND
         breaks = last_name in ('enter', _LINE_FEED) and pause < _BURST
         return Role.PASS_AFTER_BREAK if breaks else Role.PASS
+
+    def ask(self, time: float) -> None:
+        """Give the user the time to read what another Enter does.
+
+        Parameters
+        ----------
+        time : float
+            The time at which the form shows it.
+        """
+        raise NotImplementedError
 
 
 class Press(Enum):
