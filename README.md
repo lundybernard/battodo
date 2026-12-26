@@ -50,6 +50,17 @@ A task opens its fields, its description, its subtasks, and its notes.
 | `r` | read the source again |
 | `q` or `ctrl+c` | quit. While text is selected, `ctrl+c` copies it |
 
+On a task, the cursor stands on a line of its subtasks, at the start on the
+first open one. Where no line is left to move to, the same keys scroll the
+text: `j` on the last subtask goes on to the notes, and `k` on the first one
+goes up to the fields. A second `G` goes to the end of the notes, and a second
+`g` to the title. While the cursor stands above the screen, `k` scrolls up by
+one line, so you can read the notes upward. While the cursor stands below the
+screen, `j` scrolls down by one line. A click puts the cursor on a subtask. The
+keys `d` and `x` act on the task of the page, not on the subtask under the
+cursor. After a new read, the cursor stands on the same subtask, or on the
+nearest one that is left.
+
 The question shows the list, the id, the full title, the due date and the
 count of open subtasks of the task, and the name that the record gets: see
 [The writer of a record](#the-writer-of-a-record). `y` closes the task, and
