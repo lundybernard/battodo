@@ -581,7 +581,17 @@ class HistoryEntryTests(TestCase):
     """Unit tests for battodo.history.HistoryEntry."""
 
     def setUp(t) -> None:
-        t.event = Mock(spec=['kind', 'day', 'occurred_at', 'attrs', 'reopen'])
+        t.event = Mock(
+            spec=[
+                'kind',
+                'day',
+                'occurred_at',
+                'attrs',
+                'reopen',
+                'closes',
+                'delta',
+            ]
+        )
         t.event.day = None
         t.event.occurred_at = datetime(2026, 10, 2, 8, 30, tzinfo=UTC)
         t.he = HistoryEntry(t.event, ZONE)
@@ -612,3 +622,45 @@ class HistoryEntryTests(TestCase):
     def test_reopen(t) -> None:
         ret = t.he.reopen
         t.assertIs(ret, t.event.reopen)
+
+    def test_closes(t) -> None:
+        ret = t.he.closes
+        t.assertIs(ret, t.event.closes)
+
+    def test_changes(t) -> None:
+        with t.subTest('no change'):
+            t.event.delta = {}
+            ret = t.he.changes
+            t.assertEqual(ret, {})
+
+        with t.subTest('each field in recorded order'):
+            t.event.delta = {
+                'P': ['3', '4'],
+                'done': [True, False],
+                'removed': [False, True],
+                'DUE': [None, '2026-10-02'],
+            }
+
+            ret = t.he.changes
+
+            changes = [('P', ('3', '4')), ('DUE', (None, '2026-10-02'))]
+            t.assertEqual([*ret.items()], changes)
+
+        # `done` is no field, and its record can be damaged too.
+        for name, values in (
+            ('P', 'ab'),
+            ('P', 5),
+            ('P', ['3']),
+            ('P', ['3', '4', '5']),
+            ('done', 'ab'),
+        ):
+            with t.subTest('no list of two values', name=name, values=values):
+                t.event.delta = {name: values}
+
+                with t.assertRaises(ValueError) as caught:
+                    _ = t.he.changes
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f"the change of '{name}' is not a list of two values",
+                )

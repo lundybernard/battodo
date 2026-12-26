@@ -305,6 +305,39 @@ class TaskStreamTests(TestCase):
         )
 
 
+class HistoryEntryTests(TestCase):
+    """Contract tests for battodo.history.HistoryEntry."""
+
+    def setUp(t) -> None:
+        source = history_source(t)
+        t.reopened, t.completed = history_of(source, 'rt01ab').entries
+        (t.rescheduled,) = history_of(source, 'rr01ab').entries
+
+    def test_closes(t) -> None:
+        for name, entry, expected in (
+            ('a completion', t.completed, True),
+            ('a reopen', t.reopened, False),
+            ('a completion that reschedules', t.rescheduled, False),
+        ):
+            with t.subTest(name):
+                ret = entry.closes
+                t.assertIs(ret, expected)
+
+    def test_changes(t) -> None:
+        for name, entry, expected in (
+            ('a completion', t.completed, {}),
+            ('a reopen', t.reopened, {'DUE': (None, '2026-09-08')}),
+            (
+                'a completion that reschedules',
+                t.rescheduled,
+                {'DUE': ('2026-08-11', '2026-08-18')},
+            ),
+        ):
+            with t.subTest(name):
+                ret = entry.changes
+                t.assertEqual(ret, expected)
+
+
 class HistoryViewTests(TestCase):
     """Contract tests for battodo.present.HistoryView.text."""
 

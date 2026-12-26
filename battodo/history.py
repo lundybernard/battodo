@@ -427,6 +427,23 @@ class HistoryEntry:
         """Whether the event reopens the task: done turns false."""
         return self._event.reopen
 
+    @property
+    def closes(self) -> bool:
+        """Whether the event closes the task.
+
+        A completion that gives a repeating task its next due date does not.
+        """
+        raise NotImplementedError
+
+    @property
+    def changes(self) -> dict[str, tuple[Any, Any]]:
+        """The old and the new value of each field, in recorded order.
+
+        `done` and `removed` are no fields of a task: the kind, `reopen` and
+        `closes` say what they do.
+        """
+        raise NotImplementedError
+
 
 def _newest_first(streams: list['TaskStream']) -> list['TaskStream']:
     """The streams by the day of the last event, then by its place."""
