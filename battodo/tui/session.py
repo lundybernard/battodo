@@ -37,10 +37,13 @@ from ..receipt import TaskReceipt
 from ..view import Selection
 from .addition import Addition
 from .closing import Closing
+from .edit import Edit
 from .outcome import Change, Outcome
 from .text import error_text
 
 T = TypeVar('T')
+# The change of a form.
+C = TypeVar('C', Addition, Edit)
 # What each record of this program names as its front end.
 _FRONT_END: FrontEnd = 'tui'
 
@@ -209,9 +212,9 @@ class Session:
 
     def _send(
         self,
-        change: Addition,
-        find: Callable[[Addition], Addition],
-        write: Callable[[Addition], TaskReceipt],
+        change: C,
+        find: Callable[[C], C],
+        write: Callable[[C], TaskReceipt],
     ) -> Outcome:
         """Write the change of a form, if a new read finds the same one.
 
