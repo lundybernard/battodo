@@ -54,7 +54,7 @@ class SuppliedFieldsTests(TestCase):
             t.assertEqual([*ret.items()], in_order)
 
     @patch.object(SuppliedFields, '_read', new_callable=PropertyMock)
-    def test_given(t, read: PropertyMock) -> None:
+    def test__given(t, read: PropertyMock) -> None:
         cases = {
             'each value read, none where none is given': (
                 {'P': '3', 'LOE': None, 'DUE': '2026-09-01', 'TAGS': None},
@@ -77,7 +77,7 @@ class SuppliedFieldsTests(TestCase):
     @patch(f'{SRC}.PlainText', autospec=True)
     @patch(f'{SRC}.parse_date', autospec=True)
     @patch(f'{SRC}.next_due', autospec=True)
-    def test_read(
+    def test__read(
         t, next_due: MagicMock, parse_date: MagicMock, plain_text: MagicMock
     ) -> None:
         with t.subTest('each field in order, None where none is given'):
@@ -145,7 +145,7 @@ class SuppliedFieldsTests(TestCase):
                 t.assertEqual(str(caught.exception), message)
                 t.assertEqual(caught.exception.field, field)
 
-    def test_priority(t) -> None:
+    def test__priority(t) -> None:
         with t.subTest('the priority, as given'):
             ret = t.sf._priority
             t.assertEqual(ret, '3')
@@ -187,7 +187,7 @@ class SuppliedFieldsTests(TestCase):
             ret = t.sf._raw_priority
             t.assertIsNone(ret)
 
-    def test_loe(t) -> None:
+    def test__loe(t) -> None:
         for value in ('1', '4', '13'):
             with t.subTest('a whole number of 1 or more', value=value):
                 t.sf._raw_fields = {'LOE': value}
@@ -243,7 +243,7 @@ class SuppliedFieldsTests(TestCase):
             t.assertIsNone(ret)
 
     @patch.object(SuppliedFields, '_parsed_due', new_callable=PropertyMock)
-    def test_due(t, parsed_due: PropertyMock) -> None:
+    def test__due(t, parsed_due: PropertyMock) -> None:
         with t.subTest('a due date in ISO form'):
             t.sf._raw_fields = {'DUE': 'a due date'}
             parsed_due.return_value = date(2026, 9, 1)
@@ -302,7 +302,7 @@ class SuppliedFieldsTests(TestCase):
 
     @patch(f'{SRC}.LineText', autospec=True)
     @patch(f'{SRC}.next_due', autospec=True)
-    def test_repeat(t, next_due: MagicMock, line_text: MagicMock) -> None:
+    def test__repeat(t, next_due: MagicMock, line_text: MagicMock) -> None:
         with t.subTest('a recurrence, read against the day, on one line'):
             t.sf._raw_fields = {'REPEAT': 'a recurrence'}
 
