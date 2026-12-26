@@ -33,13 +33,8 @@ _QUIT_KEYS = ('ctrl+c', 'ctrl+q')
 # A paste stands in the row of the keys under this name.
 _PASTE = 'paste'
 _NO_TITLE = 'a title is needed: type one, then press enter'
-_ENTER_AGAIN = 'press enter again to add the task'
 _AGAIN = 'press escape again to drop what you typed'
 _WAIT = 'wait a moment, then press escape again'
-_REPLACED = (
-    'A field shows \N{REPLACEMENT CHARACTER} for each character that a '
-    'screen cannot show. The task gets the character that you typed.'
-)
 
 
 class FormScreen(FreshScreen[None]):
@@ -80,7 +75,7 @@ class FormScreen(FreshScreen[None]):
         self._note = note
         self._banner = Banner()
         self._rows = [FormRow(field, self._receive) for field in page.fields]
-        self._replaced = Static(Content(_REPLACED), id='replaced')
+        self._replaced = Static(Content(page.replaced), id='replaced')
         self._replaced.display = False
         self._keys = FormKeys()
 
@@ -152,7 +147,7 @@ class FormScreen(FreshScreen[None]):
             self.action_leave()
             return False
         self._leaving = False  # pragma: no mutate
-        self._say(_ENTER_AGAIN if role is Role.BREAK else '')
+        self._say(self._page.enter_again if role is Role.BREAK else '')
         if role is Role.SEND:
             self.action_send()
             return False

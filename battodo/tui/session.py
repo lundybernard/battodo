@@ -20,6 +20,7 @@ from ..lib import (
     LastSubtaskError,
     RefusalError,
     add_item,
+    add_subtask,
     complete_item,
     get_history,
     get_item,
@@ -199,24 +200,60 @@ class Session:
     def add(self, addition: Addition) -> Outcome:
         """Write a new task, with the fields that the user filled.
 
-        It can run in a thread beside the screens, as `close` can.
+        It can run in a thread beside the screens, as `close` can. A subtask
+        needs its parent as the UI last read it. The comparison and the write
+        are two steps: a parent that gets another title or another list
+        between them still gets the subtask, by its exact id.
         """
         try:
-            receipt = add_item(
-                self._conf,
-                self._now,
-                front_end=_FRONT_END,
-                list_name=addition.list_name,
-                title=addition.title,
-                due=addition.due or None,
-                priority=addition.priority or None,
-                tags=addition.tags or None,
-            )
+            found = self._found_addition(addition)
+        except Exception as error:  # noqa: BLE001
+            return addition.after_refusal(error)
+        if found != addition:
+            return found.after_change()
+        try:
+            receipt = self._write_addition(addition)
         except RefusalError as error:
             return addition.after_refusal(error)
         except Exception as error:  # noqa: BLE001
             return addition.after_failure(error)
         return addition.after_write(receipt)
+
+    def _found_addition(self, addition: Addition) -> Addition:
+        """The same new task, below its parent as a new read holds it."""
+        if addition.parent is None:
+            return addition
+        item = get_item(
+            self._conf,
+            self._now,
+            selector=addition.parent.task_id,
+            exact_id=True,
+        )
+        return addition.below(item.category, item.node)
+
+    def _write_addition(self, addition: Addition) -> TaskReceipt:
+        """Write a subtask of the exact parent, or else a top-level task."""
+        if addition.parent:
+            return add_subtask(
+                self._conf,
+                self._now,
+                front_end=_FRONT_END,
+                selector=addition.parent.task_id,
+                title=addition.title,
+                due=addition.due or None,
+                tags=addition.tags or None,
+                exact_id=True,
+            )
+        return add_item(
+            self._conf,
+            self._now,
+            front_end=_FRONT_END,
+            list_name=addition.list_name,
+            title=addition.title,
+            due=addition.due or None,
+            priority=addition.priority or None,
+            tags=addition.tags or None,
+        )
 
     def close(self, closing: Closing) -> Outcome:
         """Write a close, if its task is still as the UI last read it.
