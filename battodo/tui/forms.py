@@ -34,6 +34,9 @@ _QUIT_KEYS = ('ctrl+c', 'ctrl+q')
 _PASTE = 'paste'
 _AGAIN = 'press escape again to drop what you typed'
 _WAIT = 'wait a moment, then press escape again'
+_REDUCED = (
+    'The list keeps no blank line, no indent and no tab of a description.'
+)
 
 
 class FormScreen(FreshScreen[None]):
@@ -79,6 +82,8 @@ class FormScreen(FreshScreen[None]):
         self._rows = [FormRow(field, self._receive) for field in page.fields]
         self._replaced = Static(Content(page.replaced), id='replaced')
         self._replaced.display = False
+        self._reduced = Static(Content(_REDUCED), id='reduced')
+        self._reduced.display = False
         self._keys = FormKeys()
 
     def compose(self) -> ComposeResult:
@@ -89,11 +94,16 @@ class FormScreen(FreshScreen[None]):
             yield from self._rows
             yield self._replaced
             yield BlockText(self._page.writer, id='writer')
+        # A save leaves out what this line names, so it never scrolls away.
+        yield self._reduced
         yield Footer()
 
     def on_input_changed(self) -> None:
-        """Say that a field shows another character than the user typed."""
+        """Say how a field, or its list, differs from what the user typed."""
         self._replaced.display = any(row.is_replaced for row in self._rows)
+        self._reduced.display = any(
+            row.field.reduces(row.text) for row in self._rows
+        )
 
     def on_screen_resume(self) -> None:
         """Show the banner, which has no text at first."""
@@ -229,6 +239,7 @@ class FormScreen(FreshScreen[None]):
         self._page = self._filled.after(outcome)
         self._target.show(self._page.target)
         for row, field in zip(self._rows, self._page.fields):
+            row.field = field
             row.fill(field.text)
         self._below.follow(outcome)
         if not outcome.written:

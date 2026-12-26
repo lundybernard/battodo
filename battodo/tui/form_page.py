@@ -15,6 +15,10 @@ from .session import C
 from .task_page import Block, Entry, writer_entries
 from .text import one_line
 
+# A box draws a tab up to the next multiple of this column. It counts two for
+# a wide character, and this module counts one.
+_TAB_SIZE = 4
+
 
 @dataclass(frozen=True)
 class Field:
@@ -37,18 +41,31 @@ class Field:
     text: str
 
     def reduces(self, text: str) -> bool:
-        """Whether the list keeps fewer lines or spaces than `text` shows."""
-        raise NotImplementedError
+        """Whether a save changes the lines or the spaces of `text`.
+
+        A last line without a text does not count: the user can still type it.
+        """
+        if not self.has_lines or text == self.text:
+            return False
+        *lines, last = (line.rstrip() for line in text.split('\n'))
+        typed = [*lines, last] if last else lines
+        return typed != _kept(text)
 
     @property
     def has_lines(self) -> bool:
         """Whether the text can hold several lines."""
-        raise NotImplementedError
+        return self.name == 'description'
 
 
 def written_lines(text: str) -> str:
-    """A description as its list keeps it: no blank line, and no indent."""
-    raise NotImplementedError
+    """A new description as the form saves it: no blank line, indent or tab."""
+    return '\n'.join(_kept(text))
+
+
+def _kept(text: str) -> list[str]:
+    """Each line that the form saves, with spaces for each tab."""
+    lines = (line.expandtabs(_TAB_SIZE).strip() for line in text.split('\n'))
+    return [line for line in lines if line]
 
 
 # The label and the hint of each field, by its name.
@@ -226,6 +243,16 @@ class EditPage(FormPage[Edit]):
             'repeat',
             'description',
         )
+
+    def filled(self, texts: Mapping[str, Any]) -> Self:
+        """The page with `texts`, and a new description as its list keeps it.
+
+        The stored description stays as it is, with each tab that it holds.
+        """
+        description = texts['description']
+        if description != self.change.stored.description:
+            description = written_lines(description)
+        return super().filled({**texts, 'description': description})
 
     @property
     def target(self) -> Block:
