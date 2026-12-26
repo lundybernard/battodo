@@ -5,6 +5,7 @@ it, and cuts it to a length.
 """
 
 from dataclasses import dataclass
+from typing import Protocol
 
 from ..lib import RefusalError
 from .text import error_text, shortened
@@ -13,6 +14,17 @@ from .text import error_text, shortened
 _NAME_LIMIT = 60
 # The field of a refusal, where the terminal UI has another word for it.
 _FIELD_NAMES = {'selector': 'id', 'list_name': 'list'}
+
+
+class Change(Protocol):
+    """What the user asks to write, as `Session` reads it."""
+
+    @property
+    def progress(self) -> str:
+        """The message while the write runs."""
+
+    def after_refusal(self, error: Exception) -> 'Outcome':
+        """The outcome of an error before the write: nothing is written."""
 
 
 @dataclass(frozen=True)

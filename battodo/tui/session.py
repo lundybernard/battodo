@@ -32,7 +32,7 @@ from ..lists import source_path
 from ..view import Selection
 from .addition import Addition
 from .closing import Closing
-from .outcome import Outcome
+from .outcome import Change, Outcome
 from .text import error_text
 
 T = TypeVar('T')
@@ -45,7 +45,7 @@ class Session:
 
     def __init__(self, conf: Configuration) -> None:
         self._conf = conf
-        self._running: Closing | Addition | None = None
+        self._running: Change | None = None
         self._messages: tuple[str, ...] = ()
 
     @property
@@ -174,9 +174,7 @@ class Session:
         """Whether the form of a new task can open. The notices say why not."""
         return self._accepts(addition)
 
-    def _accepts(
-        self, change: Closing | Addition, *checks: Callable[[], None]
-    ) -> bool:
+    def _accepts(self, change: Change, *checks: Callable[[], None]) -> bool:
         """Whether a write can start, by each of `checks` and the actor."""
         if self._running:
             return False
@@ -190,7 +188,7 @@ class Session:
             self._messages = change.after_refusal(error).messages
         return not self._messages
 
-    def begin(self, change: Closing | Addition) -> None:
+    def begin(self, change: Change) -> None:
         """Note that the write of a change runs."""
         self._running = change
 

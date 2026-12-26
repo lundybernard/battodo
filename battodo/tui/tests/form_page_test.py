@@ -24,7 +24,7 @@ class FormPageTests(TestCase):
         )
         t.assertEqual(ret, Block('Writer', entries))
 
-    def test_addition(t) -> None:
+    def test_change(t) -> None:
         texts = {'title': 'A\x1b', 'due': 'b', 'priority': 'c', 'tags': 'd'}
-        ret = t.page.addition(texts)
+        ret = t.page.change(texts)
         t.assertEqual(ret, Addition('a\tlist', 'A\x1b', 'b', 'c', 'd'))

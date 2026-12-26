@@ -24,8 +24,7 @@ from textual.widget import Widget
 from textual.widgets import Footer, Input, Static
 from textual.widgets.input import Selection
 
-from .addition import Addition
-from .form_page import Field, FormPage
+from .form_page import Field, FormChange, FormPage
 from .keys import FormKeys, Role
 from .models import with_notices
 from .outcome import Outcome
@@ -111,7 +110,7 @@ class QuestionScreen(FreshScreen[bool]):
 
 
 class FormScreen(FreshScreen[None]):
-    """The form for a new task of a list that the screen `below` shows."""
+    """The form of `page`, for a change to what the screen `below` shows."""
 
     BINDINGS: ClassVar[list[BindingType]] = [
         Binding('escape', 'leave', 'Back'),
@@ -128,10 +127,10 @@ class FormScreen(FreshScreen[None]):
     class Sent(Message):
         """The user sends the form, on `screen`."""
 
-        def __init__(self, screen: 'FormScreen', addition: Addition) -> None:
+        def __init__(self, screen: 'FormScreen', change: FormChange) -> None:
             super().__init__()
             self.screen = screen
-            self.addition = addition
+            self.change = change
 
     def __init__(
         self,
@@ -272,19 +271,19 @@ class FormScreen(FreshScreen[None]):
         if self._held:
             self._held.cancel()
             self._held = None
-        if self._addition.has_title:
+        if self._change.has_title:
             self._mark(None)
             # The form takes no text from here on.
-            self._session.begin(self._addition)
-            self.post_message(self.Sent(self, self._addition))
+            self._session.begin(self._change)
+            self.post_message(self.Sent(self, self._change))
         else:
             self._mark('title')
             self._say(_NO_TITLE)
 
     @property
-    def _addition(self) -> Addition:
-        """The new task, with the texts of the fields."""
-        return self._page.addition(
+    def _change(self) -> FormChange:
+        """The change of the page, with the texts of the fields."""
+        return self._page.change(
             {row.field.name: row.text for row in self._rows}
         )
 
