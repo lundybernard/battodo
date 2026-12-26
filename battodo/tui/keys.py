@@ -198,6 +198,11 @@ class TickKeys:
         return self._opens or moves
 
     @property
+    def follows_text(self) -> bool:
+        """Whether the last key comes within 2 seconds after a text."""
+        raise NotImplementedError
+
+    @property
     def _pauses(self) -> bool:
         """Whether the last key can be no part of a paste, and of no text."""
         pause = self._last.time - self._text_time
