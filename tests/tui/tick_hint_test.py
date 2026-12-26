@@ -9,6 +9,7 @@ from battodo.tui.task_screen import TaskScreen
 from tests.sources import source_dir, write
 
 from .apps import shown, todo_app
+from .close_test import CHANGED
 from .closes import after_real_keys, key_at, settled, unchanged, written
 from .outline_test import TASK, THREE, under_cursor
 from .tick_test import SIZES, WAIT, press_at
@@ -61,6 +62,22 @@ class TickHintTests(IsolatedAsyncioTestCase):
         done = "'One' is completed"
         hint = f'{WAIT}\n{done}'
         t.assertEqual(ret, [done, done, hint, hint, done])
+
+    async def test_moved_subtask(t) -> None:
+        one, two, three = THREE
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(200, 24)) as pilot:
+            await pilot.press('j', 'enter', 'j')
+            write(t.source, 'a-list', TASK, one, three)
+            write(t.source, 'b-list', two.strip())
+            await press_at(pilot, t.start, ' ')
+            await unchanged(pilot)
+            banner = shown(app, '#banner')
+            line = under_cursor(app)
+
+        t.assertEqual(banner, f"'Two' is not closed: {CHANGED}")
+        t.assertEqual(line, ('[ ] Three', 'painted'))
 
     async def test_paste(t) -> None:
         app = todo_app(t, t.source)
