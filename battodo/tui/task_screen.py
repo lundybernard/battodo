@@ -42,7 +42,7 @@ _NO_SUBTASK = (
 )
 _MOVED = (
     'the list changed, and the cursor stands on another subtask: look at it, '
-    'then press space again.'
+    'then {step} again.'
 )
 _TALL = (
     'the screen has no room for the whole line of this subtask, so the '
@@ -129,8 +129,7 @@ class TaskScreen(PageScreen):
             # The last hint is gone from the screen then, and gives its room.
             self.call_after_refresh(self._explain_tall_line)
         elif not self._text.is_chosen(subtask):
-            self._text.choose_cursor()
-            self._tell(_MOVED)
+            self._ask_again('press space')
         elif subtask.refusal:
             self._tell(subtask.refusal)
         else:
@@ -145,6 +144,12 @@ class TaskScreen(PageScreen):
         """Say why no space ticks a line that the screen has no room for."""
         if self._text.is_cursor_tall:
             self._tell(_TALL)
+
+    def _ask_again(self, step: str) -> None:
+        """Say that a read moved the cursor, and that `step` then counts."""
+        self._text.choose_cursor()
+        self._tell(_MOVED.format(step=step))
+        self._text.reveal_cursor()
 
     def _tell(self, hint: str) -> None:
         """Show a hint in the banner, until the user presses another key."""
@@ -191,6 +196,8 @@ class TaskScreen(PageScreen):
         if subtask is None:
             if self._page.edit:
                 self._tell(_NO_SUBTASK)
+        elif not self._text.is_chosen(subtask):
+            self._ask_again('wait two seconds and press E')
         elif subtask.edit_refusal:
             self._tell(subtask.edit_refusal)
         else:
