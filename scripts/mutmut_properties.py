@@ -9,6 +9,12 @@ then reports each mutant of the share without a failed test. The four shares
 together hold every mutant. Without the variable, or with an empty one, the
 script runs every mutant.
 
+Without saved stats, mutmut runs the whole suite two times before the first
+mutant: a stats run, then a clean run. A share skips the clean run after a
+full stats run that passed. A run without a share keeps it, because a clean
+run after a stats run reports a test that fails on its second run in one
+process.
+
 mutmut 3.8 makes no mutant for a `@property` or a `@cached_property`. The
 script replaces functions of mutmut in memory, so that it does. The
 installed package does not change. The script exits with an error when
@@ -59,6 +65,8 @@ REPLACED: tuple[tuple[Any, str, list[str]], ...] = (
     ),
     (mutmut_main, 'collect_source_file_mutation_data', ['mutant_names']),
     (mutmut_main, '_run', ['mutant_names', 'max_children']),
+    (mutmut_main, 'run_stats_collection', ['runner', 'tests']),
+    (mutmut_main, 'MutantRunner.run_clean_tests', ['self', 'tests']),
 )
 
 
@@ -69,6 +77,7 @@ def main() -> None:
     _mutate_properties()
     if share:
         _run_share(share)
+        _run_suite_once()
     mutmut_main.cli()
 
 
@@ -117,6 +126,13 @@ def _run_share(share: 'Share') -> None:
         mutmut_main.collect_source_file_mutation_data
     )
     mutmut_main._run = share.report(mutmut_main._run)
+
+
+def _run_suite_once() -> None:
+    """Replace the stats run of mutmut with one that skips the clean run."""
+    mutmut_main.run_stats_collection = _skip_clean_run(
+        mutmut_main.run_stats_collection
+    )
 
 
 def _keep_properties(skips: Callable[..., bool]) -> Callable[..., bool]:
@@ -228,6 +244,27 @@ class Share:
             (name, status_by_exit_code[data.exit_code_by_key[name]])
             for data, name, _ in self._mutants
         ]
+
+
+def _skip_clean_run(collect: Callable[..., None]) -> Callable[..., None]:
+    """Wrap the stats run of mutmut, so that it replaces the clean run.
+
+    mutmut exits when a test of the stats run fails. It gives no `tests` to
+    a full stats run, and the new tests to a run that adds to saved stats.
+    """
+
+    def collection(runner: Any, tests: Any = None) -> None:
+        collect(runner, tests)
+        if tests is None:
+            print('Skipping the clean run: the stats run passed every test')
+            runner.run_clean_tests = _pass_clean_run
+
+    return collection
+
+
+def _pass_clean_run(tests: Any) -> int:
+    """Report a clean run that passed, without a run."""
+    return 0
 
 
 if __name__ == '__main__':
