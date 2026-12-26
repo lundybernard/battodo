@@ -73,7 +73,7 @@ add_subtask(conf, now, *, front_end: FrontEnd, selector, title,
 update_item(conf, now, *, front_end: FrontEnd, selector, title=None,
             priority=None, loe=None, due=None, repeat=None, tags=None,
             description=None, attrs=None, note=None, list_name=None,
-            with_subtasks=False, reopen=True) -> TaskReceipt
+            with_subtasks=False, reopen=True, exact_id=False) -> TaskReceipt
 complete_item(conf, now, *, front_end: FrontEnd, selector, date=None,
               scratch=False, attrs=None, note=None,
               exact_id=False,
@@ -112,6 +112,9 @@ init_source(conf) -> SourceReceipt
   `task_id` (`None` for a task without an id), `repeats`, and
   `subtask_count`, which counts the open and the closed subtasks at any
   depth. The CLI leaves the input out.
+- [ADR 0048](0048-an-update-opens-by-the-exact-id.md) adds `exact_id` to
+  `update_item`. With `True`, the task can be open or closed. The CLI leaves
+  it out.
 
 ### Receipts
 

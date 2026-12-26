@@ -8,9 +8,9 @@ must not copy a rule of the CLI or parse its output.
 The components decide what passes through the door in each direction: the
 objects of a read, the result of a write, the refusals, and the two facts
 that a front end adds to a journal record. Two more extend `update` for an
-edit form, one says which task an id names, and one lets a front end ask
-before a last subtask completes its task. The last three decide when the
-terminal UI writes a tick, when it asks first, and when it opens an edit.
+edit form, two say which task an id names, and one lets a front end ask
+before a last subtask completes its task. Three decide when the terminal UI
+writes a tick, when it asks first, and when it opens an edit.
 
 Branch: `library-door-adr` — Refs: #203 (the prototype of the terminal UI)
 
@@ -36,3 +36,4 @@ Branch: `library-door-adr` — Refs: #203 (the prototype of the terminal UI)
 | [0044](0044-a-tick-needs-a-cursor-key-before-it.md) | A tick needs a cursor key before it | Accepted |
 | [0045](0045-the-last-tick-asks-first.md) | The last tick asks first | Accepted |
 | [0046](0046-an-edit-waits-after-text.md) | An edit waits after text | Accepted |
+| [0048](0048-an-update-opens-by-the-exact-id.md) | An update opens a closed task by its exact id | Accepted |
