@@ -5,13 +5,15 @@ from os import environ
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import Mock, patch
 
+from textual._wait import wait_for_idle
+
 from battodo.conf import get_config
 from battodo.lib import RefusalError, complete_item
 from battodo.lock import SourceLock
 from tests.environment import ACTOR_VAR, NOW
 from tests.sources import fault_after_write, file_texts, write
 
-from .apps import cursor, footer, shown, styles, todo_app
+from .apps import cursor, footer, shown, styles, todo_app, use_wait
 from .closes import close_source, no_quiet_time, questions, settled, written
 
 SESSION = 'battodo.tui.session'
@@ -157,6 +159,9 @@ class QuestionScreenTests(IsolatedAsyncioTestCase):
         ):
             with t.subTest(label, width=width):
                 app = todo_app(t, t.source)
+                if width == 4:
+                    # The page of the task repeats its layout without an end.
+                    use_wait(t, wait_for_idle)
 
                 async with app.run_test(size=(start, 8)) as pilot:
                     await pilot.press('j', 'enter', 'd')

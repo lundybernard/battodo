@@ -108,8 +108,8 @@ class TaskTextTests(IsolatedAsyncioTestCase):
                     with late_scroll(app):
                         for key in keys:
                             app.simulate_key(key)
-                            await pilot.pause()
-                            await pilot.pause()
+                            # A pause without a time waits for the scroll.
+                            await pilot.pause(0.1)
                     await pilot.wait_for_animation()
                     await pilot.pause()
                     ret = under_cursor(app)

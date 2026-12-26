@@ -19,17 +19,50 @@ from battodo.tui.app import TodoApp
 from battodo.tui.question_screen import QuestionScreen
 from tests.sources import source_dir, write
 
+# Only a failure takes this time, in seconds.
+_LIMIT = 10.0
+
 
 async def settled(pilot: Pilot[None]) -> None:
-    """Wait for the end of a write, and for the screen after it."""
-    await pilot.app.workers.wait_for_complete()
+    """Wait for the end of each write, and for the screen after it.
+
+    Raises
+    ------
+    TimeoutError
+        If a write still runs at the limit.
+    """
+    end = monotonic() + _LIMIT
+    # A key that still waits in the queue can start the write.
     await pilot.pause()
-    await pilot.pause()
+    busy = True
+    # The pause after the end of a write shows it, or starts another write.
+    while busy or _writes(pilot):
+        if monotonic() > end:
+            raise TimeoutError(f'a write still runs after {_LIMIT} s')
+        busy = _writes(pilot)
+        await sleep(0.0005)
+        await pilot.pause()
+
+
+def _writes(pilot: Pilot[None]) -> bool:
+    """Whether a write of the application runs."""
+    return any(not each.is_finished for each in pilot.app.workers)
+
+
+async def unchanged(pilot: Pilot[None]) -> None:
+    """Wait for what a key can still start, before a test of an absence.
+
+    `settled` does not see a timer. The 0.1 s is longer than the one timer
+    of the program: an Enter in a form waits 0.05 s.
+    """
+    await settled(pilot)
+    await sleep(0.1)
+    await settled(pilot)
 
 
 async def until(holds: Callable[[], bool]) -> None:
     """Wait until `holds`, for a time that only a failure takes."""
-    async with timeout(10):
+    async with timeout(_LIMIT):
         while not holds():
             await sleep(0)
 
