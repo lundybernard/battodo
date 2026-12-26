@@ -1,5 +1,6 @@
 """End-to-end tests of the Enter that adds a task, and of its write."""
 
+from asyncio import get_running_loop
 from functools import partial
 from threading import Event
 from typing import Any
@@ -68,6 +69,8 @@ class AddTests(IsolatedAsyncioTestCase):
 
     async def test_record(t) -> None:
         app = todo_app(t, t.source)
+        # The debug mode refuses a call from the thread of a write.
+        get_running_loop().set_debug(True)
 
         async with app.run_test(size=(120, 24)) as pilot:
             await pilot.press('o')

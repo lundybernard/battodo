@@ -1,5 +1,6 @@
 """End-to-end tests of the form that changes the task of the page."""
 
+from asyncio import get_running_loop
 from os import environ
 from typing import Any
 from unittest import IsolatedAsyncioTestCase
@@ -215,6 +216,8 @@ class EditWriteTests(IsolatedAsyncioTestCase):
                 for each in (source, twin):
                     write(each, 'a-list', TASK, *THREE)
                 app = todo_app(t, source)
+                # The debug mode refuses a call from the thread of a write.
+                get_running_loop().set_debug(True)
 
                 async with app.run_test(size=(80, 24)) as pilot:
                     await pilot.press(*OPEN)

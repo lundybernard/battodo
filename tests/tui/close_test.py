@@ -1,5 +1,6 @@
 """End-to-end tests of a close from the task screen."""
 
+from asyncio import get_running_loop
 from os import environ
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import Mock, patch
@@ -256,6 +257,8 @@ class WriteTests(IsolatedAsyncioTestCase):
                 with t.subTest(key, opener=opener):
                     source = close_source(t)
                     app = todo_app(t, source)
+                    # The debug mode refuses a call from the thread of a write.
+                    get_running_loop().set_debug(True)
 
                     async with app.run_test() as pilot:
                         await pilot.press(*opener, key, 'y')

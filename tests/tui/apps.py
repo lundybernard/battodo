@@ -4,6 +4,7 @@ Not named `*_test.py`, so the discovery pattern imports it without
 collecting it.
 """
 
+from asyncio import get_running_loop
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
@@ -36,6 +37,8 @@ def todo_app(t: TestCase, source: object, **settings: str) -> TodoApp:
     app = TodoApp(Session(get_config()))
     # A scroll then ends within the key press that starts it.
     app.animation_level = 'none'
+    # The test case turns on the debug mode of the loop, which slows each test.
+    get_running_loop().set_debug(False)
     return app
 
 

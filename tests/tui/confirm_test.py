@@ -114,7 +114,7 @@ class ConfirmTests(IsolatedAsyncioTestCase):
         t.assertEqual(ret, 1)
         t.assertEqual(written(t.source), [])
 
-    def test_ended(t) -> None:
+    async def test_ended(t) -> None:
         # A key can arrive after the program has closed its last screen.
         app = todo_app(t, t.source)
         key = Key('y', 'y')
