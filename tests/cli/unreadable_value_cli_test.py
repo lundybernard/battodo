@@ -4,8 +4,10 @@ Each one is reported on stderr with the name of its field, and the command
 exits 1. The text of a Python error never reaches the user.
 """
 
+from json import loads
 from unittest import TestCase
 
+from battodo.journal import Journal
 from tests.environment import SOURCE_VAR
 from tests.sources import held, source_dir, write
 
@@ -39,3 +41,31 @@ class UnreadableValueTests(TestCase):
                         text = f'{field} must hold at most 9 digits, not'
                         t.assertEqual(ret, ('', f'{text} {size}\n', 1))
                         t.assertEqual(held(t.source), original)
+
+    def test_stored_priority(t) -> None:
+        """A record from before the limit stops no view and no change."""
+        for size in (310, 4301):
+            with t.subTest(size=size):
+                source, priority = source_dir(t), '9' * size
+                env = {SOURCE_VAR: str(source)}
+                add = ['list', 'b-list', 'add', 'A stored task']
+                run_cli(['list', 'b-list', 'create'], env)
+                run_cli([*add, '-p', '123456789'], env)
+                for path in (source / 'b-list.md', Journal(source).path):
+                    text = path.read_text(encoding='utf-8')
+                    path.write_text(
+                        text.replace('123456789', priority), encoding='utf-8'
+                    )
+
+                out, *shown = run_cli(['view', '--format', 'json'], env)
+                line, *changed = run_cli(
+                    ['task', 'A stored task', 'update', '--loe', '3'], env
+                )
+
+                t.assertEqual(shown, ['', 0])
+                t.assertEqual(changed, ['', 0])
+                (category,) = loads(out)['categories']
+                (task,) = category['tasks']
+                t.assertEqual(task['priority'], 5.0)
+                t.assertIn(f'- [ ] A stored task [P:{priority}] ', line)
+                t.assertIn(' [LOE:3]\n', line)
