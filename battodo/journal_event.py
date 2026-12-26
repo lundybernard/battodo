@@ -5,7 +5,7 @@ from typing import Any
 
 from .journal import COMPLETED_EVENT, SCRATCHED_EVENT
 from .parser import ANCESTRY_SEPARATOR
-from .refusal import RefusalError  # noqa: F401
+from .refusal import RefusalError
 
 
 class JournalEvent:
@@ -43,10 +43,24 @@ class JournalEvent:
 
     @property
     def completed_on(self) -> date | None:
-        """The day a close is for, or None where the record holds none."""
+        """The day a close is for, or None where the record holds none.
+
+        Raises
+        ------
+        RefusalError
+            The record holds a value that is no date. The error names the
+            record by its `seq`.
+        """
         if self._raw_completed_on is None:
             return None
-        return date.fromisoformat(self._raw_completed_on)
+        try:
+            return date.fromisoformat(self._raw_completed_on)
+        except (TypeError, ValueError):
+            raise RefusalError(
+                'completed_on of the journal record '
+                f'{self.raw.get("seq")!r} must be an ISO date',
+                field='completed_on',
+            ) from None
 
     @property
     def _raw_completed_on(self) -> str | None:

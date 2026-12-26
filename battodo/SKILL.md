@@ -153,6 +153,11 @@ event in the journal comes first. An old journal can hold the close of
 a child with no fields on the stream of a task above it; `history` does
 not list that close.
 
+A close whose recorded day does not read stops the `history` of its task,
+and a selector that matches that task and other tasks of the journal. The
+command exits 1 and prints `completed_on of the journal record <number>
+must be an ISO date`. Show the line to the user, who repairs the journal.
+
 `completed` reads the completed log for one period, DONE records only.
 `today` is the local day, `week` is seven days ending today, and
 `month` reaches back to the first of the month. The period defaults to

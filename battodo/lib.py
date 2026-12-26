@@ -260,7 +260,8 @@ def get_history(
     Raises
     ------
     RefusalError
-        The selector does not name exactly one task in the journal.
+        The selector does not name exactly one task in the journal, or the
+        day of a close does not read.
     SelectionError
         The selector is empty. With `exact_id`, no task in the journal has
         it as its id.
@@ -320,6 +321,11 @@ def get_closed_tasks(conf: Configuration, now: datetime) -> list[TaskStream]:
     list[TaskStream]
         One stream per task, with its id and its last title, list and day.
         The one with the newest last event comes first.
+
+    Raises
+    ------
+    RefusalError
+        The `completed_on` of the last event of a closed task is no date.
     """
     source = TodoSource.from_config(conf)
     return TaskStream.closed_from_journal(source.journal, now.tzinfo)
