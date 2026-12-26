@@ -156,7 +156,20 @@ class Session:
         Answer[History]
             The history of the task with exactly this id.
         """
-        raise NotImplementedError
+        return self._answer(
+            'get_history', lambda now: self._recorded_history(now, task_id)
+        )
+
+    def _recorded_history(self, now: datetime, task_id: str) -> 'History':
+        """The history at `now`, each stored value as a text.
+
+        A page that reads a damaged record has no answer to carry the error.
+        """
+        history = self._task_history(now, task_id)
+        if history is None:
+            return History('', ())
+        events = tuple(map(HistoryEvent.of_entry, history.every_entry))
+        return History(f'{history.title or ""}', events)
 
     def _answer(self, call: str, read: Callable[[datetime], T]) -> 'Answer[T]':
         """What `read` gives, after the warnings on `call`.

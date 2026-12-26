@@ -4,6 +4,7 @@ This module imports no Textual.
 """
 
 from dataclasses import dataclass
+from typing import Any
 
 from ..history import HistoryEntry
 
@@ -29,4 +30,23 @@ class HistoryEvent:
         A damaged record can hold a value of any type. A value that cannot
         become a text raises its error here, and not in a page.
         """
-        raise NotImplementedError
+        return cls(
+            day=f'{entry.day}',
+            kind=f'{entry.kind}',
+            reopen=entry.reopen,
+            closes=entry.closes,
+            changes={
+                name: _texts(*step) for name, step in entry.changes.items()
+            },
+            attrs={name: f'{value}' for name, value in entry.attrs.items()},
+        )
+
+
+def _texts(old: Any, new: Any) -> tuple[str | None, str | None]:
+    """The text of the old and of the new value, None for a missing one."""
+    return _text(old), _text(new)
+
+
+def _text(value: Any) -> str | None:
+    """The text of a value, or None for a missing one."""
+    return None if value is None else f'{value}'
