@@ -122,8 +122,8 @@ class DoneCommandTests(TestCase):
     def test_done_with_attributes(t) -> None:
         entry = (
             '2026-08-05 | work | DONE | Overdue task [P:4] [LOE:2] '
-            '[DUE:2026-08-01] [attrs:{"confirmation": "A1B2C3", '
-            '"place": "Main St, Suite 4", "note": "A close note"}]'
+            '[DUE:2026-08-01] [attrs:{"b_key": "b value", '
+            '"a_key": "a value, with a comma", "note": "A close note"}]'
         )
 
         logged = t.run_ok(
@@ -131,7 +131,7 @@ class DoneCommandTests(TestCase):
             'Overdue task',
             'done',
             '--attrs',
-            'confirmation=A1B2C3, place=Main St, Suite 4',
+            'b_key=b value, a_key=a value, with a comma',
             '--note',
             'A close note',
         )
@@ -141,8 +141,8 @@ class DoneCommandTests(TestCase):
             t.assertEqual(
                 event['payload']['attrs'],
                 {
-                    'confirmation': 'A1B2C3',
-                    'place': 'Main St, Suite 4',
+                    'b_key': 'b value',
+                    'a_key': 'a value, with a comma',
                     'note': 'A close note',
                 },
             )
@@ -243,14 +243,14 @@ class DoneCommandTests(TestCase):
         """A refused attribute reports on stderr and writes nothing."""
         cases = {
             'a key outside the grammar': (
-                ['--attrs', 'Place=Main St'],
-                "attribute key must be a lowercase identifier, not 'Place'\n",
+                ['--attrs', 'A_key=a value'],
+                "attribute key must be a lowercase identifier, not 'A_key'\n",
             ),
             'a line break after a comma': (
-                ['--attrs', 'place=Main St,\nb_key=b value'],
+                ['--attrs', 'a_key=a value,\nb_key=b value'],
                 (
-                    "attribute 'place' must hold no line break, "
-                    "not 'Main St,\\nb_key=b value'\n"
+                    "attribute 'a_key' must hold no line break, "
+                    "not 'a value,\\nb_key=b value'\n"
                 ),
             ),
         }

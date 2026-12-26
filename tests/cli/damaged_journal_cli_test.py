@@ -16,14 +16,14 @@ from tests.sources import file_texts, source_dir
 from .cli_runner import run_cli
 
 FROZEN = datetime(2026, 8, 5, 10, 30, tzinfo=TZ)
-A_LIST = '# Chores\n\n## Open\n\n- [ ] A recorded task [ID:aa11aa]\n'
+A_LIST = '# A list\n\n## Open\n\n- [ ] A recorded task [ID:aa11aa]\n'
 # One whole record, without its line end.
 RECORD = (
     '{"seq": 1, "event_id": "ffff-1", "stream_id": "task/aa11aa",'
     ' "stream_seq": 1, "type": "TaskAnnotated", "schema_version": 1,'
     ' "occurred_at": "2026-08-04T17:30:00+00:00",'
     ' "recorded_at": "2026-08-04T17:30:00+00:00",'
-    ' "metadata": {"actor": "agent", "source_file": "chores.md"},'
+    ' "metadata": {"actor": "agent", "source_file": "a-list.md"},'
     ' "payload": {"snapshot": {"title": "A recorded task"},'
     ' "attrs": {"note": "An old note"}}}'
 )
@@ -32,10 +32,10 @@ CLOSE = (
     ' "stream_seq": 1, "type": "TaskCompleted", "schema_version": 1,'
     ' "occurred_at": "2026-08-04T18:30:00+00:00",'
     ' "recorded_at": "2026-08-04T18:30:00+00:00",'
-    ' "metadata": {"actor": "agent", "source_file": "chores.md"},'
+    ' "metadata": {"actor": "agent", "source_file": "a-list.md"},'
     ' "payload": {"delta": {"done": [false, true]},'
     ' "snapshot": {"title": "A closed task", "done": false, "fields": {},'
-    ' "list": "chores"}, "ancestry": "A closed task",'
+    ' "list": "a-list"}, "ancestry": "A closed task",'
     ' "completed_on": "2026-08-04"}}'
 )
 CUT_LINE = RECORD[:60]
@@ -55,7 +55,7 @@ ADDED_RECORD = {
     'metadata': {
         'actor': 'agent',
         'front_end': 'cli',
-        'source_file': 'chores.md',
+        'source_file': 'a-list.md',
     },
     'payload': {
         'delta': {'ADDED': [None, '2026-08-05'], 'ID': [None, 'bb22bb']},
@@ -63,7 +63,7 @@ ADDED_RECORD = {
             'title': 'A new task',
             'done': False,
             'fields': {'ADDED': '2026-08-05', 'ID': 'bb22bb'},
-            'list': 'chores',
+            'list': 'a-list',
         },
     },
 }
@@ -76,7 +76,7 @@ class DamagedJournalTests(TestCase):
 
     def setUp(t) -> None:
         t.source = source_dir(t)
-        t.list = t.source / 'chores.md'
+        t.list = t.source / 'a-list.md'
         t.list.write_text(A_LIST)
         t.log = t.source / '.journal' / 'log.jsonl'
         t.env = {SOURCE_VAR: str(t.source)}
@@ -98,7 +98,7 @@ class DamagedJournalTests(TestCase):
         t.log.write_text(RECORD)
 
         out, err, code = run_cli(
-            ['list', 'chores', 'add', 'A new task'], t.env
+            ['list', 'a-list', 'add', 'A new task'], t.env
         )
 
         t.assertEqual(out, f'{ADDED_LINE}\n{t.list}\n')
@@ -111,7 +111,7 @@ class DamagedJournalTests(TestCase):
         t.log.write_text(f'{RECORD}\n{CUT_LINE}')
 
         out, err, code = run_cli(
-            ['list', 'chores', 'add', 'A new task'], t.env
+            ['list', 'a-list', 'add', 'A new task'], t.env
         )
 
         t.assertEqual(err, WARNING.format(t.log))
@@ -125,7 +125,7 @@ class DamagedJournalTests(TestCase):
     def test_cut_middle_line(t) -> None:
         journal = f'{RECORD}\n{CUT_LINE}\n{CLOSE}\n'
         writes = (
-            ['list', 'chores', 'add', 'A new task'],
+            ['list', 'a-list', 'add', 'A new task'],
             ['task', 'aa11aa', 'update', '-p', '4'],
             ['task', 'aa11aa', 'done'],
             ['task', 'aa11aa', 'done', '--scratch'],
@@ -200,7 +200,7 @@ class DamagedJournalTests(TestCase):
         for name, (tasks, writes, damage, selector) in cases.items():
             with t.subTest(f'{name}: refused, and no file changes'):
                 t.log.write_text('')
-                t.list.write_text(f'# Chores\n\n## Open\n\n{tasks}')
+                t.list.write_text(f'# A list\n\n## Open\n\n{tasks}')
                 for args in writes:
                     run_cli(args, t.env)
                 records = t.log.read_text().splitlines()

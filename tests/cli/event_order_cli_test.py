@@ -16,7 +16,7 @@ from .cli_runner import run_cli
 from .damaged_journal_cli_test import CUT_LINE, RECORD
 
 A_LIST = (
-    '# Chores\n\n## Open\n\n'
+    '# A list\n\n## Open\n\n'
     '- [ ] A parent task [ID:aa11aa]\n'
     '  - [ ] Its subtask [ID:bb22bb]\n'
 )
@@ -33,7 +33,7 @@ class EventOrderTests(TestCase):
 
     def setUp(t) -> None:
         source = source_dir(t)
-        (source / 'chores.md').write_text(A_LIST)
+        (source / 'a-list.md').write_text(A_LIST)
         t.log = source / '.journal' / 'log.jsonl'
         t.env = {SOURCE_VAR: str(source)}
 

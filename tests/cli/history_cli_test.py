@@ -61,7 +61,7 @@ class HistoryCommandTests(TestCase):
             '--date',
             '2026-08-03',
             '--attrs',
-            'a_number=4.50, place=Main St, Suite 4',
+            'a_number=4.50, a_key=a value, with a comma',
             '--note',
             'A close note',
         )
@@ -71,7 +71,7 @@ class HistoryCommandTests(TestCase):
             f'Overdue task [ID:{task_id}]\n'
             '  2026-08-03  TaskCompleted\n'
             '    a_number=4.50\n'
-            '    place=Main St, Suite 4\n'
+            '    a_key=a value, with a comma\n'
             '    note=A close note\n'
         )
 
@@ -101,7 +101,7 @@ class HistoryCommandTests(TestCase):
                             'day': '2026-08-03',
                             'attrs': {
                                 'a_number': '4.50',
-                                'place': 'Main St, Suite 4',
+                                'a_key': 'a value, with a comma',
                                 'note': 'A close note',
                             },
                         },

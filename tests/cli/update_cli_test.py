@@ -66,7 +66,7 @@ class UpdateCommandTests(TestCase):
             '--due',
             '2026-09-01',
             '--tags',
-            'yard,summer',
+            'b-tag,a-tag',
             '--title',
             'Renamed task',
         )
@@ -81,7 +81,7 @@ class UpdateCommandTests(TestCase):
             t.assertEqual(after['title'], 'Renamed task')
             t.assertEqual(after['priority'], 3.0)
             t.assertEqual(after['due'], '2026-09-01')
-            t.assertEqual(after['tags'], ['yard', 'summer'])
+            t.assertEqual(after['tags'], ['b-tag', 'a-tag'])
 
         with t.subTest('what the update did not name is left alone'):
             t.assertEqual(after['loe'], before['loe'])
@@ -100,7 +100,7 @@ class UpdateCommandTests(TestCase):
             '--due',
             '2026-09-01',
             '--tags',
-            'yard,summer',
+            'b-tag,a-tag',
         )
         _, due_err, _ = run_cli(
             ['task', SELECTOR, 'update', '--due', 'None'], t.env
@@ -130,7 +130,7 @@ class UpdateCommandTests(TestCase):
                 [event['payload']['delta'] for event in cleared],
                 [
                     {'DUE': ['2026-09-01', None]},
-                    {'TAGS': ['yard,summer', None]},
+                    {'TAGS': ['b-tag,a-tag', None]},
                 ],
             )
 

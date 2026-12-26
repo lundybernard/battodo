@@ -24,7 +24,7 @@ class ViewTextTests(TestCase):
 
     def rows(t, *items: str) -> list[str]:
         """The table lines of a view of one list that holds `items`."""
-        write(t.source, 'chores', *items)
+        write(t.source, 'a-list', *items)
         return output(t, t.source, 'view').splitlines()[4:]
 
     def test_earlier_subtask(t) -> None:
@@ -134,7 +134,7 @@ class ViewJsonTests(TestCase):
     def test_dates(t) -> None:
         write(
             t.source,
-            'chores',
+            'a-list',
             '- [ ] A deep subtask',
             '  - [ ] A step',
             '    - [ ] A detail [DUE:2026-09-30]',
@@ -186,7 +186,7 @@ class ShowJsonTests(TestCase):
     def test_dates(t) -> None:
         write(
             t.source,
-            'chores',
+            'a-list',
             '- [ ] A parent task [DUE:2026-08-12] [ID:pt01ab]',
             '  - [ ] A parent step [DUE:2026-08-20]',
             '    - [ ] A deep step [DUE:2026-08-04]',
@@ -228,7 +228,7 @@ class ShowTextTests(TestCase):
     def test_earlier_subtask(t) -> None:
         write(
             t.source,
-            'chores',
+            'a-list',
             '- [ ] A parent task [DUE:2026-08-12] [ID:pt01ab]',
             '  - [ ] A dated step [DUE:2026-08-04] [ID:ds01ab]',
         )
@@ -239,7 +239,7 @@ class ShowTextTests(TestCase):
         t.assertEqual(
             ret,
             'A parent task\n'
-            '  list  chores\n'
+            '  list  a-list\n'
             '  id    pt01ab\n'
             '  rank  2.1\n'
             '  P     1.0\n'

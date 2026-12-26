@@ -17,8 +17,8 @@ The fixture lists:
   priority, a completed item, a future recurrence, a placeholder
   date, and a second heading that is not an open section.
 - `chores.md`: shut window; absent from every golden.
-- `backlog.md`: parked; the scan steps over it.
-- `side-quests.md`: a name outside the category order, so always
+- `a-parked-list.md`: parked; the scan steps over it.
+- `the-ad-hoc-list.md`: a name outside the category order, so always
   shown. The hyphen renders as a space, and its undated item makes a
   rank with more decimals than the JSON publishes.
 
@@ -175,7 +175,8 @@ class ViewCommandTests(TestCase):
         source = source_dir(t)
         a_list = source / 'a-list.md'
         header = (
-            'Wednesday 2026-08-05 10:30 — active: career, events, study, work'
+            'Wednesday 2026-08-05 10:30 — active: an-always-list, '
+            'other-always-list, third-always-list, work'
         )
 
         with t.subTest('short titles still get the minimum column'):
@@ -332,7 +333,8 @@ class ViewCommandTests(TestCase):
 
             t.assertEqual(
                 out.split('\n')[0],
-                'Thursday 2026-08-06 02:30 — active: career, events, study',
+                'Thursday 2026-08-06 02:30 — active: an-always-list, '
+                'other-always-list, third-always-list',
             )
 
         with t.subTest('a zone btodo does not know: reported, exit 1'):
@@ -357,8 +359,8 @@ class ViewCommandTests(TestCase):
 
             t.assertEqual(
                 out.split('\n')[0],
-                'Wednesday 2026-08-05 10:30 — active: career, chores, events, '
-                'study',
+                'Wednesday 2026-08-05 10:30 — active: an-always-list, '
+                'chores, other-always-list, third-always-list',
             )
             t.assertIn('── Chores ', out)
 

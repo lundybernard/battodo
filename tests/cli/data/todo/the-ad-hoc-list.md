@@ -1,4 +1,4 @@
-# Side quests
+# Ad hoc list
 
 ## Open
 

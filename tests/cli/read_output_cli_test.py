@@ -21,7 +21,7 @@ FROZEN = datetime(2026, 8, 5, 10, 30, tzinfo=TZ)
 # The due date of the task is empty: its row is the label, then blanks.
 ZEROED_TEXT = (
     'A zeroed task\n'
-    '  list  chores\n'
+    '  list  a-list\n'
     '  id    zt01ab\n'
     '  rank  2.0\n'
     '  P     2.0\n'
@@ -33,7 +33,7 @@ ZEROED_TEXT = (
 )
 ZEROED_JSON = """\
 {
-  "list": "chores",
+  "list": "a-list",
   "id": "zt01ab",
   "title": "A zeroed task",
   "done": false,
@@ -78,7 +78,7 @@ ZEROED_JSON = """\
 UNSIZED_TEXT = """\
 Wednesday 2026-08-05 10:30
 
-── Chores ─────────────────────────────────
+── A list ─────────────────────────────────
   RANK    P  LOE  TASK                  DUE
    2.0  2.0    0  A free task
    1.0  1.0       An unsized task
@@ -89,11 +89,11 @@ UNSIZED_JSON = """\
   "active": [],
   "categories": [
     {
-      "name": "chores",
+      "name": "a-list",
       "hidden": 0,
       "tasks": [
         {
-          "list": "chores",
+          "list": "a-list",
           "id": null,
           "title": "A free task",
           "rank": 2.0,
@@ -107,7 +107,7 @@ UNSIZED_JSON = """\
           "subtasks": 0
         },
         {
-          "list": "chores",
+          "list": "a-list",
           "id": null,
           "title": "An unsized task",
           "rank": 1.0,
@@ -131,7 +131,7 @@ UNSIZED_JSON = """\
 ONE_RANK_TEXT = """\
 Wednesday 2026-08-05 10:30
 
-── Chores ────────────────────────────────────────
+── A list ────────────────────────────────────────
   RANK    P  LOE  TASK                  DUE
    1.0  2.0       D due first           2026-09-30
    1.0  2.0       C due later           2026-10-30
@@ -142,7 +142,7 @@ Wednesday 2026-08-05 10:30
 TWINS_TEXT = """\
 Wednesday 2026-08-05 10:30
 
-── Chores ─────────────────────────────────
+── A list ─────────────────────────────────
   RANK    P  LOE  TASK                  DUE
    2.0  2.0    5  A twin
    2.0  2.0    3  A twin
@@ -154,11 +154,11 @@ ACCENT_VIEW = r"""{
   "active": [],
   "categories": [
     {
-      "name": "chores",
+      "name": "a-list",
       "hidden": 0,
       "tasks": [
         {
-          "list": "chores",
+          "list": "a-list",
           "id": "ct01ab",
           "title": "A caf\u00e9 task",
           "rank": 1.0,
@@ -177,7 +177,7 @@ ACCENT_VIEW = r"""{
 }
 """
 ACCENT_SHOW = r"""{
-  "list": "chores",
+  "list": "a-list",
   "id": "ct01ab",
   "title": "A caf\u00e9 task",
   "done": false,
@@ -214,7 +214,7 @@ ACCENT_COMPLETED = r"""{
   "total": 1,
   "categories": [
     {
-      "name": "chores",
+      "name": "a-list",
       "entries": [
         {
           "date": "2026-08-04",
@@ -240,7 +240,7 @@ class EmptyFieldTests(TestCase):
     def test_show(t) -> None:
         write(
             t.source,
-            'chores',
+            'a-list',
             '- [ ] A zeroed task [P:2] [LOE:0] [DUE:] [ID:zt01ab]',
             '  - [ ] A zeroed subtask, undated [LOE:0] [DUE:] [ID:zs01ab]',
             '  - [ ] The fieldless subtask',
@@ -259,7 +259,7 @@ class EmptyFieldTests(TestCase):
     def test_view(t) -> None:
         write(
             t.source,
-            'chores',
+            'a-list',
             '- [ ] A free task [P:2] [LOE:0] [DUE:]',
             '- [ ] An unsized task [P:1]',
         )
@@ -286,7 +286,7 @@ class TieTests(TestCase):
         with t.subTest('one rank: by due, then no due and empty due by title'):
             write(
                 t.source,
-                'chores',
+                'a-list',
                 '- [ ] a small letter [P:1]',
                 '- [ ] B empty due [P:1] [DUE:]',
                 '- [ ] A undated [P:1]',
@@ -302,7 +302,7 @@ class TieTests(TestCase):
             # The LOE tells the twins apart, and no sort key reads it.
             write(
                 t.source,
-                'chores',
+                'a-list',
                 '- [ ] A twin [P:2] [LOE:5] [ID:tw03ab]',
                 '- [ ] A twin [P:2] [LOE:3] [ID:tw01ab]',
                 '- [ ] A twin [P:2] [LOE:8] [ID:tw02ab]',
@@ -353,9 +353,9 @@ class AccentTests(TestCase):
     def setUp(t) -> None:
         pin_clock(t)
         t.source = source_dir(t)
-        write(t.source, 'chores', '- [ ] A café task [ID:ct01ab]')
+        write(t.source, 'a-list', '- [ ] A café task [ID:ct01ab]')
         (t.source / 'completed.md').write_text(
-            '2026-08-04 | chores | DONE | A café record\n',
+            '2026-08-04 | a-list | DONE | A café record\n',
             encoding='utf-8',
         )
         annotate(t.source, 'ct01ab', 'A café task', 'A café note')
@@ -384,8 +384,8 @@ class UndecodableListTests(TestCase):
 
     def setUp(t) -> None:
         t.source = source_dir(t)
-        write(t.source, 'chores', '- [ ] A readable task [ID:rt01ab]')
-        (t.source / 'work.md').write_bytes(
+        write(t.source, 'a-readable-list', '- [ ] A readable task [ID:rt01ab]')
+        (t.source / 'an-undecodable-list.md').write_bytes(
             b'## Open\n\n- [ ] A caf\xe9 task\n'
         )
 
@@ -439,7 +439,7 @@ def annotate(
         f'task/{task_id}',
         {'snapshot': {'title': title}, 'attrs': {'note': note}},
         actor='agent',
-        source_file='chores.md',
+        source_file='a-list.md',
     )
     # `append` raises a time that goes back, so the file takes `time` here.
     records = journal.text.replace(
