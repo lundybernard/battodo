@@ -247,8 +247,8 @@ class EditSubtaskTests(IsolatedAsyncioTestCase):
         task, one, _, three = LINES
         changed = (
             "'A chore' is not changed: another writer changed it. The fields "
-            'that you did not change show the new values. Press enter again '
-            'to save'
+            'that you did not change show the new values. Save again to '
+            'write yours'
         )
         gone = (
             "'A [b]step' is not changed: id: no open task has the id 'st02ab'"

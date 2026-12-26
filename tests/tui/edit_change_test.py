@@ -107,7 +107,7 @@ class EditChangeTests(IsolatedAsyncioTestCase):
                     banner,
                     f"'{stored}' is not changed: another writer changed it."
                     f'{held} The fields that you did not change show the new '
-                    'values. Press enter again to save',
+                    'values. Save again to write yours',
                 )
                 t.assertEqual(
                     target,
@@ -147,8 +147,8 @@ class EditChangeTests(IsolatedAsyncioTestCase):
             banner,
             "'A \ufffdtask' is not changed: another writer changed it. Where "
             "you typed, it holds due '2026-10-01', no tags. The fields that "
-            'you did not change show the new values. Press enter again to '
-            'save',
+            'you did not change show the new values. Save again to write '
+            'yours',
         )
         line = LINE.replace('[b]', '\u202e')
         expected = [STORED[0], '2026-09-12', '5', 'a', *STORED[4:6], line]

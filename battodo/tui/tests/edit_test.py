@@ -12,6 +12,9 @@ STORED = _Texts(
 )
 # The texts of a task that has only a title.
 BARE = _Texts('A task', '', '', '', '', '', '')
+# A description that a message cuts, and what the message shows of it.
+LONG = f'a line\n{"b" * 60}\na line'
+CUT = f'a line / {"b" * 5}…{"b" * 5} / a line'
 
 
 class EditTests(TestCase):
@@ -182,6 +185,18 @@ class EditTests(TestCase):
                 ('repeat',),
                 " Where you typed, it holds repeat '7d'.",
             ),
+            (
+                'each line of a description',
+                replace(t.edit, description='A text'),
+                ('description',),
+                " Where you typed, it holds description 'A line / Another'.",
+            ),
+            (
+                'the start and the end of a long description',
+                an_edit(STORED, stored=replace(STORED, description=LONG)),
+                ('description',),
+                f" Where you typed, it holds description '{CUT}'.",
+            ),
         ):
             with t.subTest(label):
                 edit = replace(edit, rewritten=rewritten)
@@ -191,7 +206,7 @@ class EditTests(TestCase):
                 message = (
                     "'A task' is not changed: another writer changed it."
                     f'{held} The fields that you did not change show the new '
-                    'values. Press enter again to save'
+                    'values. Save again to write yours'
                 )
                 t.assertEqual(
                     ret, Outcome(False, 'a-list', (message,), asks=edit)

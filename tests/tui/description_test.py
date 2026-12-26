@@ -2,6 +2,7 @@
 
 from json import dumps
 from unittest import IsolatedAsyncioTestCase
+from unittest.mock import patch
 
 from textual.events import Paste
 
@@ -199,6 +200,64 @@ class DescriptionTests(IsolatedAsyncioTestCase):
 
                 t.assertEqual(ret, [6, 6, 5, 6, 0])
                 t.assertTrue(sees)
+
+    async def test_changed(t) -> None:
+        no_burst(t)
+        # A second save counts at once.
+        t.enterContext(patch('battodo.tui.keys.REPEAT', 0.0))
+        due, first = '2026-09-12', f'{TASK[0]} [DUE:2026-09-12]'
+        text = ('      Three', '      Four\x1bx', '      Five')
+        theirs, mine = 'Three\nFour\x1bx\nFive', 'xOne [b]line\nTwo'
+        held = (
+            " Where you typed, it holds description 'Three / Four\ufffdx / "
+            "Five'."
+        )
+        # What the other writer changes, after a text in the title.
+        for label, key, task, fields, said in (
+            ('an untouched box', 'down', (TASK[0], *text), ('', theirs), ''),
+            ('the typed box', 'x', (TASK[0], *text), ('', mine), held),
+            ('another field', 'x', (first, *TASK[1:]), (due, mine), ''),
+            (
+                'the typed box, another field',
+                'x',
+                (first, *text),
+                (due, mine),
+                held,
+            ),
+        ):
+            for size in SIZES:
+                with t.subTest(label, size=size):
+                    source = source_dir(t)
+                    write(source, 'a-list', *TASK)
+                    app = todo_app(t, source)
+
+                    async with app.run_test(size=size) as pilot:
+                        await pilot.press(*OPEN, 'z', 'shift+tab', key)
+                        box = app.screen.query_one(FormBox)
+                        place = box.cursor_location
+                        write(source, 'a-list', *task)
+                        await send(pilot, 'ctrl+s')
+                        await unchanged(pilot)
+                        banner = ' '.join(shown(app, '#banner').split())
+                        after = (typed(app)[1], typed(app)[-1])
+                        count = len(written(source))
+                        kept = place == box.cursor_location
+                        sees = shows_cursor(app)
+                        await send(pilot, 'ctrl+s')
+
+                    t.assertEqual(
+                        banner,
+                        "'A task' is not changed: another writer changed it."
+                        f'{said} The fields that you did not change show the '
+                        'new values. Save again to write yours',
+                    )
+                    t.assertEqual((after, count), (fields, 0))
+                    t.assertEqual((kept, sees), (key == 'x', True))
+                    t.assertEqual(len(written(source)), 1)
+                    title = task[0].replace('A task', 'A taskz')
+                    lines = fields[1].replace('\n', '\n      ')
+                    stored = file_texts(source)['a-list.md']
+                    t.assertIn(f'{title}\n      {lines}\n', stored)
 
     async def test_hidden_characters(t) -> None:
         no_burst(t)
