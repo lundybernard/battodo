@@ -9,7 +9,7 @@ from dataclasses import dataclass, field, replace
 from ..lib import LastSubtaskError, RefusalError
 from ..parser import TaskNode
 from ..receipt import TaskReceipt
-from .outcome import Outcome, progress_text, quoted, refusal_text
+from .outcome import NO_ID, Outcome, progress_text, quoted, refusal_text
 from .text import error_text
 
 
@@ -106,10 +106,7 @@ class Closing:
             The task has no id.
         """
         if not self.task_id:
-            raise RefusalError(
-                'it has no id. On the command line, a note gives it one: '
-                "btodo task '<a part of its title>' note '<a note>'"
-            )
+            raise RefusalError(NO_ID)
 
     def confirms(self, found: 'Closing', error: LastSubtaskError) -> bool:
         """Whether the user confirmed the question that `error` asks.
