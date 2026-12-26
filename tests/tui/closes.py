@@ -16,7 +16,7 @@ from textual.events import Key
 from textual.pilot import Pilot
 
 from battodo.tui.app import TodoApp
-from battodo.tui.forms import QuestionScreen
+from battodo.tui.question_screen import QuestionScreen
 from tests.sources import source_dir, write
 
 

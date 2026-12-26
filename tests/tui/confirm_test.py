@@ -11,7 +11,7 @@ from textual.events import Key, Paste
 from battodo.lib import complete_item
 from battodo.lock import SourceLock
 from battodo.receipt import TaskReceipt
-from battodo.tui.forms import QuestionScreen
+from battodo.tui.question_screen import QuestionScreen
 
 from .apps import shown, todo_app
 from .closes import (
