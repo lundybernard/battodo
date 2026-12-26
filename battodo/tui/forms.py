@@ -25,7 +25,7 @@ from textual.widgets import Footer, Input, Static
 from textual.widgets.input import Selection
 
 from .addition import Addition
-from .form_page import FIELDS, Field, FormPage
+from .form_page import Field, FormPage
 from .keys import FormKeys, Role
 from .models import with_notices
 from .outcome import Outcome
@@ -147,7 +147,7 @@ class FormScreen(FreshScreen[None]):
         # The program keeps each key by this call.
         self._note = note
         self._banner = Banner()
-        self._rows = [FormRow(field, self._receive) for field in FIELDS]
+        self._rows = [FormRow(field, self._receive) for field in page.fields]
         self._replaced = Static(Content(_REPLACED), id='replaced')
         self._replaced.display = False
         self._keys = FormKeys()

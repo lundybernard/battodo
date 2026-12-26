@@ -29,16 +29,8 @@ class Field:
     hint: str
 
 
-FIELDS = (
-    Field('title', 'Title', 'needed'),
-    Field('due', 'Due', 'such as 2026-08-31'),
-    Field('priority', 'Priority', 'a whole number'),
-    Field('tags', 'Tags', 'such as home,garden'),
-)
-
-
 class FormPage:
-    """The texts of the form around its fields.
+    """The fields of the form, and the texts around them.
 
     Parameters
     ----------
@@ -47,6 +39,13 @@ class FormPage:
     actor : str
         The name that the record gets.
     """
+
+    fields = (
+        Field('title', 'Title', 'needed'),
+        Field('due', 'Due', 'such as 2026-08-31'),
+        Field('priority', 'Priority', 'a whole number'),
+        Field('tags', 'Tags', 'such as home,garden'),
+    )
 
     def __init__(self, list_name: str, actor: str) -> None:
         self._list_name = list_name
