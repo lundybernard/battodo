@@ -13,6 +13,7 @@ from ..task_page import (
     QuestionPage,
     TaskKey,
     TaskPage,
+    cursor_position,
 )
 
 BARE = {
@@ -275,6 +276,40 @@ class OutlineLineTests(TestCase):
                 t.assertEqual(ret, Entry(mark, 'A step'))
 
 
+class CursorPositionTests(TestCase):
+    """Unit tests for battodo.tui.task_page.cursor_position."""
+
+    def test_start(t) -> None:
+        for states, expected in (((False, True, True), 1), ((False,) * 2, 0)):
+            with t.subTest(states):
+                lines = [
+                    OutlineLine('st01ab', 'A step', 0, is_open, False)
+                    for is_open in states
+                ]
+
+                ret = cursor_position(lines, (), 5)
+
+                t.assertEqual(ret, expected)
+
+    def test_new_read(t) -> None:
+        for label, before, position, ids, expected in (
+            ('the line moved', 'abc', 1, 'cab', 2),
+            ('the first line stays', 'abc', 0, 'abc', 0),
+            ('the next line is left', 'abcd', 1, 'xacd', 2),
+            ('a later line is left', 'abcd', 1, 'xad', 2),
+            ('only lines before are left', 'abcd', 2, 'xab', 2),
+            ('no line is left', 'abcd', 2, 'xyzw', 2),
+            ('no line is left in a shorter outline', 'abcd', 2, 'x', 0),
+            ('a line without an id', 'a-c', 1, 'xa-c', 1),
+            ('a line without an id after the last one', '---', 2, '--', 1),
+            ('the next line has no id', 'a-c', 0, '-c', 0),
+            ('an empty outline', 'ab', 1, '', -1),
+        ):
+            with t.subTest(label):
+                ret = cursor_position(outline(ids), outline(before), position)
+                t.assertEqual(ret, expected)
+
+
 class QuestionPageTests(TestCase):
     """Unit tests for battodo.tui.task_page.QuestionPage."""
 
@@ -325,6 +360,14 @@ class QuestionPageTests(TestCase):
 def titled(blocks: list[Block]) -> list[tuple[str, tuple[Entry, ...]]]:
     """The title and the entries of each block."""
     return [(block.title, block.entries) for block in blocks]
+
+
+def outline(ids: str) -> list[OutlineLine]:
+    """An open line for each letter of `ids`. A `-` stands for no id."""
+    return [
+        OutlineLine(None if name == '-' else name, 'A step', 0, True, False)
+        for name in ids
+    ]
 
 
 def a_task(**values: Any) -> Mock:
