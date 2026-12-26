@@ -22,6 +22,10 @@ The fixture lists:
   shown. The hyphen renders as a space, and its undated item makes a
   rank with more decimals than the JSON publishes.
 
+`work` and `chores` keep their names, here and in each test that reads
+these lists. `CATEGORY_ORDER` holds the two, and the goldens show its
+order.
+
 `data/format-guide.md` is a document, not a list: it shows the list
 format in a fenced example. A test copies it beside the lists.
 `data/longer-heading.md` is not a list either: its heading

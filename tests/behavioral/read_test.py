@@ -83,6 +83,7 @@ class ReadTests(TestCase):
     def test_lists(t) -> None:
         """Each list holds its open tasks, and needs no file to give them."""
         source = source_dir(t)
+        # `CATEGORY_ORDER` holds `work` before `chores`, against the alphabet.
         write(source, 'chores')
         write(source, 'a-parked-list', '- [ ] A parked task', parked=True)
         write(

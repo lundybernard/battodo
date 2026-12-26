@@ -27,6 +27,8 @@ class TodoSourceTests(TestCase):
 
     def test_lists(t) -> None:
         source = source_dir(t)
+        # `CATEGORY_ORDER` holds `work` before `chores`, and `study` before
+        # `career`. The path order of each pair is the other way round.
         write(source, 'work', '- [ ] A task', '- [ ] Another task')
         write(source, 'chores', '- [ ] A chore')
         completed = source / 'completed.md'

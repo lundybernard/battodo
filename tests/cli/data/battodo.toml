@@ -1,5 +1,6 @@
 # The schedule the view goldens run under. With no schedule, a view
-# shows every list at every hour.
+# shows every list at every hour. The three always-active names have no
+# list, and they are out of order: a view sorts them in its header.
 [batconf]
 default_env = "fixture"
 

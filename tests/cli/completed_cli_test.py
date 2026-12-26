@@ -12,6 +12,9 @@ inside the week but outside the month, a SCRATCHED record, an ancestry
 title, a title carrying fields, an ad-hoc category, a record carrying
 attributes behind a title that holds a separator, and a line that is
 no record at all.
+
+`work`, `chores` and `career` keep their names: `CATEGORY_ORDER` holds
+the three, and the goldens show its order.
 """
 
 from datetime import datetime

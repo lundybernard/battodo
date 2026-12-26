@@ -13,6 +13,9 @@ from tests.sources import source_dir
 # Wednesday. The week reaches back to 2026-07-30, the month to
 # 2026-08-01.
 UTC_MORNING = datetime(2026, 8, 5, 10, 30, tzinfo=UTC)
+# `work` and `chores` keep their names: `CATEGORY_ORDER` holds the two,
+# and a test reads its order. By name, `the-ad-hoc-category` sorts between
+# the two, so that a sort by name shows.
 _LOG = """\
 # Completed Tasks
 
