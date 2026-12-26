@@ -40,6 +40,7 @@ from ..view import Selection
 from .addition import Addition
 from .closing import Closing
 from .edit import Edit
+from .history_event import HistoryEvent
 from .outcome import Change, Outcome
 from .text import error_text
 
@@ -141,6 +142,21 @@ class Session:
             if error.field == 'selector':
                 return None
             raise
+
+    def history(self, task_id: str) -> 'Answer[History]':
+        """Each event that the journal holds for one task, the newest first.
+
+        Parameters
+        ----------
+        task_id : str
+            The id of the task, open or closed.
+
+        Returns
+        -------
+        Answer[History]
+            The history of the task with exactly this id.
+        """
+        raise NotImplementedError
 
     def _answer(self, call: str, read: Callable[[datetime], T]) -> 'Answer[T]':
         """What `read` gives, after the warnings on `call`.
@@ -445,3 +461,14 @@ class Note:
 
     day: date
     text: str
+
+
+@dataclass(frozen=True)
+class History:
+    """The events of a task, and its current title.
+
+    A task that the journal does not name has an empty title and no event.
+    """
+
+    title: str
+    events: tuple[HistoryEvent, ...]
