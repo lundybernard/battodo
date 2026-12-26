@@ -17,6 +17,8 @@ project template, so its design rules are stricter than its size suggests.
 - `battodo/lib.py`: the boundary layer that every UI imports.
 - `battodo/present/`: the presenters, one text form and one JSON form per
   domain object. A presenter imports no UI module.
+- `battodo/tui/`: the terminal UI. Only `app.py` and `screens.py` import
+  Textual.
 - `battodo/logconf.py`: the logging wiring that `cli/main.py` applies at
   import.
 - `battodo/conf.py`: the batconf configuration dataclasses and `get_config`.
@@ -240,8 +242,8 @@ neither reason can go stale, and nothing reports it.
     integration.
   - `tests/tui/`: the suite of the terminal UI. It drives the app through
     `App.run_test()` in an `IsolatedAsyncioTestCase`. The task `tui` runs
-    it with Textual and holds each module of `battodo/tui/` at 100%
-    coverage.
+    it with Textual and holds each widget module at 100% coverage. The
+    unit gate holds the other modules of `battodo/tui/`.
 - The unit suite runs without Textual. A widget module, which imports
   Textual as `battodo/tui/app.py` does, has its tests in `tests/tui/` and
   a line in the coverage `omit` list of `pyproject.toml`. The other

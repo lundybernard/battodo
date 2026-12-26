@@ -1,0 +1,81 @@
+"""The application that the tests of the terminal UI drive.
+
+Not named `*_test.py`, so the discovery pattern imports it without
+collecting it.
+"""
+
+from unittest import TestCase
+from unittest.mock import Mock, patch
+
+from textual.app import App
+from textual.pilot import Pilot
+from textual.widget import Widget
+
+from battodo.conf import get_config
+from battodo.tui.app import TodoApp
+from battodo.tui.screens import LineList
+from battodo.tui.session import Session
+from tests.config_files import enter_search_dirs
+from tests.environment import CLOCK, NOW, SOURCE_VAR, isolate_environ
+
+
+def todo_app(t: TestCase, source: object, **settings: str) -> TodoApp:
+    """The application on the directory `source`, at the time `NOW`.
+
+    Each of `settings` is an item of the view configuration, such as `top`.
+    """
+    _, _, config_home = enter_search_dirs(t)
+    values = {'XDG_CONFIG_HOME': str(config_home), SOURCE_VAR: str(source)}
+    for name, value in settings.items():
+        values[f'BATTODO_VIEW_{name.upper()}'] = value
+    t.enterContext(isolate_environ(values))
+    # A test with subtests builds several applications, and `autospec`
+    # refuses a clock that is patched already.
+    clock = Mock(spec=['now'], now=Mock(spec=['__call__'], return_value=NOW))
+    t.enterContext(patch(CLOCK, clock))
+    app = TodoApp(Session(get_config()))
+    # A scroll then ends within the key press that starts it.
+    app.animation_level = 'none'
+    return app
+
+
+def rendered(widget: Widget) -> list[str]:
+    """Each line of `widget` as the terminal gets it, padding included."""
+    return [widget.render_line(y).text for y in range(widget.size.height)]
+
+
+def style(widget: Widget, y: int) -> str:
+    """The text style of the first word on the line `y` of `widget`."""
+    line = widget.render_line(y)
+    word = next(segment for segment in line if segment.text.strip())
+    names = ('bold', 'dim', 'underline')
+    return ' '.join(name for name in names if getattr(word.style, name))
+
+
+def shown(app: App[None], selector: str) -> str:
+    """The lines with text of the one widget that `selector` names."""
+    lines = rendered(app.screen.query_one(selector))
+    return '\n'.join(line.rstrip() for line in lines if line.strip())
+
+
+async def footer(pilot: Pilot[None]) -> list[str]:
+    """Each key that the footer names, with what the key does.
+
+    A key that stands outside the terminal has no text.
+    """
+    await pilot.pause()
+    screen = pilot.app.screen
+    return [
+        ''.join(rendered(key)).strip()
+        if screen.region.contains_region(key.region)
+        else ''
+        for key in screen.query('FooterKey')
+    ]
+
+
+def cursor(app: App[None]) -> str:
+    """The text of the line under the cursor."""
+    lines = app.screen.query_one(LineList)
+    if lines.highlighted is None:
+        return ''
+    return lines.render_line(lines.highlighted).text.strip()

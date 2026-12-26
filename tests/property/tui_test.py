@@ -1,27 +1,80 @@
 """Property tests for the text that the terminal UI shows."""
 
+from collections.abc import Iterable
+from datetime import UTC, datetime
+from typing import Any
 from unicodedata import category
 from unittest import TestCase
 from unittest.mock import Mock
 
 from hypothesis import given
 from hypothesis import strategies as st
+from rich.cells import cell_len
+from textual.style import Style
+from textual.visual import RenderOptions
 
 from battodo.tui.app import TodoApp
+from battodo.tui.models import COLUMNS, HomePage, ListPage, TaskLine, TaskPage
+from battodo.tui.screens import CellRow
+from battodo.tui.session import Answer, Note
 
-# Each character that sets the direction of the text after it.
-MARKS = (
-    '\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069'
+# Each range of characters that a screen never shows, beside the controls, the
+# line separators, and the surrogates.
+HIDDEN = (
+    '\xad\xad', '\u034f\u034f', '\u061c\u061c', '\u115f\u1160',
+    '\u17b4\u17b5', '\u180b\u180f', '\u200b\u200b', '\u200d\u200f',
+    '\u202a\u202e', '\u2060\u206f', '\u3164\u3164', '\ufe00\ufe0d',
+    '\ufeff\ufeff', '\uffa0\uffa0', '\ufff0\ufffb', '\U00013430\U0001343f',
+    '\U0001bca0\U0001bca3', '\U0001d173\U0001d17a', '\U000e0000\U000e0fff',
+)  # fmt: skip
+LETTERS = ('\u0600\u1fff',)
+SYMBOLS = ('\u2190\u2bff', '\ufe0f\ufe0f', '\U0001f000\U0001faff')
+SELECTED = (
+    '\xa9\xa9', '\xae\xae', '\u203c\u203c', '\u2049\u2049',
+    '\u2122\u2122', '\u2139\u2139', '\u2190\u2bff', '\u3030\u3030',
+    '\u303d\u303d', '\u3297\u3297', '\u3299\u3299', '\U0001f000\U0001f3fa',
+    '\U0001f400\U0001faff',
+)  # fmt: skip
+KEYS = ('##', '**', '09')
+TONES = ('\U0001f3fb\U0001f3ff',)
+TONED = (
+    '\u261d\u261d', '\u26f9\u26f9', '\u270a\u270d',
+    '\U0001f385\U0001f3fa', '\U0001f400\U0001faff',
+)  # fmt: skip
+# The vowels and the finals of Hangul.
+JAMO = ('\u1161\u11ff', '\ud7b0\ud7fb')
+# A joiner, a non-joiner, two selectors, a skin tone, a vowel of Hangul and
+# four marks, with the characters that they can follow, and one that shows
+# nothing.
+JOINING = (
+    '\u200c\u200d\ufe0e\ufe0f🏽\u1161\u0301\u064e\u20e3\U0001e944\u061cیक👩❤1a'
 )
-# Random text seldom holds a mark, a control character, a line separator, a
-# surrogate, or markup.
+# Random text seldom holds a character of one of these kinds, or markup.
 CHARACTERS = st.one_of(
     st.characters(),
     st.characters(categories=['Cc', 'Zl', 'Zp']),
     st.characters(categories=['Cs']),
-    st.sampled_from(MARKS + '[]/\\='),
+    st.sampled_from(HIDDEN).flatmap(
+        lambda ends: st.characters(
+            min_codepoint=ord(ends[0]), max_codepoint=ord(ends[1])
+        )
+    ),
+    st.sampled_from(JOINING + '[]/\\='),
 )
-PATHS = st.text(CHARACTERS, min_size=1)
+# Random text seldom joins two characters, or holds five marks in a row.
+JOINED = st.text(st.sampled_from(JOINING), min_size=1)
+PATHS = st.one_of(st.text(CHARACTERS, min_size=1), JOINED)
+# Random text seldom holds a wide or a combining character, and it is seldom
+# longer than a line.
+WIDE = st.text(st.sampled_from('Ａ漢e\u0301\u200d\ufe0f👩🚒🇫🇷 '))
+TEXTS = st.one_of(
+    st.text(CHARACTERS),
+    JOINED,
+    WIDE,
+    st.builds(lambda text: text * 200, st.text(CHARACTERS, max_size=9)),
+)
+# The least width that shows each column.
+MIN_WIDTH = 46
 
 
 class TodoAppTests(TestCase):
@@ -34,11 +87,200 @@ class TodoAppTests(TestCase):
 
         ret = app.format_title(app.title, app.sub_title)
 
-        shown = ''.join('\ufffd' if steers(c) else c for c in path)
-        t.assertEqual(ret.plain, f'battodo — {shown}')
+        t.assertEqual(ret.plain, f'battodo — {replaced(path)}')
 
 
-def steers(character: str) -> bool:
-    """Whether `character` can end the line or steer a terminal."""
+class PageTests(TestCase):
+    """Property tests for the pages of battodo.tui.models."""
+
+    @given(TEXTS, TEXTS, TEXTS, TEXTS)
+    def test_lines(
+        t, title: str, due: str, list_name: str, message: str
+    ) -> None:
+        view = a_view(a_row(title, due), list_name, message)
+
+        for page in (
+            HomePage(view, every_list=False),
+            HomePage(view, every_list=True),
+            ListPage(view, list_name),
+        ):
+            shown = [page.banner, page.heading, page.note]
+            for line in page.lines:
+                shown += (
+                    line.cells if isinstance(line, TaskLine) else [line.text]
+                )
+
+            t.assertEqual([text for text in shown[1:] if steered(text)], [])
+            # A page has one line for the warning and one for the refusal.
+            t.assertFalse(steered(shown[0].replace('\n', '', 1)))
+            t.assertIn(replaced(title), ''.join(shown))
+            t.assertIn(f'{replaced(due)} (+)', shown)
+
+    @given(TEXTS, TEXTS, TEXTS, TEXTS, TEXTS)
+    def test_task(
+        t, title: str, field: str, list_name: str, text: str, message: str
+    ) -> None:
+        row = a_row(title, field, text)
+        view = a_view(row, list_name, message)
+        (line,) = ListPage(view, list_name).lines
+        assert isinstance(line, TaskLine)
+        notes: tuple[Note, ...] = (Note(NOW.date(), text),)
+
+        page = TaskPage(view, line.key, Answer(notes, (message,), message))
+
+        t.assertEqual(page.heading, replaced(title))
+        t.assertFalse(steered(page.banner.replace('\n', '')))
+        fields, description, *_ = blocks = [
+            block.text for block in page.blocks
+        ]
+        t.assertIn(replaced(list_name), fields)
+        for block in blocks:
+            t.assertFalse(steered(block.replace('\n', '').replace('\t', '')))
+        if text:
+            t.assertEqual(description, replaced(text, but='\n\t'))
+
+
+class CellRowTests(TestCase):
+    """Property tests for battodo.tui.screens.CellRow."""
+
+    @given(
+        st.tuples(*[TEXTS.map(lambda text: replaced(text)) for _ in COLUMNS]),
+        st.integers(MIN_WIDTH, 200),
+    )
+    def test_render_strips(t, cells: tuple[str, ...], width: int) -> None:
+        row = CellRow(cells)
+        options = RenderOptions(
+            lambda _: Style.null(), {'text_wrap': 'nowrap'}
+        )
+
+        (strip,) = row.render_strips(width, 1, Style.null(), options)
+
+        t.assertEqual(strip.cell_length, width)
+        t.assertEqual(cell_len(strip.text), width)
+
+
+NOW = datetime(2026, 8, 5, 10, 30, tzinfo=UTC)
+
+
+def a_row(title: str, field: str = '', text: str = '') -> Mock:
+    """A row of a view, with `field` in each text field of its task."""
+    values: dict[str, Any] = {
+        'title': title,
+        'done': False,
+        'loe': 8,
+        'due': field,
+        'earliest_due': field,
+        'repeat': field,
+        'tags': [field],
+        'added': field,
+        'task_id': field,
+    }
+    step = specced(**values, description=None, children=[])
+    return specced(
+        task=specced(**values, description=text, children=[step]),
+        rank=6.0,
+        priority=3.0,
+        subtasks=1,
+        due_label=field,
+        due_below=True,
+    )
+
+
+def a_view(row: Mock, list_name: str, message: str) -> Answer[Any]:
+    """A view of one list with `message` as a warning and as a refusal."""
+    todo_list = specced(
+        name=list_name,
+        todo=specced(parked=False),
+        rows=[row],
+        shown=[row],
+        hidden=1,
+    )
+    selection = specced(
+        now=NOW,
+        active={list_name},
+        empty=False,
+        categories=[todo_list],
+        every_category=[todo_list],
+    )
+    return Answer(selection, (message,), message)
+
+
+def specced(**values: Any) -> Mock:
+    """A mock with the attributes `values` and no other one."""
+    mock = Mock(spec=list(values))
+    # `name` as a keyword of the constructor names the mock itself.
+    mock.configure_mock(**values)
+    return mock
+
+
+def replaced(text: str, but: str = '') -> str:
+    """The text that a screen shows for `text`, which can keep `but`."""
+    joined = ''.join(
+        character
+        for place, character in enumerate(text)
+            if not joins(text, place)
+    )  # fmt: skip
+    return ''.join(
+        '\ufffd'
+        if character not in but and steers(joined, place)
+        else character
+        for place, character in enumerate(joined)
+    )
+
+
+def joins(text: str, place: int) -> bool:
+    """Whether a joiner stands at `place`, between two that it can join."""
+    return text[place] == '\u200d' and all(
+        within(beside, SYMBOLS) or is_letter(beside)
+        for beside in neighbours(text, place)
+    )
+
+
+def steers(text: str, place: int) -> bool:
+    """Whether a screen replaces the character at `place` of `text`."""
+    before, after = neighbours(text, place)
+    if text[place] == '\u200c':
+        return not (is_letter(before) and is_letter(after))
+    if text[place] in '\ufe0e\ufe0f':
+        keycap = within(before, KEYS) and after == '\u20e3'
+        return not (keycap or within(before, SELECTED))
+    if within(text[place], TONES):
+        return not within(before, TONED)
+    # A non-joiner between two marks does not start a new row of them.
+    row = [
+        character == '\u200c' or is_mark(character)
+        for character in text[max(place - 4, 0) : place]
+    ]
+    crowded = is_mark(text[place]) and row == [True] * 4
+    return crowded or hidden(text[place])
+
+
+def neighbours(text: str, place: int) -> tuple[str, str]:
+    """The character on each side of `place`, empty at an end of `text`."""
+    return text[max(place - 1, 0) : place], text[place + 1 : place + 2]
+
+
+def steered(text: str) -> bool:
+    """Whether `text` holds a character that a screen shows nowhere."""
+    return any(hidden(character) for character in text)
+
+
+def hidden(character: str) -> bool:
+    """Whether a screen shows `character` in no text."""
     kinds = ('Cc', 'Cs', 'Zl', 'Zp')
-    return category(character) in kinds or character in MARKS
+    return category(character) in kinds or within(character, HIDDEN)
+
+
+def is_letter(character: str) -> bool:
+    """Whether a joiner can stand beside `character` in a word."""
+    return within(character, LETTERS) and not within(character, HIDDEN)
+
+
+def is_mark(character: str) -> bool:
+    """Whether `character` combines with the one before it."""
+    return category(character) in ('Mn', 'Me') or within(character, JAMO)
+
+
+def within(character: str, ranges: Iterable[str]) -> bool:
+    """Whether one of `ranges` holds `character`. None holds an empty one."""
+    return any(ends[0] <= character <= ends[1] for ends in ranges)

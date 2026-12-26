@@ -2,6 +2,7 @@
 
 An install without the extra `tui` runs the unit suite, so only a widget
 module imports Textual, and only the entry point imports a widget module.
+A widget that reads its text as Markdown would make a link of task text.
 The source is read, because an import inside a function body counts too.
 """
 
@@ -21,9 +22,15 @@ class TextualImportTests(TestCase):
     def test_importers(t) -> None:
         imports = package_imports()
         for name, expected in (
-            ('textual', {'battodo.tui.app'}),
+            ('textual', {'battodo.tui.app', 'battodo.tui.screens'}),
             ('rich', set()),
+            ('textual.markup', set()),
+            ('textual.widgets.Markdown', set()),
+            ('textual.widgets.MarkdownViewer', set()),
+            ('textual.widgets._markdown', set()),
+            ('textual.widgets._markdown_viewer', set()),
             ('battodo.tui.app', {'battodo.tui.run'}),
+            ('battodo.tui.screens', {'battodo.tui.app'}),
         ):
             with t.subTest(name):
                 ret = {
@@ -33,6 +40,14 @@ class TextualImportTests(TestCase):
                 }  # fmt: skip
                 t.assertEqual(ret, expected)
 
+    def test_attributes(t) -> None:
+        attributes = package_attributes()
+        t.assertIn(('screens.py', 'format_title'), attributes)
+        for name in ('Markdown', 'MarkdownViewer', 'from_markup'):
+            with t.subTest(name):
+                ret = {module for module, found in attributes if found == name}
+                t.assertEqual(ret, set())
+
 
 def package_imports() -> set[tuple[str, str]]:
     """Each module of the package, with each dotted path that it imports."""
@@ -41,6 +56,16 @@ def package_imports() -> set[tuple[str, str]]:
         for path in ROOT.rglob('*.py')
         for module, found in module_imports(path)
     }
+
+
+def package_attributes() -> set[tuple[str, str]]:
+    """Each file of the package, with each attribute that its code reads."""
+    return {
+        (path.name, node.attr)
+        for path in ROOT.rglob('*.py')
+        for node in ast.walk(ast.parse(path.read_text(encoding='utf-8')))
+            if isinstance(node, ast.Attribute)
+    }  # fmt: skip
 
 
 def module_imports(path: Path) -> set[tuple[str, str]]:

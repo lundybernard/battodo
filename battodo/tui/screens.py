@@ -1,0 +1,364 @@
+"""The screens of the terminal UI: a widget module, which imports Textual.
+
+A widget takes text as `Content`, which reads no markup. A page of
+`models.py` has passed each text through the filter.
+"""
+
+from collections.abc import Iterable, Sequence
+from typing import ClassVar
+
+from textual.app import ComposeResult
+from textual.binding import Binding, BindingType
+from textual.containers import Vertical, VerticalScroll
+from textual.content import Content
+from textual.css.styles import RulesMap
+from textual.screen import Screen
+from textual.strip import Strip
+from textual.style import Style
+from textual.visual import RenderOptions, Visual
+from textual.widget import Widget
+from textual.widgets import Footer, OptionList, Static
+from textual.widgets.option_list import Option
+
+from .models import (
+    COLUMNS,
+    GAP,
+    HomePage,
+    Line,
+    ListLine,
+    ListPage,
+    TaskKey,
+    TaskPage,
+    column_widths,
+    position_after,
+)
+from .session import Session
+
+# The home screen has no such key, because no screen is below it.
+_BACK = Binding('h,escape', 'app.pop_screen', 'Back')
+
+
+_BOLD = Style(bold=True)
+_DIM = Style(dim=True)
+_BLOCK_TITLE = Style(bold=True, underline=True)
+
+
+class PageScreen(Screen[None]):
+    """One page of the last read of a session, in `pane`."""
+
+    DEFAULT_CSS = """
+    PageScreen > #title {
+        height: 1;
+        background: $panel;
+        text-align: center;
+        text-wrap: nowrap;
+        text-overflow: ellipsis;
+    }
+    """
+    BINDINGS: ClassVar[list[BindingType]] = [
+        Binding('r', 'read_again', 'Read again')
+    ]
+
+    def __init__(self, session: Session, pane: Widget) -> None:
+        super().__init__()
+        self._session = session
+        self._raw_pane = pane
+
+    def compose(self) -> ComposeResult:
+        """The widgets of the screen."""
+        # A screen can close before its widgets are complete, and a `Header`
+        # of Textual then ends the program with a traceback.
+        yield Static(self._title_line, id='title')
+        yield self._raw_pane
+        yield Footer()
+
+    @property
+    def _title_line(self) -> Content:
+        """The name of the program, and the path of the source."""
+        return self.app.format_title(self.app.title, self.app.sub_title)
+
+    def on_screen_resume(self) -> None:
+        """Show the page: another screen can have read the source again."""
+        self.show()
+
+    def action_read_again(self) -> None:
+        """Read the source again, and show the page of the new read.
+
+        The read runs here and in no worker: a read waits for no lock, and
+        it takes about 20 ms for a journal of 1000 records.
+        """
+        self._session.read_again()
+        self.show()
+
+    def show(self) -> None:
+        """Show the page in the pane. Each screen has its own page."""
+
+    def on_option_list_option_selected(
+        self, event: OptionList.OptionSelected
+    ) -> None:
+        """Open what the line under the cursor names.
+
+        A second key press can arrive before the new screen does, and it
+        opens nothing.
+        """
+        # The list can show other lines than at the key press, so the position
+        # in the event can name a wrong line. The option holds its line.
+        if self.is_active and isinstance(event.option, LineOption):
+            self._open(event.option.line)
+
+    def _open(self, line: Line) -> None:
+        """Open the list or the task that `line` names."""
+        if isinstance(line, ListLine):
+            self.app.push_screen(ListScreen(self._session, line.list_name))
+        else:
+            self.app.push_screen(TaskScreen(self._session, line.key))
+
+
+class HomeScreen(PageScreen):
+    """The ranked view across the lists, one section per list."""
+
+    BINDINGS: ClassVar[list[BindingType]] = [
+        Binding('a', 'every_list', 'Every list')
+    ]
+
+    _every_list = False
+
+    def __init__(self, session: Session) -> None:
+        self._pane = LinePane()
+        super().__init__(session, self._pane)
+
+    def show(self) -> None:
+        """Show the home page in the pane."""
+        page = HomePage(self._session.view, every_list=self._every_list)
+        self._pane.show(page)
+
+    def action_every_list(self) -> None:
+        """Show each list that the view leaves out too, or hide it again."""
+        self._every_list = not self._every_list
+        self.show()
+
+
+class ListScreen(PageScreen):
+    """One list in full, parked or not."""
+
+    BINDINGS: ClassVar[list[BindingType]] = [_BACK]
+
+    def __init__(self, session: Session, list_name: str) -> None:
+        self._pane = LinePane()
+        self._list_name = list_name
+        super().__init__(session, self._pane)
+
+    def show(self) -> None:
+        """Show the page of the list in the pane."""
+        self._pane.show(ListPage(self._session.view, self._list_name))
+
+
+class TaskScreen(PageScreen):
+    """One open task: its fields, its description, its subtasks, its notes."""
+
+    BINDINGS: ClassVar[list[BindingType]] = [_BACK]
+
+    def __init__(self, session: Session, key: TaskKey) -> None:
+        self._pane = TaskPane()
+        self._key = key
+        super().__init__(session, self._pane)
+
+    def show(self) -> None:
+        """Show the page of the task in the pane."""
+        notes = self._session.notes(self._key.task_id)
+        self._pane.show(TaskPage(self._session.view, self._key, notes))
+
+
+class LinePane(Vertical):
+    """A page of lines: its banner, its heading, and its table."""
+
+    DEFAULT_CSS = """
+    LinePane > Static {
+        padding: 0 1;
+        text-wrap: nowrap;
+        text-overflow: ellipsis;
+    }
+    LinePane > #heading {
+        text-style: bold;
+    }
+    LinePane > #columns {
+        color: $text-muted;
+    }
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._banner = Banner()
+        self._heading = Static(id='heading')
+        self._note = Static(id='note')
+        self._lines = LineList()
+
+    def compose(self) -> ComposeResult:
+        """The widgets of the pane."""
+        yield self._banner
+        yield self._heading
+        yield Static(CellRow(column.name for column in COLUMNS), id='columns')
+        yield self._note
+        yield self._lines
+
+    def show(self, page: HomePage | ListPage) -> None:
+        """Fill the widgets with `page`."""
+        self._banner.show(page.banner)
+        self._heading.update(Content(page.heading))
+        self._note.update(Content(page.note))
+        self._note.display = bool(page.note)
+        self._lines.show(page.lines)
+
+
+class TaskPane(Vertical):
+    """A page of one task: its banner, and its text."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._banner = Banner()
+        self._text = Static(id='task')
+
+    def compose(self) -> ComposeResult:
+        """The widgets of the pane."""
+        yield self._banner
+        with TextScroll(id='scroll'):
+            yield self._text
+
+    def show(self, page: TaskPage) -> None:
+        """Fill the widgets with `page`."""
+        self._banner.show(page.banner)
+        parts = [Content.styled(page.heading, _BOLD)]
+        for block in page.blocks:
+            title = Content.styled(f'{block.title}\n', _BLOCK_TITLE)
+            parts.append(title + Content(block.text))
+        self._text.update(Content('\n\n').join(parts))
+
+
+class TextScroll(VerticalScroll):
+    """A text that the keys scroll."""
+
+    DEFAULT_CSS = """
+    TextScroll {
+        padding: 0 1;
+    }
+    """
+    BINDINGS: ClassVar[list[BindingType]] = [
+        Binding('j', 'scroll_down', 'Down'),
+        Binding('k', 'scroll_up', 'Up'),
+        Binding('g', 'scroll_home', 'First'),
+        Binding('G', 'scroll_end', 'Last'),
+    ]
+
+
+class Banner(VerticalScroll, can_focus=False):
+    """The warnings and the refusal of a page. It is empty without one."""
+
+    DEFAULT_CSS = """
+    Banner {
+        height: auto;
+        max-height: 50%;
+        padding: 0 1;
+        background: $warning-muted;
+        color: $text-warning;
+    }
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._text = Static(id='banner')
+
+    def compose(self) -> ComposeResult:
+        """The widgets of the banner."""
+        yield self._text
+
+    def show(self, text: str) -> None:
+        """Show `text`, or take no room without one."""
+        self._text.update(Content(text))
+        self._text.display = bool(text)
+
+
+class LineList(OptionList):
+    """The lines of a page, with a cursor on one of them."""
+
+    DEFAULT_CSS = """
+    LineList, LineList:focus {
+        height: 1fr;
+        border: none;
+        padding: 0 1;
+        text-wrap: nowrap;
+        text-overflow: ellipsis;
+    }
+    """
+    BINDINGS: ClassVar[list[BindingType]] = [
+        Binding('j', 'cursor_down', 'Down'),
+        Binding('k', 'cursor_up', 'Up'),
+        Binding('g', 'first', 'First'),
+        Binding('G', 'last', 'Last'),
+        Binding('l', 'select', 'Open'),
+    ]
+
+    def show(self, lines: Sequence[Line]) -> None:
+        """Show `lines`, and keep the cursor on its line."""
+        position = self._position_in(lines)
+        self.set_options(LineOption(line) for line in lines)
+        self.highlighted = position
+
+    def _position_in(self, lines: Sequence[Line]) -> int:
+        """Where the cursor stands in `lines`: on the first one at the start."""
+        option = self.highlighted_option
+        if not isinstance(option, LineOption):
+            return 0
+        return position_after(lines, option.line, self.highlighted or 0)
+
+
+class LineOption(Option):
+    """One option of a `LineList`, with the line that it shows."""
+
+    def __init__(self, line: Line) -> None:
+        super().__init__(_line_visual(line))
+        self.line = line
+
+
+def _line_visual(line: Line) -> Visual:
+    """The line as an option of a `LineList`, a heading in bold."""
+    if isinstance(line, ListLine):
+        return Content.styled(line.text, _BOLD if line.heading else _DIM)
+    return CellRow(line.cells)
+
+
+class CellRow(Visual):
+    """One cell for each of COLUMNS, on one line of the width it gets."""
+
+    def __init__(self, cells: Iterable[str]) -> None:
+        self._cells = list(cells)
+
+    def render_strips(
+        self,
+        width: int,
+        height: int | None,
+        style: Style,
+        options: RenderOptions,
+    ) -> list[Strip]:
+        """The line, each cell cut or padded to the width of its column."""
+        content = self._content(width)
+        return content.render_strips(width, height, style, options)
+
+    def _content(self, width: int) -> Content:
+        """The cells side by side on a line of `width` cells."""
+        cells = [
+            Content(cell).right(size, ellipsis=True)
+            if column.right
+            else Content(cell).truncate(size, ellipsis=True, pad=True)
+            for cell, column, size in zip(
+                self._cells, COLUMNS, column_widths(width)
+            )
+        ]
+        return Content(' ' * GAP).join(cells)
+
+    def get_optimal_width(self, rules: RulesMap, container_width: int) -> int:
+        """The whole width of the container."""
+        return container_width
+
+    def get_height(self, rules: RulesMap, width: int) -> int:
+        """One line, whatever the width."""
+        return 1

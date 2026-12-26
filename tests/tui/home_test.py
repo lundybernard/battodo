@@ -1,0 +1,307 @@
+"""End-to-end tests of the home screen, with no terminal behind it."""
+
+from pathlib import Path
+from unittest import IsolatedAsyncioTestCase
+
+from battodo.tui.screens import LineList
+from tests.journals import ENVELOPE, a_list, an_import, write_journal
+from tests.sources import empty_dir, source_dir, write
+
+from .apps import cursor, rendered, shown, style, todo_app
+
+COLUMNS = '  RANK     P   LOE  TASK{gap}DUE'
+WORK = """\
+Side work
+   4.0   4.0        A task with a step (+1)
+   3.0   3.0     8  An estimated task
+… and 1 more"""
+GARDEN = """\
+Garden
+   7.7   3.0        An overdue task                   OVERDUE
+   1.0   1.0        A task of [b]brackets[/b]"""
+PARKED = """\
+Attic (parked)
+   2.0   2.0        A parked task"""
+
+
+class HomeScreenTests(IsolatedAsyncioTestCase):
+    """End-to-end tests for battodo.tui.screens.HomeScreen."""
+
+    def setUp(t) -> None:
+        t.source = home_source(t)
+
+    async def test_sections(t) -> None:
+        app = todo_app(t, t.source, top='2')
+
+        async with app.run_test(size=(70, 24)):
+            heading = shown(app, '#heading')
+            columns = shown(app, '#columns')
+            lines = shown(app, 'LineList')
+            banner = app.screen.query_one('#banner').display
+
+        t.assertEqual(heading, 'Wednesday 2026-08-05 10:30')
+        t.assertEqual(columns, COLUMNS.format(gap=' ' * 30))
+        t.assertEqual(lines, f'{GARDEN}\n{WORK}')
+        t.assertFalse(banner)
+
+    async def test_styles(t) -> None:
+        app = todo_app(t, t.source, top='2')
+
+        async with app.run_test(size=(70, 24)):
+            lines = app.screen.query_one(LineList)
+            # The titles of the lists stand on the lines 0 and 3. The cursor
+            # stands on the line 0, and its style replaces that of the line.
+            ret = [style(lines, y) for y in (3, 4, 6)]
+
+        t.assertEqual(ret, ['bold', '', 'dim'])
+
+    async def test_every_list(t) -> None:
+        app = todo_app(t, t.source, top='2')
+
+        async with app.run_test(size=(70, 24)) as pilot:
+            await pilot.press('a')
+            every = shown(app, 'LineList')
+            await pilot.press('a')
+            view = shown(app, 'LineList')
+
+        t.assertEqual(every, f'{PARKED}\nEmpty\n{GARDEN}\n{WORK}')
+        t.assertEqual(view, f'{GARDEN}\n{WORK}')
+
+    async def test_no_items(t) -> None:
+        source = source_dir(t)
+        write(source, 'empty')
+        app = todo_app(t, source)
+
+        async with app.run_test() as pilot:
+            note = shown(app, '#note')
+            await pilot.press('j', 'k', 'g', 'G', 'enter', 'l')
+            ret = cursor(app)
+
+        t.assertEqual((note, ret), ('no items', ''))
+
+    async def test_keys(t) -> None:
+        app = todo_app(t, t.source, top='2')
+
+        async with app.run_test(size=(70, 24)) as pilot:
+            t.assertEqual(cursor(app), 'Garden')
+            for key, line in (
+                ('j', '7.7   3.0        An overdue task'),
+                ('down', '1.0   1.0        A task of'),
+                ('k', '7.7   3.0        An overdue task'),
+                ('up', 'Garden'),
+                ('G', '… and 1 more'),
+                ('g', 'Garden'),
+                ('end', '… and 1 more'),
+                ('home', 'Garden'),
+            ):
+                with t.subTest(key):
+                    await pilot.press(key)
+                    ret = cursor(app)
+                    t.assertEqual(ret[: len(line)], line)
+
+    async def test_footer(t) -> None:
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.pause()
+            keys = app.screen.query('FooterKey')
+            ret = [''.join(rendered(key)).strip() for key in keys]
+            end = max(key.region.right for key in keys)
+
+        t.assertEqual(
+            ret,
+            [
+                'j Down',
+                'k Up',
+                'g First',
+                'G Last',
+                'l Open',
+                'r Read again',
+                'a Every list',
+                'q Quit',
+            ],
+        )
+        t.assertLessEqual(end, 80)
+
+    async def test_read_again(t) -> None:
+        app = todo_app(t, t.source, top='2')
+
+        async with app.run_test(size=(70, 24)) as pilot:
+            await pilot.press('G', 'k')
+            before = cursor(app)
+            write(t.source, 'side-work', '- [ ] An estimated task [P:3]')
+            unread = shown(app, 'LineList')
+            await pilot.press('r')
+            lines = shown(app, 'LineList')
+            after = cursor(app)
+
+        t.assertEqual(before, '3.0   3.0     8  An estimated task')
+        t.assertEqual(unread, f'{GARDEN}\n{WORK}')
+        t.assertEqual(
+            lines,
+            f'{GARDEN}\nSide work\n   3.0   3.0        An estimated task',
+        )
+        t.assertEqual(after, '3.0   3.0        An estimated task')
+
+    async def test_line_gone(t) -> None:
+        for label, keys, expected in (
+            ('the first line', [], 'Side work'),
+            (
+                'a later line',
+                ['j'],
+                '4.0   4.0        A task with a step (+1)',
+            ),
+        ):
+            with t.subTest(label):
+                source = home_source(t)
+                app = todo_app(t, source)
+
+                async with app.run_test(size=(70, 24)) as pilot:
+                    await pilot.press(*keys)
+                    (source / 'garden.md').unlink()
+                    await pilot.press('r')
+                    ret = cursor(app)
+
+                t.assertEqual(ret, expected)
+
+    async def test_widths(t) -> None:
+        source = source_dir(t)
+        titles = ('', 'Ａ' * 60, 'e\u0301' * 60, 'x' * 9000, '\u200d')
+        write(
+            source,
+            'a-list',
+            *(f'- [ ] {title} [P:3] [DUE:2026-08-06]' for title in titles),
+        )
+
+        for width in (40, 80, 120):
+            with t.subTest(width):
+                app = todo_app(t, source, top='9')
+
+                async with app.run_test(size=(width, 24)):
+                    lines = app.screen.query_one(LineList)
+                    ret = [
+                        lines.render_line(y).cell_length
+                        for y in range(lines.option_count)
+                    ]
+                    count = lines.virtual_size.height
+
+                t.assertEqual(ret, [width - 2] * 6)
+                t.assertEqual(count, 6)
+
+    async def test_resize(t) -> None:
+        source = source_dir(t)
+        write(source, 'a-list', f'- [ ] {"x" * 90} [DUE:2026-08-05]')
+        app = todo_app(t, source)
+
+        async with app.run_test(size=(120, 24)) as pilot:
+            await pilot.resize_terminal(60, 24)
+            await pilot.pause()
+            ret = shown(app, 'LineList').splitlines()[1]
+
+        t.assertEqual(ret, f'   2.0   1.0        {"x" * 21}…  TODAY')
+
+    async def test_long_list_name(t) -> None:
+        source = source_dir(t)
+        name = 'a-long-name-' * 9
+        write(source, name)
+        app = todo_app(t, source, always_active=name)
+
+        async with app.run_test(size=(40, 24)) as pilot:
+            await pilot.press('a')
+            heading = shown(app, '#heading')
+            lines = shown(app, 'LineList')
+
+        t.assertEqual(heading, 'Wednesday 2026-08-05 10:30 — active: …')
+        t.assertEqual(lines, 'A long name a long name a long name a…')
+
+
+class RefusalTests(IsolatedAsyncioTestCase):
+    """End-to-end tests for a read that battodo.lib refuses or warns on."""
+
+    async def test_warnings(t) -> None:
+        source = source_dir(t)
+        text = a_list('- [ ] A task [P:3] [ID:ab12cd]')
+        write_journal(source, [ENVELOPE | an_import('a-list', text)])
+        with (source / '.journal' / 'log.jsonl').open('a') as journal:
+            journal.write('no record\n')
+        (source / 'a-list.md').write_text(text + 'An edit by hand')
+        app = todo_app(t, source)
+
+        async with app.run_test(size=(300, 24)):
+            of_journal, of_list = shown(app, '#banner').splitlines()
+            lines = shown(app, 'LineList')
+
+        t.assertIn('log.jsonl: skipped each unreadable line: 2', of_journal)
+        t.assertIn('a-list.md', of_list)
+        t.assertIn('A task', lines)
+
+    async def test_refusals(t) -> None:
+        source = home_source(t)
+        bare = empty_dir(t)
+        damaged = source_dir(t)
+        (damaged / 'a-list.md').write_bytes(b'\xff')
+        for label, path, settings, text in (
+            ('no source', bare, {}, 'is not a btodo source: initialize it'),
+            ('a bad count', source, {'top': '\x1b0'}, '\ufffd0'),
+            ('a bad time zone', source, {'time_zone': 'no/zone'}, 'no/zone'),
+            ('a bad encoding', damaged, {}, "'utf-8' codec can't decode"),
+        ):
+            with t.subTest(label):
+                app = todo_app(t, path, **settings)
+
+                async with app.run_test(size=(200, 24)) as pilot:
+                    banner = shown(app, '#banner')
+                    lines = shown(app, 'LineList')
+                    await pilot.press('j', 'enter', 'escape', 'a', 'r', 'q')
+
+                t.assertIn(text, banner)
+                t.assertEqual(lines, '')
+                t.assertEqual(app.return_code, 0)
+
+    async def test_long_refusal(t) -> None:
+        app = todo_app(t, home_source(t), top='x' * 2000)
+
+        async with app.run_test(size=(30, 24)):
+            banner = app.screen.query_one('Banner').size.height
+            lines = app.screen.query_one('LineList').size.height
+
+        # The title, the heading, the columns and the footer take a line each.
+        t.assertEqual((banner, lines), (11, 9))
+
+    async def test_recovery(t) -> None:
+        source = empty_dir(t) / 'later'
+        app = todo_app(t, source)
+
+        async with app.run_test(size=(70, 24)) as pilot:
+            refused = app.screen.query_one('#banner').display
+            made = home_source(t)
+            source.symlink_to(made)
+            await pilot.press('r')
+            banner = app.screen.query_one('#banner').display
+            ret = cursor(app)
+
+        t.assertEqual((refused, banner, ret), (True, False, 'Garden'))
+
+
+def home_source(t: IsolatedAsyncioTestCase) -> Path:
+    """A source with two lists, a parked one, and an empty one."""
+    source = source_dir(t)
+    write(
+        source,
+        'side-work',
+        '- [ ] A task with a step [P:4]',
+        '  - [ ] A step',
+        '  - [x] A closed step',
+        '- [ ] An estimated task [P:3] [LOE:8]',
+        '- [ ] A task that the view holds back [P:1]',
+        '- [x] A closed task [P:5]',
+    )
+    write(
+        source,
+        'garden',
+        '- [ ] A task of [b]brackets[/b] [P:1]',
+        '- [ ] An overdue task [P:3] [DUE:2026-08-01]',
+    )
+    write(source, 'attic', '- [ ] A parked task [P:2]', parked=True)
+    write(source, 'empty')
+    return source
