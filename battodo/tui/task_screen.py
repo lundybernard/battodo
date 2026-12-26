@@ -8,6 +8,7 @@ from textual.app import ComposeResult
 from textual.binding import Binding, BindingType
 from textual.containers import Vertical
 from textual.content import Content
+from textual.events import Click
 from textual.message import Message
 from textual.widgets import Static
 
@@ -24,7 +25,7 @@ from .page_screen import (
     titled_lines,
 )
 from .session import Session
-from .task_page import OutlineLine, TaskPage
+from .task_page import OutlineLine, TaskPage, cursor_position
 
 
 class TaskScreen(PageScreen):
@@ -61,6 +62,13 @@ class TaskScreen(PageScreen):
         notes = self._session.notes(self._key.task_id)
         return TaskPage(self._session.view, self._key, notes)
 
+    def on_resize(self) -> None:
+        """Keep the cursor on the screen: a line can wrap at another width.
+
+        A banner gives only the text another size, and does not scroll it.
+        """
+        self._pane.reveal_cursor()
+
     def action_close(self, scratch: bool) -> None:
         """Ask the program for a close, if the task is open."""
         closing = self._page.closing(scratch=scratch)
@@ -90,9 +98,30 @@ class TaskPane(Vertical):
         self._banner.show(with_notices(notices, page.banner))
         self._text.show(page)
 
+    def reveal_cursor(self) -> None:
+        """Scroll the text to its cursor."""
+        self._text.reveal_cursor()
+
 
 class TaskText(TextScroll):
-    """The text of a task, with a widget for each line of its outline."""
+    """The text of a task, with a cursor on one line of its outline.
+
+    A key that moves the cursor scrolls the text where no line is left to
+    move to, and in a task without a subtask.
+    """
+
+    # The styles of the cursor on the lines of a list.
+    DEFAULT_CSS = """
+    TaskText > .cursor {
+        color: $block-cursor-foreground;
+        background: $block-cursor-background;
+        text-style: $block-cursor-text-style;
+    }
+    """
+
+    # The outline of the last read, and where the cursor stands in it.
+    _outline: Sequence[OutlineLine] = ()
+    _position = 0
 
     def __init__(self) -> None:
         super().__init__(id='task')
@@ -106,11 +135,50 @@ class TaskText(TextScroll):
         yield self._notes
 
     def show(self, page: TaskPage) -> None:
-        """Fill the widgets with `page`."""
+        """Fill the widgets with `page`.
+
+        The cursor stays on the screen. If the user has scrolled away from
+        it, only another outline or another size of the terminal brings it
+        back.
+        """
+        if self._shows_cursor and not self.app.animator.is_being_animated(
+            self, 'scroll_y'
+        ):
+            self.reveal_cursor()
         self._above.update(_above_outline(page))
         self._notes.update(Content('\n') + titled_lines('Notes', page.notes))
         self._notes.display = bool(page.notes)
-        self._fill_rows(page.outline)
+        outline = page.outline
+        if outline != self._outline:
+            self._show_outline(outline)
+
+    @property
+    def _shows_cursor(self) -> bool:
+        """Whether the whole line under the cursor stands on the screen."""
+        return bool(self._rows) and self.region.contains_region(
+            self._rows[self._position].region
+        )
+
+    def reveal_cursor(self) -> None:
+        """Jump to the cursor, once each line has its new place."""
+        self.call_after_refresh(self._reveal)
+
+    def _reveal(self) -> None:
+        """Jump to the cursor, if the task has a line for it."""
+        if self._rows:
+            # `scroll_to_widget` measures from where the text stands, and not
+            # from where a scroll that still runs takes it.
+            self.app.animator.force_stop_animation(self, 'scroll_y')
+            self.scroll_to_widget(
+                self._rows[self._position], duration=0, immediate=True
+            )
+
+    def _show_outline(self, lines: Sequence[OutlineLine]) -> None:
+        """Show a row for each of `lines`, and keep the cursor on its line."""
+        position = cursor_position(lines, self._outline, self._position)
+        self._outline = lines
+        self._fill_rows(lines)
+        self._point(position)
 
     def _fill_rows(self, lines: Sequence[OutlineLine]) -> None:
         """Fill a row for each of `lines`, and keep no other row.
@@ -124,6 +192,45 @@ class TaskText(TextScroll):
         self._rows = [*self._rows[: len(lines)], *new_rows]
         for row, line in zip(self._rows, lines):
             row.update(marked_line(line.entry))
+
+    def _point(self, position: int) -> None:
+        """Put the cursor on the line at `position`, and scroll to it."""
+        self._position = position
+        for place, row in enumerate(self._rows):
+            row.set_class(place == position, 'cursor')
+        self.reveal_cursor()
+
+    def on_click(self, event: Click) -> None:
+        """Put the cursor on a line that the user clicks."""
+        if event.widget in self._rows:
+            self._point(self._rows.index(event.widget))
+
+    def action_scroll_down(self) -> None:
+        """Go to the next line, or scroll down."""
+        if not self._move(self._position + 1):
+            super().action_scroll_down()
+
+    def _move(self, position: int) -> bool:
+        """Put the cursor on another line, and say whether there is one."""
+        moves = position != self._position and 0 <= position < len(self._rows)
+        if moves:
+            self._point(position)
+        return moves
+
+    def action_scroll_up(self) -> None:
+        """Go to the line before, or scroll up."""
+        if not self._move(self._position - 1):
+            super().action_scroll_up()
+
+    def action_scroll_home(self) -> None:
+        """Go to the first line, or scroll to the head of the task."""
+        if not self._move(0):
+            super().action_scroll_home()
+
+    def action_scroll_end(self) -> None:
+        """Go to the last line, or scroll to the end of the task."""
+        if not self._move(len(self._rows) - 1):
+            super().action_scroll_end()
 
 
 def _above_outline(page: TaskPage) -> Content:
