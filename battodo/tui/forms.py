@@ -181,7 +181,7 @@ class FormScreen(FreshScreen[None]):
 
     def action_leave(self) -> None:
         """Go back, or ask for a second Escape before a typed text goes."""
-        if self._leaving or not any(row.text for row in self._rows):
+        if self._leaving or not self._filled.is_touched:
             self.dismiss()
         else:
             self._leaving = True

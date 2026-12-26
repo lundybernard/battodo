@@ -114,6 +114,11 @@ class FormPage(ABC):
     def lack(self) -> Lack | None:
         """What the change needs first, or None if the form can send it."""
 
+    @property
+    @abstractmethod
+    def is_touched(self) -> bool:
+        """Whether the user would lose a text with the form."""
+
     def write(self) -> Outcome:
         """Write the change. It can run in a thread beside the screens."""
         return self._write(self.change)
@@ -164,3 +169,8 @@ class AdditionPage(FormPage):
         if self.change.has_title:
             return None
         return Lack('title', 'a title is needed: type one, then press enter')
+
+    @property
+    def is_touched(self) -> bool:
+        """Whether a field holds a text."""
+        return any(getattr(self.change, field.name) for field in self.fields)
