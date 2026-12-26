@@ -86,7 +86,7 @@ class TaskScreenTests(IsolatedAsyncioTestCase):
                 ('Notes', 'bold'),
                 ('ID        ab12cd', 'dim', ''),
                 ('2026-10-02  Notes', ''),
-                ('[ ] 2026-10-02  Notes', 'dim', ''),
+                ('[ ] 2026-10-02  Notes', 'bold dim', 'bold'),
                 ('Notes', 'bold underline'),
                 ('2026-10-02  Notes', 'dim', ''),
                 ('2026-10-02  Notes', ''),
@@ -128,6 +128,8 @@ class TaskScreenTests(IsolatedAsyncioTestCase):
                 t.assertEqual(line, '2.0   2.0        [link=x]Second[/link]')
 
     async def test_keys(t) -> None:
+        description = ['      A line'] * 20
+        write(t.source, 'a-list', '- [ ] A task [ID:ab12cd]', *description)
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 12)) as pilot:
