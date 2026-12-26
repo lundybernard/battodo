@@ -7,6 +7,7 @@ in `models.py`.
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from ..lib import LastSubtaskError
 from ..parser import TaskNode
 from ..view import Row, Selection
 from .closing import Closing
@@ -143,6 +144,8 @@ class QuestionPage:
     @property
     def heading(self) -> str:
         """What a yes does."""
+        if self._closing.last:
+            return _last_question(self._closing.last, self._closing.others)
         if self._closing.scratch:
             return 'Scratch this task? It then closes without a completion.'
         return 'Complete this task?'
@@ -158,6 +161,16 @@ class QuestionPage:
             Entry('Subtasks     ', f'{self._closing.subtasks} open'),
             *writer_entries(self._actor),
         )
+
+
+def _last_question(last: LastSubtaskError, others: int) -> str:
+    """What a yes does to the task above a last subtask (ADR 0045).
+
+    No title stands in it, because a title can read as words of the program.
+    `others` counts the open subtasks below ticked ones, which the library
+    does not see as open.
+    """
+    raise NotImplementedError
 
 
 def writer_entries(actor: str) -> tuple['Entry', ...]:
