@@ -76,7 +76,8 @@ update_item(conf, now, *, front_end: FrontEnd, selector, title=None,
             with_subtasks=False, reopen=True) -> TaskReceipt
 complete_item(conf, now, *, front_end: FrontEnd, selector, date=None,
               scratch=False, attrs=None, note=None,
-              exact_id=False) -> TaskReceipt
+              exact_id=False,
+              last_subtask: LastSubtask = 'finish') -> TaskReceipt
 annotate_item(conf, now, *, front_end: FrontEnd, selector, text=None,
               attrs=None, exact_id=False) -> TaskReceipt
 create_list(conf, *, front_end: FrontEnd, list_name,
@@ -104,6 +105,13 @@ init_source(conf) -> SourceReceipt
 - [ADR 0041](0041-a-call-can-require-the-exact-id.md) adds `exact_id`. With
   `True`, `selector` is an exact id, for the two reads of one task too. The
   CLI leaves it out.
+- [ADR 0043](0043-a-close-can-refuse-the-last-subtask.md) adds
+  `last_subtask`, of the type `Literal['finish', 'refuse']`. With
+  `'refuse'`, the close of a subtask that completes its top-level task
+  raises `LastSubtaskError`, whose `field` is `selector`. It holds `title`,
+  `task_id` (`None` for a task without an id), `repeats`, and
+  `subtask_count`, which counts the open and the closed subtasks at any
+  depth. The CLI leaves the input out.
 
 ### Receipts
 
@@ -197,7 +205,9 @@ Four texts speak of "the command" and change for every front end:
 ### Names that front ends import
 
 The door exports `RefusalError`, the four classes of the table above,
-`LockedError`, and `FrontEnd = Literal['cli', 'tui']`. `FORMATS` and the
+`LockedError`, `LastSubtaskError`
+([ADR 0043](0043-a-close-can-refuse-the-last-subtask.md)), and
+`FrontEnd = Literal['cli', 'tui']`. `FORMATS` and the
 check of `format` move to `battodo/cli/options.py`, because only the CLI
 has an output format. `DEFAULT_PERIOD` and `PERIODS` stay.
 
