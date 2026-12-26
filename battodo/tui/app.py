@@ -114,7 +114,7 @@ class TodoApp(App[None]):
 
     def on_paste(self, event: Paste) -> None:
         """Keep a paste as a text: no space ticks right after it."""
-        self._tick_keys.note_paste(event.time)
+        self._tick_keys.note_text(event.time)
 
     @property
     def _top(self) -> Screen[Any] | None:
