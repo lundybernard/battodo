@@ -11,8 +11,8 @@ from tests.digests import UTC_MORNING, a_log_source
 
 # One record with attributes, its title holding a separator.
 ATTRIBUTED_LOG = """\
-2026-08-04 | chores | DONE | A title | its rest [P:3] \
-[attrs:{"confirmation": "A1B2C3", "place": "Main St, Suite 4"}]
+2026-08-04 | a-list | DONE | A title | its rest [P:3] \
+[attrs:{"b_key": "b value", "a_key": "a value, with a comma"}]
 """
 
 
@@ -45,8 +45,8 @@ class DigestViewTests(TestCase):
 
     def test_record_shows_its_attributes_after_its_title(t) -> None:
         t.log.write_text(
-            '2026-08-04 | chores | DONE | A title | its rest [P:3] '
-            '[attrs:{"confirmation": "A1B2C3", "place": "Main St, Suite 4"}]',
+            '2026-08-04 | a-list | DONE | A title | its rest [P:3] '
+            '[attrs:{"b_key": "b value", "a_key": "a value, with a comma"}]',
             encoding='utf-8',
         )
 
@@ -54,7 +54,7 @@ class DigestViewTests(TestCase):
 
         t.assertIn(
             '  2026-08-04  A title | its rest '
-            'confirmation=A1B2C3, place=Main St, Suite 4',
+            'b_key=b value, a_key=a value, with a comma',
             ret,
         )
 
@@ -113,7 +113,7 @@ class DigestJsonViewTests(TestCase):
         ret = digest_data(t.source)
         t.assertEqual(
             [group['name'] for group in ret['categories']],
-            ['work', 'chores', 'van'],
+            ['work', 'chores', 'the-ad-hoc-category'],
         )
 
     def test_entry_holds_the_attributes_of_its_record(t) -> None:
@@ -123,7 +123,7 @@ class DigestJsonViewTests(TestCase):
 
         t.assertEqual(
             ret['categories'][0]['entries'][0]['attrs'],
-            {'confirmation': 'A1B2C3', 'place': 'Main St, Suite 4'},
+            {'b_key': 'b value', 'a_key': 'a value, with a comma'},
         )
 
 

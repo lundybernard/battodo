@@ -37,13 +37,12 @@ from tests.sources import temporary_source
 from .rank_test import PARENT_LINES, earliest_due
 from .strategies import document, grammar
 
-# Wednesday mid-morning: the work window is open and the chores window
-# is shut.
+# Wednesday mid-morning.
 NOW = datetime(2026, 8, 5, 10, 30, tzinfo=UTC)
 TODAY = NOW.date()
-# The one list a generated source holds. A named category no hour shuts
-# keeps a case independent of the clock.
-CATEGORY = 'career'
+# The one list a generated source holds. No view of a case has a
+# schedule, so no hour shuts the list.
+CATEGORY = 'category'
 # The curve a view ranks on when the configuration names none.
 CURVE = parse_curve(DEFAULT_DUE_CURVE)
 # The width the layout probes, through the variable the terminal size

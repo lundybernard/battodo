@@ -14,14 +14,14 @@ REPEATING_CHORES = (
 )
 
 UNDATED_TEXT = """Undated task
-  list  work
+  list  a-list
   id    -
   rank  2.0
   P     2.0"""
 
 # The chore of REPEATING_CHORES: its subtask shows its repeat.
 CHORE_TEXT = """A chore
-  list  chores
+  list  another-list
   id    ch01ab
   rank  2.0
   P     2.0
@@ -31,7 +31,7 @@ CHORE_TEXT = """A chore
 # Ranked 1.952 on the day of NOW, which a view row shows as 2.0. The
 # published rank, 1.95, would show as 1.9.
 SOON_TEXT = """Soon task
-  list   work
+  list   a-list
   id     -
   rank   2.0
   P      1.0
@@ -52,7 +52,7 @@ class ItemJsonViewTests(TestCase):
         t.assertEqual(
             loads(ret),
             {
-                'list': 'work',
+                'list': 'a-list',
                 'id': None,
                 'title': 'Undated task',
                 'done': False,
@@ -70,7 +70,7 @@ class ItemJsonViewTests(TestCase):
         )
 
     def test_repeating_subtask_carries_its_repeat(t) -> None:
-        listed = t.source / 'chores.md'
+        listed = t.source / 'another-list.md'
         listed.write_text(REPEATING_CHORES, encoding='utf-8')
 
         ret = ItemJsonView(read(t.source, 'ch01ab')).json
@@ -96,7 +96,7 @@ class ItemViewTests(TestCase):
         t.assertEqual(ret, SOON_TEXT)
 
     def test_repeating_subtask_shows_its_repeat(t) -> None:
-        listed = t.source / 'chores.md'
+        listed = t.source / 'another-list.md'
         listed.write_text(REPEATING_CHORES, encoding='utf-8')
 
         ret = ItemView(read(t.source, 'ch01ab')).text

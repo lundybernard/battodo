@@ -1,9 +1,9 @@
 {
   "date": "2026-08-05",
   "active": [
-    "career",
-    "events",
-    "study",
+    "an-always-list",
+    "other-always-list",
+    "third-always-list",
     "work"
   ],
   "categories": [
@@ -84,11 +84,11 @@
       ]
     },
     {
-      "name": "side-quests",
+      "name": "the-ad-hoc-list",
       "hidden": 0,
       "tasks": [
         {
-          "list": "side-quests",
+          "list": "the-ad-hoc-list",
           "id": null,
           "title": "Future due date task",
           "rank": 1.65,
@@ -102,7 +102,7 @@
           "subtasks": 0
         },
         {
-          "list": "side-quests",
+          "list": "the-ad-hoc-list",
           "id": null,
           "title": "Fractional rank task",
           "rank": 1.23,

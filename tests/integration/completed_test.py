@@ -16,11 +16,11 @@ from tests.digests import UTC_MORNING, a_log_source
 # Lines as btodo wrote them before a record carried attributes, with
 # titles that hold the characters an attribute syntax could claim.
 LEGACY_LOG = """\
-2026-08-01 | work | DONE | A title | its rest [P:4]
-2026-08-02 | work | DONE | Set x=1, y=2 [LOE:2] [TAGS:a,b]
-2026-08-03 | chores | DONE | A parent > A record {"a_key": "a value"}
-2026-08-04 | chores | DONE | Read [attrs:{"a": "b"} later
-2026-08-05 | van | DONE | Keep [attrs:x] as text [DUE:2026-08-05]
+2026-08-01 | a-list | DONE | A title | its rest [P:4]
+2026-08-02 | a-list | DONE | Set x=1, y=2 [LOE:2] [TAGS:a,b]
+2026-08-03 | another-list | DONE | A parent > A record {"a_key": "a value"}
+2026-08-04 | another-list | DONE | Read [attrs:{"a": "b"} later
+2026-08-05 | a-third-list | DONE | Keep [attrs:x] as text [DUE:2026-08-05]
 """
 
 
@@ -32,19 +32,19 @@ class DigestTests(TestCase):
         digest = Digest(source, UTC_MORNING, period='week')
         # A line with no attributes reads back as it always has.
         expected = [
-            Record(date(2026, 8, 1), 'work', 'A title | its rest'),
-            Record(date(2026, 8, 2), 'work', 'Set x=1, y=2'),
+            Record(date(2026, 8, 1), 'a-list', 'A title | its rest'),
+            Record(date(2026, 8, 2), 'a-list', 'Set x=1, y=2'),
             Record(
                 date(2026, 8, 3),
-                'chores',
+                'another-list',
                 'A parent > A record {"a_key": "a value"}',
             ),
             Record(
                 date(2026, 8, 4),
-                'chores',
+                'another-list',
                 'Read [attrs:{"a": "b"} later',
             ),
-            Record(date(2026, 8, 5), 'van', 'Keep [attrs:x] as text'),
+            Record(date(2026, 8, 5), 'a-third-list', 'Keep [attrs:x] as text'),
         ]
 
         ret = digest.records

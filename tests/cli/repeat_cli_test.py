@@ -20,7 +20,7 @@ from .cli_runner import run_cli
 
 FROZEN = datetime(2026, 8, 5, 10, 30, tzinfo=TZ)
 # A list that holds one chore.
-CHORES = '# Chores\n\n## Open\n\n- [ ] A chore [P:3] [ID:ch01ab]\n'
+A_LIST = '# A list\n\n## Open\n\n- [ ] A chore [P:3] [ID:ch01ab]\n'
 # More digits than Python converts to an int.
 DIGITS = '9' * 4301
 # From FROZEN, 2912226 days and 416032 weeks are the longest intervals
@@ -53,7 +53,7 @@ class RepeatCommandTests(TestCase):
 
     def setUp(t) -> None:
         t.source = source_dir(t)
-        (t.source / 'chores.md').write_text(CHORES, encoding='utf-8')
+        (t.source / 'a-list.md').write_text(A_LIST, encoding='utf-8')
         t.env = {SOURCE_VAR: str(t.source)}
 
         patcher = patch(CLOCK, autospec=True)
@@ -123,7 +123,7 @@ class RepeatCommandTests(TestCase):
         (rescheduled,) = t.show('ch01ab')['subtasks']
         t.run_ok('task', step['id'], 'update', '--repeat', 'None')
         closed = t.run_ok('task', 'ch01ab', 'done')
-        listed = (t.source / 'chores.md').read_text(encoding='utf-8')
+        listed = (t.source / 'a-list.md').read_text(encoding='utf-8')
 
         with t.subTest('a repeating step holds its chore open'):
             t.assertEqual(held_code, 1)
@@ -132,16 +132,16 @@ class RepeatCommandTests(TestCase):
         with t.subTest('its done logs it, and moves its due date on'):
             t.assertEqual(
                 logged,
-                '2026-08-05 | chores | DONE | A chore > A repeating step '
+                '2026-08-05 | a-list | DONE | A chore > A repeating step '
                 '[DUE:2026-08-01] [REPEAT:7d]\n',
             )
             t.assertEqual(rescheduled['due'], '2026-08-12')
 
         with t.subTest('with its repeat cleared, the chore closes'):
             t.assertEqual(
-                closed, '2026-08-05 | chores | DONE | A chore [P:3]\n'
+                closed, '2026-08-05 | a-list | DONE | A chore [P:3]\n'
             )
-            t.assertEqual(listed, '# Chores\n\n## Open\n')
+            t.assertEqual(listed, '# A list\n\n## Open\n')
 
     def test_next_date_at_the_end_of_a_short_month(t) -> None:
         cases = {
@@ -263,7 +263,7 @@ class RepeatCommandTests(TestCase):
                 ('task', 'rc01ab', 'done'),
                 day_past,
             ),
-            'add': (('list', 'chores', 'add', 'New', *long), day_past),
+            'add': (('list', 'a-list', 'add', 'New', *long), day_past),
             'add of a child': (
                 ('task', 'ch01ab', 'add', 'New', *long),
                 day_past,

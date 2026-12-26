@@ -13,7 +13,7 @@ from tests.environment import TZ
 from tests.sources import source_dir
 
 TODAY = date(2026, 8, 8)
-WORK = """# Work
+A_LIST = """# A list
 
 ## Open
 
@@ -31,8 +31,8 @@ class TaskTests(TestCase):
 
     def setUp(t) -> None:
         t.source = source_dir(t)
-        t.path = t.source / 'work.md'
-        t.path.write_text(WORK, encoding='utf-8')
+        t.path = t.source / 'a-list.md'
+        t.path.write_text(A_LIST, encoding='utf-8')
         t.tk = Task(TodoSource(t.source), '1t01ab', TODAY, TZ)
 
     def test_path(t) -> None:
@@ -41,7 +41,7 @@ class TaskTests(TestCase):
 
     def test_doc(t) -> None:
         ret = t.tk.doc
-        t.assertEqual(ret.text, WORK)
+        t.assertEqual(ret.text, A_LIST)
 
     def test_ancestry(t) -> None:
         ret = t.tk.ancestry

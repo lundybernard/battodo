@@ -46,7 +46,7 @@ class RenderedViewTests(TestCase):
                 ret,
                 'Wednesday 2026-08-05 10:30\n'
                 '\n'
-                '── Career ─────────────────────────────────\n'
+                '── A list ─────────────────────────────────\n'
                 '  RANK    P  LOE  TASK                  DUE\n'
                 '   3.0  3.0       Item 1\n'
                 '   3.0  3.0       Item 2\n'
@@ -138,7 +138,7 @@ class SelectionTests(TestCase):
         t.source = source_dir(t)
 
     def test_categories(t) -> None:
-        write(t.source, 'work', '- [ ] A dated task [P:2] [DUE:2026-09-30]')
+        write(t.source, 'a-list', '- [ ] A dated task [P:2] [DUE:2026-09-30]')
 
         with t.subTest('the default curve ranks a far due date'):
             selection = Selection(TodoSource(t.source), NOW, show_all=False)
@@ -160,8 +160,13 @@ class SelectionTests(TestCase):
         with temporary_source() as source:
             # The parked list sorts first. The scan must step over it,
             # not stop at it.
-            write(source, 'study', '- [ ] A parked task [P:5]', parked=True)
-            write(source, 'career', '- [ ] A task after the parked list [P:2]')
+            write(
+                source,
+                'a-parked-list',
+                '- [ ] A parked task [P:5]',
+                parked=True,
+            )
+            write(source, 'b-list', '- [ ] A task after the parked list [P:2]')
             write(source, 'd-list', '- [ ] The last task of all [P:2]')
 
             with t.subTest('a parked list is out, and every list after it in'):
@@ -169,20 +174,20 @@ class SelectionTests(TestCase):
                 t.assertEqual(
                     values(ret),
                     [
-                        ('career', ['A task after the parked list'], 0),
+                        ('b-list', ['A task after the parked list'], 0),
                         ('d-list', ['The last task of all'], 0),
                     ],
                 )
 
         with temporary_source() as source:
-            write(source, 'career')
-            write(source, 'events', '- [x] A completed task [P:3]')
-            write(source, 'backlog', '- [ ] A visible task [P:2]')
+            write(source, 'an-empty-list')
+            write(source, 'a-closed-list', '- [x] A completed task [P:3]')
+            write(source, 'an-open-list', '- [ ] A visible task [P:2]')
 
             with t.subTest('a list with no open item is no category'):
                 ret = a_selection(source).categories
                 t.assertEqual(
-                    values(ret), [('backlog', ['A visible task'], 0)]
+                    values(ret), [('an-open-list', ['A visible task'], 0)]
                 )
 
         with temporary_source() as source:
@@ -191,7 +196,7 @@ class SelectionTests(TestCase):
 
             with t.subTest('five items show, and the others are held back'):
                 ret = a_selection(source).categories
-                t.assertEqual(values(ret), [('career', five, 2)])
+                t.assertEqual(values(ret), [('a-list', five, 2)])
 
             with t.subTest('an explicit top_n replaces the default'):
                 selection = Selection(
@@ -201,14 +206,14 @@ class SelectionTests(TestCase):
                 ret = selection.categories
 
                 t.assertEqual(
-                    values(ret), [('career', ['Item 1', 'Item 2'], 5)]
+                    values(ret), [('a-list', ['Item 1', 'Item 2'], 5)]
                 )
 
             with t.subTest('show_all keeps every item and holds back none'):
                 ret = a_selection(source, show_all=True).categories
                 t.assertEqual(
                     values(ret),
-                    [('career', [*five, 'Item 6', 'Item 7'], 0)],
+                    [('a-list', [*five, 'Item 6', 'Item 7'], 0)],
                 )
 
         with temporary_source() as source:

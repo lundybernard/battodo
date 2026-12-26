@@ -1,9 +1,10 @@
 # The schedule the view goldens run under. With no schedule, a view
-# shows every list at every hour.
+# shows every list at every hour. The three always-active names have no
+# list, and they are out of order: a view sorts them in its header.
 [batconf]
 default_env = "fixture"
 
 [fixture.battodo.view]
 time_zone = "America/Los_Angeles"
 windows = "work=mon-fri 9-17; chores=mon-fri 17-21, sat-sun 10-20"
-always_active = "study, career, events"
+always_active = "third-always-list, an-always-list, other-always-list"

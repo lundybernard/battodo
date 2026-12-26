@@ -58,7 +58,8 @@ class UserConfigFileTests(TestCase):
             'time_zone = "America/Los_Angeles"\n'
             'windows = "work=mon-fri 9-17; chores=mon-fri 17-21, '
             'sat-sun 10-20"\n'
-            'always_active = "study, career, events"\n'
+            'always_active = "third-always-list, an-always-list, '
+            'other-always-list"\n'
         )
 
     def test_view(t) -> None:

@@ -9,6 +9,8 @@ from unittest import TestCase
 
 from tests.sources import source_dir
 
+# `work` and `chores` keep their names: a selector reads the lists in path
+# order, and `CATEGORY_ORDER` holds the two the other way round.
 _WORK = """# Work
 
 ## Open

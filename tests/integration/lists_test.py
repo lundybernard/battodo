@@ -27,6 +27,8 @@ class TodoSourceTests(TestCase):
 
     def test_lists(t) -> None:
         source = source_dir(t)
+        # `CATEGORY_ORDER` holds `work` before `chores`, and `study` before
+        # `career`. The path order of each pair is the other way round.
         write(source, 'work', '- [ ] A task', '- [ ] Another task')
         write(source, 'chores', '- [ ] A chore')
         completed = source / 'completed.md'
@@ -59,7 +61,7 @@ class TodoSourceTests(TestCase):
 
         with t.subTest('no file without an open heading of its own'):
             source = source_dir(t)
-            career = write(source, 'career', '- [ ] A visible task [P:2]')
+            listed = write(source, 'a-list', '- [ ] A visible task [P:2]')
             unlisted = {
                 'notes.md': '# Notes\n\nNothing open here.\n',
                 'longer-heading.md': LONGER_HEADING,
@@ -70,7 +72,7 @@ class TodoSourceTests(TestCase):
 
             lists = TodoSource(source).lists
 
-            t.assertEqual([todo.path for todo in lists], [career])
+            t.assertEqual([todo.path for todo in lists], [listed])
 
         with t.subTest('no file whose name is blank'):
             source = source_dir(t)

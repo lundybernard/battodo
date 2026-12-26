@@ -227,7 +227,7 @@ class TaskStreamTests(TestCase):
         with t.subTest('the snapshot of the last event of its own'):
             ret = t.scratched.snapshot
             t.assertEqual(
-                ret, {'title': 'A scratched parent task', 'list': 'chores'}
+                ret, {'title': 'A scratched parent task', 'list': 'a-list'}
             )
 
         with t.subTest('none without an event of its own'):
@@ -236,7 +236,7 @@ class TaskStreamTests(TestCase):
 
     def test_list_name(t) -> None:
         ret = t.scratched.list_name
-        t.assertEqual(ret, 'chores')
+        t.assertEqual(ret, 'a-list')
 
     def test_nested(t) -> None:
         with t.subTest('a subtask'):

@@ -126,7 +126,7 @@ _HISTORY = (
         'task/su01ab',
         {
             'delta': {'done': [False, True]},
-            'snapshot': {'title': 'Its subtask', 'list': 'chores'},
+            'snapshot': {'title': 'Its subtask', 'list': 'a-list'},
             'ancestry': 'A scratched parent task > Its subtask',
             'completed_on': '2026-08-06',
         },
@@ -137,7 +137,7 @@ _HISTORY = (
         'task/pt01ab',
         {
             'delta': {'removed': [False, True]},
-            'snapshot': {'title': 'A scratched parent task', 'list': 'chores'},
+            'snapshot': {'title': 'A scratched parent task', 'list': 'a-list'},
             'ancestry': 'A scratched parent task',
         },
         '2026-08-07T16:00:00+00:00',
@@ -147,7 +147,7 @@ _HISTORY = (
         'task/rt01ab',
         {
             'delta': {'done': [False, True]},
-            'snapshot': {'title': 'A reopened task', 'list': 'chores'},
+            'snapshot': {'title': 'A reopened task', 'list': 'a-list'},
             'completed_on': '2026-08-08',
         },
         '2026-08-08T16:00:00+00:00',
@@ -157,7 +157,7 @@ _HISTORY = (
         'task/rt01ab',
         {
             'delta': {'DUE': [None, '2026-09-08'], 'done': [True, False]},
-            'snapshot': {'title': 'A reopened task', 'list': 'chores'},
+            'snapshot': {'title': 'A reopened task', 'list': 'a-list'},
         },
         '2026-08-09T16:00:00+00:00',
     ),
@@ -166,7 +166,7 @@ _HISTORY = (
         'task/rt01ab',
         {
             'delta': {'DUE': ['2026-09-08', '2026-09-09']},
-            'snapshot': {'title': 'A reopened task', 'list': 'chores'},
+            'snapshot': {'title': 'A reopened task', 'list': 'a-list'},
         },
         '2026-08-10T16:00:00+00:00',
     ),
@@ -175,7 +175,7 @@ _HISTORY = (
         'task/rr01ab',
         {
             'delta': {'DUE': ['2026-08-11', '2026-08-18']},
-            'snapshot': {'title': 'A recurring task', 'list': 'chores'},
+            'snapshot': {'title': 'A recurring task', 'list': 'a-list'},
             'ancestry': 'A recurring task',
             'completed_on': '2026-08-11',
         },
@@ -186,7 +186,7 @@ _HISTORY = (
         'task/ct01ab',
         {
             'delta': {'title': ['A title to change', 'A changed title']},
-            'snapshot': {'title': 'A title to change', 'list': 'chores'},
+            'snapshot': {'title': 'A title to change', 'list': 'a-list'},
             'ancestry': 'A title to change',
         },
         '2026-08-12T16:00:00+00:00',
@@ -194,7 +194,7 @@ _HISTORY = (
     (
         'TaskCompleted',
         'task/cd01ab',
-        {'snapshot': {'title': 'A close with no delta', 'list': 'chores'}},
+        {'snapshot': {'title': 'A close with no delta', 'list': 'a-list'}},
         '2026-08-13T16:00:00+00:00',
     ),
     (
@@ -202,7 +202,7 @@ _HISTORY = (
         'task/as01ab',
         {
             'delta': {},
-            'snapshot': {'title': 'An added subtask', 'list': 'chores'},
+            'snapshot': {'title': 'An added subtask', 'list': 'a-list'},
             'parent': 'pt01ab',
         },
         '2026-08-14T16:00:00+00:00',
