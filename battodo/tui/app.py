@@ -139,7 +139,7 @@ class TodoApp(App[None]):
         self,
         screen: PageScreen,
         change: Change,
-        new_page: Callable[[str], FormPage],
+        new_page: Callable[[str], FormPage[Any]],
     ) -> None:
         """Show the form of a change on `screen`, or the reason for none.
 
