@@ -107,7 +107,7 @@ class DescriptionLineTests(TestCase):
             )
             t.assertEqual(caught.exception.field, 'description')
 
-    def test_refusal(t) -> None:
+    def test__refusal(t) -> None:
         cases = {
             'a description line': ('  An indented line.  ', None),
             'a blank line': ('  ', 'is blank'),
@@ -126,7 +126,7 @@ class DescriptionLineTests(TestCase):
                 ret = t.dl._refusal
                 t.assertEqual(ret, expected)
 
-    def test_stripped(t) -> None:
+    def test__stripped(t) -> None:
         cases = {
             'the indent and the trailing spaces go': (
                 '  An indented line.  ',

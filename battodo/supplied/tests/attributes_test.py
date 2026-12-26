@@ -96,7 +96,7 @@ class SuppliedAttributesTests(TestCase):
     @patch.object(
         SuppliedAttributes, '_segment_pairs', new_callable=PropertyMock
     )
-    def test_pairs(
+    def test__pairs(
         t, segment_pairs: PropertyMock, attribute_pair: MagicMock
     ) -> None:
         segment_pairs.return_value = [sentinel.segment_pair]
@@ -130,7 +130,7 @@ class SuppliedAttributesTests(TestCase):
     @patch(f'{SRC}.AttributePair', autospec=True)
     @patch(f'{SRC}.AttributeSegment', autospec=True)
     @patch.object(SuppliedAttributes, '_segments', new_callable=PropertyMock)
-    def test_segment_pairs(
+    def test__segment_pairs(
         t,
         segments: PropertyMock,
         attribute_segment: MagicMock,
@@ -174,7 +174,7 @@ class SuppliedAttributesTests(TestCase):
             t.assertEqual(str(caught.exception), 'a refused segment')
             t.assertEqual(attribute_segment.mock_calls, [call('a segment')])
 
-    def test_segments(t) -> None:
+    def test__segments(t) -> None:
         with t.subTest('the text the write was given'):
             ret = t.sa._segments
             t.assertEqual(ret, ['a_key=a value'])

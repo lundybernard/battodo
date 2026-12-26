@@ -57,7 +57,7 @@ class SuppliedEditTests(TestCase):
                 ret, {'P': 'a read priority', 'DUE': None, 'TAGS': None}
             )
 
-    def test_cleared(t) -> None:
+    def test__cleared(t) -> None:
         with t.subTest('none, where no field names the clear token'):
             ret = t.se._cleared
             t.assertEqual(ret, [])
@@ -87,7 +87,7 @@ class SuppliedEditTests(TestCase):
 
     @patch.object(SuppliedEdit, '_uncleared', new_callable=PropertyMock)
     @patch(f'{SRC}.SuppliedFields', autospec=True)
-    def test_supplied(
+    def test__supplied(
         t, supplied_fields: MagicMock, uncleared: PropertyMock
     ) -> None:
         ret = t.se._supplied
