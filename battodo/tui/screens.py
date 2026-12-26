@@ -111,26 +111,6 @@ class PageScreen(Screen[None]):
         for banner in self.query(Banner):
             banner.scroll_relative(y=lines)
 
-    def on_option_list_option_selected(
-        self, event: OptionList.OptionSelected
-    ) -> None:
-        """Open what the line under the cursor names.
-
-        A second key press can arrive before the new screen does, and it
-        opens nothing.
-        """
-        # The list can show other lines than at the key press, so the position
-        # in the event can name a wrong line. The option holds its line.
-        if self.is_active and isinstance(event.option, LineOption):
-            self._open(event.option.line)
-
-    def _open(self, line: Line) -> None:
-        """Open the list or the task that `line` names."""
-        if isinstance(line, ListLine):
-            self.app.push_screen(ListScreen(self._session, line.list_name))
-        else:
-            self.app.push_screen(TaskScreen(self._session, line.key))
-
 
 class LineScreen(PageScreen):
     """A page of lines. The user can add a task to a list of the page."""
@@ -176,6 +156,26 @@ class LineScreen(PageScreen):
         """Show the page of a new read, with the cursor on a task of it."""
         self.show()
         self._pane.point(task_id)
+
+    def on_option_list_option_selected(
+        self, event: OptionList.OptionSelected
+    ) -> None:
+        """Open what the line under the cursor names.
+
+        A second key press can arrive before the new screen does, and it
+        opens nothing.
+        """
+        # The list can show other lines than at the key press, so the position
+        # in the event can name a wrong line. The option holds its line.
+        if self.is_active and isinstance(event.option, LineOption):
+            self._open(event.option.line)
+
+    def _open(self, line: Line) -> None:
+        """Open the list or the task that `line` names."""
+        if isinstance(line, ListLine):
+            self.app.push_screen(ListScreen(self._session, line.list_name))
+        else:
+            self.app.push_screen(TaskScreen(self._session, line.key))
 
 
 class HomeScreen(LineScreen):
