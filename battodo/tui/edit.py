@@ -174,7 +174,7 @@ class Edit:
         message = (
             f'{self._name} is not changed: another writer changed it.'
             f'{self._held} The fields that you did not change show the new '
-            'values. Press enter again to save'
+            'values. Save again to write yours'
         )
         return Outcome(False, self.list_name, (message,), asks=self)
 
@@ -183,13 +183,21 @@ class Edit:
         """What the task holds where the next save replaces another writer."""
         if not self._replacing:
             return ''
-        values = _values(self._replacing, self.stored.short)
+        values = _values(self._replacing, self._joined.short)
         return f' Where you typed, it holds {values}.'
 
     @property
     def _replacing(self) -> tuple[str, ...]:
         """The name of each field that both writers changed."""
         return tuple(name for name in self._changed if name in self.rewritten)
+
+    @property
+    def _joined(self) -> '_Texts':
+        """The stored texts, with every line of the description on one."""
+        return replace(
+            self.stored,
+            description=self.stored.description.replace('\n', ' / '),
+        )
 
     def after_failure(self, error: Exception) -> Outcome:
         """The outcome of any other error, which can follow the write."""
