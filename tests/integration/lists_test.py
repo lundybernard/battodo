@@ -6,13 +6,16 @@ the code.
 """
 
 from json import dumps
+from pathlib import Path
 from unittest import TestCase
 
-from battodo.lists import TodoSource
+from battodo.lists import TodoList, TodoSource
 from tests.journals import a_list, an_import
 from tests.sources import source_dir, write
 
 A_TIME = '2026-10-01T00:00:00+00:00'
+MARK = '<!-- battodo:parked -->'
+OPEN = '## Open\n\n- [ ] A task\n'
 # A document with a longer heading that starts with `## Open`.
 LONGER_HEADING = '# Longer heading\n\n## Open-prefixed heading\n'
 # A document that shows the list format in a fenced example.
@@ -142,3 +145,30 @@ class TodoSourceTests(TestCase):
 
         # The longer name leads by path, and holds the shorter one.
         t.assertEqual(ret.path, path)
+
+
+class TodoListTests(TestCase):
+    """Contract tests for battodo.lists.TodoList."""
+
+    def test_parked(t) -> None:
+        marked_tasks = (
+            f'- [ ] A task {MARK} [TAGS:battodo:parked]\n'
+            f'      A line. {MARK}\n'
+            f'  - [ ] A subtask {MARK}\n'
+            f'        A line. {MARK}\n'
+        )
+        cases = {
+            'a comment in the header': (f'# A list\n\n{MARK}\n\n{OPEN}', True),
+            'a comment in the title line': (f'# A list {MARK}\n{OPEN}', True),
+            'a comment after the tasks': (f'{OPEN}\n## Done\n{MARK}\n', True),
+            'a comment line between two tasks': (
+                f'{OPEN}{MARK}\n- [ ] Another task\n',
+                True,
+            ),
+            'no comment': (f'# A battodo:parked list\n{OPEN}', False),
+            'the texts of a task': (f'{OPEN}{marked_tasks}', False),
+        }
+        for name, (text, expected) in cases.items():
+            with t.subTest(name):
+                ret = TodoList(Path('/a-source/a-list.md'), text).parked
+                t.assertIs(ret, expected)

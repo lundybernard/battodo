@@ -219,9 +219,7 @@ class ListUpdateTests(TestCase):
                 'available: a-list, another-list'
             ),
             ('list', 'another-list', 'update', '--parked', 'no'): (
-                f"'another-list' stays parked: btodo takes out only '{mark}', "
-                f"and the line '- [ ] A {mark} [P:1] [ID:ta02ab]' holds the "
-                'mark too'
+                'nothing to update: the list already holds each given value'
             ),
         }
         for args, refusal in cases.items():

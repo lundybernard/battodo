@@ -6,7 +6,7 @@ from typing import Any
 
 from ..author import Author
 from ..journal import Event
-from ..list_header import PARKED_COMMENT, PARKED_MARKER
+from ..list_header import PARKED_COMMENT
 from ..list_text import ListText
 from ..lists import TodoList, TodoSource
 from ..projection import IMPORTED_EVENT, LIST_UPDATED_EVENT, ListState
@@ -59,21 +59,19 @@ class ListUpdate:
             No list has the name.
         """
         self._source.refuse_unimported()
-        text = self._text
         if self._parked is False:
-            self._refuse_mark(text)
-        return {self.path: text}
+            self._refuse_mark()
+        return {self.path: self._text}
 
-    def _refuse_mark(self, text: str) -> None:
-        """Refuse a text that still parks the list."""
-        for line in text.split('\n'):
-            if PARKED_MARKER in line:
-                raise RefusalError(
-                    f'{self._name!r} stays parked: btodo takes out only '
-                    f'{PARKED_COMMENT!r}, and the line {line!r} holds the '
-                    'mark too',
-                    field='parked',
-                )
+    def _refuse_mark(self) -> None:
+        """Refuse an update that leaves a parked mark in the list."""
+        for line in self._edited.marked_lines:
+            raise RefusalError(
+                f'{self._name!r} stays parked: btodo takes out only '
+                f'{PARKED_COMMENT!r}, and the line {line!r} holds the '
+                'mark too',
+                field='parked',
+            )
 
     @property
     def lists_read(self) -> dict[Path, str]:
@@ -101,11 +99,16 @@ class ListUpdate:
 
     @property
     def _text(self) -> str:
+        """The text of the list with the changes."""
+        return ListText(self._edited).text
+
+    @property
+    def _edited(self) -> ListState:
         """The list with the changes, as the replay of the record gives it."""
         # A copy: the source keeps the state that it read.
         state = replace(self._state)
         state.edit(self._delta)
-        return ListText(state).text
+        return state
 
     @property
     def _delta(self) -> dict[str, list[Any]]:
@@ -114,7 +117,7 @@ class ListUpdate:
             name: [old, new]
             for name, old, new in (
                 ('title', self._state.title, self._title),
-                ('parked', self._todo.parked, self._parked),
+                ('parked', self._state.parked, self._parked),
             )
                 if new not in (None, old)
         }  # fmt: skip

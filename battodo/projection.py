@@ -234,13 +234,14 @@ class ListState:
     """One list: its name, its top-level tasks, and the lines around them.
 
     `header` holds the lines before the first task, and `footer` the lines
-    after the last one.
+    after the last one. `parked` says whether the list opts out of views.
     """
 
     name: str
     header: list[str]
     footer: list[str]
     children: list['TaskState'] = field(default_factory=list)
+    parked: bool = False
 
     @classmethod
     def from_snapshot(cls, snapshot: dict[str, Any]) -> 'ListState':
@@ -254,7 +255,13 @@ class ListState:
             TaskState.from_snapshot(child, state)
             for child in snapshot['children']
         ]
+        state.parked = bool(state.marked_lines)
         return state
+
+    @property
+    def marked_lines(self) -> list[str]:
+        """Each line of the header or the footer that holds a parked mark."""
+        return ListHeader([*self.header, *self.footer]).marked_lines
 
     @property
     def title(self) -> str | None:
@@ -262,7 +269,7 @@ class ListState:
         return ListHeader(self.header).title
 
     def edit(self, delta: dict[str, Any]) -> None:
-        """Write the title and the parked mark that `delta` changes.
+        """Write the title and the parked state that `delta` changes.
 
         The edit replaces `header` and `footer`, so a shallow copy of the
         state can take it.
@@ -273,7 +280,8 @@ class ListState:
             self._park(delta['parked'][1])
 
     def _park(self, parked: bool) -> None:
-        """Put the parked mark in the header, or take out each mark."""
+        """Set the state, and put its mark in the header or take out each."""
+        self.parked = parked
         if parked:
             self.header = ListHeader(self.header).parked
             return

@@ -219,6 +219,8 @@ btodo list <list> update [--title TITLE] [--parked yes|no]
 - `list <list> update` changes the title line or the parked mark, and
   prints `updated <source>/<list>.md`. `--parked yes` takes the list out
   of every view, and `--parked no` puts it back. It keeps every task.
+  The title, the tags and the description of an open task never park its
+  list.
 - After an import, a hand edit does not make, retitle or park a list: use
   these two commands. No command renames or removes a list.
 - Both exit 1 and write nothing when they refuse:
@@ -237,8 +239,8 @@ btodo list <list> update [--title TITLE] [--parked yes|no]
   - `nothing to update: name a title or a parked mark`, or `nothing to
     update: the list already holds each given value`.
   - `'<list>' stays parked: btodo takes out only '<!-- battodo:parked
-    -->', and the line '<line>' holds the mark too`: change the task that
-    holds the mark. When the line is not a task, tell the user.
+    -->', and the line '<line>' holds the mark too`: a comment outside the
+    tasks has another form, such as one with more text. Tell the user.
 - A command writes the journal, then the completed log for a close, then
   the list. When the journal or the log fails, btodo exits 1, prints the
   error, and leaves each file as it was, so the same command works once
