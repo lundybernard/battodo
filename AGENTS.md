@@ -164,14 +164,23 @@ neither reason can go stale, and nothing reports it.
   `ruff format --check` with the repo settings: single quotes, 79-column
   lines. The CI lint job runs the same task.
 - The mutation target is zero surviving mutants; list each survivor in
-  the PR notes. The CI `mutate` job runs the `mutate` task, and a
-  survivor does not fail it. `final-check` starts its mutation run cold.
-  Before any other full mutation run, remove or move aside `mutants/`,
-  because mutmut keeps an old result when only a test changed, and after
-  a rename it still maps the tests to the old name. After a full run,
-  read `pixi run -e mutation mutmut results`, because exit code 0 does
-  not prove that no mutant survives. `final-check` prints that list as
-  its last step.
+  the PR notes. `final-check` starts its mutation run cold. Before any
+  other full mutation run, remove or move aside `mutants/`, because
+  mutmut keeps an old result when only a test changed, and after a rename
+  it still maps the tests to the old name. After a full run, read
+  `pixi run -e mutation mutmut results`, because exit code 0 does not
+  prove that no mutant survives. `final-check` prints that list as its
+  last step.
+- The local `mutate` task runs every mutant. With
+  `MUTATION_SHARE=<number>/<count>`, it runs one of `<count>` equal shares
+  and ends with a report on the mutants of that share. The CI `mutate` job
+  runs the shares `1/4` to `4/4` on parallel legs. A survivor does not fail
+  a leg, so read the report in the log of each leg.
+- For the final review, run `final-check` without a share. Its mutation run
+  starts with two runs of the whole suite, and the second one reports a
+  test that fails on its second run in one process. Such a test counts
+  mutants as caught falsely. After a fresh first run that passed, a share
+  skips the second run. A run that reuses `mutants/` skips the first run.
 - The `mutate` task runs mutmut through `scripts/mutmut_properties.py`,
   so the gate covers the body of a `@property` and of a
   `@cached_property`. Start each run through the task, and remove a
