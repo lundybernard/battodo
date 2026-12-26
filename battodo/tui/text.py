@@ -104,7 +104,7 @@ def in_place(text: str) -> str:
 
 def in_place_lines(text: str) -> str:
     """Do what `in_place` does, but keep the lines and the tabs."""
-    raise NotImplementedError
+    return _UNSAFE_IN_LINES.sub(_REPLACEMENT, text)
 
 
 def many_lines(text: str) -> str:
@@ -120,7 +120,7 @@ def many_lines(text: str) -> str:
     str
         The text, with its line feeds and its tabs.
     """
-    return _UNSAFE_IN_LINES.sub(_REPLACEMENT, _JOINER.sub('', text))
+    return in_place_lines(_JOINER.sub('', text))
 
 
 def shortened(text: str, limit: int) -> str:

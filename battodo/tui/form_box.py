@@ -1,16 +1,117 @@
 """The field of a form for several lines: a widget module, as `forms.py` is."""
 
+from collections.abc import Callable
+from typing import Any, ClassVar
+
+from textual.binding import Binding, BindingType
+from textual.events import Key, Paste
 from textual.widgets import TextArea
+from textual.widgets.text_area import (
+    Document,
+    DocumentNavigator,
+    WrappedDocument,
+)
+
+from .form_page import Field, written_lines
+from .text import in_place_lines
 
 
 class FormBox(TextArea):
     """A text of several lines. It gives each key to `receive` first."""
 
+    BINDINGS: ClassVar[list[BindingType]] = [
+        Binding('ctrl+s', 'screen.send', 'Save'),
+    ]
+    has_lines = True
+    document: '_ShownDocument'
+
+    def __init__(
+        self, field: Field, receive: Callable[['FormBox', Key | Paste], bool]
+    ) -> None:
+        super().__init__(field.text, placeholder=field.hint, compact=True)
+        self._receive = receive
+        self._filled = field.text
+
     @property
     def raw_text(self) -> str:
-        """The text as the user typed it, or as the task holds it."""
-        raise NotImplementedError
+        """The text as the user typed it, or as the task holds it.
+
+        The box also starts a line at a character such as a form feed, which a
+        list can hold inside a line.
+        """
+        if self.document.raw_lines == Document(self._filled).lines:
+            return self._filled
+        return '\n'.join(self.document.raw_lines)
+
+    @property
+    def is_replaced(self) -> bool:
+        """Whether the box shows another character, or a line break for one."""
+        return '\n'.join(self.document.lines) != self.raw_text
 
     def fill(self, text: str) -> None:
         """Put a raw text in the box, unless a save of the box gives it."""
-        raise NotImplementedError
+        if text not in (self.raw_text, written_lines(self.raw_text)):
+            self._filled = text
+            self.load_text(text)
+
+    def _set_document(self, text: str, language: str | None) -> None:
+        """Hold the text in a `_ShownDocument`: the base takes a plain one.
+
+        The text of a box has no language.
+        """
+        super()._set_document(text, None)
+        self.document = _ShownDocument(text)
+        self.wrapped_document = WrappedDocument(self.document)
+        self.navigator = DocumentNavigator(self.wrapped_document)
+        self._rewrap_and_refresh_virtual_size()
+
+    def on_key(self, event: Key) -> None:
+        """Drop a key that the form does not take."""
+        if not self._receive(self, event):
+            event.stop()
+            event.prevent_default()
+
+    def on_paste(self, event: Paste) -> None:
+        """Give a paste to the form."""
+        event.prevent_default()
+        self._receive(self, event)
+
+    def put(self, text: str) -> None:
+        """Put `text` at the cursor, in place of what is selected."""
+        self.replace(text, *self.selection, maintain_selection_offset=False)
+
+    def action_cursor_up(self, select: bool = False) -> None:
+        """Go up, and from the first line to the field above."""
+        if self._is_at_top and not select:
+            self.app.action_focus_previous()
+        else:
+            super().action_cursor_up(select)
+
+    @property
+    def _is_at_top(self) -> bool:
+        """Whether the cursor stands on the first line that the box draws."""
+        return self.navigator.is_first_wrapped_line(self.cursor_location)
+
+
+class _ShownDocument(Document):
+    """A document that gives its lines as the box draws them.
+
+    The box wraps and places the cursor by these lines. They hold one character
+    for each character of the raw lines, so each position is the same in both.
+    """
+
+    @property
+    def raw_lines(self) -> list[str]:
+        """The lines as the text holds them."""
+        return super().lines
+
+    @property
+    def lines(self) -> list[str]:
+        """The lines as the box draws them."""
+        return [in_place_lines(line) for line in self.raw_lines]
+
+    def __getitem__(self, line_index: Any) -> Any:
+        """One line, or some, as the box draws them."""
+        if isinstance(line_index, slice):
+            return self.lines[line_index]
+        return in_place_lines(self.raw_lines[line_index])

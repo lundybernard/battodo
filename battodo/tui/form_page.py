@@ -244,6 +244,14 @@ class EditPage(FormPage[Edit]):
             'description',
         )
 
+    @property
+    def replaced(self) -> str:
+        """What the form says of a field that shows another character."""
+        return (
+            f'{super().replaced} A description can show a line break instead, '
+            'and an edit of the description stores the line break.'
+        )
+
     def filled(self, texts: Mapping[str, Any]) -> Self:
         """The page with `texts`, and a new description as its list keeps it.
 

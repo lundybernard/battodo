@@ -82,7 +82,7 @@ FormScroll {
 }
 
 FormRow {
-    height: 1;
+    height: auto;
 }
 
 /* The padded labels in `form_page.py` and `task_page.py` share this width. */
@@ -92,6 +92,15 @@ FormRow > Static {
 
 FormRow > FormField {
     width: 1fr;
+}
+
+/* The box of a description: a longer text scrolls inside it. */
+FormRow > FormBox {
+    width: 1fr;
+    height: auto;
+    min-height: 3;
+    max-height: 40vh;
+    padding: 0;
 }
 
 BlockText {

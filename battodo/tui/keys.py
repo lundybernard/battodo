@@ -80,6 +80,8 @@ class FormKeys:
         """
         last_name, pause = self._last_name, time - self._last_time
         self._last_name, self._last_time = name, time
+        if lines and name in ('enter', _LINE_FEED):
+            return Role.LINE
         repeats = name == last_name and name in _ONCE and pause < REPEAT
         holds, self._repeats = repeats and self._repeats, repeats
         if holds:

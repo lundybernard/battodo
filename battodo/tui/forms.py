@@ -17,8 +17,8 @@ from textual.geometry import Size
 from textual.message import Message
 from textual.widget import Widget
 from textual.widgets import Footer, Input, Static
-from textual.widgets.input import Selection
 
+from .form_box import FormBox
 from .form_page import Field, FormPage
 from .keys import FormKeys, Role
 from .models import with_notices
@@ -30,6 +30,8 @@ from .text import in_place
 
 # The keys that a form takes while its write runs.
 _QUIT_KEYS = ('ctrl+c', 'ctrl+q')
+# The role of a key shows that the save before it was a part of a paste.
+_TEXT_ROLES = (Role.PASS_AFTER_BREAK, Role.BREAK, Role.LINE)
 # A paste stands in the row of the keys under this name.
 _PASTE = 'paste'
 _AGAIN = 'press escape again to drop what you typed'
@@ -44,13 +46,17 @@ class FormScreen(FreshScreen[None]):
 
     BINDINGS: ClassVar[list[BindingType]] = [
         Binding('escape', 'leave', 'Back'),
+        Binding('ctrl+down', 'scroll_banner(1)', show=False),
+        Binding('ctrl+up', 'scroll_banner(-1)', show=False),
     ]
     # What the form says of the last key, below the notices of a write.
     _hint = ''
     # The save that waits for the text of a paste.
     _held: TimerHandle | None = None
+    # Whether the last key can be a line break: a ctrl+s in a paste is none.
+    _ends = False
     # The place where a line break of a paste waits for the text after it.
-    _broken: 'tuple[FormField, Selection] | None' = None
+    _broken: 'tuple[_AnyField, object] | None' = None
     # Whether the last key was an Escape that asked for a second one.
     _leaving = False
 
@@ -124,7 +130,11 @@ class FormScreen(FreshScreen[None]):
             if self.is_fresh(event):
                 self.focus_next()
 
-    def _receive(self, field: 'FormField', event: Key | Paste) -> bool:
+    def on_text_area_changed(self) -> None:
+        """Say the same of a field with several lines."""
+        self.on_input_changed()
+
+    def _receive(self, field: '_AnyField', event: Key | Paste) -> bool:
         """Do what a key or a paste in `field` stands for.
 
         The answer says whether the field, or the program, goes on with a
@@ -135,11 +145,11 @@ class FormScreen(FreshScreen[None]):
         if not (self.is_active and self.is_fresh(event)):
             return False
         name = event.key if isinstance(event, Key) else _PASTE
-        role = self._keys.role(name, event.time)
-        if self._held and role in (Role.PASS_AFTER_BREAK, Role.BREAK):
+        role = self._keys.role(name, event.time, lines=field.has_lines)
+        if self._held and role in _TEXT_ROLES:
             self._held.cancel()
             self._held = None
-            self._broken = (field, field.selection)
+            self._broken = (field, field.selection) if self._ends else None
             if name in _QUIT_KEYS:
                 # A quit would drop a form that the user can mean to send.
                 return False
@@ -151,6 +161,7 @@ class FormScreen(FreshScreen[None]):
             if self._leaving and name == 'escape':
                 self._say(_WAIT)
             return False
+        self._ends = name != 'ctrl+s'
         self._end_line(field, event, role)
         # The bindings would run after the keys that wait for the field.
         if name == 'escape':
@@ -164,23 +175,27 @@ class FormScreen(FreshScreen[None]):
             return False
         if isinstance(event, Paste):
             field.put(event.text)
-        return role is not Role.BREAK
+        if role is Role.LINE:
+            field.put('\n')
+        return role not in (Role.BREAK, Role.LINE)
 
     def _end_line(
-        self, field: 'FormField', event: Key | Paste, role: Role
+        self, field: '_AnyField', event: Key | Paste, role: Role
     ) -> None:
         """Put a space for the last line break, if `event` is more text.
 
         A click can move the cursor away from the line break, and no space
         follows then. Every key but a tab drops the line break: the text after
-        a tab of a paste still comes to the same field.
+        a tab of a paste still comes to the same field. In a field with several
+        lines, a line break never waits.
         """
         here = (field, field.selection)
         is_text = isinstance(event, Paste) or event.is_printable
-        if is_text and self._broken == here:
+        if is_text and self._broken == here and not field.has_lines:
             field.put(' ')
         if not (isinstance(event, Key) and event.key == 'tab'):
-            self._broken = here if role is Role.BREAK else None
+            is_break = role is Role.BREAK and self._ends
+            self._broken = here if is_break else None
 
     def _say(self, hint: str) -> None:
         """Show `hint`, or none if it is empty, in place of the last one."""
@@ -266,7 +281,8 @@ class FormRow(Horizontal):
         super().__init__()
         self.field = field
         self._label = Static(Content(field.label))
-        self._input = FormField(field, receive)
+        kind = FormBox if field.has_lines else FormField
+        self._input: _AnyField = kind(field, receive)
 
     def compose(self) -> ComposeResult:
         """The widgets of the row."""
@@ -302,8 +318,6 @@ class FormField(Input):
         Binding('enter', 'screen.send', 'Save', key_display='⏎ ^s'),
         Binding('up', 'app.focus_previous', show=False),
         Binding('down', 'app.focus_next', show=False),
-        Binding('ctrl+down', 'screen.scroll_banner(1)', show=False),
-        Binding('ctrl+up', 'screen.scroll_banner(-1)', show=False),
     ]
     has_lines = False
 
@@ -375,7 +389,8 @@ class FormField(Input):
         return Content(in_place(self.value)[:position]).cell_length
 
 
-Receive = Callable[[FormField, Key | Paste], bool]
+_AnyField = FormField | FormBox
+Receive = Callable[[_AnyField, Key | Paste], bool]
 
 
 class ShownText(Highlighter):
