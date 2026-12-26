@@ -561,6 +561,12 @@ Every other command that reads the source refuses a directory with no
 not a btodo source: run btodo init, or correct source_dir`. Show the user
 the path, and ask which of the two applies.
 
+Each command that reads the source, and `init`, exits 1 and writes nothing
+on a `source_dir` that no directory can have. It prints `source_dir leads
+into a loop of symbolic links: '<path>'`, or `source_dir must hold no null
+character, not '<value>'`. Show the line to the user, who corrects the value
+or the links.
+
 `btodo init` creates no list. `btodo list <list> create` makes the first
 one, and the journal then holds the lists of the source.
 Until the history holds an event, a source whose files hold no `## Open`
@@ -634,7 +640,8 @@ levels on stderr.
 
 An unquoted `top = 3` reaches the decoder as a TOML integer. `btodo
 view` then exits 1 and prints `'int' object has no attribute
-'isdecimal'` to stderr.
+'isdecimal'` to stderr. btodo refuses a quoted `top` of more than 4300
+digits with `the item count must hold at most 4300 digits, not <count>`.
 
 The config file is resolved in this order:
 
