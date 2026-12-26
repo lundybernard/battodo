@@ -305,6 +305,7 @@ class Session:
             tags=edit.given('tags'),
             loe=edit.given('loe'),
             repeat=edit.given('repeat'),
+            description=edit.given('description'),
             reopen=False,
         )
 

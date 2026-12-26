@@ -21,8 +21,8 @@ from .outcome import (
 from .text import error_text, shortened
 
 # The most characters of a stored text in the message of a refused save. With
-# six such texts, it stays within the 500 characters that a banner shows.
-_LIMIT = 36
+# seven such texts, it stays within the 500 characters that a banner shows.
+_LIMIT = 28
 
 
 @dataclass(frozen=True)
@@ -219,9 +219,15 @@ def _values(names: tuple[str, ...], texts: '_Texts') -> str:
 
 
 def _value(name: str, text: str) -> str:
-    """A field with its new text, or the words for a cleared one."""
+    """A field with its new text, or the words for a cleared one.
+
+    A message is one line, so of a longer text it shows the first line.
+    """
     word = field_word(name)
-    return f'{word} {quoted(text)}' if text else f'no {word}'
+    if not text:
+        return f'no {word}'
+    first, *more = text.split('\n')
+    return f'{word} {quoted(f"{first}…" if more else first)}'
 
 
 @dataclass(frozen=True)
@@ -246,7 +252,15 @@ class _Texts:
             task.fields.get(name, '')
             for name in ('DUE', 'P', 'TAGS', 'LOE', 'REPEAT')
         )
-        return cls(task.title, due, priority, tags, loe, repeat, '')
+        return cls(
+            task.title,
+            due,
+            priority,
+            tags,
+            loe,
+            repeat,
+            task.description or '',
+        )
 
     @property
     def short(self) -> '_Texts':
