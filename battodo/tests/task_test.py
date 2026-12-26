@@ -182,21 +182,32 @@ class TaskTests(TestCase):
 
             t.assertEqual(
                 completion.mock_calls,
-                [call(t.tk, None, False), call().write(sentinel.author)],
+                [
+                    call(t.tk, None, False, 'finish'),
+                    call().write(sentinel.author),
+                ],
             )
             t.assertIs(ret, completion.return_value)
 
-        with t.subTest('a scratch with attributes: both reach the close'):
+        with t.subTest('each input reaches the close'):
             completion.reset_mock()
 
             ret = t.tk.complete(
-                sentinel.attrs, sentinel.scratched, author=sentinel.author
+                sentinel.attrs,
+                sentinel.scratched,
+                sentinel.last_subtask,
+                author=sentinel.author,
             )
 
             t.assertEqual(
                 completion.mock_calls,
                 [
-                    call(t.tk, sentinel.attrs, sentinel.scratched),
+                    call(
+                        t.tk,
+                        sentinel.attrs,
+                        sentinel.scratched,
+                        sentinel.last_subtask,
+                    ),
                     call().write(sentinel.author),
                 ],
             )

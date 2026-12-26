@@ -14,6 +14,7 @@ from ...tests.samples import (
 )
 from ..completion import (
     Completion,
+    LastSubtaskError,
     RepeatingSubtaskError,
     TaskCompletion,
     TaskNode,
@@ -83,12 +84,14 @@ class CompletionTests(TestCase):
         ret = t.co.task_id
         t.assertEqual(ret, 'zz01ab')
 
+    @patch.object(Completion, '_refuse_last_subtask', autospec=True)
     @patch.object(Completion, '_refuse_repeating_subtask', autospec=True)
     @patch.object(Completion, '_document', new_callable=PropertyMock)
     def test__text(
         t,
         document: PropertyMock,
         refuse_repeating_subtask: MagicMock,
+        refuse_last_subtask: MagicMock,
     ) -> None:
         document.return_value = MagicMock(spec=['text'])
 
@@ -108,6 +111,21 @@ class CompletionTests(TestCase):
                 _ = t.co._text
 
             t.assertEqual(str(caught.exception), 'a refused completion')
+            document.assert_not_called()
+
+        with t.subTest('a refused last subtask reads no document'):
+            refuse_repeating_subtask.reset_mock()
+            refuse_repeating_subtask.side_effect = None
+            refuse_last_subtask.reset_mock()
+            document.reset_mock()
+            refusal = ValueError('a refused last subtask')
+            refuse_last_subtask.side_effect = refusal
+
+            with t.assertRaises(ValueError) as caught:
+                _ = t.co._text
+
+            t.assertEqual(str(caught.exception), 'a refused last subtask')
+            refuse_last_subtask.assert_called_once_with(t.co)
             document.assert_not_called()
 
     @patch.object(Completion, '_subtask_selector', new_callable=PropertyMock)
@@ -147,6 +165,74 @@ class CompletionTests(TestCase):
             # Nothing to refuse: the call returns.
             t.co._scratched = True
             t.co._refuse_repeating_subtask()
+
+    @patch.object(Completion, '_root', new_callable=PropertyMock)
+    @patch.object(Completion, '_completes_root', new_callable=PropertyMock)
+    def test__refuse_last_subtask(
+        t, completes_root: PropertyMock, root: PropertyMock
+    ) -> None:
+        completes_root.return_value = True
+        t.child.children = [grandchild_node()]
+        root.return_value = t.parent
+
+        with t.subTest('default parameters: the close is written'):
+            # Nothing to refuse: the call returns.
+            t.co._refuse_last_subtask()
+
+        with t.subTest('a close that completes the top-level task'):
+            completes_root.reset_mock()
+            root.reset_mock()
+            t.co._last_subtask = 'refuse'
+
+            with t.assertRaises(LastSubtaskError) as caught:
+                t.co._refuse_last_subtask()
+
+            t.assertEqual(caught.exception.title, 'A task')
+            t.assertEqual(caught.exception.task_id, 'ta01ab')
+            t.assertIs(caught.exception.repeats, False)
+            # An open one, the one below it, and a closed one.
+            t.assertEqual(caught.exception.subtask_count, 3)
+
+        with t.subTest('one that reschedules it'):
+            completes_root.reset_mock()
+            root.reset_mock()
+            t.parent.fields = {'REPEAT': '7d'}
+
+            with t.assertRaises(LastSubtaskError) as caught:
+                t.co._refuse_last_subtask()
+
+            t.assertIsNone(caught.exception.task_id)
+            t.assertIs(caught.exception.repeats, True)
+
+        with t.subTest('one that leaves it open'):
+            # Nothing to refuse: the call returns.
+            completes_root.reset_mock()
+            completes_root.return_value = False
+            t.co._refuse_last_subtask()
+
+    def test__completes_root(t) -> None:
+        t.co._lines = Mock(spec=['root_done'], root_done=True)
+
+        with t.subTest('a subtask whose close completes it'):
+            ret = t.co._completes_root
+            t.assertIs(ret, True)
+
+        with t.subTest('a subtask whose close leaves it open'):
+            t.co._lines.root_done = False
+            ret = t.co._completes_root
+            t.assertIs(ret, False)
+
+        with t.subTest('the close of the top-level task itself'):
+            t.co._lines.root_done = True
+            t.task.node = t.parent
+
+            ret = t.co._completes_root
+
+            t.assertIs(ret, False)
+
+    def test__root(t) -> None:
+        ret = t.co._root
+        t.assertIs(ret, t.parent)
 
     def test__repeating_subtasks(t) -> None:
         t.task.node = Mock(spec=TaskNode)

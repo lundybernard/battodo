@@ -68,6 +68,40 @@ class RepeatingSubtaskError(RefusalError):
         self.selector = selector
 
 
+class LastSubtaskError(RefusalError):
+    """The close of a subtask also completes its top-level task.
+
+    Only a caller that asks for this refusal gets it.
+
+    Parameters
+    ----------
+    title : str or None
+        The title of the top-level task.
+    task_id : str or None
+        The id of that task, or None where its line holds none.
+    repeats : bool
+        Whether that task repeats. It then opens again with its next due
+        date and without its subtasks.
+    subtask_count : int
+        The count of the subtasks below that task, at any depth, open and
+        closed.
+    """
+
+    def __init__(
+        self,
+        title: str | None,
+        task_id: str | None,
+        *,
+        repeats: bool,
+        subtask_count: int,
+    ) -> None:
+        self.title = title
+        self.task_id = task_id
+        self.repeats = repeats
+        self.subtask_count = subtask_count
+        raise NotImplementedError
+
+
 class NestedMoveError(RefusalError):
     """A subtask is given a list, and it moves only with its task.
 

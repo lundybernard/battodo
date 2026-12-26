@@ -22,6 +22,7 @@ from .lists import TodoSource
 from .mutate import (
     Annotation,
     Completion,
+    LastSubtask,
     Reopen,
     SubtaskAddition,
     Update,
@@ -190,6 +191,7 @@ class Task:
         self,
         attrs: dict[str, str] | None = None,
         scratched: bool = False,
+        last_subtask: LastSubtask = 'finish',
         *,
         author: Author,
     ) -> Completion:
@@ -201,6 +203,9 @@ class Task:
             The attributes of the close, by key.
         scratched : bool
             Whether the close abandons the task without completing it.
+        last_subtask : LastSubtask
+            Whether to write or to refuse the close of a subtask that
+            also completes its top-level task.
         author : Author
             Whom each event names.
 
@@ -219,8 +224,11 @@ class Task:
         RefusalError
             An open subtask below a completed task repeats. Each refusal
             is raised before anything is written.
+        LastSubtaskError
+            `last_subtask` is 'refuse', and the close of the subtask also
+            completes its top-level task.
         """
-        completion = Completion(self, attrs, scratched)
+        completion = Completion(self, attrs, scratched, last_subtask)
         completion.write(author)
         return completion
 
