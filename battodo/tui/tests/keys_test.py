@@ -1,6 +1,6 @@
 from unittest import TestCase
 
-from ..keys import FormKeys, Role
+from ..keys import FormKeys, Press, Role, TickKeys
 
 AFTER_BREAK = Role.PASS_AFTER_BREAK
 
@@ -85,3 +85,69 @@ class FormKeysTests(TestCase):
                         Role.DROP,
                     ],
                 )
+
+
+class TickKeysTests(TestCase):
+    """Unit tests for battodo.tui.keys.TickKeys."""
+
+    def test_press(t) -> None:
+        # Each case: the keys with their times. The page of the task gets the
+        # keys after the `|`, and another screen gets those before it.
+        for label, keys, expected in (
+            ('the Enter that opens the page', 'enter 0 | space 1', Press.PASS),
+            ('a cursor key', '| down 0 space 0.05', Press.PASS),
+            ('a letter that moves the cursor', '| G 0 space 1', Press.PASS),
+            ('a paste of cursor letters', '| j 0 space 0.04', Press.WAIT),
+            ('a cursor key of another screen', 'j 0 | space 9', Press.WAIT),
+            ('an Enter on the page', '| enter 0 space 9', Press.WAIT),
+            ('another key', '| r 0 space 9', Press.WAIT),
+            ('no key before', '| space 9', Press.WAIT),
+            ('right after a text', '| a 0 j 1 space 1.9', Press.WAIT),
+            ('2 seconds after a text', '| a 0 j 1 space 2', Press.PASS),
+            ('a text, then an Enter', 'a 0 enter 1 | space 1', Press.WAIT),
+            ('the Enter is no text', 'enter 0 | j 0 space 1', Press.PASS),
+            ('an Enter as text', '| enter 0 j 1 space 1', Press.WAIT),
+            ('a second space', '| a 0 space 2 space 3', Press.PASS),
+            ('a second space too soon', '| a 0 space 0 space 1', Press.WAIT),
+            ('a held space', '| j 0 space 0 space 0.9', Press.DROP),
+            ('held from another screen', 'space 0 | space 0', Press.DROP),
+            ('a click on the footer', '| j 0 click 0', Press.WAIT),
+            ('a space after a click', '| j 0 click 0 space 1', Press.PASS),
+            ('a key that is no space', '| a 0 d 0', Press.PASS),
+        ):
+            with t.subTest(label):
+                tick_keys = TickKeys()
+                for page, part in enumerate(keys.split('|')):
+                    names, times = part.split()[::2], part.split()[1::2]
+                    for name, time in zip(names, times):
+                        typed = name != 'click'
+                        tick_keys.note(
+                            name if typed else 'space',
+                            float(time),
+                            page,
+                            typed=typed,
+                        )
+
+                ret = tick_keys.press
+
+                t.assertIs(ret, expected)
+
+    def test_note_paste(t) -> None:
+        for label, keys, expected in (
+            ('a space at once', 'space 0', Press.WAIT),
+            ('a space later', 'space 9', Press.WAIT),
+            ('within 2 seconds', 'j 1 space 1.9', Press.WAIT),
+            ('after 2 seconds', 'j 1 space 2', Press.PASS),
+        ):
+            with t.subTest(label):
+                tick_keys = TickKeys()
+                tick_keys.note('j', -9.0, 'a page', typed=True)
+
+                tick_keys.note_paste(0.0)
+
+                names, times = keys.split()[::2], keys.split()[1::2]
+                for name, time in zip(names, times):
+                    tick_keys.note(name, float(time), 'a page', typed=True)
+                ret = tick_keys.press
+
+                t.assertIs(ret, expected)
