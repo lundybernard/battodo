@@ -223,12 +223,14 @@ class FormScreen(FreshScreen[None]):
             row.mark(refused=row.field.name == name)
 
     def follow(self, outcome: Outcome) -> None:
-        """Show the target of the next send, and mark the field of a refusal.
+        """Show the change of the next send, and mark the field of a refusal.
 
         The screen below follows the outcome too.
         """
-        self._page = self._page.after(outcome)
+        self._page = self._filled.after(outcome)
         self._target.show(self._page.target)
+        for row, field in zip(self._rows, self._page.fields):
+            row.fill(field.text)
         self._below.follow(outcome)
         if not outcome.written:
             self._mark(outcome.field)
@@ -283,6 +285,10 @@ class FormRow(Horizontal):
     def text(self) -> str:
         """The text of the field, as the user typed it."""
         return self._input.value
+
+    def fill(self, text: str) -> None:
+        """Put a raw text in the field. The same text moves no cursor."""
+        self._input.value = text
 
     def mark(self, *, refused: bool) -> None:
         """Mark a refused field and go to it, or take the mark away."""
