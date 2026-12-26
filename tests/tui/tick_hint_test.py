@@ -9,7 +9,7 @@ from battodo.tui.task_screen import TaskScreen
 from tests.sources import source_dir, write
 
 from .apps import shown, todo_app
-from .closes import after_real_keys, key_at, settled, written
+from .closes import after_real_keys, key_at, settled, unchanged, written
 from .outline_test import TASK, THREE, under_cursor
 from .tick_test import SIZES, WAIT, press_at
 
@@ -71,6 +71,7 @@ class TickHintTests(IsolatedAsyncioTestCase):
             await pilot.press('j', 'enter')
             app.post_message(paste)
             await press_at(pilot, t.start + 0.125, ' ')
+            await unchanged(pilot)
             ret = shown(app, '#banner')
 
         t.assertEqual(ret, WAIT)
@@ -88,6 +89,7 @@ class TickHintTests(IsolatedAsyncioTestCase):
             assert isinstance(page, TaskScreen)
             painted_at = page._shown_at
             await press_at(pilot, painted_at, ' ')
+            await unchanged(pilot)
             early = (shown(app, '#banner'), len(written(t.source)))
             await press_at(pilot, painted_at + 1, ' ')
             late = (shown(app, '#banner'), len(written(t.source)))
@@ -108,6 +110,7 @@ class TickHintTests(IsolatedAsyncioTestCase):
                     for time, name in ((0.0, ' '), (2.0, ' '), (3.0, 'j')):
                         await press_at(pilot, t.start + time, name)
                         ret.append(' '.join(shown(app, '#banner').split()))
+                    await unchanged(pilot)
 
                 t.assertEqual(ret, [TALL, TALL, ''])
                 t.assertEqual(written(t.source), [])
@@ -123,6 +126,7 @@ class TickHintTests(IsolatedAsyncioTestCase):
             await pilot.press('j', 'enter')
             for time, name in ((0.0, 'a'), (0.5, ' '), (3.0, ' '), (4.0, ' ')):
                 await press_at(pilot, t.start + time, name)
+                await unchanged(pilot)
                 ret.append((shown(app, '#banner'), len(written(t.source))))
             line = under_cursor(app)
 

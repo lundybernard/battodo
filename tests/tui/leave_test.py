@@ -8,7 +8,7 @@ from unittest import IsolatedAsyncioTestCase
 from textual.events import Paste
 
 from .apps import shown, todo_app
-from .closes import after_real_keys, close_source, key_at, settled
+from .closes import after_real_keys, close_source, key_at, unchanged
 from .form_fields import added, fill, forms, labels, no_burst, send, typed
 
 AGAIN = 'press escape again to drop what you typed'
@@ -79,8 +79,7 @@ class LeaveTests(IsolatedAsyncioTestCase):
                     await fill(pilot, '', '', text)
                     for time, name in keys:
                         app.post_message(key_at(start + time, name))
-                    await settled(pilot)
-                    await pilot.pause(0)
+                    await unchanged(pilot)
                     ret = (forms(app), shown(app, '#banner'))
 
                 t.assertEqual(ret, expected)
@@ -98,7 +97,7 @@ class LeaveTests(IsolatedAsyncioTestCase):
             paste.time = start + 1
             app.post_message(paste)
             app.post_message(key_at(start + 2, 'escape'))
-            await settled(pilot)
+            await unchanged(pilot)
             ret = (forms(app), typed(app)[0], shown(app, '#banner'))
 
         t.assertEqual(ret, (1, 'Ab', AGAIN))
@@ -111,6 +110,7 @@ class LeaveTests(IsolatedAsyncioTestCase):
             await fill(pilot, 'A')
             app.screen.set_focus(None)
             await pilot.press('escape', 'escape')
+            await unchanged(pilot)
             ret = (forms(app), shown(app, '#banner'))
             app.screen.set_focus(None)
             await pilot.press('ctrl+q')

@@ -8,7 +8,7 @@ from textual.events import Paste
 from battodo.lock import SourceLock
 
 from .apps import todo_app
-from .closes import close_source, settled, until
+from .closes import close_source, unchanged, until
 from .form_fields import added, fill, focused, forms, no_burst, send, typed
 
 LINES = 'a [b]\nb\r\n\nc\n'
@@ -29,7 +29,7 @@ class PasteTests(IsolatedAsyncioTestCase):
             app.post_message(Paste(LINES))
             await pilot.press('down')
             app.post_message(Paste('q'))
-            await settled(pilot)
+            await unchanged(pilot)
             ret = (forms(app), typed(app), focused(app))
 
         t.assertEqual(ret, (1, ['xa [b] b  cy', 'q', '', ''], 1))
@@ -42,6 +42,7 @@ class PasteTests(IsolatedAsyncioTestCase):
             await pilot.press('o')
             app.copy_to_clipboard('a [b]\nb\n\nc\n')
             await pilot.press('ctrl+v')
+            await unchanged(pilot)
             ret = (forms(app), typed(app)[0])
 
         t.assertEqual(ret, (1, 'a [b] b  c'))
@@ -67,7 +68,7 @@ class PasteTests(IsolatedAsyncioTestCase):
             early = Paste('a')
             await pilot.press('o')
             app.post_message(early)
-            await settled(pilot)
+            await unchanged(pilot)
             ret = typed(app)
 
         t.assertEqual(ret, [''] * 4)
@@ -80,7 +81,7 @@ class PasteTests(IsolatedAsyncioTestCase):
             await pilot.press('o')
             app.screen.set_focus(None)
             app.post_message(Paste('a\n'))
-            await settled(pilot)
+            await unchanged(pilot)
             ret = (forms(app), typed(app), app.return_code)
 
         t.assertEqual(ret, (1, [''] * 4, None))
@@ -99,7 +100,7 @@ class PasteTests(IsolatedAsyncioTestCase):
                 await pilot.pause()
                 await pilot.pause()
                 ret = typed(app)[0]
-            await settled(pilot)
+            await unchanged(pilot)
 
         t.assertEqual(ret, 'A new task')
         t.assertEqual(len(added(t.source)), 1)
@@ -114,7 +115,7 @@ class PasteTests(IsolatedAsyncioTestCase):
             await fill(pilot, 'A new task')
             await pilot.press('enter')
             app.post_message(Paste('a'))
-            await settled(pilot)
+            await unchanged(pilot)
             ret = (forms(app), typed(app)[0])
 
         t.assertEqual(ret, (1, 'A new task a'))

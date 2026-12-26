@@ -14,6 +14,7 @@ from .closes import (
     no_burst_time,
     no_quiet_time,
     settled,
+    unchanged,
     written,
 )
 from .outline_test import TASK, THREE, under_cursor
@@ -63,7 +64,7 @@ class LastTickTests(IsolatedAsyncioTestCase):
                             # No other key confirms.
                             await pilot.press('space', 'enter', 'd', 'x')
                             await pilot.press(leave)
-                            await settled(pilot)
+                            await unchanged(pilot)
                             banner = shown(app, '#banner')
                             depth = len(app.screen_stack)
                             line = under_cursor(app)
@@ -132,7 +133,7 @@ class LastTickTests(IsolatedAsyncioTestCase):
                     await settled(pilot)
                     run_cli(['task', *args], {SOURCE_VAR: str(source)})
                     await pilot.press('y')
-                    await settled(pilot)
+                    await unchanged(pilot)
                     banner = shown(app, '#banner')
                     depth = len(app.screen_stack)
 
@@ -193,6 +194,7 @@ class LastTickTests(IsolatedAsyncioTestCase):
                     write(source, 'a-list', *lines)
                     before = file_texts(source)
                     await press_at(pilot, start, 'y')
+                    await unchanged(pilot)
                     question = shown(app, '#question').splitlines()[:4]
                     after = file_texts(source)
                     await press_at(pilot, start + 2, 'y')
@@ -310,7 +312,7 @@ class LastTickTests(IsolatedAsyncioTestCase):
             run_cli(['task', 'st01ab', 'done'], {SOURCE_VAR: str(t.source)})
             before = written(t.source)
             await pilot.press('space')
-            await settled(pilot)
+            await unchanged(pilot)
             ret = shown(app, '#question').splitlines()[0]
 
         t.assertEqual(ret, QUESTION)
@@ -322,7 +324,7 @@ class LastTickTests(IsolatedAsyncioTestCase):
         async with app.run_test(size=(200, 24)) as pilot:
             with SourceLock(t.source):
                 await pilot.press('j', 'enter', 'space', 'escape')
-            await settled(pilot)
+            await unchanged(pilot)
             depth = len(app.screen_stack)
             banner = shown(app, '#banner')
 

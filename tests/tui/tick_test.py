@@ -21,6 +21,7 @@ from .closes import (
     key_at,
     no_burst_time,
     settled,
+    unchanged,
     written,
 )
 from .outline_test import TASK, THREE, long_source, under_cursor
@@ -135,7 +136,7 @@ class TickTests(IsolatedAsyncioTestCase):
 
                     async with app.run_test(size=size) as pilot:
                         await pilot.press('j', 'enter', 'j', 'space')
-                        await settled(pilot)
+                        await unchanged(pilot)
                         banner = shown(app, '#banner')
                         depth = len(app.screen_stack)
 
@@ -166,7 +167,7 @@ class TickTests(IsolatedAsyncioTestCase):
                     await pilot.press('j', 'enter', 'j')
                     write(t.source, 'a-list', TASK, one, line, three)
                     await pilot.press('space')
-                    await settled(pilot)
+                    await unchanged(pilot)
                     banner = shown(app, '#banner')
 
                 t.assertEqual(banner, message)
@@ -180,7 +181,7 @@ class TickTests(IsolatedAsyncioTestCase):
                 await pilot.press('j', 'enter', 'space', 'j', 'space')
                 banner = shown(app, '#banner')
                 held = written(t.source)
-            await settled(pilot)
+            await unchanged(pilot)
             line = under_cursor(app)
 
         t.assertEqual(
@@ -241,6 +242,7 @@ class TickGuardTests(IsolatedAsyncioTestCase):
                         for place, name in enumerate('buy milk g jk mint '):
                             time = t.start + place * pause
                             await press_at(pilot, time, name)
+                        await unchanged(pilot)
                         banner = shown(app, '#banner')
                         depth = len(app.screen_stack)
 
@@ -253,6 +255,7 @@ class TickGuardTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press('j', 'enter', 'a', 'space')
+            await unchanged(pilot)
             ret = shown(app, '#banner')
 
         t.assertEqual(ret, '')
@@ -271,6 +274,7 @@ class TickGuardTests(IsolatedAsyncioTestCase):
                 (3.0, ' '),
             ):
                 await press_at(pilot, t.start + time, name)
+                await unchanged(pilot)
                 ret.append((shown(app, '#banner'), len(written(t.source))))
 
         hint = (WAIT, 0)
@@ -296,6 +300,7 @@ class TickGuardTests(IsolatedAsyncioTestCase):
                     await pilot.press('j', 'enter')
                     for time in (0.0, 0.75, 0.875, 1.0, 1.125, 2.0):
                         await press_at(pilot, t.start + time, ' ')
+                    await unchanged(pilot)
                     banner = shown(app, '#banner')
 
                 t.assertEqual(banner, message)
@@ -315,8 +320,7 @@ class TickGuardTests(IsolatedAsyncioTestCase):
                         app.post_message(a_key(t.start, name))
                         for _ in range(turns):
                             await sleep(0)
-                    await pilot.pause()
-                    await settled(pilot)
+                    await unchanged(pilot)
                     line = under_cursor(app)
 
                 # An early space shows the line, and ticks nothing.
@@ -336,7 +340,7 @@ class TickGuardTests(IsolatedAsyncioTestCase):
                     await pilot.press('j', 'enter', 'G', 'G')
                     away = under_cursor(app)
                     await pilot.press('space')
-                    await settled(pilot)
+                    await unchanged(pilot)
                     back = under_cursor(app)
                     depth = len(app.screen_stack)
 
@@ -360,6 +364,7 @@ class TickGuardTests(IsolatedAsyncioTestCase):
                 (3.0, ' '),
             ):
                 await press_at(pilot, t.start + time, name)
+                await unchanged(pilot)
                 ret.append((shown(app, '#banner'), len(written(t.source))))
             line = under_cursor(app)
 
@@ -388,6 +393,7 @@ class TickGuardTests(IsolatedAsyncioTestCase):
                     line = under_cursor(app)
                     for name in names:
                         await press_at(pilot, t.start, name)
+                    await unchanged(pilot)
                     ret = (shown(app, '#banner'), len(written(source)))
 
                 # The group is open again, and its subtask is gone.
@@ -410,7 +416,7 @@ class TickGuardTests(IsolatedAsyncioTestCase):
             rows = app.screen.query('#task > Static')
             await pilot.click(rows[3])
             await pilot.click(rows[3])
-            await settled(pilot)
+            await unchanged(pilot)
             line = under_cursor(app)
 
         t.assertEqual(banner, WAIT)
@@ -425,6 +431,7 @@ class TickGuardTests(IsolatedAsyncioTestCase):
             with SourceLock(t.source):
                 await pilot.press('j', 'enter', 'space')
                 await settled(pilot)
+            await unchanged(pilot)
             banner = shown(app, '#banner')
             line = under_cursor(app)
 
@@ -455,8 +462,7 @@ class TickPasteTests(IsolatedAsyncioTestCase):
                             app.post_message(a_key(time, name))
                             if waits:
                                 await pilot.pause()
-                        await pilot.pause()
-                        await settled(pilot)
+                        await unchanged(pilot)
 
                     t.assertEqual(ticked(source), [])
 

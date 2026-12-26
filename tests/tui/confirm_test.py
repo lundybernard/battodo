@@ -22,6 +22,7 @@ from .closes import (
     no_quiet_time,
     questions,
     settled,
+    unchanged,
     until,
     written,
 )
@@ -54,7 +55,7 @@ class QuietTimeTests(IsolatedAsyncioTestCase):
                 (1.625, 'y'),
             ):
                 app.post_message(key_at(t.start + time, name))
-                await settled(pilot)
+                await unchanged(pilot)
                 ret.append((questions(app), len(written(t.source))))
 
         t.assertEqual(ret, [(1, 0)] * 7 + [(0, 1)])
@@ -94,7 +95,7 @@ class ConfirmTests(IsolatedAsyncioTestCase):
                     early = Key(key, key)
                     await pilot.press('d')
                     app.post_message(early)
-                    await settled(pilot)
+                    await unchanged(pilot)
                     ret = questions(app)
 
                 t.assertEqual(ret, 1)
@@ -108,7 +109,7 @@ class ConfirmTests(IsolatedAsyncioTestCase):
 
         async with app.run_test() as pilot:
             await pilot.press('j', 'enter', 'd', 'y')
-            await settled(pilot)
+            await unchanged(pilot)
             ret = questions(app)
 
         t.assertEqual(ret, 1)
@@ -133,7 +134,7 @@ class ConfirmTests(IsolatedAsyncioTestCase):
             # The question is on the stack, and it is not painted yet.
             for key in 'yxynxyd':
                 app.post_message(Key(key, key))
-            await settled(pilot)
+            await unchanged(pilot)
             ret = questions(app)
 
         t.assertEqual(ret, 1)
@@ -154,7 +155,7 @@ class ConfirmTests(IsolatedAsyncioTestCase):
             # before it.
             for time in (0.0, 0.5, 1.25, 2.25):
                 app.post_message(key_at(start + time, 'y'))
-                await settled(pilot)
+                await unchanged(pilot)
                 ret.append(questions(app))
 
         t.assertEqual(ret, [1, 1, 1, 0])
@@ -166,11 +167,11 @@ class ConfirmTests(IsolatedAsyncioTestCase):
         async with app.run_test() as pilot:
             await pilot.press('j', 'enter')
             app.post_message(Paste('dy\nxy'))
-            await settled(pilot)
+            await unchanged(pilot)
             asked = questions(app)
             await pilot.press('d')
             app.post_message(Paste('y\ny'))
-            await settled(pilot)
+            await unchanged(pilot)
             ret = questions(app)
 
         t.assertEqual((asked, ret), (0, 1))
@@ -232,11 +233,12 @@ class QuitTests(IsolatedAsyncioTestCase):
                 await pilot.press('j', 'enter', 'd', 'y', 'q')
                 quit_pressed.set()
                 await settled(pilot)
+            await unchanged(pilot)
             ret = app.return_code
             banner = shown(app, '#banner')
             # The quit is over: the next write does not end the program.
             await pilot.press('d', 'y')
-            await settled(pilot)
+            await unchanged(pilot)
             after = app.return_code
             await pilot.press('q')
 
