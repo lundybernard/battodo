@@ -115,11 +115,11 @@ class AdditionPageTests(TestCase):
             parent = Entry('Parent       ', 'A\ufffdtask')
             t.assertEqual(ret, Block('New subtask', (parent, entry)))
 
-    def test_enter_again(t) -> None:
+    def test_save_again(t) -> None:
         for page, kind in ((t.page, 'task'), (t.subtask_page, 'subtask')):
             with t.subTest(kind):
-                ret = page.enter_again
-                t.assertEqual(ret, f'press enter again to add the {kind}')
+                ret = page.save_again('a key')
+                t.assertEqual(ret, f'press a key again to add the {kind}')
 
     def test_lack(t) -> None:
         hint = 'a title is needed: type one, then press enter'
@@ -211,9 +211,9 @@ class EditPageTests(TestCase):
                 )
                 t.assertEqual(ret, Block(f'Edit {kind}', entries))
 
-    def test_enter_again(t) -> None:
-        ret = t.page.enter_again
-        t.assertEqual(ret, 'press enter again to save the task')
+    def test_save_again(t) -> None:
+        ret = t.page.save_again('a key')
+        t.assertEqual(ret, 'press a key again to save the task')
 
     def test_lack(t) -> None:
         no_title = Lack(

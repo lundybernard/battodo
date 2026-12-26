@@ -93,9 +93,7 @@ class FormScreen(FreshScreen[None]):
 
     def on_input_changed(self) -> None:
         """Say that a field shows another character than the user typed."""
-        self._replaced.display = any(
-            in_place(row.text) != row.text for row in self._rows
-        )
+        self._replaced.display = any(row.is_replaced for row in self._rows)
 
     def on_screen_resume(self) -> None:
         """Show the banner, which has no text at first."""
@@ -149,7 +147,8 @@ class FormScreen(FreshScreen[None]):
             self.action_leave()
             return False
         self._leaving = False  # pragma: no mutate
-        self._say(self._page.enter_again if role is Role.BREAK else '')
+        key = 'ctrl+s' if field.has_lines else 'enter'
+        self._say(self._page.save_again(key) if role is Role.BREAK else '')
         if role is Role.SEND:
             self.action_send()
             return False
@@ -266,11 +265,16 @@ class FormRow(Horizontal):
     @property
     def text(self) -> str:
         """The text of the field, as the user typed it."""
-        return self._input.value
+        return self._input.raw_text
+
+    @property
+    def is_replaced(self) -> bool:
+        """Whether the field shows another character than the user typed."""
+        return self._input.is_replaced
 
     def fill(self, text: str) -> None:
         """Put a raw text in the field. The same text moves no cursor."""
-        self._input.value = text
+        self._input.fill(text)
 
     def mark(self, *, refused: bool) -> None:
         """Mark a refused field and go to it, or take the mark away."""
@@ -289,6 +293,7 @@ class FormField(Input):
         Binding('ctrl+down', 'screen.scroll_banner(1)', show=False),
         Binding('ctrl+up', 'screen.scroll_banner(-1)', show=False),
     ]
+    has_lines = False
 
     def __init__(self, field: Field, receive: 'Receive') -> None:
         super().__init__(
@@ -300,6 +305,20 @@ class FormField(Input):
         # A selected text would go at the first letter that the user types.
         self.select_on_focus = False  # pragma: no mutate
         self._receive = receive
+
+    @property
+    def raw_text(self) -> str:
+        """The text as the user typed it."""
+        return self.value
+
+    @property
+    def is_replaced(self) -> bool:
+        """Whether the field shows another character than the text holds."""
+        return in_place(self.value) != self.value
+
+    def fill(self, text: str) -> None:
+        """Put a raw text in the field."""
+        self.value = text
 
     def on_key(self, event: Key) -> None:
         """Drop a key that the form does not take."""

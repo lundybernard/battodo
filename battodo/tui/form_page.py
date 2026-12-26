@@ -115,10 +115,9 @@ class FormPage(ABC, Generic[C]):
         """The name that the record gets, and what the name is worth."""
         return Block('Writer', writer_entries(self._actor))
 
-    @property
     @abstractmethod
-    def enter_again(self) -> str:
-        """What the form says of an Enter that can be a part of a paste."""
+    def save_again(self, key: str) -> str:
+        """What the form says of a save that can be a part of a paste."""
 
     @property
     def replaced(self) -> str:
@@ -181,10 +180,9 @@ class AdditionPage(FormPage[Addition]):
             return ()
         return (Entry('Parent       ', one_line(parent.title)),)
 
-    @property
-    def enter_again(self) -> str:
-        """What the form says of an Enter that can be a part of a paste."""
-        return f'press enter again to add the {self.change.kind}'
+    def save_again(self, key: str) -> str:
+        """What the form says of a save that can be a part of a paste."""
+        return f'press {key} again to add the {self.change.kind}'
 
     @property
     def lack(self) -> Lack | None:
@@ -224,10 +222,9 @@ class EditPage(FormPage[Edit]):
         """The kind of the task, as wide as the other marks."""
         return f'{self.change.kind.capitalize():<13}'
 
-    @property
-    def enter_again(self) -> str:
-        """What the form says of an Enter that can be a part of a paste."""
-        return f'press enter again to save the {self.change.kind}'
+    def save_again(self, key: str) -> str:
+        """What the form says of a save that can be a part of a paste."""
+        return f'press {key} again to save the {self.change.kind}'
 
     @property
     def lack(self) -> Lack | None:
