@@ -135,7 +135,7 @@ class RestorationTests(TestCase):
         parent = parent_node()
         closed, another_closed, still_open = (child_node() for _ in range(3))
         closed.done, closed.fields = True, {'ID': '1c03ef'}
-        another_closed.done, another_closed.fields = True, {'ID': 'gc04gh'}
+        another_closed.done, another_closed.fields = True, {'ID': '1c04gh'}
         still_open.fields = {'ID': '1c03ef'}
         none_closed = a_list([parent], [parent, still_open])
         another_step = a_list([parent], [parent, another_closed])
@@ -364,7 +364,7 @@ class RestorationTests(TestCase):
     ) -> None:
         stream.return_value = Mock(spec=['task_id'], task_id='1c03ef')
         first = a_record({'1c03ef', 'fc01ab'})
-        other = a_record({'gc04gh'})
+        other = a_record({'1c04gh'})
         nested = a_record({'1c03ef'}, nested=True)
         bare = a_record(None)
         last = a_record({'1c03ef'})
@@ -384,7 +384,7 @@ class RestorationTests(TestCase):
             recorded_task.call_args_list,
             [
                 call({'1c03ef', 'fc01ab'}, 0),
-                call({'gc04gh'}, 0),
+                call({'1c04gh'}, 0),
                 call({'1c03ef'}, 0),
             ],
         )
