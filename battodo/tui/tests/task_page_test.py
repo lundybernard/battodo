@@ -1,7 +1,7 @@
 from datetime import date
 from typing import Any
 from unittest import TestCase
-from unittest.mock import Mock
+from unittest.mock import MagicMock, Mock, patch
 
 from ..task_page import (
     Answer,
@@ -16,6 +16,8 @@ from ..task_page import (
     TaskPage,
     cursor_position,
 )
+
+SRC = 'battodo.tui.task_page'
 
 BARE = {
     'title': 'A task',
@@ -185,6 +187,21 @@ class TaskPageTests(TestCase):
             t.category.rows = []
             ret = t.page.outline
             t.assertEqual(ret, ())
+
+    @patch(f'{SRC}.Addition', autospec=True)
+    def test_addition(t, Addition: MagicMock) -> None:
+        below = Addition.return_value.below
+        with t.subTest('an open task'):
+            ret = t.page.addition
+
+            t.assertIs(ret, below.return_value)
+            Addition.assert_called_once_with('a\tlist')
+            below.assert_called_once_with('a\tlist', t.task)
+
+        with t.subTest('a closed task'):
+            t.category.rows = []
+            ret = t.page.addition
+            t.assertIsNone(ret)
 
     def test_notes(t) -> None:
         with t.subTest('the lines of each note'):

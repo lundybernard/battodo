@@ -10,6 +10,11 @@ from typing import Protocol
 from ..lib import RefusalError
 from .text import error_text, shortened
 
+# Why a write needs an id: a title can name another task.
+NO_ID = (
+    'it has no id. On the command line, a note gives it one: '
+    "btodo task '<a part of its title>' note '<a note>'"
+)
 # The most characters of a title inside a message.
 _NAME_LIMIT = 60
 # The field of a refusal, where the terminal UI has another word for it.

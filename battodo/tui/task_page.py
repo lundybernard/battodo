@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from ..lib import LastSubtaskError
 from ..parser import TaskNode
 from ..view import Row, Selection
+from .addition import Addition
 from .closing import Closing
 from .models import Section, TaskKey, banner_text, messages
 from .outcome import quoted
@@ -121,6 +122,14 @@ class TaskPage:
         return Closing.of_task(
             self._key.list_name, self._row.task, scratch=scratch
         )
+
+    @property
+    def addition(self) -> Addition | None:
+        """A new subtask of the task, or None where it is not open any more."""
+        if self._row is None:
+            return None
+        list_name = self._key.list_name
+        return Addition(list_name).below(list_name, self._row.task)
 
 
 class QuestionPage:

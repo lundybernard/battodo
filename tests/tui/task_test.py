@@ -165,8 +165,9 @@ class TaskScreenTests(IsolatedAsyncioTestCase):
             [
                 'j Down',
                 'k Up',
-                'r Read again',
+                'r Read',
                 'space Tick',
+                'o New',
                 'd Done',
                 'x Scratch',
                 'h Back',

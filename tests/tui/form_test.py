@@ -75,15 +75,6 @@ class FormScreenTests(IsolatedAsyncioTestCase):
 
         t.assertEqual(ret, (0, None))
 
-    async def test_task_screen(t) -> None:
-        app = todo_app(t, t.source)
-
-        async with app.run_test() as pilot:
-            await pilot.press('j', 'enter', 'o')
-            ret = forms(app)
-
-        t.assertEqual(ret, 0)
-
     async def test_fields(t) -> None:
         app = todo_app(t, t.source)
 

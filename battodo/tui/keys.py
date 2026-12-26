@@ -8,7 +8,8 @@ from enum import Enum, auto
 from math import inf
 
 # A key that the user holds comes again within this time. The first repeat is
-# the late one: a common delay is 0.66 seconds.
+# the late one: a common delay is 0.66 seconds. `FormKeys.ask` gives the user
+# the same time to read.
 REPEAT = 1.0
 # A terminal that does not mark a paste sends it as keys, and each of them
 # comes within this time after the one before it.
@@ -36,7 +37,8 @@ class Role(Enum):
     SEND = auto()
     # The key is a line break of a paste.
     BREAK = auto()
-    # A repeat of a held key does nothing.
+    # A repeat of a held key does nothing, and so does an Enter that comes too
+    # soon after `ask`.
     DROP = auto()
 
 
@@ -48,6 +50,8 @@ class FormKeys:
     # Whether the last key was a repeat. The first repeat of a held key comes
     # late, and the later ones can come as fast as the keys of a paste.
     _repeats = False
+    # No Enter sends the form before this time.
+    _send_from = -inf
 
     @property
     def wait(self) -> float:
@@ -78,12 +82,22 @@ class FormKeys:
             # repeat of a line break.
             self._last_name = _LINE_FEED
             return Role.BREAK
-        if repeats:
+        if repeats or (name == 'enter' and time < self._send_from):
             return Role.DROP
         if name == 'enter':
             return Role.SEND
         breaks = last_name in ('enter', _LINE_FEED) and pause < _BURST
         return Role.PASS_AFTER_BREAK if breaks else Role.PASS
+
+    def ask(self, time: float) -> None:
+        """Give the user the time to read what another Enter does.
+
+        Parameters
+        ----------
+        time : float
+            The time at which the form shows it.
+        """
+        self._send_from = time + REPEAT
 
 
 class Press(Enum):
@@ -136,13 +150,13 @@ class TickKeys:
         if not (self._opens or self._before.name in _TICK_KEYS):
             self._text_time = self._before.time
 
-    def note_paste(self, time: float) -> None:
-        """Keep a marked paste as a key that is a text.
+    def note_text(self, time: float) -> None:
+        """Keep what is a text for sure, such as a marked paste.
 
         Parameters
         ----------
         time : float
-            The time of the paste.
+            The time of the text.
         """
         self._last = _Noted(time=time)
 
@@ -194,7 +208,7 @@ class TickKeys:
 class _Noted:
     """One key that `TickKeys` keeps, by the parameters of `note`.
 
-    The defaults stand for no key, and an empty name for a paste.
+    The defaults stand for no key, and an empty name for a text.
     """
 
     name: str = ''

@@ -3,6 +3,7 @@
 from asyncio import TimerHandle, get_running_loop
 from collections.abc import Callable
 from itertools import accumulate
+from math import inf
 from typing import ClassVar
 
 from rich.highlighter import Highlighter
@@ -18,12 +19,12 @@ from textual.widget import Widget
 from textual.widgets import Footer, Input, Static
 from textual.widgets.input import Selection
 
-from .form_page import Field, FormChange, FormPage
+from .addition import Addition
+from .form_page import Field, FormPage
 from .keys import FormKeys, Role
 from .models import with_notices
 from .outcome import Outcome
-from .page_screen import Banner, FreshScreen, titled_lines
-from .screens import LineScreen
+from .page_screen import Banner, FreshScreen, PageScreen, titled_lines
 from .session import Session
 from .task_page import Block, Entry
 from .text import in_place
@@ -33,13 +34,8 @@ _QUIT_KEYS = ('ctrl+c', 'ctrl+q')
 # A paste stands in the row of the keys under this name.
 _PASTE = 'paste'
 _NO_TITLE = 'a title is needed: type one, then press enter'
-_ENTER_AGAIN = 'press enter again to add the task'
 _AGAIN = 'press escape again to drop what you typed'
 _WAIT = 'wait a moment, then press escape again'
-_REPLACED = (
-    'A field shows \N{REPLACEMENT CHARACTER} for each character that a '
-    'screen cannot show. The task gets the character that you typed.'
-)
 
 
 class FormScreen(FreshScreen[None]):
@@ -60,16 +56,16 @@ class FormScreen(FreshScreen[None]):
     class Sent(Message):
         """The user sends the form, on `screen`."""
 
-        def __init__(self, screen: 'FormScreen', change: FormChange) -> None:
+        def __init__(self, screen: 'FormScreen', addition: Addition) -> None:
             super().__init__()
             self.screen = screen
-            self.change = change
+            self.addition = addition
 
     def __init__(
         self,
         page: FormPage,
         session: Session,
-        below: LineScreen,
+        below: PageScreen,
         note: Callable[[Key], object],
     ) -> None:
         super().__init__()
@@ -79,8 +75,9 @@ class FormScreen(FreshScreen[None]):
         # The program keeps each key by this call.
         self._note = note
         self._banner = Banner()
+        self._target = BlockText(page.target, id='target')
         self._rows = [FormRow(field, self._receive) for field in page.fields]
-        self._replaced = Static(Content(_REPLACED), id='replaced')
+        self._replaced = Static(Content(page.replaced), id='replaced')
         self._replaced.display = False
         self._keys = FormKeys()
 
@@ -88,7 +85,7 @@ class FormScreen(FreshScreen[None]):
         """The widgets of the screen. A form that is too high scrolls."""
         yield self._banner
         with FormScroll():
-            yield BlockText(self._page.target, id='target')
+            yield self._target
             yield from self._rows
             yield self._replaced
             yield BlockText(self._page.writer, id='writer')
@@ -143,7 +140,7 @@ class FormScreen(FreshScreen[None]):
         if self._session.writes:
             return name in _QUIT_KEYS
         if role is Role.DROP:
-            if self._leaving:
+            if self._leaving and name == 'escape':
                 self._say(_WAIT)
             return False
         self._end_line(field, event, role)
@@ -152,7 +149,7 @@ class FormScreen(FreshScreen[None]):
             self.action_leave()
             return False
         self._leaving = False  # pragma: no mutate
-        self._say(_ENTER_AGAIN if role is Role.BREAK else '')
+        self._say(self._page.enter_again if role is Role.BREAK else '')
         if role is Role.SEND:
             self.action_send()
             return False
@@ -204,19 +201,19 @@ class FormScreen(FreshScreen[None]):
         if self._held:
             self._held.cancel()
             self._held = None
-        if self._change.has_title:
+        if self._addition.has_title:
             self._mark(None)
             # The form takes no text from here on.
-            self._session.begin(self._change)
-            self.post_message(self.Sent(self, self._change))
+            self._session.begin(self._addition)
+            self.post_message(self.Sent(self, self._addition))
         else:
             self._mark('title')
             self._say(_NO_TITLE)
 
     @property
-    def _change(self) -> FormChange:
-        """The change of the page, with the texts of the fields."""
-        return self._page.change(
+    def _addition(self) -> Addition:
+        """The new task of the page, with the texts of the fields."""
+        return self._page.filled(
             {row.field.name: row.text for row in self._rows}
         )
 
@@ -226,11 +223,24 @@ class FormScreen(FreshScreen[None]):
             row.mark(refused=row.field.name == name)
 
     def follow(self, outcome: Outcome) -> None:
-        """Point at the new task below, or mark the field of a refusal."""
-        if outcome.written:
-            self._below.point(outcome.task_id)
-        else:
+        """Show what gets the new task, and mark the field of a refusal.
+
+        The screen below follows the outcome too.
+        """
+        self._page = self._page.after(outcome)
+        self._target.show(self._page.target)
+        self._below.follow(outcome)
+        if not outcome.written:
             self._mark(outcome.field)
+        if outcome.asks:
+            # The user has not seen the new target yet.
+            self._shown_at = inf
+            self.call_after_refresh(self._ask_again)
+
+    def _ask_again(self) -> None:
+        """Take keys again, and an Enter only after a time to read."""
+        self._take_keys()
+        self._keys.ask(self._shown_at)
 
 
 class FormScroll(VerticalScroll, can_focus=False):
@@ -377,6 +387,11 @@ class BlockText(Widget):
     def __init__(self, block: Block, id: str) -> None:
         super().__init__(id=id)
         self._block = block
+
+    def show(self, block: Block) -> None:
+        """Show another block, which can take another count of lines."""
+        self._block = block
+        self.refresh(layout=True)
 
     def get_content_height(
         self, container: Size, viewport: Size, width: int

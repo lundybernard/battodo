@@ -53,7 +53,7 @@ class TextualImportTests(TestCase):
                 },
             ),
             ('battodo.tui.question_screen', {'battodo.tui.app'}),
-            ('battodo.tui.screens', {'battodo.tui.app', 'battodo.tui.forms'}),
+            ('battodo.tui.screens', {'battodo.tui.app'}),
             (
                 'battodo.tui.task_screen',
                 {'battodo.tui.app', 'battodo.tui.screens'},

@@ -213,14 +213,19 @@ class PageTests(TestCase):
         )
         t.assertEqual(rest, [*page.entries])
 
-    @given(TEXTS, TEXTS)
-    def test_form(t, list_name: str, actor: str) -> None:
-        page = FormPage(list_name, actor)
+    @given(TEXTS, TEXTS, TEXTS)
+    def test_form(t, list_name: str, title: str, actor: str) -> None:
+        addition = Addition(list_name)
+        page = FormPage(addition, actor)
+        task = specced(task_id='ab12cd', title=title)
+        subtask_page = FormPage(addition.below(list_name, task), actor)
 
         (target,) = page.target.entries
+        targets = [entry.text for entry in subtask_page.target.entries]
         writer, *_ = page.writer.entries
 
         t.assertEqual(target.text, replaced(list_name))
+        t.assertEqual(targets, [replaced(title), replaced(list_name)])
         t.assertEqual(writer.text, replaced(actor))
 
     @given(TEXTS)
@@ -239,6 +244,8 @@ class PageTests(TestCase):
     def test_notices(t, title: str, field: str, message: str) -> None:
         closing = Closing('a-list', 'ab12cd', title, scratch=False)
         addition = Addition(field, title)
+        task = specced(task_id=None, title=message)
+        subtask = addition.below(title, task)
         refusal = RefusalError(message, field=field)
         receipt = specced(
             task=specced(due=field),
@@ -253,6 +260,11 @@ class PageTests(TestCase):
             *addition.after_write(receipt).notices,
             *addition.after_refusal(refusal).messages,
             *addition.after_failure(ValueError(message)).messages,
+            subtask.refusal,
+            *subtask.after_write(receipt).notices,
+            *subtask.after_refusal(last).messages,
+            *subtask.after_change().messages,
+            *subtask.after_failure(ValueError(message)).messages,
             closing.progress,
             *closing.after_write(receipt).notices,
             *closing.after_change(title).messages,

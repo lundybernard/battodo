@@ -86,6 +86,25 @@ class FormKeysTests(TestCase):
                     ],
                 )
 
+        with t.subTest('an Enter before the user can read the question'):
+            t.keys._send_from = 41.0
+
+            roles = [
+                t.keys.role(*key)
+                for key in (
+                    ('a', 40.0),
+                    ('enter', 40.5),
+                    ('a', 40.75),
+                    ('enter', 41.0),
+                )
+            ]
+
+            t.assertEqual(roles, [Role.PASS, Role.DROP, Role.PASS, Role.SEND])
+
+    def test_ask(t) -> None:
+        t.keys.ask(5.0)
+        t.assertEqual(t.keys._send_from, 6.0)
+
 
 class TickKeysTests(TestCase):
     """Unit tests for battodo.tui.keys.TickKeys."""
@@ -132,7 +151,7 @@ class TickKeysTests(TestCase):
 
                 t.assertIs(ret, expected)
 
-    def test_note_paste(t) -> None:
+    def test_note_text(t) -> None:
         for label, keys, expected in (
             ('a space at once', 'space 0', Press.WAIT),
             ('a space later', 'space 9', Press.WAIT),
@@ -143,7 +162,7 @@ class TickKeysTests(TestCase):
                 tick_keys = TickKeys()
                 tick_keys.note('j', -9.0, 'a page', typed=True)
 
-                tick_keys.note_paste(0.0)
+                tick_keys.note_text(0.0)
 
                 names, times = keys.split()[::2], keys.split()[1::2]
                 for name, time in zip(names, times):

@@ -10,7 +10,6 @@ from textual.events import Key, Paste
 from textual.screen import Screen
 from textual.worker import Worker, WorkerState
 
-from .addition import Addition
 from .closing import Closing
 from .form_page import FormPage
 from .forms import FormScreen
@@ -68,9 +67,9 @@ class TodoApp(App[None]):
         hurried = self._note(event)
         if self._top is None or self._sent:
             event.prevent_default()
-        elif isinstance(self._top, QuestionScreen | LineScreen) and not (
-            self._top.takes(event, hurried=hurried)
-        ):
+        elif isinstance(
+            self._top, QuestionScreen | LineScreen | TaskScreen
+        ) and not self._top.takes(event, hurried=hurried):
             event.prevent_default()
             self._top.refuse(event)
         elif isinstance(self._top, FormScreen) and not self._top.is_fresh(
@@ -85,10 +84,14 @@ class TodoApp(App[None]):
 
         A form gives its keys here too: they do not pass `on_key`.
         """
-        # A click on the footer sends a key without a character.
-        self._tick_keys.note(
-            key.key, key.time, self._top, typed=key.character is not None
-        )
+        if isinstance(self._top, FormScreen):
+            # The Enter that sends a form opens no page.
+            self._tick_keys.note_text(key.time)
+        else:
+            # A click on the footer sends a key without a character.
+            self._tick_keys.note(
+                key.key, key.time, self._top, typed=key.character is not None
+            )
         hurried = self._hurries(key)
         self._last_key = key
         self._sent = self._sent and hurried and key.key == 'enter'
@@ -115,7 +118,7 @@ class TodoApp(App[None]):
 
     def on_paste(self, event: Paste) -> None:
         """Keep a paste as a text: no space ticks right after it."""
-        self._tick_keys.note_paste(event.time)
+        self._tick_keys.note_text(event.time)
 
     @property
     def _top(self) -> Screen[Any] | None:
@@ -125,7 +128,7 @@ class TodoApp(App[None]):
         """
         return self.screen if self.screen_stack else None
 
-    def on_line_screen_asked(self, event: LineScreen.Asked) -> None:
+    def on_page_screen_add_asked(self, event: PageScreen.AddAsked) -> None:
         """Show the form of a new task, or the reason for none.
 
         A second key press can arrive below the first form, and it opens
@@ -133,8 +136,8 @@ class TodoApp(App[None]):
         """
         if not event.screen.is_active:
             return
-        if self._session.accepts_addition(Addition(event.list_name)):
-            page = FormPage(event.list_name, self._session.actor)
+        if self._session.accepts_addition(event.addition):
+            page = FormPage(event.addition, self._session.actor)
             self.push_screen(
                 FormScreen(page, self._session, event.screen, self._note)
             )
@@ -188,9 +191,7 @@ class TodoApp(App[None]):
         end of its own write.
         """
         self._sent = True
-        # The only form is the one of a new task, and it sends an `Addition`.
-        work = partial(self._session.add, event.change)  # type: ignore[arg-type]
-        self._start(event.screen, work)
+        self._start(event.screen, partial(self._session.add, event.addition))
 
     def _start(
         self, screen: TaskScreen | FormScreen, work: Callable[[], Outcome]
