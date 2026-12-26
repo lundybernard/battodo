@@ -8,7 +8,7 @@ from textual.app import ComposeResult
 from textual.binding import Binding, BindingType
 from textual.containers import Vertical
 from textual.content import Content
-from textual.events import Click
+from textual.events import Click, Key
 from textual.geometry import Region
 from textual.message import Message
 from textual.widgets import Static
@@ -19,6 +19,7 @@ from .outcome import Outcome
 from .page_screen import (
     BACK,
     BOLD,
+    WAIT_TO_ADD,
     Banner,
     PageScreen,
     TextScroll,
@@ -43,7 +44,10 @@ class TaskScreen(PageScreen):
     """One open task: its fields, its description, its subtasks, its notes."""
 
     BINDINGS: ClassVar[list[BindingType]] = [
+        # A longer word moves the last key out of a footer of 80 columns.
+        Binding('r', 'read_again', 'Read'),
         Binding('space', 'tick', 'Tick'),
+        Binding('o', 'add', 'New'),
         Binding('d', 'close(False)', 'Done'),
         Binding('x', 'close(True)', 'Scratch'),
         BACK,
@@ -138,12 +142,39 @@ class TaskScreen(PageScreen):
         if self._text.subtask:
             self._tell(_WAIT)
 
+    def takes(self, key: Key, *, hurried: bool) -> bool:
+        """Whether the screen takes `key`. A space has a guard of its own.
+
+        An `o` that soon follows another key can be a letter of a text, and
+        the user can press one before the page shows its task.
+        """
+        return key.key != 'o' or (self.is_fresh(key) and not hurried)
+
+    def refuse(self, key: Key) -> None:
+        """Say how an `o` that the screen did not take can open the form."""
+        if self._page.addition:
+            self._tell(WAIT_TO_ADD)
+
+    def action_add(self) -> None:
+        """Ask the program for the form of a new subtask, or say why not."""
+        addition = self._page.addition
+        if addition is None:
+            return
+        if addition.refusal:
+            self._tell(addition.refusal)
+        else:
+            self.post_message(self.AddAsked(self, addition))
+
     def follow(self, outcome: Outcome) -> None:
         """Show the task in the list that a write found it in.
 
-        The tick of a last subtask asks the user first.
+        The cursor goes to a new subtask. The tick of a last subtask asks the
+        user first.
         """
         self._key = replace(self._key, list_name=outcome.list_name)
+        if outcome.task_id:
+            self.show()
+            self._text.choose(outcome.task_id)
         if isinstance(outcome.asks, Closing):
             self.post_message(self.Asked(self, outcome.asks))
 
@@ -307,6 +338,12 @@ class TaskText(TextScroll):
         """Put the cursor on a line that the user clicks."""
         if event.widget in self._rows:
             self._choose(self._rows.index(event.widget))
+
+    def choose(self, task_id: str) -> None:
+        """Put the cursor on the line of a subtask, if a line shows it."""
+        for position, line in enumerate(self._outline):
+            if line.task_id == task_id:
+                self._choose(position)
 
     def _choose(self, position: int) -> None:
         """Put the cursor where the user wants it."""

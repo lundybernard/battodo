@@ -37,7 +37,8 @@ class Role(Enum):
     SEND = auto()
     # The key is a line break of a paste.
     BREAK = auto()
-    # A repeat of a held key does nothing.
+    # A repeat of a held key does nothing, and so does an Enter that comes too
+    # soon after `ask`.
     DROP = auto()
 
 
@@ -81,7 +82,7 @@ class FormKeys:
             # repeat of a line break.
             self._last_name = _LINE_FEED
             return Role.BREAK
-        if repeats:
+        if repeats or (name == 'enter' and time < self._send_from):
             return Role.DROP
         if name == 'enter':
             return Role.SEND
@@ -96,7 +97,7 @@ class FormKeys:
         time : float
             The time at which the form shows it.
         """
-        raise NotImplementedError
+        self._send_from = time + REPEAT
 
 
 class Press(Enum):

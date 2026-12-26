@@ -67,9 +67,9 @@ class TodoApp(App[None]):
         hurried = self._note(event)
         if self._top is None or self._sent:
             event.prevent_default()
-        elif isinstance(self._top, QuestionScreen | LineScreen) and not (
-            self._top.takes(event, hurried=hurried)
-        ):
+        elif isinstance(
+            self._top, QuestionScreen | LineScreen | TaskScreen
+        ) and not self._top.takes(event, hurried=hurried):
             event.prevent_default()
             self._top.refuse(event)
         elif isinstance(self._top, FormScreen) and not self._top.is_fresh(
@@ -84,10 +84,14 @@ class TodoApp(App[None]):
 
         A form gives its keys here too: they do not pass `on_key`.
         """
-        # A click on the footer sends a key without a character.
-        self._tick_keys.note(
-            key.key, key.time, self._top, typed=key.character is not None
-        )
+        if isinstance(self._top, FormScreen):
+            # The Enter that sends a form opens no page.
+            self._tick_keys.note_text(key.time)
+        else:
+            # A click on the footer sends a key without a character.
+            self._tick_keys.note(
+                key.key, key.time, self._top, typed=key.character is not None
+            )
         hurried = self._hurries(key)
         self._last_key = key
         self._sent = self._sent and hurried and key.key == 'enter'
