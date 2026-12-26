@@ -24,9 +24,9 @@ source. No other function checks `actor`.
 
 Every code path a UI executes runs through this module. The names its
 own input handling needs are re-exported here: the periods, the count
-check, the type of `front_end`, and the refusals. Layout and startup
-wiring stay out: a UI imports the presenters from `present`, and its
-logging configuration from `logconf`.
+check, the word that clears a field, the type of `front_end`, and the
+refusals. Layout and startup wiring stay out: a UI imports the presenters
+from `present`, and its logging configuration from `logconf`.
 
 Each function that writes holds the lock of the source from its first
 read to its last write, and raises LockedError where another process
@@ -69,11 +69,12 @@ from .refusal import (
     UninitializedError,
 )
 from .source_warnings import get_journal_warning, get_list_warnings
-from .supplied import SuppliedAttributes, SuppliedEdit
+from .supplied import CLEAR_TOKEN, SuppliedAttributes, SuppliedEdit
 from .task import Task
 from .view import Category, Selection
 
 __all__ = [
+    'CLEAR_TOKEN',
     'DEFAULT_PERIOD',
     'PERIODS',
     'FrontEnd',

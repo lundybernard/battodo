@@ -13,7 +13,7 @@ TITLE = 'A\u202e[b]\u200bé文 task'
 SHOWN = 'A\ufffd[b]\ufffdé文 task'
 NOTE = (
     'A field shows \ufffd for each character that a screen cannot show. '
-    'The task gets the character that you typed.'
+    'The text of the task keeps the character itself.'
 )
 
 

@@ -1,9 +1,9 @@
 """Property tests for the text that the terminal UI shows."""
 
 from collections.abc import Iterable
-from dataclasses import replace
+from dataclasses import fields, replace
 from datetime import UTC, datetime
-from itertools import chain, pairwise
+from itertools import chain
 from typing import Any
 from unicodedata import category
 from unittest import TestCase
@@ -19,8 +19,8 @@ from battodo.lib import LastSubtaskError, RefusalError
 from battodo.tui.addition import Addition
 from battodo.tui.app import TodoApp
 from battodo.tui.closing import Closing
-from battodo.tui.form_page import AdditionPage
-from battodo.tui.keys import Press, TickKeys
+from battodo.tui.edit import Edit
+from battodo.tui.form_page import AdditionPage, EditPage
 from battodo.tui.models import (
     COLUMNS,
     HomePage,
@@ -104,15 +104,6 @@ OUTLINES = st.lists(
         closing=st.just(Closing('a-list', '', 'A step', scratch=False)),
     ),
     min_size=1,
-)
-CURSOR_KEYS = ('j', 'k', 'g', 'G', 'up', 'down', 'home', 'end')
-# Each key with the pause before it, in eighths of a second, and its screen.
-PRESSES = st.lists(
-    st.tuples(
-        st.sampled_from(('space', 'enter', 'a', 'd', *CURSOR_KEYS)),
-        st.integers(0, 20),
-        st.sampled_from(('a list', 'a task')),
-    )
 )
 # The least width that shows each column.
 MIN_WIDTH = 46
@@ -229,6 +220,20 @@ class PageTests(TestCase):
         t.assertEqual(targets, [replaced(title), replaced(list_name)])
         t.assertEqual(writer.text, replaced(actor))
 
+    @given(TEXTS, TEXTS, TEXTS)
+    def test_edit(t, list_name: str, title: str, actor: str) -> None:
+        task = specced(task_id='ab12cd', title=title, fields={})
+        edit = Edit.of_task(list_name, task)
+
+        page = EditPage(edit, actor, sentinel.write)
+
+        targets = [entry.text for entry in page.target.entries]
+        t.assertEqual(targets, [replaced(title), replaced(list_name)])
+        # A write takes the texts of the fields, which no filter changes.
+        t.assertEqual(page.fields[0].text, title)
+        names = [field.name for field in page.fields]
+        t.assertEqual(names, [field.name for field in fields(edit.stored)])
+
     @given(TEXTS)
     def test_field(t, text: str) -> None:
         ret = in_place(text)
@@ -254,6 +259,10 @@ class PageTests(TestCase):
             entries=('a line', 'another line'),
             warnings=(message,),
         )
+        stored = specced(title=title, task_id='', fields={'DUE': field})
+        edit = replace(Edit.of_task('a-list', stored), title='A task', due='')
+        changed = specced(title=message, fields={'DUE': field})
+        edited = specced(task=changed, warnings=(message,))
         tick = replace(closing, above=(field,))
         last = LastSubtaskError(field, None, repeats=True, subtask_count=1)
         for notice in (
@@ -266,6 +275,12 @@ class PageTests(TestCase):
             *subtask.after_refusal(last).messages,
             *subtask.after_change().messages,
             *subtask.after_failure(ValueError(message)).messages,
+            edit.refusal,
+            edit.progress,
+            *edit.after_write(edited).notices,
+            *edit.after_refusal(refusal).messages,
+            *edit.after_change().messages,
+            *edit.after_failure(ValueError(message)).messages,
             closing.progress,
             *closing.after_write(receipt).notices,
             *closing.after_change(title).messages,
@@ -304,26 +319,6 @@ class CursorPositionTests(TestCase):
             t.assertEqual(lines[ret].task_id, task_id)
 
 
-class TickKeysTests(TestCase):
-    """Property tests for battodo.tui.keys.TickKeys."""
-
-    @given(PRESSES)
-    def test_press(t, presses: list[tuple[str, int, str]]) -> None:
-        tick_keys = TickKeys()
-        time = 0
-        noted: list[tuple[str, int, str]] = []
-        for name, pause, page in presses:
-            time += pause
-            noted.append((name, time, page))
-            # An eighth of a second is exact as a float.
-            tick_keys.note(name, time / 8, page, typed=True)
-
-            ret = tick_keys.press
-
-            if name == 'space' and ret is Press.PASS:
-                t.assertTrue(is_guarded(noted))
-
-
 class CellRowTests(TestCase):
     """Property tests for battodo.tui.screens.CellRow."""
 
@@ -344,33 +339,6 @@ class CellRowTests(TestCase):
 
 
 NOW = datetime(2026, 8, 5, 10, 30, tzinfo=UTC)
-
-
-def is_guarded(noted: list[tuple[str, int, str]]) -> bool:
-    """Whether the last key, a space, can tick by the keys before it.
-
-    Each key has its name, its time in eighths of a second, and its screen.
-    """
-    _, now, page = noted[-1]
-    # What each key before the space is: a text, a move, or an opener.
-    kinds = [
-        'opener'
-        if key[0] == 'enter' and key[2] != after[2]
-        else 'move'
-        if key[0] in ('space', *CURSOR_KEYS)
-        else 'text'
-        for key, after in pairwise(noted)
-    ]
-    texts = [
-        time
-        for (_, time, _), kind in zip(noted, kinds)
-            if kind == 'text'
-    ]  # fmt: skip
-    follows = kinds[-1:] == ['opener'] or (
-        kinds[-1:] == ['move'] and noted[-2][2] == page
-    )
-    pauses = noted[-2:][0][1] < now
-    return follows and pauses and all(now - time >= 16 for time in texts)
 
 
 def a_row(title: str, field: str = '', text: str = '') -> Mock:

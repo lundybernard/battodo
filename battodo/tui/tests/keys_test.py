@@ -135,19 +135,36 @@ class TickKeysTests(TestCase):
             ('a key that is no space', '| a 0 d 0', Press.PASS),
         ):
             with t.subTest(label):
-                tick_keys = TickKeys()
-                for page, part in enumerate(keys.split('|')):
-                    names, times = part.split()[::2], part.split()[1::2]
-                    for name, time in zip(names, times):
-                        typed = name != 'click'
-                        tick_keys.note(
-                            name if typed else 'space',
-                            float(time),
-                            page,
-                            typed=typed,
-                        )
-
+                tick_keys = noted(keys)
                 ret = tick_keys.press
+                t.assertIs(ret, expected)
+
+    def test_follows_text(t) -> None:
+        # The keys are as in `test_press`.
+        for label, keys, expected in (
+            ('no key before', '| e 0', False),
+            ('a cursor key', '| j 0 e 0', False),
+            ('the Enter that opens the page', 'enter 0 | e 0', False),
+            ('an Enter on the page', '| enter 0 e 1.9', True),
+            ('right after a text', '| a 0 e 1.9', True),
+            ('2 seconds after a text', '| a 0 e 2', False),
+            ('a text, then a cursor key', '| a 0 j 1 e 1.9', True),
+            ('a text, then a cursor key later', '| a 0 j 1 e 2', False),
+            ('the same key', '| e 0 e 1.9', True),
+            ('a text on another screen', 'a 0 enter 1 | e 1.9', True),
+        ):
+            with t.subTest(label):
+                tick_keys = noted(keys)
+                ret = tick_keys.follows_text
+                t.assertIs(ret, expected)
+
+        for time, expected in ((1.9, True), (2.0, False)):
+            with t.subTest('after a paste', time=time):
+                tick_keys = noted('| j 0')
+                tick_keys.note_text(0.0)
+                tick_keys.note('e', time, 'a page', typed=True)
+
+                ret = tick_keys.follows_text
 
                 t.assertIs(ret, expected)
 
@@ -170,3 +187,16 @@ class TickKeysTests(TestCase):
                 ret = tick_keys.press
 
                 t.assertIs(ret, expected)
+
+
+def noted(keys: str) -> TickKeys:
+    """The guard after `keys`, in the form that `test_press` explains."""
+    tick_keys = TickKeys()
+    for page, part in enumerate(keys.split('|')):
+        names, times = part.split()[::2], part.split()[1::2]
+        for name, time in zip(names, times):
+            typed = name != 'click'
+            tick_keys.note(
+                name if typed else 'space', float(time), page, typed=typed
+            )
+    return tick_keys

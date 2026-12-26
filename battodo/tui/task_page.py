@@ -12,6 +12,7 @@ from ..parser import TaskNode
 from ..view import Row, Selection
 from .addition import Addition
 from .closing import Closing
+from .edit import Edit
 from .models import Section, TaskKey, banner_text, messages
 from .outcome import quoted
 from .session import Answer, Note
@@ -131,6 +132,13 @@ class TaskPage:
         list_name = self._key.list_name
         return Addition(list_name).below(list_name, self._row.task)
 
+    @property
+    def edit(self) -> Edit | None:
+        """An edit of the task, or None where it is not open any more."""
+        if self._row is None:
+            return None
+        return Edit.of_task(self._key.list_name, self._row.task)
+
 
 class QuestionPage:
     """What the user confirms before a close.
@@ -248,11 +256,12 @@ class Entry:
 
     `mark` holds no stored text: it is the label of a field, the box of a
     subtask, the day of a note, or an indent. A widget gives it a style of
-    its own.
+    its own. A form shows no more than one line of a text that `is_cut`.
     """
 
     mark: str
     text: str
+    is_cut: bool = False
 
 
 class _Fields:

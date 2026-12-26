@@ -72,7 +72,7 @@ class SubtaskFormTests(IsolatedAsyncioTestCase):
                         ['Tags', 'such as home,garden'],
                     ],
                 )
-                t.assertEqual(keys, ['⏎ Add', 'esc Back'])
+                t.assertEqual(keys, ['⏎ Save', 'esc Back'])
                 t.assertIn('Tags         such as home,garden', screen)
 
     async def test_target(t) -> None:
@@ -144,7 +144,7 @@ class SubtaskFormTests(IsolatedAsyncioTestCase):
         t.assertEqual(
             replaced,
             'A field shows \ufffd for each character that a screen cannot '
-            'show. The subtask gets the character that you typed.',
+            'show. The text of the subtask keeps the character itself.',
         )
 
 

@@ -21,7 +21,7 @@ _LINE_FEED = 'ctrl+j'
 # The keys that can come right before a tick: those that move the cursor, and
 # the tick itself.
 _TICK_KEYS = ('j', 'k', 'g', 'G', 'up', 'down', 'home', 'end', 'space')
-# No tick comes within this time after any other key.
+# No tick comes within this time after any other key, and no edit form.
 _TEXT_PAUSE = 2.0
 
 
@@ -198,10 +198,14 @@ class TickKeys:
         return self._opens or moves
 
     @property
+    def follows_text(self) -> bool:
+        """Whether the last key comes within 2 seconds after a text."""
+        return self._last.time - self._text_time < _TEXT_PAUSE
+
+    @property
     def _pauses(self) -> bool:
         """Whether the last key can be no part of a paste, and of no text."""
-        pause = self._last.time - self._text_time
-        return self._gap >= _BURST and pause >= _TEXT_PAUSE
+        return self._gap >= _BURST and not self.follows_text
 
 
 @dataclass(frozen=True)

@@ -4,7 +4,7 @@ from asyncio import TimerHandle, get_running_loop
 from collections.abc import Callable
 from itertools import accumulate
 from math import inf
-from typing import ClassVar
+from typing import Any, ClassVar
 
 from rich.highlighter import Highlighter
 from rich.text import Text
@@ -63,7 +63,7 @@ class FormScreen(FreshScreen[None]):
 
     def __init__(
         self,
-        page: FormPage,
+        page: FormPage[Any],
         session: Session,
         below: PageScreen,
         note: Callable[[Key], object],
@@ -211,7 +211,7 @@ class FormScreen(FreshScreen[None]):
             self._say(self._filled.lack.hint)
 
     @property
-    def _filled(self) -> FormPage:
+    def _filled(self) -> FormPage[Any]:
         """The page with the texts of the fields."""
         return self._page.filled(
             {row.field.name: row.text for row in self._rows}
@@ -223,12 +223,14 @@ class FormScreen(FreshScreen[None]):
             row.mark(refused=row.field.name == name)
 
     def follow(self, outcome: Outcome) -> None:
-        """Show the target of the next send, and mark the field of a refusal.
+        """Show the change of the next send, and mark the field of a refusal.
 
         The screen below follows the outcome too.
         """
-        self._page = self._page.after(outcome)
+        self._page = self._filled.after(outcome)
         self._target.show(self._page.target)
+        for row, field in zip(self._rows, self._page.fields):
+            row.fill(field.text)
         self._below.follow(outcome)
         if not outcome.written:
             self._mark(outcome.field)
@@ -272,7 +274,7 @@ class FormRow(Horizontal):
         super().__init__()
         self.field = field
         self._label = Static(Content(field.label))
-        self._input = FormField(field.hint, receive)
+        self._input = FormField(field, receive)
 
     def compose(self) -> ComposeResult:
         """The widgets of the row."""
@@ -283,6 +285,10 @@ class FormRow(Horizontal):
     def text(self) -> str:
         """The text of the field, as the user typed it."""
         return self._input.value
+
+    def fill(self, text: str) -> None:
+        """Put a raw text in the field. The same text moves no cursor."""
+        self._input.value = text
 
     def mark(self, *, refused: bool) -> None:
         """Mark a refused field and go to it, or take the mark away."""
@@ -295,16 +301,19 @@ class FormField(Input):
     """One line of text. It gives each key to `receive` before it types."""
 
     BINDINGS: ClassVar[list[BindingType]] = [
-        Binding('enter', 'screen.send', 'Add'),
+        Binding('enter', 'screen.send', 'Save'),
         Binding('up', 'app.focus_previous', show=False),
         Binding('down', 'app.focus_next', show=False),
         Binding('ctrl+down', 'screen.scroll_banner(1)', show=False),
         Binding('ctrl+up', 'screen.scroll_banner(-1)', show=False),
     ]
 
-    def __init__(self, hint: str, receive: 'Receive') -> None:
+    def __init__(self, field: Field, receive: 'Receive') -> None:
         super().__init__(
-            placeholder=hint, highlighter=ShownText(self), compact=True
+            value=field.text,
+            placeholder=field.hint,
+            highlighter=ShownText(self),
+            compact=True,
         )
         # A selected text would go at the first letter that the user types.
         self.select_on_focus = False  # pragma: no mutate
@@ -326,7 +335,7 @@ class FormField(Input):
         self.replace(text, *self.selection)
 
     def replace(self, text: str, start: int, end: int) -> None:
-        """Put `text` in a range: each new text of a field passes here."""
+        """Put `text` in a range: what the user types or pastes passes here."""
         super().replace(' '.join(text.splitlines()), start, end)
 
     @property
@@ -420,6 +429,10 @@ def _wrapped(entry: Entry, width: int) -> list[Entry]:
     """An entry as one entry per line, with an indent for its later lines."""
     size = len(entry.mark)
     # A character can take two cells.
-    first, *later = Content(entry.text).wrap(max(width - size, 2))
+    room = max(width - size, 2)
+    text = Content(entry.text)
+    if entry.is_cut:
+        return [Entry(entry.mark, text.truncate(room, ellipsis=True).plain)]
+    first, *later = text.wrap(room)
     indented = (Entry(' ' * size, line.plain) for line in later)
     return [Entry(entry.mark, first.plain), *indented]
