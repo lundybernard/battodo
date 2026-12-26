@@ -100,7 +100,7 @@ OUTLINES = st.lists(
         text=st.just('A step'),
         depth=st.just(0),
         is_open=st.booleans(),
-        has_open_children=st.just(False),
+        closing=st.just(Closing('a-list', '', 'A step', scratch=False)),
     ),
     min_size=1,
 )

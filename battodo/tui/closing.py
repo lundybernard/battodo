@@ -3,7 +3,7 @@
 Each message is raw text. `models.py` filters it, and cuts it to a length.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from ..lib import RefusalError
 from ..parser import TaskNode
@@ -29,6 +29,9 @@ class Closing:
     added : str or None
         The entry day of the task. A close of a repeating task rewrites it,
         also where the next due date is the old one.
+    above : tuple[str, ...]
+        The titles of the tasks above a subtask, the nearest first. It is
+        empty for a top-level task.
     """
 
     list_name: str
@@ -38,10 +41,17 @@ class Closing:
     due: str | None = None
     subtasks: int = 0
     added: str | None = None
+    # Two closes are equal by their own task, not by the tasks above it.
+    above: tuple[str, ...] = field(default=(), compare=False)
 
     @classmethod
     def of_task(
-        cls, list_name: str, task: TaskNode, *, scratch: bool
+        cls,
+        list_name: str,
+        task: TaskNode,
+        *,
+        scratch: bool,
+        above: tuple[str, ...] = (),
     ) -> 'Closing':
         """The close of a task as one read of its list holds it."""
         return cls(
@@ -52,6 +62,7 @@ class Closing:
             task.due,
             len(task.open_subtasks),
             task.added,
+            above,
         )
 
     def require_id(self) -> None:
