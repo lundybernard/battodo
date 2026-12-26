@@ -128,7 +128,7 @@ class ReopenTests(TestCase):
                     [task_open, note, step_open, last_step],
                 ),
             ),
-            'a top-level task takes a list and any field': (
+            'a task with subtasks, to the list a reopen names': (
                 {'selector': 'ft01ab', 'list_name': 'another-list'},
                 'another-list',
                 with_lines(

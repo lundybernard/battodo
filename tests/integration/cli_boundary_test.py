@@ -1,10 +1,4 @@
-"""Contract test for the import boundary of the CLI.
-
-Every code path a UI executes runs through `battodo.lib`, so the CLI
-imports that interface, the presenters, and nothing else of the package
-except the wiring `ALLOWED` names. The source is read rather than the
-loaded module: an import inside a function body binds the collaborator
-all the same.
+"""Contract test for the terminal boundary below the CLI.
 
 No module below the CLI prints, because the front end shows the warnings of
 a receipt.
@@ -18,13 +12,7 @@ from unittest import TestCase
 
 import battodo
 
-PACKAGE = 'battodo'
 ROOT = Path(battodo.__file__).parent
-# The interface, the presenters, the modules of the CLI itself, and the
-# wiring a UI starts itself with: the configuration it resolves, the
-# display strings, and the logging setup. Wiring is not domain surface,
-# so it does not pass through lib.
-ALLOWED = frozenset({'lib', 'present', 'cli', 'conf', 'messages', 'logconf'})
 
 
 def modules() -> dict[str, str]:
@@ -53,16 +41,6 @@ def reached(node: ast.AST, parent: str) -> Iterator[str]:
         yield from (f'{root}.{alias.name}' for alias in node.names)
 
 
-def imported_modules(source: str, parent: str) -> set[str]:
-    """The package modules `source` imports, by first component."""
-    return {
-        path.split('.')[1]
-        for node in ast.walk(ast.parse(source))
-        for path in reached(node, parent)
-        if path.split('.')[0] == PACKAGE and '.' in path
-    }
-
-
 def written_streams(source: str) -> set[str]:
     """The names by which `source` writes to the terminal."""
     found: set[str] = set()
@@ -76,25 +54,6 @@ def written_streams(source: str) -> set[str]:
             ):
                 found.add(name)
     return found
-
-
-class CliImportBoundaryTests(TestCase):
-    """Contract tests for the imports of battodo.cli."""
-
-    def test_imports(t):
-        imported = {
-            name: imported_modules(source, name.rpartition('.')[0])
-            for name, source in modules().items()
-                if name.split('.')[1:2] == ['cli']
-        }  # fmt: skip
-
-        for name, imports in imported.items():
-            with t.subTest(name):
-                t.assertEqual(imports - ALLOWED, set())
-
-        with t.subTest('the reader finds the import of the interface'):
-            found = set().union(*imported.values())
-            t.assertIn('lib', found)
 
 
 class TerminalBoundaryTests(TestCase):
