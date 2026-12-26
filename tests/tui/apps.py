@@ -60,9 +60,17 @@ def styles(widget: Widget, y: int) -> list[str]:
 
 
 def shown(app: App[None], selector: str) -> str:
-    """The lines with text of the one widget that `selector` names."""
-    lines = rendered(app.screen.query_one(selector))
-    return '\n'.join(line.rstrip() for line in lines if line.strip())
+    """The lines with text of the one widget that `selector` names.
+
+    The lines of each widget inside it follow its own.
+    """
+    outer = app.screen.query_one(selector)
+    lines = [
+        line.rstrip()
+        for widget in (outer, *outer.query('*'))
+        for line in rendered(widget)
+    ]
+    return '\n'.join(line for line in lines if line)
 
 
 def painted(app: App[None], selector: str) -> str:

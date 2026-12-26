@@ -145,14 +145,16 @@ class PageTests(TestCase):
         t.assertFalse(steered(page.banner.replace('\n', '')))
         blocks = {block.title: block.entries for block in page.blocks}
         t.assertEqual(blocks['Fields'][0].text, replaced(list_name))
-        for entry in chain.from_iterable(blocks.values()):
+        steps = [line.entry for line in page.outline]
+        t.assertEqual(len(steps), 1)
+        for entry in chain(*blocks.values(), steps, page.notes):
             t.assertFalse(steered(entry.text.replace('\t', '')))
-        for name, mark in (
-            ('Description', '  '),
-            ('Notes', f'{NOW.date()}  '),
+        for entries, mark in (
+            (blocks.get('Description', ()), '  '),
+            (page.notes, f'{NOW.date()}  '),
         ):
-            marks = [entry.mark for entry in blocks.get(name, ())]
-            lines = [entry.text for entry in blocks.get(name, ())]
+            marks = [entry.mark for entry in entries]
+            lines = [entry.text for entry in entries]
             # No line of the text stands without a mark or an indent.
             t.assertEqual(marks[:1], [mark][: len(marks)])
             t.assertEqual(''.join(marks[1:]).strip(), '')
@@ -259,7 +261,7 @@ def a_row(title: str, field: str = '', text: str = '') -> Mock:
         'added': field,
         'task_id': field,
     }
-    step = specced(**values, description=None, children=[])
+    step = specced(**values, description=None, children=[], open_subtasks=[])
     return specced(
         task=specced(
             **values, description=text, children=[step], open_subtasks=[step]

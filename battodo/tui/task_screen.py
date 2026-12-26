@@ -1,6 +1,6 @@
 """The screen of one task: a widget module, as `screens.py` is."""
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import replace
 from typing import ClassVar
 
@@ -20,10 +20,11 @@ from .page_screen import (
     Banner,
     PageScreen,
     TextScroll,
+    marked_line,
     titled_lines,
 )
 from .session import Session
-from .task_page import TaskPage
+from .task_page import OutlineLine, TaskPage
 
 
 class TaskScreen(PageScreen):
@@ -77,18 +78,59 @@ class TaskPane(Vertical):
     def __init__(self) -> None:
         super().__init__()
         self._banner = Banner()
-        self._text = Static(id='task')
+        self._text = TaskText()
 
     def compose(self) -> ComposeResult:
         """The widgets of the pane."""
         yield self._banner
-        with TextScroll(id='scroll'):
-            yield self._text
+        yield self._text
 
     def show(self, page: TaskPage, notices: Iterable[str]) -> None:
         """Fill the widgets with `page`, below the notices of a write."""
         self._banner.show(with_notices(notices, page.banner))
-        parts = [Content.styled(page.heading, BOLD)]
-        for block in page.blocks:
-            parts.append(titled_lines(block.title, block.entries))
-        self._text.update(Content('\n\n').join(parts))
+        self._text.show(page)
+
+
+class TaskText(TextScroll):
+    """The text of a task, with a widget for each line of its outline."""
+
+    def __init__(self) -> None:
+        super().__init__(id='task')
+        self._above = Static()
+        self._rows: list[Static] = []
+        self._notes = Static()
+
+    def compose(self) -> ComposeResult:
+        """The widgets around the outline."""
+        yield self._above
+        yield self._notes
+
+    def show(self, page: TaskPage) -> None:
+        """Fill the widgets with `page`."""
+        self._above.update(_above_outline(page))
+        self._notes.update(Content('\n') + titled_lines('Notes', page.notes))
+        self._notes.display = bool(page.notes)
+        self._fill_rows(page.outline)
+
+    def _fill_rows(self, lines: Sequence[OutlineLine]) -> None:
+        """Fill a row for each of `lines`, and keep no other row.
+
+        A row that stays keeps its text selection.
+        """
+        for row in self._rows[len(lines) :]:
+            row.remove()
+        new_rows = [Static() for _ in lines[len(self._rows) :]]
+        self.mount_all(new_rows, before=self._notes)
+        self._rows = [*self._rows[: len(lines)], *new_rows]
+        for row, line in zip(self._rows, lines):
+            row.update(marked_line(line.entry))
+
+
+def _above_outline(page: TaskPage) -> Content:
+    """The heading, each block, and the title of the outline."""
+    parts = [Content.styled(page.heading, BOLD)]
+    for block in page.blocks:
+        parts.append(titled_lines(block.title, block.entries))
+    if page.outline:
+        parts.append(titled_lines('Subtasks', ()))
+    return Content('\n\n').join(parts)

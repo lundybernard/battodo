@@ -90,12 +90,15 @@ class PageScreen(Screen[None]):
 
 
 def titled_lines(title: str, entries: Iterable[Entry]) -> Content:
-    """A title, then each entry with its mark in a style that no text has."""
+    """A title, then each entry on a line of its own."""
     lines = [Content.styled(title, _BLOCK_TITLE)]
-    for entry in entries:
-        mark = Content.styled(entry.mark, DIM)
-        lines.append(mark + Content(entry.text))
+    lines += [marked_line(entry) for entry in entries]
     return Content('\n').join(lines)
+
+
+def marked_line(entry: Entry) -> Content:
+    """An entry, with its mark in a style that no text has."""
+    return Content.styled(entry.mark, DIM) + Content(entry.text)
 
 
 class TextScroll(VerticalScroll):
