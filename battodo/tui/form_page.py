@@ -5,8 +5,10 @@ Each text of the page is ready for a screen, as in `models.py`.
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Protocol
 
 from .addition import Addition
+from .outcome import Change
 from .task_page import Block, Entry, writer_entries
 from .text import one_line
 
@@ -62,6 +64,14 @@ class FormPage:
         """The name that the record gets, and what the name is worth."""
         return Block('Writer', writer_entries(self._actor))
 
-    def addition(self, texts: Mapping[str, str]) -> Addition:
+    def change(self, texts: Mapping[str, str]) -> Addition:
         """The new task with `texts` in the fields that they name."""
         return Addition(self._list_name, **texts)
+
+
+class FormChange(Change, Protocol):
+    """A change that a form sends, as `FormScreen` reads it."""
+
+    @property
+    def has_title(self) -> bool:
+        """Whether the title holds more than spaces."""

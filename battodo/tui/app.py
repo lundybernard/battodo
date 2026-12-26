@@ -148,7 +148,9 @@ class TodoApp(App[None]):
         end of its own write.
         """
         self._sent = True
-        self._start(event.screen, partial(self._session.add, event.addition))
+        # The only form is the one of a new task, and it sends an `Addition`.
+        work = partial(self._session.add, event.change)  # type: ignore[arg-type]
+        self._start(event.screen, work)
 
     def _start(
         self, screen: TaskScreen | FormScreen, work: Callable[[], Outcome]
