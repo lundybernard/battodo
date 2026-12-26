@@ -9,6 +9,7 @@ from textual.binding import Binding, BindingType
 from textual.containers import Vertical
 from textual.content import Content
 from textual.events import Click
+from textual.geometry import Region
 from textual.message import Message
 from textual.widgets import Static
 
@@ -107,7 +108,8 @@ class TaskText(TextScroll):
     """The text of a task, with a cursor on one line of its outline.
 
     A key that moves the cursor scrolls the text where no line is left to
-    move to, and in a task without a subtask.
+    move to, and in a task without a subtask. If the user has scrolled away
+    from the cursor, a key toward it scrolls back, one line at a time.
     """
 
     # The styles of the cursor on the lines of a list.
@@ -122,6 +124,9 @@ class TaskText(TextScroll):
     # The outline of the last read, and where the cursor stands in it.
     _outline: Sequence[OutlineLine] = ()
     _position = 0
+    # Whether the text has scrolled to the cursor since its last move. The
+    # next key can arrive before that.
+    _is_revealed = False
 
     def __init__(self) -> None:
         super().__init__(id='task')
@@ -172,6 +177,7 @@ class TaskText(TextScroll):
             self.scroll_to_widget(
                 self._rows[self._position], duration=0, immediate=True
             )
+            self._is_revealed = True
 
     def _show_outline(self, lines: Sequence[OutlineLine]) -> None:
         """Show a row for each of `lines`, and keep the cursor on its line."""
@@ -195,7 +201,7 @@ class TaskText(TextScroll):
 
     def _point(self, position: int) -> None:
         """Put the cursor on the line at `position`, and scroll to it."""
-        self._position = position
+        self._position, self._is_revealed = position, False
         for place, row in enumerate(self._rows):
             row.set_class(place == position, 'cursor')
         self.reveal_cursor()
@@ -207,8 +213,13 @@ class TaskText(TextScroll):
 
     def action_scroll_down(self) -> None:
         """Go to the next line, or scroll down."""
-        if not self._move(self._position + 1):
+        if self._is_below or not self._move(self._position + 1):
             super().action_scroll_down()
+
+    @property
+    def _is_below(self) -> bool:
+        """Whether the line under the cursor ends below the screen."""
+        return self._is_revealed and self._line.bottom > self._screen_end
 
     def _move(self, position: int) -> bool:
         """Put the cursor on another line, and say whether there is one."""
@@ -217,10 +228,25 @@ class TaskText(TextScroll):
             self._point(position)
         return moves
 
+    @property
+    def _line(self) -> Region:
+        """Where the line under the cursor stands in the text."""
+        return self._rows[self._position].virtual_region
+
+    @property
+    def _screen_end(self) -> float:
+        """Where the part of the text on the screen ends."""
+        return self.scroll_target_y + self.size.height
+
     def action_scroll_up(self) -> None:
         """Go to the line before, or scroll up."""
-        if not self._move(self._position - 1):
+        if self._is_above or not self._move(self._position - 1):
             super().action_scroll_up()
+
+    @property
+    def _is_above(self) -> bool:
+        """Whether the line under the cursor starts above the screen."""
+        return self._is_revealed and self._line.y < self.scroll_target_y
 
     def action_scroll_home(self) -> None:
         """Go to the first line, or scroll to the head of the task."""
