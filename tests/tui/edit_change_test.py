@@ -8,7 +8,14 @@ from tests.environment import SOURCE_VAR
 from tests.sources import file_texts, source_dir, write
 
 from .apps import shown, todo_app
-from .closes import after_real_keys, key_at, no_quiet_time, until, written
+from .closes import (
+    after_real_keys,
+    key_at,
+    no_quiet_time,
+    unchanged,
+    until,
+    written,
+)
 from .edit_form_test import LABELS, NO_CHANGE, OPEN, STORED, TASK
 from .form_fields import fill, forms, labels, no_burst, send, sent, typed
 from .outline_test import THREE
@@ -76,6 +83,7 @@ class EditChangeTests(IsolatedAsyncioTestCase):
                     write(source, name, task, *THREE)
                     before = file_texts(source)
                     await send(pilot)
+                    await unchanged(pilot)
                     banner = ' '.join(shown(app, '#banner').split())
                     target = shown(app, '#target')
                     ret = (typed(app), labels(app))
@@ -128,6 +136,7 @@ class EditChangeTests(IsolatedAsyncioTestCase):
                 {SOURCE_VAR: str(source)},
             )
             await send(pilot)
+            await unchanged(pilot)
             banner = ' '.join(shown(app, '#banner').split())
             texts = typed(app)
 
@@ -161,6 +170,7 @@ class EditChangeTests(IsolatedAsyncioTestCase):
                 await send(pilot)
             hint = shown(app, '#banner').splitlines()[-1]
             await pilot.press('escape')
+            await unchanged(pilot)
             count = forms(app)
 
         t.assertEqual((hint, count), (NO_CHANGE, 0))
@@ -191,6 +201,7 @@ class EditChangeTests(IsolatedAsyncioTestCase):
                 app.post_message(key_at(start + time, 'enter'))
                 await pilot.pause()
                 await sent(pilot, form)
+            await unchanged(pilot)
             early = (len(written(source)), typed(app))
             app.post_message(key_at(start + 10.25, 'enter'))
             await pilot.pause()

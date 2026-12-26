@@ -20,6 +20,7 @@ from .closes import (
     no_quiet_time,
     no_text_pause,
     settled,
+    unchanged,
     until,
     written,
 )
@@ -114,6 +115,7 @@ class EditFormTests(IsolatedAsyncioTestCase):
                         await pilot.press('j', 'enter')
                         write(t.source, 'a-list', task)
                         await pilot.press('r', 'e')
+                        await unchanged(pilot)
                         ret = ' '.join(shown(app, '#banner').split())
                         count = forms(app)
 
@@ -125,6 +127,7 @@ class EditFormTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(200, 24)) as pilot:
             await pilot.press(*OPEN)
+            await unchanged(pilot)
             ret = (forms(app), shown(app, '#banner'))
 
         t.assertEqual(ret[0], 0)
@@ -150,6 +153,7 @@ class EditFormTests(IsolatedAsyncioTestCase):
                     if label == 'a change that is taken back':
                         await fill(pilot, *STORED)
                     await pilot.press('escape')
+                    await unchanged(pilot)
                     ret = (forms(app), shown(app, '#banner'))
 
                 t.assertEqual(ret, expected)
@@ -322,6 +326,7 @@ class EditWriteTests(IsolatedAsyncioTestCase):
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press(*OPEN)
             await send(pilot)
+            await unchanged(pilot)
             ret = (shown(app, '#banner'), forms(app), labels(app))
 
         t.assertEqual(ret, (NO_CHANGE, 1, LABELS))
@@ -336,6 +341,7 @@ class EditWriteTests(IsolatedAsyncioTestCase):
             await fill(pilot, ' ')
             await pilot.press('down')
             await send(pilot)
+            await unchanged(pilot)
             ret = (focused(app), labels(app))
             banner = shown(app, '#banner')
 
@@ -372,6 +378,7 @@ class EditWriteTests(IsolatedAsyncioTestCase):
                     await pilot.press(*OPEN)
                     await fill(pilot, *texts)
                     await send(pilot)
+                    await unchanged(pilot)
                     ret = (typed(app), focused(app), labels(app))
                     banner = shown(app, '#banner')
                     refused = file_texts(source)
@@ -425,6 +432,7 @@ class EditWriteTests(IsolatedAsyncioTestCase):
                     banner = shown(app, '#banner')
                     await fill(pilot, *STORED)
                     await pilot.press('escape')
+                    await unchanged(pilot)
                     page = shown(app, '#banner')
 
                 t.assertEqual(ret, (texts, LABELS))
@@ -473,6 +481,7 @@ class EditWriteTests(IsolatedAsyncioTestCase):
             await fill(pilot, 'A title')
             with SourceLock(t.source):
                 await send(pilot)
+            await unchanged(pilot)
             ret = (typed(app), labels(app))
             banner = shown(app, '#banner')
 
@@ -494,6 +503,7 @@ class EditWriteTests(IsolatedAsyncioTestCase):
             await pilot.press(*OPEN)
             await fill(pilot, 'A title')
             await send(pilot)
+            await unchanged(pilot)
             ret = (typed(app)[0], forms(app), shown(app, '#banner'))
 
         message = (
@@ -530,8 +540,9 @@ class EditWriteTests(IsolatedAsyncioTestCase):
         async with app.run_test(size=(200, 24)) as pilot:
             with SourceLock(t.source):
                 await pilot.press('j', 'enter', 'space', 'e')
-                ret = (forms(app), shown(app, '#banner'))
-            await settled(pilot)
+                banner = shown(app, '#banner')
+            await unchanged(pilot)
+            ret = forms(app)
 
-        t.assertEqual(ret[0], 0)
-        t.assertIn("closing 'One': ", ret[1])
+        t.assertEqual(ret, 0)
+        t.assertIn("closing 'One': ", banner)

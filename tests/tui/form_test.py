@@ -18,6 +18,7 @@ from .closes import (
     key_at,
     no_quiet_time,
     settled,
+    unchanged,
     until,
 )
 from .form_fields import added, focused, forms, typed
@@ -71,6 +72,7 @@ class FormScreenTests(IsolatedAsyncioTestCase):
 
         async with app.run_test() as pilot:
             await pilot.press('o')
+            await unchanged(pilot)
             ret = (forms(app), app.return_code)
 
         t.assertEqual(ret, (0, None))
@@ -120,6 +122,7 @@ class FormScreenTests(IsolatedAsyncioTestCase):
             await pilot.press('o', *'hjklgGqodxr', 'space', 'J', '[')
             await pilot.press('tab', 'tab', 'a', 'up', 'up', 'down', 'down')
             await pilot.press('b')
+            await unchanged(pilot)
             ret = typed(app)
             code = app.return_code
 
@@ -134,6 +137,7 @@ class FormScreenTests(IsolatedAsyncioTestCase):
             await pilot.press('j', 'j', 'o')
             during = forms(app)
             await pilot.press('escape')
+            await unchanged(pilot)
             ret = (len(app.screen_stack), cursor(app))
 
         t.assertEqual((during, ret[0]), (1, 1))
@@ -146,6 +150,7 @@ class FormScreenTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(200, 24)) as pilot:
             await pilot.press('o')
+            await unchanged(pilot)
             ret = (forms(app), shown(app, '#banner'))
 
         t.assertEqual(ret, (0, NO_NAME))
@@ -156,11 +161,12 @@ class FormScreenTests(IsolatedAsyncioTestCase):
         async with app.run_test(size=(200, 24)) as pilot:
             with SourceLock(t.source):
                 await pilot.press('enter', 'enter', 'd', 'y', 'escape', 'o')
-                ret = (forms(app), shown(app, '#banner'))
-            await settled(pilot)
+                banner = shown(app, '#banner')
+            await unchanged(pilot)
+            ret = forms(app)
 
-        t.assertEqual(ret[0], 0)
-        t.assertIn("closing 'A [b]task[/b]': ", ret[1])
+        t.assertEqual(ret, 0)
+        t.assertIn("closing 'A [b]task[/b]': ", banner)
 
 
 class QuietTimeTests(IsolatedAsyncioTestCase):
@@ -183,7 +189,7 @@ class QuietTimeTests(IsolatedAsyncioTestCase):
                     for place, name in enumerate((*'to go home', 'enter')):
                         time = t.start + place * pause
                         app.post_message(key_at(time, name))
-                        await settled(pilot)
+                        await unchanged(pilot)
                         ret.append(forms(app))
 
                 t.assertEqual(ret, [0] * 11)
@@ -206,7 +212,7 @@ class QuietTimeTests(IsolatedAsyncioTestCase):
                 async with app.run_test() as pilot:
                     for time, name in keys:
                         app.post_message(key_at(t.start + time, name))
-                    await settled(pilot)
+                    await unchanged(pilot)
                     ret = forms(app)
 
                 t.assertEqual(ret, expected)
@@ -219,7 +225,7 @@ class QuietTimeTests(IsolatedAsyncioTestCase):
             await pilot.press('o')
             for time, name in ((0, 'escape'), (0.25, 'o'), (1.25, 'o')):
                 app.post_message(key_at(t.start + time, name))
-                await settled(pilot)
+                await unchanged(pilot)
                 ret.append(forms(app))
 
         t.assertEqual(ret, [0, 0, 1])
@@ -260,7 +266,7 @@ class EarlyKeyTests(IsolatedAsyncioTestCase):
                     early = Key(key, key if len(key) == 1 else None)
                     await pilot.press('o')
                     app.post_message(early)
-                    await settled(pilot)
+                    await unchanged(pilot)
                     ret = (forms(app), focused(app), typed(app))
 
                 t.assertEqual(ret, (1, 0, ['', '', '', '']))
@@ -275,7 +281,7 @@ class EarlyKeyTests(IsolatedAsyncioTestCase):
             # The program gave the key to the list before the form was there.
             app.screen_stack[0].query_one('LineList')._forward_event(early)
             await until(lambda: app._last_key is early)
-            await settled(pilot)
+            await unchanged(pilot)
             ret = (forms(app), app.return_code)
 
         t.assertEqual(ret, (1, None))
@@ -288,6 +294,7 @@ class EarlyKeyTests(IsolatedAsyncioTestCase):
 
         async with app.run_test() as pilot:
             await pilot.press('o', 'a', 'q', 'escape')
+            await unchanged(pilot)
             ret = (forms(app), typed(app), app.return_code)
 
         t.assertEqual(ret, (1, ['', '', '', ''], None))
@@ -304,7 +311,7 @@ class EarlyKeyTests(IsolatedAsyncioTestCase):
             # The form is on the stack, and it is not painted yet.
             for key in 'quit':
                 app.post_message(Key(key, key))
-            await settled(pilot)
+            await unchanged(pilot)
             ret = (forms(app), typed(app), app.return_code)
 
         t.assertEqual(ret, (1, ['', '', '', ''], None))
@@ -316,6 +323,7 @@ class EarlyKeyTests(IsolatedAsyncioTestCase):
             await pilot.press('o')
             app.screen.set_focus(None)
             await pilot.press('q', 'a')
+            await unchanged(pilot)
             ret = (typed(app), app.return_code)
 
         t.assertEqual(ret, (['a', '', '', ''], None))

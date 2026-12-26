@@ -10,7 +10,7 @@ from tests.journals import ENVELOPE, a_record, write_journal
 from tests.sources import source_dir, write
 
 from .apps import cursor, footer, rendered, shown, styles, todo_app
-from .closes import settled, written
+from .closes import unchanged, written
 
 TASK = """\
 A task
@@ -209,8 +209,7 @@ class TaskScreenTests(IsolatedAsyncioTestCase):
             await pilot.press('escape')
             closing = Closing('a-list', 'st01ab', 'A step', scratch=False)
             app.post_message(TaskScreen.Ticked(page, closing))
-            await pilot.pause()
-            await settled(pilot)
+            await unchanged(pilot)
 
         t.assertEqual(written(source), [])
 
@@ -256,6 +255,7 @@ class TaskScreenTests(IsolatedAsyncioTestCase):
             await pilot.press('j', 'enter')
             app.screen.query_one('#task').text_select_all()
             await pilot.press('ctrl+c')
+            await unchanged(pilot)
             first, *_, last = app.clipboard.splitlines()
             code = app.return_code
 

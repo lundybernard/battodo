@@ -14,7 +14,14 @@ from battodo.tui.task_screen import TaskScreen
 from tests.sources import file_texts, source_dir, write
 
 from .apps import shown, todo_app
-from .closes import after_real_keys, key_at, settled, until, written
+from .closes import (
+    after_real_keys,
+    key_at,
+    settled,
+    unchanged,
+    until,
+    written,
+)
 from .form_fields import forms, sent, typed
 from .outline_test import TASK, THREE, under_cursor
 from .subtask_form_test import GONE
@@ -56,6 +63,7 @@ class SubtaskGuardTests(IsolatedAsyncioTestCase):
                     await pilot.press('j', 'enter')
                     for time, name in keys:
                         await press_at(pilot, t.start + time, name)
+                    await unchanged(pilot)
                     ret = (forms(app), shown(app, '#banner'))
 
                 t.assertEqual(ret, expected)
@@ -68,6 +76,7 @@ class SubtaskGuardTests(IsolatedAsyncioTestCase):
                 write(t.source, 'a-list')
                 await press_at(pilot, t.start, 'r')
                 await press_at(pilot, t.start + 0.25, 'o')
+                await unchanged(pilot)
                 ret = (forms(app), shown(app, '#banner'))
 
             t.assertEqual(ret, (0, GONE))
@@ -100,6 +109,7 @@ class SubtaskGuardTests(IsolatedAsyncioTestCase):
                 app.post_message(key_at(t.start + time, name))
                 await pilot.pause()
                 await sent(pilot, form)
+            await unchanged(pilot)
             hint = shown(app, '#banner').splitlines()[-1]
             early = len(written(t.source))
             app.post_message(key_at(t.start + 10, 'enter'))
@@ -121,6 +131,7 @@ class SubtaskGuardTests(IsolatedAsyncioTestCase):
             assert isinstance(page, TaskScreen)
             painted_at = page._shown_at
             await press_at(pilot, painted_at, 'o')
+            await unchanged(pilot)
             early = (forms(app), shown(app, '#banner'))
             await press_at(pilot, painted_at + 1, 'o')
             late = forms(app)
@@ -143,8 +154,10 @@ class SubtaskGuardTests(IsolatedAsyncioTestCase):
                             app.post_message(a_key(time, key))
                             await settled(pilot)
                             counts.append(forms(app))
+                        await unchanged(pilot)
+                        counts.append(forms(app))
 
-                    t.assertEqual(counts, [0] * 20)
+                    t.assertEqual(counts, [0] * 21)
                     t.assertEqual(file_texts(t.source), before)
 
     async def test_slow_prose(t) -> None:
@@ -174,7 +187,7 @@ class SubtaskGuardTests(IsolatedAsyncioTestCase):
                     async with app.run_test(size=(40, 10)) as pilot:
                         await pilot.press('j', 'enter')
                         app.post_message(Paste(text))
-                        await settled(pilot)
+                        await unchanged(pilot)
                         marked = forms(app)
                         # A terminal without bracketed paste sends keys.
                         for place, name in enumerate(text):
@@ -185,6 +198,7 @@ class SubtaskGuardTests(IsolatedAsyncioTestCase):
                                 await sleep(0)
                         # No Enter waits any more.
                         await sent(pilot, app.screen)
+                        await unchanged(pilot)
 
                     t.assertEqual(marked, 0)
                     t.assertEqual(file_texts(t.source), before)
@@ -205,6 +219,7 @@ class SubtaskGuardTests(IsolatedAsyncioTestCase):
             line = under_cursor(app)
             for time in (5.0, 5.5, 6.5):
                 await press_at(pilot, t.start + time, ' ')
+                await unchanged(pilot)
                 hint = shown(app, '#banner').splitlines()[0]
                 ret.append((hint, len(written(t.source))))
 
@@ -218,6 +233,7 @@ class SubtaskGuardTests(IsolatedAsyncioTestCase):
             await pilot.press('j', 'enter')
             for time, name in ((0.0, 'o'), (1.0, 'escape'), (4.0, ' ')):
                 await press_at(pilot, t.start + time, name)
+            await unchanged(pilot)
             ret = (forms(app), shown(app, '#banner'))
 
         t.assertEqual(ret, (0, WAIT))
@@ -232,7 +248,7 @@ class SubtaskGuardTests(IsolatedAsyncioTestCase):
             await pilot.press('j', 'enter')
             await press_at(pilot, t.start, 'o')
             app.post_message(paste)
-            await settled(pilot)
+            await unchanged(pilot)
             ret = (forms(app), typed(app))
 
         t.assertEqual(ret, (1, ['some text', '', '']))

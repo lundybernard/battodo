@@ -6,6 +6,7 @@ collecting it.
 
 from asyncio import get_running_loop
 from collections.abc import Awaitable, Callable
+from functools import partial
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
@@ -19,6 +20,8 @@ from battodo.tui.screens import LineList
 from battodo.tui.session import Session
 from tests.config_files import enter_search_dirs
 from tests.environment import CLOCK, NOW, SOURCE_VAR, isolate_environ
+
+from .quiet import quiet
 
 
 def todo_app(t: TestCase, source: object, **settings: str) -> TodoApp:
@@ -40,6 +43,7 @@ def todo_app(t: TestCase, source: object, **settings: str) -> TodoApp:
     app.animation_level = 'none'
     # The test case turns on the debug mode of the loop, which slows each test.
     get_running_loop().set_debug(False)
+    use_wait(t, partial(quiet, app))
     return app
 
 

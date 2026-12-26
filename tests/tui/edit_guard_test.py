@@ -12,7 +12,7 @@ from battodo.tui.task_screen import TaskScreen
 from tests.sources import file_texts, source_dir, write
 
 from .apps import shown, todo_app
-from .closes import after_real_keys, key_at, settled, written
+from .closes import after_real_keys, key_at, settled, unchanged, written
 from .form_fields import forms, sent
 from .outline_test import TASK, THREE
 from .subtask_form_test import GONE
@@ -74,6 +74,7 @@ class EditGuardTests(IsolatedAsyncioTestCase):
                     await pilot.press('j', 'enter')
                     for time, name in keys:
                         await press_at(pilot, t.start + time, name)
+                    await unchanged(pilot)
                     ret = (forms(app), shown(app, '#banner'))
 
                 t.assertEqual(ret, expected)
@@ -86,6 +87,7 @@ class EditGuardTests(IsolatedAsyncioTestCase):
                 write(t.source, 'a-list')
                 await press_at(pilot, t.start, 'r')
                 await press_at(pilot, t.start + 0.25, 'e')
+                await unchanged(pilot)
                 ret = (forms(app), shown(app, '#banner'))
 
             t.assertEqual(ret, (0, GONE))
@@ -102,6 +104,7 @@ class EditGuardTests(IsolatedAsyncioTestCase):
             assert isinstance(page, TaskScreen)
             painted_at = page._shown_at
             await press_at(pilot, painted_at, 'e')
+            await unchanged(pilot)
             early = (forms(app), shown(app, '#banner'))
             await press_at(pilot, painted_at + 2, 'e')
             late = forms(app)
@@ -123,8 +126,10 @@ class EditGuardTests(IsolatedAsyncioTestCase):
                         app.post_message(a_key(time, key))
                         await settled(pilot)
                         counts.append(forms(app))
+                    await unchanged(pilot)
+                    counts.append(forms(app))
 
-                t.assertEqual(counts, [0] * 19)
+                t.assertEqual(counts, [0] * 20)
                 t.assertEqual(file_texts(t.source), before)
 
     async def test_slow_prose(t) -> None:
@@ -155,7 +160,7 @@ class EditGuardTests(IsolatedAsyncioTestCase):
                     async with app.run_test(size=(40, 10)) as pilot:
                         await pilot.press('j', 'enter')
                         app.post_message(Paste(text))
-                        await settled(pilot)
+                        await unchanged(pilot)
                         marked = forms(app)
                         # A terminal without bracketed paste sends keys.
                         for place, name in enumerate(text):
@@ -166,6 +171,7 @@ class EditGuardTests(IsolatedAsyncioTestCase):
                                 await pilot.pause()
                         # No Enter waits any more.
                         await sent(pilot, app.screen)
+                        await unchanged(pilot)
 
                     t.assertEqual(marked, 0)
                     t.assertEqual(file_texts(t.source), before)
@@ -185,6 +191,7 @@ class EditGuardTests(IsolatedAsyncioTestCase):
                 await sent(pilot, form)
             for time in (5.0, 5.5, 6.5):
                 await press_at(pilot, t.start + time, ' ')
+                await unchanged(pilot)
                 hint = shown(app, '#banner').splitlines()[0]
                 ret.append((hint, len(written(t.source))))
 
