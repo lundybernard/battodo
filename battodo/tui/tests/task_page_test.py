@@ -9,9 +9,11 @@ from ..task_page import (
     Closing,
     Entry,
     Note,
+    OutlineLine,
     QuestionPage,
     TaskKey,
     TaskPage,
+    cursor_position,
 )
 
 BARE = {
@@ -110,22 +112,8 @@ class TaskPageTests(TestCase):
             ret = titled(t.page.blocks)
             t.assertEqual(ret, [bare])
 
-        with t.subTest('a task with every part'):
+        with t.subTest('a description'):
             t.task.description = 'One\tline\nAnother \x1bline'
-            t.task.children = [
-                a_task(
-                    title='A \nstep',
-                    done=True,
-                    children=[a_task(title='A part', loe=2, tags=['a', 'b'])],
-                ),
-                a_task(title='Another', due='2026-08-05', repeat='7d'),
-            ]
-            t.page._notes = Answer(
-                (
-                    Note(date(2026, 8, 9), 'A later\n\x1bnote'),
-                    Note(date(2026, 8, 7), 'A note'),
-                )
-            )
 
             ret = titled(t.page.blocks)
 
@@ -133,37 +121,80 @@ class TaskPageTests(TestCase):
                 Entry('  ', 'One\tline'),
                 Entry('  ', 'Another \ufffdline'),
             )
-            steps = (
-                Entry('[x] ', 'A \ufffdstep'),
-                Entry('  [ ] ', 'A part [LOE:2] [TAGS:a,b]'),
-                Entry('[ ] ', 'Another [DUE:2026-08-05] [REPEAT:7d]'),
-            )
-            notes = (
-                Entry('2026-08-09  ', 'A later'),
-                Entry('            ', '\ufffdnote'),
-                Entry('2026-08-07  ', 'A note'),
-            )
-            t.assertEqual(
-                ret,
-                [
-                    bare,
-                    ('Description', description),
-                    ('Subtasks', steps),
-                    ('Notes', notes),
-                ],
-            )
-
-        with t.subTest('refused notes'):
-            t.task.description = None
-            t.task.children = []
-            t.page._notes = Answer(None, (), 'why')
-            ret = titled(t.page.blocks)
-            t.assertEqual(ret, [bare])
+            t.assertEqual(ret, [bare, ('Description', description)])
 
         with t.subTest('a closed task'):
             t.category.rows = []
             ret = titled(t.page.blocks)
             t.assertEqual(ret, [])
+
+    def test_outline(t) -> None:
+        with t.subTest('a task without a subtask'):
+            ret = t.page.outline
+            t.assertEqual(ret, ())
+
+        with t.subTest('subtasks on two levels'):
+            part = a_task(title='A part', loe=2, tags=['a', 'b'])
+            t.task.children = [
+                a_task(
+                    title='A \nstep',
+                    task_id='st01\x1b',
+                    done=True,
+                    children=[part],
+                    open_subtasks=[part],
+                ),
+                a_task(title='Another', due='2026-08-05', repeat='7d'),
+            ]
+
+            ret = t.page.outline
+
+            another = 'Another [DUE:2026-08-05] [REPEAT:7d]'
+            t.assertEqual(
+                ret,
+                (
+                    OutlineLine('st01\x1b', 'A \ufffdstep', 0, False, True),
+                    OutlineLine(
+                        None, 'A part [LOE:2] [TAGS:a,b]', 1, True, False
+                    ),
+                    OutlineLine(None, another, 0, True, False),
+                ),
+            )
+
+        with t.subTest('a closed task'):
+            t.category.rows = []
+            ret = t.page.outline
+            t.assertEqual(ret, ())
+
+    def test_notes(t) -> None:
+        with t.subTest('the lines of each note'):
+            t.page._notes = Answer(
+                (
+                    Note(date(2026, 8, 9), 'A later\n\x1bnote'),
+                    Note(date(2026, 8, 7), 'A note'),
+                )
+            )
+
+            ret = t.page.notes
+
+            t.assertEqual(
+                ret,
+                (
+                    Entry('2026-08-09  ', 'A later'),
+                    Entry('            ', '\ufffdnote'),
+                    Entry('2026-08-07  ', 'A note'),
+                ),
+            )
+
+        with t.subTest('a closed task'):
+            t.category.rows = []
+            ret = t.page.notes
+            t.assertEqual(ret, ())
+
+        with t.subTest('refused notes'):
+            t.category.rows = [t.row]
+            t.page._notes = Answer(None, (), 'why')
+            ret = t.page.notes
+            t.assertEqual(ret, ())
 
     def test_fields(t) -> None:
         t.row.task = a_task(
@@ -230,6 +261,55 @@ class TaskPageTests(TestCase):
             t.assertIsNone(ret)
 
 
+class OutlineLineTests(TestCase):
+    """Unit tests for battodo.tui.task_page.OutlineLine."""
+
+    def test_entry(t) -> None:
+        for depth, is_open, mark in (
+            (0, True, '[ ] '),
+            (0, False, '[x] '),
+            (2, True, '    [ ] '),
+        ):
+            with t.subTest(mark):
+                line = OutlineLine(None, 'A step', depth, is_open, False)
+                ret = line.entry
+                t.assertEqual(ret, Entry(mark, 'A step'))
+
+
+class CursorPositionTests(TestCase):
+    """Unit tests for battodo.tui.task_page.cursor_position."""
+
+    def test_start(t) -> None:
+        for states, expected in (((False, True, True), 1), ((False,) * 2, 0)):
+            with t.subTest(states):
+                lines = [
+                    OutlineLine('st01ab', 'A step', 0, is_open, False)
+                    for is_open in states
+                ]
+
+                ret = cursor_position(lines, (), 5)
+
+                t.assertEqual(ret, expected)
+
+    def test_new_read(t) -> None:
+        for label, before, position, ids, expected in (
+            ('the line moved', 'abc', 1, 'cab', 2),
+            ('the first line stays', 'abc', 0, 'abc', 0),
+            ('the next line is left', 'abcd', 1, 'xacd', 2),
+            ('a later line is left', 'abcd', 1, 'xad', 2),
+            ('only lines before are left', 'abcd', 2, 'xab', 2),
+            ('no line is left', 'abcd', 2, 'xyzw', 2),
+            ('no line is left in a shorter outline', 'abcd', 2, 'x', 0),
+            ('a line without an id', 'a-c', 1, 'xa-c', 1),
+            ('a line without an id after the last one', '---', 2, '--', 1),
+            ('the next line has no id', 'a-c', 0, '-c', 0),
+            ('an empty outline', 'ab', 1, '', -1),
+        ):
+            with t.subTest(label):
+                ret = cursor_position(outline(ids), outline(before), position)
+                t.assertEqual(ret, expected)
+
+
 class QuestionPageTests(TestCase):
     """Unit tests for battodo.tui.task_page.QuestionPage."""
 
@@ -280,6 +360,14 @@ class QuestionPageTests(TestCase):
 def titled(blocks: list[Block]) -> list[tuple[str, tuple[Entry, ...]]]:
     """The title and the entries of each block."""
     return [(block.title, block.entries) for block in blocks]
+
+
+def outline(ids: str) -> list[OutlineLine]:
+    """An open line for each letter of `ids`. A `-` stands for no id."""
+    return [
+        OutlineLine(None if name == '-' else name, 'A step', 0, True, False)
+        for name in ids
+    ]
 
 
 def a_task(**values: Any) -> Mock:

@@ -73,12 +73,11 @@ class TaskScreenTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(80, 40)) as pilot:
             await pilot.press('j', 'enter')
-            text = app.screen.query_one('#task')
-            lines = [line.strip() for line in rendered(text)]
             ret = [
-                (line, *styles(text, y))
-                for y, line in enumerate(lines)
-                    if '-02' in line or line.endswith(('Notes', 'cd'))
+                (line.strip(), *styles(part, y))
+                for part in app.screen.query('#task > Static')
+                for y, line in enumerate(rendered(part))
+                    if '-02' in line or line.strip().endswith(('Notes', 'cd'))
             ]  # fmt: skip
 
         t.assertEqual(
@@ -87,7 +86,7 @@ class TaskScreenTests(IsolatedAsyncioTestCase):
                 ('Notes', 'bold'),
                 ('ID        ab12cd', 'dim', ''),
                 ('2026-10-02  Notes', ''),
-                ('[ ] 2026-10-02  Notes', 'dim', ''),
+                ('[ ] 2026-10-02  Notes', 'bold dim', 'bold'),
                 ('Notes', 'bold underline'),
                 ('2026-10-02  Notes', 'dim', ''),
                 ('2026-10-02  Notes', ''),
@@ -129,6 +128,8 @@ class TaskScreenTests(IsolatedAsyncioTestCase):
                 t.assertEqual(line, '2.0   2.0        [link=x]Second[/link]')
 
     async def test_keys(t) -> None:
+        description = ['      A line'] * 20
+        write(t.source, 'a-list', '- [ ] A task [ID:ab12cd]', *description)
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 12)) as pilot:
@@ -279,4 +280,4 @@ def write_notes(source: Path, *notes: str) -> None:
 
 def scroll(app: TodoApp) -> int:
     """The first line of the task that stands on the screen."""
-    return round(app.screen.query_one('#scroll').scroll_offset.y)
+    return round(app.screen.query_one('#task').scroll_offset.y)

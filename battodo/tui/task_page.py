@@ -4,6 +4,7 @@ This module imports no Textual. Each text of a page is ready for a screen, as
 in `models.py`.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from ..parser import TaskNode
@@ -66,25 +67,31 @@ class TaskPage:
 
     @property
     def blocks(self) -> list['Block']:
-        """Each part of the task that holds something."""
+        """The fields, then the description if the task has one."""
         return [block for block in self._parts if block.entries]
 
     @property
     def _parts(self) -> list['Block']:
-        """Every part of an open task."""
+        """Both blocks of an open task."""
         if self._row is None:
             return []
-        task = self._row.task
+        fields = _Fields(self._row, self._key.list_name)
+        description = _described(self._row.task.description)
         return [
-            Block('Fields', _Fields(self._row, self._key.list_name).entries),
-            Block('Description', _described(task.description)),
-            Block('Subtasks', _Outline(task).entries),
-            Block('Notes', self._dated_notes),
+            Block('Fields', fields.entries),
+            Block('Description', description),
         ]
 
     @property
-    def _dated_notes(self) -> tuple['Entry', ...]:
-        """The lines of each note."""
+    def outline(self) -> tuple['OutlineLine', ...]:
+        """A line for each task below the task."""
+        return _Outline(self._row.task).lines if self._row else ()
+
+    @property
+    def notes(self) -> tuple['Entry', ...]:
+        """The lines of each note, or none where the task is not open."""
+        if self._row is None:
+            return ()
         return tuple(
             entry for note in self._notes.value or () for entry in _dated(note)
         )
@@ -232,34 +239,57 @@ class _Fields:
         return self._row.task.earliest_due if self._row.due_below else None
 
 
-class _Outline:
-    """The tasks below a task, as `btodo` shows them, without their ids."""
+@dataclass(frozen=True)
+class OutlineLine:
+    """The line of one task below the open one.
 
-    def __init__(self, task: TaskNode) -> None:
-        self._task = task
+    `task_id` is the stored id, or None. No widget shows it. `depth` is 0 for
+    a direct subtask. An open task at any depth below the line counts for
+    `has_open_children`.
+    """
+
+    task_id: str | None
+    text: str
+    depth: int
+    is_open: bool
+    has_open_children: bool
 
     @property
-    def entries(self) -> tuple[Entry, ...]:
-        """A line for each task, each level one indent deeper."""
+    def entry(self) -> Entry:
+        """The box of the task behind its indent, then the text."""
+        box = '[ ]' if self.is_open else '[x]'
+        return Entry(f'{_INDENT * self.depth}{box} ', self.text)
+
+
+class _Outline:
+    """The tasks below a task, in the order in which `btodo` shows them."""
+
+    def __init__(self, task: TaskNode, depth: int = 0) -> None:
+        self._task = task
+        self._depth = depth
+
+    @property
+    def lines(self) -> tuple[OutlineLine, ...]:
+        """A line for each task, each level one step deeper."""
         return tuple(
-            entry
+            line
             for subtask in self._task.children
-            for entry in (_checkbox(subtask), *_Outline(subtask)._indented)
+            for line in (
+                self._line(subtask),
+                *_Outline(subtask, self._depth + 1).lines,
+            )
         )
 
-    @property
-    def _indented(self) -> list[Entry]:
-        """The lines, one level deeper."""
-        return [
-            Entry(f'{_INDENT}{entry.mark}', entry.text)
-            for entry in self.entries
-        ]
-
-
-def _checkbox(task: TaskNode) -> Entry:
-    """The box of a subtask, then its title and its fields."""
-    title = one_line(task.title)
-    return Entry(f'[{"x" if task.done else " "}] ', f'{title}{_fields(task)}')
+    def _line(self, task: TaskNode) -> OutlineLine:
+        """The title and the fields of a direct subtask."""
+        text = f'{one_line(task.title)}{_fields(task)}'
+        return OutlineLine(
+            task.task_id,
+            text,
+            self._depth,
+            is_open=not task.done,
+            has_open_children=bool(task.open_subtasks),
+        )
 
 
 def _fields(task: TaskNode) -> str:
@@ -290,3 +320,40 @@ def _dated(note: Note) -> tuple[Entry, ...]:
     first, *later = many_lines(note.text).split('\n')
     below = (Entry(_NOTE_INDENT, line) for line in later)
     return Entry(f'{note.day}  ', first), *below
+
+
+def cursor_position(
+    lines: Sequence[OutlineLine],
+    before: Sequence[OutlineLine],
+    position: int,
+) -> int:
+    """Where the cursor stands in the `lines` of a new read.
+
+    Parameters
+    ----------
+    lines : Sequence[OutlineLine]
+        The outline of the new read.
+    before : Sequence[OutlineLine]
+        The outline of the last read. It is empty at the start.
+    position : int
+        Where the cursor stands in `before`.
+
+    Returns
+    -------
+    int
+        At the start, the first open line, or else the first one. After
+        that, the line with the id under the cursor. If that line is gone,
+        the nearest one that is left: the next one, or else the one before,
+        and -1 where no line is left. A line without an id keeps its
+        position.
+    """
+    if not before:
+        opens = (place for place, line in enumerate(lines) if line.is_open)
+        return next(opens, 0)
+    for line in (*before[position:], *reversed(before[:position])):
+        if line.task_id is None:
+            break
+        for place, new_line in enumerate(lines):
+            if new_line.task_id == line.task_id:
+                return place
+    return min(position, len(lines) - 1)

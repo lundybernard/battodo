@@ -28,7 +28,12 @@ from battodo.tui.models import (
 )
 from battodo.tui.screens import CellRow
 from battodo.tui.session import Answer, Note
-from battodo.tui.task_page import QuestionPage, TaskPage
+from battodo.tui.task_page import (
+    OutlineLine,
+    QuestionPage,
+    TaskPage,
+    cursor_position,
+)
 from battodo.tui.text import in_place
 
 # Each range of characters that a screen never shows, beside the controls, the
@@ -85,6 +90,18 @@ TEXTS = st.one_of(
     JOINED,
     WIDE,
     st.builds(lambda text: text * 200, st.text(CHARACTERS, max_size=9)),
+)
+# Few ids, so that two reads share some. A task without one has the id None.
+OUTLINES = st.lists(
+    st.builds(
+        OutlineLine,
+        st.none() | st.sampled_from('abcdefgh'),
+        text=st.just('A step'),
+        depth=st.just(0),
+        is_open=st.booleans(),
+        has_open_children=st.just(False),
+    ),
+    min_size=1,
 )
 # The least width that shows each column.
 MIN_WIDTH = 46
@@ -145,14 +162,16 @@ class PageTests(TestCase):
         t.assertFalse(steered(page.banner.replace('\n', '')))
         blocks = {block.title: block.entries for block in page.blocks}
         t.assertEqual(blocks['Fields'][0].text, replaced(list_name))
-        for entry in chain.from_iterable(blocks.values()):
+        steps = [line.entry for line in page.outline]
+        t.assertEqual(len(steps), 1)
+        for entry in chain(*blocks.values(), steps, page.notes):
             t.assertFalse(steered(entry.text.replace('\t', '')))
-        for name, mark in (
-            ('Description', '  '),
-            ('Notes', f'{NOW.date()}  '),
+        for entries, mark in (
+            (blocks.get('Description', ()), '  '),
+            (page.notes, f'{NOW.date()}  '),
         ):
-            marks = [entry.mark for entry in blocks.get(name, ())]
-            lines = [entry.text for entry in blocks.get(name, ())]
+            marks = [entry.mark for entry in entries]
+            lines = [entry.text for entry in entries]
             # No line of the text stands without a mark or an indent.
             t.assertEqual(marks[:1], [mark][: len(marks)])
             t.assertEqual(''.join(marks[1:]).strip(), '')
@@ -224,6 +243,28 @@ class PageTests(TestCase):
             t.assertLessEqual(len(ret), 501)
 
 
+class CursorPositionTests(TestCase):
+    """Property tests for battodo.tui.task_page.cursor_position."""
+
+    @given(OUTLINES, OUTLINES, st.data())
+    def test_line(
+        t,
+        before: list[OutlineLine],
+        lines: list[OutlineLine],
+        data: st.DataObject,
+    ) -> None:
+        position = data.draw(st.integers(0, len(before) - 1))
+        task_id = before[position].task_id
+
+        start = cursor_position(lines, (), position)
+        ret = cursor_position(lines, before, position)
+
+        t.assertIn(start, range(len(lines)))
+        t.assertIn(ret, range(len(lines)))
+        if task_id and task_id in [line.task_id for line in lines]:
+            t.assertEqual(lines[ret].task_id, task_id)
+
+
 class CellRowTests(TestCase):
     """Property tests for battodo.tui.screens.CellRow."""
 
@@ -259,7 +300,7 @@ def a_row(title: str, field: str = '', text: str = '') -> Mock:
         'added': field,
         'task_id': field,
     }
-    step = specced(**values, description=None, children=[])
+    step = specced(**values, description=None, children=[], open_subtasks=[])
     return specced(
         task=specced(
             **values, description=text, children=[step], open_subtasks=[step]
