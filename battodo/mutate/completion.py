@@ -290,7 +290,7 @@ class CompletionLines:
             return {}
         due = next_due(node.fields['REPEAT'], self._day)
         fields = {'DUE': due.isoformat()}
-        if self._root_done:
+        if self.root_done:
             fields['ADDED'] = self._day.isoformat()
         return fields
 
@@ -340,7 +340,7 @@ class CompletionLines:
             return set().union(
                 *(child.block for child in self._recurrence.children)
             )
-        if self._root_done:
+        if self.root_done:
             return self._ancestry[0].block
         return set()
 
@@ -356,7 +356,7 @@ class CompletionLines:
         return self.ancestries[-1].node
 
     @property
-    def _root_done(self) -> bool:
+    def root_done(self) -> bool:
         """Whether the close finishes the top-level task."""
         return not self.ancestries[-1].nested
 

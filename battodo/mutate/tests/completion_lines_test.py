@@ -66,7 +66,7 @@ class CompletionLinesTests(TestCase):
             t.assertEqual(ret, {})
 
     @patch(f'{SRC}.next_due', autospec=True)
-    @patch.object(CompletionLines, '_root_done', new_callable=PropertyMock)
+    @patch.object(CompletionLines, 'root_done', new_callable=PropertyMock)
     @patch.object(CompletionLines, '_recurrence', new_callable=PropertyMock)
     def test_gained(
         t,
@@ -202,7 +202,7 @@ class CompletionLinesTests(TestCase):
             t.assertEqual(ret, [])
 
     @patch.object(CompletionLines, '_recurrence', new_callable=PropertyMock)
-    @patch.object(CompletionLines, '_root_done', new_callable=PropertyMock)
+    @patch.object(CompletionLines, 'root_done', new_callable=PropertyMock)
     def test_dropped(
         t,
         root_done: PropertyMock,
@@ -254,10 +254,10 @@ class CompletionLinesTests(TestCase):
             t.assertEqual(ret, {3})
 
     @patch.object(CompletionLines, 'ancestries', new_callable=PropertyMock)
-    def test__root_done(t, ancestries: PropertyMock) -> None:
+    def test_root_done(t, ancestries: PropertyMock) -> None:
         with t.subTest('a cascade that ends below the top level'):
             ancestries.return_value = [ancestry_of(t.parent, t.child)]
-            ret = t.cl._root_done
+            ret = t.cl.root_done
             t.assertFalse(ret)
 
         with t.subTest('one that reaches it'):
@@ -267,7 +267,7 @@ class CompletionLinesTests(TestCase):
                 ancestry_of(t.parent),
             ]
 
-            ret = t.cl._root_done
+            ret = t.cl.root_done
 
             t.assertTrue(ret)
 
