@@ -295,6 +295,35 @@ class OutlineLineTests(TestCase):
                 ret = line.entry
                 t.assertEqual(ret, Entry(mark, 'A step'))
 
+    def test_refusal(t) -> None:
+        ticked = "'A step' is ticked already: this page does not open it again"
+        for label, is_open, subtasks, expected in (
+            ('an open line', True, 0, ''),
+            ('a ticked line', False, 0, ticked),
+            ('a ticked line with an open subtask', False, 1, ticked),
+            (
+                'one open subtask',
+                True,
+                1,
+                "'A step' has 1 open subtask: tick it first",
+            ),
+            (
+                'two open subtasks',
+                True,
+                2,
+                "'A step' has 2 open subtasks: tick them first",
+            ),
+        ):
+            with t.subTest(label):
+                closing = Closing(
+                    'a-list', '', 'A step', False, subtasks=subtasks
+                )
+                line = OutlineLine(None, 'A step', 0, is_open, closing)
+
+                ret = line.refusal
+
+                t.assertEqual(ret, expected)
+
 
 class CursorPositionTests(TestCase):
     """Unit tests for battodo.tui.task_page.cursor_position."""

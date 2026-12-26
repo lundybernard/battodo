@@ -261,6 +261,11 @@ class OutlineLine:
         box = '[ ]' if self.is_open else '[x]'
         return Entry(f'{_INDENT * self.depth}{box} ', self.text)
 
+    @property
+    def refusal(self) -> str:
+        """Why the line takes no tick, as raw text, or nothing if it does."""
+        raise NotImplementedError
+
 
 class _Outline:
     """The tasks below a task, in the order in which `btodo` shows them.

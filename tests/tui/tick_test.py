@@ -1,0 +1,490 @@
+"""End-to-end tests of the tick on the subtasks of the task screen."""
+
+from asyncio import sleep
+from pathlib import Path
+from unittest import IsolatedAsyncioTestCase
+from unittest.mock import patch
+
+from textual.events import Key, Paste
+from textual.pilot import Pilot
+
+from battodo.lock import SourceLock
+from tests.behavioral.mutate.last_subtask_test import log_text, recorded
+from tests.cli.cli_runner import run_cli
+from tests.environment import SOURCE_VAR
+from tests.sources import file_texts, source_dir, write
+
+from .apps import shown, todo_app
+from .close_test import CHANGED
+from .closes import (
+    after_real_keys,
+    key_at,
+    no_burst_time,
+    settled,
+    written,
+)
+from .outline_test import TASK, THREE, long_source, under_cursor
+from .task_test import scroll, write_notes
+
+SIZES = ((80, 24), (40, 10))
+WAIT = 'Wait a moment, then press space again.'
+MOVED = (
+    'the list changed, and the cursor stands on another subtask: look at it, '
+    'then press space again.'
+)
+CLOSED = "'Two' is ticked already: this page does not open it again"
+NO_ID = (
+    "'Two' is not closed: it has no id. On the command line, a note gives it "
+    "one: btodo task '<a part of its title>' note '<a note>'"
+)
+
+
+class TickTests(IsolatedAsyncioTestCase):
+    """End-to-end tests for the tick of battodo.tui.task_screen.TaskScreen."""
+
+    maxDiff = None
+
+    def setUp(t) -> None:
+        t.source = source_dir(t)
+        write(t.source, 'a-list', TASK, *THREE)
+        no_burst_time(t)
+
+    async def test_record(t) -> None:
+        for size in SIZES:
+            with t.subTest(size=size):
+                source, twin = source_dir(t), source_dir(t)
+                for each in (source, twin):
+                    write(each, 'a-list', TASK, *THREE)
+                app = todo_app(t, source)
+
+                async with app.run_test(size=size) as pilot:
+                    await pilot.press('j', 'enter', 'j', 'space')
+                    await settled(pilot)
+                    line = under_cursor(app)
+                    banner = shown(app, '#banner')
+                    depth = len(app.screen_stack)
+                _, _, code = run_cli(
+                    ['task', 'st02ab', 'done'], {SOURCE_VAR: str(twin)}
+                )
+
+                t.assertEqual(line, ('[x] Two', 'painted'))
+                t.assertEqual((banner, depth), ("'Two' is completed", 2))
+                t.assertEqual(
+                    written(source),
+                    [('TaskCompleted', 'task/st02ab', 'agent', 'tui')],
+                )
+                t.assertEqual(code, 0)
+                t.assertEqual(events(source), events(twin))
+                t.assertEqual(log_text(source), log_text(twin))
+                t.assertEqual(
+                    (source / 'a-list.md').read_text(encoding='utf-8'),
+                    (twin / 'a-list.md').read_text(encoding='utf-8'),
+                )
+
+    async def test_each_line(t) -> None:
+        steps = [f'  - [ ] Step {n} [ID:st{n:02}ab]' for n in range(12)]
+        write(t.source, 'a-list', TASK, *steps)
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(40, 10)) as pilot:
+            await pilot.press('j', 'enter')
+            for _ in steps[1:]:
+                await pilot.press('space')
+                await settled(pilot)
+                await pilot.press('j')
+            line = under_cursor(app)
+
+        t.assertEqual(line, ('[ ] Step 11', 'painted'))
+        t.assertEqual(
+            [stream for _, stream, *_ in written(t.source)],
+            [f'task/st{n:02}ab' for n in range(11)],
+        )
+
+    async def test_group(t) -> None:
+        one, two, three = THREE
+        write(t.source, 'a-list', TASK, one, f'  {two}', three)
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press('j', 'enter', 'j', 'space')
+            await settled(pilot)
+            banner = shown(app, '#banner')
+            depth = len(app.screen_stack)
+
+        t.assertEqual(banner, "'Two' is completed, and with it 'One'")
+        t.assertEqual(depth, 2)
+        t.assertEqual(len(written(t.source)), 2)
+
+    async def test_refused(t) -> None:
+        one, two, three = THREE
+        for label, lines, message in (
+            ('a ticked line', (one, two.replace('[ ]', '[x]'), three), CLOSED),
+            (
+                'open subtasks',
+                (one, two, f'  {three}', '    - [ ] Four'),
+                "'Two' has 2 open subtasks: tick them first",
+            ),
+            ('no id', (one, '  - [ ] Two', three), NO_ID),
+            ('no subtask', (), ''),
+        ):
+            for size in SIZES:
+                with t.subTest(label, size=size):
+                    write(t.source, 'a-list', TASK, *lines)
+                    before = file_texts(t.source)
+                    app = todo_app(t, t.source)
+
+                    async with app.run_test(size=size) as pilot:
+                        await pilot.press('j', 'enter', 'j', 'space')
+                        await settled(pilot)
+                        banner = shown(app, '#banner')
+                        depth = len(app.screen_stack)
+
+                    t.assertEqual(depth, 2)
+                    t.assertEqual(' '.join(banner.split()), message)
+                    t.assertEqual(file_texts(t.source), before)
+
+    async def test_changed_meanwhile(t) -> None:
+        one, two, three = THREE
+        closed = two.replace('[ ]', '[x]')
+        for label, line, message in (
+            (
+                'closed',
+                closed,
+                "'Two' is not closed: id: no open task has the id 'st02ab'",
+            ),
+            (
+                'renamed',
+                two.replace('Two', 'Second'),
+                f"'Two' is not closed: {CHANGED}",
+            ),
+        ):
+            with t.subTest(label):
+                write(t.source, 'a-list', TASK, *THREE)
+                app = todo_app(t, t.source)
+
+                async with app.run_test(size=(200, 24)) as pilot:
+                    await pilot.press('j', 'enter', 'j')
+                    write(t.source, 'a-list', TASK, one, line, three)
+                    await pilot.press('space')
+                    await settled(pilot)
+                    banner = shown(app, '#banner')
+
+                t.assertEqual(banner, message)
+                t.assertEqual(written(t.source), [])
+
+    async def test_running(t) -> None:
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(200, 24)) as pilot:
+            with SourceLock(t.source):
+                await pilot.press('j', 'enter', 'space', 'j', 'space')
+                banner = shown(app, '#banner')
+                held = written(t.source)
+            await settled(pilot)
+            line = under_cursor(app)
+
+        t.assertEqual(
+            banner,
+            "closing 'One': a quit waits for the end of this write, and no "
+            'other write starts before it',
+        )
+        t.assertEqual(held, [])
+        t.assertEqual([each[1] for each in written(t.source)], ['task/st01ab'])
+        t.assertEqual(line, ('[ ] Two', 'painted'))
+
+    async def test_left_page(t) -> None:
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(200, 24)) as pilot:
+            with SourceLock(t.source):
+                await pilot.press('j', 'enter', 'space', 'escape')
+            await settled(pilot)
+            depth = len(app.screen_stack)
+            banner = shown(app, '#banner')
+
+        t.assertEqual((depth, banner), (1, "'One' is completed"))
+
+    async def test_reading_place(t) -> None:
+        write_notes(t.source, 'A line\n' * 20)
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(60, 20)) as pilot:
+            await pilot.press('j', 'enter', 'G', 'j', 'j')
+            before = (scroll(app), under_cursor(app))
+            await pilot.press('space')
+            await settled(pilot)
+            after = (scroll(app), under_cursor(app))
+
+        t.assertEqual(before, (2, ('[ ] Three', 'painted')))
+        t.assertEqual(after, (2, ('[x] Three', 'painted')))
+
+
+class TickGuardTests(IsolatedAsyncioTestCase):
+    """End-to-end tests for the keys that tick nothing."""
+
+    maxDiff = None
+
+    def setUp(t) -> None:
+        t.source = source_dir(t)
+        write(t.source, 'a-list', TASK, *THREE)
+        t.start = after_real_keys()
+        no_burst_time(t)
+
+    async def test_prose(t) -> None:
+        for size in SIZES:
+            for pause in (0.0, 0.125, 0.25):
+                with t.subTest(size=size, pause=pause):
+                    app = todo_app(t, t.source)
+
+                    async with app.run_test(size=size) as pilot:
+                        await pilot.press('j', 'enter')
+                        for place, name in enumerate('buy milk g jk mint '):
+                            time = t.start + place * pause
+                            await press_at(pilot, time, name)
+                        banner = shown(app, '#banner')
+                        depth = len(app.screen_stack)
+
+                    t.assertEqual((banner, depth), (WAIT, 2))
+                    t.assertEqual(written(t.source), [])
+
+    async def test_no_subtask(t) -> None:
+        write(t.source, 'a-list', TASK)
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press('j', 'enter', 'a', 'space')
+            ret = shown(app, '#banner')
+
+        t.assertEqual(ret, '')
+
+    async def test_after_text(t) -> None:
+        app = todo_app(t, t.source)
+        ret = []
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press('j', 'enter')
+            for time, name in (
+                (0.0, 'a'),
+                (0.125, ' '),
+                (1.5, 'j'),
+                (1.875, ' '),
+                (3.0, ' '),
+            ):
+                await press_at(pilot, t.start + time, name)
+                ret.append((shown(app, '#banner'), len(written(t.source))))
+
+        hint = (WAIT, 0)
+        ticked = ("'Two' is completed", 1)
+        t.assertEqual(ret, [('', 0), hint, ('', 0), hint, ticked])
+
+    async def test_held_key(t) -> None:
+        repeating = '  - [ ] One [DUE:2026-08-05] [REPEAT:7d] [ID:st01ab]'
+        again = (
+            "'One' is completed\n"
+            "'One' repeats: it is open again, and due 2026-08-12"
+        )
+        for first, message in (
+            (THREE[0], "'One' is completed"),
+            (repeating, again),
+        ):
+            with t.subTest(first):
+                source = source_dir(t)
+                write(source, 'a-list', TASK, first, *THREE[1:])
+                app = todo_app(t, source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press('j', 'enter')
+                    for time in (0.0, 0.75, 0.875, 1.0, 1.125, 2.0):
+                        await press_at(pilot, t.start + time, ' ')
+                    banner = shown(app, '#banner')
+
+                t.assertEqual(banner, message)
+                t.assertEqual(len(written(source)), 1)
+
+    async def test_early_space(t) -> None:
+        # A space can arrive before the screen shows the line of a key.
+        for turns in range(6):
+            with t.subTest('turns of the event loop per key', turns=turns):
+                source = source_dir(t)
+                long_source(source)
+                app = todo_app(t, source)
+
+                async with app.run_test(size=(40, 10)) as pilot:
+                    await pilot.press('j', 'enter')
+                    for name in 'jjjjjj ':
+                        app.post_message(a_key(t.start, name))
+                        for _ in range(turns):
+                            await sleep(0)
+                    await pilot.pause()
+                    await settled(pilot)
+                    line = under_cursor(app)
+
+                # An early space shows the line, and ticks nothing.
+                expected = {
+                    ('[ ] Step 6', 'painted'): [],
+                    ('[x] Step 6', 'painted'): ['task/st06ab'],
+                }
+                t.assertEqual(ticked(source), expected[line])
+
+    async def test_unseen_line(t) -> None:
+        long_source(t.source)
+        for size in SIZES:
+            with t.subTest(size=size):
+                app = todo_app(t, t.source)
+
+                async with app.run_test(size=size) as pilot:
+                    await pilot.press('j', 'enter', 'G', 'G')
+                    away = under_cursor(app)
+                    await pilot.press('space')
+                    await settled(pilot)
+                    back = under_cursor(app)
+                    depth = len(app.screen_stack)
+
+                t.assertEqual(away[1], 'cut')
+                t.assertEqual(back, (away[0], 'painted'))
+                t.assertEqual(depth, 2)
+                t.assertEqual(ticked(t.source), [])
+
+    async def test_moved_cursor(t) -> None:
+        one, _, three = THREE
+        app = todo_app(t, t.source)
+        ret = []
+
+        async with app.run_test(size=(200, 24)) as pilot:
+            await pilot.press('j', 'enter', 'j')
+            write(t.source, 'a-list', TASK, one, three)
+            for time, name in (
+                (0.0, 'r'),
+                (0.5, ' '),
+                (2.0, ' '),
+                (3.0, ' '),
+            ):
+                await press_at(pilot, t.start + time, name)
+                ret.append((shown(app, '#banner'), len(written(t.source))))
+            line = under_cursor(app)
+
+        t.assertEqual(
+            ret,
+            [('', 0), (WAIT, 0), (MOVED, 0), ("'Three' is completed", 1)],
+        )
+        t.assertEqual(line, ('[x] Three', 'painted'))
+
+    async def test_moved_by_tick(t) -> None:
+        group = '  - [ ] A group [DUE:2026-08-05] [REPEAT:7d] [ID:gr01ab]'
+        one, two, three = THREE
+        moved = f"{MOVED}\n'One' is completed, and with it 'A group'"
+        for label, names, expected in (
+            ('a space', ' ', (moved, 2)),
+            ('a key that moves the cursor', 'j ', ("'Three' is completed", 3)),
+        ):
+            with t.subTest(label):
+                source = source_dir(t)
+                write(source, 'a-list', TASK, group, f'  {one}', two, three)
+                app = todo_app(t, source)
+
+                async with app.run_test(size=(200, 24)) as pilot:
+                    await pilot.press('j', 'enter', 'j', 'space')
+                    await settled(pilot)
+                    line = under_cursor(app)
+                    for name in names:
+                        await press_at(pilot, t.start, name)
+                    ret = (shown(app, '#banner'), len(written(source)))
+
+                # The group is open again, and its subtask is gone.
+                t.assertEqual(line, ('[ ] Two', 'painted'))
+                t.assertEqual(ret, expected)
+
+    async def test_click(t) -> None:
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press('j', 'enter', 'j')
+            (key,) = [
+                each
+                for each in app.screen.query('FooterKey')
+                    if getattr(each, 'key', '') == 'space'
+            ]  # fmt: skip
+            await pilot.click(key)
+            await settled(pilot)
+            banner = shown(app, '#banner')
+            rows = app.screen.query('#task > Static')
+            await pilot.click(rows[3])
+            await pilot.click(rows[3])
+            await settled(pilot)
+            line = under_cursor(app)
+
+        t.assertEqual(banner, WAIT)
+        t.assertEqual(line, ('[ ] Three', 'painted'))
+        t.assertEqual(written(t.source), [])
+
+    async def test_locked(t) -> None:
+        app = todo_app(t, t.source)
+        t.enterContext(patch('battodo.lock.WAIT', 0.05))
+
+        async with app.run_test(size=(200, 24)) as pilot:
+            with SourceLock(t.source):
+                await pilot.press('j', 'enter', 'space')
+                await settled(pilot)
+            banner = shown(app, '#banner')
+            line = under_cursor(app)
+
+        t.assertIn("'One' is not closed: ", banner)
+        t.assertIn('is in use by another btodo: try again', banner)
+        t.assertEqual(line, ('[ ] One', 'painted'))
+        t.assertEqual(written(t.source), [])
+
+
+class TickPasteTests(IsolatedAsyncioTestCase):
+    """End-to-end tests for a paste into the page of a task."""
+
+    async def test_paste(t) -> None:
+        start = after_real_keys()
+        for text in ('jam in milk ' * 3, 'j j j j '):
+            for waits in (False, True):
+                with t.subTest(text, waits=waits):
+                    source = source_dir(t)
+                    long_source(source)
+                    app = todo_app(t, source)
+
+                    async with app.run_test(size=(40, 10)) as pilot:
+                        await pilot.press('j', 'enter')
+                        app.post_message(Paste(text))
+                        # A terminal without bracketed paste sends keys.
+                        for place, name in enumerate(text):
+                            time = start + place / 128
+                            app.post_message(a_key(time, name))
+                            if waits:
+                                await pilot.pause()
+                        await pilot.pause()
+                        await settled(pilot)
+
+                    t.assertEqual(ticked(source), [])
+
+
+async def press_at(pilot: Pilot[None], time: float, name: str) -> None:
+    """Press a key at `time`, and wait for the end of a write."""
+    pilot.app.post_message(a_key(time, name))
+    await pilot.pause()
+    await settled(pilot)
+
+
+def ticked(source: Path) -> list[object]:
+    """The stream of each task that the journal completes."""
+    return [
+        event['stream_id']
+        for event in recorded(source)
+            if event['type'] == 'TaskCompleted'
+    ]  # fmt: skip
+
+
+def a_key(time: float, character: str) -> Key:
+    """The press of a letter or of the space bar at `time`."""
+    return key_at(time, 'space' if character == ' ' else character)
+
+
+def events(source: Path) -> list[dict[str, object]]:
+    """Each event of the journal, without what differs between two writers."""
+    return [
+        {key: event[key] for key in event.keys() - {'metadata'}}
+        for event in recorded(source)
+    ]
