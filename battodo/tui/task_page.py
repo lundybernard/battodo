@@ -11,6 +11,7 @@ from ..parser import TaskNode
 from ..view import Row, Selection
 from .closing import Closing
 from .models import Section, TaskKey, banner_text, messages
+from .outcome import quoted
 from .session import Answer, Note
 from .text import many_lines, one_line
 
@@ -264,7 +265,24 @@ class OutlineLine:
     @property
     def refusal(self) -> str:
         """Why the line takes no tick, as raw text, or nothing if it does."""
-        raise NotImplementedError
+        if not self.is_open:
+            return (
+                f'{self._name} is ticked already: this page does not open it '
+                'again'
+            )
+        if self.closing.subtasks == 1:
+            return f'{self._name} has 1 open subtask: tick it first'
+        if self.closing.subtasks:
+            return (
+                f'{self._name} has {self.closing.subtasks} open subtasks: '
+                'tick them first'
+            )
+        return ''
+
+    @property
+    def _name(self) -> str:
+        """The title in quotes, cut to a length."""
+        return quoted(self.closing.title)
 
 
 class _Outline:

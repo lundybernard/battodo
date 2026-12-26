@@ -6,14 +6,15 @@ from typing import Any, ClassVar
 
 from textual.app import App
 from textual.binding import Binding, BindingType
-from textual.events import Key
+from textual.events import Key, Paste
 from textual.screen import Screen
 from textual.worker import Worker, WorkerState
 
 from .addition import Addition
+from .closing import Closing
 from .form_page import FormPage
 from .forms import FormScreen
-from .keys import REPEAT
+from .keys import REPEAT, Press, TickKeys
 from .outcome import Outcome
 from .page_screen import PageScreen
 from .question_screen import QuestionScreen
@@ -50,6 +51,7 @@ class TodoApp(App[None]):
         super().__init__()
         self._session = session
         self._last_key: Key | None = None
+        self._tick_keys = TickKeys()
         self.sub_title = one_line(str(session.source_dir))
 
     def get_default_screen(self) -> HomeScreen:
@@ -75,12 +77,18 @@ class TodoApp(App[None]):
             event
         ):
             event.prevent_default()
+        elif isinstance(self._top, TaskScreen):
+            self._guard_tick(event, self._top)
 
     def _note(self, key: Key) -> bool:
         """Keep `key` as the last one, and say whether it came too soon.
 
         A form gives its keys here too: they do not pass `on_key`.
         """
+        # A click on the footer sends a key without a character.
+        self._tick_keys.note(
+            key.key, key.time, self._top, typed=key.character is not None
+        )
         hurried = self._hurries(key)
         self._last_key = key
         self._sent = self._sent and hurried and key.key == 'enter'
@@ -92,6 +100,22 @@ class TodoApp(App[None]):
         return last is not None and key.time - last.time < (
             REPEAT if last.key == key.key else _QUIET
         )
+
+    def _guard_tick(self, key: Key, screen: TaskScreen) -> None:
+        """Keep a space from the page of a task, if it can be no tick."""
+        press = self._tick_keys.press
+        # The user can press a space before the page shows its lines.
+        early = key.key == 'space' and not screen.is_fresh(key)
+        if press is Press.PASS and not early:
+            screen.drop_hint()
+            return
+        key.prevent_default()
+        if press is not Press.DROP:
+            screen.refuse_tick()
+
+    def on_paste(self, event: Paste) -> None:
+        """Keep a paste as a text: no space ticks right after it."""
+        self._tick_keys.note_paste(event.time)
 
     @property
     def _top(self) -> Screen[Any] | None:
@@ -132,15 +156,30 @@ class TodoApp(App[None]):
             event.screen.show()
 
     def _write(self, asked: TaskScreen.Asked, key: str | None) -> None:
-        """Write a close that a key confirmed, in a thread of its own.
+        """Write a close that a key confirmed.
 
         No question opens while a write runs, so no second write starts.
         """
         if key:
-            self._session.begin(asked.closing)
-            self._start(
-                asked.screen, partial(self._session.close, asked.closing)
-            )
+            self._close(asked.screen, asked.closing)
+
+    def on_task_screen_ticked(self, event: TaskScreen.Ticked) -> None:
+        """Write a tick, or show the reason for none.
+
+        The library refuses the tick of a last subtask, so no tick closes the
+        task of the screen without a question.
+        """
+        if not event.screen.is_active:
+            return
+        if self._session.accepts(event.closing):
+            self._close(event.screen, event.closing)
+        else:
+            event.screen.show()
+
+    def _close(self, screen: TaskScreen, closing: Closing) -> None:
+        """Write a close, in a thread of its own."""
+        self._session.begin(closing)
+        self._start(screen, partial(self._session.close, closing))
 
     def on_form_screen_sent(self, event: FormScreen.Sent) -> None:
         """Write a new task, in a thread of its own.
@@ -189,7 +228,8 @@ class TodoApp(App[None]):
             self.exit()
             return
         self._asker.follow(outcome)
-        if outcome.written and self._asker.is_active:
+        leaves = outcome.written and not outcome.stays
+        if leaves and self._asker.is_active:
             # The screen below shows itself.
             self.pop_screen()
         elif isinstance(self.screen, PageScreen | FormScreen):
