@@ -58,6 +58,18 @@ class PageTests(TestCase):
                 'a-header\n\na-table\na-line\n\nanother-table',
             )
 
+        with (
+            t.subTest('the header reads as a terminal shows it'),
+            patch(f'{SRC}.one_line', autospec=True) as one_line,
+        ):
+            tables.reset_mock()
+            tables.return_value = []
+            one_line.side_effect = 'shown {}'.format
+
+            ret = t.page.text
+
+            t.assertEqual(ret, 'shown a-header')
+
     @patch(f'{SRC}._Table', autospec=True)
     @patch.object(Page, '_widths', new_callable=PropertyMock)
     def test_tables(t, widths: PropertyMock, table: MagicMock) -> None:
@@ -111,9 +123,31 @@ class PageTests(TestCase):
             t.assertEqual(ret, [len('NUM'), len('TEXT')])
 
     def test_rows(t) -> None:
+        t.page._sections = [
+            Mock(spec=['shown_rows'], shown_rows=[('1', 'A'), ('2', 'B')]),
+            Mock(spec=['shown_rows'], shown_rows=[('3', 'C')]),
+        ]
+
         ret = t.page._rows
+
         # The rows of every section, in the order of the page.
-        t.assertEqual(ret, [('1', 'A cell'), ('12345', 'A'), ('2', 'Another')])
+        t.assertEqual(ret, [('1', 'A'), ('2', 'B'), ('3', 'C')])
+
+
+class PageSectionTests(TestCase):
+    """Unit tests for battodo.present.table.PageSection."""
+
+    @patch(f'{SRC}.one_line', autospec=True, side_effect='shown {}'.format)
+    def test_shown_rows(t, one_line: MagicMock) -> None:
+        section = PageSection('a-list', [('1', 'A'), ('2', 'B')])
+
+        # The widths and the lines of a page each read the rows.
+        ret = [section.shown_rows, section.shown_rows]
+
+        expected = [('shown 1', 'shown A'), ('shown 2', 'shown B')]
+        t.assertEqual(ret, [expected, expected])
+        cells = [call('1'), call('A'), call('2'), call('B')]
+        t.assertEqual(one_line.mock_calls, cells)
 
 
 class ElasticColumnTests(TestCase):
@@ -172,6 +206,14 @@ class TableTests(TestCase):
             ret = t.tb._title
             t.assertEqual(ret, 'Another list')
 
+        with (
+            t.subTest('a name reads as a terminal shows it'),
+            patch(f'{SRC}.one_line', autospec=True) as one_line,
+        ):
+            one_line.side_effect = 'shown {}'.format
+            ret = t.tb._title
+            t.assertEqual(ret, 'Shown another list')
+
     def test_heading(t) -> None:
         with t.subTest('the title sits in a rule spanning the table'):
             ret = t.tb._heading
@@ -198,6 +240,17 @@ class TableTests(TestCase):
             t.tb._section = PageSection('a-list', [CELLS], hidden=3)
             ret = t.tb._lines
             t.assertEqual(ret[-1], '  … and 3 more')
+
+        with t.subTest('a cell reads as a terminal shows it'):
+            t.tb._section = Mock(
+                spec=['shown_rows', 'hidden'],
+                shown_rows=[('4.2', 'A shown cell')],
+                hidden=0,
+            )
+
+            ret = t.tb._lines
+
+            t.assertEqual(ret[-1], '   4.2  A shown cell')
 
     def test__line(t) -> None:
         with t.subTest('cells are padded and aligned to the widths'):

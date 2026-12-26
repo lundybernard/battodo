@@ -23,6 +23,7 @@ from battodo.present.selection import RANK_PLACES
 from battodo.rank import DEFAULT_DUE_CURVE, multiplier, parse_curve, rank
 from battodo.selector import SelectionError
 
+from .filter_model import replaced
 from .rank_test import earliest_due
 from .strategies import TODAY, Node, grammar
 from .task_test import Answer, a_task, descend, outcome, selectors, source
@@ -172,7 +173,7 @@ def rendered(found: Answer) -> str:
     if task.children:
         lines.append(f'{INDENT}subtasks')
         lines.extend(outline(task.children, 2))
-    return '\n'.join(lines)
+    return '\n'.join(replaced(line) for line in lines)
 
 
 def labelled(name: str, task: TaskNode) -> list[tuple[str, str]]:

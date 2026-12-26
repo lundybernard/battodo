@@ -4,7 +4,7 @@ from io import StringIO
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import TestCase
-from unittest.mock import Mock, call, patch, sentinel
+from unittest.mock import MagicMock, Mock, call, patch, sentinel
 
 from ..main import (
     BATCLI,
@@ -169,6 +169,29 @@ class BATCLITests(TestCase):
         t.assertEqual(kwargs['config_env'], 'prod')
 
 
+class ArgparserTests(TestCase):
+    """Unit tests for battodo.cli.main.argparser."""
+
+    @patch(f'{SRC}.one_line', autospec=True, side_effect='shown {}'.format)
+    def test_usage_error(t, one_line: MagicMock) -> None:
+        for name, args in {
+            'of the program': ['--unknown'],
+            'of a command': ['completed', '--unknown'],
+        }.items():
+            with t.subTest(name):
+                parser = argparser()
+                err = StringIO()
+
+                with redirect_stderr(err), t.assertRaises(SystemExit) as code:
+                    parser.parse_args(args)
+
+                t.assertEqual(code.exception.code, 2)
+                t.assertIn(
+                    'error: shown unrecognized arguments: --unknown\n',
+                    err.getvalue(),
+                )
+
+
 @patch(f'{SRC}.log', autospec=True)
 class SetLogLevelTests(TestCase):
     """Unit tests for battodo.cli.main._set_log_level."""
@@ -254,9 +277,11 @@ class ErrorTextTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
-    def test_other_error(t) -> None:
-        error = Exception('boom')
+    @patch(f'{SRC}.shown_lines', autospec=True)
+    def test_other_error(t, shown_lines: MagicMock) -> None:
+        error = Exception('a reason:\na choice')
 
         ret = _error_text(error)
 
-        t.assertEqual(ret, 'boom')
+        shown_lines.assert_called_once_with(['a reason:', 'a choice'])
+        t.assertEqual(ret, shown_lines.return_value)

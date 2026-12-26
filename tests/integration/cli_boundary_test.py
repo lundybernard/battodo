@@ -22,9 +22,11 @@ PACKAGE = 'battodo'
 ROOT = Path(battodo.__file__).parent
 # The interface, the presenters, the modules of the CLI itself, and the
 # wiring a UI starts itself with: the configuration it resolves, the
-# display strings, and the logging setup. Wiring is not domain surface,
-# so it does not pass through lib.
-ALLOWED = frozenset({'lib', 'present', 'cli', 'conf', 'messages', 'logconf'})
+# display strings, the display filter, and the logging setup. Wiring is not
+# domain surface, so it does not pass through lib.
+ALLOWED = frozenset(
+    {'lib', 'present', 'cli', 'conf', 'messages', 'shown_text', 'logconf'}
+)
 
 
 def modules() -> dict[str, str]:

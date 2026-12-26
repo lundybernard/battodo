@@ -81,6 +81,11 @@ class PageSection:
     rows: list[tuple[str, ...]]
     hidden: int = 0
 
+    @property
+    def shown_rows(self) -> list[tuple[str, ...]]:
+        """The rows, each cell as a terminal shows it."""
+        raise NotImplementedError
+
 
 @dataclass(frozen=True)
 class ElasticColumn:

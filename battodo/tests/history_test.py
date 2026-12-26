@@ -238,17 +238,20 @@ class StreamSelectionTests(TestCase):
         t.assertIs(ret, matches.return_value)
         t.assertIs(again, ret)
 
+    @patch(f'{SRC}.shown_lines', autospec=True)
     @patch.object(StreamSelection, '_newest', new_callable=PropertyMock)
-    def test__choices(t, newest: PropertyMock) -> None:
+    def test__choices(t, newest: PropertyMock, shown_lines: MagicMock) -> None:
         newest.return_value = [t.tied, t.early]
 
         ret = t.ss._choices
 
-        t.assertEqual(
-            ret,
-            'tt01ab  2026-09-30  The tied task\n'
-            'et01ab  2026-09-01  An early task',
+        shown_lines.assert_called_once_with(
+            [
+                'tt01ab  2026-09-30  The tied task',
+                'et01ab  2026-09-01  An early task',
+            ]
         )
+        t.assertEqual(ret, shown_lines.return_value)
 
     @patch.object(StreamSelection, 'candidates', new_callable=PropertyMock)
     def test__newest(t, candidates: PropertyMock) -> None:

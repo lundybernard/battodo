@@ -1,6 +1,7 @@
 """The display filter: a text as a front end shows it."""
 
 import re
+from collections.abc import Iterable
 from unicodedata import category
 
 # In order: the control characters, the tab and the line feed included; the
@@ -91,6 +92,23 @@ def one_line(text: str) -> str:
         The text on one line, with U+FFFD for each replaced character.
     """
     return in_place(_JOINER.sub('', text))
+
+
+def shown_lines(lines: Iterable[str]) -> str:
+    """Join lines, each one shown as `one_line` shows it.
+
+    Parameters
+    ----------
+    lines : Iterable of str
+        The lines of an output. One of them can hold a line feed of a
+        stored text, which gets a replacement.
+
+    Returns
+    -------
+    str
+        The text, without a trailing line feed.
+    """
+    raise NotImplementedError
 
 
 def in_place(text: str) -> str:

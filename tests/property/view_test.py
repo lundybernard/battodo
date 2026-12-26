@@ -34,6 +34,7 @@ from battodo.view import TOP_N, Selection
 from tests.journals import a_record, an_import
 from tests.sources import temporary_source
 
+from .filter_model import replaced
 from .rank_test import PARENT_LINES, earliest_due
 from .strategies import document, grammar
 
@@ -214,8 +215,8 @@ class WrittenList:
                 f'{rank(task, TODAY, CURVE):.1f}',
                 f'{multiplier(task):.1f}',
                 '' if task.loe is None else str(task.loe),
-                f'{task.title}{badge(task)}',
-                due_label(task).strip(),
+                f'{replaced(task.title)}{badge(task)}',
+                replaced(due_label(task)).strip(),
             )
             for task in self.shown
         ]

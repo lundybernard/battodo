@@ -15,7 +15,8 @@ from unittest.mock import patch
 
 from tests.environment import CLOCK, TZ
 from tests.import_script import files, journal_texts
-from tests.sources import file_texts
+from tests.journals import ENVELOPE, a_record, write_journal
+from tests.sources import empty_dir, file_texts, make_source, source_dir
 
 from .failed_write_cli_test import run_on
 from .journal_read_cli_test import an_imported_source
@@ -33,6 +34,7 @@ KINDS = {
 # The texts of a source from before the rule.
 LIST_TITLE = 'An old\x1b list'
 TITLE = 'An old\x1b[2J title\x00 of\x9b parts'
+SHOWN_TITLE = 'An old\ufffd[2J title\ufffd of\ufffd parts'
 TAG = 'an-old\x1b-tag'
 LINE = 'An\told\x07 line.'
 TASK = f"""\
@@ -205,6 +207,78 @@ class StoredControlTests(TestCase):
         t.assertEqual(history['title'], TITLE)
         (group,) = completed['categories']
         t.assertEqual([each['title'] for each in group['entries']], [TITLE])
+
+
+class ShownControlTests(TestCase):
+    """CLI tests for the text output on a source from before the rule."""
+
+    maxDiff = None
+
+    def setUp(t) -> None:
+        clock = t.enterContext(patch(CLOCK, autospec=True))
+        clock.now.return_value = FROZEN
+
+    def test_output(t) -> None:
+        """Each command that prints the title shows it without one."""
+        source = a_stored_source(t)
+        for args in (
+            ['view', '--all'],
+            ['task', 'st01ab', 'show'],
+            ['task', 'st01ab', 'update', '--priority', '5'],
+            ['task', 'st01ab', 'note', 'A note'],
+            ['task', 'st01ab', 'done'],
+            ['task', 'st01ab', 'history'],
+            ['completed'],
+        ):
+            with t.subTest(args=args):
+                out, err, code = run_on(source, *args)
+
+                t.assertEqual((err, code), ('', 0))
+                t.assertIn(SHOWN_TITLE, out)
+                t.assertEqual(controls(out), {'\n'})
+
+    def test_error(t) -> None:
+        """An error that lists stored titles holds one line for each."""
+        source = source_dir(t)
+        # A journal can hold a line feed too.
+        closes = (('st01ab', TITLE), ('lf01ab', 'A title\nof two lines'))
+        records = [
+            ENVELOPE
+            | a_record('TaskCompleted', task_id, snapshot={'title': title})
+            | {'seq': seq}
+            for seq, (task_id, title) in enumerate(closes, 1)
+        ]
+        write_journal(source, records)
+        expected = (
+            "'a' matches 2 tasks in the journal:\n"
+            'lf01ab  2026-10-02  A title\ufffdof two lines\n'
+            f'st01ab  2026-10-02  {SHOWN_TITLE}\n'
+        )
+
+        ret = run_on(source, 'task', 'a', 'history')
+
+        t.assertEqual(ret, ('', expected, 1))
+
+    def test_error_of_a_path(t) -> None:
+        source = make_source(empty_dir(t) / 'a\x1b-source')
+        shown = f'{source.parent}/a\ufffd-source'
+
+        ret = run_on(source, 'completed')
+
+        t.assertEqual(
+            ret, ('', f'completed log not found: {shown}/completed.md\n', 1)
+        )
+
+    def test_usage_error(t) -> None:
+        """The parser quotes the text that the user typed."""
+        source = a_stored_source(t)
+        for args in (['--a\x1bn'], ['view', '--a\x1bn']):
+            with t.subTest(args=args):
+                out, err, code = run_on(source, *args)
+
+                t.assertEqual((out, code), ('', 2))
+                t.assertIn('error: unrecognized arguments: --a\ufffdn\n', err)
+                t.assertEqual(controls(err), {'\n'})
 
 
 def a_stored_source(t: TestCase) -> Path:

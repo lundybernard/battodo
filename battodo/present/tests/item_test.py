@@ -51,6 +51,21 @@ class ItemViewTests(TestCase):
                 '    [ ] A fieldless subtask',
             )
 
+        with (
+            t.subTest('each line reads as a terminal shows it'),
+            patch(f'{SRC}.shown_lines', autospec=True) as shown_lines,
+        ):
+            rows.reset_mock()
+            rows.return_value = [('list', 'a-list')]
+            t.item.subtasks = []
+
+            ret = t.iv.text
+
+            shown_lines.assert_called_once_with(
+                ['A parent task', '  list  a-list']
+            )
+            t.assertEqual(ret, shown_lines.return_value)
+
     def test_rows(t) -> None:
         with t.subTest('the list, the id, the rank, P, then each field'):
             ret = t.iv._rows

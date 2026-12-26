@@ -35,6 +35,7 @@ from battodo.selector import SelectionError
 from tests.environment import ACTOR, TZ
 from tests.sources import temporary_source
 
+from ..filter_model import replaced
 from ..item_test import item_selectors
 from ..strategies import grammar
 from ..task_test import LIST_FILE, Answer, descend, outcome
@@ -125,14 +126,15 @@ def foreseen(
 ) -> Any:
     """The outcome `model` derives, in canonical form.
 
-    A refused write answers with the error and leaves `before` as it
-    was.
+    A receipt shows each line of the answer through the display filter. A
+    refused write answers with the error and leaves `before` as it was.
     """
     try:
-        found = model(before, *args)
+        answer, after = model(before, *args)
     except RefusalError as error:
-        found = Outcome(refusal(error), before)
-    return canonical(found)
+        return canonical(Outcome(refusal(error), before))
+    shown = '\n'.join(replaced(line) for line in answer.split('\n'))
+    return canonical(Outcome(shown, after))
 
 
 @contextmanager

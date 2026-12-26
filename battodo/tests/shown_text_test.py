@@ -1,6 +1,15 @@
 from unittest import TestCase
+from unittest.mock import MagicMock, patch
 
-from ..shown_text import in_place, in_place_lines, many_lines, one_line
+from ..shown_text import (
+    in_place,
+    in_place_lines,
+    many_lines,
+    one_line,
+    shown_lines,
+)
+
+SRC = 'battodo.shown_text'
 
 BESIDE = (
     '~\xa0\xac\xae\u061b\u061d\u115e\u1161\u17b3\u1810\u200a\u2010\u2027'
@@ -143,6 +152,16 @@ class OneLineTests(TestCase):
     def test_lines(t) -> None:
         ret = one_line('\ta\nb')
         t.assertEqual(ret, '\ufffda\ufffdb')
+
+
+class ShownLinesTests(TestCase):
+    """Unit tests for battodo.shown_text.shown_lines."""
+
+    @patch(f'{SRC}.one_line', autospec=True)
+    def test_lines(t, one_line: MagicMock) -> None:
+        one_line.side_effect = 'shown {}'.format
+        ret = shown_lines(['a line', 'another line'])
+        t.assertEqual(ret, 'shown a line\nshown another line')
 
 
 class InPlaceTests(TestCase):
