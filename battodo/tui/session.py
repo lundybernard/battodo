@@ -28,6 +28,7 @@ from ..lib import (
     get_list_warnings,
     get_lists,
     get_view,
+    update_item,
 )
 
 # battodo.lib gives no path of the source.
@@ -278,7 +279,32 @@ class Session:
         The comparison and the write are two steps: a change between them
         stays, but for a field that the user changed too.
         """
-        raise NotImplementedError
+        return self._send(edit, self._found_edit, self._write_edit)
+
+    def _found_edit(self, edit: Edit) -> Edit:
+        """The same change to the task as a new read holds it."""
+        item = get_item(
+            self._conf, self._now, selector=edit.task_id, exact_id=True
+        )
+        return edit.over(item.category, item.node)
+
+    def _write_edit(self, edit: Edit) -> TaskReceipt:
+        """Write the changed fields of the exact task, if it is open.
+
+        The library has no word that clears a title or a priority, so it
+        refuses an empty one.
+        """
+        return update_item(
+            self._conf,
+            self._now,
+            front_end=_FRONT_END,
+            selector=edit.task_id,
+            title=edit.given('title', empty=''),
+            due=edit.given('due'),
+            priority=edit.given('priority', empty=''),
+            tags=edit.given('tags'),
+            reopen=False,
+        )
 
     def close(self, closing: Closing) -> Outcome:
         """Write a close, if its task is still as the UI last read it.
