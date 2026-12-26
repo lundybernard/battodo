@@ -10,7 +10,7 @@ from ..author import Author
 from ..journal import COMPLETED_EVENT, SCRATCHED_EVENT, Event
 from ..lists import TodoSource
 from ..parser import Ancestry, TaskNode, TodoDocument
-from ..refusal import LastSubtaskError, RepeatingSubtaskError  # noqa: F401
+from ..refusal import LastSubtaskError, RepeatingSubtaskError
 from ..repeat import next_due
 from .changeset import Changeset, LogEntry
 from .task_event import TaskEvent
@@ -110,6 +110,7 @@ class Completion:
     def _text(self) -> str:
         """The list once the completion is written."""
         self._refuse_repeating_subtask()
+        self._refuse_last_subtask()
         return self._document.text
 
     def _refuse_repeating_subtask(self) -> None:
@@ -127,7 +128,15 @@ class Completion:
 
     def _refuse_last_subtask(self) -> None:
         """Refuse a close that completes the top-level task, if asked to."""
-        raise NotImplementedError
+        if self._last_subtask == 'finish' or not self._completes_root:
+            return
+        raise LastSubtaskError(
+            self._root.title,
+            self._root.task_id,
+            repeats=bool(self._root.repeat),
+            # The first ancestry is that of the top-level task itself.
+            subtask_count=len(self._root.ancestries) - 1,
+        )
 
     @property
     def _document(self) -> TodoDocument:
@@ -160,12 +169,12 @@ class Completion:
     @property
     def _completes_root(self) -> bool:
         """Whether the close of a subtask completes the top-level task too."""
-        raise NotImplementedError
+        return self._task.node is not self._root and self._lines.root_done
 
     @property
     def _root(self) -> TaskNode:
         """The top-level task that holds the task, or the task itself."""
-        raise NotImplementedError
+        return self._task.ancestry[0]
 
     @cached_property
     def _lines(self) -> 'CompletionLines':
