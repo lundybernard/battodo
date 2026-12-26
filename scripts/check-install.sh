@@ -6,6 +6,8 @@
 # tests that the installed package ships, the integration, behavioral, and
 # cli suites of <rev>, and the btodo and btd entry points against that
 # install. The cli suite runs a script of <rev> against that install too.
+# The install takes no extra, so the script also proves that Textual is
+# absent and that btodo-tui says so on one line.
 # The check reads the commit, not the uncommitted changes.
 #
 # The install, its global manifest, and the test files go to a temporary
@@ -69,6 +71,13 @@ if [ "$batconf" != "$pin" ]; then
 	exit 1
 fi
 echo "batconf $batconf matches the pin"
+textual=$("$python" -I -c \
+	'from importlib.util import find_spec; print(find_spec("textual"))')
+if [ "$textual" != None ]; then
+	echo "error: the plain install holds Textual: $textual" >&2
+	exit 1
+fi
+echo "the install holds no Textual"
 
 # -I and a working directory outside the checkout keep the checkout's
 # sources off sys.path.
@@ -100,3 +109,17 @@ echo "== The entry points"
 # config path falls back to the caller's home directory.
 env -i HOME="$work" "$PIXI_HOME/bin/btodo" skill >/dev/null
 env -i HOME="$work" "$PIXI_HOME/bin/btd" --help
+# `pixi global` exposes only the two commands above, so the check calls
+# this one in the environment.
+status=0
+tui=$(env -i HOME="$work" "$PIXI_HOME/envs/battodo/bin/btodo-tui" \
+	2>&1 </dev/null) || status=$?
+echo "$tui"
+missing="No module named 'textual'"
+start='start it from a clone (README.md, "Terminal UI")'
+command='pixi run --locked --environment tui btodo-tui'
+if [ "$status" -ne 1 ] || [ "$tui" != \
+	"btodo-tui: $missing; $start: $command" ]; then
+	echo "error: btodo-tui without Textual exits $status" >&2
+	exit 1
+fi

@@ -130,12 +130,12 @@ neither reason can go stale, and nothing reports it.
   branch before merge.
 - Run every task as `pixi run <task>`. A PR passes `tests`, `lint`,
   `typecheck`, `fuz`, `mutate`, and `matrix`.
-- `unit`, `integration`, `behavioral`, and `cli` each run one suite, so
-  that a developer runs one suite alone in the fast loop. `tests` runs
-  lint, then typecheck, then the unit, integration, behavioral, and CLI
-  suites. `tests-py311` through `tests-py315` run the same four suites on
-  one interpreter each, and `matrix` runs the five `tests-pyNNN` tasks in
-  turn, oldest first.
+- `unit`, `integration`, `behavioral`, `cli`, and `tui` each run one
+  suite, so that a developer runs one suite alone in the fast loop.
+  `tests` runs lint, then typecheck, then the unit, integration,
+  behavioral, CLI, and TUI suites. `tests-py311` through `tests-py315` run
+  these suites but the TUI suite on one interpreter each, and `matrix`
+  runs the five `tests-pyNNN` tasks in turn, oldest first.
 - A PR also passes `scripts/check-install.sh`, the install check. It
   installs a commit as a non-editable `pixi global` tool and runs the
   unit, integration, behavioral, and cli tests against that install. It
@@ -226,7 +226,7 @@ neither reason can go stale, and nothing reports it.
 
 - Unit tests live in `battodo/**/tests/`. They touch no disk, mock all
   I/O, and carry a 100% coverage gate.
-- The root `tests/` holds three suites, one per purpose, beside the
+- The root `tests/` holds four suites, one per purpose, beside the
   property suite in `tests/property/`:
   - `tests/cli/`: the tests that drive the CLI, and their harness.
   - `tests/behavioral/`: the BDD suite. It covers the behaviour of the
@@ -238,6 +238,14 @@ neither reason can go stale, and nothing reports it.
     method per property, with a `subTest` per code path. An integration
     test may read a private attribute whose value depends on an
     integration.
+  - `tests/tui/`: the suite of the terminal UI. It drives the app through
+    `App.run_test()` in an `IsolatedAsyncioTestCase`. The task `tui` runs
+    it with Textual and holds each module of `battodo/tui/` at 100%
+    coverage.
+- The unit suite runs without Textual. A widget module, which imports
+  Textual as `battodo/tui/app.py` does, has its tests in `tests/tui/` and
+  a line in the coverage `omit` list of `pyproject.toml`. The other
+  modules of `battodo/tui/` have unit tests in `battodo/tui/tests/` too.
 - A rising `subTest` count on one property means that the property
   splits, never the test.
 - A bug fix starts with a test that reproduces the reported behaviour at
