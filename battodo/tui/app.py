@@ -15,9 +15,11 @@ from .form_page import FormPage
 from .forms import FormScreen, QuestionScreen
 from .keys import REPEAT
 from .outcome import Outcome
-from .screens import HomeScreen, LineScreen, PageScreen, TaskScreen
+from .page_screen import PageScreen
+from .screens import HomeScreen, LineScreen
 from .session import Session
 from .task_page import QuestionPage
+from .task_screen import TaskScreen
 from .text import one_line
 
 # A `y` confirms, and an `o` opens the form, after this time without another
@@ -128,12 +130,12 @@ class TodoApp(App[None]):
         else:
             event.screen.show()
 
-    def _write(self, asked: TaskScreen.Asked, confirmed: bool | None) -> None:
-        """Write a close that the user confirmed, in a thread of its own.
+    def _write(self, asked: TaskScreen.Asked, key: str | None) -> None:
+        """Write a close that a key confirmed, in a thread of its own.
 
         No question opens while a write runs, so no second write starts.
         """
-        if confirmed:
+        if key:
             self._session.begin(asked.closing)
             self._start(
                 asked.screen, partial(self._session.close, asked.closing)
@@ -146,7 +148,9 @@ class TodoApp(App[None]):
         end of its own write.
         """
         self._sent = True
-        self._start(event.screen, partial(self._session.add, event.addition))
+        # The only form is the one of a new task, and it sends an `Addition`.
+        work = partial(self._session.add, event.change)  # type: ignore[arg-type]
+        self._start(event.screen, work)
 
     def _start(
         self, screen: TaskScreen | FormScreen, work: Callable[[], Outcome]

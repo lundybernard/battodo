@@ -1,0 +1,141 @@
+"""The parts that the screens of the terminal UI share.
+
+This is a widget module, as `screens.py` is.
+"""
+
+from collections.abc import Iterable
+from typing import ClassVar
+
+from textual.app import ComposeResult
+from textual.binding import Binding, BindingType
+from textual.containers import VerticalScroll
+from textual.content import Content
+from textual.screen import Screen
+from textual.style import Style
+from textual.widget import Widget
+from textual.widgets import Footer, Static
+
+from .session import Session
+from .task_page import Entry
+
+# The home screen has no such key, because no screen is below it.
+BACK = Binding('h,escape', 'app.pop_screen', 'Back')
+
+
+BOLD = Style(bold=True)
+DIM = Style(dim=True)
+_BLOCK_TITLE = Style(bold=True, underline=True)
+
+
+class PageScreen(Screen[None]):
+    """One page of the last read of a session, in the pane of a subclass."""
+
+    _pane: Widget
+
+    DEFAULT_CSS = """
+    PageScreen > #title {
+        height: 1;
+        background: $panel;
+        text-align: center;
+        text-wrap: nowrap;
+        text-overflow: ellipsis;
+    }
+    """
+    BINDINGS: ClassVar[list[BindingType]] = [
+        Binding('r', 'read_again', 'Read again'),
+        Binding('J', 'scroll_banner(1)', 'Banner down', show=False),
+        Binding('K', 'scroll_banner(-1)', 'Banner up', show=False),
+    ]
+
+    def __init__(self, session: Session) -> None:
+        super().__init__()
+        self._session = session
+
+    def compose(self) -> ComposeResult:
+        """The widgets of the screen."""
+        # A screen can close before its widgets are complete, and a `Header`
+        # of Textual then ends the program with a traceback.
+        yield Static(self._title_line, id='title')
+        yield self._pane
+        yield Footer()
+
+    @property
+    def _title_line(self) -> Content:
+        """The name of the program, and the path of the source."""
+        return self.app.format_title(self.app.title, self.app.sub_title)
+
+    def on_screen_resume(self) -> None:
+        """Show the page: another screen can have read the source again."""
+        self.show()
+
+    def action_read_again(self) -> None:
+        """Read the source again, and show the page of the new read.
+
+        The read runs here and in no worker: a read waits for no lock, and
+        it takes about 20 ms for a journal of 1000 records.
+        """
+        self._session.read_again()
+        self.show()
+
+    def show(self) -> None:
+        """Show the page in the pane. Each screen has its own page."""
+
+    def action_scroll_banner(self, lines: int) -> None:
+        """Scroll a banner that is longer than its part of the screen.
+
+        A key can arrive before the screen has its banner.
+        """
+        for banner in self.query(Banner):
+            banner.scroll_relative(y=lines)
+
+
+def titled_lines(title: str, entries: Iterable[Entry]) -> Content:
+    """A title, then each entry with its mark in a style that no text has."""
+    lines = [Content.styled(title, _BLOCK_TITLE)]
+    for entry in entries:
+        mark = Content.styled(entry.mark, DIM)
+        lines.append(mark + Content(entry.text))
+    return Content('\n').join(lines)
+
+
+class TextScroll(VerticalScroll):
+    """A text that the keys scroll."""
+
+    DEFAULT_CSS = """
+    TextScroll {
+        padding: 0 1;
+    }
+    """
+    BINDINGS: ClassVar[list[BindingType]] = [
+        Binding('j', 'scroll_down', 'Down'),
+        Binding('k', 'scroll_up', 'Up'),
+        Binding('g', 'scroll_home', 'First'),
+        Binding('G', 'scroll_end', 'Last'),
+    ]
+
+
+class Banner(VerticalScroll, can_focus=False):
+    """The warnings and the refusal of a page. It is empty without one."""
+
+    DEFAULT_CSS = """
+    Banner {
+        height: auto;
+        max-height: 50%;
+        padding: 0 1;
+        background: $warning-muted;
+        color: $text-warning;
+    }
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._text = Static(id='banner')
+
+    def compose(self) -> ComposeResult:
+        """The widgets of the banner."""
+        yield self._text
+
+    def show(self, text: str) -> None:
+        """Show `text`, or take no room without one."""
+        self._text.update(Content(text))
+        self._text.display = bool(text)

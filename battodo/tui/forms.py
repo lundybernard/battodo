@@ -24,12 +24,12 @@ from textual.widget import Widget
 from textual.widgets import Footer, Input, Static
 from textual.widgets.input import Selection
 
-from .addition import Addition
-from .form_page import FIELDS, Field, FormPage
+from .form_page import Field, FormChange, FormPage
 from .keys import FormKeys, Role
 from .models import with_notices
 from .outcome import Outcome
-from .screens import Banner, LineScreen, TextScroll, titled_lines
+from .page_screen import Banner, TextScroll, titled_lines
+from .screens import LineScreen
 from .session import Session
 from .task_page import Block, Entry, QuestionPage
 from .text import in_place
@@ -66,8 +66,8 @@ class FreshScreen(Screen[T]):
         return event.time > self._shown_at
 
 
-class QuestionScreen(FreshScreen[bool]):
-    """The question before a close. Only `y` answers it with True."""
+class QuestionScreen(FreshScreen[str]):
+    """The question of a page. Its answer is the key that confirms, if any."""
 
     DEFAULT_CSS = """
     QuestionScreen > #keys {
@@ -77,16 +77,20 @@ class QuestionScreen(FreshScreen[bool]):
     }
     """
     BINDINGS: ClassVar[list[BindingType]] = [
-        # A click on a key of the footer presses the key. A `y` there could
-        # stand where the click that opened the question was.
-        Binding('y', 'dismiss(True)', 'Yes', show=False),
-        Binding('n,escape', 'dismiss(False)', 'No'),
+        Binding('n,escape', 'dismiss', 'No'),
     ]
 
     def __init__(self, page: QuestionPage) -> None:
         super().__init__()
+        self._page = page
         self._block = Block(page.heading, page.entries)
-        self._keys = Static('Press y to confirm, or n to go back.', id='keys')
+        self._keys = Static(Content(page.prompt), id='keys')
+        # Textual has no public hook for the keys of one screen object.
+        for key in page.keys:
+            # A click on a key of the footer presses the key. A `y` there
+            # could stand where the click that opened the question was, so
+            # the binding has no description, and the footer leaves it out.
+            self._bindings.bind(key, f"dismiss('{key}')")
 
     def compose(self) -> ComposeResult:
         """The widgets of the screen. A long title scrolls."""
@@ -99,18 +103,21 @@ class QuestionScreen(FreshScreen[bool]):
         """Whether the question takes `key`.
 
         A key from before the question showed answers something else, and so
-        can a `y` that soon follows another key.
+        can a key that confirms, soon after another key.
         """
-        return self.is_fresh(key) and not (hurried and key.key == 'y')
+        return self.is_fresh(key) and not (
+            hurried and key.key in self._page.keys
+        )
 
     def refuse(self, key: Key) -> None:
-        """Say how a `y` that the question did not take can confirm."""
-        if key.key == 'y':
-            self._keys.update('Wait a moment, then press y again.')
+        """Say how a key that the question did not take can confirm."""
+        if key.key in self._page.keys:
+            hint = f'Wait a moment, then press {key.key} again.'
+            self._keys.update(Content(hint))
 
 
 class FormScreen(FreshScreen[None]):
-    """The form for a new task of a list that the screen `below` shows."""
+    """The form of `page`, for a change to what the screen `below` shows."""
 
     BINDINGS: ClassVar[list[BindingType]] = [
         Binding('escape', 'leave', 'Back'),
@@ -127,10 +134,10 @@ class FormScreen(FreshScreen[None]):
     class Sent(Message):
         """The user sends the form, on `screen`."""
 
-        def __init__(self, screen: 'FormScreen', addition: Addition) -> None:
+        def __init__(self, screen: 'FormScreen', change: FormChange) -> None:
             super().__init__()
             self.screen = screen
-            self.addition = addition
+            self.change = change
 
     def __init__(
         self,
@@ -146,7 +153,7 @@ class FormScreen(FreshScreen[None]):
         # The program keeps each key by this call.
         self._note = note
         self._banner = Banner()
-        self._rows = [FormRow(field, self._receive) for field in FIELDS]
+        self._rows = [FormRow(field, self._receive) for field in page.fields]
         self._replaced = Static(Content(_REPLACED), id='replaced')
         self._replaced.display = False
         self._keys = FormKeys()
@@ -271,19 +278,19 @@ class FormScreen(FreshScreen[None]):
         if self._held:
             self._held.cancel()
             self._held = None
-        if self._addition.has_title:
+        if self._change.has_title:
             self._mark(None)
             # The form takes no text from here on.
-            self._session.begin(self._addition)
-            self.post_message(self.Sent(self, self._addition))
+            self._session.begin(self._change)
+            self.post_message(self.Sent(self, self._change))
         else:
             self._mark('title')
             self._say(_NO_TITLE)
 
     @property
-    def _addition(self) -> Addition:
-        """The new task, with the texts of the fields."""
-        return self._page.addition(
+    def _change(self) -> FormChange:
+        """The change of the page, with the texts of the fields."""
+        return self._page.change(
             {row.field.name: row.text for row in self._rows}
         )
 
