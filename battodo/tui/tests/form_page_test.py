@@ -154,6 +154,7 @@ class EditPageTests(TestCase):
             spec=[
                 'has_title',
                 'is_changed',
+                'is_subtask',
                 'kind',
                 'list_name',
                 'stored',
@@ -164,6 +165,7 @@ class EditPageTests(TestCase):
             ],
             has_title=True,
             is_changed=True,
+            is_subtask=False,
             kind='task',
             list_name='a\tlist',
             stored=Mock(spec=['title'], title='A stored\x1btask'),
@@ -175,16 +177,31 @@ class EditPageTests(TestCase):
         t.page = EditPage(t.change, 'agent', sentinel.write)
 
     def test_fields(t) -> None:
-        ret = t.page.fields
-        t.assertEqual(ret, FIELDS)
+        title, due, priority, tags = FIELDS
+        for is_subtask, expected in (
+            (False, (title, due, priority, tags)),
+            (True, (title, due, tags)),
+        ):
+            with t.subTest(is_subtask=is_subtask):
+                t.change.is_subtask = is_subtask
+                ret = t.page.fields
+                t.assertEqual(ret, expected)
 
     def test_target(t) -> None:
-        ret = t.page.target
-        entries = (
-            Entry('Task         ', 'A stored\ufffdtask', is_cut=True),
-            Entry('List         ', 'a\ufffdlist'),
-        )
-        t.assertEqual(ret, Block('Edit task', entries))
+        for kind, mark in (
+            ('task', 'Task         '),
+            ('subtask', 'Subtask      '),
+        ):
+            with t.subTest(kind):
+                t.change.kind = kind
+
+                ret = t.page.target
+
+                entries = (
+                    Entry(mark, 'A stored\ufffdtask', is_cut=True),
+                    Entry('List         ', 'a\ufffdlist'),
+                )
+                t.assertEqual(ret, Block(f'Edit {kind}', entries))
 
     def test_enter_again(t) -> None:
         ret = t.page.enter_again

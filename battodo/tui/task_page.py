@@ -324,7 +324,8 @@ class OutlineLine:
     """The line of one task below the open one.
 
     `task_id` is the stored id, or None. No widget shows it. `depth` is 0 for
-    a direct subtask. `closing` is the close that a tick of the line writes.
+    a direct subtask. `closing` is the close that a tick of the line writes,
+    and `edit` is the edit of the task before the user changes a text.
     """
 
     task_id: str | None
@@ -332,6 +333,7 @@ class OutlineLine:
     depth: int
     is_open: bool
     closing: Closing
+    edit: Edit
 
     @property
     def entry(self) -> Entry:
@@ -355,6 +357,11 @@ class OutlineLine:
                 'tick them first'
             )
         return ''
+
+    @property
+    def edit_refusal(self) -> str:
+        """Why the line opens no form, as raw text, or nothing if it does."""
+        raise NotImplementedError
 
     @property
     def _name(self) -> str:
@@ -397,6 +404,7 @@ class _Outline:
             closing=Closing.of_task(
                 self._list_name, task, scratch=False, above=self._titles
             ),
+            edit=Edit.of_task(self._list_name, task),
         )
 
     @property

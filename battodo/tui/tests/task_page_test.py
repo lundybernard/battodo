@@ -1,7 +1,7 @@
 from datetime import date
 from typing import Any
 from unittest import TestCase
-from unittest.mock import MagicMock, Mock, patch
+from unittest.mock import MagicMock, Mock, call, patch
 
 from ..task_page import (
     Answer,
@@ -33,6 +33,7 @@ BARE = {
     'open_subtasks': [],
 }
 STEP = Closing('a-list', 'st01ab', 'A step', scratch=False)
+EDIT = Mock(spec=['refusal'], refusal='why')
 
 
 class TaskPageTests(TestCase):
@@ -132,23 +133,24 @@ class TaskPageTests(TestCase):
             ret = titled(t.page.blocks)
             t.assertEqual(ret, [])
 
-    def test_outline(t) -> None:
+    @patch(f'{SRC}.Edit', autospec=True)
+    def test_outline(t, Edit: MagicMock) -> None:
+        edit = Edit.of_task.return_value
         with t.subTest('a task without a subtask'):
             ret = t.page.outline
             t.assertEqual(ret, ())
 
         with t.subTest('subtasks on two levels'):
             part = a_task(title='A part', loe=2, tags=['a', 'b'])
-            t.task.children = [
-                a_task(
-                    title='A \nstep',
-                    task_id='st01\x1b',
-                    done=True,
-                    children=[part],
-                    open_subtasks=[part],
-                ),
-                a_task(title='Another', due='2026-08-05', repeat='7d'),
-            ]
+            step = a_task(
+                title='A \nstep',
+                task_id='st01\x1b',
+                done=True,
+                children=[part],
+                open_subtasks=[part],
+            )
+            another = a_task(title='Another', due='2026-08-05', repeat='7d')
+            t.task.children = [step, another]
 
             ret = t.page.outline
 
@@ -162,6 +164,7 @@ class TaskPageTests(TestCase):
                         0,
                         False,
                         a_closing('A \nstep', 'st01\x1b', above, subtasks=1),
+                        edit,
                     ),
                     OutlineLine(
                         None,
@@ -169,6 +172,7 @@ class TaskPageTests(TestCase):
                         1,
                         True,
                         a_closing('A part', '', ('A \nstep', *above)),
+                        edit,
                     ),
                     OutlineLine(
                         None,
@@ -176,8 +180,16 @@ class TaskPageTests(TestCase):
                         0,
                         True,
                         a_closing('Another', '', above, due='2026-08-05'),
+                        edit,
                     ),
                 ),
+            )
+            t.assertEqual(
+                Edit.of_task.call_args_list,
+                [
+                    call('a\tlist', task, is_subtask=True)
+                    for task in (step, part, another)
+                ],
             )
             # The comparison of two closes leaves these titles out.
             titles = [line.closing.above for line in ret]
@@ -321,7 +333,7 @@ class OutlineLineTests(TestCase):
             (2, True, '    [ ] '),
         ):
             with t.subTest(mark):
-                line = OutlineLine(None, 'A step', depth, is_open, STEP)
+                line = OutlineLine(None, 'A step', depth, is_open, STEP, EDIT)
                 ret = line.entry
                 t.assertEqual(ret, Entry(mark, 'A step'))
 
@@ -348,10 +360,21 @@ class OutlineLineTests(TestCase):
                 closing = Closing(
                     'a-list', '', 'A step', False, subtasks=subtasks
                 )
-                line = OutlineLine(None, 'A step', 0, is_open, closing)
+                line = OutlineLine(None, 'A step', 0, is_open, closing, EDIT)
 
                 ret = line.refusal
 
+                t.assertEqual(ret, expected)
+
+    def test_edit_refusal(t) -> None:
+        ticked = "'A step' is ticked already: this page does not change it"
+        for label, is_open, expected in (
+            ('an open line', True, 'why'),
+            ('a ticked line', False, ticked),
+        ):
+            with t.subTest(label):
+                line = OutlineLine(None, 'A step', 0, is_open, STEP, EDIT)
+                ret = line.edit_refusal
                 t.assertEqual(ret, expected)
 
 
@@ -362,7 +385,7 @@ class CursorPositionTests(TestCase):
         for states, expected in (((False, True, True), 1), ((False,) * 2, 0)):
             with t.subTest(states):
                 lines = [
-                    OutlineLine('st01ab', 'A step', 0, is_open, STEP)
+                    OutlineLine('st01ab', 'A step', 0, is_open, STEP, EDIT)
                     for is_open in states
                 ]
 
@@ -516,7 +539,9 @@ def titled(blocks: list[Block]) -> list[tuple[str, tuple[Entry, ...]]]:
 def outline(ids: str) -> list[OutlineLine]:
     """An open line for each letter of `ids`. A `-` stands for no id."""
     return [
-        OutlineLine(None if name == '-' else name, 'A step', 0, True, STEP)
+        OutlineLine(
+            None if name == '-' else name, 'A step', 0, True, STEP, EDIT
+        )
         for name in ids
     ]
 

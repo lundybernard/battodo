@@ -102,6 +102,7 @@ OUTLINES = st.lists(
         depth=st.just(0),
         is_open=st.booleans(),
         closing=st.just(Closing('a-list', '', 'A step', scratch=False)),
+        edit=st.just(sentinel.edit),
     ),
     min_size=1,
 )
@@ -353,6 +354,7 @@ def a_row(title: str, field: str = '', text: str = '') -> Mock:
         'tags': [field],
         'added': field,
         'task_id': field,
+        'fields': {'DUE': field},
     }
     step = specced(**values, description=None, children=[], open_subtasks=[])
     return specced(

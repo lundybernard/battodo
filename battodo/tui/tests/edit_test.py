@@ -1,4 +1,4 @@
-from dataclasses import replace
+from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Any
 from unittest import TestCase
@@ -20,9 +20,13 @@ class EditTests(TestCase):
 
     def test_of_task(t) -> None:
         for task_id, expected in (('ab12cd', 'ab12cd'), (None, '')):
-            with t.subTest(task_id=task_id):
+            with t.subTest('default parameters', task_id=task_id):
                 ret = Edit.of_task('a-list', a_task(STORED, task_id))
                 t.assertEqual(ret, replace(t.edit, task_id=expected))
+
+        with t.subTest('a subtask'):
+            ret = Edit.of_task('a-list', a_task(STORED), is_subtask=True)
+            t.assertEqual(ret, replace(t.edit, is_subtask=True))
 
     def test_over(t) -> None:
         new = _Texts('A chore', '2026-09-01', '4', 'garden')
@@ -58,6 +62,11 @@ class EditTests(TestCase):
             edit = replace(t.edit, title='a', rewritten=('title',))
             ret = edit.over('a-list', a_task(replace(STORED, due='')))
             t.assertEqual(ret.rewritten, ('title', 'due'))
+
+        with t.subTest('a subtask'):
+            edit = replace(t.edit, is_subtask=True)
+            ret = edit.over('a-list', a_task(STORED))
+            t.assertEqual(ret, edit)
 
     def test_is_changed(t) -> None:
         with t.subTest('no change'):
@@ -96,8 +105,10 @@ class EditTests(TestCase):
                 t.assertEqual(ret, '')
 
     def test_kind(t) -> None:
-        ret = t.edit.kind
-        t.assertEqual(ret, 'task')
+        for is_subtask, expected in ((False, 'task'), (True, 'subtask')):
+            with t.subTest(expected):
+                ret = replace(t.edit, is_subtask=is_subtask).kind
+                t.assertEqual(ret, expected)
 
     def test_refusal(t) -> None:
         with t.subTest('a task with an id'):
@@ -263,10 +274,8 @@ def an_edit(
         list_name,
         'ab12cd',
         stored or texts,
-        texts.title,
-        texts.due,
-        texts.priority,
-        texts.tags,
+        **asdict(texts),
+        is_subtask=False,
     )
 
 

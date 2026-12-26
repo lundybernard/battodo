@@ -34,6 +34,8 @@ class Edit:
         The texts of the task as the UI last read them.
     title, due, priority, tags : str
         The raw text of each field of the form.
+    is_subtask : bool
+        Whether the form is that of a subtask, which takes no priority.
     rewritten : tuple[str, ...]
         The name of each field that a later read held with another text.
     """
@@ -45,11 +47,14 @@ class Edit:
     due: str
     priority: str
     tags: str
+    is_subtask: bool
     # Two edits are equal by what one read holds and by what the user typed.
     rewritten: tuple[str, ...] = field(default=(), compare=False)
 
     @classmethod
-    def of_task(cls, list_name: str, task: TaskNode) -> 'Edit':
+    def of_task(
+        cls, list_name: str, task: TaskNode, *, is_subtask: bool = False
+    ) -> 'Edit':
         """The edit of a task before the user changes a text.
 
         Parameters
@@ -58,9 +63,17 @@ class Edit:
             The list that holds the task.
         task : TaskNode
             The task as one read of its list holds it.
+        is_subtask : bool
+            Whether another task holds the task.
         """
         stored = _Texts.of_task(task)
-        return cls(list_name, task.task_id or '', stored, **asdict(stored))
+        return cls(
+            list_name,
+            task.task_id or '',
+            stored,
+            **asdict(stored),
+            is_subtask=False,
+        )
 
     def over(self, list_name: str, task: TaskNode) -> 'Edit':
         """The same change to the task as another read holds it.
