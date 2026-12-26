@@ -27,6 +27,55 @@ class Restoration:
         self._task = task
         self._list_name = list_name
 
+    def require_id(self) -> None:
+        """Refuse a selector that is not the id of exactly one closed line.
+
+        A reopen also opens each closed task above, so the id of each of
+        them must be the id of one closed line too.
+
+        Raises
+        ------
+        RefusalError
+            The journal has an unreadable line, or no list and no record
+            holds the line of a subtask.
+        SelectionError
+            No closed task has the selector as its id, or more than one
+            closed line holds the id of a task that would open.
+        ListError
+            The list named, or else the one the task left, is not a
+            discovered list.
+        """
+        raise NotImplementedError
+
+    @property
+    def _repeated_id(self) -> str | None:
+        """The id of a task that would open, if another closed line has it.
+
+        The task itself comes first, then the tasks above. None if no id
+        repeats.
+        """
+        raise NotImplementedError
+
+    @property
+    def _closed_ids(self) -> list[str]:
+        """The id of each closed line, in the lists and in the records."""
+        raise NotImplementedError
+
+    @property
+    def _listed_ids(self) -> list[str]:
+        """The id of each closed line, in every list."""
+        raise NotImplementedError
+
+    @property
+    def _recorded_ids(self) -> list[str]:
+        """The id of the task, once per record that holds it.
+
+        The record of its own top-level task holds the same line, so it
+        does not count. In a list, a ticked line with the id of that task
+        is a copy, and the record then counts too.
+        """
+        raise NotImplementedError
+
     @property
     def text(self) -> str:
         """The list with the lines of the task in it.

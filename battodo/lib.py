@@ -521,6 +521,7 @@ def update_item(
     date: str | None = None,
     with_subtasks: bool = False,
     reopen: bool = True,
+    exact_id: bool = False,
 ) -> TaskReceipt:
     """Rewrite the task `selector` names, or reopen it once closed.
 
@@ -569,6 +570,9 @@ def update_item(
         Whether the update can reopen a closed task. With False, the
         selector is the exact id of an open task, and a part of a title
         does not count (ADR 0039).
+    exact_id : bool
+        Whether the selector must be the exact id of the task, open or
+        closed. A part of a title then does not count (ADR 0048).
 
     Returns
     -------
@@ -583,7 +587,9 @@ def update_item(
     SelectionError
         The selector is empty, names several open tasks, or names no
         open task and no closed task. With `reopen` False, no open task
-        has the selector as its id.
+        has the selector as its id. With `exact_id`, no open task and no
+        closed one has it, or more than one closed line holds the id of a
+        task that would open.
     RefusalError
         The attributes do not read, nothing named changes an open task
         and no attribute is given, the task cannot carry a field, a
@@ -615,6 +621,8 @@ def update_item(
     with SourceLock.from_config(conf):
         if not reopen:
             task.selection.require_id()
+        if exact_id:
+            raise NotImplementedError
         if task.selection.records:
             update = task.update(
                 edit,

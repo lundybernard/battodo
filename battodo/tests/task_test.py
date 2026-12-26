@@ -337,6 +337,20 @@ class TaskTests(TestCase):
             )
             t.assertIs(ret, reopen.return_value)
 
+        with t.subTest('an exact id: the check comes before the write'):
+            reopen.reset_mock()
+            reopen.return_value = Mock(spec=['require_id', 'write'])
+
+            ret = t.tk.reopen(
+                sentinel.edit, exact_id=True, author=sentinel.author
+            )
+
+            t.assertEqual(
+                reopen.return_value.mock_calls,
+                [call.require_id(), call.write(sentinel.author)],
+            )
+            t.assertIs(ret, reopen.return_value)
+
         with t.subTest('a refused write: the refusal goes on'):
             reopen.reset_mock()
             reopen.return_value.write.side_effect = ValueError(

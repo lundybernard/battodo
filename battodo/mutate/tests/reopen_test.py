@@ -28,6 +28,12 @@ class ReopenTests(TestCase):
         t.ro = Reopen(t.task, t.supplied)
         t.task.source = a_source()
 
+    @patch.object(Reopen, '_restoration', new_callable=PropertyMock)
+    def test_require_id(t, restoration: PropertyMock) -> None:
+        restoration.return_value = Mock(spec=['require_id'])
+        t.ro.require_id()
+        restoration.return_value.require_id.assert_called_once_with()
+
     @patch(f'{SRC}.Changeset', autospec=True)
     def test_write(t, changeset: MagicMock) -> None:
         t.assertEqual(t.ro.warnings, ())
