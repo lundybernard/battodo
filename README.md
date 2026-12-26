@@ -45,7 +45,7 @@ record gives.
 | `l` or `enter` | open the list or the task |
 | `h` or `escape` | go back |
 | `a` | on the home screen: show every list, a parked one too, or not |
-| `space` | on a task: tick the subtask under the cursor |
+| `space` | on a task: tick the subtask under the cursor, or open it again |
 | `d` | on a task: complete it, after a question |
 | `x` | on a task: scratch it, after a question |
 | `o` | on the home screen or a list: open the form of a new task |
@@ -83,7 +83,7 @@ ticks nothing, so press it again after the write.
 
 A `space` on a ticked subtask asks whether to open it again, with each ticked
 task above it. A `y` opens it, and any other key writes nothing. A `space`
-does not tick a subtask that has open subtasks, or one
+does not tick a subtask that has open subtasks. It neither ticks nor opens one
 without an id. The top of the screen says why. If the screen does not show the
 whole line under the cursor, `space` scrolls to it. A line that is taller than
 the screen takes no tick until you make the window larger. If a new read moved
