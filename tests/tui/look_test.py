@@ -150,7 +150,7 @@ FORM = """\
  Priority     a whole number
  Tags         home�
  A field shows � for each character that a screen cannot show. The text of the
- task keeps the character itself.
+ task keeps the character itself, unless btodo refuses it: then delete the �.
  Writer
  Recorded as  agent
               The name is a label that the writing program supplied.

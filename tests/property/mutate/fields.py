@@ -9,7 +9,7 @@ from battodo.repeat import next_due
 
 from ..strategies import TODAY
 from .inputs import FIELD_MARKERS
-from .model import SOURCE, Source
+from .model import SOURCE, Source, control_named, refuse_controls
 
 UPDATE_OPTIONS = {
     'P': 'priority',
@@ -90,7 +90,7 @@ def checked(fields: dict[str, str]) -> dict[str, str]:
         values['DUE'] = day.isoformat()
     if 'REPEAT' in fields:
         next_due(fields['REPEAT'], TODAY)
-        refuse_broken_line('REPEAT', fields['REPEAT'])
+        refuse_controls('REPEAT', fields['REPEAT'])
     if 'TAGS' in fields:
         refuse_field('TAGS', fields['TAGS'])
         if ']' in fields['TAGS']:
@@ -133,20 +133,6 @@ def supplied(options: dict[str, str], table: dict[str, str]) -> dict[str, str]:
     }  # fmt: skip
 
 
-def refuse_broken_line(name: str, text: str) -> None:
-    """Refuse a text that would break its task line.
-
-    `name` names the text in the refusal.
-
-    Raises
-    ------
-    RefusalError
-        `text` holds a line feed or a carriage return.
-    """
-    if '\n' in text or '\r' in text:
-        raise RefusalError(f'{name} must hold no line break, not {text!r}')
-
-
 def refuse_field(name: str, text: str) -> None:
     """Refuse a text that would add a field to its task line.
 
@@ -155,10 +141,11 @@ def refuse_field(name: str, text: str) -> None:
     Raises
     ------
     RefusalError
-        `text` breaks its task line, or holds one of `FIELD_MARKERS`,
-        checked in that order. The refusal names the first marker.
+        `text` is refused as in `refuse_controls`, or holds one of
+        `FIELD_MARKERS`, checked in that order. The refusal names the
+        first marker.
     """
-    refuse_broken_line(name, text)
+    refuse_controls(name, text)
     held = [marker for marker in FIELD_MARKERS if marker in text]
     if held:
         first = min(held, key=text.index)
@@ -200,19 +187,21 @@ def description_lines(description: str) -> list[str]:
     ------
     RefusalError
         A line is blank, reads as a task line, a heading or a comment,
-        or holds a carriage return.
+        or holds a carriage return or another control character.
     """
     if not description:
         return []
     lines = description.split('\n')
     for line in lines:
         text = line.strip()
+        control = control_named(line)
         reason = (
             'is blank' if not text
             else 'reads as a task line' if CHECKBOX_RE.match(text)
             else 'reads as a heading' if text.startswith('## ')
             else 'reads as a comment' if text.startswith('<!--')
             else 'holds a carriage return' if '\r' in line
+            else f'holds a {control}' if control
             else None
         )  # fmt: skip
         if reason is not None:

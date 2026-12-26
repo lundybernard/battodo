@@ -371,6 +371,21 @@ class DescriptionTests(IsolatedAsyncioTestCase):
         kept = [f'      {line.strip()}' for line in drawn]
         t.assertEqual(stored[5:], kept)
 
+    async def test_last_line_break(t) -> None:
+        no_burst(t)
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press(*OPEN)
+            await fill(pilot, 'A task', *[''] * 5, 'abcd')
+            await pilot.press('shift+tab', 'right', 'right')
+            app.post_message(Paste('pq\x0c'))
+            await unchanged(pilot)
+            await send(pilot, 'ctrl+s')
+
+        stored = file_texts(t.source)['a-list.md'].splitlines()
+        t.assertEqual(stored[5:], ['      abpq', '      cd'])
+
 
 def shows_cursor(app: TodoApp) -> bool:
     """Whether the cursor of the box stands on the screen."""

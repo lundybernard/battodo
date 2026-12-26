@@ -119,6 +119,15 @@ class DescriptionLineTests(TestCase):
                 '## A heading\r',
                 'reads as a heading',
             ),
+            'a tab in the indent': ('\tA line.', 'holds a tab'),
+            'a control character': (
+                'A \x1bline.',
+                'holds a control character U+001B',
+            ),
+            'a tab before a carriage return': (
+                'A\tline.\r',
+                'holds a carriage return',
+            ),
         }
         for name, (text, expected) in cases.items():
             with t.subTest(name):

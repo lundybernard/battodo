@@ -134,3 +134,20 @@ class LineText:
                 field=self._field,
             )
         return self._raw_text
+
+
+def control_kind(text: str) -> str | None:
+    """What a refusal calls the first control character of a text.
+
+    Parameters
+    ----------
+    text : str
+        A supplied text.
+
+    Returns
+    -------
+    str or None
+        `tab`, or `control character` with the code point. None for a text
+        without one.
+    """
+    raise NotImplementedError

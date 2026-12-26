@@ -7,6 +7,7 @@ from ..text import (
     RefusalError,
     SuppliedListTitle,
     SuppliedTitle,
+    control_kind,
 )
 
 SRC = 'battodo.supplied.text'
@@ -147,8 +148,9 @@ class LineTextTests(TestCase):
     def test_checked(t) -> None:
         accepted = {
             'a text on one line, as given': ' A text ',
-            # U+2028 LINE SEPARATOR.
-            'a line end that ends no task line': 'A\u2028text',
+            'a line end that ends no task line': 'A\N{LINE SEPARATOR}text',
+            'a direction mark': 'A\N{RIGHT-TO-LEFT MARK}text',
+            'a character without a width': 'A\N{ZERO WIDTH SPACE}text',
         }
         for name, text in accepted.items():
             with t.subTest(name):
@@ -165,6 +167,14 @@ class LineTextTests(TestCase):
                 'A\rtext',
                 "a name must hold no line break, not 'A\\rtext'",
             ),
+            'a control character': (
+                '\x1b',
+                "a name must hold no control character U+001B, not '\\x1b'",
+            ),
+            'a line break after a tab': (
+                'A\ttext\n',
+                "a name must hold no line break, not 'A\\ttext\\n'",
+            ),
         }
         for name, (text, message) in broken.items():
             with t.subTest(name):
@@ -175,3 +185,27 @@ class LineTextTests(TestCase):
 
                 t.assertEqual(str(caught.exception), message)
                 t.assertEqual(caught.exception.field, 'a_field')
+
+
+class ControlKindTests(TestCase):
+    """Unit tests for battodo.supplied.text.control_kind."""
+
+    def test_control_character(t) -> None:
+        for text, expected in (
+            ('A\ttext', 'tab'),
+            ('A\x00text', 'control character U+0000'),
+            ('A text\x1f', 'control character U+001F'),
+            ('\x7fA text', 'control character U+007F'),
+            ('A\x80text', 'control character U+0080'),
+            ('A\x9ftext', 'control character U+009F'),
+            ('A\x1btext\t', 'control character U+001B'),
+        ):
+            with t.subTest(text):
+                ret = control_kind(text)
+                t.assertEqual(ret, expected)
+
+    def test_other_text(t) -> None:
+        for text in ('', ' A text~', '\xa0', '\N{RIGHT-TO-LEFT OVERRIDE}'):
+            with t.subTest(text):
+                ret = control_kind(text)
+                t.assertIsNone(ret)

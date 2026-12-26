@@ -13,7 +13,8 @@ TITLE = 'A\u202e[b]\u200bé文 task'
 SHOWN = 'A\ufffd[b]\ufffdé文 task'
 NOTE = (
     'A field shows \ufffd for each character that a screen cannot show. '
-    'The text of the task keeps the character itself.'
+    'The text of the task keeps the character itself, unless btodo refuses '
+    'it: then delete the \ufffd.'
 )
 
 

@@ -147,7 +147,8 @@ class SubtaskFormTests(IsolatedAsyncioTestCase):
         t.assertEqual(
             replaced,
             'A field shows \ufffd for each character that a screen cannot '
-            'show. The text of the subtask keeps the character itself.',
+            'show. The text of the subtask keeps the character itself, unless '
+            'btodo refuses it: then delete the \ufffd.',
         )
 
 

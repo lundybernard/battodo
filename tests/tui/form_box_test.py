@@ -139,6 +139,36 @@ class FormBoxTests(IsolatedAsyncioTestCase):
         t.assertEqual(notes, [False, False])
         t.assertIn('- [ ] A taskz [ID:ab12cd]\n      a\tc\n', text)
 
+    async def test_put(t) -> None:
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            box = await opened(pilot, '')
+            for text, expected in (
+                ('', 'abcd'),
+                ('pq', 'abpqcd'),
+                ('pq\n', 'abpq\ncd'),
+                ('pq\r\n', 'abpq\ncd'),
+                # The other characters that Python splits a text at.
+                ('pq\x0b', 'abpq\ncd'),
+                ('pq\x0c', 'abpq\ncd'),
+                ('pq\x1c', 'abpq\ncd'),
+                ('pq\x1d', 'abpq\ncd'),
+                ('pq\x1e', 'abpq\ncd'),
+                ('pq\x85', 'abpq\ncd'),
+                ('pq\u2028', 'abpq\ncd'),
+                ('pq\u2029', 'abpq\ncd'),
+                ('\x0cp\x0cq\x0c\x0c', 'ab\np\nq\n\ncd'),
+            ):
+                with t.subTest(text=text):
+                    box.fill('abcd')
+                    box.move_cursor((0, 2))
+
+                    box.put(text)
+                    ret = box.raw_text
+
+                    t.assertEqual(ret, expected)
+
     async def test___getitem__(t) -> None:
         app = todo_app(t, t.source)
 

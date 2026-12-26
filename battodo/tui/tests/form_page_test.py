@@ -33,6 +33,8 @@ class FieldTests(TestCase):
             ('', False),
             ('a\nb c', False),
             ('a \nb\t', False),
+            # A save refuses this text and changes nothing of it.
+            ('a\x1f', False),
             # The user can still type the last line.
             ('a\n', False),
             ('a\n  ', False),
@@ -74,6 +76,8 @@ class WrittenLinesTests(TestCase):
             ('ab\tc\t\td\t', 'ab  c       d'),
             (' \n', ''),
             ('a\x0cb\u2028c', 'a\x0cb\u2028c'),
+            # A control character that Python counts as a space.
+            ('a\x1f\n\x1fb\n\x1f', 'a\x1f\n\x1fb\n\x1f'),
         ):
             with t.subTest(text=text):
                 ret = written_lines(text)
@@ -104,7 +108,7 @@ class FormPageTests(TestCase):
                 expected = (
                     'A field shows \ufffd for each character that a screen '
                     f'cannot show. The text of the {kind} keeps the character '
-                    'itself.'
+                    'itself, unless btodo refuses it: then delete the \ufffd.'
                 )
                 t.assertEqual(ret, expected)
 
@@ -262,9 +266,10 @@ class EditPageTests(TestCase):
         ret = t.page.replaced
         expected = (
             'A field shows \ufffd for each character that a screen cannot '
-            'show. The text of the task keeps the character itself. A '
-            'description can show a line break instead, and an edit of the '
-            'description stores the line break.'
+            'show. The text of the task keeps the character itself, unless '
+            'btodo refuses it: then delete the \ufffd. A description can show '
+            'a line break instead, and an edit of the description stores the '
+            'line break.'
         )
         t.assertEqual(ret, expected)
 
