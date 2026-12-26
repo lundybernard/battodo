@@ -6,7 +6,7 @@ This module imports no Textual.
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime
-from functools import cached_property
+from functools import cached_property, partial
 from pathlib import Path
 from typing import Generic, TypeVar
 
@@ -17,7 +17,7 @@ from ..author import Author
 from ..conf import current_time
 from ..lib import (
     FrontEnd,
-    LastSubtaskError,  # noqa: F401
+    LastSubtaskError,
     RefusalError,
     add_item,
     complete_item,
@@ -25,7 +25,7 @@ from ..lib import (
     get_item,
     get_journal_warning,
     get_list_warnings,
-    get_lists,  # noqa: F401
+    get_lists,
     get_view,
 )
 
@@ -232,28 +232,27 @@ class Session:
         if found != closing:
             return closing.after_change(found.list_name)
         try:
-            receipt = complete_item(
-                self._conf,
-                self._now,
-                front_end=_FRONT_END,
-                selector=closing.task_id,
-                scratch=closing.scratch,
-                exact_id=True,
-            )
+            receipt = self._complete(found, closing)
         except RefusalError as error:
-            return closing.after_refusal(error)
+            return found.after_refusal(error, again=closing.last is not None)
         except Exception as error:  # noqa: BLE001
-            return closing.after_failure(error)
-        return closing.after_write(receipt)
+            return found.after_failure(error)
+        return found.after_write(receipt, self._reopened(closing))
 
     def _found(self, closing: Closing) -> Closing:
         """The same close, by a new read of the task with exactly its id."""
         item = get_item(
             self._conf, self._now, selector=closing.task_id, exact_id=True
         )
-        return Closing.of_task(
-            item.category, item.node, scratch=closing.scratch
+        # A subtask that another writer made a top-level task keeps the old
+        # titles, because the task of the page is still open.
+        found = Closing.of_task(
+            item.category,
+            item.node,
+            scratch=closing.scratch,
+            above=closing.above,
         )
+        return found.below(self._above(closing.task_id))
 
     def _above(self, task_id: str) -> list[TaskNode]:
         """The tasks above the open one with this id, the top-level one first.
@@ -261,7 +260,17 @@ class Session:
         `get_item` gives no task above its own. A ticked line can have the
         same id, and the library does not close it.
         """
-        raise NotImplementedError
+        return next(
+            (
+                ancestry[:-1]
+                for category in get_lists(self._conf, self._now)
+                for row in category.rows
+                for ancestry in row.task.ancestries
+                    if ancestry[-1].task_id == task_id
+                    and not ancestry[-1].done
+            ),
+            [],
+        )  # fmt: skip
 
     def _complete(self, closing: Closing, asked: Closing) -> TaskReceipt:
         """Write a close, and finish a top-level task only as `asked` says.
@@ -270,7 +279,21 @@ class Session:
         user: another writer can change the source while the question shows
         (ADR 0045).
         """
-        raise NotImplementedError
+        write = partial(
+            complete_item,
+            self._conf,
+            self._now,
+            front_end=_FRONT_END,
+            selector=closing.task_id,
+            scratch=closing.scratch,
+            exact_id=True,
+        )
+        try:
+            return write(last_subtask='refuse')
+        except LastSubtaskError as error:
+            if not asked.confirms(closing, error):
+                raise
+        return write(last_subtask='finish')
 
     def _reopened(self, closing: Closing) -> TaskNode | None:
         """The top-level task of a last subtask, if it is open after the write.
@@ -278,7 +301,15 @@ class Session:
         A task that repeats opens again. The write is done, so a read that
         fails takes only the next due date from the user.
         """
-        raise NotImplementedError
+        last = closing.last
+        if not (last and last.repeats and last.task_id):
+            return None
+        try:
+            return get_item(
+                self._conf, self._now, selector=last.task_id, exact_id=True
+            ).node
+        except Exception:  # noqa: BLE001
+            return None
 
     def end(self, outcome: Outcome) -> None:
         """Note that the write is over, and drop the view of before it."""

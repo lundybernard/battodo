@@ -4,7 +4,7 @@ Each message is raw text. `models.py` filters it, and cuts it to a length.
 """
 
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from ..lib import LastSubtaskError, RefusalError
 from ..parser import TaskNode
@@ -87,7 +87,15 @@ class Closing:
             The tasks above the subtask, the top-level one first. It is empty
             for a top-level task.
         """
-        raise NotImplementedError
+        if not tasks:
+            return self
+        # The last tick completes each open group above the subtask too.
+        groups = [task for task in tasks[1:] if not task.done]
+        return replace(
+            self,
+            above=tuple(task.title for task in reversed(tasks)),
+            others=len(tasks[0].open_subtasks) - len(groups) - 1,
+        )
 
     def require_id(self) -> None:
         """Refuse a task without an id: a title can name another task.
@@ -113,7 +121,23 @@ class Closing:
         error : LastSubtaskError
             The refusal of that close.
         """
-        raise NotImplementedError
+        return self.question == replace(found, last=error).question
+
+    @property
+    def question(self) -> tuple[object, ...] | None:
+        """What the question of a last subtask says of the top-level task.
+
+        It says the count of all subtasks only for a task that repeats.
+        """
+        if self.last is None:
+            return None
+        return (
+            self.last.task_id,
+            self.last.title,
+            self.last.repeats,
+            self.last.subtask_count if self.last.repeats else None,
+            self.others,
+        )
 
     @property
     def progress(self) -> str:
@@ -150,8 +174,18 @@ class Closing:
         again : bool
             Whether the user confirmed a question of this close before.
         """
+        if isinstance(error, LastSubtaskError):
+            return self._after_last(error, again)
         message = self._refused(refusal_text(error))
         return Outcome(False, self.list_name, (message,))
+
+    def _after_last(self, error: LastSubtaskError, again: bool) -> Outcome:
+        """The outcome for a last subtask: the user can still confirm."""
+        message = self._refused(
+            f'its close also completes {quoted(str(error.title))}'
+        )
+        asks = replace(self, last=error, again=again)
+        return Outcome(False, self.list_name, (message,), asks=asks)
 
     def after_failure(self, error: Exception) -> Outcome:
         """The outcome of any other error, which can follow the write."""
@@ -174,17 +208,26 @@ class Closing:
             The top-level task of a last subtask, if it is open after the
             write.
         """
+        # The receipt has an entry for each task that the write closed.
+        stays = len(receipt.entries) <= len(self.above)
         messages = receipt.warnings
         if receipt.task:
-            due = receipt.task.due
-            messages += (
-                f'{self._name} repeats: it is open again, and due {due}',
-            )
-        return Outcome(True, self.list_name, messages, self._summary)
+            messages += (_repeats(self.title, receipt.task),)
+        if reopened and not stays:
+            messages += (_repeats(self.above[-1], reopened),)
+        summary = self._summary(self.above[: len(receipt.entries) - 1])
+        return Outcome(True, self.list_name, messages, summary, stays=stays)
+
+    def _summary(self, titles: tuple[str, ...]) -> str:
+        """What the close did, also to the tasks above with these titles."""
+        if titles:
+            names = ', '.join(map(quoted, titles))
+            return f'{self._did}, and with it {names}'
+        return self._did
 
     @property
-    def _summary(self) -> str:
-        """What the close did."""
+    def _did(self) -> str:
+        """What the close did to its own task."""
         return (
             f'{self._name} is {"scratched" if self.scratch else "completed"}'
         )
@@ -193,3 +236,8 @@ class Closing:
     def _name(self) -> str:
         """The title in quotes, cut to a length."""
         return quoted(self.title)
+
+
+def _repeats(title: str, task: TaskNode) -> str:
+    """The message of a closed task that is open again."""
+    return f'{quoted(title)} repeats: it is open again, and due {task.due}'
