@@ -124,20 +124,22 @@ every field on a screen of 20 columns or more.
 | Key in the form | Action |
 | --- | --- |
 | `tab` or `↓`, `shift+tab` or `↑` | go to the next field, or the one before |
-| `enter` | save the task, from any field |
+| `enter` | save, from a field of one line. Start a line in a description |
+| `ctrl+s` | save, from any field |
 | `escape` | go back. If you changed a field, press it again after a second |
 | `ctrl+↓`, `ctrl+↑` | scroll a long message at the top down, or up |
 | `ctrl+c` | quit. While text is selected, `ctrl+c` copies it |
 
 Every letter is text in a field, so `q` does not quit there. The form takes no
 key that you pressed before it showed. A paste that the terminal marks goes
-into one field and never adds the task, and each line break inside it becomes
-a space. A terminal without bracketed paste sends a paste as single keys.
-There, an `enter` within 0.05 seconds of another key is a line break of the
-paste. A carriage return that arrives alone counts as `enter`, and a line
-feed never does. If your own `enter` comes that soon after a letter, the form
-asks you to press `enter` again. An `enter` that you hold adds the task once
-and opens nothing after that.
+into one field and never adds the task. In a field of one line, each line
+break inside it becomes a space. The next rules hold for a field of one line.
+A terminal without bracketed paste sends a paste as single keys. There, an
+`enter` within 0.05 seconds of another key is a line break of the paste. A
+carriage return that arrives alone counts as `enter`, and a line feed never
+does. If your own `enter` comes that soon after a letter, the form asks you to
+press `enter` again. An `enter` that you hold adds the task once and opens
+nothing after that. The same times hold for `ctrl+s`, in every field.
 
 While the UI writes, the form stays open and takes no text. Then the cursor
 stands on the new task, if the screen shows it, and the line at the top holds
@@ -167,14 +169,27 @@ subtask or task. A paste adds nothing if the terminal marks it, or if its keys
 come less than 0.05 seconds apart.
 
 On a task, `e` opens a form with the title, the due date, the priority, the
-tags, the effort and the repeat of the task of the page. The write takes only
-the fields that you change, and each other field stays as it is. An empty due
-date, tags, effort or repeat field clears it, and so does the word `None`, as
-on the command line. A new repeat leaves the due date as it is, until the next
-completion. The form takes no title and no priority away. An `enter` without a
-change writes nothing. After the write, the page stays open, and the line at
-the top names each field that you changed, with its new text. A task without
+tags, the effort, the repeat and the description of the task of the page. The
+write takes only the fields that you change, and each other field stays as it
+is. An empty due date, tags, effort, repeat or description field clears it,
+and so does the word `None`, as on the command line. A new repeat leaves the
+due date as it is, until the next completion. The form takes no title and no
+priority away. A save without a change writes nothing. After the write, the
+page stays open, and the line at the top names each field that you changed,
+with its new text. Of a description, it shows the first line. A task without
 an id opens no form.
+
+The description is a box of several lines, and `↑` and `↓` move between its
+lines. There, `enter` starts a line and `ctrl+s` saves. To save without a
+chord, press `tab`, which goes to the title, and then `enter`. A paste keeps
+its line breaks. A list keeps no blank line and no indent of a description: if
+you type one, the form says so, and the save leaves it out. If you change a
+description, each tab in it becomes spaces, up to the next column that is a
+multiple of four, counted in characters. After a wide character, the box can
+show another number of spaces. Each character that the box shows as a line
+break, such as a form feed, then becomes a line break too, and a note of the
+form says so before. A line that the list would read as something else, such
+as `- [ ] a step`, is refused.
 
 An `E` opens the same form for the subtask under the cursor, without the
 priority, because a subtask takes none. The write changes that subtask alone,
@@ -197,19 +212,20 @@ of two seconds, the rule for a paste, the message that names the task and its
 new title, and the journal, which keeps the old title.
 
 When you send this form, the UI reads the task again. If the title, the list,
-the due date, the priority, the tags, the effort or the repeat changed, the UI
-writes nothing. The fields that you did not change then show the new values,
-your own texts stay, and an `enter` a second or more later saves them. The
-message names each field that you both changed, with the value that your text
-would replace. Of a value over 36 characters, it shows only the start and the
-end. This comparison runs before the write takes the lock of the source, and
-the write can wait some seconds for the lock. The UI does not see a change by
-another writer in that time, and your text replaces it if both changed the same
-field. The journal keeps it.
+the due date, the priority, the tags, the effort, the repeat or the description
+changed, the UI writes nothing. The fields that you did not change then show
+the new values, your own texts stay, and a save a second or more later writes
+them. The message names each field that you both changed, with the value that
+your text would replace. It puts a `/` between the lines of a description. Of a
+value over 28 characters, each `/` and its two spaces included, it shows only
+the start and the end. This comparison runs before the write takes the lock of
+the source, and the write can wait some seconds for the lock. The UI does not
+see a change by another writer in that time, and your text replaces it if both
+changed the same field. The journal keeps it.
 
 A field shows one `�` for each character that a screen cannot show, and the
 form tells you so. The text of the task keeps the character itself. A copy or a
-cut takes the `�`.
+cut takes the `�`, but from a description it takes the character itself.
 
 A character that would show nothing, or that would change how the terminal
 shows the text, appears as `�`. A joined emoji appears as its parts in a row.
