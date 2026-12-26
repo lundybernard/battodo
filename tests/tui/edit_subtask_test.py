@@ -134,7 +134,7 @@ class EditSubtaskTests(IsolatedAsyncioTestCase):
             (
                 'a ticked subtask',
                 (TASK, one, two.replace('[ ]', '[x]'), three),
-                "'Two' is ticked already: this page does not change it",
+                "'Two' is ticked already: this page does not edit it",
             ),
             (
                 'a subtask without an id',

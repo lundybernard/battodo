@@ -15,6 +15,7 @@ from .closing import Closing
 from .edit import Edit
 from .models import Section, TaskKey, banner_text, messages
 from .outcome import quoted
+from .reopening import Reopening
 from .session import Answer, Note
 from .text import many_lines, one_line
 
@@ -326,6 +327,7 @@ class OutlineLine:
     `task_id` is the stored id, or None. No widget shows it. `depth` is 0 for
     a direct subtask. `closing` is the close that a tick of the line writes,
     and `edit` is the edit of the task before the user changes a text.
+    `reopening` is the way back of a ticked line, or None for an open one.
     """
 
     task_id: str | None
@@ -334,6 +336,7 @@ class OutlineLine:
     is_open: bool
     closing: Closing
     edit: Edit
+    reopening: Reopening | None
 
     @property
     def entry(self) -> Entry:
@@ -409,6 +412,7 @@ class _Outline:
                 self._list_name, task, scratch=False, above=self._titles
             ),
             edit=Edit.of_task(self._list_name, task, is_subtask=True),
+            reopening=None,
         )
 
     @property

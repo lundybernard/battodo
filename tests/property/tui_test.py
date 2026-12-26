@@ -314,7 +314,7 @@ class PageTests(TestCase):
         edit = replace(Edit.of_task('a-list', stored), title='A task', due='')
         changed = specced(title=message, fields=due, description=field)
         edited = specced(task=changed, warnings=(message,))
-        ticked = OutlineLine(None, title, 0, False, closing, edit)
+        ticked = OutlineLine(None, title, 0, False, closing, edit, None)
         tick = replace(closing, above=(field,))
         last = LastSubtaskError(field, None, repeats=True, subtask_count=1)
         for notice in (

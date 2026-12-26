@@ -34,7 +34,6 @@ MOVED = (
     'the list changed, and the cursor stands on another subtask: look at it, '
     'then press space again.'
 )
-CLOSED = "'Two' is ticked already: this page does not open it again"
 NO_ID = (
     "'Two' is not closed: it has no id. On the command line, a note gives it "
     "one: btodo task '<a part of its title>' note '<a note>'"
@@ -120,7 +119,6 @@ class TickTests(IsolatedAsyncioTestCase):
     async def test_refused(t) -> None:
         one, two, three = THREE
         for label, lines, message in (
-            ('a ticked line', (one, two.replace('[ ]', '[x]'), three), CLOSED),
             (
                 'open subtasks',
                 (one, two, f'  {three}', '    - [ ] Four'),

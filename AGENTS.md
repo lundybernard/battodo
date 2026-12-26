@@ -271,8 +271,9 @@ neither reason can go stale, and nothing reports it.
   | Home | `home`, `cursor`, `cell_row`, `shown_text`, `look`, `page_ask` |
   | List | `list`, `cursor`, `cell_row`, `shown_text`, `look`, `page_ask` |
   | Task page | `task`, `outline`, `tick`, `tick_hint`, `shown_text`, `look` |
+  | Task page, a ticked subtask | `reopen` |
   | History | `history`, `look` |
-  | Question | `close`, `confirm`, `last_tick`, `look` |
+  | Question | `close`, `confirm`, `last_tick`, `reopen`, `look` |
   | Task form | `form`, `add`, `leave`, `paste`, `shown_field`, `look` |
   | Sub-task form | `subtask_form`, `subtask_guard` |
   | Edit form | `edit_form`, `edit_change`, `edit_guard`, `edit_subtask` |
