@@ -132,7 +132,12 @@ class PageScreen(FreshScreen[None]):
         """Show the page in the pane. Each screen has its own page."""
 
     def follow(self, outcome: Outcome) -> None:
-        """Go to what a write changed. Each screen has its own way."""
+        """Go to what a write changed. Each screen has its own way.
+
+        The tick of a last subtask asks the user first.
+        """
+        if isinstance(outcome.asks, Closing):
+            self.post_message(self.Asked(self, outcome.asks))
 
     def action_scroll_banner(self, lines: int) -> None:
         """Scroll a banner that is longer than its part of the screen.

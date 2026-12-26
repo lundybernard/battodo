@@ -77,6 +77,28 @@ class PageAskTests(IsolatedAsyncioTestCase):
                 t.assertEqual(ret, (depth + 1, 1))
                 t.assertEqual(written(t.source), [])
 
+    async def test_yes_to_last_tick(t) -> None:
+        for label, depth, key in PAGES:
+            with t.subTest(label):
+                app = t.open_app('  - [ ] A step [ID:st01ab]')
+
+                async with app.run_test() as pilot:
+                    await pilot.press(key)
+                    page = page_of(app)
+                    step = task_page(app).outline[0]
+                    page.post_message(page.Ticked(page, step.closing))
+                    await settled(pilot)
+                    await pilot.press('y')
+                    await unchanged(pilot)
+                    ret = (len(app.screen_stack), cursor_title(app))
+
+                events = [event[:2] for event in written(t.source)]
+                closed = ['task/st01ab', 'task/ab12cd']
+                t.assertEqual(
+                    events, [('TaskCompleted', each) for each in closed]
+                )
+                t.assertEqual(ret, (depth, 'Another task'))
+
     async def test_tick(t) -> None:
         for label, depth, key in PAGES:
             with t.subTest(label):

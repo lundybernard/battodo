@@ -14,7 +14,6 @@ from textual.message import Message
 from textual.widgets import Static
 
 from .addition import Addition
-from .closing import Closing
 from .edit import Edit
 from .models import TaskKey, with_notices
 from .outcome import Outcome
@@ -201,15 +200,14 @@ class TaskScreen(PageScreen):
         """If the task left its list, show it in the list of the write.
 
         A subtask can move to another list without the task. The cursor goes to
-        a new subtask. The tick of a last subtask asks the user first.
+        a new subtask.
         """
         if self._page.edit is None:
             self._key = replace(self._key, list_name=outcome.list_name)
         if outcome.task_id:
             self.show()
             self._text.choose(outcome.task_id)
-        if isinstance(outcome.asks, Closing):
-            self.post_message(self.Asked(self, outcome.asks))
+        super().follow(outcome)
 
 
 class TaskPane(Vertical):

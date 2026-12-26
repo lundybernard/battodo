@@ -75,6 +75,7 @@ class LineScreen(PageScreen):
         if outcome.written:
             self.show()
             self._pane.point(outcome.task_id)
+        super().follow(outcome)
 
     def on_option_list_option_selected(
         self, event: OptionList.OptionSelected
