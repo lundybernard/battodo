@@ -12,6 +12,7 @@ from ..parser import TaskNode
 from ..view import Row, Selection
 from .addition import Addition
 from .closing import Closing
+from .edit import Edit
 from .models import Section, TaskKey, banner_text, messages
 from .outcome import quoted
 from .session import Answer, Note
@@ -130,6 +131,11 @@ class TaskPage:
             return None
         list_name = self._key.list_name
         return Addition(list_name).below(list_name, self._row.task)
+
+    @property
+    def edit(self) -> Edit | None:
+        """An edit of the task, or None where it is not open any more."""
+        raise NotImplementedError
 
 
 class QuestionPage:
