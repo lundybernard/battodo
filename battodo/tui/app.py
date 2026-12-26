@@ -11,10 +11,10 @@ from textual.screen import Screen
 from textual.worker import Worker, WorkerState
 
 from .closing import Closing
-from .form_page import AdditionPage
+from .form_page import AdditionPage, FormPage
 from .forms import FormScreen
 from .keys import REPEAT, Press, TickKeys
-from .outcome import Outcome
+from .outcome import Change, Outcome
 from .page_screen import PageScreen
 from .question_screen import QuestionScreen
 from .screens import HomeScreen, LineScreen
@@ -129,22 +129,32 @@ class TodoApp(App[None]):
         return self.screen if self.screen_stack else None
 
     def on_page_screen_add_asked(self, event: PageScreen.AddAsked) -> None:
-        """Show the form of a new task, or the reason for none.
+        """Show the form of a new task, or the reason for none."""
+        new_page = partial(
+            AdditionPage, event.addition, write=self._session.add
+        )
+        self._open_form(event.screen, event.addition, new_page)
 
-        A second key press can arrive below the first form, and it opens
-        nothing.
+    def _open_form(
+        self,
+        screen: PageScreen,
+        change: Change,
+        new_page: Callable[[str], FormPage],
+    ) -> None:
+        """Show the form of a change on `screen`, or the reason for none.
+
+        `new_page` takes the name of the writer. A second key press can arrive
+        below the first form, and it opens nothing.
         """
-        if not event.screen.is_active:
+        if not screen.is_active:
             return
-        if self._session.accepts_addition(event.addition):
-            page = AdditionPage(
-                event.addition, self._session.actor, self._session.add
-            )
+        if self._session.accepts_form(change):
+            page = new_page(self._session.actor)
             self.push_screen(
-                FormScreen(page, self._session, event.screen, self._note)
+                FormScreen(page, self._session, screen, self._note)
             )
         else:
-            event.screen.show()
+            screen.show()
 
     def on_task_screen_asked(self, event: TaskScreen.Asked) -> None:
         """Show the question before a close, or the reason for none.
