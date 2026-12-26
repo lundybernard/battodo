@@ -101,7 +101,7 @@ class FormPage(ABC, Generic[C]):
 
     def _field(self, name: str) -> Field:
         """The field with this name, and with the text of the change."""
-        return Field(name, *_FIELDS[name], '')
+        return Field(name, *_FIELDS[name], getattr(self.change, name))
 
     @property
     @abstractmethod
@@ -123,8 +123,8 @@ class FormPage(ABC, Generic[C]):
         """What the form says of a field that shows another character."""
         return (
             'A field shows \N{REPLACEMENT CHARACTER} for each character that '
-            f'a screen cannot show. The {self.change.kind} gets the '
-            'character that you typed.'
+            f'a screen cannot show. The text of the {self.change.kind} keeps '
+            'the character itself.'
         )
 
     def filled(self, texts: Mapping[str, Any]) -> Self:
@@ -201,24 +201,38 @@ class EditPage(FormPage[Edit]):
     @property
     def _names(self) -> tuple[str, ...]:
         """The names of the fields that the user can change."""
-        raise NotImplementedError
+        return ('title', 'due', 'priority', 'tags')
 
     @property
     def target(self) -> Block:
         """The heading of the form, and the task as btodo holds it."""
-        raise NotImplementedError
+        return Block(f'Edit {self.change.kind}', self._stored)
+
+    @property
+    def _stored(self) -> tuple[Entry, ...]:
+        """What names the task, before the user changes its title."""
+        return (
+            Entry(
+                'Task         ',
+                one_line(self.change.stored.title),
+                is_cut=True,
+            ),
+            Entry('List         ', one_line(self.change.list_name)),
+        )
 
     @property
     def enter_again(self) -> str:
         """What the form says of an Enter that can be a part of a paste."""
-        raise NotImplementedError
+        return f'press enter again to save the {self.change.kind}'
 
     @property
     def lack(self) -> Lack | None:
         """The title, if it holds no more than spaces, or else a change."""
-        raise NotImplementedError
+        if not self.change.has_title:
+            return _NO_TITLE
+        return None if self.change.is_changed else _NO_CHANGE
 
     @property
     def is_touched(self) -> bool:
         """Whether a text differs from the stored one."""
-        raise NotImplementedError
+        return self.change.is_changed
