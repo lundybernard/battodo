@@ -9,8 +9,9 @@ from battodo.tui.task_screen import TaskScreen
 from tests.journals import ENVELOPE, a_record, write_journal
 from tests.sources import source_dir, write
 
-from .apps import cursor, footer, rendered, shown, styles, todo_app
+from .apps import footer, rendered, shown, styles, todo_app
 from .closes import unchanged, written
+from .lines import cursor_title
 
 TASK = """\
 A task
@@ -125,10 +126,10 @@ class TaskScreenTests(IsolatedAsyncioTestCase):
                     for _ in range(3):
                         await pilot.press(key)
                         depths.append(len(app.screen_stack))
-                        line = line or cursor(app)
+                        line = line or cursor_title(app)
 
                 t.assertEqual(depths, [3, 2, 1, 1])
-                t.assertEqual(line, '2.0   2.0        [link=x]Second[/link]')
+                t.assertEqual(line, '[link=x]Second[/link]')
 
     async def test_keys(t) -> None:
         description = ['      A line'] * 20

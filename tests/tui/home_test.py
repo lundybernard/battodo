@@ -11,6 +11,7 @@ from tests.journals import ENVELOPE, a_list, an_import, write_journal
 from tests.sources import empty_dir, source_dir, write
 
 from .apps import cursor, rendered, shown, style, todo_app
+from .lines import cursor_title
 
 COLUMNS = '  RANK     P   LOE  TASK{gap}DUE'
 WORK = """\
@@ -86,11 +87,11 @@ class HomeScreenTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source, top='2')
 
         async with app.run_test(size=(70, 24)) as pilot:
-            t.assertEqual(cursor(app), 'Garden')
+            t.assertEqual(cursor_title(app), 'Garden')
             for key, line in (
-                ('j', '7.7   3.0        An overdue task'),
-                ('down', '1.0   1.0        A task of'),
-                ('k', '7.7   3.0        An overdue task'),
+                ('j', 'An overdue task'),
+                ('down', 'A task of [b]brackets[/b]'),
+                ('k', 'An overdue task'),
                 ('up', 'Garden'),
                 ('G', '… and 1 more'),
                 ('g', 'Garden'),
@@ -99,8 +100,8 @@ class HomeScreenTests(IsolatedAsyncioTestCase):
             ):
                 with t.subTest(key):
                     await pilot.press(key)
-                    ret = cursor(app)
-                    t.assertEqual(ret[: len(line)], line)
+                    ret = cursor_title(app)
+                    t.assertEqual(ret, line)
 
     async def test_footer(t) -> None:
         app = todo_app(t, t.source)
@@ -132,29 +133,25 @@ class HomeScreenTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(70, 24)) as pilot:
             await pilot.press('G', 'k')
-            before = cursor(app)
+            before = cursor_title(app)
             write(t.source, 'side-work', '- [ ] An estimated task [P:3]')
             unread = shown(app, 'LineList')
             await pilot.press('r')
             lines = shown(app, 'LineList')
-            after = cursor(app)
+            after = cursor_title(app)
 
-        t.assertEqual(before, '3.0   3.0     8  An estimated task')
+        t.assertEqual(before, 'An estimated task')
         t.assertEqual(unread, f'{GARDEN}\n{WORK}')
         t.assertEqual(
             lines,
             f'{GARDEN}\nSide work\n   3.0   3.0        An estimated task',
         )
-        t.assertEqual(after, '3.0   3.0        An estimated task')
+        t.assertEqual(after, 'An estimated task')
 
     async def test_line_gone(t) -> None:
         for label, keys, expected in (
             ('the first line', [], 'Side work'),
-            (
-                'a later line',
-                ['j'],
-                '4.0   4.0        A task with a step (+1)',
-            ),
+            ('a later line', ['j'], 'A task with a step (+1)'),
         ):
             with t.subTest(label):
                 source = home_source(t)
@@ -164,7 +161,7 @@ class HomeScreenTests(IsolatedAsyncioTestCase):
                     await pilot.press(*keys)
                     (source / 'garden.md').unlink()
                     await pilot.press('r')
-                    ret = cursor(app)
+                    ret = cursor_title(app)
 
                 t.assertEqual(ret, expected)
 

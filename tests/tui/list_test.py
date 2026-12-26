@@ -8,6 +8,7 @@ from tests.sources import source_dir, write
 
 from .apps import cursor, footer, shown, todo_app
 from .closes import unchanged
+from .lines import cursor_title
 
 HOME = """\
 A list
@@ -122,16 +123,16 @@ class ListScreenTests(IsolatedAsyncioTestCase):
             await pilot.press('enter')
             keys = await footer(pilot)
             for key, line in (
-                ('G', '1.0   1.0        Three'),
-                ('g', '3.0   3.0        One'),
-                ('j', '2.0   2.0        Two'),
-                ('k', '3.0   3.0        One'),
-                ('down', '2.0   2.0        Two'),
-                ('up', '3.0   3.0        One'),
+                ('G', 'Three'),
+                ('g', 'One'),
+                ('j', 'Two'),
+                ('k', 'One'),
+                ('down', 'Two'),
+                ('up', 'One'),
             ):
                 with t.subTest(key):
                     await pilot.press(key)
-                    ret = cursor(app)
+                    ret = cursor_title(app)
                     t.assertEqual(ret, line)
             await pilot.press('q')
 
