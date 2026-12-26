@@ -47,19 +47,27 @@ class ListCreation:
         Raises
         ------
         RefusalError
-            No list file can have the name, the journal does not hold the
-            list files of the source yet, the journal or a file has the
-            name already, or the title is refused.
+            No list file can have the name, the journal has an unreadable
+            line or does not hold the list files of the source yet, the
+            journal or a file has the name already, or the title is
+            refused.
         """
         self._refuse()
         state = ListState.from_snapshot(self._snapshot)
         return {self.path: ListText(state).text}
 
     def _refuse(self) -> None:
-        """Refuse a name that is bad or taken, and a source with no import."""
+        """Refuse a bad name, a taken name, and a source that is not ready."""
         if not names_a_list(self._name):
             raise RefusalError(
                 f'no list file can be named {self._name!r}', field='list_name'
+            )
+        # An unreadable line can hold the import of a list with this name.
+        if self._source.journal.unreadable:
+            raise RefusalError(
+                f'the list {self._name!r} is not created; a create reads the '
+                f'journal, and these lines of {self._source.journal.path} are '
+                f'unreadable: {self._source.journal.unreadable}'
             )
         self._source.refuse_unimported()
         if self._name in self._source.states:
