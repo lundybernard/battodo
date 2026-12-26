@@ -15,9 +15,11 @@ from .form_page import FormPage
 from .forms import FormScreen, QuestionScreen
 from .keys import REPEAT
 from .outcome import Outcome
-from .screens import HomeScreen, LineScreen, PageScreen, TaskScreen
+from .page_screen import PageScreen
+from .screens import HomeScreen, LineScreen
 from .session import Session
 from .task_page import QuestionPage
+from .task_screen import TaskScreen
 from .text import one_line
 
 # A `y` confirms, and an `o` opens the form, after this time without another
