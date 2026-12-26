@@ -87,7 +87,7 @@ class EditFormTests(IsolatedAsyncioTestCase):
                 t.assertEqual(target, TARGET)
                 t.assertEqual(rows, [list(row) for row in zip(LABELS, STORED)])
                 t.assertEqual((texts, focus), (STORED, 0))
-                t.assertEqual(keys, ['⏎ Save', 'esc Back'])
+                t.assertEqual(keys, ['⏎ ^s Save', 'esc Back'])
                 t.assertIn('Repeat       7d', screen)
 
     async def test_long_title(t) -> None:

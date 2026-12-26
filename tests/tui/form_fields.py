@@ -56,10 +56,10 @@ async def fill(pilot: Pilot[None], *texts: str) -> None:
     await pilot.pause()
 
 
-async def send(pilot: Pilot[None]) -> None:
-    """Press Enter, and wait for the end of the write."""
+async def send(pilot: Pilot[None], key: str = 'enter') -> None:
+    """Press a key that saves, and wait for the end of the write."""
     form = pilot.app.screen
-    await pilot.press('enter')
+    await pilot.press(key)
     await sent(pilot, form)
 
 

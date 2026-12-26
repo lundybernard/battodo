@@ -101,7 +101,7 @@ class FormScreenTests(IsolatedAsyncioTestCase):
                 ['Tags', 'such as home,garden'],
             ],
         )
-        t.assertEqual(keys, ['⏎ Save', 'esc Back'])
+        t.assertEqual(keys, ['⏎ ^s Save', 'esc Back'])
 
     async def test_move(t) -> None:
         app = todo_app(t, t.source)

@@ -72,7 +72,7 @@ class SubtaskFormTests(IsolatedAsyncioTestCase):
                         ['Tags', 'such as home,garden'],
                     ],
                 )
-                t.assertEqual(keys, ['⏎ Save', 'esc Back'])
+                t.assertEqual(keys, ['⏎ ^s Save', 'esc Back'])
                 t.assertIn('Tags         such as home,garden', screen)
 
     async def test_target(t) -> None:

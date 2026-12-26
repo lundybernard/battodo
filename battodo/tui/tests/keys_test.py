@@ -33,6 +33,11 @@ class FormKeysTests(TestCase):
             ('a second Enter', 'enter', 'enter', 1.0, Role.SEND),
             ('a line feed', 'a', 'ctrl+j', 9.0, Role.BREAK),
             ('a line feed after an Enter', 'enter', 'ctrl+j', 0.0, Role.BREAK),
+            ('a ctrl+s', 'a', 'ctrl+s', 0.05, Role.SEND),
+            ('a ctrl+s in a text', 'a', 'ctrl+s', 0.04, Role.BREAK),
+            ('a letter after it', 'ctrl+s', 'a', 0.04, AFTER_BREAK),
+            ('a held ctrl+s', 'ctrl+s', 'ctrl+s', 0.9, Role.DROP),
+            ('a second ctrl+s', 'ctrl+s', 'ctrl+s', 1.0, Role.SEND),
             ('a held Escape', 'escape', 'escape', 0.9, Role.DROP),
             ('a second Escape', 'escape', 'escape', 1.0, Role.PASS),
             ('a held letter', 'a', 'a', 0.0, Role.PASS),
@@ -86,20 +91,23 @@ class FormKeysTests(TestCase):
                     ],
                 )
 
-        with t.subTest('an Enter before the user can read the question'):
-            t.keys._send_from = 41.0
+        for name in ('enter', 'ctrl+s'):
+            with t.subTest('before the user can read the question', name=name):
+                t.keys._last_name, t.keys._send_from = '', 41.0
 
-            roles = [
-                t.keys.role(*key)
-                for key in (
-                    ('a', 40.0),
-                    ('enter', 40.5),
-                    ('a', 40.75),
-                    ('enter', 41.0),
+                roles = [
+                    t.keys.role(*key)
+                    for key in (
+                        ('a', 40.0),
+                        (name, 40.5),
+                        ('a', 40.75),
+                        (name, 41.0),
+                    )
+                ]
+
+                t.assertEqual(
+                    roles, [Role.PASS, Role.DROP, Role.PASS, Role.SEND]
                 )
-            ]
-
-            t.assertEqual(roles, [Role.PASS, Role.DROP, Role.PASS, Role.SEND])
 
     def test_ask(t) -> None:
         t.keys.ask(5.0)

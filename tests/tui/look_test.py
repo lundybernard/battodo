@@ -140,7 +140,7 @@ FORM = """\
 
 
 
- ⏎ Save  esc Back"""
+ ⏎ ^s Save  esc Back"""
 QUESTION = """\
  Complete this task?
  List         a-list
