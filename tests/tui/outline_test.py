@@ -12,7 +12,7 @@ from battodo.tui.app import TodoApp
 from battodo.tui.screens import LineList
 from tests.sources import source_dir, write
 
-from .apps import rendered, shown, styles, todo_app
+from .apps import painted, rendered, shown, styles, todo_app
 from .task_test import scroll, write_notes
 
 TASK = '- [ ] A task [ID:ab12cd]'
@@ -158,6 +158,65 @@ class TaskTextTests(IsolatedAsyncioTestCase):
         # The line before the last one stands on the screen already.
         t.assertEqual(same, end)
         t.assertEqual(below, (end + 2, last))
+
+    async def test_way_back(t) -> None:
+        description = [f'      Text {n}' for n in range(40)]
+        write(t.source, 'a-list', TASK, *description, *THREE)
+        write_notes(t.source, '\n'.join(f'Note {n}' for n in range(40)))
+        for size, start, away, back, line in (
+            ((80, 24), 'G', 'j', 'k', '[ ] Three'),
+            ((80, 24), 'j', 'k', 'j', '[ ] One'),
+            ((40, 10), 'G', 'down', 'up', '[ ] Three'),
+            ((40, 10), 'j', 'up', 'down', '[ ] One'),
+        ):
+            with t.subTest(back, size=size):
+                app = todo_app(t, t.source)
+                there = []
+                again = []
+
+                async with app.run_test(size=size) as pilot:
+                    # The first `away` can move the cursor to the end line.
+                    await pilot.press('j', 'enter', start, away)
+                    while under_cursor(app)[1] == 'painted':
+                        await pilot.press(away)
+                    for _ in range(10):
+                        there.append(painted(app, '#task'))
+                        await pilot.press(away)
+                    for _ in range(10):
+                        await pilot.press(back)
+                        again.append(painted(app, '#task'))
+                    cut = under_cursor(app)
+                    await pilot.press(back)
+                    whole = under_cursor(app)
+                    await pilot.press(back)
+                    moved = under_cursor(app)
+
+                t.assertEqual(again, there[::-1])
+                t.assertEqual(cut, (line, 'cut'))
+                t.assertEqual(whole, (line, 'painted'))
+                t.assertEqual(moved, ('[ ] Two', 'painted'))
+
+    async def test_way_back_together(t) -> None:
+        texts = long_source(t.source)
+        # The first `k` scrolls, and each key after it moves the cursor.
+        for turns in range(6):
+            with t.subTest('turns of the event loop per key', turns=turns):
+                app = todo_app(t, t.source)
+
+                async with app.run_test(size=(40, 10)) as pilot:
+                    await pilot.press('j', 'enter', *'jjjjj', 'pagedown')
+                    before = under_cursor(app)
+                    for key in 'kjkk':
+                        app.simulate_key(key)
+                        for _ in range(turns):
+                            await sleep(0)
+                    # The first pause can end before the last scroll.
+                    await pilot.pause()
+                    await pilot.pause()
+                    ret = under_cursor(app)
+
+                t.assertEqual(before, (texts[5], 'cut'))
+                t.assertEqual(ret, (texts[4], 'painted'))
 
     async def test_jump(t) -> None:
         *_, last = long_source(t.source)
