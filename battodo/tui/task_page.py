@@ -376,11 +376,11 @@ class OutlineLine:
 class _Outline:
     """The tasks below a task, in the order in which `btodo` shows them.
 
-    `above` holds the titles of the tasks above that task, the nearest first.
+    `above` holds the tasks above that task, the nearest first.
     """
 
     def __init__(
-        self, list_name: str, task: TaskNode, above: tuple[str, ...] = ()
+        self, list_name: str, task: TaskNode, above: tuple[TaskNode, ...] = ()
     ) -> None:
         self._list_name = list_name
         self._task = task
@@ -394,7 +394,7 @@ class _Outline:
             for subtask in self._task.children
             for line in (
                 self._line(subtask),
-                *_Outline(self._list_name, subtask, self._titles).lines,
+                *_Outline(self._list_name, subtask, self._tasks).lines,
             )
         )
 
@@ -414,7 +414,12 @@ class _Outline:
     @property
     def _titles(self) -> tuple[str, ...]:
         """The titles of the tasks above a direct subtask."""
-        return self._task.title, *self._above
+        return tuple(task.title for task in self._tasks)
+
+    @property
+    def _tasks(self) -> tuple[TaskNode, ...]:
+        """The tasks above a direct subtask, the nearest first."""
+        return self._task, *self._above
 
 
 def _fields(task: TaskNode) -> str:
