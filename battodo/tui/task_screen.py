@@ -139,8 +139,13 @@ class TaskScreen(PageScreen):
             self._tell(_WAIT)
 
     def follow(self, outcome: Outcome) -> None:
-        """Show the task in the list that a write found it in."""
+        """Show the task in the list that a write found it in.
+
+        The tick of a last subtask asks the user first.
+        """
         self._key = replace(self._key, list_name=outcome.list_name)
+        if isinstance(outcome.asks, Closing):
+            self.post_message(self.Asked(self, outcome.asks))
 
 
 class TaskPane(Vertical):
