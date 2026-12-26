@@ -88,3 +88,10 @@ the program. A setting could contradict it.
   tests of the rule for a reader.
 - A name that no record can hold stops every write. A later version can
   widen the set of characters, but it cannot change old records.
+
+## Amendment — 2026-12-26
+
+The fifth Consequences bullet no longer holds. The history page of the
+terminal UI shows both fields at the end of the headline of each event. It
+follows the rule for a reader above. An old record shows `agent`, which
+says nothing about who wrote it.
