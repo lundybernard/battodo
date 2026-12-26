@@ -3,12 +3,21 @@
 Each message is raw text, as in `outcome.py`.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field, replace
+from typing import Any
 
 from ..lib import CLEAR_TOKEN
 from ..parser import TaskNode
 from ..receipt import TaskReceipt
-from .outcome import Outcome
+from .outcome import (
+    NO_ID,
+    Outcome,
+    progress_text,
+    quoted,
+    refusal_text,
+    refused_field,
+)
+from .text import error_text
 
 
 @dataclass(frozen=True)
@@ -50,7 +59,8 @@ class Edit:
         task : TaskNode
             The task as one read of its list holds it.
         """
-        raise NotImplementedError
+        stored = _Texts.of_task(task)
+        return cls(list_name, task.task_id or '', stored, **asdict(stored))
 
     def over(self, list_name: str, task: TaskNode) -> 'Edit':
         """The same change to the task as another read holds it.
@@ -65,12 +75,30 @@ class Edit:
         task : TaskNode
             The task as this read holds it.
         """
-        raise NotImplementedError
+        new = Edit.of_task(list_name, task)
+        rewritten = replace(new, stored=self.stored)._changed
+        return replace(
+            new, rewritten=(*self.rewritten, *rewritten), **self._typed
+        )
+
+    @property
+    def _typed(self) -> dict[str, Any]:
+        """The text of each field that the user changed, by its name."""
+        return {name: getattr(self, name) for name in self._changed}
+
+    @property
+    def _changed(self) -> tuple[str, ...]:
+        """The name of each field whose text differs from the stored one."""
+        return tuple(
+            name
+            for name, text in asdict(self.stored).items()
+                if getattr(self, name) != text
+        )  # fmt: skip
 
     @property
     def is_changed(self) -> bool:
         """Whether a text differs from the stored one."""
-        raise NotImplementedError
+        return bool(self._changed)
 
     def given(self, name: str, *, empty: str = CLEAR_TOKEN) -> str | None:
         """What a write gets for one field: None leaves the field as it is.
@@ -82,31 +110,38 @@ class Edit:
         empty : str
             What stands for a text that the user took away.
         """
-        raise NotImplementedError
+        return getattr(self, name) or empty if name in self._changed else None
 
     @property
     def kind(self) -> str:
         """What the user changes, as one word."""
-        raise NotImplementedError
+        return 'task'
 
     @property
     def refusal(self) -> str:
         """Why no form opens for the task, as raw text, or nothing."""
-        raise NotImplementedError
+        return (
+            ''
+            if self.task_id
+            else f'{self._name} takes no change here: {NO_ID}'
+        )
 
     @property
     def has_title(self) -> bool:
         """Whether the title holds more than spaces."""
-        raise NotImplementedError
+        return bool(self.title.strip())
 
     @property
     def progress(self) -> str:
         """The message while the write runs."""
-        raise NotImplementedError
+        return progress_text(f'changing {self._name}')
 
     def after_refusal(self, error: Exception) -> Outcome:
         """The outcome of an error before the write: nothing is written."""
-        raise NotImplementedError
+        message = f'{self._name} is not changed: {refusal_text(error)}'
+        return Outcome(
+            False, self.list_name, (message,), field=refused_field(error)
+        )
 
     def after_change(self) -> Outcome:
         """The outcome for a task that changed after the UI last read it.
@@ -114,15 +149,56 @@ class Edit:
         This edit holds the texts of the new read, and the next send can
         write it.
         """
-        raise NotImplementedError
+        message = (
+            f'{self._name} is not changed: another writer changed it.'
+            f'{self._held} The fields that you did not change show the new '
+            'values. Press enter again to save'
+        )
+        return Outcome(False, self.list_name, (message,), asks=self)
+
+    @property
+    def _held(self) -> str:
+        """What the task holds where the next save replaces another writer."""
+        if not self._replacing:
+            return ''
+        values = _values(self._replacing, self.stored)
+        return f' Where you typed, it holds {values}.'
+
+    @property
+    def _replacing(self) -> tuple[str, ...]:
+        """The name of each field that both writers changed."""
+        return tuple(name for name in self._changed if name in self.rewritten)
 
     def after_failure(self, error: Exception) -> Outcome:
         """The outcome of any other error, which can follow the write."""
-        raise NotImplementedError
+        message = (
+            f'{self._name} can be changed or not: {error_text(error)}; look '
+            'at the task before you send the form again'
+        )
+        return Outcome(False, self.list_name, (message,))
 
     def after_write(self, receipt: TaskReceipt) -> Outcome:
         """The outcome of a write that is done, with each of its warnings."""
-        raise NotImplementedError
+        summary = f'{self._name} is changed'
+        if receipt.task:
+            texts = _Texts.of_task(receipt.task)
+            summary += f': {_values(self._changed, texts)}'
+        return Outcome(True, self.list_name, receipt.warnings, summary)
+
+    @property
+    def _name(self) -> str:
+        """The stored title in quotes."""
+        return quoted(self.stored.title)
+
+
+def _values(names: tuple[str, ...], texts: '_Texts') -> str:
+    """Each of the fields that `names` holds, as `texts` holds it."""
+    return ', '.join(_value(name, getattr(texts, name)) for name in names)
+
+
+def _value(name: str, text: str) -> str:
+    """A field with its new text, or the words for a cleared one."""
+    return f'{name} {quoted(text)}' if text else f'no {name}'
 
 
 @dataclass(frozen=True)
@@ -140,4 +216,7 @@ class _Texts:
     @classmethod
     def of_task(cls, task: TaskNode) -> '_Texts':
         """The texts that the line of a task holds."""
-        raise NotImplementedError
+        due, priority, tags = (
+            task.fields.get(name, '') for name in ('DUE', 'P', 'TAGS')
+        )
+        return cls(task.title, due, priority, tags)
