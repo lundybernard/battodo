@@ -3,7 +3,7 @@ from typing import Any
 from unittest import TestCase
 from unittest.mock import sentinel
 
-from ..journal_event import JournalEvent
+from ..journal_event import JournalEvent, RefusalError
 
 
 class JournalEventTests(TestCase):
@@ -54,6 +54,38 @@ class JournalEventTests(TestCase):
             t.payload['completed_on'] = '2026-09-30'
             ret = t.je.completed_on
             t.assertEqual(ret, date(2026, 9, 30))
+
+        for value in ('no date', '2026-13-01', '', 20260930, ['a day']):
+            with t.subTest('a value that is no date', value=value):
+                t.payload['completed_on'] = value
+
+                with t.assertRaises(RefusalError) as caught:
+                    _ = t.je.completed_on
+
+                t.assertEqual(
+                    str(caught.exception),
+                    'completed_on of the journal record 7 must be an ISO date',
+                )
+                t.assertEqual(caught.exception.field, 'completed_on')
+
+        # The message is one line, whatever the record holds as its number.
+        numbers = {
+            'no number': ({}, 'None'),
+            'a text with a line feed': ({'seq': 'a\nseq'}, "'a\\nseq'"),
+        }
+        for name, (number, shown) in numbers.items():
+            with t.subTest(name):
+                t.je.raw = {'payload': {'completed_on': 'no date'}, **number}
+
+                with t.assertRaises(RefusalError) as caught:
+                    _ = t.je.completed_on
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f'completed_on of the journal record {shown} must be an '
+                    'ISO date',
+                )
+                t.assertEqual(caught.exception.field, 'completed_on')
 
     def test__raw_completed_on(t) -> None:
         with t.subTest('absent reads as none'):

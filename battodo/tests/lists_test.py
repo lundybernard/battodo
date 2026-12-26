@@ -1,3 +1,5 @@
+from errno import ELOOP, ENOENT
+from os import strerror
 from pathlib import Path
 from unittest import TestCase
 from unittest.mock import (
@@ -17,6 +19,7 @@ from ..lists import (
     TodoList,
     TodoSource,
     UninitializedError,
+    _in_link_loop,
     category_order,
     full_view,
     item_count,
@@ -671,14 +674,55 @@ class SourcePathTests(TestCase):
     def setUp(t) -> None:
         t.conf = Mock(spec=['source_dir', 'view'], source_dir='~/a-source-dir')
 
+    @patch(f'{SRC}._in_link_loop', autospec=True)
     @patch(f'{SRC}.Path', autospec=True)
-    def test_configured_path(t, path: MagicMock) -> None:
+    def test_configured_path(
+        t, path: MagicMock, in_link_loop: MagicMock
+    ) -> None:
         t.conf.view = Mock(spec=[])
+        in_link_loop.return_value = False
 
         ret = source_path(t.conf)
 
         t.assertIs(ret, path.return_value.expanduser.return_value)
         path.assert_called_once_with('~/a-source-dir')
+        in_link_loop.assert_called_once_with(ret)
+
+    def test_null_character(t) -> None:
+        t.conf.view = Mock(spec=[])
+        t.conf.source_dir = '/a-source\0dir'
+
+        with t.assertRaises(RefusalError) as caught:
+            source_path(t.conf)
+
+        t.assertEqual(
+            str(caught.exception),
+            "source_dir must hold no null character, not '/a-source\\x00dir'",
+        )
+        t.assertEqual(caught.exception.field, 'source_dir')
+
+    @patch(f'{SRC}._in_link_loop', autospec=True)
+    def test_link_loop(t, in_link_loop: MagicMock) -> None:
+        t.conf.view = Mock(spec=[])
+        in_link_loop.return_value = True
+        # A line feed shows as its escape, so the message is one line.
+        cases = {
+            '/a-source-dir': "'/a-source-dir'",
+            '/a-source\ndir': "'/a-source\\ndir'",
+        }
+
+        for source_dir, shown in cases.items():
+            with t.subTest(source_dir=source_dir):
+                t.conf.source_dir = source_dir
+
+                with t.assertRaises(RefusalError) as caught:
+                    source_path(t.conf)
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f'source_dir leads into a loop of symbolic links: {shown}',
+                )
+                t.assertEqual(caught.exception.field, 'source_dir')
 
     @patch(f'{SRC}.Path', autospec=True)
     def test_unknown_home(t, path: MagicMock) -> None:
@@ -703,6 +747,35 @@ class SourcePathTests(TestCase):
             'is now BATTODO_SOURCE_DIR: rename it',
         )
         t.assertEqual(caught.exception.field, 'view.source_dir')
+
+
+@patch(f'{SRC}.stat', autospec=True)
+@patch(f'{SRC}.realpath', autospec=True)
+class InLinkLoopTests(TestCase):
+    """Unit tests for battodo.lists._in_link_loop."""
+
+    def test_loop(t, realpath: MagicMock, stat: MagicMock) -> None:
+        stat.side_effect = OSError(ELOOP, strerror(ELOOP))
+
+        ret = _in_link_loop(Path('/a-source-dir'))
+
+        t.assertIs(ret, True)
+        realpath.assert_called_once_with(Path('/a-source-dir'))
+        stat.assert_called_once_with(realpath.return_value)
+
+    def test_no_loop(t, realpath: MagicMock, stat: MagicMock) -> None:
+        with t.subTest('a path that stands'):
+            ret = _in_link_loop(Path('/a-source-dir'))
+            t.assertIs(ret, False)
+
+        with t.subTest('a path that is missing'):
+            realpath.reset_mock()
+            stat.reset_mock()
+            stat.side_effect = FileNotFoundError(ENOENT, strerror(ENOENT))
+
+            ret = _in_link_loop(Path('/a-source-dir'))
+
+            t.assertIs(ret, False)
 
 
 class ReadListTests(TestCase):
@@ -832,8 +905,8 @@ class ItemCountTests(TestCase):
     """Unit tests for battodo.lists.item_count."""
 
     def test_number(t) -> None:
-        # One is the least count.
-        cases = {'1': 1, '2': 2}
+        # One is the least count, and `int` reads at most 4300 digits.
+        cases = {'1': 1, '2': 2, '9' * 4300: 10**4300 - 1}
 
         for value, expected in cases.items():
             with t.subTest(f'{value!r} is a count'):
@@ -852,6 +925,19 @@ class ItemCountTests(TestCase):
                     f'{value}',
                 )
                 t.assertEqual(caught.exception.field, 'view.top')
+
+    @patch(f'{SRC}.get_int_max_str_digits', autospec=True)
+    def test_too_many_digits(t, max_digits: MagicMock) -> None:
+        max_digits.return_value = 700
+
+        with t.assertRaises(RefusalError) as caught:
+            item_count('9' * 4301)
+
+        t.assertEqual(
+            str(caught.exception),
+            'the item count must hold at most 700 digits, not 4301',
+        )
+        t.assertEqual(caught.exception.field, 'view.top')
 
 
 class FullViewTests(TestCase):

@@ -153,6 +153,11 @@ event in the journal comes first. An old journal can hold the close of
 a child with no fields on the stream of a task above it; `history` does
 not list that close.
 
+A close whose recorded day does not read stops the `history` of its task,
+and a selector that matches that task and other tasks of the journal. The
+command exits 1 and prints `completed_on of the journal record <number>
+must be an ISO date`. Show the line to the user, who repairs the journal.
+
 `completed` reads the completed log for one period, DONE records only.
 `today` is the local day, `week` is seven days ending today, and
 `month` reaches back to the first of the month. The period defaults to
@@ -284,6 +289,10 @@ btodo list <list> update [--title TITLE] [--parked yes|no]
   effort, a whole number of 1 or more. `--repeat` is `Nd`, `Nw`,
   `weekly:DAY` or `monthly:N`. In a month with fewer than N days,
   `monthly:N` falls on the last day. `--tags` is a comma-separated list.
+- Give a `-p` and an `--loe` value of at most 9 digits. btodo refuses a
+  longer one at `add` and `update`: the command exits 1, writes nothing
+  and prints `<name> must hold at most 9 digits, not <count>`. `<name>` is
+  `P` or `LOE`.
 - `update --repeat R` sets or changes the repeat of a task at any
   depth. `update --repeat None` removes it; btodo refuses an empty
   `--repeat`. `DUE` stays as it is: the new rule applies at the next
@@ -557,6 +566,12 @@ Every other command that reads the source refuses a directory with no
 not a btodo source: run btodo init, or correct source_dir`. Show the user
 the path, and ask which of the two applies.
 
+Each command that reads the source, and `init`, exits 1 and writes nothing
+on a `source_dir` that no directory can have. It prints `source_dir leads
+into a loop of symbolic links: '<path>'`, or `source_dir must hold no null
+character, not '<value>'`. Show the line to the user, who corrects the value
+or the links.
+
 `btodo init` creates no list. `btodo list <list> create` makes the first
 one, and the journal then holds the lists of the source.
 Until the history holds an event, a source whose files hold no `## Open`
@@ -630,7 +645,8 @@ levels on stderr.
 
 An unquoted `top = 3` reaches the decoder as a TOML integer. `btodo
 view` then exits 1 and prints `'int' object has no attribute
-'isdecimal'` to stderr.
+'isdecimal'` to stderr. btodo refuses a quoted `top` of more than 4300
+digits with `the item count must hold at most 4300 digits, not <count>`.
 
 The config file is resolved in this order:
 

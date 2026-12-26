@@ -15,8 +15,9 @@ class RefusalError(ValueError):
     message : str
         The reason. It names no option and no command of a front end.
     field : str or None
-        The keyword of `battodo.lib`, such as `due`, or the configuration
-        item, such as `view.top`. None where no single one is at fault.
+        The keyword of `battodo.lib`, such as `due`, the configuration
+        item, such as `view.top`, or the key of a journal record, such as
+        `completed_on`. None where no single one is at fault.
     """
 
     def __init__(self, message: str, *, field: str | None = None) -> None:
