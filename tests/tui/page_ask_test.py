@@ -41,6 +41,26 @@ class PageAskTests(IsolatedAsyncioTestCase):
         (t.source / '.journal' / 'log.jsonl').write_text('')
         return todo_app(t, t.source)
 
+    async def test_close(t) -> None:
+        for label, depth, key in PAGES:
+            with t.subTest(label):
+                app = t.open_app(*STEPS)
+
+                async with app.run_test() as pilot:
+                    await pilot.press(key)
+                    page = page_of(app)
+                    closing = task_page(app).closing(scratch=True)
+                    assert closing
+                    page.post_message(page.Asked(page, closing))
+                    await settled(pilot)
+                    await pilot.press('y')
+                    await unchanged(pilot)
+                    ret = (len(app.screen_stack), cursor_title(app))
+
+                events = [event[:2] for event in written(t.source)]
+                t.assertEqual(events, [('TaskScratched', 'task/ab12cd')])
+                t.assertEqual(ret, (depth, 'Another task'))
+
     async def test_tick(t) -> None:
         for label, depth, key in PAGES:
             with t.subTest(label):
