@@ -347,4 +347,13 @@ def cursor_position(
         and -1 where no line is left. A line without an id keeps its
         position.
     """
-    raise NotImplementedError
+    if not before:
+        opens = (place for place, line in enumerate(lines) if line.is_open)
+        return next(opens, 0)
+    for line in (*before[position:], *reversed(before[:position])):
+        if line.task_id is None:
+            break
+        for place, new_line in enumerate(lines):
+            if new_line.task_id == line.task_id:
+                return place
+    return min(position, len(lines) - 1)
