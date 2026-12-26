@@ -175,9 +175,9 @@ class Session:
         """Whether the user can confirm a close. The notices say why not."""
         return self._accepts(closing, closing.require_id)
 
-    def accepts_addition(self, addition: Addition) -> bool:
-        """Whether the form of a new task can open. The notices say why not."""
-        return self._accepts(addition)
+    def accepts_form(self, change: Change) -> bool:
+        """Whether the form of a change can open. The notices say why not."""
+        return self._accepts(change)
 
     def _accepts(self, change: Change, *checks: Callable[[], None]) -> bool:
         """Whether a write can start, by each of `checks` and the actor."""

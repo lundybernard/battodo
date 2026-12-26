@@ -36,10 +36,10 @@ class SessionAddTests(TestCase):
         t.addition.after_refusal.return_value = Outcome(False, '', ('why',))
         t.session = Session(sentinel.conf)
 
-    def test_accepts_addition(t) -> None:
+    def test_accepts_form(t) -> None:
         with t.subTest('a name that a record can hold'):
             t.session._messages = ('of the last write',)
-            ret = t.session.accepts_addition(t.addition)
+            ret = t.session.accepts_form(t.addition)
             t.assertTrue(ret)
             t.assertEqual(t.session.notices, ())
 
@@ -48,7 +48,7 @@ class SessionAddTests(TestCase):
             error = TypeError('why')
             t.Author.from_config.side_effect = error
 
-            ret = t.session.accepts_addition(t.addition)
+            ret = t.session.accepts_form(t.addition)
 
             t.assertFalse(ret)
             t.assertEqual(t.session.notices, ('why',))
@@ -56,7 +56,7 @@ class SessionAddTests(TestCase):
 
         with t.subTest('while another write runs'):
             t.session._running = t.addition
-            ret = t.session.accepts_addition(t.addition)
+            ret = t.session.accepts_form(t.addition)
             t.assertFalse(ret)
             t.assertEqual(t.session.notices, ('adding a task',))
 
