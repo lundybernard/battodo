@@ -157,7 +157,26 @@ class _Event:
     @property
     def block(self) -> EventBlock:
         """The texts of the event."""
-        return EventBlock(self._event.day, self._headline, self._details, '')
+        return EventBlock(
+            self._event.day, self._headline, self._details, self._writer
+        )
+
+    @property
+    def _writer(self) -> str:
+        """What the end of the headline says of the writer, if anything."""
+        return one_line(f' · {self._names}') if self._names else ''
+
+    @property
+    def _names(self) -> str:
+        """The actor and the front end, as far as the record names them.
+
+        A front end alone stands behind `via`, so that it reads as no person.
+        """
+        if self._event.actor and self._event.front_end:
+            return f'{self._event.actor}, {self._event.front_end}'
+        if self._event.front_end:
+            return f'via {self._event.front_end}'
+        return self._event.actor or ''
 
     @property
     def _headline(self) -> str:

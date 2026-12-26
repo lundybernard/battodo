@@ -96,7 +96,8 @@ def _widgets(blocks: Iterable[EventBlock]) -> Iterator['IndentedText']:
     for block in blocks:
         day = Content.styled(f'{block.day}  ', TONES['event day'])
         headline = Content.styled(block.headline, TONES['event headline'])
-        yield IndentedText([day + headline])
+        writer = Content.styled(block.writer, TONES['event writer'])
+        yield IndentedText([day + headline + writer])
         if block.details:
             lines = [marked_line(entry) for entry in block.details]
             yield IndentedText(lines, classes='details')

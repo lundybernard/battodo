@@ -84,7 +84,11 @@ def known_actor(value: object) -> str | None:
     The two readers never refuse, because any program can write the journal
     (ADR 0038).
     """
-    raise NotImplementedError
+    if not isinstance(value, str):
+        return None
+    if _NAMELESS_RE.fullmatch(value) or _NAME_RE.fullmatch(value):
+        return value
+    return None
 
 
 def known_front_end(value: object) -> str | None:
@@ -92,7 +96,9 @@ def known_front_end(value: object) -> str | None:
 
     None for a value that is no text, or an empty one.
     """
-    raise NotImplementedError
+    if not isinstance(value, str) or not value:
+        return None
+    return value if value in _FRONT_ENDS else 'unknown'
 
 
 def _refuse_unfit(name: str) -> None:

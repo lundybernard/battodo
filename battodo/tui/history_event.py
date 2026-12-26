@@ -41,8 +41,8 @@ class HistoryEvent:
                 name: _texts(*step) for name, step in entry.changes.items()
             },
             attrs={name: f'{value}' for name, value in entry.attrs.items()},
-            actor=None,
-            front_end=None,
+            actor=entry.actor,
+            front_end=entry.front_end,
         )
 
 

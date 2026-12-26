@@ -3,6 +3,7 @@
 from datetime import date, datetime
 from typing import Any
 
+from .author import known_actor, known_front_end
 from .journal import COMPLETED_EVENT, SCRATCHED_EVENT
 from .parser import ANCESTRY_SEPARATOR
 
@@ -64,17 +65,19 @@ class JournalEvent:
     @property
     def actor(self) -> str | None:
         """Who wrote the record, or None where it names nobody."""
-        raise NotImplementedError
+        return known_actor(self._metadata.get('actor'))
 
     @property
     def front_end(self) -> str | None:
         """What the writer used, or None where the record names nothing."""
-        raise NotImplementedError
+        return known_front_end(self._metadata.get('front_end'))
 
     @property
     def _metadata(self) -> dict[str, Any]:
         """What the record says of its write. A damaged part reads as empty."""
-        raise NotImplementedError
+        if isinstance(self.raw.get('metadata'), dict):
+            return self.raw['metadata']
+        return {}
 
     @property
     def attrs(self) -> dict[str, str]:

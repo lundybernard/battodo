@@ -34,7 +34,7 @@ BACK = Binding('h,escape', 'app.pop_screen', 'Back')
 WAIT_TO_ADD = 'Wait a moment, then press o again.'
 # The style of each kind of text inside a widget: the heading of a list or a
 # task, the count of the rest of a list, the mark before an entry, the title
-# of a block, and the day and the headline of an event.
+# of a block, and the day, the headline and the writer of an event.
 TONES = {
     'heading': Style(bold=True),
     'rest': Style(dim=True),
@@ -42,6 +42,7 @@ TONES = {
     'block title': Style(bold=True, underline=True),
     'event day': Style(dim=True),
     'event headline': Style(bold=True),
+    'event writer': Style(dim=True),
 }
 
 
