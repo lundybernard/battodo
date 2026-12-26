@@ -46,8 +46,8 @@ from .reopening import Reopening
 from .text import error_text
 
 T = TypeVar('T')
-# The change of a form.
-C = TypeVar('C', Addition, Edit)
+# A change that a new read of the source must find again.
+C = TypeVar('C', Addition, Edit, Reopening)
 # What each record of this program names as its front end.
 _FRONT_END: FrontEnd = 'tui'
 
@@ -254,7 +254,7 @@ class Session:
         find: Callable[[C], C],
         write: Callable[[C], TaskReceipt],
     ) -> Outcome:
-        """Write the change of a form, if a new read finds the same one.
+        """Write a change, if a new read finds the same one.
 
         `find` gives the change as the new read holds it.
         """
@@ -354,14 +354,46 @@ class Session:
         top-level task between them, the write opens that task too, unless
         it repeats.
         """
-        raise NotImplementedError
+        return self._send(
+            reopening, self._found_reopening, self._write_reopening
+        )
 
     def _found_reopening(self, reopening: Reopening) -> Reopening:
         """The same reopen, by a new read of the one line with its id.
 
         A closed top-level task has no row, so no line below it is found.
         """
-        raise NotImplementedError
+        lines = self._lines(reopening.task_id)
+        if [ancestry[-1].done for _, ancestry in lines] != [True]:
+            raise RefusalError(
+                'it is not a ticked subtask of an open task any more, or '
+                'another line has its id'
+            )
+        return Reopening.of_task(*lines[0])
+
+    def _lines(self, task_id: str) -> list[tuple[str, list[TaskNode]]]:
+        """Each line with this id, at or below an open task.
+
+        A line is the name of its list and the tasks down to it, the
+        top-level one first.
+        """
+        return [
+            (category.name, ancestry)
+            for category in get_lists(self._conf, self._now)
+            for row in category.rows
+            for ancestry in row.task.ancestries
+                if ancestry[-1].task_id == task_id
+        ]  # fmt: skip
+
+    def _write_reopening(self, reopening: Reopening) -> TaskReceipt:
+        """Open the exact subtask, and each ticked task above it."""
+        return update_item(
+            self._conf,
+            self._now,
+            front_end=_FRONT_END,
+            selector=reopening.task_id,
+            exact_id=True,
+        )
 
     def close(self, closing: Closing) -> Outcome:
         """Write a close, if its task is still as the UI last read it.
@@ -408,11 +440,8 @@ class Session:
         return next(
             (
                 ancestry[:-1]
-                for category in get_lists(self._conf, self._now)
-                for row in category.rows
-                for ancestry in row.task.ancestries
-                    if ancestry[-1].task_id == task_id
-                    and not ancestry[-1].done
+                for _, ancestry in self._lines(task_id)
+                    if not ancestry[-1].done
             ),
             [],
         )  # fmt: skip

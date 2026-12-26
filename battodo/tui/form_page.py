@@ -6,15 +6,16 @@ Each text of a page is ready for a screen, as in `models.py`.
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
-from typing import Any, Generic, Self
+from typing import Any, Generic, Self, TypeVar
 
 from .addition import Addition
 from .edit import Edit
 from .outcome import Outcome
-from .session import C
 from .task_page import Block, Entry, writer_entries
 from .text import one_line
 
+# The change of a form.
+C = TypeVar('C', Addition, Edit)
 # A box draws a tab up to the next multiple of this column. It counts two for
 # a wide character, and this module counts one.
 _TAB_SIZE = 4
