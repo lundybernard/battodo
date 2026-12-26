@@ -13,7 +13,7 @@ from battodo.tui.task_page import TaskPage
 from tests.sources import source_dir, write
 
 from .apps import todo_app
-from .closes import no_quiet_time, settled, unchanged, written
+from .closes import no_quiet_time, questions, settled, unchanged, written
 from .form_fields import forms
 from .lines import cursor_title
 
@@ -60,6 +60,22 @@ class PageAskTests(IsolatedAsyncioTestCase):
                 events = [event[:2] for event in written(t.source)]
                 t.assertEqual(events, [('TaskScratched', 'task/ab12cd')])
                 t.assertEqual(ret, (depth, 'Another task'))
+
+    async def test_last_tick(t) -> None:
+        for label, depth, key in PAGES:
+            with t.subTest(label):
+                app = t.open_app('  - [ ] A step [ID:st01ab]')
+
+                async with app.run_test() as pilot:
+                    await pilot.press(key)
+                    page = page_of(app)
+                    step = task_page(app).outline[0]
+                    page.post_message(page.Ticked(page, step.closing))
+                    await unchanged(pilot)
+                    ret = (len(app.screen_stack), questions(app))
+
+                t.assertEqual(ret, (depth + 1, 1))
+                t.assertEqual(written(t.source), [])
 
     async def test_tick(t) -> None:
         for label, depth, key in PAGES:
