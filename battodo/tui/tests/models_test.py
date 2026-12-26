@@ -1,10 +1,11 @@
 from datetime import UTC, datetime
 from typing import Any
 from unittest import TestCase
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from ..models import (
     Answer,
+    Column,
     HomePage,
     Line,
     ListLine,
@@ -17,6 +18,7 @@ from ..models import (
     with_notices,
 )
 
+SRC = 'battodo.tui.models'
 WARNED: Answer[Any] = Answer(None, ('a\nwarning', 'another'), 'a\x1brefusal')
 WARNINGS = 'a\ufffdrefusal\na\ufffdwarning\nanother'
 
@@ -263,6 +265,26 @@ class WithNoticesTests(TestCase):
             with t.subTest(label):
                 ret = with_notices((notice,), '')
                 t.assertEqual(ret, expected)
+
+
+class ColumnTests(TestCase):
+    """Unit tests for battodo.tui.models.Column."""
+
+    @patch(
+        f'{SRC}.COLUMNS',
+        (
+            Column('RANK', 6, lambda row: str(row.rank)),
+            Column('NEW', None, lambda row: f'{row.task.title}\nend'),
+        ),
+    )
+    def test_cell(t) -> None:
+        category = a_category('a-list', a_row('One'))
+        selection = Mock(spec=['every_category'], every_category=[category])
+        page = ListPage(Answer(selection), 'a-list')
+
+        (ret,) = page.lines
+
+        t.assertEqual(ret.cells, ('6.0', 'One\ufffdend'))
 
 
 class ColumnWidthsTests(TestCase):

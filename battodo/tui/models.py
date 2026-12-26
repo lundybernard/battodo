@@ -7,7 +7,7 @@ list or a task, and no widget shows it.
 """
 
 from collections import Counter
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -175,7 +175,7 @@ class Section:
     def every_task(self) -> list['TaskLine']:
         """A line for each open task, in the order of the view."""
         return [
-            TaskLine(_Cells(row).texts, key)
+            TaskLine(_cells(row), key)
             for row, key in zip(self._category.rows, self._keys)
         ]
 
@@ -202,43 +202,6 @@ class Section:
             return []
         text = f'… and {self._category.hidden} more'
         return [ListLine(text, self._category.name, heading=False)]
-
-
-class _Cells:
-    """One row of a view as the cells of a task line.
-
-    The marks are those of `btodo view`: `(+2)` counts the open subtasks,
-    and `(+)` stands beside a due date that a subtask holds.
-    """
-
-    def __init__(self, row: Row) -> None:
-        self._row = row
-
-    @property
-    def texts(self) -> tuple[str, ...]:
-        """The text of each cell, in the order of COLUMNS."""
-        return (
-            f'{self._row.rank:.1f}',
-            f'{self._row.priority:.1f}',
-            self._effort,
-            one_line(f'{self._row.task.title}{self._subtasks}'),
-            one_line(f'{self._row.due_label}{self._due_mark}'),
-        )
-
-    @property
-    def _effort(self) -> str:
-        """The level of effort, or nothing where the task has none."""
-        return '' if self._row.task.loe is None else str(self._row.task.loe)
-
-    @property
-    def _subtasks(self) -> str:
-        """The count of the open subtasks, if the task has any."""
-        return f' (+{self._row.subtasks})' if self._row.subtasks else ''
-
-    @property
-    def _due_mark(self) -> str:
-        """The mark on the due date of a subtask."""
-        return ' (+)' if self._row.due_below else ''
 
 
 @dataclass(frozen=True)
@@ -285,6 +248,11 @@ class TaskKey:
 Line = ListLine | TaskLine
 
 
+def _cells(row: Row) -> tuple[str, ...]:
+    """The text of each of COLUMNS for one task, through the filter."""
+    return tuple(one_line(column.cell(row)) for column in COLUMNS)
+
+
 def _list_title(name: str) -> str:
     """The name of a list as `btodo view` titles it."""
     return one_line(name.replace('-', ' ').capitalize())
@@ -318,19 +286,40 @@ def with_notices(notices: Iterable[str], banner: str) -> str:
 
 @dataclass(frozen=True)
 class Column:
-    """One column of the task lines. The one without a width gives way."""
+    """One column of the task lines. The one without a width gives way.
+
+    `cell` reads the raw text of the column from the row of a task.
+    """
 
     name: str
     width: int | None
+    cell: Callable[[Row], str]
     right: bool = False
 
 
+def _effort(row: Row) -> str:
+    """The level of effort, or nothing where the task has none."""
+    return '' if row.task.loe is None else str(row.task.loe)
+
+
+def _title(row: Row) -> str:
+    """The title, and the count of the open subtasks as `btodo view` marks it."""
+    count = f' (+{row.subtasks})' if row.subtasks else ''
+    return f'{row.task.title}{count}'
+
+
+def _due(row: Row) -> str:
+    """The due date, with the mark of `btodo view` where a subtask holds it."""
+    mark = ' (+)' if row.due_below else ''
+    return f'{row.due_label}{mark}'
+
+
 COLUMNS = (
-    Column('RANK', 6, right=True),
-    Column('P', 4, right=True),
-    Column('LOE', 4, right=True),
-    Column('TASK', None),
-    Column('DUE', 14),
+    Column('RANK', 6, lambda row: f'{row.rank:.1f}', right=True),
+    Column('P', 4, lambda row: f'{row.priority:.1f}', right=True),
+    Column('LOE', 4, _effort, right=True),
+    Column('TASK', None, _title),
+    Column('DUE', 14, _due),
 )
 # The space between two columns.
 GAP = 2
