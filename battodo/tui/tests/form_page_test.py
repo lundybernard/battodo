@@ -1,7 +1,24 @@
 from unittest import TestCase
 from unittest.mock import Mock, sentinel
 
-from ..form_page import Addition, AdditionPage, Block, Entry, Lack, Outcome
+from ..form_page import (
+    Addition,
+    AdditionPage,
+    Block,
+    EditPage,
+    Entry,
+    Field,
+    Lack,
+    Outcome,
+)
+
+# The fields of a form, with the raw texts of a change.
+FIELDS = (
+    Field('title', 'Title', 'needed', 'A\x1b'),
+    Field('due', 'Due', 'such as 2026-08-31', 'b'),
+    Field('priority', 'Priority', 'a whole number', 'c'),
+    Field('tags', 'Tags', 'such as home,garden', 'd'),
+)
 
 
 class FormPageTests(TestCase):
@@ -27,8 +44,8 @@ class FormPageTests(TestCase):
                 ret = page.replaced
                 expected = (
                     'A field shows \ufffd for each character that a screen '
-                    f'cannot show. The {kind} gets the character that you '
-                    'typed.'
+                    f'cannot show. The text of the {kind} keeps the character '
+                    'itself.'
                 )
                 t.assertEqual(ret, expected)
 
@@ -77,12 +94,14 @@ class AdditionPageTests(TestCase):
         t.subtask_page = subtask_page()
 
     def test_fields(t) -> None:
+        texts = {'title': 'A\x1b', 'due': 'b', 'priority': 'c', 'tags': 'd'}
+        title, due, priority, tags = FIELDS
         for page, expected in (
-            (t.page, ['title', 'due', 'priority', 'tags']),
-            (t.subtask_page, ['title', 'due', 'tags']),
+            (t.page, (title, due, priority, tags)),
+            (t.subtask_page, (title, due, tags)),
         ):
-            with t.subTest(expected):
-                ret = [field.name for field in page.fields]
+            with t.subTest(page.change.kind):
+                ret = page.filled(texts).fields
                 t.assertEqual(ret, expected)
 
     def test_target(t) -> None:
@@ -125,6 +144,80 @@ class AdditionPageTests(TestCase):
                 t.page.change = addition
                 ret = t.page.is_touched
                 t.assertIs(ret, True)
+
+
+class EditPageTests(TestCase):
+    """Unit tests for battodo.tui.form_page.EditPage."""
+
+    def setUp(t) -> None:
+        t.change = Mock(
+            spec=[
+                'has_title',
+                'is_changed',
+                'kind',
+                'list_name',
+                'stored',
+                'title',
+                'due',
+                'priority',
+                'tags',
+            ],
+            has_title=True,
+            is_changed=True,
+            kind='task',
+            list_name='a\tlist',
+            stored=Mock(spec=['title'], title='A stored\x1btask'),
+            title='A\x1b',
+            due='b',
+            priority='c',
+            tags='d',
+        )
+        t.page = EditPage(t.change, 'agent', sentinel.write)
+
+    def test_fields(t) -> None:
+        ret = t.page.fields
+        t.assertEqual(ret, FIELDS)
+
+    def test_target(t) -> None:
+        ret = t.page.target
+        entries = (
+            Entry('Task         ', 'A stored\ufffdtask', is_cut=True),
+            Entry('List         ', 'a\ufffdlist'),
+        )
+        t.assertEqual(ret, Block('Edit task', entries))
+
+    def test_enter_again(t) -> None:
+        ret = t.page.enter_again
+        t.assertEqual(ret, 'press enter again to save the task')
+
+    def test_lack(t) -> None:
+        no_title = Lack(
+            'title', 'a title is needed: type one, then press enter'
+        )
+        no_change = Lack(
+            None,
+            'nothing is changed: change a field, or press escape to go back',
+        )
+        for has_title, is_changed, expected in (
+            (True, True, None),
+            (True, False, no_change),
+            (False, True, no_title),
+            (False, False, no_title),
+        ):
+            with t.subTest(has_title=has_title, is_changed=is_changed):
+                t.change.has_title = has_title
+                t.change.is_changed = is_changed
+
+                ret = t.page.lack
+
+                t.assertEqual(ret, expected)
+
+    def test_is_touched(t) -> None:
+        for expected in (True, False):
+            with t.subTest(expected):
+                t.change.is_changed = expected
+                ret = t.page.is_touched
+                t.assertIs(ret, expected)
 
 
 def task_page() -> AdditionPage:

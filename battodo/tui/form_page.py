@@ -9,6 +9,7 @@ from dataclasses import dataclass, replace
 from typing import Any, Generic, Self
 
 from .addition import Addition
+from .edit import Edit
 from .outcome import Outcome
 from .session import C
 from .task_page import Block, Entry, writer_entries
@@ -24,13 +25,16 @@ class Field:
     name : str
         The name of the field in a change and in a refusal.
     label, hint : str
-        The word before the field, and the text of the field while it is
+        The word before the field, and what the field shows while it is
         empty.
+    text : str
+        The raw text of the change, which a widget must filter.
     """
 
     name: str
     label: str
     hint: str
+    text: str
 
 
 # The label and the hint of each field, by its name.
@@ -48,17 +52,20 @@ class Lack:
 
     Parameters
     ----------
-    field : str
-        The name of the field to mark.
+    field : str or None
+        The name of the field to mark, if one is at fault.
     hint : str
         What the form says of it.
     """
 
-    field: str
+    field: str | None
     hint: str
 
 
 _NO_TITLE = Lack('title', 'a title is needed: type one, then press enter')
+_NO_CHANGE = Lack(
+    None, 'nothing is changed: change a field, or press escape to go back'
+)
 
 
 class FormPage(ABC, Generic[C]):
@@ -93,8 +100,8 @@ class FormPage(ABC, Generic[C]):
         """The name of each field, from the top down."""
 
     def _field(self, name: str) -> Field:
-        """The field with this name."""
-        return Field(name, *_FIELDS[name])
+        """The field with this name, and with the text of the change."""
+        return Field(name, *_FIELDS[name], '')
 
     @property
     @abstractmethod
@@ -186,3 +193,32 @@ class AdditionPage(FormPage[Addition]):
     def is_touched(self) -> bool:
         """Whether a field holds a text."""
         return any(getattr(self.change, field.name) for field in self.fields)
+
+
+class EditPage(FormPage[Edit]):
+    """The page of the form for the fields of a stored task."""
+
+    @property
+    def _names(self) -> tuple[str, ...]:
+        """The names of the fields that the user can change."""
+        raise NotImplementedError
+
+    @property
+    def target(self) -> Block:
+        """The heading of the form, and the task as btodo holds it."""
+        raise NotImplementedError
+
+    @property
+    def enter_again(self) -> str:
+        """What the form says of an Enter that can be a part of a paste."""
+        raise NotImplementedError
+
+    @property
+    def lack(self) -> Lack | None:
+        """The title, if it holds no more than spaces, or else a change."""
+        raise NotImplementedError
+
+    @property
+    def is_touched(self) -> bool:
+        """Whether a text differs from the stored one."""
+        raise NotImplementedError

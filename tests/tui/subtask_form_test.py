@@ -144,7 +144,7 @@ class SubtaskFormTests(IsolatedAsyncioTestCase):
         t.assertEqual(
             replaced,
             'A field shows \ufffd for each character that a screen cannot '
-            'show. The subtask gets the character that you typed.',
+            'show. The text of the subtask keeps the character itself.',
         )
 
 
