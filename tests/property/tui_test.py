@@ -1,6 +1,7 @@
 """Property tests for the text that the terminal UI shows."""
 
 from collections.abc import Iterable
+from dataclasses import replace
 from datetime import UTC, datetime
 from itertools import chain, pairwise
 from typing import Any
@@ -14,7 +15,7 @@ from rich.cells import cell_len
 from textual.style import Style
 from textual.visual import RenderOptions
 
-from battodo.lib import RefusalError
+from battodo.lib import LastSubtaskError, RefusalError
 from battodo.tui.addition import Addition
 from battodo.tui.app import TodoApp
 from battodo.tui.closing import Closing
@@ -232,8 +233,13 @@ class PageTests(TestCase):
         addition = Addition(field, title)
         refusal = RefusalError(message, field=field)
         receipt = specced(
-            task=specced(due=field), task_id=field, warnings=(message,)
+            task=specced(due=field),
+            task_id=field,
+            entries=('a line', 'another line'),
+            warnings=(message,),
         )
+        tick = replace(closing, above=(field,))
+        last = LastSubtaskError(field, None, repeats=True, subtask_count=1)
         for notice in (
             addition.progress,
             *addition.after_write(receipt).notices,
@@ -244,6 +250,8 @@ class PageTests(TestCase):
             *closing.after_change(title).messages,
             *closing.after_refusal(refusal).messages,
             *closing.after_failure(ValueError(message)).messages,
+            *tick.after_write(receipt, specced(due=message)).notices,
+            *tick.after_refusal(last).messages,
             message,
         ):
             ret = with_notices([notice], '')

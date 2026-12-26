@@ -45,6 +45,11 @@ class Outcome:
         The id of a new task.
     field : str or None
         The field that a refusal names.
+    stays : bool
+        Whether the page that asked stays: the write closed a subtask, and
+        the task of the page is still open.
+    asks : Change or None
+        The change to write instead, if the user confirms it.
     """
 
     written: bool
@@ -53,6 +58,8 @@ class Outcome:
     summary: str = ''
     task_id: str = ''
     field: str | None = None
+    stays: bool = False
+    asks: Change | None = None
 
     @property
     def notices(self) -> tuple[str, ...]:

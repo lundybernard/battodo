@@ -17,6 +17,7 @@ from ..author import Author
 from ..conf import current_time
 from ..lib import (
     FrontEnd,
+    LastSubtaskError,  # noqa: F401
     RefusalError,
     add_item,
     complete_item,
@@ -24,11 +25,14 @@ from ..lib import (
     get_item,
     get_journal_warning,
     get_list_warnings,
+    get_lists,  # noqa: F401
     get_view,
 )
 
 # battodo.lib gives no path of the source.
 from ..lists import source_path
+from ..parser import TaskNode
+from ..receipt import TaskReceipt
 from ..view import Selection
 from .addition import Addition
 from .closing import Closing
@@ -250,6 +254,31 @@ class Session:
         return Closing.of_task(
             item.category, item.node, scratch=closing.scratch
         )
+
+    def _above(self, task_id: str) -> list[TaskNode]:
+        """The tasks above the open one with this id, the top-level one first.
+
+        `get_item` gives no task above its own. A ticked line can have the
+        same id, and the library does not close it.
+        """
+        raise NotImplementedError
+
+    def _complete(self, closing: Closing, asked: Closing) -> TaskReceipt:
+        """Write a close, and finish a top-level task only as `asked` says.
+
+        The first call refuses the last subtask, also after the answer of the
+        user: another writer can change the source while the question shows
+        (ADR 0045).
+        """
+        raise NotImplementedError
+
+    def _reopened(self, closing: Closing) -> TaskNode | None:
+        """The top-level task of a last subtask, if it is open after the write.
+
+        A task that repeats opens again. The write is done, so a read that
+        fails takes only the next due date from the user.
+        """
+        raise NotImplementedError
 
     def end(self, outcome: Outcome) -> None:
         """Note that the write is over, and drop the view of before it."""

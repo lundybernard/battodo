@@ -1,13 +1,20 @@
 from datetime import date
 from pathlib import Path
 from unittest import TestCase
-from unittest.mock import MagicMock, Mock, PropertyMock, patch, sentinel
+from unittest.mock import MagicMock, Mock, PropertyMock, call, patch, sentinel
 
-from ..session import Answer, Note, Outcome, RefusalError, Session
+from ..session import (
+    Answer,
+    LastSubtaskError,
+    Note,
+    Outcome,
+    RefusalError,
+    Session,
+)
 
 SRC = 'battodo.tui.session'
 # What a write reads of a close.
-NAMES = ('list_name', 'task_id', 'title', 'scratch')
+NAMES = ('list_name', 'task_id', 'title', 'scratch', 'above', 'last')
 OUTCOMES = ('after_change', 'after_failure', 'after_refusal', 'after_write')
 
 
@@ -196,6 +203,7 @@ class SessionWriteTests(TestCase):
     complete_item: MagicMock
     current_time: MagicMock
     get_item: MagicMock
+    get_lists: MagicMock
 
     def setUp(t) -> None:
         for target in (
@@ -204,6 +212,7 @@ class SessionWriteTests(TestCase):
             'complete_item',
             'current_time',
             'get_item',
+            'get_lists',
         ):
             patcher = patch(f'{SRC}.{target}', autospec=True)
             setattr(t, target, patcher.start())
@@ -212,14 +221,20 @@ class SessionWriteTests(TestCase):
         t.Author.from_config.return_value = author
         t.current_time.return_value = sentinel.now
         t.closing = Mock(
-            spec=['require_id', 'progress', *OUTCOMES, *NAMES],
+            spec=['require_id', 'progress', 'confirms', *OUTCOMES, *NAMES],
             progress='closing a task',
             list_name='a-list',
             task_id='ab12cd',
             title='A task',
             scratch=False,
+            above=('A group',),
+            last=None,
         )
         t.closing.after_refusal.return_value = Outcome(False, '', ('why not',))
+        # The close by a new read is the same one.
+        t.below = Mock(spec=['__call__'], return_value=t.closing)
+        t.Closing.of_task.return_value = Mock(spec=['below'], below=t.below)
+        t.get_lists.return_value = []
         t.session = Session(sentinel.conf)
 
     def test_actor(t) -> None:
@@ -290,14 +305,23 @@ class SessionWriteTests(TestCase):
         t.get_item.return_value = Mock(
             spec=['category', 'node'], category='a-list', node=sentinel.node
         )
-        # The close by a new read is the same one.
-        t.Closing.of_task.return_value = t.closing
+        t.get_lists.return_value = [
+            a_category(
+                [a_node('ef56ab')],
+                # The library closes the open line with the id.
+                [sentinel.other, a_node('ab12cd', done=True)],
+                [sentinel.task, a_node('st01ab')],
+                [sentinel.task, sentinel.group, a_node('ab12cd')],
+            )
+        ]
         t.complete_item.return_value = sentinel.receipt
 
         for scratch in (False, True):
             with t.subTest(scratch=scratch):
                 t.get_item.reset_mock()
+                t.get_lists.reset_mock()
                 t.Closing.of_task.reset_mock()
+                t.below.reset_mock()
                 t.complete_item.reset_mock()
                 t.closing.reset_mock()
                 t.closing.scratch = scratch
@@ -305,7 +329,9 @@ class SessionWriteTests(TestCase):
                 ret = t.session.close(t.closing)
 
                 t.assertIs(ret, t.closing.after_write.return_value)
-                t.closing.after_write.assert_called_once_with(sentinel.receipt)
+                t.closing.after_write.assert_called_once_with(
+                    sentinel.receipt, None
+                )
                 t.get_item.assert_called_once_with(
                     sentinel.conf,
                     sentinel.now,
@@ -313,7 +339,16 @@ class SessionWriteTests(TestCase):
                     exact_id=True,
                 )
                 t.Closing.of_task.assert_called_once_with(
-                    'a-list', sentinel.node, scratch=scratch
+                    'a-list',
+                    sentinel.node,
+                    scratch=scratch,
+                    above=('A group',),
+                )
+                t.get_lists.assert_called_once_with(
+                    sentinel.conf, sentinel.now
+                )
+                t.below.assert_called_once_with(
+                    [sentinel.task, sentinel.group]
                 )
                 t.complete_item.assert_called_once_with(
                     sentinel.conf,
@@ -322,27 +357,45 @@ class SessionWriteTests(TestCase):
                     selector='ab12cd',
                     scratch=scratch,
                     exact_id=True,
+                    last_subtask='refuse',
                 )
 
-        for error, expected in (
-            (RefusalError('why'), t.closing.after_refusal),
-            (OSError('why'), t.closing.after_failure),
-        ):
-            with t.subTest(error=error):
+        with t.subTest('a task that the second read does not find'):
+            t.below.reset_mock()
+            t.get_lists.return_value = []
+
+            t.session.close(t.closing)
+
+            t.below.assert_called_once_with([])
+
+        for last, again in ((None, False), (a_refusal('ta01ab'), True)):
+            with t.subTest('a refusal of the write', again=again):
                 t.closing.reset_mock()
-                t.complete_item.side_effect = error
+                t.closing.last = last
+                refusal = RefusalError('why')
+                t.complete_item.side_effect = refusal
 
                 ret = t.session.close(t.closing)
 
-                t.assertIs(ret, expected.return_value)
-                expected.assert_called_once_with(error)
+                t.assertIs(ret, t.closing.after_refusal.return_value)
+                t.closing.after_refusal.assert_called_once_with(
+                    refusal, again=again
+                )
+
+        with t.subTest('a write that fails'):
+            t.closing.reset_mock()
+            failure = OSError('why')
+            t.complete_item.side_effect = failure
+
+            ret = t.session.close(t.closing)
+
+            t.assertIs(ret, t.closing.after_failure.return_value)
+            t.closing.after_failure.assert_called_once_with(failure)
 
         with t.subTest('a task that changed'):
             t.complete_item.reset_mock()
             t.closing.reset_mock()
-            t.Closing.of_task.return_value = Mock(
-                spec=['list_name'], list_name='b-list'
-            )
+            t.below.return_value = Mock(spec=['list_name'], list_name='b-list')
 
             ret = t.session.close(t.closing)
 
@@ -361,6 +414,100 @@ class SessionWriteTests(TestCase):
                 t.assertIs(ret, t.closing.after_refusal.return_value)
                 t.closing.after_refusal.assert_called_once_with(error)
                 t.complete_item.assert_not_called()
+
+    def test__complete(t) -> None:
+        refusal = LastSubtaskError(
+            'A task', 'ta01ab', repeats=False, subtask_count=1
+        )
+
+        with t.subTest('the refused question is the confirmed one'):
+            asked = Mock(
+                spec=['confirms'],
+                confirms=Mock(spec=['__call__'], return_value=True),
+            )
+            t.complete_item.side_effect = [refusal, sentinel.receipt]
+
+            ret = t.session._complete(t.closing, asked)
+
+            t.assertIs(ret, sentinel.receipt)
+            asked.confirms.assert_called_once_with(t.closing, refusal)
+            t.assertEqual(
+                t.complete_item.mock_calls,
+                [
+                    call(
+                        sentinel.conf,
+                        sentinel.now,
+                        front_end='tui',
+                        selector='ab12cd',
+                        scratch=False,
+                        exact_id=True,
+                        last_subtask=last_subtask,
+                    )
+                    for last_subtask in ('refuse', 'finish')
+                ],
+            )
+
+        with t.subTest('another question'):
+            t.complete_item.reset_mock()
+            asked.confirms.return_value = False
+            t.complete_item.side_effect = [refusal]
+
+            with t.assertRaises(LastSubtaskError) as caught:
+                t.session._complete(t.closing, asked)
+
+            t.assertIs(caught.exception, refusal)
+
+    def test__reopened(t) -> None:
+        item = Mock(spec=['node'], node=sentinel.node)
+        for label, last, found, expected in (
+            ('an open one', a_refusal('ta01ab'), item, sentinel.node),
+            ('a closed one', a_refusal('ta01ab'), RefusalError('why'), None),
+            ('a read that fails', a_refusal('ta01ab'), OSError('why'), None),
+        ):
+            with t.subTest(label):
+                t.get_item.reset_mock()
+                t.closing.last = last
+                t.get_item.side_effect = [found]
+
+                ret = t.session._reopened(t.closing)
+
+                t.assertIs(ret, expected)
+                t.get_item.assert_called_once_with(
+                    sentinel.conf,
+                    sentinel.now,
+                    selector='ta01ab',
+                    exact_id=True,
+                )
+
+        for label, refusal in (
+            ('no last subtask', None),
+            ('a top-level task without an id', a_refusal(None)),
+            ('one that does not repeat', a_refusal('ta01ab', repeats=False)),
+        ):
+            with t.subTest(label):
+                t.get_item.reset_mock()
+                t.closing.last = refusal
+
+                ret = t.session._reopened(t.closing)
+
+                t.assertIsNone(ret)
+                t.get_item.assert_not_called()
+
+
+def a_refusal(task_id: str | None, *, repeats: bool = True) -> Mock:
+    """What a write reads of the refusal of a last subtask."""
+    return Mock(spec=['task_id', 'repeats'], task_id=task_id, repeats=repeats)
+
+
+def a_category(*ancestries: list[object]) -> Mock:
+    """A list with one open task, and the ancestry of each task in it."""
+    task = Mock(spec=['ancestries'], ancestries=ancestries)
+    return Mock(spec=['rows'], rows=[Mock(spec=['task'], task=task)])
+
+
+def a_node(task_id: str, *, done: bool = False) -> Mock:
+    """The task with this id."""
+    return Mock(spec=['task_id', 'done'], task_id=task_id, done=done)
 
 
 def entry(day: int, attrs: dict[str, object]) -> Mock:
