@@ -195,12 +195,13 @@ class TaskScreen(PageScreen):
             self.post_message(asked(self, change))
 
     def follow(self, outcome: Outcome) -> None:
-        """Show the task in the list that a write found it in.
+        """If the task left its list, show it in the list of the write.
 
-        The cursor goes to a new subtask. The tick of a last subtask asks the
-        user first.
+        A subtask can move to another list without the task. The cursor goes to
+        a new subtask. The tick of a last subtask asks the user first.
         """
-        self._key = replace(self._key, list_name=outcome.list_name)
+        if self._page.edit is None:
+            self._key = replace(self._key, list_name=outcome.list_name)
         if outcome.task_id:
             self.show()
             self._text.choose(outcome.task_id)
