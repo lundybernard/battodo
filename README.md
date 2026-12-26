@@ -43,6 +43,7 @@ A task opens its fields, its description, its subtasks, and its notes.
 | `l` or `enter` | open the list or the task |
 | `h` or `escape` | go back |
 | `a` | on the home screen: show every list, a parked one too, or not |
+| `space` | on a task: tick the subtask under the cursor |
 | `d` | on a task: complete it, after a question |
 | `x` | on a task: scratch it, after a question |
 | `o` | on the home screen or a list: open the form of a new task |
@@ -60,6 +61,31 @@ screen, `j` scrolls down by one line. A click puts the cursor on a subtask. The
 keys `d` and `x` act on the task of the page, not on the subtask under the
 cursor. After a new read, the cursor stands on the same subtask, or on the
 nearest one that is left.
+
+A `space` completes the subtask under the cursor, and the page stays open. A
+subtask that repeats is then open again, with its next due date. If the tick
+would also complete the task of the page, the UI asks first. A `space` ticks
+right after a key that moves the cursor, after another `space`, or after the
+`enter` that opened the page, and only if you pressed no other key in the last
+two seconds. Else the UI asks you to wait a moment and press `space` again, so
+text that you type or paste by accident ticks almost nothing. A `space` that
+you hold ticks one subtask, and a click never ticks. A `space` during a write
+ticks nothing, so press it again after the write.
+
+A `space` does not open a ticked subtask again. It does not tick a subtask
+that has open subtasks, or one without an id, and the top of the screen says
+why. If the screen does not show the whole line under the cursor, `space`
+scrolls to it. A line that is taller than the screen takes no tick until you
+make the window larger. If a new read moved the cursor to another subtask, the
+first `space` only tells you so.
+
+The question before the last tick also names the parent task. It counts the
+subtasks that are removed, if the task repeats or if an open subtask stands
+below a ticked one. If the subtask has another parent at the time of your `y`,
+or if the title, the repeat or a count of the parent is not what the question
+showed, the UI writes nothing. It then asks again, and the first line says that
+the task changed. If the subtask is not the last open one any more, your `y`
+ticks it alone.
 
 The question shows the list, the id, the full title, the due date and the
 count of open subtasks of the task, and the name that the record gets: see
