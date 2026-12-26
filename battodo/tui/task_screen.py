@@ -263,15 +263,6 @@ class TaskText(TextScroll):
         Binding('g', 'scroll_home', show=False),
         Binding('G', 'scroll_end', show=False),
     ]
-    # The styles of the cursor on the lines of a list.
-    DEFAULT_CSS = """
-    TaskText > .cursor {
-        color: $block-cursor-foreground;
-        background: $block-cursor-background;
-        text-style: $block-cursor-text-style;
-    }
-    """
-
     # The outline of the last read, and where the cursor stands in it.
     _outline: Sequence[OutlineLine] = ()
     _position = 0

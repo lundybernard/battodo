@@ -248,27 +248,9 @@ class FormScreen(FreshScreen[None]):
 class FormScroll(VerticalScroll, can_focus=False):
     """The part of a form that scrolls. The focus stays on the fields."""
 
-    DEFAULT_CSS = """
-    FormScroll {
-        padding: 0 1;
-    }
-    """
-
 
 class FormRow(Horizontal):
     """One field of a form, after its label."""
-
-    DEFAULT_CSS = """
-    FormRow {
-        height: 1;
-    }
-    FormRow > Static {
-        width: 13;
-    }
-    FormRow > FormField {
-        width: 1fr;
-    }
-    """
 
     def __init__(self, field: Field, receive: 'Receive') -> None:
         super().__init__()
@@ -385,12 +367,6 @@ class BlockText(Widget):
     A long text goes on below its own start, so no part of it can read as a
     label. This needs a screen of 19 columns: on a smaller one, Textual wraps
     the lines again.
-    """
-
-    DEFAULT_CSS = """
-    BlockText {
-        height: auto;
-    }
     """
 
     def __init__(self, block: Block, id: str) -> None:

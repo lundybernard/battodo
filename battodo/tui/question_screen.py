@@ -16,13 +16,6 @@ from .task_page import Block, QuestionPage
 class QuestionScreen(FreshScreen[str]):
     """The question of a page. Its answer is the key that confirms, if any."""
 
-    DEFAULT_CSS = """
-    QuestionScreen > #keys {
-        height: 1;
-        padding: 0 1;
-        text-style: bold;
-    }
-    """
     BINDINGS: ClassVar[list[BindingType]] = [
         Binding('n,escape', 'dismiss', 'No'),
     ]

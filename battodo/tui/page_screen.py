@@ -63,15 +63,6 @@ class PageScreen(FreshScreen[None]):
 
     _pane: Widget
 
-    DEFAULT_CSS = """
-    PageScreen > #title {
-        height: 1;
-        background: $panel;
-        text-align: center;
-        text-wrap: nowrap;
-        text-overflow: ellipsis;
-    }
-    """
     BINDINGS: ClassVar[list[BindingType]] = [
         Binding('r', 'read_again', 'Read again'),
         Binding('J', 'scroll_banner(1)', 'Banner down', show=False),
@@ -146,11 +137,6 @@ def marked_line(entry: Entry) -> Content:
 class TextScroll(VerticalScroll):
     """A text that the keys scroll."""
 
-    DEFAULT_CSS = """
-    TextScroll {
-        padding: 0 1;
-    }
-    """
     BINDINGS: ClassVar[list[BindingType]] = [
         Binding('j', 'scroll_down', 'Down'),
         Binding('k', 'scroll_up', 'Up'),
@@ -161,16 +147,6 @@ class TextScroll(VerticalScroll):
 
 class Banner(VerticalScroll, can_focus=False):
     """The warnings and the refusal of a page. It is empty without one."""
-
-    DEFAULT_CSS = """
-    Banner {
-        height: auto;
-        max-height: 50%;
-        padding: 0 1;
-        background: $warning-muted;
-        color: $text-warning;
-    }
-    """
 
     def __init__(self) -> None:
         super().__init__()

@@ -141,24 +141,6 @@ class ListScreen(LineScreen):
 class LinePane(Vertical):
     """A page of lines: its banner, its heading, and its table."""
 
-    DEFAULT_CSS = """
-    LinePane > Static {
-        padding: 0 1;
-        text-wrap: nowrap;
-        text-overflow: ellipsis;
-    }
-    LinePane > #hint {
-        background: $warning-muted;
-        color: $text-warning;
-    }
-    LinePane > #heading {
-        text-style: bold;
-    }
-    LinePane > #columns {
-        color: $text-muted;
-    }
-    """
-
     def __init__(self) -> None:
         super().__init__()
         self._banner = Banner()
@@ -203,15 +185,6 @@ class LinePane(Vertical):
 class LineList(OptionList):
     """The lines of a page, with a cursor on one of them."""
 
-    DEFAULT_CSS = """
-    LineList, LineList:focus {
-        height: 1fr;
-        border: none;
-        padding: 0 1;
-        text-wrap: nowrap;
-        text-overflow: ellipsis;
-    }
-    """
     BINDINGS: ClassVar[list[BindingType]] = [
         Binding('j', 'cursor_down', 'Down'),
         Binding('k', 'cursor_up', 'Up'),

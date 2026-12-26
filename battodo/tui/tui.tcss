@@ -1,0 +1,99 @@
+/* The colours, the boxes and the sizes of the terminal UI.
+ *
+ * A rule here wins over each default of Textual. The names with a `$` come
+ * from the theme of Textual. `TONES` in `page_screen.py` holds the style of a
+ * part of a text, such as the mark before an entry.
+ */
+
+/* Every page: the line with the name of the program and of the source. */
+
+PageScreen > #title {
+    height: 1;
+    background: $panel;
+    text-align: center;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+}
+
+/* The messages above a page: a warning or a refusal, and the hint of an early
+ * key. */
+
+Banner, LinePane > #hint {
+    background: $warning-muted;
+    color: $text-warning;
+}
+
+Banner {
+    height: auto;
+    max-height: 50%;
+    padding: 0 1;
+}
+
+/* The home page and the page of a list. */
+
+LinePane > Static {
+    padding: 0 1;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+}
+
+LinePane > #heading {
+    text-style: bold;
+}
+
+LinePane > #columns {
+    color: $text-muted;
+}
+
+LineList {
+    height: 1fr;
+    border: none;
+    padding: 0 1;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+}
+
+/* The cursor on a line of a list, and on a subtask of a task. */
+
+LineList:focus > .option-list--option-highlighted, TaskText > .cursor {
+    color: $block-cursor-foreground;
+    background: $block-cursor-background;
+    text-style: $block-cursor-text-style;
+}
+
+/* The page of a task, and the text of a question. */
+
+TextScroll {
+    padding: 0 1;
+}
+
+/* The question before a close: the line that names its keys. */
+
+QuestionScreen > #keys {
+    height: 1;
+    padding: 0 1;
+    text-style: bold;
+}
+
+/* A form. */
+
+FormScroll {
+    padding: 0 1;
+}
+
+FormRow {
+    height: 1;
+}
+
+/* The padded labels in `form_page.py` and `task_page.py` share this width. */
+FormRow > Static {
+    width: 13;
+}
+
+FormRow > FormField {
+    width: 1fr;
+}
+
+BlockText {
+    height: auto;
+}

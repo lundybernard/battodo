@@ -32,6 +32,7 @@ class TodoApp(App[None]):
     """The program: the source of a session, and the home screen first."""
 
     TITLE = 'battodo'
+    CSS_PATH = 'tui.tcss'
     ENABLE_COMMAND_PALETTE = False
     BINDINGS: ClassVar[list[BindingType]] = [
         ('q,ctrl+c', 'quit', 'Quit'),

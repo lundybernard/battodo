@@ -274,8 +274,9 @@ neither reason can go stale, and nothing reports it.
   | Edit form | `edit_form`, `edit_change`, `edit_guard`, `edit_subtask` |
 
   The modules of a form also test the key that opens it. The three forms
-  share `forms.py`. Every screen depends on `app.py`, `keys.py` and
-  `page_screen.py`, so the task `tui` tests a change of one of these.
+  share `forms.py`. Every screen depends on `app.py`, `keys.py`,
+  `page_screen.py` and `tui.tcss`, so the task `tui` tests a change of one
+  of these.
 - The unit suite runs without Textual. A widget module, which imports
   Textual as `battodo/tui/app.py` does, has its tests in `tests/tui/` and
   a line in the coverage `omit` list of `pyproject.toml`. The other
