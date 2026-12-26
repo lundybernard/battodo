@@ -148,9 +148,11 @@ neither reason can go stale, and nothing reports it.
   - Dev loop, at each commit: `check` runs the fast gate, the same tasks
     as `tests`.
   - Dev loop, while you write a test: `test-module <module>` runs one test
-    module by its dotted name, such as `tests.property.rank_test`. The
-    command `pixi run -e mutation _mutate 'battodo.rank.*'` runs the
-    mutants of one module and prints their results.
+    module by its dotted name, such as `tests.property.rank_test`, and
+    `tui-modules <modules>` runs modules of the TUI suite, such as
+    `tests.tui.home_test`. The command
+    `pixi run -e mutation _mutate 'battodo.rank.*'` runs the mutants of
+    one module and prints their results.
   - Final review: `final-check` runs the heavy gates one time per PR:
     `matrix`, then `fuz` with the `ci` profile, then `mutate` and the list
     of its survivors. It stops at the first failure, and the last
@@ -254,6 +256,26 @@ neither reason can go stale, and nothing reports it.
     `App.run_test()` in an `IsolatedAsyncioTestCase`. The task `tui` runs
     it with Textual and holds each widget module at 100% coverage. The
     unit gate holds the other modules of `battodo/tui/`.
+- The task `tui-modules` runs named modules of the TUI suite, without the
+  coverage gate: `pixi run tui-modules tests.tui.home_test
+  tests.tui.cursor_test`. It needs the name with `tests.`, which the output
+  of the task `tui` leaves out. These modules test each screen, and each
+  name in the table ends with `_test`. A change that adds a module for a
+  screen under `tests/tui/` adds it to the row of that screen:
+
+  | Screen | Modules |
+  | --- | --- |
+  | Home | `home`, `cursor`, `cell_row`, `shown_text` |
+  | List | `list`, `cursor`, `cell_row`, `shown_text` |
+  | Task page | `task`, `outline`, `tick`, `tick_hint`, `shown_text` |
+  | Question | `close`, `confirm`, `last_tick` |
+  | Task form | `form`, `add`, `leave`, `paste`, `shown_field` |
+  | Sub-task form | `subtask_form`, `subtask_guard` |
+  | Edit form | `edit_form`, `edit_change`, `edit_guard` |
+
+  The modules of a form also test the key that opens it. The three forms
+  share `forms.py`. Every screen depends on `app.py`, `keys.py` and
+  `page_screen.py`, so the task `tui` tests a change of one of these.
 - The unit suite runs without Textual. A widget module, which imports
   Textual as `battodo/tui/app.py` does, has its tests in `tests/tui/` and
   a line in the coverage `omit` list of `pyproject.toml`. The other
