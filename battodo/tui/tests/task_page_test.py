@@ -203,6 +203,18 @@ class TaskPageTests(TestCase):
             ret = t.page.addition
             t.assertIsNone(ret)
 
+    @patch(f'{SRC}.Edit', autospec=True)
+    def test_edit(t, Edit: MagicMock) -> None:
+        with t.subTest('an open task'):
+            ret = t.page.edit
+            t.assertIs(ret, Edit.of_task.return_value)
+            Edit.of_task.assert_called_once_with('a\tlist', t.task)
+
+        with t.subTest('a closed task'):
+            t.category.rows = []
+            ret = t.page.edit
+            t.assertIsNone(ret)
+
     def test_notes(t) -> None:
         with t.subTest('the lines of each note'):
             t.page._notes = Answer(
