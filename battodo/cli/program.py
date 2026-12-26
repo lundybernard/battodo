@@ -20,12 +20,27 @@ from ..lib import (
     item_count,
 )
 from ..messages import MESSAGES
-from .command import Command
+from ..present import (
+    BackfillReceiptView,
+    DigestJsonView,
+    DigestView,
+    SelectionJsonView,
+    SourceReceiptView,
+    View,
+)
+from .command import Command, ReadCommand, WriteCommand
 from .options import output_form
 
 
 def view() -> Command:
-    return Command('view', get_view, _view_arguments(), output_form())
+    return ReadCommand(
+        'view',
+        get_view,
+        View,
+        SelectionJsonView,
+        _view_arguments(),
+        output_form(),
+    )
 
 
 def _view_arguments() -> ArgumentParser:
@@ -63,12 +78,17 @@ def _checked_count(value: str) -> str:
 
 
 def backfill() -> Command:
-    return Command('backfill', backfill_items)
+    return WriteCommand('backfill', backfill_items, BackfillReceiptView)
 
 
 def completed() -> Command:
-    return Command(
-        'completed', get_completed, _completed_arguments(), output_form()
+    return ReadCommand(
+        'completed',
+        get_completed,
+        DigestView,
+        DigestJsonView,
+        _completed_arguments(),
+        output_form(),
     )
 
 
@@ -90,10 +110,10 @@ def init() -> Command:
 
 
 class _ConfigCommand(Command):
-    """A command that reads the configuration, and no clock."""
+    """The command that makes a source. It reads no clock."""
 
     def output(self, conf: Configuration, inputs: dict[str, Any]) -> str:
-        return self._function(conf)
+        return SourceReceiptView(self._function(conf)).text
 
 
 def skill() -> Command:

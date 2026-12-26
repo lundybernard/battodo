@@ -30,9 +30,14 @@ class ReopenTests(TestCase):
 
     @patch(f'{SRC}.Changeset', autospec=True)
     def test_write(t, changeset: MagicMock) -> None:
-        t.ro.write()
+        t.assertEqual(t.ro.warnings, ())
+
+        t.ro.write(sentinel.author)
+
         changeset.from_mutation.assert_called_once_with(t.ro)
-        changeset.from_mutation.return_value.write.assert_called_once_with()
+        write = changeset.from_mutation.return_value.write
+        write.assert_called_once_with(sentinel.author)
+        t.assertIs(t.ro.warnings, write.return_value)
 
     @patch.object(Reopen, 'path', new_callable=PropertyMock)
     @patch.object(Reopen, '_text', new_callable=PropertyMock)
@@ -185,6 +190,12 @@ class ReopenTests(TestCase):
             t.ro._refuse_nested_changes()
 
             refuse_nested.assert_called_once_with('A subtask')
+
+    def test_task_id(t) -> None:
+        stream = Mock(spec=['task_id'], task_id='cs01ab')
+        t.ro._restoration = Mock(spec=['stream'], stream=stream)
+        ret = t.ro.task_id
+        t.assertEqual(ret, 'cs01ab')
 
     @patch(f'{SRC}.TaskId', autospec=True)
     @patch.object(Reopen, '_opened', new_callable=PropertyMock)

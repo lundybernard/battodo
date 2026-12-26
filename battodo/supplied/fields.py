@@ -3,12 +3,13 @@
 from datetime import date
 
 from ..parser import SCHEMA_FIELDS, parse_date
+from ..refusal import RefusalError
 from ..repeat import next_due
 from .text import LineText, PlainText
 
-# The fields a top-level task owns. SCHEMA.md gives a subtask no `P` of
-# its own, because only a top-level task is ranked.
-ROOT_ONLY_FIELDS = ('P',)
+# The fields a top-level task owns, each against its keyword. SCHEMA.md
+# gives a subtask no `P` of its own, because only a top-level task is ranked.
+ROOT_ONLY_FIELDS = {'P': 'priority'}
 
 
 class SuppliedFields:
@@ -38,9 +39,9 @@ class SuppliedFields:
 
         Raises
         ------
-        ValueError
+        RefusalError
             A `P`, `LOE`, `DUE`, `REPEAT` or `TAGS` is refused, checked
-            in that order. `RepeatError`, a ValueError, covers a `REPEAT`
+            in that order. `RepeatError` covers a `REPEAT`
             that gives no next date.
         """
         return {**self._raw_fields, **self._given}
@@ -71,7 +72,7 @@ class SuppliedFields:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The value is not a whole number.
         """
         # `isdecimal`, not `isdigit`: `int` cannot read a superscript digit.
@@ -79,8 +80,9 @@ class SuppliedFields:
             self._raw_priority is not None
             and not self._raw_priority.isdecimal()
         ):
-            raise ValueError(
-                f'P must be a whole number, not {self._raw_priority!r}'
+            raise RefusalError(
+                f'P must be a whole number, not {self._raw_priority!r}',
+                field='priority',
             )
         return self._raw_priority
 
@@ -95,16 +97,17 @@ class SuppliedFields:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The value is not a whole number of 1 or more.
         """
         # `isdecimal`, not `isdigit`: `int` cannot read a superscript digit.
         if self._raw_loe is not None and not (
             self._raw_loe.isdecimal() and int(self._raw_loe) >= 1
         ):
-            raise ValueError(
+            raise RefusalError(
                 'LOE must be a whole number of 1 or more, '
-                f'not {self._raw_loe!r}'
+                f'not {self._raw_loe!r}',
+                field='loe',
             )
         return self._raw_loe
 
@@ -119,13 +122,15 @@ class SuppliedFields:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The value does not read as a date.
         """
         if self._raw_due is None:
             return None
         if self._parsed_due is None:
-            raise ValueError(f'DUE must be an ISO date, not {self._raw_due!r}')
+            raise RefusalError(
+                f'DUE must be an ISO date, not {self._raw_due!r}', field='due'
+            )
         # Normalised, not passed through: `date.fromisoformat` accepts
         # more spellings on newer interpreters, and a line's meaning
         # must not depend on which one wrote it.
@@ -147,10 +152,10 @@ class SuppliedFields:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The value does not read as a recurrence, its next date passes
             the year 9999, or it is refused as a `LineText`, checked in
-            that order. `RepeatError`, a ValueError, covers the first two.
+            that order. `RepeatError` covers the first two.
         """
         if self._raw_repeat is None:
             return None
@@ -160,7 +165,7 @@ class SuppliedFields:
         next_due(self._raw_repeat, self._today)
         # The repeat parser strips the value, so it reads a line break at
         # either end.
-        return LineText('REPEAT', self._raw_repeat).checked
+        return LineText('REPEAT', self._raw_repeat, 'repeat').checked
 
     @property
     def _raw_repeat(self) -> str | None:
@@ -173,13 +178,14 @@ class SuppliedFields:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The value is refused as a `PlainText`, or holds a `]`,
             checked in that order. The parser ends a field at a `]`.
         """
         if self._plain_tags is not None and ']' in self._plain_tags:
-            raise ValueError(
-                f"TAGS must hold no ']', not {self._plain_tags!r}"
+            raise RefusalError(
+                f"TAGS must hold no ']', not {self._plain_tags!r}",
+                field='tags',
             )
         return self._plain_tags
 
@@ -188,7 +194,7 @@ class SuppliedFields:
         """The `TAGS` value as a plain text, or None without one."""
         if self._raw_tags is None:
             return None
-        return PlainText('TAGS', self._raw_tags).checked
+        return PlainText('TAGS', self._raw_tags, 'tags').checked
 
     @property
     def _raw_tags(self) -> str | None:
@@ -200,12 +206,13 @@ class SuppliedFields:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The fields name one. Nothing reads such a field on a child,
             so writing it would read as a change that never happened.
         """
-        for name in ROOT_ONLY_FIELDS:
+        for name, keyword in ROOT_ONLY_FIELDS.items():
             if name in self._raw_fields:
-                raise ValueError(
-                    f'{name} belongs to the top-level task, not to a subtask'
+                raise RefusalError(
+                    f'{name} belongs to the top-level task, not to a subtask',
+                    field=keyword,
                 )

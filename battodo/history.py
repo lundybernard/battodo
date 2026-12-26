@@ -17,7 +17,8 @@ from batconf import Configuration
 from .journal import COMPLETED_EVENT, SCRATCHED_EVENT, Journal
 from .journal_event import JournalEvent
 from .lists import TodoSource
-from .selector import Selector
+from .refusal import RefusalError
+from .selector import SelectionError, Selector
 
 # What separates the values of a candidate line in a refusal.
 _GAP = '  '
@@ -58,6 +59,16 @@ class TaskHistory:
         source = TodoSource.from_config(conf)
         return cls(source.journal, selector, now.tzinfo)
 
+    def require_id(self) -> None:
+        """Refuse a selector that is not the id of a task of the journal.
+
+        Raises
+        ------
+        SelectionError
+            The selector is empty, or no task has it as its id.
+        """
+        self._selection.require_id()
+
     @property
     def task_id(self) -> str:
         """The id of the task: its stream id after `task/`."""
@@ -67,17 +78,24 @@ class TaskHistory:
     def _stream(self) -> 'TaskStream':
         """The stream the selector names.
 
-        Cached: each view reads it several times, and each search builds
-        every stream of the journal.
+        Cached: each view reads it several times.
 
         Raises
         ------
-        ValueError
+        RefusalError
             The selector names no stream, or several.
         SelectionError
             The selector is empty.
         """
-        return StreamSelection(self._streams, self._selector).stream
+        return self._selection.stream
+
+    @cached_property
+    def _selection(self) -> 'StreamSelection':
+        """The streams of the journal that the selector reaches.
+
+        Cached: each search builds every stream of the journal.
+        """
+        return StreamSelection(self._streams, self._selector)
 
     @property
     def _streams(self) -> list['TaskStream']:
@@ -132,13 +150,29 @@ class StreamSelection:
         self._streams = streams
         self._selector = selector
 
+    def require_id(self) -> None:
+        """Refuse a selector that is the id of no stream.
+
+        Raises
+        ------
+        SelectionError
+            The selector is empty, or no stream has it as its id.
+        """
+        if not any(
+            stream.task_id == self._selector for stream in self.candidates
+        ):
+            raise SelectionError(
+                f'no task in the journal has the id {self._selector!r}',
+                field='selector',
+            )
+
     @property
     def stream(self) -> 'TaskStream':
         """The one stream the selector names.
 
         Raises
         ------
-        ValueError
+        RefusalError
             The selector names no stream, or several. Several are named
             one per line: the id, the day of the last event and the
             title, newest first.
@@ -146,13 +180,15 @@ class StreamSelection:
             The selector is empty.
         """
         if not self.candidates:
-            raise ValueError(
-                f'no task in the journal matches {self._selector!r}'
+            raise RefusalError(
+                f'no task in the journal matches {self._selector!r}',
+                field='selector',
             )
         if len(self.candidates) > 1:
-            raise ValueError(
+            raise RefusalError(
                 f'{self._selector!r} matches {len(self.candidates)} tasks in '
-                f'the journal:\n{self._choices}'
+                f'the journal:\n{self._choices}',
+                field='selector',
             )
         return self.candidates[0]
 
@@ -181,9 +217,7 @@ class StreamSelection:
     @property
     def _newest(self) -> list['TaskStream']:
         """The candidates, the one with the newest last event first."""
-        return sorted(
-            self.candidates, key=attrgetter('day', 'seq'), reverse=True
-        )
+        return _newest_first(self.candidates)
 
 
 class TaskStream:
@@ -202,6 +236,19 @@ class TaskStream:
         self._raw_stream_id = stream_id
         self._raw_events = events
         self._zone = zone
+
+    @classmethod
+    def closed_from_journal(
+        cls, journal: Journal, zone: tzinfo | None
+    ) -> list['TaskStream']:
+        """The stream of each closed task, the newest last event first."""
+        return _newest_first(
+            [
+                stream
+                for stream in cls.from_journal(journal, zone)
+                    if stream.closed
+            ]
+        )  # fmt: skip
 
     @classmethod
     def from_journal(
@@ -332,3 +379,8 @@ class HistoryEntry:
     def reopen(self) -> bool:
         """Whether the event reopens the task: done turns false."""
         return self._event.reopen
+
+
+def _newest_first(streams: list['TaskStream']) -> list['TaskStream']:
+    """The streams by the day of the last event, then by its place."""
+    return sorted(streams, key=attrgetter('day', 'seq'), reverse=True)

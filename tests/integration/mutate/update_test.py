@@ -3,12 +3,14 @@
 from unittest import TestCase
 
 from battodo.mutate.changeset import Changeset
+from battodo.refusal import RefusalError
 from battodo.selector import SelectionError
 from tests.events import as_journaled, journaled
 from tests.samples import (
     A_LIST,
     A_TASK,
     A_TASK_CHILDREN,
+    AUTHOR,
     TODAY,
     TWO_ID_TASKS,
     a_source,
@@ -41,7 +43,7 @@ class UpdateTests(TestCase):
         )
 
     def test_write(t) -> None:
-        t.up.write()
+        t.up.write(AUTHOR)
 
         written = (t.source / 'a-list.md').read_text(encoding='utf-8')
 
@@ -128,14 +130,14 @@ class UpdateTests(TestCase):
 
         # A read of the selector raises SelectionError, which the comparison
         # below then reports.
-        with t.assertRaises((ValueError, SelectionError)) as caught:
+        with t.assertRaises(RefusalError) as caught:
             _ = unnamed.lists
 
         message = (
             'nothing to update: name a field, a title, a description or a list'
         )
         refusal = (type(caught.exception), str(caught.exception))
-        t.assertEqual(refusal, (ValueError, message))
+        t.assertEqual(refusal, (RefusalError, message))
 
     def test_events(t) -> None:
         with t.subTest('one TaskUpdated: what changed, and from what'):
@@ -171,7 +173,7 @@ class UpdateTests(TestCase):
                 ],
             )
 
-        # The step has two ids. No call of battodo.lib updates an `LOE`.
+        # The step has two ids.
         with t.subTest('an update keeps both, on the stream of the second'):
             source = source_dir(t)
             write_list(source, 'a-list', *TWO_ID_TASKS)

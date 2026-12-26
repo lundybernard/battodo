@@ -8,7 +8,7 @@ from ...tests.samples import (
     named_task,
     parent_node,
 )
-from ..annotation import Annotation
+from ..annotation import Annotation, RefusalError
 
 SRC = 'battodo.mutate.annotation'
 
@@ -23,9 +23,14 @@ class AnnotationTests(TestCase):
 
     @patch(f'{SRC}.Changeset', autospec=True)
     def test_write(t, changeset: MagicMock) -> None:
-        t.an.write()
+        t.assertEqual(t.an.warnings, ())
+
+        t.an.write(sentinel.author)
+
         changeset.from_mutation.assert_called_once_with(t.an)
-        changeset.from_mutation.return_value.write.assert_called_once_with()
+        write = changeset.from_mutation.return_value.write
+        write.assert_called_once_with(sentinel.author)
+        t.assertIs(t.an.warnings, write.return_value)
 
     @patch.object(Annotation, 'path', new_callable=PropertyMock)
     @patch.object(Annotation, '_text', new_callable=PropertyMock)
@@ -108,17 +113,23 @@ class AnnotationTests(TestCase):
         with t.subTest('a note that carries nothing'):
             t.an._attrs = {}
 
-            with t.assertRaises(ValueError) as caught:
+            with t.assertRaises(RefusalError) as caught:
                 t.an._refuse_empty()
 
             t.assertEqual(
                 str(caught.exception),
                 'nothing to note: give a note or an attribute',
             )
+            t.assertIsNone(caught.exception.field)
 
     def test__node(t) -> None:
         ret = t.an._node
         t.assertIs(ret, t.parent)
+
+    def test_task_id(t) -> None:
+        t.an._task_id = Mock(spec=['value'], value='zz01ab')
+        ret = t.an.task_id
+        t.assertEqual(ret, 'zz01ab')
 
     @patch(f'{SRC}.TaskId', autospec=True)
     @patch.object(Annotation, '_node', new_callable=PropertyMock)

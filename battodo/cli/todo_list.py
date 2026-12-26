@@ -10,7 +10,8 @@ from batconf import Configuration
 
 from ..lib import add_item, create_list, update_list
 from ..messages import MESSAGES
-from .command import Command, Noun
+from ..present import ListCreationView, ListUpdateView, TaskReceiptView
+from .command import Command, Noun, WriteCommand
 from .options import new_task
 
 # The values that `--parked` takes.
@@ -34,7 +35,9 @@ def _list_name() -> ArgumentParser:
 
 
 def create() -> Command:
-    return _HeaderCommand('list.create', create_list, _create_arguments())
+    return _HeaderCommand(
+        'list.create', create_list, ListCreationView, _create_arguments()
+    )
 
 
 def _create_arguments() -> ArgumentParser:
@@ -44,7 +47,9 @@ def _create_arguments() -> ArgumentParser:
 
 
 def update() -> Command:
-    return _HeaderCommand('list.update', update_list, _update_arguments())
+    return _HeaderCommand(
+        'list.update', update_list, ListUpdateView, _update_arguments()
+    )
 
 
 def _update_arguments() -> ArgumentParser:
@@ -75,17 +80,20 @@ def _parked(value: str) -> bool:
     return _PARKED_VALUES[value]
 
 
-class _HeaderCommand(Command):
+class _HeaderCommand(WriteCommand):
     """A command that writes the header of a list, and reads no clock."""
 
     def output(self, conf: Configuration, inputs: dict[str, Any]) -> str:
         self._warn(conf)
         self._warn_lists(conf)
-        return self._function(conf, **inputs)
+        receipt = self._function(conf, front_end='cli', **inputs)
+        return self._present(receipt)
 
 
 def add() -> Command:
-    return Command('list.add', add_item, _priority(), new_task())
+    return WriteCommand(
+        'list.add', add_item, TaskReceiptView, _priority(), new_task()
+    )
 
 
 def _priority() -> ArgumentParser:

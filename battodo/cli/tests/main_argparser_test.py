@@ -2,7 +2,7 @@
 
 from unittest import TestCase
 
-from ..main import MESSAGES, argparser
+from ..main import _REFUSAL_TEXTS, MESSAGES, argparser
 from .parsers import documented, subparsers
 
 
@@ -32,6 +32,7 @@ class MessageCatalogTests(TestCase):
             for text in displayed(parser)
             if text is not None
         }
+        shown |= {MESSAGES[text_id] for text_id in _REFUSAL_TEXTS.values()}
 
         unused = set(MESSAGES.values()) - shown
         t.assertEqual(unused, set())

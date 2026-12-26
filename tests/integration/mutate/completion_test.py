@@ -8,6 +8,7 @@ from tests.events import as_journaled, journaled
 from tests.samples import (
     A_CHILD,
     A_LIST,
+    AUTHOR,
     GIVEN_DAY,
     STEPPED_LIST,
     TWO_ID_TASKS,
@@ -62,7 +63,7 @@ class CompletionTests(TestCase):
         with t.subTest('the list, the log and the journal hold its values'):
             completion = completion_of(t.source, 'A subtask that does not')
 
-            completion.write()
+            completion.write(AUTHOR)
 
             written = (t.source / 'a-list.md').read_text(encoding='utf-8')
             logged = (t.source / 'completed.md').read_text(encoding='utf-8')
@@ -77,7 +78,7 @@ class CompletionTests(TestCase):
             source = a_source(t)
             task = a_task(source, 'A subtask that does not', GIVEN_DAY)
 
-            Completion(task).write()
+            Completion(task).write(AUTHOR)
 
             appended = Journal(source).events
             days = [event['payload']['completed_on'] for event in appended]
@@ -89,7 +90,7 @@ class CompletionTests(TestCase):
                 a_no_id_parent_source(t), 'A fieldless subtask to write'
             )
 
-            completion.write()
+            completion.write(AUTHOR)
 
             t.assertEqual(
                 journaled(completion.source),
@@ -103,7 +104,7 @@ class CompletionTests(TestCase):
             source = a_source(t)
             scratched = scratch_of(source, 'ta01ab')
 
-            scratched.write()
+            scratched.write(AUTHOR)
 
             written = (source / 'a-list.md').read_text(encoding='utf-8')
             logged = (source / 'completed.md').read_text(encoding='utf-8')
@@ -117,7 +118,7 @@ class CompletionTests(TestCase):
                 a_no_id_parent_source(t), 'A fieldless subtask to write'
             )
 
-            scratched.write()
+            scratched.write(AUTHOR)
 
             t.assertEqual(
                 journaled(scratched.source),
@@ -207,7 +208,7 @@ class CompletionTests(TestCase):
                 write_list(source, 'a-list', *tasks)
                 completion = completion_of(source, selector)
 
-                completion.write()
+                completion.write(AUTHOR)
 
                 written = (source / 'a-list.md').read_text(encoding='utf-8')
                 t.assertEqual(written, text)

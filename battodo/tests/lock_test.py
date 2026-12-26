@@ -3,7 +3,7 @@ from pathlib import Path
 from unittest import TestCase
 from unittest.mock import MagicMock, Mock, call, patch, sentinel
 
-from ..lock import SourceLock, _take
+from ..lock import LockedError, SourceLock, _take
 
 SRC = 'battodo.lock'
 
@@ -50,10 +50,10 @@ class SourceLockTests(TestCase):
         with t.subTest('an error in the wait closes the directory'):
             wait_until.reset_mock()
             release.reset_mock()
-            failure = TimeoutError('a refusal')
+            failure = LockedError('a refusal')
             wait_until.side_effect = failure
 
-            with t.assertRaises(TimeoutError) as caught:
+            with t.assertRaises(LockedError) as caught:
                 t.sl.__enter__()
 
             t.assertIs(caught.exception, failure)
@@ -97,14 +97,14 @@ class SourceLockTests(TestCase):
             take.side_effect = [False, False]
             monotonic.side_effect = [14.9, 15.0]
 
-            with t.assertRaises(TimeoutError) as caught:
+            with t.assertRaises(LockedError) as caught:
                 t.sl._wait_until(15.0, 7)
 
             t.assertEqual(
                 str(caught.exception),
-                "'/a-source' is in use by another btodo: run the command "
-                'again',
+                "'/a-source' is in use by another btodo: try again",
             )
+            t.assertIsNone(caught.exception.field)
             sleep.assert_called_once_with(0.05)
 
     @patch(f'{SRC}.close', autospec=True)

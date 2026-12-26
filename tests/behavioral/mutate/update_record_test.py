@@ -30,6 +30,7 @@ class UpdateRecordTests(TestCase):
             update_item(
                 conf,
                 TODAY_MORNING,
+                front_end='cli',
                 selector='ta01ab',
                 priority='5',
                 list_name='a-list',
@@ -43,7 +44,13 @@ class UpdateRecordTests(TestCase):
             source = a_source(t)
             conf = configured({'source_dir': str(source)})
 
-            update_item(conf, TODAY_MORNING, selector='rr01ab', repeat='None')
+            update_item(
+                conf,
+                TODAY_MORNING,
+                front_end='cli',
+                selector='rr01ab',
+                repeat='None',
+            )
 
             (event,) = Journal(source).events
             t.assertEqual(event['payload']['delta'], {'REPEAT': ['7d', None]})
@@ -55,6 +62,7 @@ class UpdateRecordTests(TestCase):
             update_item(
                 conf,
                 TODAY_MORNING,
+                front_end='cli',
                 selector='ef01ab',
                 title='A task with every field',
                 priority='2',
@@ -77,6 +85,7 @@ class UpdateRecordTests(TestCase):
             update_item(
                 conf,
                 TODAY_MORNING,
+                front_end='cli',
                 selector='A subtask of it',
                 due='2026-09-01',
             )
@@ -95,6 +104,7 @@ class UpdateRecordTests(TestCase):
             update_item(
                 conf,
                 TODAY_MORNING,
+                front_end='cli',
                 selector='ta01ab',
                 priority='5',
                 attrs='a_number=4.50',

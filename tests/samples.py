@@ -13,6 +13,7 @@ from string import ascii_lowercase
 from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
+from battodo.author import Author
 from battodo.lists import TodoSource
 from battodo.mutate import (
     Annotation,
@@ -23,7 +24,7 @@ from battodo.mutate import (
 )
 from battodo.supplied import SuppliedEdit
 from battodo.task import Task
-from tests.environment import TZ
+from tests.environment import ACTOR, TZ
 from tests.sources import empty_dir, source_dir
 
 TODAY = date(2026, 8, 8)
@@ -31,6 +32,8 @@ TODAY = date(2026, 8, 8)
 TODAY_MORNING = datetime.combine(TODAY, time(10, 30), TZ)
 # A completion day the user gives, earlier than TODAY.
 GIVEN_DAY = date(2026, 8, 1)
+# The author of a write that a test builds by hand.
+AUTHOR = Author(ACTOR, 'cli')
 # A list holding every case the writes tell apart. The titles name the
 # role each line plays.
 A_LIST = """# A list

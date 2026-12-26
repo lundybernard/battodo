@@ -23,13 +23,14 @@ class ListCreationTests(TestCase):
 
     @patch(f'{SRC}.Changeset', autospec=True)
     def test_write(t, changeset: MagicMock) -> None:
-        changes = Mock(spec=['write'])
-        changeset.from_mutation.return_value = changes
+        t.assertEqual(t.lc.warnings, ())
 
-        t.lc.write()
+        t.lc.write(sentinel.author)
 
         changeset.from_mutation.assert_called_once_with(t.lc)
-        changes.write.assert_called_once_with()
+        write = changeset.from_mutation.return_value.write
+        write.assert_called_once_with(sentinel.author)
+        t.assertIs(t.lc.warnings, write.return_value)
 
     @patch(f'{SRC}.ListText', autospec=True)
     @patch(f'{SRC}.ListState', autospec=True)
@@ -80,42 +81,45 @@ class ListCreationTests(TestCase):
         with t.subTest('a file with the name, also one that is no list'):
             lstat.side_effect = None
 
-            with t.assertRaises(ValueError) as caught:
+            with t.assertRaises(list_creation.RefusalError) as caught:
                 t.lc._refuse()
 
             t.assertEqual(
                 str(caught.exception),
                 "'/a-source/a-list.md' exists: btodo does not overwrite it",
             )
+            t.assertEqual(caught.exception.field, 'list_name')
 
         with t.subTest('a list with the name'):
             t.source.states = {'a-list': sentinel.state}
 
-            with t.assertRaises(ValueError) as caught:
+            with t.assertRaises(list_creation.RefusalError) as caught:
                 t.lc._refuse()
 
             t.assertEqual(
                 str(caught.exception), "the list 'a-list' exists already"
             )
+            t.assertEqual(caught.exception.field, 'list_name')
 
         with t.subTest('lists that the journal does not hold yet'):
             refusal = ValueError('no import')
             t.source.refuse_unimported.side_effect = refusal
 
-            with t.assertRaises(ValueError) as caught:
+            with t.assertRaises(ValueError) as unimported:
                 t.lc._refuse()
 
-            t.assertIs(caught.exception, refusal)
+            t.assertIs(unimported.exception, refusal)
 
         with t.subTest('a name that no list file can have'):
             names_a_list.return_value = False
 
-            with t.assertRaises(ValueError) as caught:
+            with t.assertRaises(list_creation.RefusalError) as caught:
                 t.lc._refuse()
 
             t.assertEqual(
                 str(caught.exception), "no list file can be named 'a-list'"
             )
+            t.assertEqual(caught.exception.field, 'list_name')
             names_a_list.assert_called_with('a-list')
 
     def test_lists_read(t) -> None:

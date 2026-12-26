@@ -14,7 +14,15 @@ from ..lib import (
     update_item,
 )
 from ..messages import MESSAGES
-from .command import Command, Noun
+from ..present import (
+    CloseReceiptView,
+    HistoryJsonView,
+    HistoryView,
+    ItemJsonView,
+    ItemView,
+    TaskReceiptView,
+)
+from .command import Command, Noun, ReadCommand, WriteCommand
 from .options import new_task, output_form
 
 
@@ -36,15 +44,25 @@ def _selector() -> ArgumentParser:
 
 
 def show() -> Command:
-    return Command('task.show', get_item, output_form())
+    return ReadCommand(
+        'task.show', get_item, ItemView, ItemJsonView, output_form()
+    )
 
 
 def history() -> Command:
-    return Command('task.history', get_history, output_form())
+    return ReadCommand(
+        'task.history',
+        get_history,
+        HistoryView,
+        HistoryJsonView,
+        output_form(),
+    )
 
 
 def update() -> Command:
-    return Command('task.update', update_item, _update_arguments())
+    return WriteCommand(
+        'task.update', update_item, TaskReceiptView, _update_arguments()
+    )
 
 
 def _update_arguments() -> ArgumentParser:
@@ -52,6 +70,7 @@ def _update_arguments() -> ArgumentParser:
     parser.add_argument(
         '-p', '--priority', help=MESSAGES['task.update.priority.help']
     )
+    parser.add_argument('--loe', help=MESSAGES['task.update.loe.help'])
     parser.add_argument('--due', help=MESSAGES['task.update.due.help'])
     parser.add_argument('--repeat', help=MESSAGES['task.update.repeat.help'])
     parser.add_argument('--tags', help=MESSAGES['task.update.tags.help'])
@@ -73,7 +92,9 @@ def _update_arguments() -> ArgumentParser:
 
 
 def done() -> Command:
-    return Command('task.done', complete_item, _done_arguments())
+    return WriteCommand(
+        'task.done', complete_item, CloseReceiptView, _done_arguments()
+    )
 
 
 def _done_arguments() -> ArgumentParser:
@@ -90,7 +111,9 @@ def _done_arguments() -> ArgumentParser:
 
 
 def note() -> Command:
-    return Command('task.note', annotate_item, _note_arguments())
+    return WriteCommand(
+        'task.note', annotate_item, TaskReceiptView, _note_arguments()
+    )
 
 
 def _note_arguments() -> ArgumentParser:
@@ -106,4 +129,4 @@ def _note_arguments() -> ArgumentParser:
 
 
 def add() -> Command:
-    return Command('task.add', add_subtask, new_task())
+    return WriteCommand('task.add', add_subtask, TaskReceiptView, new_task())

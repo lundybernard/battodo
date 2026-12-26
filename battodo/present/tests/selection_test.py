@@ -177,33 +177,24 @@ class RowViewTests(TestCase):
     """Unit tests for battodo.present.selection._RowView."""
 
     def setUp(t) -> None:
-        t.task = Mock(spec=['title', 'loe', 'due', 'earliest_due'])
+        t.task = Mock(spec=['title', 'loe'])
         t.task.title = 'A task'
         t.task.loe = 2
-        t.task.due = None
-        t.task.earliest_due = None
 
         t.row = Mock(spec=Row)
         t.row.task = t.task
-        t.row.today = TODAY
         t.row.rank = 4.25
         t.row.priority = 3.0
         t.row.subtasks = 0
-        t.row.parsed_due = None
+        t.row.due_label = ''
+        t.row.due_below = False
 
         t.rv = _RowView(t.row)
 
     @patch.object(_RowView, '_due_mark', new_callable=PropertyMock)
-    @patch.object(_RowView, '_due_label', new_callable=PropertyMock)
     @patch.object(_RowView, '_badge', new_callable=PropertyMock)
-    def test_cells(
-        t,
-        badge: PropertyMock,
-        due_label: PropertyMock,
-        due_mark: PropertyMock,
-    ) -> None:
+    def test_cells(t, badge: PropertyMock, due_mark: PropertyMock) -> None:
         badge.return_value = ''
-        due_label.return_value = ''
         due_mark.return_value = ''
 
         with t.subTest('rank and priority are shown to one decimal'):
@@ -220,7 +211,7 @@ class RowViewTests(TestCase):
             t.assertEqual(ret[3], 'A task (+1)')
 
         with t.subTest('and the due column carries its label and its mark'):
-            due_label.return_value = 'OVERDUE'
+            t.row.due_label = 'OVERDUE'
             due_mark.return_value = ' (+)'
 
             ret = t.rv.cells
@@ -251,50 +242,13 @@ class RowViewTests(TestCase):
             ret = t.rv._badge
             t.assertEqual(ret, ' (+2)')
 
-    def test_due_label(t) -> None:
-        cases = {
-            'no due date reads as nothing at all': (None, None, ''),
-            'a date already past is called out': (
-                '2026-08-04',
-                date(2026, 8, 4),
-                'OVERDUE',
-            ),
-            'so is the day itself': ('2026-08-05', TODAY, 'TODAY'),
-            'a date still ahead shows as written': (
-                '2026-08-20',
-                date(2026, 8, 20),
-                '2026-08-20',
-            ),
-            'and a date the parser cannot read shows verbatim': (
-                'YYYY-MM-DD',
-                None,
-                'YYYY-MM-DD',
-            ),
-        }
-
-        for name, (due, parsed, expected) in cases.items():
-            with t.subTest(name):
-                t.task.earliest_due = due
-                t.row.parsed_due = parsed
-                ret = t.rv._due_label
-                t.assertEqual(ret, expected)
-
     def test__due_mark(t) -> None:
-        with t.subTest('no due date takes no mark'):
+        with t.subTest('the date of the task itself takes no mark'):
             ret = t.rv._due_mark
-            t.assertEqual(ret, '')
-
-        with t.subTest('nor does the date of the task itself'):
-            t.task.due = '2026-08-20'
-            t.task.earliest_due = '2026-08-20'
-
-            ret = t.rv._due_mark
-
             t.assertEqual(ret, '')
 
         with t.subTest('the date of a subtask takes one'):
-            t.task.due = '2026-08-20'
-            t.task.earliest_due = '2026-08-04'
+            t.row.due_below = True
 
             ret = t.rv._due_mark
 

@@ -4,6 +4,7 @@ from datetime import date
 from functools import cached_property
 from pathlib import Path
 
+from ..author import Author
 from ..journal import ADDED_EVENT, Event
 from ..lists import TodoList, TodoSource
 from ..parser import TaskNode, TodoDocument
@@ -43,10 +44,11 @@ class Addition:
         self._today = today
         self._description = description
         self._attrs = attrs
+        self.warnings: tuple[str, ...] = ()
 
-    def write(self) -> None:
+    def write(self, author: Author) -> None:
         """Write the list, its log records and its events."""
-        Changeset.from_mutation(self).write()
+        self.warnings = Changeset.from_mutation(self).write(author)
 
     @property
     def lists(self) -> dict[Path, str]:
@@ -58,10 +60,10 @@ class Addition:
         ------
         ListError
             `list_name` names no discovered list.
-        ValueError
+        RefusalError
             A supplied `P`, `LOE`, `DUE`, `REPEAT` or `TAGS` is refused,
             or the title or a description line is refused.
-            `RepeatError`, a ValueError, covers a `REPEAT` that gives no
+            `RepeatError` covers a `REPEAT` that gives no
             next date.
         """
         text = self._text
@@ -124,7 +126,7 @@ class Addition:
         return {
             **self._supplied.ordered,
             'ADDED': self._today.isoformat(),
-            'ID': self._new_id,
+            'ID': self.task_id,
         }
 
     @property
@@ -133,7 +135,7 @@ class Addition:
         return SuppliedFields(self._raw_fields, self._today)
 
     @cached_property
-    def _new_id(self) -> str:
+    def task_id(self) -> str:
         """A new id. Cached: drawn at random, so every read names one."""
         return self._source.draw_task_id()
 
@@ -148,7 +150,7 @@ class Addition:
         return [
             TaskEvent(
                 ADDED_EVENT,
-                self._new_id,
+                self.task_id,
                 self._block.node,
                 self.path.stem,
                 delta=self._block.delta,
@@ -178,10 +180,11 @@ class SubtaskAddition:
         self._raw_fields = fields
         self._description = description
         self._attrs = attrs
+        self.warnings: tuple[str, ...] = ()
 
-    def write(self) -> None:
+    def write(self, author: Author) -> None:
         """Write the list, its log records and its events."""
-        Changeset.from_mutation(self).write()
+        self.warnings = Changeset.from_mutation(self).write(author)
 
     @property
     def lists(self) -> dict[Path, str]:
@@ -191,11 +194,11 @@ class SubtaskAddition:
 
         Raises
         ------
-        ValueError
+        RefusalError
             A supplied field value is refused.
         SelectionError
             The parent's selector does not name exactly one open task.
-        ValueError
+        RefusalError
             The title or a description line is refused.
         """
         text = self._text
@@ -257,7 +260,7 @@ class SubtaskAddition:
         then the id. No `[ADDED:]` is stamped: rank reads the add date,
         and only a top-level task is ranked.
         """
-        return {**self._supplied.ordered, 'ID': self._new_id}
+        return {**self._supplied.ordered, 'ID': self.task_id}
 
     @property
     def _supplied(self) -> 'SuppliedFields':
@@ -288,7 +291,7 @@ class SubtaskAddition:
         return ' ' * (self._parent_node.indent + SUBTASK_INDENT)
 
     @cached_property
-    def _new_id(self) -> str:
+    def task_id(self) -> str:
         """A new id. Cached: drawn at random, so every read names one."""
         return self._parent.source.draw_task_id()
 
@@ -317,7 +320,7 @@ class SubtaskAddition:
         """
         return TaskEvent(
             ADDED_EVENT,
-            self._new_id,
+            self.task_id,
             self._block.node,
             self.path.stem,
             delta=self._block.delta,

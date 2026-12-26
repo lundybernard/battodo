@@ -4,6 +4,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import Any
 
+from ..author import Author
 from ..journal import UPDATED_EVENT, Event
 from ..parser import Ancestry, TodoDocument
 from ..supplied import SuppliedEdit
@@ -38,16 +39,17 @@ class Reopen:
         self._supplied = supplied
         self._attrs = attrs
         self._with_subtasks = with_subtasks
+        self.warnings: tuple[str, ...] = ()
 
-    def write(self) -> None:
+    def write(self, author: Author) -> None:
         """Write the list and its events.
 
         Raises
         ------
-        ValueError, SelectionError, ListError
+        RefusalError, SelectionError, ListError
             As `lists` raises them, before the first write.
         """
-        Changeset.from_mutation(self).write()
+        self.warnings = Changeset.from_mutation(self).write(author)
 
     @property
     def lists(self) -> dict[Path, str]:
@@ -57,7 +59,7 @@ class Reopen:
 
         Raises
         ------
-        ValueError
+        RefusalError
             A supplied value is refused, the journal has an unreadable
             line, the selector names several closed tasks, a subtask is
             given a list or a field only the top-level task carries, no
@@ -91,7 +93,7 @@ class Reopen:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The journal has an unreadable line, the selector names
             several closed tasks, or no list is named, and no list and no
             record holds the line of a subtask.
@@ -102,6 +104,11 @@ class Reopen:
             discovered list.
         """
         return self._restoration.path
+
+    @property
+    def task_id(self) -> str:
+        """The id of the task that the reopen names, from its stream."""
+        return self._restoration.stream.task_id
 
     @cached_property
     def _restoration(self) -> Restoration:
@@ -197,7 +204,7 @@ class Reopen:
 
         Raises
         ------
-        ValueError, SelectionError, ListError
+        RefusalError, SelectionError, ListError
             As `lists` raises them.
         """
         return self._document.lines[self._restoration.node.raw_index]
@@ -211,7 +218,7 @@ class Reopen:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The journal has an unreadable line, the selector names
             several closed tasks, no list and no record holds the line of
             a subtask, a supplied value is refused, or the title or a

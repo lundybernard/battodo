@@ -67,6 +67,7 @@ class TaskSelectionTests(TestCase):
         """The message a failed resolution carries."""
         with t.assertRaises(SelectionError) as caught:
             _ = selection.record
+        t.assertEqual(caught.exception.field, 'selector')
         return str(caught.exception)
 
     @patch(f'{SRC}.Selector', autospec=True)
@@ -137,6 +138,90 @@ class TaskSelectionTests(TestCase):
                 "'title' matches 2 open tasks: "
                 "\"The quote's title\", 'The other title'",
             )
+
+    def test_require_id(t) -> None:
+        t.child.fields = {'ID': 'Ab12'}
+        carrier = TaskRecord(t.path, t.doc, [t.parent, t.child])
+        t.sibling.title = 'A task that quotes Ab12'
+        quoting = TaskRecord(t.path, t.doc, [t.sibling])
+        selection = TaskSelection(t.source, 'Ab12')
+
+        for name, records in {
+            'the one task with the id': [carrier],
+            'several tasks with it, which a write refuses': [carrier, carrier],
+        }.items():
+            with t.subTest(name):
+                selection.records = records
+                selection.require_id()
+
+        for name, records in {
+            'no open task answers': [],
+            'a title alone holds the text': [quoting],
+        }.items():
+            with t.subTest(name):
+                selection.records = records
+
+                with t.assertRaises(SelectionError) as caught:
+                    selection.require_id()
+
+                t.assertEqual(
+                    str(caught.exception), "no open task has the id 'Ab12'"
+                )
+                t.assertEqual(caught.exception.field, 'selector')
+
+    def test_has_open_id(t) -> None:
+        t.child.fields = {'ID': 'zz01ab'}
+        t.sibling.title = 'A task that quotes zz01ab'
+        carrier = TaskRecord(t.path, t.doc, [t.parent, t.child])
+        quoting = TaskRecord(t.path, t.doc, [t.sibling])
+        selection = TaskSelection(t.source, 'zz01ab')
+        cases = {
+            'one of two tasks has the id': ([quoting, carrier], True),
+            'a title alone holds the text': ([quoting], False),
+            'no open task answers': ([], False),
+        }
+        for name, (records, expected) in cases.items():
+            with t.subTest(name):
+                selection.records = records
+                ret = selection.has_open_id
+                t.assertIs(ret, expected)
+
+    def test_checked_off(t) -> None:
+        t.child.fields = {'ID': 'zz01ab'}
+        t.checked.fields = {'ID': 'cc02ab'}
+        cases = {
+            'the id of a checked-off task': ('cc02ab', True),
+            'the id of an open task': ('zz01ab', False),
+            'the title of a checked-off task': ('Checked subtask', False),
+        }
+        for name, (selector, expected) in cases.items():
+            with t.subTest(name):
+                ret = TaskSelection(t.source, selector).checked_off
+                t.assertIs(ret, expected)
+
+    def test_by_id(t) -> None:
+        t.parent.title = 'A task that quotes zz01ab'
+        t.child.fields = {'ID': 'zz01ab'}
+        t.checked.fields = {'ID': 'cc02ab'}
+        other = Path('/a-source/b-list.md')
+        cases = {
+            'the open task with the id, and no title that quotes it': (
+                'zz01ab',
+                t.path,
+                t.child,
+            ),
+            'a closed task has the id': ('cc02ab', t.path, None),
+            'a title alone holds the text': (
+                'A task that quotes',
+                t.path,
+                None,
+            ),
+            'another list has the id': ('zz01ab', other, None),
+        }
+        for name, (selector, path, expected) in cases.items():
+            with t.subTest(name):
+                ret = TaskSelection(t.source, selector).by_id(path)
+                t.assertIs(ret, expected)
 
 
 class TaskRecordTests(TestCase):
@@ -230,6 +315,7 @@ class SelectorTests(TestCase):
                 "selector ' ' is empty: name a task by its [ID:] value, "
                 'or by a part of its title',
             )
+            t.assertEqual(caught.exception.field, 'selector')
 
         for text, refusal in {
             '': "selector '' is empty: name a task by its [ID:] value, "
@@ -244,6 +330,7 @@ class SelectorTests(TestCase):
                     selector.matches([])
 
                 t.assertEqual(str(caught.exception), refusal)
+                t.assertEqual(caught.exception.field, 'selector')
 
     def test__in_title(t) -> None:
         cases = {

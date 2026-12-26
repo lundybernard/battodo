@@ -5,6 +5,7 @@ from unittest.mock import MagicMock, Mock, PropertyMock, call, patch, sentinel
 
 from ..history import (
     HistoryEntry,
+    RefusalError,
     StreamSelection,
     TaskHistory,
     TaskStream,
@@ -39,6 +40,11 @@ class TaskHistoryTests(TestCase):
         t.assertEqual(ret._selector, 'a selector')
         t.assertIs(ret._zone, sentinel.zone)
 
+    def test_require_id(t):
+        t.th._selection = Mock(spec=['require_id'])
+        t.th.require_id()
+        t.th._selection.require_id.assert_called_once_with()
+
     @patch.object(TaskHistory, '_stream', new_callable=PropertyMock)
     def test_task_id(t, stream: PropertyMock) -> None:
         stream.return_value = Mock(spec=['task_id'], task_id='ta01ab')
@@ -47,19 +53,26 @@ class TaskHistoryTests(TestCase):
 
     @patch(f'{SRC}.StreamSelection', autospec=True)
     @patch.object(TaskHistory, '_streams', new_callable=PropertyMock)
-    def test_stream(
+    def test_selection(
         t,
         streams: PropertyMock,
         stream_selection: MagicMock,
     ) -> None:
         streams.return_value = sentinel.streams
 
-        ret = t.th._stream
+        ret = t.th._selection
+        again = t.th._selection
 
         stream_selection.assert_called_once_with(
             sentinel.streams, 'a selector'
         )
-        t.assertIs(ret, stream_selection.return_value.stream)
+        t.assertIs(ret, stream_selection.return_value)
+        t.assertIs(again, ret)
+
+    def test_stream(t):
+        t.th._selection = Mock(spec=['stream'])
+        ret = t.th._stream
+        t.assertIs(ret, t.th._selection.stream)
 
     @patch(f'{SRC}.TaskStream', autospec=True)
     def test_streams(t, task_stream: MagicMock) -> None:
@@ -142,6 +155,34 @@ class StreamSelectionTests(TestCase):
         t.tied.seq, t.later.seq = 5, 6
         t.ss = StreamSelection(sentinel.streams, 'a selector')
 
+    @patch.object(StreamSelection, 'candidates', new_callable=PropertyMock)
+    def test_require_id(t, candidates: PropertyMock) -> None:
+        selection = StreamSelection(sentinel.streams, 'tt01ab')
+
+        with t.subTest('the stream with the id'):
+            candidates.return_value = [t.tied]
+            selection.require_id()
+
+        for name, found in {
+            'no stream answers': [],
+            'titles alone hold the text': [t.early, t.later],
+        }.items():
+            with t.subTest(name):
+                candidates.reset_mock()
+                candidates.return_value = found
+
+                with t.assertRaises(RefusalError) as caught:
+                    selection.require_id()
+
+                t.assertEqual(
+                    type(caught.exception).__name__, 'SelectionError'
+                )
+                t.assertEqual(
+                    str(caught.exception),
+                    "no task in the journal has the id 'tt01ab'",
+                )
+                t.assertEqual(caught.exception.field, 'selector')
+
     @patch.object(StreamSelection, '_choices', 'the choices')
     @patch.object(StreamSelection, 'candidates', new_callable=PropertyMock)
     def test_stream(t, candidates: PropertyMock) -> None:
@@ -164,10 +205,11 @@ class StreamSelectionTests(TestCase):
             with t.subTest(name):
                 candidates.return_value = found
 
-                with t.assertRaises(ValueError) as caught:
+                with t.assertRaises(RefusalError) as caught:
                     _ = t.ss.stream
 
                 t.assertEqual(str(caught.exception), message)
+                t.assertEqual(caught.exception.field, 'selector')
 
     @patch(f'{SRC}.Selector', autospec=True)
     def test_candidates(t, selector: MagicMock) -> None:
@@ -206,7 +248,7 @@ def a_stream(task_id: str, title: str, day: int) -> Any:
 
     Its last event is the `day`-th of the journal.
     """
-    stream = Mock(spec=['task_id', 'title', 'day', 'seq'])
+    stream = Mock(spec=['task_id', 'title', 'day', 'seq', 'closed'])
     stream.task_id, stream.title = task_id, title
     stream.day, stream.seq = date(2026, 9, day), day
     return stream
@@ -217,6 +259,18 @@ class TaskStreamTests(TestCase):
 
     def setUp(t) -> None:
         t.ts = TaskStream('task/ta01ab', [], ZONE)
+
+    @patch.object(TaskStream, 'from_journal', autospec=True)
+    def test_closed_from_journal(t, from_journal: MagicMock) -> None:
+        early, late = a_stream('et01ab', '', 1), a_stream('lt01ab', '', 2)
+        still_open = a_stream('ot01ab', '', 3)
+        early.closed, late.closed, still_open.closed = True, True, False
+        from_journal.return_value = [early, still_open, late]
+
+        ret = TaskStream.closed_from_journal(sentinel.journal, sentinel.zone)
+
+        t.assertEqual(ret, [late, early])
+        from_journal.assert_called_once_with(sentinel.journal, sentinel.zone)
 
     def test_from_journal(t) -> None:
         journal = Mock(

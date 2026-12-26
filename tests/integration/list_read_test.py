@@ -21,40 +21,41 @@ class ListReadTests(TestCase):
     """Contract tests for the list reads of the battodo.lib task changes."""
 
     def test_reads(t) -> None:
-        """One read of each list, and one more of each list it writes.
+        """Two reads of each list, and one more of each list it writes.
 
-        The second read compares the new text with the file.
+        The write reads each list, and compares each new text with its
+        file. The receipt then reads each list for the task.
         """
         cases = {
             'an add writes its list': (
                 partial(add_item, list_name='a-list', title='A new task'),
+                3,
                 2,
-                1,
             ),
             'a subtask writes the list of its parent': (
                 partial(add_subtask, selector='aa01aa', title='A new task'),
+                3,
                 2,
-                1,
             ),
             'a note writes the list of its task': (
                 partial(annotate_item, selector='aa01aa', text='A note'),
+                3,
                 2,
-                1,
             ),
             'a move writes both lists': (
                 partial(update_item, selector='bb02bb', list_name='a-list'),
-                2,
-                2,
+                3,
+                3,
             ),
             'a completion writes the list of its task': (
                 partial(complete_item, selector='bb02bb'),
-                1,
                 2,
+                3,
             ),
             'a reopen writes the list of its record': (
                 partial(update_item, selector='cc03cc'),
-                1,
                 2,
+                3,
             ),
         }
 
@@ -69,7 +70,7 @@ class ListReadTests(TestCase):
                     '- [ ] Another task [ID:bb02bb]',
                     '- [ ] A closed task [ID:cc03cc]',
                 )
-                complete_item(conf, NOW, selector='cc03cc')
+                complete_item(conf, NOW, front_end='cli', selector='cc03cc')
 
                 with patch.object(
                     Path,
@@ -77,7 +78,7 @@ class ListReadTests(TestCase):
                     autospec=True,
                     side_effect=Path.read_text,
                 ) as read_text:
-                    change(conf, NOW)
+                    change(conf, NOW, front_end='cli')
 
                 read = [call.args[0].stem for call in read_text.mock_calls]
                 t.assertEqual(read.count('a-list'), a_list)

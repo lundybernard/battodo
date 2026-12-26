@@ -6,6 +6,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import Any
 
+from ..author import Author
 from ..journal import ADDED_EVENT, Event
 from ..lists import TodoList, TodoSource
 from ..parser import TaskNode, TodoDocument
@@ -22,8 +23,9 @@ class Backfill:
     def __init__(self, source: TodoSource, today: date) -> None:
         self._source = source
         self.today = today
+        self.warnings: tuple[str, ...] = ()
 
-    def write(self) -> None:
+    def write(self, author: Author) -> None:
         """Write each list that holds a task to stamp.
 
         After an import, the lists are one write: a list file that fails is
@@ -33,35 +35,35 @@ class Backfill:
 
         Raises
         ------
-        ValueError
+        RefusalError
             A list changed since the read. When it changed during the
             writes, the lists written before it keep their stamps.
         """
         if self._source.imported:
-            if self.lists:
-                self._changeset.write()
+            if self._lists:
+                self.warnings = self._changeset.write(author)
             return
-        for listed in self.lists:
+        for listed in self._lists:
             listed.refuse_changed()
-        for listed in self.lists:
-            listed.write()
+        for listed in self._lists:
+            listed.write(author)
 
     @property
     def _changeset(self) -> Changeset:
         """The changes of every list. Each event names its own list file."""
         return Changeset(
-            {listed.path: listed.text for listed in self.lists},
-            [event for listed in self.lists for event in listed.events],
-            self.lists[0].path,
+            {listed.path: listed.text for listed in self._lists},
+            [event for listed in self._lists for event in listed.events],
+            self._lists[0].path,
             self._source.path,
-            dict(ChainMap(*(listed.lists_read for listed in self.lists))),
+            dict(ChainMap(*(listed.lists_read for listed in self._lists))),
         )
 
     @cached_property
-    def lists(self) -> list['ListBackfill']:
+    def _lists(self) -> list['ListBackfill']:
         """The discovered lists that hold a task to stamp, by name.
 
-        Cached: the write changes the lists the report of it reads.
+        Cached: the write changes the lists that `stamped` counts.
         """
         found = [
             ListBackfill(self._source, todo, self.today)
@@ -72,6 +74,11 @@ class Backfill:
             for backfilled in found
                 if backfilled.tasks
         ]  # fmt: skip
+
+    @property
+    def stamped(self) -> dict[str, int]:
+        """The count of the tasks to stamp, by the name of the list file."""
+        return {listed.path.name: len(listed.tasks) for listed in self._lists}
 
 
 class ListBackfill:
@@ -95,14 +102,14 @@ class ListBackfill:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The list changed. The error names its file.
         """
         Changeset.from_mutation(self).refuse_changed()
 
-    def write(self) -> None:
+    def write(self, author: Author) -> None:
         """Write the list, its log records and its events."""
-        Changeset.from_mutation(self).write()
+        Changeset.from_mutation(self).write(author)
 
     @property
     def lists(self) -> dict[Path, str]:

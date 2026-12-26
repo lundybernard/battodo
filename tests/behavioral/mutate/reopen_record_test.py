@@ -55,7 +55,9 @@ class ReopenRecordTests(TestCase):
             conf: Any = configured({'source_dir': str(source)})
             before = files(source)
 
-            update_item(conf, TODAY_MORNING, selector='cs01ab')
+            update_item(
+                conf, TODAY_MORNING, front_end='cli', selector='cs01ab'
+            )
 
             text = (
                 '# a-list\n\n## Open\n\n'
@@ -121,7 +123,9 @@ class ReopenRecordTests(TestCase):
                 conf: Any = configured({'source_dir': str(source)})
                 before = files(source)
 
-                update_item(conf, TODAY_MORNING, selector='cs01ab')
+                update_item(
+                    conf, TODAY_MORNING, front_end='cli', selector='cs01ab'
+                )
 
                 text = (
                     '# another-list\n\n## Open\n\n'
@@ -190,7 +194,9 @@ class ReopenRecordTests(TestCase):
                 journal_events(source, a_step_close('cs01ab'), *records)
                 conf: Any = configured({'source_dir': str(source)})
 
-                update_item(conf, TODAY_MORNING, selector=selector)
+                update_item(
+                    conf, TODAY_MORNING, front_end='cli', selector=selector
+                )
 
                 text = f'# a-list\n\n## Open\n\n{A_TASK}\n{block}'
                 t.assertEqual(files(source), {'a-list': text})

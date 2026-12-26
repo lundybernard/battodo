@@ -1,8 +1,7 @@
 """The list files that btodo generates from the journal (ADR 0009)."""
 
-import sys
-
 from ..lists import TodoList, TodoSource
+from ..refusal import RefusalError
 from ..replay import SourceReplay
 from .replacement import Replacement
 
@@ -21,32 +20,39 @@ class ListFiles:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The error names the first such file, and its first different
             line.
         """
         edits = SourceReplay(self._source).edits
         if edits:
-            raise ValueError(
+            raise RefusalError(
                 f'{edits[0]}: undo the edit, or remove the file, then look '
-                'at the task: repeat the command only if the journal lacks '
+                'at the task: repeat the change only if the journal lacks '
                 'the change'
             )
 
-    def generate(self) -> None:
+    def generate(self) -> tuple[str, ...]:
         """Write each list file that differs from the journal.
 
-        A file that btodo cannot write is a warning on stderr and no error,
-        because the journal holds the change.
+        A file that btodo cannot write is a warning and no error, because
+        the journal holds the change.
+
+        Returns
+        -------
+        tuple[str, ...]
+            A warning of one line for each file that failed.
         """
+        warnings = []
         for todo in self._outdated:
             try:
                 Replacement(todo.path, todo.text).write()
             except (OSError, ValueError) as error:
-                sys.stderr.write(
+                warnings.append(
                     f'warning: {error}; the journal holds the change: '
-                    'do not repeat the command\n'
+                    'do not repeat the change'
                 )
+        return tuple(warnings)
 
     @property
     def _outdated(self) -> list[TodoList]:

@@ -19,6 +19,8 @@ from batconf.types import ConfigP, SourceInterfaceP
 from battodo.rank import DEFAULT_DUE_CURVE
 from battodo.view import TOP_N
 
+from .refusal import RefusalError
+
 # Every lookup path starts here, so a CLI argument carries this prefix to
 # resolve as config.
 CONFIG_ROOT = 'battodo'
@@ -67,12 +69,16 @@ class GlobalConfig:
     `loglevel` names a level for the standard library logger. Its
     default silences every record below an error. `format` names the
     form of the output: text for a terminal, json for an agent.
+
+    `actor` is the name that each new journal record gives its writer.
+    Empty means the name of the account that runs the process (ADR 0038).
     """
 
     view: ViewConfig
     source_dir: str = '~/todo'
     loglevel: str = 'ERROR'
     format: str = 'text'
+    actor: str = ''
 
 
 class ConfigFile:
@@ -169,7 +175,7 @@ def current_time(conf: Configuration) -> datetime:
 
     Raises
     ------
-    ValueError
+    RefusalError
         The configured name is not a zone the system knows.
     """
     return datetime.now(time_zone(conf))
@@ -182,7 +188,7 @@ def time_zone(conf: Configuration) -> tzinfo:
 
     Raises
     ------
-    ValueError
+    RefusalError
         The configured name is not a zone the system knows.
     """
     try:
@@ -194,4 +200,6 @@ def time_zone(conf: Configuration) -> tzinfo:
     try:
         return ZoneInfo(name)
     except (ZoneInfoNotFoundError, ValueError) as exp:
-        raise ValueError(f'{ZONE_ERROR}: {name!r}') from exp
+        raise RefusalError(
+            f'{ZONE_ERROR}: {name!r}', field='view.time_zone'
+        ) from exp

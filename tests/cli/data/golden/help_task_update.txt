@@ -1,4 +1,4 @@
-usage: btodo task <selector> update [-h] [-p PRIORITY] [--due DUE] [--repeat REPEAT] [--tags TAGS] [--title TITLE] [--description DESCRIPTION] [--attrs ATTRS] [--note NOTE] [--list LIST_NAME] [--with-subtasks]
+usage: btodo task <selector> update [-h] [-p PRIORITY] [--loe LOE] [--due DUE] [--repeat REPEAT] [--tags TAGS] [--title TITLE] [--description DESCRIPTION] [--attrs ATTRS] [--note NOTE] [--list LIST_NAME] [--with-subtasks]
 
 change the fields or the title of one task
 
@@ -6,6 +6,7 @@ options:
   -h, --help            show this help message and exit
   -p, --priority PRIORITY
                         new priority multiplier, 0 and up
+  --loe LOE             new level of effort, a whole number of 1 or more; None removes it
   --due DUE             new due date, YYYY-MM-DD; None removes it
   --repeat REPEAT       new recurrence: Nd, Nw, weekly:DAY or monthly:N; None removes it
   --tags TAGS           replacement comma-separated tags; None removes them

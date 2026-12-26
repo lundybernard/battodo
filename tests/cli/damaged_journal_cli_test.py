@@ -52,7 +52,11 @@ ADDED_RECORD = {
     'schema_version': 1,
     'occurred_at': '2026-08-05T17:30:00+00:00',
     'recorded_at': '2026-08-05T17:30:00+00:00',
-    'metadata': {'actor': 'agent', 'source_file': 'chores.md'},
+    'metadata': {
+        'actor': 'agent',
+        'front_end': 'cli',
+        'source_file': 'chores.md',
+    },
     'payload': {
         'delta': {'ADDED': [None, '2026-08-05'], 'ID': [None, 'bb22bb']},
         'snapshot': {

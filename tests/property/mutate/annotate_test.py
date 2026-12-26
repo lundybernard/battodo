@@ -8,6 +8,7 @@ from hypothesis import strategies as st
 
 from battodo.lib import annotate_item
 from battodo.parser import TodoDocument
+from battodo.refusal import RefusalError
 
 from ..task_test import Answer
 from .inputs import (
@@ -32,10 +33,10 @@ from .model import (
     path_of,
     reached,
     snapshot,
-    sought,
     source_lists,
     written,
 )
+from .reopening import named_open
 
 
 class AnnotateItemTests(TestCase):
@@ -50,7 +51,7 @@ class AnnotateItemTests(TestCase):
         log = data.draw(logs())
         given = data.draw(note_inputs())
         before = Source(lists, log, [])
-        found = sought(lists, selector)
+        found = named_open(before, selector)
         expected = foreseen(annotated, before, found, given)
 
         with written(before) as directory:
@@ -89,7 +90,7 @@ def annotated(
     """
     attrs = attributes(given)
     if not attrs:
-        raise ValueError('nothing to note: give a note or an attribute')
+        raise RefusalError('nothing to note: give a note or an attribute')
     file, text, ancestry = reached(found)
     node = ancestry[-1]
     task_id = node.task_id or next(new_ids())

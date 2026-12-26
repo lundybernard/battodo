@@ -5,6 +5,7 @@ from typing import Any
 from unittest import TestCase
 
 from battodo.lib import complete_item, get_item, get_view
+from battodo.present import ItemJsonView
 from tests.environment import NOW, configured
 from tests.import_script import files
 from tests.sources import source_dir
@@ -18,9 +19,7 @@ class GetItemTests(TestCase):
 
     def setUp(t) -> None:
         t.source = source_dir(t)
-        t.conf: Any = configured(
-            {'source_dir': str(t.source), 'format': 'json'}
-        )
+        t.conf: Any = configured({'source_dir': str(t.source)})
 
     def test_description(t) -> None:
         with t.subTest('a ### heading in Open is a line of the task above'):
@@ -78,13 +77,13 @@ class GetItemTests(TestCase):
 
     def item(t, selector: str) -> dict[str, Any]:
         """The item that `selector` names."""
-        return loads(get_item(t.conf, NOW, selector=selector))
+        item = get_item(t.conf, NOW, selector=selector)
+        return loads(ItemJsonView(item).json)
 
     def titles(t) -> list[str]:
         """The titles of the top-level tasks, the highest rank first."""
-        view = loads(get_view(t.conf, NOW, show_all=True))
-        (category,) = view['categories']
-        return [task['title'] for task in category['tasks']]
+        (category,) = get_view(t.conf, NOW, show_all=True).categories
+        return [row.task.title for row in category.rows]
 
 
 class CompleteItemTests(TestCase):
@@ -99,7 +98,7 @@ class CompleteItemTests(TestCase):
             )
             conf: Any = configured({'source_dir': str(source)})
 
-            complete_item(conf, NOW, selector='Second task')
+            complete_item(conf, NOW, front_end='cli', selector='Second task')
 
             t.assertEqual(
                 files(source)['a-list'],

@@ -24,6 +24,7 @@ from itertools import pairwise
 from math import isfinite
 
 from .parser import TaskNode, parse_date
+from .refusal import RefusalError
 
 # An absent `P` reads as NEUTRAL, not zero, so an unprioritized item still
 # ranks by its dates.
@@ -132,7 +133,7 @@ def parse_curve(value: str) -> Curve:
 
     Raises
     ------
-    ValueError
+    RefusalError
         A segment is not a whole number of days and a finite factor of
         0 or more, or two segments name the same day.
     """
@@ -140,7 +141,10 @@ def parse_curve(value: str) -> Curve:
     for segment in value.split(','):
         days, factor = parse_point(segment)
         if days in points:
-            raise ValueError(f'{CURVE_DAY_ERROR}: {segment.strip()!r}')
+            raise RefusalError(
+                f'{CURVE_DAY_ERROR}: {segment.strip()!r}',
+                field='view.rank_due_curve',
+            )
         points[days] = factor
     return sorted(points.items())
 
@@ -150,7 +154,7 @@ def parse_point(segment: str) -> tuple[int, float]:
 
     Raises
     ------
-    ValueError
+    RefusalError
         The segment is not a whole number of days and a finite factor
         of 0 or more.
     """
@@ -159,8 +163,12 @@ def parse_point(segment: str) -> tuple[int, float]:
         days_text, factor_text = text.split(':')
         days, factor = int(days_text), float(factor_text)
     except ValueError:
-        raise ValueError(f'{CURVE_ERROR}: {text!r}') from None
+        raise RefusalError(
+            f'{CURVE_ERROR}: {text!r}', field='view.rank_due_curve'
+        ) from None
     if not isfinite(factor) or factor < 0:
-        raise ValueError(f'{CURVE_ERROR}: {text!r}')
+        raise RefusalError(
+            f'{CURVE_ERROR}: {text!r}', field='view.rank_due_curve'
+        )
     # A factor of -0 passes the bound; abs reads it as 0.0.
     return days, abs(factor)

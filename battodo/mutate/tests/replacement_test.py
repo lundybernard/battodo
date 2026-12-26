@@ -4,7 +4,7 @@ from pathlib import Path
 from unittest import TestCase
 from unittest.mock import MagicMock, Mock, call, patch, sentinel
 
-from ..replacement import Replacement, _open_private
+from ..replacement import RefusalError, Replacement, _open_private
 
 SRC = 'battodo.mutate.replacement'
 PATH = Path('/a-source/a-list.md')
@@ -74,7 +74,7 @@ class ReplacementTests(TestCase):
             create.reset_mock()
             t.rp._text = 'caf\udce9'
 
-            with t.assertRaises(ValueError):
+            with t.assertRaises(RefusalError):
                 t.rp.write()
 
             create.assert_not_called()
@@ -87,7 +87,7 @@ class ReplacementTests(TestCase):
         with t.subTest('a text that UTF-8 cannot hold'):
             t.rp._text = 'caf\udce9'
 
-            with t.assertRaises(ValueError) as caught:
+            with t.assertRaises(RefusalError) as caught:
                 t.rp.refuse_unencodable()
 
             t.assertEqual(
@@ -96,6 +96,7 @@ class ReplacementTests(TestCase):
                 "encode character '\\udce9' in position 3: surrogates not "
                 'allowed',
             )
+            t.assertIsNone(caught.exception.field)
 
     @patch('builtins.open', autospec=True)
     def test__create(t, opened: MagicMock) -> None:

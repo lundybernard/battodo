@@ -1,6 +1,7 @@
 from argparse import Namespace
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
+from pathlib import Path
 from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import Mock, call, patch, sentinel
@@ -8,7 +9,12 @@ from unittest.mock import Mock, call, patch, sentinel
 from ..main import (
     BATCLI,
     ArgumentParser,
+    NestedMoveError,
+    OpenTaskError,
+    RepeatingSubtaskError,
+    UninitializedError,
     _command_inputs,
+    _error_text,
     _set_log_level,
     argparser,
 )
@@ -92,20 +98,27 @@ class BATCLITests(TestCase):
 
         args = argparser().parse_args([])
         args.command = Mock(spec=['output'])
-        args.command.output.side_effect = Exception('boom')
+        error = Exception('boom')
+        args.command.output.side_effect = error
         parser = Mock(ArgumentParser)
         parser.parse_args.return_value = args
         out, err = StringIO(), StringIO()
 
         with (
             patch(f'{SRC}.argparser', autospec=True, return_value=parser),
+            patch(
+                f'{SRC}._error_text',
+                autospec=True,
+                return_value='the text of the error',
+            ) as error_text,
             redirect_stdout(out),
             redirect_stderr(err),
         ):
             BATCLI([])
 
         with t.subTest('the message goes to stderr'):
-            t.assertEqual(err.getvalue(), 'boom\n')
+            error_text.assert_called_once_with(error)
+            t.assertEqual(err.getvalue(), 'the text of the error\n')
 
         with t.subTest('stdout stays parseable for a consumer'):
             t.assertEqual(out.getvalue(), '')
@@ -196,3 +209,54 @@ class CommandInputsTests(TestCase):
         ret = _command_inputs(args)
 
         t.assertEqual(ret, {'an_input': 'a value', 'an_absent_input': None})
+
+
+class ErrorTextTests(TestCase):
+    """Unit tests for battodo.cli.main._error_text."""
+
+    def test_refusals(t) -> None:
+        cases: dict[type[Exception], tuple[tuple[object, ...], str]] = {
+            UninitializedError: (
+                (Path('/a-directory'),),
+                (
+                    "'/a-directory' is not a btodo source: run btodo init, or "
+                    'correct source_dir'
+                ),
+            ),
+            RepeatingSubtaskError: (
+                ('A task', "'A step' [ID:st01aa]", 'st01aa'),
+                (
+                    "'A task' has a repeating subtask, 'A step' [ID:st01aa]: "
+                    'remove its repeat first with task st01aa update --repeat '
+                    'None'
+                ),
+            ),
+            NestedMoveError: (
+                ('A step',),
+                (
+                    "'A step' is a subtask: --list moves a top-level task, "
+                    'and its subtasks with it'
+                ),
+            ),
+            OpenTaskError: (
+                ('a selector',),
+                (
+                    "'a selector' names an open task: --with-subtasks reopens "
+                    'a closed task and its subtasks'
+                ),
+            ),
+        }
+        for refusal, (values, expected) in cases.items():
+            with t.subTest(refusal.__name__):
+                error = refusal(*values)
+
+                ret = _error_text(error)
+
+                t.assertEqual(ret, expected)
+
+    def test_other_error(t) -> None:
+        error = Exception('boom')
+
+        ret = _error_text(error)
+
+        t.assertEqual(ret, 'boom')

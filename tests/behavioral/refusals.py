@@ -7,6 +7,7 @@ Not named `*_test.py`, so the discovery pattern imports it without
 collecting it.
 """
 
+import re
 from collections.abc import Callable, Mapping
 from datetime import datetime
 from itertools import combinations_with_replacement
@@ -17,11 +18,8 @@ from types import MappingProxyType
 from typing import Any, NamedTuple
 from unittest import TestCase
 
-from battodo.completed import CompletedError
 from battodo.journal import Journal
-from battodo.lists import ListError, UninitializedError
-from battodo.selector import SelectionError
-from battodo.view.selection import SourceError
+from battodo.lib import RefusalError
 from tests.environment import TZ, configured
 from tests.sources import held, make_source
 from tests.sources import write as write_list
@@ -51,40 +49,45 @@ class Refusal(NamedTuple):
     """One rule: what breaks it, and the text that refuses it.
 
     The inputs of the call break it, or the configured values do.
+    `field` is the input or the configuration item that the refusal
+    names.
     """
 
     rule: str
     inputs: dict[str, str | bool | None]
     text: str
     settings: Mapping[str, str] = MappingProxyType({})
+    field: str | None = None
 
 
 MISSING = Refusal(
-    'selector', {'selector': 'missing'}, "no open task matches 'missing'"
+    'selector',
+    {'selector': 'missing'},
+    "no open task matches 'missing'",
+    field='selector',
 )
 EMPTY = Refusal(
     'empty selector',
     {'selector': ''},
     "selector '' is empty: name a task by its [ID:] value, or by a part of "
     'its title',
+    field='selector',
 )
 NO_HOME = Refusal(
     'home',
     {},
     'Could not determine home directory.',
     {'source_dir': '~no-such-user/todo'},
+    field='source_dir',
 )
-# What a call of battodo.lib raises to refuse. An unknown home directory is
-# a RuntimeError of `Path.expanduser`.
-REFUSED = (
-    CompletedError,
-    ListError,
-    RuntimeError,
-    SelectionError,
-    SourceError,
-    UninitializedError,
-    ValueError,
+# An option or a command of the CLI, which only the CLI names.
+CLI_WORDS = re.compile(
+    r'--[a-z]|\bthe command\b'
+    r'|\bbtodo (view|task|list|backfill|completed|init|skill)\b'
+    r'|\btask \S+ (show|history|update|done|note|add)\b'
 )
+# What a call of battodo.lib raises to refuse.
+REFUSED = RefusalError
 
 
 def source_and_fixture(t: TestCase) -> tuple[Path, Path]:
@@ -119,7 +122,7 @@ def source_and_fixture(t: TestCase) -> tuple[Path, Path]:
 # `t.source` and `t.fixture`.
 def assert_order(
     t,
-    call: Callable[..., str],
+    call: Callable[..., object],
     refusals: list[Refusal],
     **settings: str,
 ) -> None:
@@ -129,7 +132,8 @@ def assert_order(
     does not refuse fails its own pairs only. The label of a pair
     replaces the label of an outer `subTest`, so each outer one
     passes `case=`. `settings` are the configured values of every
-    pair.
+    pair. The refusal holds the field of the first rule, and no word
+    of the CLI.
     """
     settings = {'source_dir': str(t.source), **settings}
     for first, later in combinations_with_replacement(refusals, 2):
@@ -144,6 +148,8 @@ def assert_order(
                 call(conf, NOW, **inputs)
 
             t.assertEqual(str(caught.exception), first.text)
+            t.assertEqual(caught.exception.field, first.field)
+            t.assertNotRegex(str(caught.exception), CLI_WORDS)
             t.assertEqual(held(t.source), before)
 
 

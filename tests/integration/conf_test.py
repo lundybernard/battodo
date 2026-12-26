@@ -69,6 +69,33 @@ class ConfigFileSearchTests(TestCase):
             t.assertEqual(conf.source_dir, '/given')
 
 
+class ActorTests(TestCase):
+    """Contract tests for the configuration item `actor`."""
+
+    def test_actor(t) -> None:
+        _, project, _ = enter_search_dirs(t)
+        (project / 'battodo.toml').write_text(
+            '[batconf]\n'
+            'default_env = "test"\n'
+            '\n'
+            '[test.battodo]\n'
+            'actor = "a-writer"\n',
+            encoding='utf-8',
+        )
+        # The value of the variable, and the name that the run reads.
+        cases = {
+            'an empty variable leaves the config file': ('', 'a-writer'),
+            'the variable outranks the config file': ('agent', 'agent'),
+        }
+        for name, (value, expected) in cases.items():
+            with (
+                t.subTest(name),
+                patch.dict(environ, {'BATTODO_ACTOR': value}),
+            ):
+                conf = get_config()
+                t.assertEqual(conf.actor, expected)
+
+
 class TimeZoneTests(TestCase):
     """Contract tests for battodo.conf.time_zone."""
 

@@ -1,8 +1,9 @@
 """Every string the CLI displays, keyed by a stable id.
 
-Pure data: no logic, no imports, no formatting. The CLI in `cli/` holds
-the structure -- flags, dests, choices, defaults -- and looks its wording
-up here, so a translation is a second catalog rather than a
+Pure data: no logic, no imports, no formatting. The text of a refusal
+holds the names of its values in braces, which the CLI fills. The CLI in
+`cli/` holds the structure -- flags, dests, choices, defaults -- and looks
+its wording up here, so a translation is a second catalog rather than a
 second parser.
 
 Ids are `{command}.{argument}.{kind}`, or `{command}.{kind}` for a
@@ -32,6 +33,17 @@ MESSAGES = {
     'cli.commands.description': 'for details on a command, write --help after'
     ' it',
     'cli.commands.metavar': '<command>',
+    # The refusals whose remedy is a command or an option. The values of each
+    # refusal fill the names in braces.
+    'cli.uninitialized.refusal': "'{path}' is not a btodo source: run btodo"
+    ' init, or correct source_dir',
+    'cli.repeating_subtask.refusal': '{title!r} has a repeating subtask,'
+    ' {subtask}: remove its repeat first with task {selector} update'
+    ' --repeat None',
+    'cli.nested_move.refusal': '{title!r} is a subtask: --list moves a'
+    ' top-level task, and its subtasks with it',
+    'cli.open_task.refusal': '{selector!r} names an open task:'
+    ' --with-subtasks reopens a closed task and its subtasks',
     # The arguments that several commands share.
     'shared.format.help': 'output format: text for a terminal, json for'
     ' agents',
@@ -64,6 +76,8 @@ MESSAGES = {
     'task.update.description': 'change the fields or the title of one task',
     'task.update.help': 'for details use task <selector> update --help',
     'task.update.priority.help': 'new priority multiplier, 0 and up',
+    'task.update.loe.help': 'new level of effort, a whole number of 1 or more;'
+    ' None removes it',
     'task.update.due.help': 'new due date, YYYY-MM-DD; None removes it',
     'task.update.repeat.help': 'new recurrence: Nd, Nw, weekly:DAY or'
     ' monthly:N; None removes it',

@@ -7,6 +7,7 @@ from battodo.mutate import SubtaskAddition
 from tests.events import as_journaled, journaled
 from tests.samples import (
     A_LIST,
+    AUTHOR,
     DESCRIPTION,
     NO_ID_TASK,
     TODAY,
@@ -49,7 +50,7 @@ class SubtaskAdditionTests(TestCase):
         )
 
     def test_write(t) -> None:
-        t.sa.write()
+        t.sa.write(AUTHOR)
 
         written = (t.source / 'a-list.md').read_text(encoding='utf-8')
 
@@ -64,7 +65,7 @@ class SubtaskAdditionTests(TestCase):
             write_list(source, 'a-list', '- [ ] A parent with no id [P:1]')
             added = subtask(source, 'A parent with no id')
 
-            added.write()
+            added.write(AUTHOR)
 
             written = (source / 'a-list.md').read_text(encoding='utf-8')
             t.assertEqual(

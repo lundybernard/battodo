@@ -5,6 +5,8 @@ from unittest.mock import MagicMock, PropertyMock, call, patch, sentinel
 from ..completed_log import CompletedLog
 from .samples import SOURCE
 
+SRC = 'battodo.completed_log'
+
 
 class CompletedLogTests(TestCase):
     """Unit tests for battodo.completed_log.CompletedLog."""
@@ -16,8 +18,9 @@ class CompletedLogTests(TestCase):
         ret = t.cl.path
         t.assertEqual(ret, SOURCE / 'completed.md')
 
+    @patch(f'{SRC}.read_utf8', autospec=True)
     @patch.object(CompletedLog, 'path', new_callable=PropertyMock)
-    def test_lead(t, path: PropertyMock) -> None:
+    def test_lead(t, path: PropertyMock, read_utf8: MagicMock) -> None:
         log = MagicMock(spec=Path)
         log.exists.return_value = True
         path.return_value = log
@@ -29,18 +32,22 @@ class CompletedLogTests(TestCase):
         }
         for name, (text, expected) in cases.items():
             with t.subTest(name):
-                log.read_text.return_value = text
+                read_utf8.reset_mock()
+                read_utf8.return_value = text
+
                 ret = t.cl.lead
+
                 t.assertEqual(ret, expected)
+                read_utf8.assert_called_once_with(log)
 
         with t.subTest('a log that is not there yet'):
             log.exists.return_value = False
-            log.read_text.reset_mock()
+            read_utf8.reset_mock()
 
             ret = t.cl.lead
 
             t.assertEqual(ret, '')
-            log.read_text.assert_not_called()
+            read_utf8.assert_not_called()
 
     @patch('battodo.completed_log.write_all', autospec=True)
     @patch('battodo.completed_log.append_to', autospec=True)

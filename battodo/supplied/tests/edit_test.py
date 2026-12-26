@@ -2,7 +2,7 @@ from unittest import TestCase
 from unittest.mock import MagicMock, PropertyMock, patch
 
 from ...tests.samples import TODAY
-from ..edit import SuppliedEdit
+from ..edit import NestedMoveError, SuppliedEdit
 
 SRC = 'battodo.supplied.edit'
 
@@ -62,9 +62,10 @@ class SuppliedEditTests(TestCase):
             ret = t.se._cleared
             t.assertEqual(ret, [])
 
-        with t.subTest('each due date, repeat and tags it names'):
+        with t.subTest('each effort, due date, repeat and tags it names'):
             t.se._raw_fields = {
                 'P': '3',
+                'LOE': 'None',
                 'DUE': 'None',
                 'REPEAT': 'None',
                 'TAGS': 'None',
@@ -72,7 +73,7 @@ class SuppliedEditTests(TestCase):
 
             ret = t.se._cleared
 
-            t.assertEqual(ret, ['DUE', 'REPEAT', 'TAGS'])
+            t.assertEqual(ret, ['LOE', 'DUE', 'REPEAT', 'TAGS'])
 
         with t.subTest('not a priority, which reads the token as a value'):
             t.se._raw_fields = {'P': 'None'}
@@ -173,11 +174,12 @@ class SuppliedEditTests(TestCase):
             with t.subTest('a named list is refused first', name=name):
                 t.se.list_name = name
 
-                with t.assertRaises(ValueError) as caught:
+                with t.assertRaises(NestedMoveError) as caught:
                     t.se.refuse_nested('A subtask')
 
                 t.assertEqual(
                     str(caught.exception),
-                    "'A subtask' is a subtask: --list moves a top-level "
-                    'task, and its subtasks with it',
+                    "'A subtask' is a subtask: only a top-level task moves to "
+                    'another list',
                 )
+                t.assertEqual(caught.exception.field, 'list_name')

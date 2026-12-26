@@ -95,6 +95,15 @@ class ReopenTests(TestCase):
                     [task_open, '      A new note.', step, last_step],
                 ),
             ),
+            'an effort, on a task that closed with none': (
+                {'selector': 'ft01ab', 'loe': '3'},
+                'a-list',
+                with_lines(
+                    A_LIST,
+                    RESTORED_INDEX,
+                    [f'{task_open} [LOE:3]', note, step, last_step],
+                ),
+            ),
             'a scratched task, to the list a reopen names': (
                 {'selector': 'sc01ab', 'list_name': 'another-list'},
                 'another-list',
@@ -133,7 +142,7 @@ class ReopenTests(TestCase):
                 conf: Any = configured({'source_dir': str(source)})
                 before = files(source)
 
-                update_item(conf, TODAY_MORNING, **inputs)
+                update_item(conf, TODAY_MORNING, front_end='cli', **inputs)
 
                 t.assertEqual(files(source), {**before, list_name: text})
 
@@ -162,9 +171,13 @@ class ReopenTests(TestCase):
                 source = a_closed_source(t)
                 conf: Any = configured({'source_dir': str(source)})
 
-                ret = update_item(conf, TODAY_MORNING, **inputs)
+                ret = update_item(
+                    conf, TODAY_MORNING, front_end='cli', **inputs
+                )
 
-                t.assertEqual(ret, f'{line}\n{source}/{list_file}')
+                t.assertEqual(
+                    (ret.entries, ret.path), ((line,), source / list_file)
+                )
 
     def test_new_ids(t) -> None:
         """A reopen with its subtasks gives an id to each step with none."""
@@ -174,7 +187,11 @@ class ReopenTests(TestCase):
             before = files(source)
 
             update_item(
-                conf, TODAY_MORNING, selector='ft01ab', with_subtasks=True
+                conf,
+                TODAY_MORNING,
+                front_end='cli',
+                selector='ft01ab',
+                with_subtasks=True,
             )
 
             *_, fieldless = Journal(source).events
@@ -238,7 +255,11 @@ class ReopenTests(TestCase):
                 conf = configured({'source_dir': str(source)})
 
                 update_item(
-                    conf, TODAY_MORNING, selector=selector, with_subtasks=True
+                    conf,
+                    TODAY_MORNING,
+                    front_end='cli',
+                    selector=selector,
+                    with_subtasks=True,
                 )
 
                 t.assertEqual(files(source), {'a-list': text})
@@ -260,6 +281,7 @@ class ReopenTests(TestCase):
         update_item(
             conf,
             TODAY_MORNING,
+            front_end='cli',
             selector='cs01ab',
             description='A first line.\nA second line.',
             with_subtasks=True,
@@ -302,7 +324,11 @@ class ReopenTests(TestCase):
             before = Journal(source).events
 
             update_item(
-                conf, TODAY_MORNING, selector='db03ef', attrs='a_number=4.50'
+                conf,
+                TODAY_MORNING,
+                front_end='cli',
+                selector='db03ef',
+                attrs='a_number=4.50',
             )
 
             above, named = Journal(source).events[len(before) :]
@@ -324,7 +350,11 @@ class ReopenTests(TestCase):
             before = Journal(source).events
 
             update_item(
-                conf, TODAY_MORNING, selector='ft01ab', with_subtasks=True
+                conf,
+                TODAY_MORNING,
+                front_end='cli',
+                selector='ft01ab',
+                with_subtasks=True,
             )
 
             top, below, fieldless = Journal(source).events[len(before) :]
@@ -349,7 +379,9 @@ class ReopenTests(TestCase):
             conf = configured({'source_dir': str(source)})
             before = Journal(source).events
 
-            update_item(conf, TODAY_MORNING, selector='fs02cd')
+            update_item(
+                conf, TODAY_MORNING, front_end='cli', selector='fs02cd'
+            )
 
             top, named = Journal(source).events[len(before) :]
             t.assertEqual(
@@ -364,7 +396,11 @@ class ReopenTests(TestCase):
             before = Journal(t.source).events
 
             update_item(
-                t.conf, TODAY_MORNING, selector='sc01ab', list_name='a-list'
+                t.conf,
+                TODAY_MORNING,
+                front_end='cli',
+                selector='sc01ab',
+                list_name='a-list',
             )
 
             (event,) = Journal(t.source).events[len(before) :]
@@ -379,6 +415,7 @@ class ReopenTests(TestCase):
             update_item(
                 conf,
                 TODAY_MORNING,
+                front_end='cli',
                 selector='ce01ab',
                 title='A closed task with every field',
                 priority='2',

@@ -20,7 +20,7 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from tests.environment import CLOCK, SOURCE_VAR, TZ
-from tests.sources import temporary_source
+from tests.sources import empty_dir, temporary_source
 
 from .cli_runner import run_cli
 
@@ -103,6 +103,15 @@ class CompletedCommandTests(TestCase):
                 '  "categories": []\n'
                 '}\n',
             )
+
+    def test_completed_unknown_format(t) -> None:
+        """A bad format is named before a directory that is no source."""
+        env = {SOURCE_VAR: str(empty_dir(t)), 'BATTODO_FORMAT': 'xml'}
+
+        out, err, code = run_cli(['completed'], env)
+
+        t.assertEqual(err, "unknown format 'xml'; choose one of text, json\n")
+        t.assertEqual((out, code), ('', 1))
 
     def test_completed_without_a_log(t) -> None:
         """A source with no log is an error a consumer can branch on."""

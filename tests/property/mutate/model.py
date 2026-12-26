@@ -14,10 +14,24 @@ from unittest.mock import Mock, patch
 from hypothesis import strategies as st
 
 from battodo.journal import Journal
+from battodo.lib import (
+    add_item,
+    add_subtask,
+    annotate_item,
+    backfill_items,
+    complete_item,
+    update_item,
+)
 from battodo.lists import ListError
 from battodo.parser import TaskNode, TodoDocument
+from battodo.present import (
+    BackfillReceiptView,
+    CloseReceiptView,
+    TaskReceiptView,
+)
+from battodo.refusal import RefusalError
 from battodo.selector import SelectionError
-from tests.environment import TZ
+from tests.environment import ACTOR, TZ
 from tests.sources import temporary_source
 
 from ..item_test import item_selectors
@@ -42,8 +56,15 @@ NEW_ID_RE = re.compile(r'fresh\[\d{4,}')
 VOLATILE = frozenset({'event_id', 'occurred_at', 'recorded_at'})
 # How a selector that names no open task is refused.
 NO_OPEN_TASK = 'no open task matches'
-# The errors a write refuses with, before it writes anything.
-REFUSALS = (ListError, SelectionError, ValueError)
+# The presenter of the receipt that each write returns.
+VIEWS: dict[Callable[..., Any], Callable[[Any], Any]] = {
+    add_item: TaskReceiptView,
+    add_subtask: TaskReceiptView,
+    annotate_item: TaskReceiptView,
+    backfill_items: BackfillReceiptView,
+    complete_item: CloseReceiptView,
+    update_item: TaskReceiptView,
+}
 
 
 class Source(NamedTuple):
@@ -87,6 +108,15 @@ def sought(lists: dict[str, str], selector: str) -> Answer:
     return next(task for task in tasks if task[2] is found[2])
 
 
+def open_ids(lists: dict[str, str]) -> set[str | None]:
+    """The id of each open task of the lists."""
+    return {
+        ancestry[-1].task_id
+        for *_, ancestry in placed(lists)
+            if not ancestry[-1].done
+    }  # fmt: skip
+
+
 def foreseen(
     model: Callable[..., 'Outcome'],
     before: Source,
@@ -99,7 +129,7 @@ def foreseen(
     """
     try:
         found = model(before, *args)
-    except REFUSALS as error:
+    except RefusalError as error:
         found = Outcome(refusal(error), before)
     return canonical(found)
 
@@ -120,20 +150,22 @@ def written(before: Source) -> Iterator[Path]:
                 event['payload'],
                 actor=event['metadata']['actor'],
                 source_file=event['metadata']['source_file'],
+                front_end=event['metadata']['front_end'],
             )
         yield directory
 
 
 def configuration(directory: Path) -> Mock:
     """A resolved configuration that names `directory` as the source."""
-    conf = Mock(spec=['view', 'source_dir'])
+    conf = Mock(spec=['view', 'source_dir', 'actor'])
     conf.view = Mock(spec=[])
     conf.source_dir = str(directory)
+    conf.actor = ACTOR
     return conf
 
 
 def observed(
-    write: Callable[..., str],
+    write: Callable[..., Any],
     conf: Mock,
     directory: Path,
     **inputs: str | bool | None,
@@ -145,8 +177,10 @@ def observed(
     with patch('battodo.lists.new_task_id', autospec=True) as new_task_id:
         new_task_id.side_effect = drawn_ids(held(directory))
         try:
-            answer = write(conf, NOW, **inputs)
-        except REFUSALS as error:
+            answer = VIEWS[write](
+                write(conf, NOW, front_end='cli', **inputs)
+            ).text
+        except RefusalError as error:
             answer = refusal(error)
     named = answer.replace(str(directory), SOURCE)
     after = held(directory)
@@ -177,7 +211,7 @@ def attributes(given: Attributes) -> dict[str, str]:
 
     Raises
     ------
-    ValueError
+    RefusalError
         A segment holds no `=`, a key is outside the grammar, a value
         is empty or broken across lines, or a key repeats, checked in
         that order.
@@ -186,24 +220,26 @@ def attributes(given: Attributes) -> dict[str, str]:
     for segment in given.segments or []:
         key, sign, value = segment.partition('=')
         if not sign:
-            raise ValueError(f'attribute must read key=value, not {segment!r}')
+            raise RefusalError(
+                f'attribute must read key=value, not {segment!r}'
+            )
         pairs.append((key, value))
     if given.note is not None:
         pairs.append(('note', given.note))
     found: dict[str, str] = {}
     for key, value in pairs:
         if not re.fullmatch(ATTRIBUTE_KEY, key):
-            raise ValueError(
+            raise RefusalError(
                 f'attribute key must be a lowercase identifier, not {key!r}'
             )
         if not value:
-            raise ValueError(f'attribute {key!r} must hold a value')
+            raise RefusalError(f'attribute {key!r} must hold a value')
         if '\n' in value or '\r' in value:
-            raise ValueError(
+            raise RefusalError(
                 f'attribute {key!r} must hold no line break, not {value!r}'
             )
         if key in found:
-            raise ValueError(f'attribute {key!r} is given twice')
+            raise RefusalError(f'attribute {key!r} is given twice')
         found[key] = value
     return found
 
@@ -216,8 +252,11 @@ class Outcome(NamedTuple):
 
 
 def refusal(error: Exception) -> str:
-    """The answer a refused write gives: the error's type and text."""
-    return f'{type(error).__name__}: {error}'
+    """The answer a refused write gives: the error's kind and text."""
+    for kind in (SelectionError, ListError):
+        if isinstance(error, kind):
+            return f'{kind.__name__}: {error}'
+    return f'refused: {error}'
 
 
 def canonical(found: Outcome) -> Any:
@@ -273,7 +312,11 @@ def journal(before: Source, new: list[Appended]) -> list[dict[str, Any]]:
                 'schema_version': 1,
                 'occurred_at': None,
                 'recorded_at': None,
-                'metadata': {'actor': 'agent', 'source_file': event.file},
+                'metadata': {
+                    'actor': 'agent',
+                    'front_end': 'cli',
+                    'source_file': event.file,
+                },
                 'payload': event.payload,
             }
         )

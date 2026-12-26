@@ -129,6 +129,7 @@ class Journal:
         *,
         actor: str,
         source_file: str,
+        front_end: str | None = None,
         occurred_at: str | None = None,
     ) -> dict[str, Any]:
         """Append one event and return its record, as `extend` does."""
@@ -136,6 +137,7 @@ class Journal:
             [Event(event_type, stream_id, payload)],
             actor=actor,
             source_file=source_file,
+            front_end=front_end,
             occurred_at=occurred_at,
         )
         return record
@@ -146,6 +148,7 @@ class Journal:
         *,
         actor: str,
         source_file: str,
+        front_end: str | None = None,
         occurred_at: str | None = None,
     ) -> list[dict[str, Any]]:
         """Append the events as `extended` does, and return their records."""
@@ -153,6 +156,7 @@ class Journal:
             events,
             actor=actor,
             source_file=source_file,
+            front_end=front_end,
             occurred_at=occurred_at,
         ) as records:
             pass
@@ -165,6 +169,7 @@ class Journal:
         *,
         actor: str,
         source_file: str,
+        front_end: str | None = None,
         occurred_at: str | None = None,
     ) -> Iterator[list[dict[str, Any]]]:
         """Append the events in one write, then run the block.
@@ -182,6 +187,9 @@ class Journal:
             The writer that the metadata of each record names.
         source_file : str
             The list file that the metadata of each record names.
+        front_end : str, optional
+            The front end that the metadata of each record names. None
+            leaves the key out.
         occurred_at : str, optional
             The change time, which applies to every event. None is the
             time of the write. A record takes a later time when this one
@@ -211,6 +219,7 @@ class Journal:
                         event.payload,
                         actor=actor,
                         source_file=event.source_file or source_file,
+                        front_end=front_end,
                         occurred_at=occurred_at,
                         recorded_at=recorded_at,
                     )
@@ -235,6 +244,7 @@ class Journal:
         *,
         actor: str,
         source_file: str,
+        front_end: str | None = None,
         occurred_at: str | None,
         recorded_at: str,
     ) -> dict[str, Any]:
@@ -243,6 +253,10 @@ class Journal:
         An `occurred_at` of None is `recorded_at`. The event takes a
         later time when `occurred_at` is not later than the latest event.
         """
+        metadata = {'actor': actor}
+        if front_end is not None:
+            metadata['front_end'] = front_end
+        metadata['source_file'] = source_file
         return {
             'seq': self.next_seq,
             'event_id': str(uuid4()),
@@ -252,10 +266,7 @@ class Journal:
             'schema_version': SCHEMA_VERSION,
             'occurred_at': self._ordered_time(occurred_at or recorded_at),
             'recorded_at': recorded_at,
-            'metadata': {
-                'actor': actor,
-                'source_file': source_file,
-            },
+            'metadata': metadata,
             'payload': payload,
         }
 

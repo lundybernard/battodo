@@ -10,6 +10,7 @@ from ..conf import (
     CONFIG_FILE_ENV_VAR,
     ConfigFile,
     Namespace,
+    RefusalError,
     current_time,
     get_config,
     time_zone,
@@ -318,10 +319,11 @@ class TimeZoneTests(TestCase):
             with t.subTest(name):
                 t.ZoneInfo.side_effect = error
 
-                with t.assertRaises(ValueError) as caught:
+                with t.assertRaises(RefusalError) as caught:
                     time_zone(t.conf)
 
                 t.assertEqual(
                     str(caught.exception),
                     "unknown time zone in view.time_zone: 'Another/Zone'",
                 )
+                t.assertEqual(caught.exception.field, 'view.time_zone')

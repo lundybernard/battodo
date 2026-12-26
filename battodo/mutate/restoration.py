@@ -8,6 +8,7 @@ from ..history import StreamSelection, TaskStream
 from ..journal import Journal
 from ..lists import TodoList
 from ..parser import TaskNode, TodoDocument
+from ..refusal import RefusalError
 from ..selector import SelectionError
 from .recorded_task import RecordedTask
 from .task_reference import TaskReference
@@ -32,7 +33,7 @@ class Restoration:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The journal has an unreadable line, the selector names
             several closed tasks, or no list and no record holds the
             line of a subtask.
@@ -100,7 +101,7 @@ class Restoration:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The journal has an unreadable line, the selector names
             several closed tasks, or no list and no record holds the
             line of a subtask.
@@ -120,7 +121,7 @@ class Restoration:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The journal has an unreadable line, or the selector names
             several closed tasks.
         SelectionError
@@ -128,7 +129,8 @@ class Restoration:
         """
         if not self._selection.candidates:
             raise SelectionError(
-                f'no open task matches {self._task.selector!r}'
+                f'no open task matches {self._task.selector!r}',
+                field='selector',
             )
         return self._selection.stream
 
@@ -156,14 +158,14 @@ class Restoration:
 
         Raises
         ------
-        ValueError
+        RefusalError
             No record holds the line of a subtask. The refusal names the
             parent.
         """
         if not self.stream.nested:
             return self.stream
         if not self._records:
-            raise ValueError(
+            raise RefusalError(
                 f'{self.stream.title!r} is a subtask of {self._parent}, and '
                 'no list and no record of a closed task holds its line'
             )
@@ -210,7 +212,7 @@ class Restoration:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The journal has an unreadable line.
         """
         self._refuse_unreadable_lines()
@@ -223,7 +225,7 @@ class Restoration:
         """
         if not self._journal.unreadable:
             return
-        raise ValueError(
+        raise RefusalError(
             f'no open task matches {self._task.selector!r}; a reopen reads '
             f'the journal, and these lines of {self._journal.path} are '
             f'unreadable: {self._journal.unreadable}'
@@ -240,7 +242,7 @@ class Restoration:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The journal has an unreadable line, the selector names
             several closed tasks, or no list is named, and no list and no
             record holds the line of a subtask.
@@ -258,7 +260,7 @@ class Restoration:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The journal has an unreadable line, the selector names
             several closed tasks, or no list and no record holds the
             line of a subtask.
@@ -278,7 +280,7 @@ class Restoration:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The journal has an unreadable line, the selector names
             several closed tasks, or no list and no record holds the
             line of a subtask.

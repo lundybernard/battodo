@@ -15,7 +15,7 @@ class AddSubtaskTests(TestCase):
 
     def test_refusals(t) -> None:
         # Each case: the inputs, the error, the message.
-        refused: dict[str, tuple[dict[str, str], type[Exception], str]] = {
+        refused: dict[str, tuple[dict[str, Any], type[Exception], str]] = {
             'a parent no selector reaches': (
                 {'selector': 'nothing', 'title': 'A new subtask'},
                 SelectionError,
@@ -63,7 +63,7 @@ class AddSubtaskTests(TestCase):
                 before = held(source)
 
                 with t.assertRaises(error) as caught:
-                    add_subtask(conf, TODAY_MORNING, **inputs)
+                    add_subtask(conf, TODAY_MORNING, front_end='cli', **inputs)
 
                 t.assertEqual(str(caught.exception), message)
                 t.assertEqual(held(source), before)

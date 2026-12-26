@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from .append import append_to, write_all
+from .text_file import read_utf8
 
 COMPLETED_LOG = 'completed.md'
 # Opens the attribute block that ends a completed-log record.
@@ -31,7 +32,7 @@ class CompletedLog:
     @property
     def lead(self) -> str:
         """What precedes a new record: a newline if the log ends mid-line."""
-        existing = self.path.read_text() if self.path.exists() else ''
+        existing = read_utf8(self.path) if self.path.exists() else ''
         return '\n' if existing and not existing.endswith('\n') else ''
 
     @contextmanager
@@ -43,6 +44,8 @@ class CompletedLog:
 
         Raises
         ------
+        RefusalError
+            The log is not UTF-8.
         OSError
             The log cannot be opened, read or written.
         """

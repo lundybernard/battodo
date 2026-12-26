@@ -8,18 +8,19 @@ from hypothesis import assume
 from hypothesis import strategies as st
 
 from battodo.parser import OPEN_HEADING, TaskNode, TodoDocument
+from battodo.refusal import RefusalError
 from battodo.selector import SelectionError
 
-from ..task_test import descend
+from ..task_test import Answer, descend
 from .completion import completed, scratched
 from .fields import (
     DESCRIPTION_INDENT,
     INDENT,
     UPDATE_OPTIONS,
     changed,
+    checked_title,
     describe,
     list_file,
-    refuse_field,
     refuse_root_fields,
     supplied,
     unheld,
@@ -36,8 +37,10 @@ from .model import (
     attributes,
     journal,
     new_ids,
+    open_ids,
     path_of,
     placed,
+    sought,
     source_lists,
     state,
 )
@@ -79,7 +82,7 @@ def closed_sources(draw: st.DrawFn) -> Source:
         close = draw(close_models)
         try:
             after = close(before, named, unnamed, day).source
-        except ValueError:
+        except RefusalError:
             after = scratched(before, named, unnamed, day).source
         # Each close, and the reopen after it, draws new ids of its own.
         old_id = CLOSED_ID.format(number)
@@ -87,6 +90,50 @@ def closed_sources(draw: st.DrawFn) -> Source:
         before = Source(*loads(renamed))
     assume(closes(before))
     return before
+
+
+@st.composite
+def quoted_ids(draw: st.DrawFn) -> tuple[Source, str]:
+    """A source after its closes, and the id of one of the recorded tasks.
+
+    The task is closed, or left its list open with its parent, or is open
+    again under the id. The title of an open task quotes the id, where a
+    task is still open.
+    """
+    before = draw(closed_sources())
+    task_id = draw(st.sampled_from(recorded_ids(before)))
+    places = open_places(before.lists)
+    if not places:
+        return before, task_id
+    place = draw(st.sampled_from(places))
+    file, text, ancestry = placed(before.lists)[place]
+    doc = TodoDocument(text)
+    doc.set_title(ancestry[-1].raw_index, f'A follow-up of {task_id}')
+    lists = {**before.lists, file: doc.text}
+    return before._replace(lists=lists), task_id
+
+
+def named_open(before: Source, selector: str) -> Answer:
+    """The one open task that a write but an update names, or the error.
+
+    A recorded or checked-off id that no open task has matches no title.
+    """
+    done_ids = {
+        ancestry[-1].task_id
+        for *_, ancestry in placed(before.lists)
+            if ancestry[-1].done
+    }  # fmt: skip
+    known_ids = done_ids.union(recorded_ids(before))
+    # A blank selector is refused as an empty one, also where it is an id.
+    if selector.strip() and selector in known_ids - open_ids(before.lists):
+        return f'no open task has the id {selector!r}'
+    return sought(before.lists, selector)
+
+
+def recorded_ids(before: Source) -> list[str]:
+    """The id of each task that an event records, in journal order."""
+    streams = dict.fromkeys(event['stream_id'] for event in before.events)
+    return [stream.removeprefix('task/') for stream in streams]
 
 
 def open_places(lists: dict[str, str]) -> list[int]:
@@ -170,15 +217,14 @@ def reopened(
     if nested(closed):
         if list_name is not None:
             subtask_title = closed['payload']['snapshot']['title']
-            raise ValueError(
-                f'{subtask_title!r} is a subtask: --list moves a top-level '
-                'task, and its subtasks with it'
+            raise RefusalError(
+                f'{subtask_title!r} is a subtask: only a top-level task '
+                'moves to another list'
             )
         refuse_root_fields(fields)
     left, file, doc = restored(before, closed, list_name)
     if title is not None:
-        refuse_field('title', title)
-        title = title.strip()
+        title = checked_title(title)
     lines = updated_lines(description)
     chains = descend(TodoDocument(doc.text).tasks, [])
     task_id = closed_id(closed)
@@ -256,7 +302,7 @@ def named_close(before: Source, selector: str) -> dict[str, Any]:
     ------
     SelectionError
         No closed task matches.
-    ValueError
+    RefusalError
         Several match. The refusal names each, the last day first.
     """
     found = closes(before)
@@ -279,7 +325,7 @@ def named_close(before: Source, selector: str) -> dict[str, Any]:
             f'  {each["payload"]["snapshot"]["title"]}'
             for each in newest
         )
-        raise ValueError(
+        raise RefusalError(
             f'{selector!r} matches {len(named)} tasks in the journal:{lines}'
         )
     return named[0]
@@ -306,7 +352,7 @@ def restored(
     ------
     ListError
         No list carries the name.
-    ValueError
+    RefusalError
         No list and no record holds the line of a subtask.
     """
     task_id = closed_id(closed)
@@ -335,7 +381,7 @@ def recording(before: Source, closed: dict[str, Any]) -> dict[str, Any]:
 
     Raises
     ------
-    ValueError
+    RefusalError
         No snapshot holds the id of a subtask.
     """
     if not nested(closed):
@@ -350,7 +396,7 @@ def recording(before: Source, closed: dict[str, Any]) -> dict[str, Any]:
     if not found:
         title = closed['payload']['snapshot']['title']
         parent = closed['payload']['ancestry'].removesuffix(f' > {title}')
-        raise ValueError(
+        raise RefusalError(
             f'{title!r} is a subtask of {parent!r}, and no list and no '
             'record of a closed task holds its line'
         )

@@ -16,6 +16,7 @@ from ...tests.samples import (
 from ..completion import (
     Completion,
     CompletionLines,
+    RepeatingSubtaskError,
     TaskCompletion,
     TaskNode,
 )
@@ -35,9 +36,14 @@ class CompletionTests(TestCase):
 
     @patch(f'{SRC}.Changeset', autospec=True)
     def test_write(t, changeset: MagicMock) -> None:
-        t.co.write()
+        t.assertEqual(t.co.warnings, ())
+
+        t.co.write(sentinel.author)
+
         changeset.from_mutation.assert_called_once_with(t.co)
-        changeset.from_mutation.return_value.write.assert_called_once_with()
+        write = changeset.from_mutation.return_value.write
+        write.assert_called_once_with(sentinel.author)
+        t.assertIs(t.co.warnings, write.return_value)
 
     @patch.object(Completion, 'path', new_callable=PropertyMock)
     @patch.object(Completion, '_text', new_callable=PropertyMock)
@@ -72,6 +78,12 @@ class CompletionTests(TestCase):
     def test_path(t) -> None:
         ret = t.co.path
         t.assertIs(ret, t.task.path)
+
+    def test_task_id(t) -> None:
+        t.co._lines = Mock(spec=['ids'], ids={1: 'pp02cd', 3: 'zz01ab'})
+        t.task.node.raw_index = 3
+        ret = t.co.task_id
+        t.assertEqual(ret, 'zz01ab')
 
     @patch.object(Completion, '_refuse_repeating_subtask', autospec=True)
     @patch.object(Completion, '_document', new_callable=PropertyMock)
@@ -122,14 +134,16 @@ class CompletionTests(TestCase):
             repeating.reset_mock()
             repeating.return_value = [t.child]
 
-            with t.assertRaises(ValueError) as caught:
+            with t.assertRaises(RepeatingSubtaskError) as caught:
                 t.co._refuse_repeating_subtask()
 
             t.assertEqual(
                 str(caught.exception),
                 "'A task' has a repeating subtask, a name: remove its repeat "
-                'first with task a-selector update --repeat None',
+                'first',
             )
+            t.assertIsNone(caught.exception.field)
+            t.assertEqual(caught.exception.selector, 'a-selector')
 
         with t.subTest('a scratch, which completes nothing'):
             # Nothing to refuse: the call returns.

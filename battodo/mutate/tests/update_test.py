@@ -11,7 +11,7 @@ from ...tests.samples import (
     named_task,
     parent_node,
 )
-from ..update import Update
+from ..update import OpenTaskError, RefusalError, Update
 
 SRC = 'battodo.mutate.update'
 
@@ -27,9 +27,14 @@ class UpdateTests(TestCase):
 
     @patch(f'{SRC}.Changeset', autospec=True)
     def test_write(t, changeset: MagicMock) -> None:
-        t.up.write()
+        t.assertEqual(t.up.warnings, ())
+
+        t.up.write(sentinel.author)
+
         changeset.from_mutation.assert_called_once_with(t.up)
-        changeset.from_mutation.return_value.write.assert_called_once_with()
+        write = changeset.from_mutation.return_value.write
+        write.assert_called_once_with(sentinel.author)
+        t.assertIs(t.up.warnings, write.return_value)
 
     @patch.object(Update, '_joined', new_callable=PropertyMock)
     @patch.object(Update, '_moved', new_callable=PropertyMock)
@@ -414,10 +419,11 @@ class UpdateTests(TestCase):
             edit.return_value.empty = True
             moved.return_value = False
 
-            with t.assertRaises(ValueError) as caught:
+            with t.assertRaises(RefusalError) as unchanged:
                 _ = t.up._checked
 
-            t.assertEqual(str(caught.exception), 'the refusal of no change')
+            t.assertEqual(str(unchanged.exception), 'the refusal of no change')
+            t.assertIsNone(unchanged.exception.field)
 
         # The list is refused beside an edit that changes the task, and each
         # refusal hides the ones above it.
@@ -444,14 +450,15 @@ class UpdateTests(TestCase):
         with t.subTest('--with-subtasks is refused before a value'):
             t.up._with_subtasks = True
 
-            with t.assertRaises(ValueError) as caught:
+            with t.assertRaises(OpenTaskError) as still_open:
                 _ = t.up._checked
 
             t.assertEqual(
-                str(caught.exception),
-                "'a selector' names an open task: --with-subtasks reopens "
-                'a closed task and its subtasks',
+                str(still_open.exception),
+                "'a selector' names an open task: only a closed task reopens "
+                'with its subtasks',
             )
+            t.assertEqual(still_open.exception.field, 'with_subtasks')
 
     def test__id_field(t) -> None:
         with t.subTest('no field, on a task that has an id'):
@@ -501,6 +508,11 @@ class UpdateTests(TestCase):
                 ret,
                 'nothing to update: the task already holds each given value',
             )
+
+    def test_task_id(t) -> None:
+        t.up._task_id = Mock(spec=['value'], value='zz01ab')
+        ret = t.up.task_id
+        t.assertEqual(ret, 'zz01ab')
 
     @patch(f'{SRC}.TaskId', autospec=True)
     @patch.object(Update, 'node', new_callable=PropertyMock)

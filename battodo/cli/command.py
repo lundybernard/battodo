@@ -7,44 +7,15 @@ names the parser of a command as a parent of the parser that it adds.
 import sys
 from argparse import ArgumentParser
 from collections.abc import Callable, Iterable
-from typing import Any
+from datetime import datetime
+from typing import Any, Protocol
 
 from batconf import Configuration
 
 from ..conf import current_time
 from ..lib import get_journal_warning, get_list_warnings
 from ..messages import MESSAGES
-
-# The commands that read the lists: the views, and each write.
-_LIST_COMMANDS = frozenset(
-    {
-        'backfill',
-        'list.add',
-        'list.create',
-        'list.update',
-        'task.add',
-        'task.done',
-        'task.note',
-        'task.show',
-        'task.update',
-        'view',
-    }
-)
-
-# The commands that print the journal warning on every source.
-_JOURNAL_COMMANDS = frozenset(
-    {
-        'backfill',
-        'list.add',
-        'list.create',
-        'list.update',
-        'task.add',
-        'task.done',
-        'task.history',
-        'task.note',
-        'task.update',
-    }
-)
+from .options import is_json
 
 
 def register(
@@ -85,8 +56,8 @@ class Command:
     name : str
         Its id in `MESSAGES`, such as `list.add`. The last part is the word
         for the command on the command line.
-    function : Callable[..., str]
-        The `lib` function that returns the text to print.
+    function : Callable[..., Any]
+        The `lib` function that the command calls.
     *arguments : ArgumentParser
         The parsers that hold the arguments of the command. The `dest` of
         an input is its keyword in `function`. A config option takes its
@@ -98,7 +69,7 @@ class Command:
     def __init__(
         self,
         name: str,
-        function: Callable[..., str],
+        function: Callable[..., Any],
         *arguments: ArgumentParser,
     ) -> None:
         self.name = name
@@ -119,29 +90,24 @@ class Command:
         self._warn(conf)
         now = current_time(conf)
         self._warn_lists(conf)
-        return self._function(conf, now, **inputs)
+        return self._run(conf, now, inputs)
 
     def _warn(self, conf: Configuration) -> None:
-        """Print the journal warning on stderr, for `_JOURNAL_COMMANDS`."""
-        if self.name not in _JOURNAL_COMMANDS:
-            return
-        warning = get_journal_warning(conf)
+        """Print the journal warning of the call on stderr, if it has one."""
+        warning = get_journal_warning(conf, call=self._function.__name__)
         if warning:
             print(warning, file=sys.stderr)
 
     def _warn_lists(self, conf: Configuration) -> None:
-        """Print each list warning on stderr, if the command reads lists.
-
-        After an import, the journal warning comes first for a command
-        that `_warn` skips.
-        """
-        if self.name not in _LIST_COMMANDS:
-            return
-        warnings = get_list_warnings(
-            conf, with_journal=self.name not in _JOURNAL_COMMANDS
-        )
-        for warning in warnings:
+        """Print each list warning of the call on stderr."""
+        for warning in get_list_warnings(conf, call=self._function.__name__):
             print(warning, file=sys.stderr)
+
+    def _run(
+        self, conf: Configuration, now: datetime, inputs: dict[str, Any]
+    ) -> str:
+        """Call the function, and lay its result out, in a subclass."""
+        raise NotImplementedError
 
 
 def _own_parser(name: str, *arguments: ArgumentParser) -> ArgumentParser:
@@ -152,6 +118,97 @@ def _own_parser(name: str, *arguments: ArgumentParser) -> ArgumentParser:
         description=MESSAGES[f'{name}.description'],
         parents=arguments,
     )
+
+
+class WriteCommand(Command):
+    """A command that prints the receipt of a write.
+
+    Parameters
+    ----------
+    name : str
+        Its id in `MESSAGES`, as for a `Command`.
+    function : Callable[..., Any]
+        The `lib` function that returns the receipt.
+    text_view : Callable[[Any], TextView]
+        The presenter of the receipt.
+    *arguments : ArgumentParser
+        The parsers that hold the arguments, as for a `Command`.
+    """
+
+    def __init__(
+        self,
+        name: str,
+        function: Callable[..., Any],
+        text_view: Callable[[Any], 'TextView'],
+        *arguments: ArgumentParser,
+    ) -> None:
+        super().__init__(name, function, *arguments)
+        self._text_view = text_view
+
+    def _run(
+        self, conf: Configuration, now: datetime, inputs: dict[str, Any]
+    ) -> str:
+        """Write, then lay the receipt out."""
+        receipt = self._function(conf, now, front_end='cli', **inputs)
+        return self._present(receipt)
+
+    def _present(self, receipt: Any) -> str:
+        """Print the warnings of the receipt on stderr, and lay it out."""
+        for warning in receipt.warnings:
+            print(warning, file=sys.stderr)
+        return self._text_view(receipt).text
+
+
+class ReadCommand(Command):
+    """A command that prints the object of a read, as text or as JSON.
+
+    Parameters
+    ----------
+    name : str
+        Its id in `MESSAGES`, as for a `Command`.
+    function : Callable[..., Any]
+        The `lib` function that returns the object.
+    text_view, json_view : Callable[[Any], TextView or JsonView]
+        The presenter of the object for each form.
+    *arguments : ArgumentParser
+        The parsers that hold the arguments, as for a `Command`.
+    """
+
+    def __init__(
+        self,
+        name: str,
+        function: Callable[..., Any],
+        text_view: Callable[[Any], 'TextView'],
+        json_view: Callable[[Any], 'JsonView'],
+        *arguments: ArgumentParser,
+    ) -> None:
+        super().__init__(name, function, *arguments)
+        self._text_view = text_view
+        self._json_view = json_view
+
+    def _run(
+        self, conf: Configuration, now: datetime, inputs: dict[str, Any]
+    ) -> str:
+        """Check the form, then read the object and lay it out."""
+        as_json = is_json(conf)
+        found = self._function(conf, now, **inputs)
+        if as_json:
+            return self._json_view(found).json
+        return self._text_view(found).text
+
+
+class TextView(Protocol):
+    """A presenter that lays an object out as text."""
+
+    @property
+    def text(self) -> str: ...
+
+
+class JsonView(Protocol):
+    """A presenter that lays an object out as a JSON document."""
+
+    @property
+    def json(self) -> str: ...
 
 
 class Noun:

@@ -24,7 +24,11 @@ class AddItemTests(TestCase):
 
             with t.assertRaises(ListError) as unlisted:
                 add_item(
-                    conf, TODAY_MORNING, list_name='a-missing-list', title='X'
+                    conf,
+                    TODAY_MORNING,
+                    front_end='cli',
+                    list_name='a-missing-list',
+                    title='X',
                 )
 
             t.assertEqual(
@@ -43,6 +47,7 @@ class AddItemTests(TestCase):
                 add_item(
                     conf,
                     TODAY_MORNING,
+                    front_end='cli',
                     list_name='a-list',
                     title='A new task',
                     description='A line.\n\nA line.',
@@ -82,6 +87,7 @@ class AddItemTests(TestCase):
                     add_item(
                         conf,
                         TODAY_MORNING,
+                        front_end='cli',
                         list_name='a-list',
                         title='X',
                         **field,
@@ -116,7 +122,11 @@ class AddItemTests(TestCase):
 
                 with t.assertRaises(ValueError) as caught:
                     add_item(
-                        conf, TODAY_MORNING, list_name='a-list', title=title
+                        conf,
+                        TODAY_MORNING,
+                        front_end='cli',
+                        list_name='a-list',
+                        title=title,
                     )
 
                 t.assertEqual(str(caught.exception), message)

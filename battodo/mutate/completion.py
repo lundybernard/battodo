@@ -6,9 +6,11 @@ from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
+from ..author import Author
 from ..journal import COMPLETED_EVENT, SCRATCHED_EVENT, Event
 from ..lists import TodoSource
 from ..parser import Ancestry, TaskNode, TodoDocument
+from ..refusal import RepeatingSubtaskError
 from ..repeat import next_due
 from .changeset import Changeset, LogEntry
 from .task_event import TaskEvent
@@ -37,16 +39,17 @@ class Completion:
         self._task = task
         self._attrs = attrs
         self._scratched = scratched
+        self.warnings: tuple[str, ...] = ()
 
-    def write(self) -> None:
+    def write(self, author: Author) -> None:
         """Write the list, its log records and its events.
 
         Raises
         ------
-        SelectionError, ValueError, RepeatError
+        SelectionError, RefusalError, RepeatError
             As `lists` raises them, before the first write.
         """
-        Changeset.from_mutation(self).write()
+        self.warnings = Changeset.from_mutation(self).write(author)
 
     @property
     def lists(self) -> dict[Path, str]:
@@ -58,7 +61,7 @@ class Completion:
         ------
         SelectionError
             The selector does not name exactly one open task.
-        ValueError
+        RefusalError
             An open subtask below a completed task repeats.
         RepeatError
             A completed recurring task carries a `[REPEAT:]` btodo cannot
@@ -89,6 +92,11 @@ class Completion:
         return self._task.path
 
     @property
+    def task_id(self) -> str:
+        """The id of the task that the close names, a new one included."""
+        return self._lines.ids[self._task.node.raw_index]
+
+    @property
     def _text(self) -> str:
         """The list once the completion is written."""
         self._refuse_repeating_subtask()
@@ -101,10 +109,10 @@ class Completion:
         """
         if self._scratched or not self._repeating_subtasks:
             return
-        raise ValueError(
-            f'{self._task.node.title!r} has a repeating subtask, '
-            f'{self._subtask_name}: remove its repeat first with task '
-            f'{self._subtask_selector} update --repeat None'
+        raise RepeatingSubtaskError(
+            self._task.node.title,
+            self._subtask_name,
+            self._subtask_selector,
         )
 
     @property

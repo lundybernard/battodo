@@ -9,15 +9,17 @@ from hypothesis import strategies as st
 
 from battodo.lib import update_item
 from battodo.parser import TaskNode, TodoDocument
+from battodo.refusal import RefusalError
+from battodo.selector import SelectionError
 
 from ..task_test import LIST_FILE, Answer
 from .fields import (
     CLEARABLE_FIELDS,
     UPDATE_OPTIONS,
     changed,
+    checked_title,
     describe,
     list_file,
-    refuse_field,
     refuse_root_fields,
     supplied,
     unheld,
@@ -48,6 +50,7 @@ from .model import (
     list_selectors,
     new_ids,
     observed,
+    open_ids,
     path_of,
     reached,
     snapshot,
@@ -81,6 +84,7 @@ class UpdateItemTests(TestCase):
         list_name = data.draw(optional_names)
         mostly_false = either(st.just(False), st.booleans())
         with_subtasks = data.draw(mostly_false)
+        reopen = data.draw(st.booleans())
         unnamed = Attributes(None, None)
         some_attributes = either(st.just(unnamed), supplied_attributes())
         given = data.draw(some_attributes)
@@ -96,6 +100,7 @@ class UpdateItemTests(TestCase):
             list_name,
             selector,
             with_subtasks,
+            reopen,
         )
 
         with written(before) as directory:
@@ -110,6 +115,7 @@ class UpdateItemTests(TestCase):
                 note=given.note,
                 list_name=list_name,
                 with_subtasks=with_subtasks,
+                reopen=reopen,
             )
 
         t.assertEqual(ret, expected)
@@ -207,6 +213,40 @@ class UpdateItemTests(TestCase):
                 directory,
                 selector=selector,
                 with_subtasks=with_subtasks,
+            )
+
+        t.assertEqual(ret, expected)
+
+    @given(st.data())
+    def test_reopen_off(t, data: st.DataObject) -> None:
+        before = data.draw(closed_sources())
+        every_close = closes(before)
+        closed = data.draw(st.sampled_from(every_close))
+        selector = data.draw(closed_selectors(closed))
+        title = data.draw(whole_titles())
+        expected = foreseen(
+            updated,
+            before,
+            sought(before.lists, selector),
+            title,
+            {},
+            None,
+            Attributes(None, None),
+            None,
+            selector,
+            False,
+            False,
+        )
+
+        with written(before) as directory:
+            conf = configuration(directory)
+            ret = observed(
+                update_item,
+                conf,
+                directory,
+                selector=selector,
+                title=title,
+                reopen=False,
             )
 
         t.assertEqual(ret, expected)
@@ -349,23 +389,27 @@ def updated(
     list_name: str | None,
     selector: str,
     with_subtasks: bool,
+    reopen: bool = True,
 ) -> 'Outcome':
     """The task with the named fields and title written over its own.
 
     A description named replaces its description lines, and an empty
-    one clears them. A due date, a repeat or tags of None clear the
-    field. A field value, a title or a description that the task holds
+    one clears them. An effort, a due date, a repeat or tags of None clear
+    the field. A field value, a title or a description that the task holds
     is no change, and so is a clear of a field it does not carry. A task
     with no id is given one.
     The event carries the attributes. A top-level task bound for another
     list takes its whole block there, last in the open section. An open
-    task refuses the subtasks of a reopen.
+    task refuses the subtasks of a reopen. With `reopen` False, only the id
+    of an open task names one.
     """
     attrs = attributes(given)
     fields = supplied(options, UPDATE_OPTIONS)
     if not selector.strip():
         # The update refuses a blank selector before it reads the edit.
         reached(found)
+    if not reopen and selector not in open_ids(before.lists):
+        raise SelectionError(f'no open task has the id {selector!r}')
     if isinstance(found, str) and found.startswith(NO_OPEN_TASK):
         # No open task answers, so the update reopens a closed one.
         return reopened(
@@ -379,9 +423,9 @@ def updated(
             with_subtasks,
         )
     if with_subtasks:
-        raise ValueError(
-            f'{selector!r} names an open task: --with-subtasks reopens a '
-            'closed task and its subtasks'
+        raise RefusalError(
+            f'{selector!r} names an open task: only a closed task reopens '
+            'with its subtasks'
         )
     # The lines below drop each held value, so this reads the named inputs
     # first.
@@ -393,9 +437,8 @@ def updated(
         *_, ancestry = reached_task(found, list_name, fields)
         values = unheld(values, ancestry[-1])
     if title is not None:
-        refuse_field('title', title)
+        title = checked_title(title)
         *_, ancestry = reached_task(found, list_name, fields)
-        title = title.strip()
         title = None if title == ancestry[-1].title else title
     lines = updated_lines(description)
     if lines is not None:
@@ -407,11 +450,11 @@ def updated(
     moves = target is not None and target != reached(found)[0]
     if not values and title is None and lines is None and not moves:
         if unnamed:
-            raise ValueError(
+            raise RefusalError(
                 'nothing to update: name a field, a title, a description or '
                 'a list'
             )
-        raise ValueError(
+        raise RefusalError(
             'nothing to update: the task already holds each given value'
         )
     file, text, ancestry = reached_task(found, list_name, fields)
@@ -470,7 +513,7 @@ def reached_task(
     ------
     SelectionError
         The selector reached no open task, or several.
-    ValueError
+    RefusalError
         A subtask is given a list or a field only the top-level task
         carries.
     """
@@ -478,9 +521,9 @@ def reached_task(
     node = ancestry[-1]
     if len(ancestry) > 1:
         if list_name is not None:
-            raise ValueError(
-                f'{node.title!r} is a subtask: --list moves a top-level '
-                'task, and its subtasks with it'
+            raise RefusalError(
+                f'{node.title!r} is a subtask: only a top-level task moves '
+                'to another list'
             )
         refuse_root_fields(fields)
     return file, text, ancestry

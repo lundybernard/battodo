@@ -3,7 +3,7 @@ from unittest import TestCase
 from unittest.mock import MagicMock, PropertyMock, patch
 
 from ...tests.samples import TODAY
-from ..fields import SuppliedFields
+from ..fields import RefusalError, SuppliedFields
 
 SRC = 'battodo.supplied.fields'
 
@@ -85,7 +85,7 @@ class SuppliedFieldsTests(TestCase):
 
             ret = t.sf._read
 
-            plain_text.assert_called_with('TAGS', 'a-tag')
+            plain_text.assert_called_with('TAGS', 'a-tag', 'tags')
             in_order = [
                 ('P', '3'),
                 ('LOE', None),
@@ -105,38 +105,45 @@ class SuppliedFieldsTests(TestCase):
             t.assertEqual(ret['DUE'], '2026-09-01')
 
         parse_date.return_value = None
-        next_due.side_effect = ValueError('a refused recurrence')
+        next_due.side_effect = RefusalError(
+            'a refused recurrence', field='repeat'
+        )
         # The tags hold a `]`, so `_tags` refuses a read of them too.
         plain_text.return_value.checked = 'a]tag'
         refused = {
             'a priority is read first': (
                 {'REPEAT': 'often', 'DUE': 'x', 'LOE': '0', 'P': 'high'},
                 "P must be a whole number, not 'high'",
+                'priority',
             ),
             'a level of effort is read before a due date': (
                 {'REPEAT': 'often', 'DUE': 'x', 'LOE': '0'},
                 "LOE must be a whole number of 1 or more, not '0'",
+                'loe',
             ),
             'a due date is read before a recurrence': (
                 {'REPEAT': 'often', 'DUE': 'x'},
                 "DUE must be an ISO date, not 'x'",
+                'due',
             ),
             'a recurrence is read before the tags': (
                 {'TAGS': 'a]tag', 'REPEAT': 'often'},
                 'a refused recurrence',
+                'repeat',
             ),
         }
-        for name, (fields, message) in refused.items():
+        for name, (fields, message, field) in refused.items():
             with t.subTest(name):
                 next_due.reset_mock()
                 parse_date.reset_mock()
                 plain_text.reset_mock()
                 t.sf._raw_fields = fields
 
-                with t.assertRaises(ValueError) as caught:
+                with t.assertRaises(RefusalError) as caught:
                     _ = t.sf._read
 
                 t.assertEqual(str(caught.exception), message)
+                t.assertEqual(caught.exception.field, field)
 
     def test_priority(t) -> None:
         with t.subTest('the priority, as given'):
@@ -163,10 +170,11 @@ class SuppliedFieldsTests(TestCase):
             with t.subTest(name):
                 t.sf._raw_fields = {'P': value}
 
-                with t.assertRaises(ValueError) as caught:
+                with t.assertRaises(RefusalError) as caught:
                     _ = t.sf._priority
 
                 t.assertEqual(str(caught.exception), message)
+                t.assertEqual(caught.exception.field, 'priority')
 
     def test__raw_priority(t) -> None:
         with t.subTest('the value as given'):
@@ -217,10 +225,11 @@ class SuppliedFieldsTests(TestCase):
             with t.subTest(name):
                 t.sf._raw_fields = {'LOE': value}
 
-                with t.assertRaises(ValueError) as caught:
+                with t.assertRaises(RefusalError) as caught:
                     _ = t.sf._loe
 
                 t.assertEqual(str(caught.exception), message)
+                t.assertEqual(caught.exception.field, 'loe')
 
     def test__raw_loe(t) -> None:
         with t.subTest('the value as given'):
@@ -265,10 +274,11 @@ class SuppliedFieldsTests(TestCase):
                 parsed_due.return_value = None
                 t.sf._raw_fields = {'DUE': value}
 
-                with t.assertRaises(ValueError) as caught:
+                with t.assertRaises(RefusalError) as caught:
                     _ = t.sf._due
 
                 t.assertEqual(str(caught.exception), message)
+                t.assertEqual(caught.exception.field, 'due')
 
     def test__raw_due(t) -> None:
         with t.subTest('the value as given'):
@@ -299,7 +309,9 @@ class SuppliedFieldsTests(TestCase):
             ret = t.sf._repeat
 
             next_due.assert_called_once_with('a recurrence', TODAY)
-            line_text.assert_called_once_with('REPEAT', 'a recurrence')
+            line_text.assert_called_once_with(
+                'REPEAT', 'a recurrence', 'repeat'
+            )
             t.assertIs(ret, line_text.return_value.checked)
 
         with t.subTest('none given: none, and nothing is read'):
@@ -365,18 +377,19 @@ class SuppliedFieldsTests(TestCase):
             plain_tags.reset_mock()
             plain_tags.return_value = 'a]tag'
 
-            with t.assertRaises(ValueError) as caught:
+            with t.assertRaises(RefusalError) as caught:
                 _ = t.sf._tags
 
             t.assertEqual(
                 str(caught.exception), "TAGS must hold no ']', not 'a]tag'"
             )
+            t.assertEqual(caught.exception.field, 'tags')
 
     @patch(f'{SRC}.PlainText', autospec=True)
     def test__plain_tags(t, plain_text: MagicMock) -> None:
         with t.subTest('the tags, on one line and with no field'):
             ret = t.sf._plain_tags
-            plain_text.assert_called_once_with('TAGS', 'a-tag')
+            plain_text.assert_called_once_with('TAGS', 'a-tag', 'tags')
             t.assertIs(ret, plain_text.return_value.checked)
 
         with t.subTest('none given: none'):
@@ -423,7 +436,8 @@ class SuppliedFieldsTests(TestCase):
             with t.subTest(name):
                 t.sf._raw_fields = fields
 
-                with t.assertRaises(ValueError) as caught:
+                with t.assertRaises(RefusalError) as caught:
                     t.sf.refuse_root_fields()
 
                 t.assertEqual(str(caught.exception), message)
+                t.assertEqual(caught.exception.field, 'priority')

@@ -11,6 +11,7 @@ from unittest.mock import patch
 from hypothesis import given
 from hypothesis import strategies as st
 
+from battodo.author import Author
 from battodo.lib import (
     add_item,
     annotate_item,
@@ -18,13 +19,14 @@ from battodo.lib import (
     update_item,
 )
 from battodo.mutate.changeset import Changeset
+from battodo.refusal import RefusalError
 from tests.import_script import files, journal_texts, run_script, write_files
 from tests.sources import make_source
 
-from .mutate.model import NOW, REFUSALS, configuration
+from .mutate.model import NOW, configuration
 from .strategies import grammar
 
-Write = tuple[Callable[..., str], dict[str, Any]]
+Write = tuple[Callable[..., Any], dict[str, Any]]
 
 LISTS = {
     'a-list': (
@@ -81,8 +83,8 @@ class GeneratedListsTests(TestCase):
         edited = dict(LISTS)
         write_changes = Changeset.write
 
-        def write_and_keep(changeset: Changeset) -> None:
-            write_changes(changeset)
+        def write_and_keep(changeset: Changeset, author: Author) -> None:
+            write_changes(changeset, author)
             for path, text in changeset._lists.items():
                 edited[path.stem] = text
 
@@ -98,10 +100,10 @@ class GeneratedListsTests(TestCase):
 
             for write, inputs in writes:
                 with (
-                    suppress(*REFUSALS),
+                    suppress(RefusalError),
                     patch.object(Changeset, 'write', write_and_keep),
                 ):
-                    write(conf, NOW, **inputs)
+                    write(conf, NOW, front_end='cli', **inputs)
 
                 written = files(source)
                 written.pop('completed', None)

@@ -5,6 +5,7 @@ from typing import Any
 from unittest import TestCase
 
 from battodo.lib import get_item
+from battodo.present import ItemView
 from tests.behavioral.command_clock_test import EAST, WEST
 from tests.environment import configured
 from tests.sources import source_dir, write
@@ -38,7 +39,8 @@ class GetItemClockTests(TestCase):
         }
         for name, (now, rank) in cases.items():
             with t.subTest(name):
-                ret = get_item(conf, now, selector='ta01ab')
+                item = get_item(conf, now, selector='ta01ab')
+                ret = ItemView(item).text
 
                 t.assertEqual(
                     ret,

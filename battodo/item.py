@@ -46,6 +46,16 @@ class Item:
         task = Task.from_config(conf, now, selector=selector)
         return cls(task, conf.view.rank_due_curve)
 
+    def require_id(self) -> None:
+        """Refuse a selector that is not the id of an open task.
+
+        Raises
+        ------
+        SelectionError
+            The selector is empty, or no open task has it as its id.
+        """
+        self._task.selection.require_id()
+
     @property
     def category(self) -> str:
         """The name of the list: its file's name without the extension."""
@@ -67,7 +77,7 @@ class Item:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The configured curve does not decode.
         """
         return parse_curve(self._raw_curve)

@@ -183,6 +183,8 @@ next completion, which is a decision of its own.
 > Amended 2026-10-13 by [ADR 0028](../0028-update-repeat.md): `update`
 > writes `REPEAT` too, and `None` clears it; `LOE` stays deferred.
 > Amended 2026-10-14 by ADR 0028: a value the task holds is no change.
+> [ADR 0040](../0034-library-door/0040-update-sets-the-effort.md) decides
+> the update of `LOE`.
 
 **Subtasks, but not checklist items.** `update` reaches a child at any
 depth and edits it where it stands. A checklist item is refused: a
@@ -249,7 +251,7 @@ projects share one event vocabulary:
 | `type` | see below |
 | `schema_version` | `1` |
 | `occurred_at` / `recorded_at` | timestamps |
-| `metadata` | actor (`user` \| `agent`), source file |
+| `metadata` | `actor` (the writer), `front_end` (`cli` \| `tui`), `source_file`; see [ADR 0038](../0034-library-door/0038-writer-and-front-end.md) |
 | `payload` | field deltas **plus a full task snapshot** |
 
 Event types: `TaskAdded`, `TaskUpdated`, `TaskCompleted`,
@@ -293,7 +295,11 @@ never appears in an `add` delta; the snapshot is where it lives.
 {
   "type": "TaskAdded",
   "stream_id": "task/3usdig",
-  "metadata": {"actor": "agent", "source_file": "chores.md"},
+  "metadata": {
+    "actor": "a-writer",
+    "front_end": "cli",
+    "source_file": "chores.md"
+  },
   "payload": {
     "delta": {
       "P": [null, "4"],

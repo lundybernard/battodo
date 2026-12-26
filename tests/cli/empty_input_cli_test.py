@@ -1,4 +1,4 @@
-"""CLI tests for the empty inputs of a task command.
+"""CLI tests for the empty inputs of a task or a list command.
 
 Each command reads the empty input as a value, not as an input left out.
 Each test compares the whole output, the exit code, and what the command
@@ -14,7 +14,6 @@ from unittest.mock import MagicMock, patch
 
 from battodo.journal import Journal
 from tests.environment import CLOCK, SOURCE_VAR
-from tests.events import a_task_close_source
 from tests.samples import an_id_choice
 from tests.sources import held, source_dir, write
 
@@ -96,43 +95,34 @@ def calls(selector: str) -> dict[str, list[str]]:
 
 
 class EmptyValueTests(TestCase):
-    """CLI tests for an option of a task command with an empty value."""
+    """CLI tests for an empty value in a task or a list command."""
 
     maxDiff = None
 
-    def test_title_of_an_open_task(t) -> None:
-        """An empty title leaves one space before the fields."""
+    def test_title(t) -> None:
+        """Each command that takes a title refuses a blank one."""
         source = source_dir(t)
-        path = write(source, 'a-list', '- [ ] A task [P:1] [ID:ta01ab]')
+        env = {SOURCE_VAR: str(source)}
+        run_cli(['list', 'a-list', 'create'], env)
+        run_cli(['list', 'a-list', 'add', 'An open task'], env)
+        run_cli(['list', 'a-list', 'add', 'A closed task'], env)
+        cli_done(source, 'A closed task', '--date', '2026-08-05')
+        before = held(source)
+        commands = {
+            'a new task': ['list', 'a-list', 'add'],
+            'a new subtask': ['task', 'An open task', 'add'],
+            'an open task': ['task', 'An open task', 'update', '--title'],
+            'a closed task': ['task', 'A closed task', 'update', '--title'],
+            'a new list': ['list', 'b-list', 'create', '--title'],
+            'a list': ['list', 'a-list', 'update', '--title'],
+        }
+        for (name, args), title in product(commands.items(), ('', ' ')):
+            with t.subTest(name, title=title):
+                ret = run_cli([*args, title], env)
 
-        ret = cli_update(source, 'ta01ab', '--title', '')
-
-        line = '- [ ] [P:1] [ID:ta01ab]'
-        t.assertEqual(ret, (f'{line}\n{path}\n', '', 0))
-        t.assertEqual(
-            path.read_text(encoding='utf-8'),
-            f'# a-list\n\n## Open\n\n{line}\n',
-        )
-        t.assertEqual(last_delta(source), '{"title": ["A task", ""]}')
-
-    def test_title_of_a_closed_task(t) -> None:
-        """A closed task opens with one space in place of its title."""
-        source = a_task_close_source(t, 'A closed task', {'ID': 'cl01ab'})
-        path = source / 'a-list.md'
-
-        ret = cli_update(source, 'cl01ab', '--title', '')
-
-        line = '- [ ] [ID:cl01ab]'
-        t.assertEqual(ret, (f'{line}\n{path}\n', '', 0))
-        t.assertEqual(
-            path.read_text(encoding='utf-8'),
-            '# a-list\n\n## Open\n\n'
-            f'- [ ] A task that stays [P:1] [ID:ts01ab]\n{line}\n',
-        )
-        t.assertEqual(
-            last_delta(source),
-            '{"title": ["A closed task", ""], "done": [true, false]}',
-        )
+                refusal = f'title must hold text, not {title!r}\n'
+                t.assertEqual(ret, ('', refusal, 1))
+                t.assertEqual(held(source), before)
 
     def test_description_of_a_closed_task(t) -> None:
         """A closed task opens without the description of its record."""

@@ -3,8 +3,10 @@
 from functools import cached_property
 from pathlib import Path
 
+from ..author import Author
 from ..journal import ANNOTATED_EVENT, Event
 from ..parser import Ancestry, TaskNode, TodoDocument
+from ..refusal import RefusalError
 from .changeset import Changeset
 from .task_event import TaskEvent
 from .task_id import TaskId
@@ -21,10 +23,11 @@ class Annotation:
     def __init__(self, task: TaskReference, attrs: dict[str, str]) -> None:
         self._task = task
         self._attrs = attrs
+        self.warnings: tuple[str, ...] = ()
 
-    def write(self) -> None:
+    def write(self, author: Author) -> None:
         """Write the list, its log records and its events."""
-        Changeset.from_mutation(self).write()
+        self.warnings = Changeset.from_mutation(self).write(author)
 
     @property
     def lists(self) -> dict[Path, str]:
@@ -35,7 +38,7 @@ class Annotation:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The note carries no attribute.
         SelectionError
             The selector does not name exactly one open task.
@@ -59,6 +62,11 @@ class Annotation:
         return self._task.path
 
     @property
+    def task_id(self) -> str:
+        """The id of the task, a new one included."""
+        return self._task_id.value
+
+    @property
     def _text(self) -> str:
         """The list with the task given an id where it carries none."""
         return self._document.text
@@ -77,7 +85,7 @@ class Annotation:
     def _refuse_empty(self) -> None:
         """Refuse a note with no attribute, the key `note` included."""
         if not self._attrs:
-            raise ValueError('nothing to note: give a note or an attribute')
+            raise RefusalError('nothing to note: give a note or an attribute')
 
     @cached_property
     def _task_id(self) -> TaskId:

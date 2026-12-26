@@ -1,8 +1,15 @@
 from datetime import date, datetime
 from unittest import TestCase
-from unittest.mock import MagicMock, Mock, call, patch, sentinel
+from unittest.mock import (
+    MagicMock,
+    Mock,
+    PropertyMock,
+    call,
+    patch,
+    sentinel,
+)
 
-from ..task import Task
+from ..task import RefusalError, Task
 
 SRC = 'battodo.task'
 TODAY = date(2026, 8, 5)
@@ -19,7 +26,9 @@ class TaskTests(TestCase):
 
         t.source = sentinel.source
         t.tk = Task(t.source, 'a selector', TODAY, sentinel.zone)
-        t.selection = MagicMock(spec=['record'])
+        t.selection = MagicMock(
+            spec=['record', 'require_id', 'has_open_id', 'checked_off']
+        )
         t.selection.record = MagicMock(spec=['path', 'doc', 'ancestry'])
 
         t.now = Mock(spec=datetime)
@@ -43,6 +52,14 @@ class TaskTests(TestCase):
         with t.subTest('and the zone'):
             t.assertIs(task.zone, t.now.tzinfo)
 
+        with t.subTest('the id of a closed task refuses only on request'):
+            refusing = Task.from_config(
+                t.conf, t.now, selector='a selector', refuse_closed=True
+            )
+
+            t.assertIs(task._refuse_closed, False)
+            t.assertIs(refusing._refuse_closed, True)
+
         with t.subTest('a given date is that day instead'):
             task = Task.from_config(
                 t.conf,
@@ -58,7 +75,7 @@ class TaskTests(TestCase):
             t.parse_date.reset_mock()
             t.parse_date.return_value = None
 
-            with t.assertRaises(ValueError) as caught:
+            with t.assertRaises(RefusalError) as caught:
                 Task.from_config(
                     t.conf,
                     t.now,
@@ -70,6 +87,7 @@ class TaskTests(TestCase):
                 str(caught.exception),
                 "completion date must be an ISO date, not 'yesterday'",
             )
+            t.assertEqual(caught.exception.field, 'date')
 
     @patch(f'{SRC}.SubtaskAddition', autospec=True)
     def test_add_subtask(t, addition: MagicMock) -> None:
@@ -77,13 +95,15 @@ class TaskTests(TestCase):
         addition.return_value = Mock(spec=['write'])
 
         with t.subTest('default parameters: no description, no attributes'):
-            ret = t.tk.add_subtask('A title', sentinel.fields)
+            ret = t.tk.add_subtask(
+                'A title', sentinel.fields, author=sentinel.author
+            )
 
             t.assertEqual(
                 addition.mock_calls,
                 [
                     call(t.tk, 'A title', sentinel.fields, None, None),
-                    call().write(),
+                    call().write(sentinel.author),
                 ],
             )
             t.assertIs(ret, addition.return_value)
@@ -96,6 +116,7 @@ class TaskTests(TestCase):
                 sentinel.fields,
                 sentinel.description,
                 sentinel.attrs,
+                author=sentinel.author,
             )
 
             t.assertEqual(
@@ -108,7 +129,7 @@ class TaskTests(TestCase):
                         sentinel.description,
                         sentinel.attrs,
                     ),
-                    call().write(),
+                    call().write(sentinel.author),
                 ],
             )
             t.assertIs(ret, addition.return_value)
@@ -120,7 +141,9 @@ class TaskTests(TestCase):
             )
 
             with t.assertRaises(ValueError) as caught:
-                t.tk.add_subtask('A title', sentinel.fields)
+                t.tk.add_subtask(
+                    'A title', sentinel.fields, author=sentinel.author
+                )
 
             t.assertEqual(str(caught.exception), 'a refused addition')
 
@@ -130,11 +153,11 @@ class TaskTests(TestCase):
         annotation.return_value = Mock(spec=['write'])
 
         with t.subTest('a note: it is built on the task, then written'):
-            ret = t.tk.annotate(sentinel.attrs)
+            ret = t.tk.annotate(sentinel.attrs, author=sentinel.author)
 
             t.assertEqual(
                 annotation.mock_calls,
-                [call(t.tk, sentinel.attrs), call().write()],
+                [call(t.tk, sentinel.attrs), call().write(sentinel.author)],
             )
             t.assertIs(ret, annotation.return_value)
 
@@ -145,7 +168,7 @@ class TaskTests(TestCase):
             )
 
             with t.assertRaises(ValueError) as caught:
-                t.tk.annotate(sentinel.attrs)
+                t.tk.annotate(sentinel.attrs, author=sentinel.author)
 
             t.assertEqual(str(caught.exception), 'a refused annotation')
 
@@ -155,24 +178,26 @@ class TaskTests(TestCase):
         completion.return_value = Mock(spec=['write'])
 
         with t.subTest('default parameters: a completion, no attributes'):
-            ret = t.tk.complete()
+            ret = t.tk.complete(author=sentinel.author)
 
             t.assertEqual(
                 completion.mock_calls,
-                [call(t.tk, None, False), call().write()],
+                [call(t.tk, None, False), call().write(sentinel.author)],
             )
             t.assertIs(ret, completion.return_value)
 
         with t.subTest('a scratch with attributes: both reach the close'):
             completion.reset_mock()
 
-            ret = t.tk.complete(sentinel.attrs, sentinel.scratched)
+            ret = t.tk.complete(
+                sentinel.attrs, sentinel.scratched, author=sentinel.author
+            )
 
             t.assertEqual(
                 completion.mock_calls,
                 [
                     call(t.tk, sentinel.attrs, sentinel.scratched),
-                    call().write(),
+                    call().write(sentinel.author),
                 ],
             )
             t.assertIs(ret, completion.return_value)
@@ -184,7 +209,7 @@ class TaskTests(TestCase):
             )
 
             with t.assertRaises(ValueError) as caught:
-                t.tk.complete()
+                t.tk.complete(author=sentinel.author)
 
             t.assertEqual(str(caught.exception), 'a refused completion')
 
@@ -194,11 +219,14 @@ class TaskTests(TestCase):
         update.return_value = Mock(spec=['write'])
 
         with t.subTest('default parameters: no attributes, no subtasks'):
-            ret = t.tk.update(sentinel.edit)
+            ret = t.tk.update(sentinel.edit, author=sentinel.author)
 
             t.assertEqual(
                 update.mock_calls,
-                [call(t.tk, sentinel.edit, None, False), call().write()],
+                [
+                    call(t.tk, sentinel.edit, None, False),
+                    call().write(sentinel.author),
+                ],
             )
             t.assertIs(ret, update.return_value)
 
@@ -206,7 +234,10 @@ class TaskTests(TestCase):
             update.reset_mock()
 
             ret = t.tk.update(
-                sentinel.edit, sentinel.attrs, sentinel.with_subtasks
+                sentinel.edit,
+                sentinel.attrs,
+                sentinel.with_subtasks,
+                author=sentinel.author,
             )
 
             t.assertEqual(
@@ -218,7 +249,7 @@ class TaskTests(TestCase):
                         sentinel.attrs,
                         sentinel.with_subtasks,
                     ),
-                    call().write(),
+                    call().write(sentinel.author),
                 ],
             )
             t.assertIs(ret, update.return_value)
@@ -228,11 +259,14 @@ class TaskTests(TestCase):
             # The caller picks the verb, so `update` never reopens.
             t.tk.selection = Mock(spec=['records'], records=[])
 
-            ret = t.tk.update(sentinel.edit)
+            ret = t.tk.update(sentinel.edit, author=sentinel.author)
 
             t.assertEqual(
                 update.mock_calls,
-                [call(t.tk, sentinel.edit, None, False), call().write()],
+                [
+                    call(t.tk, sentinel.edit, None, False),
+                    call().write(sentinel.author),
+                ],
             )
             t.assertIs(ret, update.return_value)
 
@@ -243,7 +277,7 @@ class TaskTests(TestCase):
             )
 
             with t.assertRaises(ValueError) as caught:
-                t.tk.update(sentinel.edit)
+                t.tk.update(sentinel.edit, author=sentinel.author)
 
             t.assertEqual(str(caught.exception), 'a refused update')
 
@@ -253,11 +287,14 @@ class TaskTests(TestCase):
         reopen.return_value = Mock(spec=['write'])
 
         with t.subTest('default parameters: no attributes, no subtasks'):
-            ret = t.tk.reopen(sentinel.edit)
+            ret = t.tk.reopen(sentinel.edit, author=sentinel.author)
 
             t.assertEqual(
                 reopen.mock_calls,
-                [call(t.tk, sentinel.edit, None, False), call().write()],
+                [
+                    call(t.tk, sentinel.edit, None, False),
+                    call().write(sentinel.author),
+                ],
             )
             t.assertIs(ret, reopen.return_value)
 
@@ -265,7 +302,10 @@ class TaskTests(TestCase):
             reopen.reset_mock()
 
             ret = t.tk.reopen(
-                sentinel.edit, sentinel.attrs, sentinel.with_subtasks
+                sentinel.edit,
+                sentinel.attrs,
+                sentinel.with_subtasks,
+                author=sentinel.author,
             )
 
             t.assertEqual(
@@ -277,7 +317,7 @@ class TaskTests(TestCase):
                         sentinel.attrs,
                         sentinel.with_subtasks,
                     ),
-                    call().write(),
+                    call().write(sentinel.author),
                 ],
             )
             t.assertIs(ret, reopen.return_value)
@@ -289,7 +329,7 @@ class TaskTests(TestCase):
             )
 
             with t.assertRaises(ValueError) as caught:
-                t.tk.reopen(sentinel.edit)
+                t.tk.reopen(sentinel.edit, author=sentinel.author)
 
             t.assertEqual(str(caught.exception), 'a refused reopen')
 
@@ -297,6 +337,85 @@ class TaskTests(TestCase):
         t.tk.selection = t.selection
         ret = t.tk.path
         t.assertIs(ret, t.selection.record.path)
+
+    @patch.object(Task, '_known', new_callable=PropertyMock)
+    def test__record(t, known: PropertyMock) -> None:
+        t.selection.require_id.side_effect = ValueError(
+            'no open task has the id'
+        )
+        t.tk.selection = t.selection
+
+        with t.subTest('default parameters: no search for a known task'):
+            known.side_effect = AssertionError
+            t.selection.has_open_id = False
+
+            ret = t.tk._record
+
+            t.assertIs(ret, t.selection.record)
+
+        with t.subTest('an open task has the id: no search either'):
+            t.selection.has_open_id = True
+
+            ret = t.refusing()._record
+
+            t.assertIs(ret, t.selection.record)
+
+        with t.subTest('the selector is the id of no task: one search'):
+            known.reset_mock(side_effect=True)
+            known.return_value = False
+            t.selection.has_open_id = False
+            task = t.refusing()
+
+            ret = task._record
+            again = task._record
+
+            t.assertIs(ret, t.selection.record)
+            t.assertIs(again, ret)
+            known.assert_called_once_with()
+
+        with t.subTest('a task that is not open has the id'):
+            known.reset_mock()
+            known.return_value = True
+            task = t.refusing()
+
+            with t.assertRaises(ValueError) as caught:
+                _ = task._record
+
+            t.assertEqual(str(caught.exception), 'no open task has the id')
+
+    def refusing(t) -> Task:
+        """A task that refuses the id of a closed task."""
+        task = Task(
+            t.source, 'a selector', TODAY, sentinel.zone, refuse_closed=True
+        )
+        task.selection = t.selection
+        return task
+
+    def test__known(t) -> None:
+        t.tk.selection = t.selection
+        t.tk.source = Mock(spec=['journal'])
+        others: dict[str, list[object]] = {
+            'task/another id': [],
+            'a selector': [],
+        }
+        cases = {
+            'the journal has events of the task': (
+                False,
+                {**others, 'task/a selector': []},
+                True,
+            ),
+            'a list alone holds it checked off': (True, others, True),
+            'no task has the id': (False, others, False),
+        }
+
+        for name, (checked_off, streams, expected) in cases.items():
+            with t.subTest(name):
+                t.selection.checked_off = checked_off
+                t.tk.source.journal = Mock(spec=['streams'], streams=streams)
+
+                ret = t.tk._known
+
+                t.assertIs(ret, expected)
 
     def test_doc(t):
         t.tk.selection = t.selection

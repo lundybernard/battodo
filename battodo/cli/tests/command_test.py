@@ -4,7 +4,7 @@ from io import StringIO
 from unittest import TestCase
 from unittest.mock import MagicMock, Mock, call, patch, sentinel
 
-from ..command import Command, Noun, register
+from ..command import Command, Noun, ReadCommand, WriteCommand, register
 
 SRC = 'battodo.cli.command'
 
@@ -87,7 +87,7 @@ class CommandTests(TestCase):
                 f'{SRC}.MESSAGES', {'a-command.description': 'a description'}
             )
         )
-        t.function = Mock(spec=[])
+        t.function = Mock(spec=['__name__'], __name__='a_call')
         first = ArgumentParser(add_help=False)
         first.add_argument('first')
         second = ArgumentParser(add_help=False)
@@ -112,6 +112,7 @@ class CommandTests(TestCase):
         ret = parser.parse_args([])
         t.assertEqual(ret, Namespace(command=t.command))
 
+    @patch(f'{SRC}.Command._run', autospec=True)
     @patch(f'{SRC}.Command._warn_lists', autospec=True)
     @patch(f'{SRC}.Command._warn', autospec=True)
     @patch(f'{SRC}.current_time', autospec=True)
@@ -120,76 +121,154 @@ class CommandTests(TestCase):
         current_time: MagicMock,
         _warn: MagicMock,
         _warn_lists: MagicMock,
+        _run: MagicMock,
     ) -> None:
-        ret = t.command.output(sentinel.conf, {'an_input': 'a value'})
+        ret = t.command.output(sentinel.conf, sentinel.inputs)
 
-        t.assertIs(ret, t.function.return_value)
-        t.function.assert_called_once_with(
-            sentinel.conf, current_time.return_value, an_input='a value'
+        t.assertIs(ret, _run.return_value)
+        _run.assert_called_once_with(
+            t.command,
+            sentinel.conf,
+            current_time.return_value,
+            sentinel.inputs,
         )
         current_time.assert_called_once_with(sentinel.conf)
         _warn.assert_called_once_with(t.command, sentinel.conf)
         _warn_lists.assert_called_once_with(t.command, sentinel.conf)
 
+    def test__run(t) -> None:
+        with t.assertRaises(NotImplementedError):
+            t.command._run(sentinel.conf, sentinel.now, {})
+
     @patch(f'{SRC}.get_list_warnings', autospec=True)
     def test__warn_lists(t, get_list_warnings: MagicMock) -> None:
-        get_list_warnings.return_value = ['a warning', 'another warning']
-        lines = 'a warning\nanother warning\n'
         cases = {
-            'a command that reads no list: silent': ('task.history', [], ''),
-            'a view asks for the journal warning too': (
-                'view',
-                [call(sentinel.conf, with_journal=True)],
-                lines,
-            ),
-            'a write does not, because `_warn` prints it': (
-                'task.add',
-                [call(sentinel.conf, with_journal=False)],
-                lines,
+            'no warning: silent': ([], ''),
+            'each warning goes to stderr': (
+                ['a warning', 'another warning'],
+                'a warning\nanother warning\n',
             ),
         }
-        for name, (command, calls, expected) in cases.items():
+        for name, (warnings, expected) in cases.items():
             with t.subTest(name):
                 get_list_warnings.reset_mock()
-                t.command.name = command
+                get_list_warnings.return_value = warnings
                 err = StringIO()
 
                 with redirect_stderr(err):
                     t.command._warn_lists(sentinel.conf)
 
                 t.assertEqual(err.getvalue(), expected)
-                t.assertEqual(get_list_warnings.mock_calls, calls)
+                get_list_warnings.assert_called_once_with(
+                    sentinel.conf, call='a_call'
+                )
 
     @patch(f'{SRC}.get_journal_warning', autospec=True)
     def test__warn(t, get_journal_warning: MagicMock) -> None:
-        read = [call(sentinel.conf)]
         cases = {
-            'a command that reads no journal: silent': (
-                'a-command',
-                'a warning',
-                [],
-                '',
-            ),
-            'a whole journal: silent': ('task.history', None, read, ''),
-            'a warning goes to stderr': (
-                'task.history',
-                'a warning',
-                read,
-                'a warning\n',
-            ),
+            'no warning: silent': (None, ''),
+            'a warning goes to stderr': ('a warning', 'a warning\n'),
         }
-        for name, (command, warning, calls, expected) in cases.items():
+        for name, (warning, expected) in cases.items():
             with t.subTest(name):
                 get_journal_warning.reset_mock()
                 get_journal_warning.return_value = warning
-                t.command.name = command
                 err = StringIO()
 
                 with redirect_stderr(err):
                     t.command._warn(sentinel.conf)
 
                 t.assertEqual(err.getvalue(), expected)
-                t.assertEqual(get_journal_warning.mock_calls, calls)
+                get_journal_warning.assert_called_once_with(
+                    sentinel.conf, call='a_call'
+                )
+
+
+class WriteCommandTests(TestCase):
+    """Unit tests for battodo.cli.command.WriteCommand."""
+
+    def setUp(t) -> None:
+        t.steps = Mock(spec=['function', 'text_view'])
+        t.steps.function.return_value.warnings = ()
+        t.steps.text_view.return_value.text = 'a text'
+        t.command = WriteCommand(
+            'a-command', t.steps.function, t.steps.text_view
+        )
+
+    def test__run(t) -> None:
+        ret = t.command._run(
+            sentinel.conf, sentinel.now, {'an_input': 'a value'}
+        )
+
+        t.assertEqual(ret, 'a text')
+        t.assertEqual(
+            t.steps.mock_calls,
+            [
+                call.function(
+                    sentinel.conf,
+                    sentinel.now,
+                    front_end='cli',
+                    an_input='a value',
+                ),
+                call.text_view(t.steps.function.return_value),
+            ],
+        )
+
+    def test__present(t) -> None:
+        receipt = Mock(spec=['warnings'])
+        receipt.warnings = ('a warning', 'another warning')
+
+        with redirect_stderr(StringIO()) as err:
+            ret = t.command._present(receipt)
+
+        t.assertEqual(ret, 'a text')
+        t.assertEqual(err.getvalue(), 'a warning\nanother warning\n')
+        t.steps.text_view.assert_called_once_with(receipt)
+
+
+class ReadCommandTests(TestCase):
+    """Unit tests for battodo.cli.command.ReadCommand."""
+
+    def setUp(t) -> None:
+        t.steps = Mock(spec=['function', 'text_view', 'json_view', 'is_json'])
+        is_json = t.enterContext(patch(f'{SRC}.is_json', autospec=True))
+        is_json.side_effect = t.steps.is_json
+        t.steps.text_view.return_value.text = 'a text'
+        t.steps.json_view.return_value.json = 'a document'
+        t.command = ReadCommand(
+            'a-command',
+            t.steps.function,
+            t.steps.text_view,
+            t.steps.json_view,
+        )
+
+    def test__run(t) -> None:
+        found = t.steps.function.return_value
+        cases = {
+            'the text form': (False, 'a text', call.text_view(found)),
+            'the JSON form': (True, 'a document', call.json_view(found)),
+        }
+        for name, (as_json, expected, presented) in cases.items():
+            with t.subTest(name):
+                t.steps.reset_mock()
+                t.steps.is_json.return_value = as_json
+
+                ret = t.command._run(
+                    sentinel.conf, sentinel.now, {'an_input': 'a value'}
+                )
+
+                t.assertEqual(ret, expected)
+                # A refused format comes before each refusal of the read.
+                t.assertEqual(
+                    t.steps.mock_calls,
+                    [
+                        call.is_json(sentinel.conf),
+                        call.function(
+                            sentinel.conf, sentinel.now, an_input='a value'
+                        ),
+                        presented,
+                    ],
+                )
 
 
 class NounTests(TestCase):

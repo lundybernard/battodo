@@ -18,6 +18,8 @@ REFUSED_LINES = (
     '<!-- A comment -->',
     'A line\rbroken',
 )
+# Titles of no text. The last one is U+3000 IDEOGRAPHIC SPACE.
+BLANK_TITLES = ('', '  ', '\t', '\u3000')
 # What a supplied text holds where it breaks its task line.
 LINE_BREAKERS = ('\n', '\r', '\r\n')
 # How each known field starts. The name keeps each apart from `NEW_ID`.
@@ -44,15 +46,17 @@ def list_names() -> st.SearchStrategy[str]:
 def supplied_titles() -> st.SearchStrategy[str]:
     """A title a caller supplies.
 
-    One draw in four holds one of `breakers`.
+    One draw in eight holds one of `breakers`, and one in eight is
+    blank.
     """
     broken = st.tuples(
         grammar.titles,
         breakers(),
         grammar.titles,
     ).map(''.join)
-    some_broken = either(whole_titles(), broken)
-    return either(whole_titles(), some_broken)
+    odd = either(broken, st.sampled_from(BLANK_TITLES))
+    some_odd = either(whole_titles(), odd)
+    return either(whole_titles(), some_odd)
 
 
 def breakers() -> st.SearchStrategy[str]:
@@ -247,13 +251,13 @@ def option_values(field: str) -> st.SearchStrategy[str]:
 
     Three draws in four read as the field; the rest are any field value
     of the grammar, or a readable one that ends in one of `breakers`.
-    Half the readable `DUE`, `REPEAT` and `TAGS` draws are `None`, which
-    an update reads as a clear. An add refuses it as a `DUE` or a
-    `REPEAT`, and writes it as tags.
+    Half the readable draws but those of a `P` are `None`, which an update
+    reads as a clear. An add writes it as tags, and refuses it as any
+    other field.
     """
     readable = {
         'P': st.integers(min_value=0, max_value=130).map(str),
-        'LOE': st.integers(min_value=1).map(str),
+        'LOE': either(st.integers(min_value=1).map(str), st.just('None')),
         'DUE': either(near_days(), st.just('None')),
         'REPEAT': either(grammar.repeats, st.just('None')),
         'TAGS': either(grammar.field_values, st.just('None')),

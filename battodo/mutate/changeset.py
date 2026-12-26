@@ -5,6 +5,7 @@ from json import dumps
 from pathlib import Path
 from typing import Any, Protocol
 
+from ..author import Author
 from ..completed_log import (
     ATTRIBUTES_MARK,
     DONE_STATUS,
@@ -15,6 +16,7 @@ from ..journal import COMPLETED_EVENT, SCRATCHED_EVENT, Event, Journal
 from ..lists import TodoSource
 from ..parser import SCHEMA_FIELDS
 from ..projection import IMPORTED_EVENT
+from ..refusal import RefusalError
 from .list_files import ListFiles
 from .replacement import Replacement
 
@@ -23,8 +25,6 @@ LOG_STATUSES = {
     COMPLETED_EVENT: DONE_STATUS,
     SCRATCHED_EVENT: SCRATCHED_STATUS,
 }
-# Whom every journal event names as its actor.
-ACTOR = 'agent'
 
 
 class Changeset:
@@ -74,7 +74,7 @@ class Changeset:
 
         Raises
         ------
-        ValueError
+        RefusalError
             A list changed, or a path of btodo is a link. The error names
             the file.
         """
@@ -84,12 +84,12 @@ class Changeset:
             return
         for path, text in self._lists_read.items():
             if _text_of(path) != text:
-                raise ValueError(
+                raise RefusalError(
                     f"'{path}' changed after btodo read it: read the list "
                     'again, then repeat the change'
                 )
 
-    def write(self) -> None:
+    def write(self, author: Author) -> tuple[str, ...]:
         """Write the events, then the log records, then each list.
 
         A list that holds its text already is not written, so file sync
@@ -98,12 +98,22 @@ class Changeset:
         hold. After an import, the journal gives the lists: a list file
         that fails is a warning, and the events and the records stay.
 
+        Parameters
+        ----------
+        author : Author
+            Whom each event names.
+
+        Returns
+        -------
+        tuple[str, ...]
+            The warnings of the list files that failed after an import.
+
         Raises
         ------
         OSError
             A file cannot be read, written or synced. The error of a write
             names its file.
-        ValueError
+        RefusalError
             A list changed since the read, or a text cannot be encoded or
             decoded. The error of a list names its file.
         """
@@ -113,7 +123,10 @@ class Changeset:
         self._refuse_unencodable()
         with (
             Journal(self._source).extended(
-                self._events, actor=ACTOR, source_file=self._path.name
+                self._events,
+                actor=author.actor,
+                source_file=self._path.name,
+                front_end=author.front_end,
             ),
             CompletedLog(self._source).appended(entries),
         ):
@@ -122,7 +135,8 @@ class Changeset:
         # Outside the block: an interrupt here must not take back an event
         # that a list file shows.
         if self._imported:
-            self._list_files.generate()
+            return self._list_files.generate()
+        return ()
 
     @cached_property
     def _imported(self) -> bool:

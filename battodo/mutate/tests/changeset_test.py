@@ -16,6 +16,7 @@ from ..changeset import (
     Changeset,
     Event,
     LogEntry,
+    RefusalError,
     _text_of,
 )
 
@@ -26,6 +27,9 @@ class ChangesetTests(TestCase):
     """Unit tests for battodo.mutate.changeset.Changeset."""
 
     def setUp(t) -> None:
+        t.author = Mock(
+            spec=['actor', 'front_end'], actor='a-writer', front_end='tui'
+        )
         t.path = SOURCE / 'a-list.md'
         t.other = SOURCE / 'another-list.md'
         t.events = [
@@ -151,7 +155,7 @@ class ChangesetTests(TestCase):
                 text_of.reset_mock()
                 text_of.side_effect = ['the list as read', text]
 
-                with t.assertRaises(ValueError) as caught:
+                with t.assertRaises(RefusalError) as caught:
                     t.cs.refuse_changed()
 
                 t.assertEqual(
@@ -159,6 +163,7 @@ class ChangesetTests(TestCase):
                     f"'{t.other}' changed after btodo read it: read the list "
                     'again, then repeat the change',
                 )
+                t.assertIsNone(caught.exception.field)
 
     @patch(f'{SRC}.Journal', autospec=True)
     @patch(f'{SRC}.CompletedLog', autospec=True)
@@ -183,6 +188,10 @@ class ChangesetTests(TestCase):
             steps.append('records')
             return ['a record']
 
+        def generate_files() -> tuple[str, ...]:
+            steps.append('files')
+            return ('a warning',)
+
         @contextmanager
         def appended(step: str) -> Iterator[None]:
             steps.append(step)
@@ -199,7 +208,7 @@ class ChangesetTests(TestCase):
         write_lists.side_effect = lambda changeset: steps.append('lists')
         list_files.return_value = Mock(spec=['generate'])
         generate = list_files.return_value.generate
-        generate.side_effect = lambda: steps.append('files')
+        generate.side_effect = generate_files
         log = completed_log.return_value
         log.appended.side_effect = lambda entries: appended('log')
         extended = journal.return_value.extended
@@ -207,21 +216,27 @@ class ChangesetTests(TestCase):
         appends = ['records', 'check', 'text', 'events', 'log']
         t.cs._imported = False
 
-        t.cs.write()
+        ret = t.cs.write(t.author)
 
         with t.subTest('no import: the lists go inside both appends'):
             t.assertEqual(
                 steps, [*appends, 'lists', 'log kept', 'events kept']
             )
+            t.assertEqual(ret, ())
 
         with t.subTest('the log of the source takes the records'):
             completed_log.assert_called_once_with(SOURCE)
             log.appended.assert_called_once_with(['a record'])
 
-        with t.subTest('one write of the events names the agent and the list'):
+        with t.subTest(
+            'one write of the events names the author and the list'
+        ):
             journal.assert_called_once_with(SOURCE)
             extended.assert_called_once_with(
-                t.events, actor='agent', source_file='a-list.md'
+                t.events,
+                actor='a-writer',
+                source_file='a-list.md',
+                front_end='tui',
             )
 
         with t.subTest('a failed list: the log and the events go again'):
@@ -230,7 +245,7 @@ class ChangesetTests(TestCase):
             write_lists.side_effect = failure
 
             with t.assertRaises(OSError) as caught:
-                t.cs.write()
+                t.cs.write(t.author)
 
             t.assertIs(caught.exception, failure)
             t.assertEqual(steps, [*appends, 'no log', 'no events'])
@@ -239,11 +254,12 @@ class ChangesetTests(TestCase):
             steps.clear()
             t.cs._imported = True
 
-            t.cs.write()
+            ret = t.cs.write(t.author)
 
             t.assertEqual(
                 steps, [*appends, 'log kept', 'events kept', 'files']
             )
+            t.assertEqual(ret, ('a warning',))
 
         refusals = {
             'a text that no file can hold': (refuse_unencodable, 2),
@@ -256,7 +272,7 @@ class ChangesetTests(TestCase):
                 check.side_effect = refusal
 
                 with t.assertRaises(ValueError) as refused:
-                    t.cs.write()
+                    t.cs.write(t.author)
 
                 t.assertIs(refused.exception, refusal)
                 t.assertEqual(steps, appends[:count])

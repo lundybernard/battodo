@@ -279,6 +279,15 @@ class ViewCommandTests(TestCase):
             t.assertEqual(code, 1)
             t.assertEqual(out, '')
 
+        for name, value in {TOP_VAR: '0', ALL_VAR: 'yes'}.items():
+            with t.subTest(f'and it is named before a bad {name}'):
+                out, err, code = t.cli(env={FORMAT_VAR: 'xml', name: value})
+
+                t.assertEqual(
+                    err, "unknown format 'xml'; choose one of text, json\n"
+                )
+                t.assertEqual((out, code), ('', 1))
+
     def test_view_log_level_is_configured(t) -> None:
         out, err, code = t.cli(env={LEVEL_VAR: 'bogus'})
 

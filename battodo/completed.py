@@ -33,6 +33,8 @@ from batconf import Configuration
 from .completed_log import ATTRIBUTES_MARK, COMPLETED_LOG, DONE_STATUS
 from .lists import TodoSource, category_order
 from .parser import FIELD_RE, parse_date
+from .refusal import RefusalError
+from .text_file import read_utf8
 
 # The field separator a completion is written with. The log's name and
 # its statuses come from `completed_log`, which a write reads too.
@@ -79,13 +81,14 @@ class Digest:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The period has no definition.
         """
         if self.period not in PERIOD_STARTS:
-            raise ValueError(
+            raise RefusalError(
                 f'unknown period {self.period!r}; '
-                f'choose one of {", ".join(PERIODS)}'
+                f'choose one of {", ".join(PERIODS)}',
+                field='period',
             )
         return PERIOD_STARTS[self.period](self._today)
 
@@ -123,7 +126,7 @@ class Digest:
 
     @cached_property
     def _text(self) -> str:
-        return self._path.read_text(encoding='utf-8')
+        return read_utf8(self._path)
 
     @cached_property
     def _path(self) -> Path:
@@ -135,7 +138,9 @@ class Digest:
             The log is not there.
         """
         if not self._log.is_file():
-            raise CompletedError(f'completed log not found: {self._log}')
+            raise CompletedError(
+                f'completed log not found: {self._log}', field='source_dir'
+            )
         return self._log
 
     @cached_property
@@ -196,7 +201,7 @@ def read_record(line: str) -> Record | None:
     return Record(day, category, clean_title(title), attrs)
 
 
-class CompletedError(Exception):
+class CompletedError(RefusalError):
     """The source directory holds no completed log.
 
     Raised rather than reporting an empty period: pointed at the wrong

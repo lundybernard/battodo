@@ -115,6 +115,11 @@ class UpdateItemTests(TestCase):
                 ValueError,
                 unchanged,
             ),
+            'the effort the task holds, and no other change': (
+                {'selector': 'ta01ab', 'loe': '8'},
+                ValueError,
+                unchanged,
+            ),
             'the title the task holds, and no other change': (
                 {'selector': 'ef01ab', 'title': 'A task with every field'},
                 ValueError,
@@ -152,8 +157,8 @@ class UpdateItemTests(TestCase):
                 {'selector': 'ta01ab', 'with_subtasks': True},
                 ValueError,
                 (
-                    "'ta01ab' names an open task: --with-subtasks reopens a "
-                    'closed task and its subtasks'
+                    "'ta01ab' names an open task: only a closed task reopens "
+                    'with its subtasks'
                 ),
             ),
             'a field only the top-level task carries': (
@@ -165,8 +170,8 @@ class UpdateItemTests(TestCase):
                 {'selector': 'A subtask of it', 'list_name': 'another-list'},
                 ValueError,
                 (
-                    "'A subtask of it' is a subtask: --list moves a top-level "
-                    'task, and its subtasks with it'
+                    "'A subtask of it' is a subtask: only a top-level task "
+                    'moves to another list'
                 ),
             ),
         }
@@ -178,7 +183,7 @@ class UpdateItemTests(TestCase):
                 before = held(source)
 
                 with t.assertRaises(error) as caught:
-                    update_item(conf, TODAY_MORNING, **inputs)
+                    update_item(conf, TODAY_MORNING, front_end='cli', **inputs)
 
                 t.assertEqual(str(caught.exception), message)
                 t.assertEqual(held(source), before)
@@ -190,7 +195,11 @@ class UpdateItemTests(TestCase):
 
             with t.assertRaises(ListError) as unlisted:
                 update_item(
-                    conf, TODAY_MORNING, selector='ta01ab', list_name='no-list'
+                    conf,
+                    TODAY_MORNING,
+                    front_end='cli',
+                    selector='ta01ab',
+                    list_name='no-list',
                 )
 
             t.assertEqual(
@@ -210,12 +219,15 @@ class UpdateItemTests(TestCase):
             ret = update_item(
                 conf,
                 TODAY_MORNING,
+                front_end='cli',
                 selector='A task with no id',
                 title='  A new title ',
             )
 
             line = '- [ ] A new title [P:2] [ID:nw01ab]'
-            t.assertEqual(ret, f'{line}\n{source}/a-list.md')
+            t.assertEqual(
+                (ret.entries, ret.path), ((line,), source / 'a-list.md')
+            )
 
         with t.subTest('the text after a cleared field goes too'):
             source = a_source(t)
@@ -224,11 +236,18 @@ class UpdateItemTests(TestCase):
             conf = configured({'source_dir': str(source)})
 
             ret = update_item(
-                conf, TODAY_MORNING, selector='ta01ab', due='None', title='New'
+                conf,
+                TODAY_MORNING,
+                front_end='cli',
+                selector='ta01ab',
+                due='None',
+                title='New',
             )
 
             line = '- [ ] New [P:1] [ID:ta01ab]'
-            t.assertEqual(ret, f'{line}\n{source}/a-list.md')
+            t.assertEqual(
+                (ret.entries, ret.path), ((line,), source / 'a-list.md')
+            )
 
     def test_written_lists(t) -> None:
         """An update writes what it names, and keeps every other line."""
@@ -275,6 +294,25 @@ class UpdateItemTests(TestCase):
                 a_source,
                 {'selector': 'rr01ab', 'description': DESCRIPTION},
                 {'a-list': with_lines(A_LIST, 10, DESCRIPTION_LINES)},
+            ),
+            'an effort of an open task': (
+                a_source,
+                {'selector': 'ta01ab', 'loe': '3'},
+                {'a-list': A_LIST.replace('[LOE:8]', '[LOE:3]')},
+            ),
+            'an effort of None clears it': (
+                a_source,
+                {'selector': 'ta01ab', 'loe': 'None'},
+                {'a-list': A_LIST.replace(' [LOE:8]', '')},
+            ),
+            'an effort of a subtask': (
+                a_stepped_source,
+                {'selector': 'ps01ab', 'loe': '3'},
+                {
+                    'a-stepped-list': STEPPED_LIST.replace(
+                        '[LOE:1] [ID:ps01ab]', '[LOE:3] [ID:ps01ab]'
+                    ),
+                },
             ),
             'a repeat of None clears it, the due date kept': (
                 a_source,
@@ -326,7 +364,7 @@ class UpdateItemTests(TestCase):
                 conf: Any = configured({'source_dir': str(source)})
                 before = files(source)
 
-                update_item(conf, TODAY_MORNING, **inputs)
+                update_item(conf, TODAY_MORNING, front_end='cli', **inputs)
 
                 t.assertEqual(files(source), {**before, **written})
 
@@ -338,7 +376,11 @@ class UpdateItemTests(TestCase):
             before = files(source)
 
             update_item(
-                conf, TODAY_MORNING, selector='A task with no id', priority='5'
+                conf,
+                TODAY_MORNING,
+                front_end='cli',
+                selector='A task with no id',
+                priority='5',
             )
 
             (event,) = Journal(source).events
@@ -354,12 +396,13 @@ class UpdateItemTests(TestCase):
             ret = update_item(
                 conf,
                 TODAY_MORNING,
+                front_end='cli',
                 selector='A subtask of it',
                 due='2026-09-01',
             )
 
             (event,) = Journal(source).events
-            line, _ = ret.split('\n')
+            (line,) = ret.entries
             t.assertEqual(event['stream_id'], f'task/{id_on(line)}')
 
         with t.subTest('a new id, against null'):
@@ -367,11 +410,15 @@ class UpdateItemTests(TestCase):
             conf = configured({'source_dir': str(source)})
 
             ret = update_item(
-                conf, TODAY_MORNING, selector='A task with no id', priority='5'
+                conf,
+                TODAY_MORNING,
+                front_end='cli',
+                selector='A task with no id',
+                priority='5',
             )
 
             (event,) = Journal(source).events
-            line, _ = ret.split('\n')
+            (line,) = ret.entries
             t.assertEqual(
                 event['payload']['delta'],
                 {'P': ['2', '5'], 'ID': [None, id_on(line)]},
@@ -387,6 +434,7 @@ class UpdateItemTests(TestCase):
             update_item(
                 conf,
                 TODAY_MORNING,
+                front_end='cli',
                 selector='A task with no id',
                 due='2026-09-01',
             )
@@ -410,6 +458,7 @@ class UpdateItemTests(TestCase):
             update_item(
                 conf,
                 TODAY_MORNING,
+                front_end='cli',
                 selector='A task with no id',
                 due='2026-09-01',
             )
@@ -427,11 +476,15 @@ class UpdateItemTests(TestCase):
             ret = update_item(
                 conf,
                 TODAY_MORNING,
+                front_end='cli',
                 selector='ta01ab',
                 list_name='another-list',
             )
 
-            t.assertEqual(ret, f'{A_TASK}\n{source}/another-list.md')
+            t.assertEqual(
+                (ret.entries, ret.path),
+                ((A_TASK,), source / 'another-list.md'),
+            )
 
         with t.subTest('a move: the task as it was, in the list it left'):
             source = a_source(t)
@@ -440,6 +493,7 @@ class UpdateItemTests(TestCase):
             update_item(
                 conf,
                 TODAY_MORNING,
+                front_end='cli',
                 selector='ta01ab',
                 priority='5',
                 list_name='another-list',
@@ -455,6 +509,7 @@ class UpdateItemTests(TestCase):
             update_item(
                 conf,
                 TODAY_MORNING,
+                front_end='cli',
                 selector='ta01ab',
                 list_name='another-list',
             )

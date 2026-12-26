@@ -34,6 +34,11 @@ CLOCK = 'battodo.conf.datetime'
 # config file in the checkout.
 SOURCE_VAR = 'BATTODO_SOURCE_DIR'
 
+# The variable that names the writer of a run, and the name that a test
+# gives it. Without a name, a write reads the user database of the host.
+ACTOR_VAR = 'BATTODO_ACTOR'
+ACTOR = 'agent'
+
 # The variables a run reads its configuration from: the environment
 # source of the configuration, and the user config directory.
 _CONFIG_PREFIX = 'BATTODO_'
@@ -44,20 +49,26 @@ _CONFIG_HOME = 'XDG_CONFIG_HOME'
 def isolate_environ(values: Mapping[str, str] | None = None) -> Iterator[None]:
     """Remove the battodo variables of the host, then set `values`.
 
-    Every change is undone on exit.
+    The writer is `ACTOR`, unless `values` names one. Every change is
+    undone on exit.
     """
     with patch.dict(environ):
         for name in list(environ):
             if name.startswith(_CONFIG_PREFIX) or name == _CONFIG_HOME:
                 del environ[name]
+        environ[ACTOR_VAR] = ACTOR
         environ.update(values or {})
         yield
 
 
 def configured(settings: dict[str, str]) -> GlobalConfig:
-    """The configured values of a run: `settings`, over the defaults."""
-    top = {'source_dir', 'format'} & settings.keys()
-    view = {name: settings[name] for name in settings.keys() - top}
+    """The configured values of a run: `settings`, over the defaults.
+
+    The writer is `ACTOR`, unless `settings` names one.
+    """
+    values = {'actor': ACTOR} | settings
+    top = {'source_dir', 'format', 'actor'} & values.keys()
+    view = {name: values[name] for name in values.keys() - top}
     return GlobalConfig(
-        ViewConfig(**view), **{name: settings[name] for name in top}
+        ViewConfig(**view), **{name: values[name] for name in top}
     )

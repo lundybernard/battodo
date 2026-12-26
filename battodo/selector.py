@@ -16,11 +16,12 @@ from typing import Protocol, TypeVar
 
 from .lists import TodoSource
 from .parser import TaskNode, TodoDocument
+from .refusal import RefusalError
 
 T = TypeVar('T', bound='Named')
 
 
-class SelectionError(Exception):
+class SelectionError(RefusalError):
     """A selector is empty, or did not name exactly one open task.
 
     Carries the record titles when more than one task answers: the
@@ -77,14 +78,63 @@ class TaskSelection:
         """
         records = self.records
         if not records:
-            raise SelectionError(f'no open task matches {self._selector!r}')
+            raise SelectionError(
+                f'no open task matches {self._selector!r}', field='selector'
+            )
         if len(records) > 1:
             titles = ', '.join(repr(record.title) for record in records)
             raise SelectionError(
                 f'{self._selector!r} matches {len(records)} open tasks: '
-                f'{titles}'
+                f'{titles}',
+                field='selector',
             )
         return records[0]
+
+    def require_id(self) -> None:
+        """Refuse a selector that is not the id of an open task.
+
+        Two open tasks with the id pass: `record` refuses them.
+
+        Raises
+        ------
+        SelectionError
+            The selector is empty, or no open task has it as its id.
+        """
+        if not self.has_open_id:
+            raise SelectionError(
+                f'no open task has the id {self._selector!r}', field='selector'
+            )
+
+    @property
+    def has_open_id(self) -> bool:
+        """Whether an open task has the selector as its id."""
+        return any(record.task_id == self._selector for record in self.records)
+
+    @property
+    def checked_off(self) -> bool:
+        """Whether a list holds a checked-off task whose id is the selector."""
+        return any(
+            ancestry[-1].done and ancestry[-1].task_id == self._selector
+            for todo in self._source.lists
+            for ancestry in todo.document.ancestries
+        )
+
+    def by_id(self, path: Path) -> TaskNode | None:
+        """The open task in the list at `path` whose id is the selector.
+
+        None where no task has it. A title that holds the selector does
+        not count, and neither does a copy of the id in another list. Where
+        several open tasks of the list have the id, this is the first one.
+        """
+        return next(
+            (
+                record.ancestry[-1]
+                for record in self._open
+                    if record.path == path
+                    and record.task_id == self._selector
+            ),
+            None,
+        )  # fmt: skip
 
 
 @dataclass
@@ -132,7 +182,8 @@ class Selector:
         if not self._text.strip():
             raise SelectionError(
                 f'selector {self._text!r} is empty: name a task by its [ID:] '
-                'value, or by a part of its title'
+                'value, or by a part of its title',
+                field='selector',
             )
         by_id = [
             candidate

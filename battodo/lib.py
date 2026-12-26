@@ -1,23 +1,35 @@
 """The functions a UI calls to do one whole job.
 
 Each takes the resolved configuration when it reads one, then the
-command inputs as keyword arguments, and returns finished output, so a
-UI holds only its own input and display. A keyword of None means that
-the input was not given. A script imports the same functions.
+command inputs as keyword arguments. A keyword of None means that the
+input was not given. A script imports the same functions.
+
+`get_view`, `get_item`, `get_history` and `get_completed` each return an
+object, and the UI chooses its presenter. `get_lists` and
+`get_closed_tasks` each return a list of objects that have no presenter.
+Every file read and every refusal of such a read happens inside the call.
+
+Each function that writes returns a receipt (`receipt`). The UI chooses
+its presenter, and shows each warning that the receipt holds.
 
 Each function but `init_source` that takes the configuration raises
 UninitializedError where the configured directory is no source. Each one,
-`init_source` included, raises ValueError where the configuration names
+`init_source` included, raises RefusalError where the configuration names
 the source by an old name, and where a path of btodo inside the source is
 a symbolic link.
 
+Each function that takes `front_end` raises RefusalError for a `front_end`
+or a configured `actor` that no record can hold, before it reads the
+source. No other function checks `actor`.
+
 Every code path a UI executes runs through this module. The names its
-own input handling needs are re-exported here: the periods, the
-formats, and the count check. Startup wiring stays out: a UI reads its
+own input handling needs are re-exported here: the periods, the count
+check, the type of `front_end`, and the refusals. Layout and startup
+wiring stay out: a UI imports the presenters from `present`, and its
 logging configuration from `logconf`.
 
 Each function that writes holds the lock of the source from its first
-read to its last write, and raises TimeoutError where another process
+read to its last write, and raises LockedError where another process
 keeps the lock. A `Task` or a `Backfill` built before the lock reads no
 list until it writes.
 """
@@ -27,12 +39,12 @@ from importlib.resources import files
 
 from batconf import Configuration
 
+from .author import Author, FrontEnd
 from .completed import DEFAULT_PERIOD, PERIODS, Digest
-from .history import TaskHistory
+from .history import TaskHistory, TaskStream
 from .item import Item
-from .journal import Journal
 from .lists import TodoSource, item_count, source_path
-from .lock import SourceLock
+from .lock import LockedError, SourceLock
 from .mutate import (
     Addition,
     Backfill,
@@ -41,36 +53,47 @@ from .mutate import (
     Reopen,
     Update,
 )
-from .present import (
-    DigestJsonView,
-    DigestView,
-    HistoryJsonView,
-    HistoryView,
-    ItemJsonView,
-    ItemView,
-    SelectionJsonView,
-    View,
+from .receipt import (
+    BackfillReceipt,
+    ListReceipt,
+    SourceReceipt,
+    TaskReceipt,
 )
-from .replay import SourceReplay
+from .refusal import (
+    NestedMoveError,
+    OpenTaskError,
+    RefusalError,
+    RepeatingSubtaskError,
+    UninitializedError,
+)
+from .source_warnings import get_journal_warning, get_list_warnings
 from .supplied import SuppliedAttributes, SuppliedEdit
 from .task import Task
-from .view import Selection
+from .view import Category, Selection
 
 __all__ = [
     'DEFAULT_PERIOD',
-    'FORMATS',
     'PERIODS',
+    'FrontEnd',
+    'LockedError',
+    'NestedMoveError',
+    'OpenTaskError',
+    'RefusalError',
+    'RepeatingSubtaskError',
+    'UninitializedError',
     'add_item',
     'add_subtask',
     'annotate_item',
     'backfill_items',
     'complete_item',
     'create_list',
+    'get_closed_tasks',
     'get_completed',
     'get_history',
     'get_item',
     'get_journal_warning',
     'get_list_warnings',
+    'get_lists',
     'get_manual',
     'get_view',
     'init_source',
@@ -79,85 +102,11 @@ __all__ = [
     'update_list',
 ]
 
-# The output forms a command that prints can take.
-FORMATS = ('text', 'json')
 # The manual for an agent that operates btodo: a resource of this package.
 _MANUAL = 'SKILL.md'
 # The line that closes the YAML frontmatter at the head of the manual.
 # No newline precedes the opening line, so the first match is the close.
 _FRONTMATTER_END = '\n---\n'
-
-
-def get_journal_warning(conf: Configuration) -> str | None:
-    """The warning on each line of the journal that holds no event.
-
-    Parameters
-    ----------
-    conf : Configuration
-        The resolved configuration. Only the source directory is read.
-
-    Returns
-    -------
-    str or None
-        One line with the path of the journal and the number of each
-        line, or None when every line holds an event.
-    """
-    return _journal_warning(TodoSource.from_config(conf).journal)
-
-
-def get_list_warnings(
-    conf: Configuration, *, with_journal: bool = False
-) -> list[str]:
-    """The warning on each list file that btodo does not read as it stands.
-
-    Parameters
-    ----------
-    conf : Configuration
-        The resolved configuration. Only the source directory is read.
-    with_journal : bool, default False
-        Put the warning of `get_journal_warning` first, for a command that
-        prints no journal warning of its own.
-
-    Returns
-    -------
-    list[str]
-        One line for each list file that differs from the journal, or that
-        the journal does not know. With `with_journal`, the journal warning
-        comes first, where the journal has an unreadable line. Empty for a
-        source with no import.
-    """
-    source = TodoSource.from_config(conf)
-    found = SourceReplay(source).warnings
-    if not (with_journal and source.imported):
-        return found
-    skipped = _journal_warning(source.journal)
-    return [skipped, *found] if skipped else found
-
-
-def _journal_warning(journal: Journal) -> str | None:
-    """The warning on each unreadable line of `journal`, or None."""
-    if not journal.unreadable:
-        return None
-    return (
-        f'warning: {journal.path}: skipped each unreadable line: '
-        f'{journal.unreadable}'
-    )
-
-
-def _is_json(conf: Configuration) -> bool:
-    """Whether the configuration asks for the machine-readable form.
-
-    Raises
-    ------
-    ValueError
-        The configured format is not one of FORMATS.
-    """
-    form = conf.format
-    if form not in FORMATS:
-        raise ValueError(
-            f'unknown format {form!r}; choose one of {", ".join(FORMATS)}'
-        )
-    return form == 'json'
 
 
 def _supplied(fields: dict[str, str | None]) -> dict[str, str]:
@@ -174,13 +123,13 @@ def get_view(
     now: datetime,
     *,
     show_all: bool,
-) -> str:
+) -> Selection:
     """The view the configuration asks for.
 
     Parameters
     ----------
     conf : Configuration
-        The resolved configuration. `format` chooses the form.
+        The resolved configuration.
     now : datetime
         The clock, which decides both the active set and every rank.
     show_all : bool
@@ -189,33 +138,34 @@ def get_view(
 
     Returns
     -------
-    str
-        The rendered view, or the selection as JSON, without a
-        trailing newline.
+    Selection
+        The selection: the active categories, and the rows of each
+        category that the view shows.
 
     Raises
     ------
     SourceError
         The source holds no todo lists, and its history is not empty.
-    ValueError
+    RefusalError
         The configured item count is not a whole number of one or more,
-        the configured format is not one of FORMATS, the configured
-        due-date curve does not decode, or `view.all` is not true or
-        false.
+        the configured windows or the configured due-date curve do not
+        decode, or `view.all` is not true or false.
     """
     selection = Selection.from_config(conf, now, show_all=show_all)
-    if _is_json(conf):
-        return SelectionJsonView(selection).json
-    return View(selection).text
+    # The values that can refuse, in the order of their refusals.
+    _ = (selection.active, selection.categories)
+    return selection
 
 
-def get_completed(conf: Configuration, now: datetime, *, period: str) -> str:
+def get_completed(
+    conf: Configuration, now: datetime, *, period: str
+) -> Digest:
     """The completed digest of `period`.
 
     Parameters
     ----------
     conf : Configuration
-        The resolved configuration. `format` chooses the form.
+        The resolved configuration. Only the source directory is read.
     now : datetime
         The clock, whose local day ends the period.
     period : str
@@ -223,92 +173,163 @@ def get_completed(conf: Configuration, now: datetime, *, period: str) -> str:
 
     Returns
     -------
-    str
-        The rendered digest, or the digest as JSON, without a trailing
-        newline.
+    Digest
+        The digest: the days it covers, and its records by category.
 
     Raises
     ------
     CompletedError
         The source directory holds no completed log.
-    ValueError
-        `period` has no definition, or the configured format is not
-        one of FORMATS.
+    RefusalError
+        `period` has no definition.
     """
     digest = Digest.from_config(conf, now, period=period)
-    if _is_json(conf):
-        return DigestJsonView(digest).json
-    return DigestView(digest).text
+    # The values that can refuse, in the order of their refusals.
+    _ = (digest.start, digest.groups)
+    return digest
 
 
-def get_item(conf: Configuration, now: datetime, *, selector: str) -> str:
+def get_item(
+    conf: Configuration,
+    now: datetime,
+    *,
+    selector: str,
+    exact_id: bool = False,
+) -> Item:
     """The one item `selector` names.
 
     Parameters
     ----------
     conf : Configuration
-        The resolved configuration. `format` chooses the form.
+        The resolved configuration.
     now : datetime
         The clock, whose local day decides the rank.
     selector : str
         Names the item.
+    exact_id : bool
+        Whether the selector must be the exact id of the item. A part of
+        a title then does not count (ADR 0041).
 
     Returns
     -------
-    str
-        The rendered item, or the item as JSON, without a trailing
-        newline.
+    Item
+        The item: its list, its fields, its rank and its subtasks.
 
     Raises
     ------
     SelectionError
-        The selector does not name exactly one open task.
-    ValueError
-        The configured format is not one of FORMATS, or the configured
-        due-date curve does not decode.
+        The selector does not name exactly one open task. With `exact_id`,
+        no open task has it as its id.
+    RefusalError
+        The configured due-date curve does not decode.
     """
     item = Item.from_config(conf, now, selector=selector)
-    if _is_json(conf):
-        return ItemJsonView(item).json
-    return ItemView(item).text
+    if exact_id:
+        item.require_id()
+    # The values that can refuse, in the order of their refusals.
+    _ = (item.node, item.rank)
+    return item
 
 
-def get_history(conf: Configuration, now: datetime, *, selector: str) -> str:
+def get_history(
+    conf: Configuration,
+    now: datetime,
+    *,
+    selector: str,
+    exact_id: bool = False,
+) -> TaskHistory:
     """The history of the task `selector` names, from the journal.
 
     Parameters
     ----------
     conf : Configuration
-        The resolved configuration. `format` chooses the form.
+        The resolved configuration. Only the source directory is read.
     now : datetime
         The clock, whose zone decides the local day of each event.
     selector : str
         Names the task: its id, or a part of its current title.
+    exact_id : bool
+        Whether the selector must be the exact id of a task, open or
+        closed. A part of a title then does not count (ADR 0041).
 
     Returns
     -------
-    str
-        The rendered history, or the history as JSON, without a
-        trailing newline.
+    TaskHistory
+        The history: the id and the title of the task, and its entries.
 
     Raises
     ------
-    ValueError
-        The selector does not name exactly one task in the journal, or
-        the configured format is not one of FORMATS.
+    RefusalError
+        The selector does not name exactly one task in the journal.
     SelectionError
-        The selector is empty.
+        The selector is empty. With `exact_id`, no task in the journal has
+        it as its id.
     """
     history = TaskHistory.from_config(conf, now, selector=selector)
-    if _is_json(conf):
-        return HistoryJsonView(history).json
-    return HistoryView(history).text
+    if exact_id:
+        history.require_id()
+    # The values that can refuse, in the order of their refusals.
+    _ = (history.title, history.entries)
+    return history
+
+
+def get_lists(conf: Configuration, now: datetime) -> list[Category]:
+    """Each list, with every open top-level task, whatever a view shows.
+
+    Parameters
+    ----------
+    conf : Configuration
+        The resolved configuration.
+    now : datetime
+        The clock, whose local day decides every rank.
+
+    Returns
+    -------
+    list[Category]
+        One category per list, in display order. A parked list and a list
+        with no open task are there too.
+
+    Raises
+    ------
+    SourceError
+        The source holds no todo lists, and its history is not empty.
+    RefusalError
+        The configured item count is not a whole number of one or more,
+        `view.all` is not true or false, or the configured due-date curve
+        does not decode.
+    """
+    selection = Selection.from_config(conf, now, show_all=True)
+    # Each category sorts its rows here, and keeps them.
+    for category in selection.every_category:
+        _ = category.rows
+    return selection.every_category
+
+
+def get_closed_tasks(conf: Configuration, now: datetime) -> list[TaskStream]:
+    """Each closed task of the journal, a closed subtask too.
+
+    Parameters
+    ----------
+    conf : Configuration
+        The resolved configuration. Only the source directory is read.
+    now : datetime
+        The clock, whose zone decides the local day of each event.
+
+    Returns
+    -------
+    list[TaskStream]
+        One stream per task, with its id and its last title, list and day.
+        The one with the newest last event comes first.
+    """
+    source = TodoSource.from_config(conf)
+    return TaskStream.closed_from_journal(source.journal, now.tzinfo)
 
 
 def add_item(
     conf: Configuration,
     now: datetime,
     *,
+    front_end: FrontEnd,
     list_name: str,
     title: str,
     priority: str | None = None,
@@ -319,7 +340,7 @@ def add_item(
     description: str | None = None,
     attrs: str | None = None,
     note: str | None = None,
-) -> str:
+) -> TaskReceipt:
     """Write a new top-level task to a list.
 
     Only the field inputs that are not None are written.
@@ -327,9 +348,12 @@ def add_item(
     Parameters
     ----------
     conf : Configuration
-        The resolved configuration. Only the source directory is read.
+        The resolved configuration. Only the source directory and the
+        actor are read.
     now : datetime
         The clock, whose local day is the add date.
+    front_end : FrontEnd
+        The front end that writes.
     list_name : str
         The list that receives the task.
     title : str
@@ -346,21 +370,22 @@ def add_item(
 
     Returns
     -------
-    str
-        The written entry and the file that holds it, one per line.
+    TaskReceipt
+        The new task, its line, and the file that holds it.
 
     Raises
     ------
     ListError
         `list_name` names no list.
-    ValueError
+    RefusalError
         The attributes do not read, a supplied field is refused, the
         title or a description line is refused, or the list changed since
         the read. Raised before anything is written.
-    TimeoutError
+    LockedError
         Another process keeps the lock of the source. Raised before
         anything is written.
     """
+    author = Author.from_config(conf, front_end)
     checked = SuppliedAttributes(attrs, note).checked
     fields = _supplied(
         {
@@ -381,14 +406,15 @@ def add_item(
             description=description,
             attrs=checked,
         )
-        addition.write()
-    return f'{addition.entry}\n{addition.path}'
+        addition.write(author)
+        return TaskReceipt.from_write(addition, [addition.entry])
 
 
 def add_subtask(
     conf: Configuration,
     now: datetime,
     *,
+    front_end: FrontEnd,
     selector: str,
     title: str,
     loe: str | None = None,
@@ -398,7 +424,8 @@ def add_subtask(
     description: str | None = None,
     attrs: str | None = None,
     note: str | None = None,
-) -> str:
+    exact_id: bool = False,
+) -> TaskReceipt:
     """Write a subtask below the task `selector` names, in its list.
 
     Only the field inputs that are not None are written. A subtask
@@ -407,9 +434,12 @@ def add_subtask(
     Parameters
     ----------
     conf : Configuration
-        The resolved configuration. Only the source directory is read.
+        The resolved configuration. Only the source directory and the
+        actor are read.
     now : datetime
         The clock, whose local day validates a `REPEAT`.
+    front_end : FrontEnd
+        The front end that writes.
     selector : str
         Names the parent, at any depth.
     title : str
@@ -422,46 +452,56 @@ def add_subtask(
         The attributes of the add, as `key=value` segments.
     note : str or None
         A note, which enters the attributes under the key `note`.
+    exact_id : bool
+        Whether the selector must be the exact id of the parent. A part
+        of a title then does not count (ADR 0041).
 
     Returns
     -------
-    str
-        The written entry and the file that holds it, one per line.
+    TaskReceipt
+        The new subtask, its line, and the file that holds it.
 
     Raises
     ------
     SelectionError
-        The selector does not name exactly one open task.
-    ValueError
+        The selector does not name exactly one open task, or it is the id
+        of a closed one. With `exact_id`, no open task has it as its id.
+    RefusalError
         The attributes do not read, a supplied field is refused, the
         title or a description line is refused, or the list changed since
         the read. Raised before anything is written.
-    TimeoutError
+    LockedError
         Another process keeps the lock of the source. Raised before
         anything is written.
     """
+    author = Author.from_config(conf, front_end)
     checked = SuppliedAttributes(attrs, note).checked
     fields = _supplied(
         {'LOE': loe, 'DUE': due, 'REPEAT': repeat, 'TAGS': tags}
     )
-    parent = Task.from_config(conf, now, selector=selector)
+    parent = Task.from_config(conf, now, selector=selector, refuse_closed=True)
     with SourceLock.from_config(conf):
+        if exact_id:
+            parent.selection.require_id()
         addition = parent.add_subtask(
             title,
             fields,
             description=description,
             attrs=checked,
+            author=author,
         )
-    return f'{addition.entry}\n{addition.path}'
+        return TaskReceipt.from_write(addition, [addition.entry])
 
 
 def update_item(
     conf: Configuration,
     now: datetime,
     *,
+    front_end: FrontEnd,
     selector: str,
     title: str | None = None,
     priority: str | None = None,
+    loe: str | None = None,
     due: str | None = None,
     repeat: str | None = None,
     tags: str | None = None,
@@ -470,7 +510,8 @@ def update_item(
     note: str | None = None,
     list_name: str | None = None,
     with_subtasks: bool = False,
-) -> str:
+    reopen: bool = True,
+) -> TaskReceipt:
     """Rewrite the task `selector` names, or reopen it once closed.
 
     The selector names an open task, or else a closed task in the
@@ -483,17 +524,20 @@ def update_item(
     Parameters
     ----------
     conf : Configuration
-        The resolved configuration. Only the source directory is read.
+        The resolved configuration. Only the source directory and the
+        actor are read.
     now : datetime
         The clock, whose local day validates a `REPEAT`, and whose zone
         reads the days of the journal.
+    front_end : FrontEnd
+        The front end that writes.
     selector : str
         Names the task.
     title : str or None
         The new title.
-    priority, due, repeat, tags : str or None
-        The new values of the `P`, `DUE`, `REPEAT` and `TAGS` fields. A
-        `due`, `repeat` or `tags` of `None`, the word, removes its field.
+    priority, loe, due, repeat, tags : str or None
+        The new values of the `P`, `LOE`, `DUE`, `REPEAT` and `TAGS`
+        fields. A `None`, the word, removes any of them but the `P`.
     description : str or None
         The new description, one description line per line. An empty
         one, or `None`, the word, clears the description.
@@ -506,11 +550,15 @@ def update_item(
     with_subtasks : bool
         Whether a reopen opens each closed subtask below the task too.
         An open task refuses it.
+    reopen : bool
+        Whether the update can reopen a closed task. With False, the
+        selector is the exact id of an open task, and a part of a title
+        does not count (ADR 0039).
 
     Returns
     -------
-    str
-        The written entry and the file that holds it, one per line.
+    TaskReceipt
+        The task, its line as written, and the file that holds it.
 
     Raises
     ------
@@ -518,8 +566,9 @@ def update_item(
         `list_name` names no list.
     SelectionError
         The selector is empty, names several open tasks, or names no
-        open task and no closed task.
-    ValueError
+        open task and no closed task. With `reopen` False, no open task
+        has the selector as its id.
+    RefusalError
         The attributes do not read, nothing named changes an open
         task, the task cannot carry a field, a supplied value is
         refused, the title or a description line is refused, or a list
@@ -527,51 +576,67 @@ def update_item(
         A reopen also refuses a journal with an unreadable line, several
         closed tasks, and a subtask line that no list and no record
         holds. Raised before anything is written.
-    TimeoutError
+    LockedError
         Another process keeps the lock of the source. Raised before
         anything is written.
     """
+    author = Author.from_config(conf, front_end)
     checked = SuppliedAttributes(attrs, note).checked
     task = Task.from_config(conf, now, selector=selector)
     fields = _supplied(
-        {'P': priority, 'DUE': due, 'REPEAT': repeat, 'TAGS': tags}
+        {
+            'P': priority,
+            'LOE': loe,
+            'DUE': due,
+            'REPEAT': repeat,
+            'TAGS': tags,
+        }
     )
     edit = SuppliedEdit(fields, title, description, now.date(), list_name)
     update: Update | Reopen
     with SourceLock.from_config(conf):
+        if not reopen:
+            task.selection.require_id()
         if task.selection.records:
             update = task.update(
                 edit,
                 attrs=checked,
                 with_subtasks=with_subtasks,
+                author=author,
             )
         else:
             update = task.reopen(
                 edit,
                 attrs=checked,
                 with_subtasks=with_subtasks,
+                author=author,
             )
-    return f'{update.entry}\n{update.path}'
+        return TaskReceipt.from_write(update, [update.entry])
 
 
 def complete_item(
     conf: Configuration,
     now: datetime,
     *,
+    front_end: FrontEnd,
     selector: str,
     date: str | None = None,
     scratch: bool = False,
     attrs: str | None = None,
     note: str | None = None,
-) -> str:
+    exact_id: bool = False,
+) -> TaskReceipt:
     """Complete the task `selector` names, or scratch it.
 
     Parameters
     ----------
     conf : Configuration
-        The resolved configuration. Only the source directory is read.
+        The resolved configuration. Only the source directory and the
+        actor are read.
     now : datetime
         The clock, whose local day stamps the log when `date` is None.
+    front_end : FrontEnd
+        The front end that writes.
     selector : str
         Names the task.
     date : str or None
@@ -583,91 +648,122 @@ def complete_item(
         The attributes of the close, as `key=value` segments.
     note : str or None
         A note, which enters the attributes under the key `note`.
+    exact_id : bool
+        Whether the selector must be the exact id of the task. A part of
+        a title then does not count (ADR 0041).
 
     Returns
     -------
-    str
-        The logged entries, one per line.
+    TaskReceipt
+        The log records, and the file of the list. The task is None,
+        unless its completion repeats it: it is then open, with its next
+        due date. It is None there too when the read after the write fails.
 
     Raises
     ------
     SelectionError
-        The selector does not name exactly one open task.
+        The selector does not name exactly one open task, or it is the id
+        of a closed one. With `exact_id`, no open task has it as its id.
     RepeatError
         A completed recurring task carries a `[REPEAT:]` btodo cannot
         read, or one whose next date passes the year 9999. Raised
         before anything is written.
-    ValueError
+    RefusalError
         The attributes do not read, `date` is not an ISO date, an open
         subtask below the task repeats, or the list changed since the
         read. Raised before anything is written.
-    TimeoutError
+    LockedError
         Another process keeps the lock of the source. Raised before
         anything is written.
     """
+    author = Author.from_config(conf, front_end)
     checked = SuppliedAttributes(attrs, note).checked
-    task = Task.from_config(conf, now, selector=selector, date=date)
+    task = Task.from_config(
+        conf, now, selector=selector, date=date, refuse_closed=True
+    )
     with SourceLock.from_config(conf):
-        completion = task.complete(attrs=checked, scratched=scratch)
-    return '\n'.join(completion.entries)
+        if exact_id:
+            task.selection.require_id()
+        completion = task.complete(
+            attrs=checked, scratched=scratch, author=author
+        )
+        return TaskReceipt.from_write(completion, completion.entries)
 
 
 def annotate_item(
     conf: Configuration,
     now: datetime,
     *,
+    front_end: FrontEnd,
     selector: str,
     text: str | None = None,
     attrs: str | None = None,
-) -> str:
+    exact_id: bool = False,
+) -> TaskReceipt:
     """Note the task `selector` names.
 
     Parameters
     ----------
     conf : Configuration
-        The resolved configuration. Only the source directory is read.
+        The resolved configuration. Only the source directory and the
+        actor are read.
     now : datetime
         The clock, whose local day the task is read under.
+    front_end : FrontEnd
+        The front end that writes.
     selector : str
         Names the task.
     text : str or None
         The note, which enters the attributes under the key `note`.
     attrs : str or None
         The attributes of the note, as `key=value` segments.
+    exact_id : bool
+        Whether the selector must be the exact id of the task. A part of
+        a title then does not count (ADR 0041).
 
     Returns
     -------
-    str
-        The task line as written and the file that holds it, one per
-        line.
+    TaskReceipt
+        The task, its line as written, and the file that holds it.
 
     Raises
     ------
     SelectionError
-        The selector does not name exactly one open task.
-    ValueError
+        The selector does not name exactly one open task, or it is the id
+        of a closed one. With `exact_id`, no open task has it as its id.
+    RefusalError
         The attributes do not read, the note carries nothing, or the
         list changed since the read. Raised before anything is written.
-    TimeoutError
+    LockedError
         Another process keeps the lock of the source. Raised before
         anything is written.
     """
-    checked = SuppliedAttributes(attrs, text).checked
-    task = Task.from_config(conf, now, selector=selector)
+    author = Author.from_config(conf, front_end)
+    checked = SuppliedAttributes(attrs, text, 'text').checked
+    task = Task.from_config(conf, now, selector=selector, refuse_closed=True)
     with SourceLock.from_config(conf):
-        annotation = task.annotate(checked)
-    return f'{annotation.entry}\n{annotation.path}'
+        if exact_id:
+            task.selection.require_id()
+        annotation = task.annotate(checked, author=author)
+        return TaskReceipt.from_write(annotation, [annotation.entry])
 
 
 def create_list(
-    conf: Configuration, *, list_name: str, title: str | None = None
-) -> str:
+    conf: Configuration,
+    *,
+    front_end: FrontEnd,
+    list_name: str,
+    title: str | None = None,
+) -> ListReceipt:
     """Make a new list with no task.
 
     Parameters
     ----------
     conf : Configuration
-        The resolved configuration. Only the source directory is read.
+        The resolved configuration. Only the source directory and the
+        actor are read.
+    front_end : FrontEnd
+        The front end that writes.
     list_name : str
         The name of the new list.
     title : str or None
@@ -675,38 +771,43 @@ def create_list(
 
     Returns
     -------
-    str
-        One line that names the file of the list.
+    ListReceipt
+        The file of the list.
 
     Raises
     ------
-    ValueError
+    RefusalError
         No list file can have the name, a list or a file has it already,
         the title is refused, or the source has list files that are not in
         the journal yet. Raised before anything is written.
-    TimeoutError
+    LockedError
         Another process keeps the lock of the source. Raised before
         anything is written.
     """
+    author = Author.from_config(conf, front_end)
     with SourceLock.from_config(conf):
         creation = ListCreation(TodoSource.from_config(conf), list_name, title)
-        creation.write()
-    return f'created {creation.path}'
+        creation.write(author)
+    return ListReceipt(creation.path, creation.warnings)
 
 
 def update_list(
     conf: Configuration,
     *,
+    front_end: FrontEnd,
     list_name: str,
     title: str | None = None,
     parked: bool | None = None,
-) -> str:
+) -> ListReceipt:
     """Change the title or the parked mark of a list.
 
     Parameters
     ----------
     conf : Configuration
-        The resolved configuration. Only the source directory is read.
+        The resolved configuration. Only the source directory and the
+        actor are read.
+    front_end : FrontEnd
+        The front end that writes.
     list_name : str
         Names the list.
     title : str or None
@@ -716,66 +817,66 @@ def update_list(
 
     Returns
     -------
-    str
-        One line that names the file of the list.
+    ListReceipt
+        The file of the list.
 
     Raises
     ------
     ListError
         `list_name` names no list.
-    ValueError
+    RefusalError
         Nothing named changes the list, the title is refused, btodo cannot
         take the parked mark out, or the source has list files that are not
         in the journal yet. Raised before anything is written.
-    TimeoutError
+    LockedError
         Another process keeps the lock of the source. Raised before
         anything is written.
     """
+    author = Author.from_config(conf, front_end)
     with SourceLock.from_config(conf):
         source = TodoSource.from_config(conf)
         update = ListUpdate(source, list_name, title, parked)
-        update.write()
-    return f'updated {update.path}'
+        update.write(author)
+    return ListReceipt(update.path, update.warnings)
 
 
-def backfill_items(conf: Configuration, now: datetime) -> str:
+def backfill_items(
+    conf: Configuration, now: datetime, *, front_end: FrontEnd
+) -> BackfillReceipt:
     """Stamp an add date on every task in the source that lacks one.
 
     Parameters
     ----------
     conf : Configuration
-        The resolved configuration. Only the source directory is read.
+        The resolved configuration. Only the source directory and the
+        actor are read.
     now : datetime
         The clock, whose local day is stamped.
+    front_end : FrontEnd
+        The front end that writes.
 
     Returns
     -------
-    str
-        A count for each list that changed, one per line, by list
-        name. A run that stamped nothing says so instead.
+    BackfillReceipt
+        The count of the stamped tasks of each list that changed.
 
     Raises
     ------
-    ValueError
+    RefusalError
         A list changed since the read. When it changed during the
         writes, the lists written before it keep their stamps.
-    TimeoutError
+    LockedError
         Another process keeps the lock of the source. Raised before
         anything is written.
     """
+    author = Author.from_config(conf, front_end)
     backfill = Backfill(TodoSource.from_config(conf), now.date())
     with SourceLock.from_config(conf):
-        backfill.write()
-    stamped = backfill.lists
-    if not stamped:
-        return 'nothing to backfill'
-    return '\n'.join(
-        f'{listed.path.name}: stamped {len(listed.tasks)}'
-        for listed in stamped
-    )
+        backfill.write(author)
+    return BackfillReceipt(backfill.stamped, backfill.warnings)
 
 
-def init_source(conf: Configuration) -> str:
+def init_source(conf: Configuration) -> SourceReceipt:
     """Make the configured directory a source, and leave its lists as they are.
 
     Parameters
@@ -785,13 +886,13 @@ def init_source(conf: Configuration) -> str:
 
     Returns
     -------
-    str
-        One line that names the directory. On an initialized source it
-        says so, and nothing changes.
+    SourceReceipt
+        The directory, and whether this call made it a source. Nothing
+        changes in an initialized source.
 
     Raises
     ------
-    ValueError
+    RefusalError
         The configuration names the source by an old name, or a path of
         btodo in the directory is a symbolic link.
     OSError
@@ -800,9 +901,9 @@ def init_source(conf: Configuration) -> str:
     source = TodoSource(source_path(conf))
     source.refuse_links()
     if source.initialized:
-        return f'{source.path.resolve()} is already initialized'
+        return SourceReceipt(source.path.resolve(), created=False)
     source.initialize()
-    return f'initialized {source.path.resolve()}'
+    return SourceReceipt(source.path.resolve(), created=True)
 
 
 def get_manual() -> str:

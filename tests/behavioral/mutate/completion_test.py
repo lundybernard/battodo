@@ -22,8 +22,7 @@ class CompleteItemTests(TestCase):
                 'ch01ab',
                 (
                     "'A chore' has a repeating subtask, 'A repeating step' "
-                    '[ID:rs01ab]: remove its repeat first with task rs01ab '
-                    'update --repeat None'
+                    '[ID:rs01ab]: remove its repeat first'
                 ),
             ),
             'and one that a deeper repeating subtask holds': (
@@ -31,7 +30,7 @@ class CompleteItemTests(TestCase):
                 (
                     "'A chore with a deep step' has a repeating subtask, "
                     "'A repeating step below' [ID:rb01ab]: remove its repeat "
-                    'first with task rb01ab update --repeat None'
+                    'first'
                 ),
             ),
             'a subtask that a repeating subtask holds open': (
@@ -39,7 +38,7 @@ class CompleteItemTests(TestCase):
                 (
                     "'A plain step above' has a repeating subtask, "
                     "'A repeating step below' [ID:rb01ab]: remove its repeat "
-                    'first with task rb01ab update --repeat None'
+                    'first'
                 ),
             ),
         }
@@ -51,7 +50,9 @@ class CompleteItemTests(TestCase):
                 before = held(source)
 
                 with t.assertRaises(ValueError) as caught:
-                    complete_item(conf, TODAY_MORNING, selector=selector)
+                    complete_item(
+                        conf, TODAY_MORNING, front_end='cli', selector=selector
+                    )
 
                 t.assertEqual(str(caught.exception), message)
                 t.assertEqual(held(source), before)
@@ -69,15 +70,16 @@ class CompleteItemTests(TestCase):
 
             with t.assertRaises(ValueError) as caught:
                 complete_item(
-                    conf, TODAY_MORNING, selector='A recurring chore'
+                    conf,
+                    TODAY_MORNING,
+                    front_end='cli',
+                    selector='A recurring chore',
                 )
 
             t.assertEqual(
                 str(caught.exception),
                 "'A recurring chore' has a repeating subtask, "
-                "'A hand-written repeating step': remove its repeat first "
-                "with task 'A hand-written repeating step' update "
-                '--repeat None',
+                "'A hand-written repeating step': remove its repeat first",
             )
             t.assertEqual(held(source), before)
 
@@ -89,7 +91,9 @@ class CompleteItemTests(TestCase):
             before = held(source)
 
             with t.assertRaises(RepeatError) as unread:
-                complete_item(conf, TODAY_MORNING, selector='An odd one')
+                complete_item(
+                    conf, TODAY_MORNING, front_end='cli', selector='An odd one'
+                )
 
             t.assertEqual(
                 str(unread.exception), "unrecognised REPEAT value: 'often'"

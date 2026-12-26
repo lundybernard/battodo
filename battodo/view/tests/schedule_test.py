@@ -3,6 +3,7 @@ from unittest import TestCase
 from unittest.mock import MagicMock, PropertyMock, patch, sentinel
 
 from ..schedule import (
+    RefusalError,
     Schedule,
     Window,
     parse_window,
@@ -175,10 +176,11 @@ class ParseWindowsTests(TestCase):
 
         for name, (text, message) in cases.items():
             with t.subTest(name):
-                with t.assertRaises(ValueError) as caught:
+                with t.assertRaises(RefusalError) as caught:
                     parse_windows(text)
 
                 t.assertEqual(str(caught.exception), message)
+                t.assertEqual(caught.exception.field, 'view.windows')
 
 
 class ParseWindowTests(TestCase):
@@ -218,7 +220,7 @@ class ParseWindowTests(TestCase):
 
         for name, text in cases.items():
             with t.subTest(name):
-                with t.assertRaises(ValueError) as caught:
+                with t.assertRaises(RefusalError) as caught:
                     parse_window(text)
 
                 t.assertEqual(
@@ -226,6 +228,7 @@ class ParseWindowTests(TestCase):
                     'a view.windows window must read <days> <start>-<end>: '
                     f'{text!r}',
                 )
+                t.assertEqual(caught.exception.field, 'view.windows')
 
 
 class WindowTests(TestCase):

@@ -17,6 +17,7 @@ from pathlib import Path
 
 from batconf import Configuration
 
+from .author import Author
 from .lists import TodoSource
 from .mutate import (
     Annotation,
@@ -26,7 +27,8 @@ from .mutate import (
     Update,
 )
 from .parser import TaskNode, TodoDocument, parse_date
-from .selector import TaskSelection
+from .refusal import RefusalError
+from .selector import TaskRecord, TaskSelection
 from .supplied import SuppliedEdit
 
 
@@ -35,14 +37,16 @@ def _completion_day(given: str | None, now: datetime) -> date:
 
     Raises
     ------
-    ValueError
+    RefusalError
         `given` is not an ISO date.
     """
     if given is None:
         return now.date()
     day = parse_date(given)
     if day is None:
-        raise ValueError(f'completion date must be an ISO date, not {given!r}')
+        raise RefusalError(
+            f'completion date must be an ISO date, not {given!r}', field='date'
+        )
     return day
 
 
@@ -57,6 +61,9 @@ class Task:
     next one. A `Task` reads its selection once, so a second verb does
     not see what the first one wrote. It refuses the list that the first
     one changed.
+
+    With `refuse_closed`, the id of a closed task refuses, also where the
+    title of an open task holds that id.
     """
 
     def __init__(
@@ -65,11 +72,14 @@ class Task:
         selector: str,
         today: date,
         zone: tzinfo | None,
+        *,
+        refuse_closed: bool = False,
     ) -> None:
         self.source = source
         self.selector = selector
         self.today = today
         self.zone = zone
+        self._refuse_closed = refuse_closed
 
     @classmethod
     def from_config(
@@ -79,6 +89,7 @@ class Task:
         *,
         selector: str,
         date: str | None = None,
+        refuse_closed: bool = False,
     ) -> 'Task':
         """Build a task from a resolved configuration and its inputs.
 
@@ -86,7 +97,7 @@ class Task:
 
         Raises
         ------
-        ValueError
+        RefusalError
             `date` is not an ISO date. Raised before anything is
             written.
         """
@@ -95,6 +106,7 @@ class Task:
             selector,
             _completion_day(date, now),
             now.tzinfo,
+            refuse_closed=refuse_closed,
         )
 
     def add_subtask(
@@ -103,6 +115,8 @@ class Task:
         fields: dict[str, str],
         description: str | None = None,
         attrs: dict[str, str] | None = None,
+        *,
+        author: Author,
     ) -> SubtaskAddition:
         """Write a new subtask, last in the block of the task.
 
@@ -117,6 +131,8 @@ class Task:
             line.
         attrs : dict[str, str] or None
             The attributes of the add, by key.
+        author : Author
+            Whom each event names.
 
         Returns
         -------
@@ -128,7 +144,7 @@ class Task:
         ------
         SelectionError
             The selector does not name exactly one open task.
-        ValueError
+        RefusalError
             A field, the title or a description line is refused. Each
             refusal is raised before anything is written.
         """
@@ -139,16 +155,18 @@ class Task:
             description,
             attrs,
         )
-        addition.write()
+        addition.write(author)
         return addition
 
-    def annotate(self, attrs: dict[str, str]) -> Annotation:
+    def annotate(self, attrs: dict[str, str], *, author: Author) -> Annotation:
         """Write a note on the task: its attributes, on their own event.
 
         Parameters
         ----------
         attrs : dict[str, str]
             The attributes of the note, by key.
+        author : Author
+            Whom each event names.
 
         Returns
         -------
@@ -158,20 +176,22 @@ class Task:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The note carries no attribute.
         SelectionError
             The selector does not name exactly one open task. Each
             refusal is raised before anything is written.
         """
         annotation = Annotation(self, attrs)
-        annotation.write()
+        annotation.write(author)
         return annotation
 
     def complete(
         self,
         attrs: dict[str, str] | None = None,
         scratched: bool = False,
+        *,
+        author: Author,
     ) -> Completion:
         """Write the close of the task: its completion, or its scratch.
 
@@ -181,6 +201,8 @@ class Task:
             The attributes of the close, by key.
         scratched : bool
             Whether the close abandons the task without completing it.
+        author : Author
+            Whom each event names.
 
         Returns
         -------
@@ -194,12 +216,12 @@ class Task:
         RepeatError
             A completed recurring task carries a `[REPEAT:]` btodo cannot
             read, or one whose next date passes the year 9999.
-        ValueError
+        RefusalError
             An open subtask below a completed task repeats. Each refusal
             is raised before anything is written.
         """
         completion = Completion(self, attrs, scratched)
-        completion.write()
+        completion.write(author)
         return completion
 
     def update(
@@ -207,6 +229,8 @@ class Task:
         edit: SuppliedEdit,
         attrs: dict[str, str] | None = None,
         with_subtasks: bool = False,
+        *,
+        author: Author,
     ) -> Update:
         """Write an edit of the open task, or its move to another list.
 
@@ -221,6 +245,8 @@ class Task:
         with_subtasks : bool
             Whether to open the closed subtasks too, which an open task
             refuses.
+        author : Author
+            Whom each event names.
 
         Returns
         -------
@@ -234,14 +260,14 @@ class Task:
             The selector does not name exactly one open task.
         ListError
             The edit names a list that does not exist.
-        ValueError
+        RefusalError
             `with_subtasks` is set, the edit changes nothing, a field
             is refused, the title or a description line is refused, or
             the task cannot take the edit. Each refusal is raised before
             anything is written.
         """
         update = Update(self, edit, attrs, with_subtasks)
-        update.write()
+        update.write(author)
         return update
 
     def reopen(
@@ -249,6 +275,8 @@ class Task:
         edit: SuppliedEdit,
         attrs: dict[str, str] | None = None,
         with_subtasks: bool = False,
+        *,
+        author: Author,
     ) -> Reopen:
         """Open the closed task again, with the edit written to it.
 
@@ -265,6 +293,8 @@ class Task:
             The attributes of the reopen, by key.
         with_subtasks : bool
             Whether to open each closed subtask below the task too.
+        author : Author
+            Whom each event names.
 
         Returns
         -------
@@ -279,7 +309,7 @@ class Task:
         ListError
             The edit names a list that does not exist, or names none and
             the list that the task left does not exist.
-        ValueError
+        RefusalError
             The journal has an unreadable line, the selector names
             several closed tasks, a field is refused, the title or a
             description line is refused, the task cannot take the edit,
@@ -287,23 +317,57 @@ class Task:
             refusal is raised before anything is written.
         """
         reopen = Reopen(self, edit, attrs, with_subtasks)
-        reopen.write()
+        reopen.write(author)
         return reopen
 
     @property
     def path(self) -> Path:
         """The list file that holds the task."""
-        return self.selection.record.path
+        return self._record.path
+
+    @cached_property
+    def _record(self) -> TaskRecord:
+        """The one open task the selector names.
+
+        Cached: each search for a known task builds every stream of the
+        journal.
+
+        Raises
+        ------
+        SelectionError
+            The selector does not name exactly one open task, or it is the
+            id of a closed task and `refuse_closed` is set.
+        """
+        if (
+            self._refuse_closed
+            and not self.selection.has_open_id
+            and self._known
+        ):
+            self.selection.require_id()
+        return self.selection.record
+
+    @property
+    def _known(self) -> bool:
+        """Whether the selector is the id of a checked-off or recorded task.
+
+        A list can hold a checked-off task that no event records. The
+        journal can hold a subtask without a close, which left its list
+        with its parent.
+        """
+        return (
+            self.selection.checked_off
+            or f'task/{self.selector}' in self.source.journal.streams
+        )
 
     @property
     def doc(self) -> TodoDocument:
         """The parsed list file that holds the task."""
-        return self.selection.record.doc
+        return self._record.doc
 
     @property
     def ancestry(self) -> list[TaskNode]:
         """The task and every task above it, outermost first."""
-        return self.selection.record.ancestry
+        return self._record.ancestry
 
     @property
     def node(self) -> TaskNode:

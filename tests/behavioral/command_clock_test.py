@@ -44,10 +44,14 @@ class CommandClockTests(TestCase):
                 write(source, 'a-list', '- [ ] A task [ID:ta01ab]')
                 conf: Any = configured({'source_dir': str(source)})
 
-                ret = complete_item(conf, now, selector='ta01ab')
+                ret = complete_item(
+                    conf, now, front_end='cli', selector='ta01ab'
+                )
 
                 payload = Journal(source).events[-1]['payload']
-                t.assertEqual(ret, f'{day} | a-list | DONE | A task')
+                t.assertEqual(
+                    ret.entries, (f'{day} | a-list | DONE | A task',)
+                )
                 t.assertEqual(payload['completed_on'], day)
 
     def test_day_of_an_add(t) -> None:
@@ -62,11 +66,15 @@ class CommandClockTests(TestCase):
                 id_choice.side_effect = 'nt01ab'
 
                 ret = add_item(
-                    conf, now, list_name='a-list', title='A new task'
+                    conf,
+                    now,
+                    front_end='cli',
+                    list_name='a-list',
+                    title='A new task',
                 )
 
                 line = f'- [ ] A new task [ADDED:{day}] [ID:nt01ab]'
-                t.assertEqual(ret, f'{line}\n{path}')
+                t.assertEqual((ret.entries, ret.path), ((line,), path))
                 t.assertEqual(
                     path.read_text(encoding='utf-8'),
                     '# a-list\n\n## Open\n\n'
@@ -101,13 +109,17 @@ class CommandClockTests(TestCase):
             'behind UTC: the UTC day': (WEST, ('2026-08-02', '2026-08-01')),
         }
         for name, (zone, (later, earlier)) in cases.items():
-            for call in (update_item, get_history):
+            inputs: Any
+            for call, inputs in (
+                (update_item, {'front_end': 'cli'}),
+                (get_history, {}),
+            ):
                 with t.subTest(name, call=call.__name__):
                     now = datetime(2026, 8, 6, 12, 30, tzinfo=zone)
                     before = held(source)
 
                     with t.assertRaises(ValueError) as caught:
-                        call(conf, now, selector='closed twin')
+                        call(conf, now, **inputs, selector='closed twin')
 
                     t.assertEqual(
                         str(caught.exception),

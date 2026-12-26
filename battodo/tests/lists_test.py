@@ -12,6 +12,7 @@ from unittest.mock import (
 
 from ..lists import (
     ListError,
+    RefusalError,
     TodoDocument,
     TodoList,
     TodoSource,
@@ -24,13 +25,6 @@ from ..lists import (
 )
 
 SRC = 'battodo.lists'
-
-
-def md(text: str) -> MagicMock:
-    """A stand-in file: one that can be read."""
-    path = MagicMock(spec=Path)
-    path.read_text.return_value = text
-    return path
 
 
 def file(name: str, is_link: bool, is_file: bool = True) -> Mock:
@@ -109,9 +103,10 @@ class TodoSourceTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                "'/a-directory' is not a btodo source: run btodo init, or "
+                "'/a-directory' is not a btodo source: initialize it, or "
                 'correct source_dir',
             )
+            t.assertEqual(caught.exception.field, 'source_dir')
 
     @patch.object(TodoSource, 'links', new_callable=PropertyMock)
     def test_refuse_links(t, links: PropertyMock) -> None:
@@ -125,7 +120,7 @@ class TodoSourceTests(TestCase):
             links.return_value = iter(['a-list.md', 'another-list.md'])
             t.path.__truediv__.side_effect = Path('/a-link').joinpath
 
-            with t.assertRaises(ValueError) as caught:
+            with t.assertRaises(RefusalError) as caught:
                 t.ts.refuse_links()
 
             t.assertEqual(
@@ -134,6 +129,7 @@ class TodoSourceTests(TestCase):
                 'no link inside a source: remove the link, or put a file of '
                 'your own in its place',
             )
+            t.assertIsNone(caught.exception.field)
 
     @patch.object(TodoSource, '_linked_lists', new_callable=PropertyMock)
     def test_links(t, linked_lists: PropertyMock) -> None:
@@ -468,15 +464,16 @@ class TodoSourceTests(TestCase):
         with t.subTest('a list file, and no import'):
             t.ts.file_lists = [sentinel.a_list]
 
-            with t.assertRaises(ValueError) as caught:
+            with t.assertRaises(RefusalError) as caught:
                 t.ts.refuse_unimported()
 
             t.assertEqual(
                 str(caught.exception),
                 'the lists in /a-source are not in the journal yet: run '
                 'scripts/import_lists.py from the btodo repository, then '
-                'repeat the command',
+                'try again',
             )
+            t.assertIsNone(caught.exception.field)
 
     @patch.object(TodoSource, '_files', new_callable=PropertyMock)
     def test_file_lists(t, files: PropertyMock) -> None:
@@ -509,10 +506,14 @@ class TodoSourceTests(TestCase):
         # The read of the folder fails, and the error names it.
         t.assertEqual(ret, [plain, folder])
 
+    @patch(f'{SRC}.read_utf8', autospec=True)
     @patch(f'{SRC}.TodoList', autospec=True)
     @patch.object(TodoSource, 'unlinked_paths', new_callable=PropertyMock)
-    def test__files(t, paths: PropertyMock, todo_list: MagicMock) -> None:
-        paths.return_value = [md('a-list text'), md('another-list text')]
+    def test__files(
+        t, paths: PropertyMock, todo_list: MagicMock, read_utf8: MagicMock
+    ) -> None:
+        paths.return_value = [sentinel.a_path, sentinel.another_path]
+        read_utf8.side_effect = ['a-list text', 'another-list text']
         todo_list.side_effect = [sentinel.a_list, sentinel.another_list]
 
         ret = t.ts._files
@@ -521,12 +522,14 @@ class TodoSourceTests(TestCase):
         t.assertEqual(
             todo_list.mock_calls,
             [
-                call(paths.return_value[0], 'a-list text'),
-                call(paths.return_value[1], 'another-list text'),
+                call(sentinel.a_path, 'a-list text'),
+                call(sentinel.another_path, 'another-list text'),
             ],
         )
-        for path in paths.return_value:
-            path.read_text.assert_called_once_with(encoding='utf-8')
+        t.assertEqual(
+            read_utf8.mock_calls,
+            [call(sentinel.a_path), call(sentinel.another_path)],
+        )
 
     def test_paths(t) -> None:
         dashed, plain = Path('/a-source/a-b.md'), Path('/a-source/a.md')
@@ -612,6 +615,7 @@ class TodoSourceTests(TestCase):
                 "no list named 'a-typo' in /a-source; "
                 'available: a-list, another-list',
             )
+            t.assertEqual(caught.exception.field, 'list_name')
 
     def test__names(t) -> None:
         t.ts.lists = [a_list('a-list'), a_list('another-list')]
@@ -664,17 +668,30 @@ class SourcePathTests(TestCase):
     def setUp(t) -> None:
         t.conf = Mock(spec=['source_dir', 'view'], source_dir='~/a-source-dir')
 
-    def test_configured_path(t) -> None:
+    @patch(f'{SRC}.Path', autospec=True)
+    def test_configured_path(t, path: MagicMock) -> None:
         t.conf.view = Mock(spec=[])
 
         ret = source_path(t.conf)
 
-        t.assertEqual(ret, Path('~/a-source-dir'))
+        t.assertIs(ret, path.return_value.expanduser.return_value)
+        path.assert_called_once_with('~/a-source-dir')
+
+    @patch(f'{SRC}.Path', autospec=True)
+    def test_unknown_home(t, path: MagicMock) -> None:
+        t.conf.view = Mock(spec=[])
+        path.return_value.expanduser.side_effect = RuntimeError('no home')
+
+        with t.assertRaises(RefusalError) as caught:
+            source_path(t.conf)
+
+        t.assertEqual(str(caught.exception), 'no home')
+        t.assertEqual(caught.exception.field, 'source_dir')
 
     def test_old_name(t) -> None:
         t.conf.view = Mock(spec=['source_dir'], source_dir='~/a-source-dir')
 
-        with t.assertRaises(ValueError) as caught:
+        with t.assertRaises(RefusalError) as caught:
             source_path(t.conf)
 
         t.assertEqual(
@@ -682,6 +699,7 @@ class SourcePathTests(TestCase):
             'view.source_dir is now source_dir, and BATTODO_VIEW_SOURCE_DIR '
             'is now BATTODO_SOURCE_DIR: rename it',
         )
+        t.assertEqual(caught.exception.field, 'view.source_dir')
 
 
 class ReadListTests(TestCase):
@@ -795,7 +813,7 @@ class ItemCountTests(TestCase):
     def test_rejected(t) -> None:
         for value in ('0', '-1', 'five', ''):
             with t.subTest(f'{value!r} is not a count'):
-                with t.assertRaises(ValueError) as caught:
+                with t.assertRaises(RefusalError) as caught:
                     item_count(value)
 
                 t.assertEqual(
@@ -803,6 +821,7 @@ class ItemCountTests(TestCase):
                     'the item count must be a whole number of 1 or more: '
                     f'{value}',
                 )
+                t.assertEqual(caught.exception.field, 'view.top')
 
 
 class FullViewTests(TestCase):
@@ -817,10 +836,11 @@ class FullViewTests(TestCase):
         t.assertIs(ret, False)
 
     def test_unknown(t) -> None:
-        with t.assertRaises(ValueError) as caught:
+        with t.assertRaises(RefusalError) as caught:
             full_view('yes')
 
         t.assertEqual(
             str(caught.exception),
             "unknown view.all value 'yes'; choose one of false, true",
         )
+        t.assertEqual(caught.exception.field, 'view.all')

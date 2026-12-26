@@ -5,7 +5,7 @@ from unittest import TestCase
 from battodo.lists import TodoSource
 from battodo.mutate import Backfill
 from tests.events import as_journaled, journaled
-from tests.samples import A_LIST, NO_ID_TASK, TODAY, a_source
+from tests.samples import A_LIST, AUTHOR, NO_ID_TASK, TODAY, a_source
 
 
 class BackfillTests(TestCase):
@@ -23,9 +23,9 @@ class BackfillTests(TestCase):
     def test_write(t) -> None:
         backfill = Backfill(TodoSource(t.source), TODAY)
 
-        backfill.write()
+        backfill.write(AUTHOR)
 
-        (listed,) = backfill.lists
+        (listed,) = backfill._lists
         written = listed.path.read_text(encoding='utf-8')
         # The one list with a task to stamp holds the text its backfill
         # derives, and the journal holds its events.
@@ -33,7 +33,7 @@ class BackfillTests(TestCase):
         t.assertEqual(journaled(t.source), as_journaled(listed.events))
 
     def test_lists(t) -> None:
-        (ret,) = Backfill(TodoSource(t.source), TODAY).lists
+        (ret,) = Backfill(TodoSource(t.source), TODAY)._lists
 
         with t.subTest('only a list with an undated task to stamp'):
             t.assertEqual(ret.path, t.source / 'a-list.md')

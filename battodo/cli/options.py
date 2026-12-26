@@ -2,9 +2,14 @@
 
 from argparse import ArgumentParser
 
+from batconf import Configuration
+
 from ..conf import CONFIG_ROOT
-from ..lib import FORMATS
+from ..lib import RefusalError
 from ..messages import MESSAGES
+
+# The output forms that a reading command can print.
+FORMATS = ('text', 'json')
 
 
 def output_form() -> ArgumentParser:
@@ -17,6 +22,23 @@ def output_form() -> ArgumentParser:
         help=MESSAGES['shared.format.help'],
     )
     return parser
+
+
+def is_json(conf: Configuration) -> bool:
+    """Whether the configuration asks for the machine-readable form.
+
+    Raises
+    ------
+    RefusalError
+        The configured format is not one of FORMATS.
+    """
+    form = conf.format
+    if form not in FORMATS:
+        raise RefusalError(
+            f'unknown format {form!r}; choose one of {", ".join(FORMATS)}',
+            field='format',
+        )
+    return form == 'json'
 
 
 def new_task() -> ArgumentParser:

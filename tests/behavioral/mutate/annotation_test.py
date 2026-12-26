@@ -19,7 +19,7 @@ class AnnotateItemTests(TestCase):
 
     def test_refusals(t) -> None:
         # Each case: the inputs, the error, the message.
-        refused: dict[str, tuple[dict[str, str], type[Exception], str]] = {
+        refused: dict[str, tuple[dict[str, Any], type[Exception], str]] = {
             'a note that carries nothing, before the selector': (
                 {'selector': 'nothing'},
                 ValueError,
@@ -36,7 +36,9 @@ class AnnotateItemTests(TestCase):
                 before = held(t.source)
 
                 with t.assertRaises(error) as caught:
-                    annotate_item(t.conf, TODAY_MORNING, **inputs)
+                    annotate_item(
+                        t.conf, TODAY_MORNING, front_end='cli', **inputs
+                    )
 
                 t.assertEqual(str(caught.exception), message)
                 t.assertEqual(held(t.source), before)

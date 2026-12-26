@@ -57,10 +57,7 @@ class SourceLockTests(TestCase):
                 with locked(source):
                     ret = run_on(source, *args)
 
-                message = (
-                    f"'{source}' is in use by another btodo: "
-                    'run the command again\n'
-                )
+                message = f"'{source}' is in use by another btodo: try again\n"
                 t.assertEqual(ret, ('', message, 1))
                 t.assertEqual(file_texts(source), before)
 

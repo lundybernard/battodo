@@ -60,7 +60,14 @@ class TaskCommandTests(TestCase):
             patch.multiple(
                 SRC,
                 autospec=True,
-                Command=DEFAULT,
+                WriteCommand=DEFAULT,
+                ReadCommand=DEFAULT,
+                CloseReceiptView=DEFAULT,
+                HistoryJsonView=DEFAULT,
+                HistoryView=DEFAULT,
+                ItemJsonView=DEFAULT,
+                ItemView=DEFAULT,
+                TaskReceiptView=DEFAULT,
                 add_subtask=DEFAULT,
                 annotate_item=DEFAULT,
                 complete_item=DEFAULT,
@@ -79,60 +86,68 @@ class TaskCommandTests(TestCase):
     def test_show(t) -> None:
         ret = show()
 
-        t.assertIs(ret, t.mocks.Command.return_value)
-        t.mocks.Command.assert_called_once_with(
+        t.assertIs(ret, t.mocks.ReadCommand.return_value)
+        t.mocks.ReadCommand.assert_called_once_with(
             'task.show',
             t.mocks.get_item,
+            t.mocks.ItemView,
+            t.mocks.ItemJsonView,
             t.mocks.output_form.return_value,
         )
 
     def test_history(t) -> None:
         ret = history()
 
-        t.assertIs(ret, t.mocks.Command.return_value)
-        t.mocks.Command.assert_called_once_with(
+        t.assertIs(ret, t.mocks.ReadCommand.return_value)
+        t.mocks.ReadCommand.assert_called_once_with(
             'task.history',
             t.mocks.get_history,
+            t.mocks.HistoryView,
+            t.mocks.HistoryJsonView,
             t.mocks.output_form.return_value,
         )
 
     def test_update(t) -> None:
         ret = update()
 
-        t.assertIs(ret, t.mocks.Command.return_value)
-        t.mocks.Command.assert_called_once_with(
+        t.assertIs(ret, t.mocks.WriteCommand.return_value)
+        t.mocks.WriteCommand.assert_called_once_with(
             'task.update',
             t.mocks.update_item,
+            t.mocks.TaskReceiptView,
             t.mocks._update_arguments.return_value,
         )
 
     def test_done(t) -> None:
         ret = done()
 
-        t.assertIs(ret, t.mocks.Command.return_value)
-        t.mocks.Command.assert_called_once_with(
+        t.assertIs(ret, t.mocks.WriteCommand.return_value)
+        t.mocks.WriteCommand.assert_called_once_with(
             'task.done',
             t.mocks.complete_item,
+            t.mocks.CloseReceiptView,
             t.mocks._done_arguments.return_value,
         )
 
     def test_note(t) -> None:
         ret = note()
 
-        t.assertIs(ret, t.mocks.Command.return_value)
-        t.mocks.Command.assert_called_once_with(
+        t.assertIs(ret, t.mocks.WriteCommand.return_value)
+        t.mocks.WriteCommand.assert_called_once_with(
             'task.note',
             t.mocks.annotate_item,
+            t.mocks.TaskReceiptView,
             t.mocks._note_arguments.return_value,
         )
 
     def test_add(t) -> None:
         ret = add()
 
-        t.assertIs(ret, t.mocks.Command.return_value)
-        t.mocks.Command.assert_called_once_with(
+        t.assertIs(ret, t.mocks.WriteCommand.return_value)
+        t.mocks.WriteCommand.assert_called_once_with(
             'task.add',
             t.mocks.add_subtask,
+            t.mocks.TaskReceiptView,
             t.mocks.new_task.return_value,
         )
 
@@ -165,6 +180,7 @@ class UpdateArgumentsTests(TestCase):
             vars(ret),
             {
                 'priority': None,
+                'loe': None,
                 'due': None,
                 'repeat': None,
                 'tags': None,
@@ -180,7 +196,7 @@ class UpdateArgumentsTests(TestCase):
     def test_every_argument(t) -> None:
         parser = _update_arguments()
         line = (
-            '-p 4 --due a-day --repeat 7d --tags a,b --title a-title '
+            '-p 4 --loe 2 --due a-day --repeat 7d --tags a,b --title a-title '
             '--description a-text --attrs k=v --note a-note '
             '--list a-list --with-subtasks'
         )
@@ -191,6 +207,7 @@ class UpdateArgumentsTests(TestCase):
             vars(ret),
             {
                 'priority': '4',
+                'loe': '2',
                 'due': 'a-day',
                 'repeat': '7d',
                 'tags': 'a,b',

@@ -1,5 +1,3 @@
-from contextlib import redirect_stderr
-from io import StringIO
 from unittest import TestCase
 from unittest.mock import (
     MagicMock,
@@ -10,7 +8,7 @@ from unittest.mock import (
     sentinel,
 )
 
-from ..list_files import ListFiles
+from ..list_files import ListFiles, RefusalError
 
 SRC = 'battodo.mutate.list_files'
 
@@ -37,15 +35,16 @@ class ListFilesTests(TestCase):
         with t.subTest('the first edit, and what works'):
             t.replay.edits = ['an edit of a file', 'an edit of another file']
 
-            with t.assertRaises(ValueError) as caught:
+            with t.assertRaises(RefusalError) as caught:
                 t.lf.refuse_edits()
 
             t.assertEqual(
                 str(caught.exception),
                 'an edit of a file: undo the edit, or remove the file, '
-                'then look at the task: repeat the command only if the '
+                'then look at the task: repeat the change only if the '
                 'journal lacks the change',
             )
+            t.assertIsNone(caught.exception.field)
 
     @patch(f'{SRC}.Replacement', autospec=True)
     @patch.object(ListFiles, '_outdated', new_callable=PropertyMock)
@@ -67,11 +66,10 @@ class ListFilesTests(TestCase):
         ]
 
         with t.subTest('each outdated file takes the text of its list'):
-            with redirect_stderr(StringIO()) as err:
-                t.lf.generate()
+            ret = t.lf.generate()
 
             t.assertEqual(replacement.mock_calls, writes)
-            t.assertEqual(err.getvalue(), '')
+            t.assertEqual(ret, ())
 
         with t.subTest('a file that fails is a warning, and the next follows'):
             replacement.reset_mock()
@@ -80,16 +78,19 @@ class ListFilesTests(TestCase):
                 ValueError('a text that no file can hold'),
             ]
 
-            with redirect_stderr(StringIO()) as err:
-                t.lf.generate()
+            ret = t.lf.generate()
 
             t.assertEqual(replacement.mock_calls, writes)
-            reason = 'the journal holds the change: do not repeat the command'
+            reason = 'the journal holds the change: do not repeat the change'
             t.assertEqual(
-                err.getvalue(),
-                "warning: [Errno 13] Permission denied: 'a-list.md'; "
-                f'{reason}\n'
-                f'warning: a text that no file can hold; {reason}\n',
+                ret,
+                (
+                    (
+                        "warning: [Errno 13] Permission denied: 'a-list.md'; "
+                        f'{reason}'
+                    ),
+                    f'warning: a text that no file can hold; {reason}',
+                ),
             )
 
     def test__outdated(t) -> None:

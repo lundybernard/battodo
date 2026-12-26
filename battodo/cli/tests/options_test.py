@@ -2,8 +2,9 @@ from contextlib import redirect_stderr
 from io import StringIO
 from shlex import split
 from unittest import TestCase
+from unittest.mock import Mock
 
-from ..options import new_task, output_form
+from ..options import RefusalError, is_json, new_task, output_form
 
 
 class OutputFormTests(TestCase):
@@ -38,6 +39,29 @@ class OutputFormTests(TestCase):
             parser.parse_args(['--format', 'xml'])
 
         t.assertEqual(caught.exception.code, 2)
+
+
+class IsJsonTests(TestCase):
+    """Unit tests for battodo.cli.options.is_json."""
+
+    def test_form(t) -> None:
+        for form, expected in {'json': True, 'text': False}.items():
+            with t.subTest(form):
+                conf = Mock(spec=['format'], format=form)
+                ret = is_json(conf)
+                t.assertIs(ret, expected)
+
+    def test_unknown_form(t) -> None:
+        conf = Mock(spec=['format'], format='xml')
+
+        with t.assertRaises(RefusalError) as caught:
+            is_json(conf)
+
+        t.assertEqual(
+            str(caught.exception),
+            "unknown format 'xml'; choose one of text, json",
+        )
+        t.assertEqual(caught.exception.field, 'format')
 
 
 class NewTaskTests(TestCase):

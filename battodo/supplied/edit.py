@@ -2,6 +2,7 @@
 
 from datetime import date
 
+from ..refusal import NestedMoveError
 from .description import SuppliedDescription
 from .fields import SuppliedFields
 from .text import SuppliedTitle
@@ -10,7 +11,7 @@ from .text import SuppliedTitle
 # writes (ADR 0028). A word of the CLI, not a credential.
 CLEAR_TOKEN = 'None'  # noqa: S105
 # The fields the clear token clears. Any other field reads it as a value.
-CLEARABLE_FIELDS = ('DUE', 'REPEAT', 'TAGS')
+CLEARABLE_FIELDS = ('LOE', 'DUE', 'REPEAT', 'TAGS')
 
 
 class SuppliedEdit:
@@ -42,7 +43,7 @@ class SuppliedEdit:
 
         Raises
         ------
-        ValueError
+        RefusalError
             A supplied value is refused.
         """
         return {**self._supplied.checked, **dict.fromkeys(self._cleared)}
@@ -76,7 +77,7 @@ class SuppliedEdit:
 
         Raises
         ------
-        ValueError
+        RefusalError
             The title is refused.
         """
         if self._raw_title is None:
@@ -92,7 +93,7 @@ class SuppliedEdit:
 
         Raises
         ------
-        ValueError
+        RefusalError
             A description line is refused.
         """
         if self._description_text is None:
@@ -116,12 +117,9 @@ class SuppliedEdit:
 
         Raises
         ------
-        ValueError
+        RefusalError
             A list or such a field is named, checked in that order.
         """
         if self.list_name is not None:
-            raise ValueError(
-                f'{title!r} is a subtask: --list moves a top-level task, '
-                'and its subtasks with it'
-            )
+            raise NestedMoveError(title)
         self._supplied.refuse_root_fields()
