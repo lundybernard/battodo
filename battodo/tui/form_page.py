@@ -36,6 +36,20 @@ class Field:
     hint: str
     text: str
 
+    def reduces(self, text: str) -> bool:
+        """Whether the list keeps fewer lines or spaces than `text` shows."""
+        raise NotImplementedError
+
+    @property
+    def has_lines(self) -> bool:
+        """Whether the text can hold several lines."""
+        raise NotImplementedError
+
+
+def written_lines(text: str) -> str:
+    """A description as its list keeps it: no blank line, and no indent."""
+    raise NotImplementedError
+
 
 # The label and the hint of each field, by its name.
 _FIELDS = {

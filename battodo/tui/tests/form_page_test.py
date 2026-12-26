@@ -1,3 +1,5 @@
+from dataclasses import replace
+from typing import Any
 from unittest import TestCase
 from unittest.mock import Mock, sentinel
 
@@ -5,11 +7,13 @@ from ..form_page import (
     Addition,
     AdditionPage,
     Block,
+    Edit,
     EditPage,
     Entry,
     Field,
     Lack,
     Outcome,
+    written_lines,
 )
 
 # The fields of a form, with the raw texts of a change.
@@ -19,6 +23,61 @@ FIELDS = (
     Field('priority', 'Priority', 'a whole number', 'c'),
     Field('tags', 'Tags', 'such as home,garden', 'd'),
 )
+
+
+class FieldTests(TestCase):
+    """Unit tests for battodo.tui.form_page.Field."""
+
+    def test_reduces(t) -> None:
+        for text, expected in (
+            ('', False),
+            ('a\nb c', False),
+            ('a \nb\t', False),
+            # The user can still type the last line.
+            ('a\n', False),
+            ('a\n  ', False),
+            ('a\n\n', True),
+            ('a\n\nb', True),
+            ('\na', True),
+            ('a\n  b', True),
+            ('a\tb', True),
+            ('\n', True),
+        ):
+            with t.subTest(text=text):
+                field = Field('description', 'Description', '', '')
+                ret = field.reduces(text)
+                t.assertIs(ret, expected)
+
+        with t.subTest('the stored text, which no save writes again'):
+            ret = Field('description', '', '', 'a\tb').reduces('a\tb')
+            t.assertIs(ret, False)
+
+        with t.subTest('a field of one line'):
+            ret = FIELDS[0].reduces(' a')
+            t.assertIs(ret, False)
+
+    def test_has_lines(t) -> None:
+        for name, expected in (('description', True), ('title', False)):
+            with t.subTest(name):
+                ret = Field(name, '', '', '').has_lines
+                t.assertIs(ret, expected)
+
+
+class WrittenLinesTests(TestCase):
+    """Unit tests for battodo.tui.form_page.written_lines."""
+
+    def test_lines(t) -> None:
+        for text, expected in (
+            ('', ''),
+            ('a\nb c', 'a\nb c'),
+            ('\n  a\n \n\tb \n', 'a\nb'),
+            ('ab\tc\t\td\t', 'ab  c       d'),
+            (' \n', ''),
+            ('a\x0cb\u2028c', 'a\x0cb\u2028c'),
+        ):
+            with t.subTest(text=text):
+                ret = written_lines(text)
+                t.assertEqual(ret, expected)
 
 
 class FormPageTests(TestCase):
@@ -198,6 +257,29 @@ class EditPageTests(TestCase):
                 t.change.is_subtask = is_subtask
                 ret = t.page.fields
                 t.assertEqual(ret, expected)
+
+    def test_filled(t) -> None:
+        texts: dict[str, Any] = {
+            'title': ' A',
+            'due': 'b',
+            'priority': 'c',
+            'tags': 'd',
+            'loe': 'e',
+            'repeat': 'f',
+        }
+        stored = Mock(spec=['description'], description='g\th')
+        task = ('a-list', 'ab12cd', stored)
+        old: dict[str, Any] = dict.fromkeys([*texts, 'description'], 'x')
+        t.page.change = Edit(*task, **old, is_subtask=True)
+        for label, typed, expected in (
+            ('a new description', 'e\n\n  f\n', 'e\nf'),
+            ('the stored one keeps its tab', 'g\th', 'g\th'),
+        ):
+            with t.subTest(label):
+                ret = t.page.filled({**texts, 'description': typed})
+
+                change = replace(t.page.change, **texts, description=expected)
+                t.assertEqual(ret.change, change)
 
     def test_target(t) -> None:
         for kind, mark in (
