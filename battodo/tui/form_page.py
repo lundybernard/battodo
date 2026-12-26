@@ -4,11 +4,10 @@ Each text of the page is ready for a screen, as in `models.py`.
 """
 
 from collections.abc import Mapping
-from dataclasses import dataclass
-from typing import Protocol
+from dataclasses import dataclass, replace
+from typing import Any
 
 from .addition import Addition
-from .outcome import Change
 from .task_page import Block, Entry, writer_entries
 from .text import one_line
 
@@ -36,8 +35,8 @@ class FormPage:
 
     Parameters
     ----------
-    list_name : str
-        The list that gets the task.
+    addition : Addition
+        The new task. The fields of the form give its texts.
     actor : str
         The name that the record gets.
     """
@@ -49,14 +48,14 @@ class FormPage:
         Field('tags', 'Tags', 'such as home,garden'),
     )
 
-    def __init__(self, list_name: str, actor: str) -> None:
-        self._list_name = list_name
+    def __init__(self, addition: Addition, actor: str) -> None:
+        self._addition = addition
         self._actor = actor
 
     @property
     def target(self) -> Block:
         """The heading of the form, and the name of the list."""
-        entry = Entry('List         ', one_line(self._list_name))
+        entry = Entry('List         ', one_line(self._addition.list_name))
         return Block('New task', (entry,))
 
     @property
@@ -64,14 +63,6 @@ class FormPage:
         """The name that the record gets, and what the name is worth."""
         return Block('Writer', writer_entries(self._actor))
 
-    def change(self, texts: Mapping[str, str]) -> Addition:
+    def filled(self, texts: Mapping[str, Any]) -> Addition:
         """The new task with `texts` in the fields that they name."""
-        return Addition(self._list_name, **texts)
-
-
-class FormChange(Change, Protocol):
-    """A change that a form sends, as `FormScreen` reads it."""
-
-    @property
-    def has_title(self) -> bool:
-        """Whether the title holds more than spaces."""
+        return replace(self._addition, **texts)

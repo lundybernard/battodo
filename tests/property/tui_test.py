@@ -215,7 +215,8 @@ class PageTests(TestCase):
 
     @given(TEXTS, TEXTS)
     def test_form(t, list_name: str, actor: str) -> None:
-        page = FormPage(list_name, actor)
+        addition = Addition(list_name)
+        page = FormPage(addition, actor)
 
         (target,) = page.target.entries
         writer, *_ = page.writer.entries
