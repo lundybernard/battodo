@@ -3,6 +3,7 @@ from unittest import TestCase
 from ..outcome import (
     Outcome,
     RefusalError,
+    field_word,
     progress_text,
     quoted,
     refusal_text,
@@ -65,6 +66,7 @@ class RefusalTextTests(TestCase):
                 RefusalError('why', field='list_name'),
                 'list: why',
             ),
+            ('the effort', RefusalError('why', field='loe'), 'effort: why'),
             (
                 'another field',
                 RefusalError('why', field='actor'),
@@ -74,6 +76,21 @@ class RefusalTextTests(TestCase):
         ):
             with t.subTest(label):
                 ret = refusal_text(error)
+                t.assertEqual(ret, expected)
+
+
+class FieldWordTests(TestCase):
+    """Unit tests for battodo.tui.outcome.field_word."""
+
+    def test_word(t) -> None:
+        for field, expected in (
+            ('selector', 'id'),
+            ('list_name', 'list'),
+            ('loe', 'effort'),
+            ('repeat', 'repeat'),
+        ):
+            with t.subTest(field):
+                ret = field_word(field)
                 t.assertEqual(ret, expected)
 
 

@@ -32,8 +32,8 @@ class Edit:
         The id of the task. It is empty for a task without one.
     stored : _Texts
         The texts of the task as the UI last read them.
-    title, due, priority, tags : str
-        The raw text of each field of the form.
+    title, due, priority, tags, loe, repeat : str
+        The raw text of each field of the form. `loe` is the effort.
     is_subtask : bool
         Whether the form is that of a subtask, which takes no priority.
     rewritten : tuple[str, ...]
@@ -47,6 +47,8 @@ class Edit:
     due: str
     priority: str
     tags: str
+    loe: str
+    repeat: str
     is_subtask: bool
     # Two edits are equal by what one read holds and by what the user typed.
     rewritten: tuple[str, ...] = field(default=(), compare=False)
@@ -226,6 +228,8 @@ class _Texts:
     due: str
     priority: str
     tags: str
+    loe: str
+    repeat: str
 
     @classmethod
     def of_task(cls, task: TaskNode) -> '_Texts':
@@ -233,4 +237,9 @@ class _Texts:
         due, priority, tags = (
             task.fields.get(name, '') for name in ('DUE', 'P', 'TAGS')
         )
-        return cls(task.title, due, priority, tags)
+        return cls(task.title, due, priority, tags, '', '')
+
+    @property
+    def short(self) -> '_Texts':
+        """The same texts, so short that one message has room for them all."""
+        raise NotImplementedError

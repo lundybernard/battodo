@@ -58,6 +58,8 @@ class SessionEditTests(TestCase):
                 priority=('priority', ''),
                 due=('due', 'a word'),
                 tags=('tags', 'a word'),
+                loe=('loe', 'a word'),
+                repeat=('repeat', 'a word'),
                 reopen=False,
             )
 

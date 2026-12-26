@@ -35,8 +35,8 @@ TASK = (
     '- [ ] A [b]task [P:3] [LOE:2] [DUE:2026-08-31] [REPEAT:7d] '
     '[TAGS:home,,yard] [ID:ab12cd]'
 )
-STORED = ['A [b]task', '2026-08-31', '3', 'home,,yard']
-LABELS = ['Title', 'Due', 'Priority', 'Tags']
+STORED = ['A [b]task', '2026-08-31', '3', 'home,,yard', '2', '7d']
+LABELS = ['Title', 'Due', 'Priority', 'Tags', 'Effort', 'Repeat']
 TARGET = """\
 Edit task
 Task         A [b]task
@@ -79,7 +79,7 @@ class EditFormTests(IsolatedAsyncioTestCase):
                 t.assertEqual(rows, [list(row) for row in zip(LABELS, STORED)])
                 t.assertEqual((texts, focus), (STORED, 0))
                 t.assertEqual(keys, ['⏎ Save', 'esc Back'])
-                t.assertIn('Tags         home,,yard', screen)
+                t.assertIn('Repeat       7d', screen)
 
     async def test_long_title(t) -> None:
         title = 'A long title ' * 500
@@ -98,7 +98,7 @@ class EditFormTests(IsolatedAsyncioTestCase):
                 'List         a-list',
             ],
         )
-        t.assertEqual([line.split()[0] for line in lines[3:7]], LABELS)
+        t.assertEqual([line.split()[0] for line in lines[3:7]], LABELS[:4])
 
     async def test_no_form(t) -> None:
         no_text_pause(t)
@@ -186,14 +186,15 @@ class EditWriteTests(IsolatedAsyncioTestCase):
         for label, texts, options, changes in (
             (
                 'every field',
-                ['A new [b]title', '2026-09-12', '4', 'a,b'],
+                ['A new [b]title', '2026-09-12', '4', 'a,b', '5', '1w'],
                 [
                     *('--title', 'A new [b]title', '--due', '2026-09-12'),
                     *('-p', '4', '--tags', 'a,b'),
+                    *('--loe', '5', '--repeat', '1w'),
                 ],
                 (
                     "title 'A new [b]title', due '2026-09-12', priority '4', "
-                    "tags 'a,b'"
+                    "tags 'a,b', effort '5', repeat '1w'"
                 ),
             ),
             (
@@ -204,9 +205,12 @@ class EditWriteTests(IsolatedAsyncioTestCase):
             ),
             (
                 'emptied fields',
-                [STORED[0], '', '3', ''],
-                ['--due', 'None', '--tags', 'None'],
-                'no due, no tags',
+                [STORED[0], '', '3', '', '', ''],
+                [
+                    *('--due', 'None', '--tags', 'None'),
+                    *('--loe', 'None', '--repeat', 'None'),
+                ],
+                'no due, no tags, no effort, no repeat',
             ),
             (
                 'the word that clears a field',
@@ -363,13 +367,20 @@ class EditWriteTests(IsolatedAsyncioTestCase):
             (2, 'priority', '', "P must be a whole number, not ''"),
             (2, 'priority', '1.5', "P must be a whole number, not '1.5'"),
             (3, 'tags', 'a]', "TAGS must hold no ']', not 'a]'"),
+            (
+                4,
+                'effort',
+                '0',
+                "LOE must be a whole number of 1 or more, not '0'",
+            ),
+            (5, 'repeat', 'often', "unrecognised REPEAT value: 'often'"),
         ):
             with t.subTest(name, text=text):
                 source = source_dir(t)
                 write(source, 'a-list', TASK, *THREE)
                 before = file_texts(source)
                 app = todo_app(t, source)
-                texts = ['A title', '2026-09-12', '4', 'a,b']
+                texts = ['A title', '2026-09-12', '4', 'a,b', '5', '1w']
                 fixed, marked = list(texts), list(LABELS)
                 texts[position] = text
                 marked[position] += ' !'
@@ -413,7 +424,7 @@ class EditWriteTests(IsolatedAsyncioTestCase):
         t.assertEqual(ret, LABELS)
 
     async def test_gone(t) -> None:
-        texts = ['A title', '2026-09-12', '4', 'a,b']
+        texts = ['A title', '2026-09-12', '4', 'a,b', '5', '1w']
         for label, lines in (
             ('closed', [TASK.replace('[ ]', '[x]'), *THREE]),
             ('removed', ['- [ ] Another task [ID:cd34ef]']),
@@ -451,7 +462,7 @@ class EditWriteTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press(*OPEN)
-            title, _, _, tags = [
+            title, _, _, tags, *_ = [
                 rendered(field)[0].strip()
                 for field in app.screen.query('FormField')
             ]

@@ -32,16 +32,17 @@ class EditChangeTests(IsolatedAsyncioTestCase):
         no_quiet_time(t)
         # A second Enter counts at once.
         t.enterContext(patch('battodo.tui.keys.REPEAT', 0.0))
-        title, due, priority, tags = STORED
+        title, due, priority, *rest = STORED
         for label, texts, task, name, filled, held in (
             (
                 'other fields',
                 ['A title'],
-                TASK.replace(due, '2026-10-01').replace(
-                    '[TAGS:home,,yard]', ''
-                ),
+                TASK.replace(due, '2026-10-01')
+                .replace('[TAGS:home,,yard]', '')
+                .replace('[LOE:2] ', '')
+                .replace('7d', '1w'),
                 'a-list',
-                ['A title', '2026-10-01', priority, ''],
+                ['A title', '2026-10-01', priority, '', '', '1w'],
                 '',
             ),
             (
@@ -49,7 +50,7 @@ class EditChangeTests(IsolatedAsyncioTestCase):
                 ['A title'],
                 TASK.replace(title, 'A chore'),
                 'a-list',
-                ['A title', due, priority, tags],
+                ['A title', due, priority, *rest],
                 " Where you typed, it holds title 'A chore'.",
             ),
             (
@@ -57,7 +58,7 @@ class EditChangeTests(IsolatedAsyncioTestCase):
                 [title, ''],
                 TASK.replace(due, '2026-10-01').replace(title, 'A chore'),
                 'a-list',
-                ['A chore', '', priority, tags],
+                ['A chore', '', priority, *rest],
                 " Where you typed, it holds due '2026-10-01'.",
             ),
             (
@@ -148,7 +149,7 @@ class EditChangeTests(IsolatedAsyncioTestCase):
             'you did not change show the new values. Press enter again to '
             'save',
         )
-        t.assertEqual(texts, [STORED[0], '2026-09-12', '5', 'a'])
+        t.assertEqual(texts, [STORED[0], '2026-09-12', '5', 'a', *STORED[4:]])
         t.assertEqual(len(written(source)), 1)
 
     async def test_same_value(t) -> None:
@@ -208,7 +209,7 @@ class EditChangeTests(IsolatedAsyncioTestCase):
             await sent(pilot, form)
             banner = shown(app, '#banner')
 
-        texts = ['A [b]taska', STORED[1], '4', STORED[3]]
+        texts = ['A [b]taska', STORED[1], '4', *STORED[3:]]
         t.assertEqual(early, (0, texts))
         t.assertEqual(banner, "'A [b]task' is changed: title 'A [b]taska'")
         t.assertEqual(len(written(source)), 1)

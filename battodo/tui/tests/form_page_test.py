@@ -162,6 +162,8 @@ class EditPageTests(TestCase):
                 'due',
                 'priority',
                 'tags',
+                'loe',
+                'repeat',
             ],
             has_title=True,
             is_changed=True,
@@ -173,14 +175,20 @@ class EditPageTests(TestCase):
             due='b',
             priority='c',
             tags='d',
+            loe='e',
+            repeat='f',
         )
         t.page = EditPage(t.change, 'agent', sentinel.write)
 
     def test_fields(t) -> None:
         title, due, priority, tags = FIELDS
+        last = (
+            Field('loe', 'Effort', 'a whole number of 1 or more', 'e'),
+            Field('repeat', 'Repeat', 'such as 7d or weekly:mon', 'f'),
+        )
         for is_subtask, expected in (
-            (False, (title, due, priority, tags)),
-            (True, (title, due, tags)),
+            (False, (title, due, priority, tags, *last)),
+            (True, (title, due, tags, *last)),
         ):
             with t.subTest(is_subtask=is_subtask):
                 t.change.is_subtask = is_subtask

@@ -94,6 +94,11 @@ def refusal_text(error: Exception) -> str:
     return f'{prefix}{error_text(error)}'
 
 
+def field_word(field: str) -> str:
+    """The word of the terminal UI for a field of the library."""
+    raise NotImplementedError
+
+
 def refused_field(error: Exception) -> str | None:
     """The field that a refusal names, or None for any other error."""
     return error.field if isinstance(error, RefusalError) else None
