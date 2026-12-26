@@ -39,7 +39,7 @@ NO_NAME = (
 
 
 class QuestionScreenTests(IsolatedAsyncioTestCase):
-    """End-to-end tests for battodo.tui.forms.QuestionScreen."""
+    """End-to-end tests for battodo.tui.question_screen.QuestionScreen."""
 
     maxDiff = None
 

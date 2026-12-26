@@ -1,14 +1,9 @@
-"""The question and the form of the terminal UI.
-
-This is a widget module, as `screens.py` is.
-"""
+"""The form of the terminal UI: a widget module, as `screens.py` is."""
 
 from asyncio import TimerHandle, get_running_loop
 from collections.abc import Callable
 from itertools import accumulate
-from math import inf
-from time import monotonic
-from typing import ClassVar, TypeVar
+from typing import ClassVar
 
 from rich.highlighter import Highlighter
 from rich.text import Text
@@ -16,10 +11,9 @@ from textual.app import ComposeResult
 from textual.binding import Binding, BindingType
 from textual.containers import Horizontal, VerticalScroll
 from textual.content import Content
-from textual.events import Event, Key, Paste
+from textual.events import Key, Paste
 from textual.geometry import Size
 from textual.message import Message
-from textual.screen import Screen
 from textual.widget import Widget
 from textual.widgets import Footer, Input, Static
 from textual.widgets.input import Selection
@@ -28,13 +22,12 @@ from .form_page import Field, FormChange, FormPage
 from .keys import FormKeys, Role
 from .models import with_notices
 from .outcome import Outcome
-from .page_screen import Banner, TextScroll, titled_lines
+from .page_screen import Banner, FreshScreen, titled_lines
 from .screens import LineScreen
 from .session import Session
-from .task_page import Block, Entry, QuestionPage
+from .task_page import Block, Entry
 from .text import in_place
 
-T = TypeVar('T')
 # The keys that a form takes while its write runs.
 _QUIT_KEYS = ('ctrl+c', 'ctrl+q')
 # A paste stands in the row of the keys under this name.
@@ -47,73 +40,6 @@ _REPLACED = (
     'A field shows \N{REPLACEMENT CHARACTER} for each character that a '
     'screen cannot show. The task gets the character that you typed.'
 )
-
-
-class FreshScreen(Screen[T]):
-    """A screen that knows the keys from before it showed."""
-
-    _shown_at = inf
-
-    def on_mount(self) -> None:
-        """Take keys from the time at which the screen stands painted."""
-        self.call_after_refresh(self._take_keys)
-
-    def _take_keys(self) -> None:
-        self._shown_at = monotonic()
-
-    def is_fresh(self, event: Event) -> bool:
-        """Whether the user saw the screen before the event."""
-        return event.time > self._shown_at
-
-
-class QuestionScreen(FreshScreen[str]):
-    """The question of a page. Its answer is the key that confirms, if any."""
-
-    DEFAULT_CSS = """
-    QuestionScreen > #keys {
-        height: 1;
-        padding: 0 1;
-        text-style: bold;
-    }
-    """
-    BINDINGS: ClassVar[list[BindingType]] = [
-        Binding('n,escape', 'dismiss', 'No'),
-    ]
-
-    def __init__(self, page: QuestionPage) -> None:
-        super().__init__()
-        self._page = page
-        self._block = Block(page.heading, page.entries)
-        self._keys = Static(Content(page.prompt), id='keys')
-        # Textual has no public hook for the keys of one screen object.
-        for key in page.keys:
-            # A click on a key of the footer presses the key. A `y` there
-            # could stand where the click that opened the question was, so
-            # the binding has no description, and the footer leaves it out.
-            self._bindings.bind(key, f"dismiss('{key}')")
-
-    def compose(self) -> ComposeResult:
-        """The widgets of the screen. A long title scrolls."""
-        with TextScroll():
-            yield BlockText(self._block, id='question')
-        yield self._keys
-        yield Footer()
-
-    def takes(self, key: Key, *, hurried: bool) -> bool:
-        """Whether the question takes `key`.
-
-        A key from before the question showed answers something else, and so
-        can a key that confirms, soon after another key.
-        """
-        return self.is_fresh(key) and not (
-            hurried and key.key in self._page.keys
-        )
-
-    def refuse(self, key: Key) -> None:
-        """Say how a key that the question did not take can confirm."""
-        if key.key in self._page.keys:
-            hint = f'Wait a moment, then press {key.key} again.'
-            self._keys.update(Content(hint))
 
 
 class FormScreen(FreshScreen[None]):

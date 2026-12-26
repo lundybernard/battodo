@@ -18,7 +18,8 @@ project template, so its design rules are stricter than its size suggests.
 - `battodo/present/`: the presenters, one text form and one JSON form per
   domain object. A presenter imports no UI module.
 - `battodo/tui/`: the terminal UI. Only `app.py`, `forms.py`,
-  `page_screen.py`, `screens.py` and `task_screen.py` import Textual.
+  `page_screen.py`, `question_screen.py`, `screens.py` and `task_screen.py`
+  import Textual.
 - `battodo/logconf.py`: the logging wiring that `cli/main.py` applies at
   import.
 - `battodo/conf.py`: the batconf configuration dataclasses and `get_config`.

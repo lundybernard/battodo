@@ -12,10 +12,11 @@ from textual.worker import Worker, WorkerState
 
 from .addition import Addition
 from .form_page import FormPage
-from .forms import FormScreen, QuestionScreen
+from .forms import FormScreen
 from .keys import REPEAT
 from .outcome import Outcome
 from .page_screen import PageScreen
+from .question_screen import QuestionScreen
 from .screens import HomeScreen, LineScreen
 from .session import Session
 from .task_page import QuestionPage
