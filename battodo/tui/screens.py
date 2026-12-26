@@ -13,13 +13,13 @@ from textual.containers import Vertical
 from textual.content import Content
 from textual.css.styles import RulesMap
 from textual.events import Key
-from textual.message import Message
 from textual.strip import Strip
 from textual.style import Style
 from textual.visual import RenderOptions, Visual
 from textual.widgets import OptionList, Static
 from textual.widgets.option_list import Option
 
+from .addition import Addition
 from .models import (
     COLUMNS,
     GAP,
@@ -32,6 +32,7 @@ from .models import (
     position_of_task,
     with_notices,
 )
+from .outcome import Outcome
 from .page_screen import BACK, BOLD, DIM, Banner, PageScreen
 from .session import Session
 from .task_screen import TaskScreen
@@ -41,14 +42,6 @@ class LineScreen(PageScreen):
     """A page of lines. The user can add a task to a list of the page."""
 
     BINDINGS: ClassVar[list[BindingType]] = [Binding('o', 'add', 'New')]
-
-    class Asked(Message):
-        """The user asks for the form of a new task, on `screen`."""
-
-        def __init__(self, screen: 'LineScreen', list_name: str) -> None:
-            super().__init__()
-            self.screen = screen
-            self.list_name = list_name
 
     _pane: 'LinePane'
 
@@ -70,17 +63,18 @@ class LineScreen(PageScreen):
     def action_add(self) -> None:
         """Ask the program for the form, if there is a list for the task."""
         if self._target is not None:
-            self.post_message(self.Asked(self, self._target))
+            self.post_message(self.AddAsked(self, Addition(self._target)))
 
     @property
     def _target(self) -> str | None:
         """The name of the list that a new task goes to."""
         return self._pane.list_name
 
-    def point(self, task_id: str) -> None:
-        """Show the page of a new read, with the cursor on a task of it."""
-        self.show()
-        self._pane.point(task_id)
+    def follow(self, outcome: Outcome) -> None:
+        """Show the page of a new read, with the cursor on a new task."""
+        if outcome.written:
+            self.show()
+            self._pane.point(outcome.task_id)
 
     def on_option_list_option_selected(
         self, event: OptionList.OptionSelected

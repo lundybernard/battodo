@@ -7,7 +7,7 @@ class FormPageTests(TestCase):
     """Unit tests for battodo.tui.form_page.FormPage."""
 
     def setUp(t) -> None:
-        t.page = FormPage('a\tlist', 'agent\x1b')
+        t.page = FormPage(Addition('a\tlist'), 'agent\x1b')
 
     def test_target(t) -> None:
         ret = t.page.target
@@ -24,7 +24,7 @@ class FormPageTests(TestCase):
         )
         t.assertEqual(ret, Block('Writer', entries))
 
-    def test_change(t) -> None:
+    def test_filled(t) -> None:
         texts = {'title': 'A\x1b', 'due': 'b', 'priority': 'c', 'tags': 'd'}
-        ret = t.page.change(texts)
+        ret = t.page.filled(texts)
         t.assertEqual(ret, Addition('a\tlist', 'A\x1b', 'b', 'c', 'd'))

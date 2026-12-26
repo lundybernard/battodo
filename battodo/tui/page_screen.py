@@ -13,11 +13,14 @@ from textual.binding import Binding, BindingType
 from textual.containers import VerticalScroll
 from textual.content import Content
 from textual.events import Event
+from textual.message import Message
 from textual.screen import Screen
 from textual.style import Style
 from textual.widget import Widget
 from textual.widgets import Footer, Static
 
+from .addition import Addition
+from .outcome import Outcome
 from .session import Session
 from .task_page import Entry
 
@@ -68,6 +71,14 @@ class PageScreen(FreshScreen[None]):
         Binding('K', 'scroll_banner(-1)', 'Banner up', show=False),
     ]
 
+    class AddAsked(Message):
+        """The user asks for the form of a new task, on `screen`."""
+
+        def __init__(self, screen: 'PageScreen', addition: Addition) -> None:
+            super().__init__()
+            self.screen = screen
+            self.addition = addition
+
     def __init__(self, session: Session) -> None:
         super().__init__()
         self._session = session
@@ -100,6 +111,9 @@ class PageScreen(FreshScreen[None]):
 
     def show(self) -> None:
         """Show the page in the pane. Each screen has its own page."""
+
+    def follow(self, outcome: Outcome) -> None:
+        """Go to what a write changed. Each screen has its own way."""
 
     def action_scroll_banner(self, lines: int) -> None:
         """Scroll a banner that is longer than its part of the screen.
