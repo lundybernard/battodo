@@ -42,6 +42,7 @@ from .closing import Closing
 from .edit import Edit
 from .history_event import HistoryEvent
 from .outcome import Change, Outcome
+from .reopening import Reopening
 from .text import error_text
 
 T = TypeVar('T')
@@ -344,6 +345,23 @@ class Session:
             description=edit.given('description'),
             reopen=False,
         )
+
+    def reopen(self, reopening: Reopening) -> Outcome:
+        """Open a ticked subtask again, below a top-level task that is open.
+
+        It can run in a thread beside the screens, as `close` can. The
+        comparison and the write are two steps: if another writer closes the
+        top-level task between them, the write opens that task too, unless
+        it repeats.
+        """
+        raise NotImplementedError
+
+    def _found_reopening(self, reopening: Reopening) -> Reopening:
+        """The same reopen, by a new read of the one line with its id.
+
+        A closed top-level task has no row, so no line below it is found.
+        """
+        raise NotImplementedError
 
     def close(self, closing: Closing) -> Outcome:
         """Write a close, if its task is still as the UI last read it.

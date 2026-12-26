@@ -500,9 +500,12 @@ def a_refusal(task_id: str | None, *, repeats: bool = True) -> Mock:
 
 
 def a_category(*ancestries: list[object]) -> Mock:
-    """A list with one open task, and the ancestry of each task in it."""
+    """The list `a-list`: one open task, and the ancestry of each task."""
     task = Mock(spec=['ancestries'], ancestries=ancestries)
-    return Mock(spec=['rows'], rows=[Mock(spec=['task'], task=task)])
+    row = Mock(spec=['task'], task=task)
+    category = Mock(spec=['name', 'rows'], rows=[row])
+    category.name = 'a-list'
+    return category
 
 
 def a_node(task_id: str, *, done: bool = False) -> Mock:
