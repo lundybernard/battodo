@@ -33,6 +33,9 @@ MAX_MULTIPLIER = 5.0
 # A `P` above `MAX_MULTIPLIER` folds on to the scale, and of two such values
 # the higher `P` never folds below the lower.
 LEGACY_P_DIVISOR = 25
+# A stored `P` can be larger than a float holds, so one past this bound
+# ranks as the bound.
+_MAX_P = 999_999_999
 
 AGE_SCALE_DAYS = 30
 AGE_CAP = 2.0
@@ -71,9 +74,11 @@ def multiplier(task: TaskNode) -> float:
     if raw is None:
         return NEUTRAL_MULTIPLIER
     try:
-        priority = int(raw)
+        stored = int(raw)
     except ValueError:
-        return NEUTRAL_MULTIPLIER
+        # `int` refuses a whole number of more than 4300 digits too.
+        return MAX_MULTIPLIER if raw.isdecimal() else NEUTRAL_MULTIPLIER
+    priority = max(-_MAX_P, min(stored, _MAX_P))
     if priority <= MAX_MULTIPLIER:
         return float(priority)
     return min(MAX_MULTIPLIER, 1 + priority / LEGACY_P_DIVISOR)
