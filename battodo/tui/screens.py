@@ -1,10 +1,11 @@
 """The screens of the terminal UI: a widget module, which imports Textual.
 
-A widget takes text as `Content`, which reads no markup. A page of
-`models.py` has passed each text through the filter.
+A widget takes text as `Content`, which reads no markup. A page has passed
+each text through the filter.
 """
 
 from collections.abc import Iterable, Sequence
+from dataclasses import replace
 from typing import ClassVar
 
 from textual.app import ComposeResult
@@ -12,6 +13,7 @@ from textual.binding import Binding, BindingType
 from textual.containers import Vertical, VerticalScroll
 from textual.content import Content
 from textual.css.styles import RulesMap
+from textual.message import Message
 from textual.screen import Screen
 from textual.strip import Strip
 from textual.style import Style
@@ -20,6 +22,7 @@ from textual.widget import Widget
 from textual.widgets import Footer, OptionList, Static
 from textual.widgets.option_list import Option
 
+from .closing import Closing
 from .models import (
     COLUMNS,
     GAP,
@@ -28,11 +31,12 @@ from .models import (
     ListLine,
     ListPage,
     TaskKey,
-    TaskPage,
     column_widths,
     position_after,
+    with_notices,
 )
 from .session import Session
+from .task_page import Entry, TaskPage
 
 # The home screen has no such key, because no screen is below it.
 _BACK = Binding('h,escape', 'app.pop_screen', 'Back')
@@ -56,7 +60,9 @@ class PageScreen(Screen[None]):
     }
     """
     BINDINGS: ClassVar[list[BindingType]] = [
-        Binding('r', 'read_again', 'Read again')
+        Binding('r', 'read_again', 'Read again'),
+        Binding('J', 'scroll_banner(1)', 'Banner down', show=False),
+        Binding('K', 'scroll_banner(-1)', 'Banner up', show=False),
     ]
 
     def __init__(self, session: Session, pane: Widget) -> None:
@@ -92,6 +98,14 @@ class PageScreen(Screen[None]):
 
     def show(self) -> None:
         """Show the page in the pane. Each screen has its own page."""
+
+    def action_scroll_banner(self, lines: int) -> None:
+        """Scroll a banner that is longer than its part of the screen.
+
+        A key can arrive before the screen has its banner.
+        """
+        for banner in self.query(Banner):
+            banner.scroll_relative(y=lines)
 
     def on_option_list_option_selected(
         self, event: OptionList.OptionSelected
@@ -130,7 +144,7 @@ class HomeScreen(PageScreen):
     def show(self) -> None:
         """Show the home page in the pane."""
         page = HomePage(self._session.view, every_list=self._every_list)
-        self._pane.show(page)
+        self._pane.show(page, self._session.notices)
 
     def action_every_list(self) -> None:
         """Show each list that the view leaves out too, or hide it again."""
@@ -150,13 +164,26 @@ class ListScreen(PageScreen):
 
     def show(self) -> None:
         """Show the page of the list in the pane."""
-        self._pane.show(ListPage(self._session.view, self._list_name))
+        page = ListPage(self._session.view, self._list_name)
+        self._pane.show(page, self._session.notices)
 
 
 class TaskScreen(PageScreen):
     """One open task: its fields, its description, its subtasks, its notes."""
 
-    BINDINGS: ClassVar[list[BindingType]] = [_BACK]
+    BINDINGS: ClassVar[list[BindingType]] = [
+        Binding('d', 'close(False)', 'Done'),
+        Binding('x', 'close(True)', 'Scratch'),
+        _BACK,
+    ]
+
+    class Asked(Message):
+        """The user asks to close the task that `screen` shows."""
+
+        def __init__(self, screen: 'TaskScreen', closing: Closing) -> None:
+            super().__init__()
+            self.screen = screen
+            self.closing = closing
 
     def __init__(self, session: Session, key: TaskKey) -> None:
         self._pane = TaskPane()
@@ -165,8 +192,23 @@ class TaskScreen(PageScreen):
 
     def show(self) -> None:
         """Show the page of the task in the pane."""
+        self._pane.show(self._page, self._session.notices)
+
+    @property
+    def _page(self) -> TaskPage:
+        """The page of the task in the last read."""
         notes = self._session.notes(self._key.task_id)
-        self._pane.show(TaskPage(self._session.view, self._key, notes))
+        return TaskPage(self._session.view, self._key, notes)
+
+    def action_close(self, scratch: bool) -> None:
+        """Ask the program for a close, if the task is open."""
+        closing = self._page.closing(scratch=scratch)
+        if closing:
+            self.post_message(self.Asked(self, closing))
+
+    def follow(self, list_name: str) -> None:
+        """Show the task in the list `list_name` from the next page on."""
+        self._key = replace(self._key, list_name=list_name)
 
 
 class LinePane(Vertical):
@@ -201,9 +243,9 @@ class LinePane(Vertical):
         yield self._note
         yield self._lines
 
-    def show(self, page: HomePage | ListPage) -> None:
-        """Fill the widgets with `page`."""
-        self._banner.show(page.banner)
+    def show(self, page: HomePage | ListPage, notices: Iterable[str]) -> None:
+        """Fill the widgets with `page`, below the notices of a write."""
+        self._banner.show(with_notices(notices, page.banner))
         self._heading.update(Content(page.heading))
         self._note.update(Content(page.note))
         self._note.display = bool(page.note)
@@ -224,14 +266,22 @@ class TaskPane(Vertical):
         with TextScroll(id='scroll'):
             yield self._text
 
-    def show(self, page: TaskPage) -> None:
-        """Fill the widgets with `page`."""
-        self._banner.show(page.banner)
+    def show(self, page: TaskPage, notices: Iterable[str]) -> None:
+        """Fill the widgets with `page`, below the notices of a write."""
+        self._banner.show(with_notices(notices, page.banner))
         parts = [Content.styled(page.heading, _BOLD)]
         for block in page.blocks:
-            title = Content.styled(f'{block.title}\n', _BLOCK_TITLE)
-            parts.append(title + Content(block.text))
+            parts.append(titled_lines(block.title, block.entries))
         self._text.update(Content('\n\n').join(parts))
+
+
+def titled_lines(title: str, entries: Iterable[Entry]) -> Content:
+    """A title, then each entry with its mark in a style that no text has."""
+    lines = [Content.styled(title, _BLOCK_TITLE)]
+    for entry in entries:
+        mark = Content.styled(entry.mark, _DIM)
+        lines.append(mark + Content(entry.text))
+    return Content('\n').join(lines)
 
 
 class TextScroll(VerticalScroll):

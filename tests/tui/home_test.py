@@ -1,7 +1,10 @@
 """End-to-end tests of the home screen, with no terminal behind it."""
 
+from asyncio import sleep
 from pathlib import Path
 from unittest import IsolatedAsyncioTestCase
+
+from textual.events import Key
 
 from battodo.tui.screens import LineList
 from tests.journals import ENVELOPE, a_list, an_import, write_journal
@@ -267,6 +270,49 @@ class RefusalTests(IsolatedAsyncioTestCase):
 
         # The title, the heading, the columns and the footer take a line each.
         t.assertEqual((banner, lines), (11, 9))
+
+    async def test_banner_keys(t) -> None:
+        source = source_dir(t)
+        description = ['  a line'] * 40
+        write(source, 'a-list', '- [ ] A task [ID:ab12cd]', *description)
+        with (source / '.journal' / 'log.jsonl').open('a') as journal:
+            journal.write('no record\n' * 200)
+
+        for label, keys, top in (
+            ('a refusal on the home screen', [], 'x' * 2000),
+            ('a warning on the task screen', ['j', 'enter'], '5'),
+        ):
+            with t.subTest(label):
+                app = todo_app(t, source, top=top)
+
+                async with app.run_test(size=(30, 24)) as pilot:
+                    await pilot.press(*keys)
+                    await pilot.pause()
+                    banner = app.screen.query_one('Banner')
+                    page = app.screen.focused
+                    assert page
+                    ret, others = [], []
+                    for key in ('J', 'J', 'K', 'K', 'K'):
+                        await pilot.press(key)
+                        ret.append(round(banner.scroll_offset.y))
+                        others.append(round(page.scroll_offset.y))
+
+                t.assertEqual(ret, [1, 2, 1, 0, 0])
+                t.assertEqual(others, [0, 0, 0, 0, 0])
+
+    async def test_early_banner_key(t) -> None:
+        app = todo_app(t, home_source(t))
+
+        async with app.run_test() as pilot:
+            app.post_message(Key('enter', None))
+            # The next screen takes a key before it has its widgets.
+            for _ in range(3):
+                await sleep(0)
+            app.post_message(Key('J', 'J'))
+            await pilot.pause()
+            ret = len(app.screen_stack)
+
+        t.assertEqual(ret, 2)
 
     async def test_recovery(t) -> None:
         source = empty_dir(t) / 'later'

@@ -82,7 +82,7 @@ class TaskNodeTests(TestCase):
 
             t.assertIsNone(ret)
 
-    @patch.object(TaskNode, '_open_subtasks', new_callable=PropertyMock)
+    @patch.object(TaskNode, 'open_subtasks', new_callable=PropertyMock)
     def test__readable_dues(t, open_subtasks: PropertyMock) -> None:
         open_subtasks.return_value = [
             Mock(spec=['due'], due='2026-01-01'),
@@ -195,7 +195,7 @@ class TaskNodeTests(TestCase):
 
             t.assertEqual(ret, [])
 
-    def test__open_subtasks(t) -> None:
+    def test_open_subtasks(t) -> None:
         below = TaskNode(
             raw_index=4,
             indent=4,
@@ -220,12 +220,12 @@ class TaskNodeTests(TestCase):
         )
 
         with t.subTest('a task with no subtask has none'):
-            ret = t.tk._open_subtasks
+            ret = t.tk.open_subtasks
             t.assertEqual(ret, [])
 
         with t.subTest('each open one, at any depth, in file order'):
             t.tk.children = [closed, last]
-            ret = t.tk._open_subtasks
+            ret = t.tk.open_subtasks
             t.assertEqual(ret, [below, last])
 
     def test_block(t) -> None:

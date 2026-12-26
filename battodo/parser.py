@@ -415,12 +415,12 @@ class TaskNode:
         """Each `DUE` that reads as a date, that of the task first."""
         return [
             task.due
-            for task in (self, *self._open_subtasks)
+            for task in (self, *self.open_subtasks)
                 if task.due and parse_date(task.due)
         ]  # fmt: skip
 
     @property
-    def _open_subtasks(self) -> list['TaskNode']:
+    def open_subtasks(self) -> list['TaskNode']:
         """The open tasks below this one, at any depth, in file order.
 
         An open task below a closed one counts.
@@ -481,7 +481,7 @@ class TaskNode:
 
         In file order. A `[REPEAT:]` with nothing in it is no repeat.
         """
-        return [task for task in self._open_subtasks if task.repeat]
+        return [task for task in self.open_subtasks if task.repeat]
 
     @property
     def description(self) -> str | None:

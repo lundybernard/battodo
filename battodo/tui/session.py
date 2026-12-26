@@ -1,4 +1,7 @@
-"""What the terminal UI reads of btodo. This module imports no Textual."""
+"""What the terminal UI reads of btodo, and what it writes.
+
+This module imports no Textual.
+"""
 
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -9,10 +12,15 @@ from typing import Generic, TypeVar
 
 from batconf import Configuration
 
+# battodo.lib gives no name of the writer before a write.
+from ..author import Author
 from ..conf import current_time
 from ..lib import (
+    FrontEnd,
     RefusalError,
+    complete_item,
     get_history,
+    get_item,
     get_journal_warning,
     get_list_warnings,
     get_view,
@@ -21,15 +29,21 @@ from ..lib import (
 # battodo.lib gives no path of the source.
 from ..lists import source_path
 from ..view import Selection
+from .closing import Closing, Outcome
+from .text import error_text
 
 T = TypeVar('T')
+# What each record of this program names as its front end.
+_FRONT_END: FrontEnd = 'tui'
 
 
 class Session:
-    """The source that one configuration names, and the last read of it."""
+    """The source that one configuration names, its last read and write."""
 
     def __init__(self, conf: Configuration) -> None:
         self._conf = conf
+        self._running: Closing | None = None
+        self._messages: tuple[str, ...] = ()
 
     @property
     def source_dir(self) -> Path:
@@ -64,8 +78,12 @@ class Session:
         return selection
 
     def read_again(self) -> None:
-        """Drop the view, so that its next reader reads the source."""
+        """Drop the view, so that its next reader reads the source.
+
+        The messages of the last write go too.
+        """
         self.__dict__.pop('view', None)
+        self._messages = ()
 
     def notes(self, task_id: str | None) -> 'Answer[tuple[Note, ...]]':
         """The notes that the journal holds for one task, the newest first.
@@ -117,8 +135,95 @@ class Session:
             warnings = self._warnings(call)
             return Answer(read(self._now), warnings)
         except Exception as error:  # noqa: BLE001
-            refusal = str(error) or type(error).__name__
-            return Answer(None, warnings, refusal)
+            return Answer(None, warnings, error_text(error))
+
+    @cached_property
+    def actor(self) -> str:
+        """The name in each record of this program: one read serves them all.
+
+        Raises
+        ------
+        RefusalError
+            No record can hold the configured name.
+        """
+        return Author.from_config(self._conf, _FRONT_END).actor
+
+    @property
+    def notices(self) -> tuple[str, ...]:
+        """What every screen says of the write that runs, or of the last one.
+
+        A new read by the user drops the messages of the last one.
+        """
+        if self._running:
+            return (self._running.progress,)
+        return self._messages
+
+    @property
+    def writes(self) -> bool:
+        """Whether a write runs."""
+        return self._running is not None
+
+    def accepts(self, closing: Closing) -> bool:
+        """Whether the user can confirm a close. The notices say why not."""
+        if self._running:
+            return False
+        self._messages = ()
+        try:
+            closing.require_id()
+            _ = self.actor
+        # A typed value of the configuration can fail with any type of error.
+        except Exception as error:  # noqa: BLE001
+            self._messages = closing.after_refusal(error).messages
+        return not self._messages
+
+    def begin(self, closing: Closing) -> None:
+        """Note that the write of a close runs."""
+        self._running = closing
+
+    def close(self, closing: Closing) -> Outcome:
+        """Write a close, if its task is still as the question showed it.
+
+        It can run in a thread beside the screens, so it changes nothing of
+        the session. The comparison and the write are two steps. The library
+        checks the exact id again, under the lock of the write.
+        """
+        try:
+            found = self._found(closing)
+        except Exception as error:  # noqa: BLE001
+            return closing.after_refusal(error)
+        if found != closing:
+            return closing.after_change(found.list_name)
+        try:
+            receipt = complete_item(
+                self._conf,
+                self._now,
+                front_end=_FRONT_END,
+                selector=closing.task_id,
+                scratch=closing.scratch,
+                exact_id=True,
+            )
+        except RefusalError as error:
+            return closing.after_refusal(error)
+        except Exception as error:  # noqa: BLE001
+            return closing.after_failure(error)
+        return closing.after_write(receipt)
+
+    def _found(self, closing: Closing) -> Closing:
+        """The same close, by a new read of the task with exactly its id."""
+        item = get_item(
+            self._conf, self._now, selector=closing.task_id, exact_id=True
+        )
+        return Closing.of_task(
+            item.category, item.node, scratch=closing.scratch
+        )
+
+    def end(self, outcome: Outcome) -> None:
+        """Note that the write is over, and drop the view of before it."""
+        closing, self._running = self._running, None
+        self.read_again()
+        self._messages = outcome.messages
+        if closing and outcome.closed:
+            self._messages = (closing.summary, *outcome.messages)
 
     @property
     def _now(self) -> datetime:

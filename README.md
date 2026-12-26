@@ -24,7 +24,7 @@ btodo --help
 
 ### Terminal UI
 
-`btodo-tui` reads the lists in a terminal UI, and it writes nothing. Start it
+`btodo-tui` shows the lists in a terminal UI, and it closes a task. Start it
 from a clone, in the environment that holds
 [Textual](https://textual.textualize.io/):
 
@@ -43,8 +43,34 @@ A task opens its fields, its description, its subtasks, and its notes.
 | `l` or `enter` | open the list or the task |
 | `h` or `escape` | go back |
 | `a` | on the home screen: show every list, a parked one too, or not |
+| `d` | on a task: complete it, after a question |
+| `x` | on a task: scratch it, after a question |
+| `J`, `K` | scroll a long message at the top down, or up |
 | `r` | read the source again |
 | `q` or `ctrl+c` | quit. While text is selected, `ctrl+c` copies it |
+
+The question shows the list, the id, the full title, the due date and the
+count of open subtasks of the task, and the name that the record gets: see
+[The writer of a record](#the-writer-of-a-record). `y` closes the task, and
+`n` or `escape` goes back. The question takes no key that you pressed before
+it showed. A `y` confirms after half a second without a key, or after a full
+second if the last key was a `y` too. If yours comes sooner, the question asks
+you to wait a moment and press `y` again.
+
+A close needs the id of the task, because two tasks can have the same title.
+For a task without an id, the UI shows the command that gives it one. After
+your `y`, the UI reads the task again. It refuses the close if the title, the
+list, the due date, the day of entry or the count of open subtasks changed.
+The write can then wait up to five seconds for another `btodo`, and the UI
+does not compare the task again after that wait. The UI does not see another
+close of a repeating task if its dates and its count of open subtasks stay the
+same, and it does not see one open subtask in place of another.
+
+After a close, a line at the top of the screen names the action and the title
+of the task. The screens stay in use while the UI writes, and a quit waits for
+the end of the write. If the write has a warning, an error, or the next date
+of a repeating task for you, the UI shows it and stays open. A write that
+never returns leaves no key that ends the program.
 
 A character that would show nothing, or that would change how the terminal
 shows the text, appears as `�`. A joined emoji appears as its parts in a row.

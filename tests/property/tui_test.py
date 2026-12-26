@@ -2,6 +2,7 @@
 
 from collections.abc import Iterable
 from datetime import UTC, datetime
+from itertools import chain
 from typing import Any
 from unicodedata import category
 from unittest import TestCase
@@ -13,10 +14,19 @@ from rich.cells import cell_len
 from textual.style import Style
 from textual.visual import RenderOptions
 
+from battodo.lib import RefusalError
 from battodo.tui.app import TodoApp
-from battodo.tui.models import COLUMNS, HomePage, ListPage, TaskLine, TaskPage
+from battodo.tui.closing import Closing
+from battodo.tui.models import (
+    COLUMNS,
+    HomePage,
+    ListPage,
+    TaskLine,
+    with_notices,
+)
 from battodo.tui.screens import CellRow
 from battodo.tui.session import Answer, Note
+from battodo.tui.task_page import QuestionPage, TaskPage
 
 # Each range of characters that a screen never shows, beside the controls, the
 # line separators, and the surrogates.
@@ -91,7 +101,7 @@ class TodoAppTests(TestCase):
 
 
 class PageTests(TestCase):
-    """Property tests for the pages of battodo.tui.models."""
+    """Property tests for the pages of the terminal UI."""
 
     @given(TEXTS, TEXTS, TEXTS, TEXTS)
     def test_lines(
@@ -130,14 +140,55 @@ class PageTests(TestCase):
 
         t.assertEqual(page.heading, replaced(title))
         t.assertFalse(steered(page.banner.replace('\n', '')))
-        fields, description, *_ = blocks = [
-            block.text for block in page.blocks
-        ]
-        t.assertIn(replaced(list_name), fields)
-        for block in blocks:
-            t.assertFalse(steered(block.replace('\n', '').replace('\t', '')))
-        if text:
-            t.assertEqual(description, replaced(text, but='\n\t'))
+        blocks = {block.title: block.entries for block in page.blocks}
+        t.assertEqual(blocks['Fields'][0].text, replaced(list_name))
+        for entry in chain.from_iterable(blocks.values()):
+            t.assertFalse(steered(entry.text.replace('\t', '')))
+        for name, mark in (
+            ('Description', '  '),
+            ('Notes', f'{NOW.date()}  '),
+        ):
+            marks = [entry.mark for entry in blocks.get(name, ())]
+            lines = [entry.text for entry in blocks.get(name, ())]
+            # No line of the text stands without a mark or an indent.
+            t.assertEqual(marks[:1], [mark][: len(marks)])
+            t.assertEqual(''.join(marks[1:]).strip(), '')
+            t.assertEqual('\n'.join(lines), replaced(text, but='\n\t'))
+        # A write takes the stored values, which no filter changes.
+        closing = page.closing(scratch=True)
+        stored = Closing(list_name, field, title, True, field, 1, field)
+        t.assertEqual(closing, stored)
+
+    @given(TEXTS, TEXTS, TEXTS, TEXTS, TEXTS)
+    def test_question(
+        t, title: str, task_id: str, list_name: str, due: str, actor: str
+    ) -> None:
+        closing = Closing(list_name, task_id, title, False, due)
+
+        page = QuestionPage(closing, actor)
+
+        texts = [entry.text for entry in page.entries]
+        values = (list_name, task_id, title, due or '-', '0 open', actor)
+        t.assertEqual(texts[:6], [replaced(text) for text in values])
+        t.assertEqual(len(texts), 8)
+
+    @given(TEXTS, TEXTS, TEXTS)
+    def test_notices(t, title: str, field: str, message: str) -> None:
+        closing = Closing('a-list', 'ab12cd', title, scratch=False)
+        refusal = RefusalError(message, field=field)
+        for notice in (
+            closing.progress,
+            closing.summary,
+            *closing.after_change(title).messages,
+            *closing.after_refusal(refusal).messages,
+            *closing.after_failure(ValueError(message)).messages,
+            message,
+        ):
+            ret = with_notices([notice], '')
+
+            t.assertFalse(steered(ret))
+            # The mark of the cut comes on top of the limit.
+            t.assertLessEqual(len(ret), 501)
 
 
 class CellRowTests(TestCase):
@@ -177,7 +228,9 @@ def a_row(title: str, field: str = '', text: str = '') -> Mock:
     }
     step = specced(**values, description=None, children=[])
     return specced(
-        task=specced(**values, description=text, children=[step]),
+        task=specced(
+            **values, description=text, children=[step], open_subtasks=[step]
+        ),
         rank=6.0,
         priority=3.0,
         subtasks=1,

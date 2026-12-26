@@ -42,6 +42,9 @@ class FixtureActorTests(TestCase):
         named: dict[str, set[str]] = {}
         for root in ROOTS:
             for path in filter(Path.is_file, root.rglob('*.*')):
+                # Mutmut keeps a hash for each function here: `actor` too.
+                if path.name.endswith('.py.meta'):
+                    continue
                 text = path.read_text(encoding='utf-8', errors='replace')
                 for pattern in (QUOTED_RE, BARE_RE):
                     for match in pattern.finditer(text):
