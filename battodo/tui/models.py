@@ -16,7 +16,7 @@ from .session import Answer
 from .text import one_line, shortened
 
 _NO_TASK = 'no items'
-# The most characters of a notice.
+# The most characters of a notice, and of a message on the history page.
 _NOTICE_LIMIT = 500
 
 
@@ -280,8 +280,13 @@ def banner_text(texts: Iterable[str]) -> str:
 
 def with_notices(notices: Iterable[str], banner: str) -> str:
     """Each notice of a write, cut to a length, above the banner of a page."""
-    above = banner_text(shortened(text, _NOTICE_LIMIT) for text in notices)
+    above = short_banner_text(notices)
     return '\n'.join(text for text in (above, banner) if text)
+
+
+def short_banner_text(texts: Iterable[str]) -> str:
+    """Each text, cut to a length, on a line of its own."""
+    return banner_text(shortened(text, _NOTICE_LIMIT) for text in texts)
 
 
 @dataclass(frozen=True)

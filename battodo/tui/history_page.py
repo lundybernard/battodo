@@ -4,11 +4,49 @@ This module imports no Textual. Each text of a page is ready for a screen, as
 in `models.py`.
 """
 
+from collections.abc import Iterator
 from dataclasses import dataclass
 
+from ..journal import (
+    ADDED_EVENT,
+    ANNOTATED_EVENT,
+    COMPLETED_EVENT,
+    SCRATCHED_EVENT,
+    UPDATED_EVENT,
+)
 from .history_event import HistoryEvent
+from .models import messages, short_banner_text
 from .session import Answer, History
 from .task_page import Entry
+from .text import many_lines, one_line, shortened
+
+# What starts each line that goes on with a stored text: a later line of the
+# text, or the rest of a line that is wider than the screen.
+INDENT = '  '
+_HEADLINES = {
+    ADDED_EVENT: 'Added',
+    ANNOTATED_EVENT: 'Note',
+    COMPLETED_EVENT: 'Completed',
+    SCRATCHED_EVENT: 'Scratched',
+    UPDATED_EVENT: 'Changed',
+}
+# The words of the page of a task, for the names of a record.
+_LABELS = {
+    'ID': 'ID',
+    'P': 'Priority',
+    'LOE': 'Effort',
+    'DUE': 'Due',
+    'REPEAT': 'Repeat',
+    'TAGS': 'Tags',
+    'ADDED': 'Added',
+    'title': 'Title',
+    'description': 'Description',
+    'list': 'List',
+}
+# The page of the task shows both, so the first value of one says nothing.
+_FIRST_LEFT_OUT = ('ID', 'ADDED')
+# The most characters of an event type in a headline.
+_KIND_LIMIT = 60
 
 
 class HistoryPage:
@@ -25,23 +63,38 @@ class HistoryPage:
 
     @property
     def banner(self) -> str:
-        """The refusal of the read, then each warning."""
-        raise NotImplementedError
+        """The refusal of the read, then each warning, cut to a length."""
+        return short_banner_text(messages(self._history))
 
     @property
     def heading(self) -> str:
         """What the page is, and the title of the task."""
-        raise NotImplementedError
+        if self._history.value is None or not self._history.value.title:
+            return 'History'
+        return one_line(f'History: {self._history.value.title}')
 
     @property
     def note(self) -> str:
         """What stands in place of events where the page has none."""
-        raise NotImplementedError
+        if self._history.value is None or self._shown_events:
+            return ''
+        return 'The journal holds no history of this task.'
 
     @property
     def blocks(self) -> tuple['EventBlock', ...]:
-        """A block for each event that says something to the user."""
-        raise NotImplementedError
+        """A block for each event that the page shows."""
+        return tuple(event.block for event in self._shown_events)
+
+    @property
+    def _shown_events(self) -> list['_Event']:
+        """Each event that says something to the user."""
+        return [event for event in self._events if not event.is_id_alone]
+
+    @property
+    def _events(self) -> Iterator['_Event']:
+        """Each event of the history, in its order."""
+        if self._history.value is not None:
+            yield from map(_Event, self._history.value.events)
 
 
 @dataclass(frozen=True)
@@ -58,3 +111,107 @@ class _Event:
 
     def __init__(self, event: HistoryEvent) -> None:
         self._event = event
+
+    @property
+    def is_id_alone(self) -> bool:
+        """Whether the event only gives an id to a task without one.
+
+        It can be the only event of a task, and the page then has no block.
+        """
+        return (
+            self._event.kind == UPDATED_EVENT
+            and not self._event.reopen
+            and not self._event.attrs
+            and self._event.changes.keys() == {'ID'}
+            and not self._shown_changes
+        )
+
+    @property
+    def _shown_changes(self) -> dict[str, tuple[str | None, str | None]]:
+        """The old and the new value of each field that the page shows."""
+        return {
+            name: step
+            for name, step in self._event.changes.items()
+                if self._shows(name, *step)
+        }  # fmt: skip
+
+    def _shows(self, name: str, old: str | None, new: str | None) -> bool:
+        """Whether a change says more than the page does without it.
+
+        A completion that reschedules a task makes its own day the entry day,
+        and the headline gives that day.
+        """
+        if (
+            name == 'ADDED'
+            and self._event.kind == COMPLETED_EVENT
+            and new == self._event.day
+        ):
+            return False
+        return bool(old) or name not in _FIRST_LEFT_OUT
+
+    @property
+    def block(self) -> EventBlock:
+        """The texts of the event."""
+        return EventBlock(self._event.day, self._headline, self._details)
+
+    @property
+    def _headline(self) -> str:
+        """What the event did to the task, in a word or two."""
+        if self._event.reopen:
+            return 'Opened again'
+        if self._event.kind == COMPLETED_EVENT and not self._event.closes:
+            return 'Completed, and open again'
+        if self._event.kind in _HEADLINES:
+            return _HEADLINES[self._event.kind]
+        # A quote inside the type cannot end the `repr` of it. The cut comes
+        # before the `repr`, because a later cut could part an escape.
+        return one_line(f'Unknown event {self._short_kind!r}')
+
+    @property
+    def _short_kind(self) -> str:
+        """The event type, cut to a length."""
+        return shortened(self._event.kind, _KIND_LIMIT)
+
+    @property
+    def _details(self) -> tuple[Entry, ...]:
+        """The lines of the changes, then those of the attributes."""
+        return (*self._changes, *self._attributes)
+
+    @property
+    def _changes(self) -> Iterator[Entry]:
+        """The lines of each changed field that the page shows."""
+        for name, (old, new) in self._shown_changes.items():
+            step = _step(old, new)
+            if name in _LABELS:
+                yield from _lines(f'{_LABELS[name]}  ', step)
+            else:
+                yield from _lines('', f'{one_line(name)}  {step}')
+
+    @property
+    def _attributes(self) -> Iterator[Entry]:
+        """The lines of the note, then those of each other attribute."""
+        if 'note' in self._event.attrs:
+            yield from _lines('', self._event.attrs['note'])
+        for name, value in self._event.attrs.items():
+            if name != 'note':
+                yield from _lines('', f'{one_line(name)}={value}')
+
+
+def _step(old: str | None, new: str | None) -> str:
+    """The old and the new value of a field, or the one that there is.
+
+    The arrow has a line of its own where a value has several lines.
+    """
+    after = 'none' if new is None else new
+    if old is None:
+        return after
+    gap = '\n' if '\n' in f'{old}{after}' else ' '
+    return f'{old}{gap}→{gap}{after}'
+
+
+def _lines(mark: str, text: str) -> Iterator[Entry]:
+    """The first line of `text` behind its mark, and each later one below."""
+    first, *later = many_lines(text).split('\n')
+    yield Entry(mark, first)
+    for line in later:
+        yield Entry(INDENT, line)
