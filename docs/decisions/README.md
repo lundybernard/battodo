@@ -28,5 +28,5 @@ stands for; its component ADRs take the following numbers.
 | [0031](0031-history-file-marks-a-source.md) | The history file marks a source | Accepted |
 | [0032](0032-commands-by-task-and-list.md) | The commands stand under the task or the list they act on | Accepted |
 | [0033](0033-source-dir-at-the-top-level.md) | `source_dir` is a top-level configuration item | Accepted |
-| [0034](0034-library-door/) | Library door (components 0035–0041) | Accepted |
+| [0034](0034-library-door/) | Library door (components 0035–0041, 0043) | Accepted |
 | [0042](0042-parked-state-of-a-list-is-a-field.md) | The parked state of a list is a field | Accepted |

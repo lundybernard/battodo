@@ -95,3 +95,9 @@ step does not concern it.
 
 [ADR 0032](0032-commands-by-task-and-list.md) puts the selector first. The
 command lines above read `task <selector> <verb>`, and the rules stand.
+
+## Amendment — 2026-12-25
+
+[ADR 0043](0034-library-door/0043-a-close-can-refuse-the-last-subtask.md) lets
+a caller of the library refuse the close of a last subtask that completes the
+top-level task. Without that input, the rules above stand.
