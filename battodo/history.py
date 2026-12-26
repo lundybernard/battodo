@@ -433,7 +433,7 @@ class HistoryEntry:
 
         A completion that gives a repeating task its next due date does not.
         """
-        raise NotImplementedError
+        return self._event.closes
 
     @property
     def changes(self) -> dict[str, tuple[Any, Any]]:
@@ -441,8 +441,33 @@ class HistoryEntry:
 
         `done` and `removed` are no fields of a task: the kind, `reopen` and
         `closes` say what they do.
+
+        Raises
+        ------
+        ValueError
+            The record holds a change that is not a list of two values.
         """
-        raise NotImplementedError
+        return {
+            name: step
+            for name, step in self._steps.items()
+                if name not in ('done', 'removed')
+        }  # fmt: skip
+
+    @property
+    def _steps(self) -> dict[str, tuple[Any, Any]]:
+        """The two values of each recorded change, in recorded order."""
+        return {
+            name: _step(name, values)
+            for name, values in self._event.delta.items()
+        }
+
+
+def _step(name: str, values: Any) -> tuple[Any, Any]:
+    """The old and the new value in the record of the change of `name`."""
+    if isinstance(values, list) and len(values) == 2:
+        old, new = values
+        return old, new
+    raise ValueError(f'the change of {name!r} is not a list of two values')
 
 
 def _newest_first(streams: list['TaskStream']) -> list['TaskStream']:
