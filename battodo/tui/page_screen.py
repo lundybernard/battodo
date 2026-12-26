@@ -48,7 +48,7 @@ class FreshScreen(Screen[T]):
         return event.time > self._shown_at
 
 
-class PageScreen(Screen[None]):
+class PageScreen(FreshScreen[None]):
     """One page of the last read of a session, in the pane of a subclass."""
 
     _pane: Widget
