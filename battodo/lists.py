@@ -385,6 +385,11 @@ def source_path(conf: Configuration) -> Path:
         raise RefusalError(str(error), field='source_dir') from error
 
 
+def _in_link_loop(path: Path) -> bool:
+    """Whether the path leads into a loop of symbolic links."""
+    raise NotImplementedError
+
+
 def read_list(path: Path) -> 'TodoList | None':
     """The list file, or None where btodo cannot read it.
 

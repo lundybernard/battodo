@@ -9,7 +9,7 @@ from unittest import TestCase
 
 from battodo.journal import Journal
 from tests.environment import SOURCE_VAR
-from tests.sources import held, source_dir, write
+from tests.sources import empty_dir, held, source_dir, write
 
 from .cli_runner import run_cli
 
@@ -69,3 +69,56 @@ class UnreadableValueTests(TestCase):
                 t.assertEqual(task['priority'], 5.0)
                 t.assertIn(f'- [ ] A stored task [P:{priority}] ', line)
                 t.assertIn(' [LOE:3]\n', line)
+
+    def test_item_count(t) -> None:
+        count = '9' * 4301
+        text = 'the item count must hold at most 4300 digits, not 4301\n'
+
+        with t.subTest('from the environment'):
+            ret = run_cli(['view'], t.env | {'BATTODO_VIEW_TOP': count})
+            t.assertEqual(ret, ('', text, 1))
+
+        with t.subTest('from the option'):
+            out, err, code = run_cli(['view', '--top', count], t.env)
+
+            # The usage of the command leads the error.
+            _, _, error = err.partition('error: ')
+            t.assertEqual((out, code), ('', 2))
+            t.assertEqual(error, f'argument --top: {text}')
+
+    def test_source_dir(t) -> None:
+        """A path that no directory can have, for a read and for `init`."""
+        directory = empty_dir(t)
+        loop = directory / 'a-loop'
+        loop.symlink_to(loop)
+        config_file = directory / 'config.toml'
+        config_file.write_text(
+            '[batconf]\n'
+            'default_env = "test"\n'
+            '\n'
+            '[test.battodo]\n'
+            'source_dir = "/a\\u0000dir"\n',
+            encoding='utf-8',
+        )
+        below = f'{directory}/missing/../a-loop/a-source'
+        looped = 'source_dir leads into a loop of symbolic links:'
+        cases = {
+            'a loop of links': (
+                {SOURCE_VAR: str(loop)},
+                f"{looped} '{loop}'\n",
+            ),
+            'a directory below a loop': (
+                {SOURCE_VAR: below},
+                f"{looped} '{below}'\n",
+            ),
+            'a null character, which only a config file can hold': (
+                {'BATTODO_CONFIG_FILE': str(config_file)},
+                "source_dir must hold no null character, not '/a\\x00dir'\n",
+            ),
+        }
+
+        for name, (env, text) in cases.items():
+            for command in ('view', 'init'):
+                with t.subTest(name, command=command):
+                    ret = run_cli([command], env)
+                    t.assertEqual(ret, ('', text, 1))
