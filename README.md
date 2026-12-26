@@ -228,6 +228,43 @@ the review does not cover. The installs above do not include Textual, and
 `btodo` does not need it. There, `btodo-tui` prints one line that gives the
 command above, and exits 1.
 
+#### Change the display
+
+This table names the place of each kind of change in `battodo/tui/`:
+
+| Change | Place |
+| --- | --- |
+| a colour, a border or a size | the rule in `tui.tcss` |
+| bold or dim text inside a widget | `TONES` in `page_screen.py` |
+| a column of a list | its line in `COLUMNS` in `models.py` |
+| the space between two columns | `GAP` in `models.py` |
+| the colour of one cell of a list | no place yet: see below |
+| the order of the parts of a page | `PageScreen.compose` in `page_screen.py` |
+| the order inside a page of lines | `LinePane.compose` in `screens.py` |
+| the order inside the page of a task | `compose` in `task_screen.py` |
+| the order inside a form | `compose` in `forms.py` |
+| the order inside a question | `compose` in `question_screen.py` |
+| the place of the line of keys | a `Footer` rule with `dock` in `tui.tcss` |
+| a block or a field of a task | `task_page.py` |
+| a field of a form | `form_page.py` |
+
+A cell, such as an overdue date, takes no colour of its own yet. To add one,
+start with a tone in `TONES` that the column in `models.py` picks from the row.
+
+A new line of `COLUMNS` adds a column to the header and to each task. This
+one shows the tags in 12 cells:
+
+```python
+Column('TAGS', 12, lambda row: ', '.join(row.task.tags)),
+```
+
+`tests/tui/look_test.py` holds a page of each kind of screen as painted text.
+A change of the text or of its place fails there. Compare the two pages in
+the message, and put the new page in the file. Of the forms, it holds only
+that of a new task. A change of a column also fails the tests that hold a row
+of a list. No test holds a colour, so look at the page.
+`pixi run tui` runs the tests of the terminal UI.
+
 ## Usage
 
 By default, each change records the name of your account in the journal,
