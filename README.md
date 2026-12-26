@@ -32,9 +32,11 @@ tasks. Start it from a clone, in the environment that holds
 pixi run --locked --environment tui btodo-tui
 ```
 
-It has three screens. The home screen shows what `btodo view` shows. From
+It has four screens. The home screen shows what `btodo view` shows. From
 there, the title of a list or its count of more tasks opens the list in full.
-A task opens its fields, its description, its subtasks, and its notes.
+A task opens its fields, its description, its subtasks, and its notes. Its
+history shows what each event changed, and the name and the front end that the
+record gives.
 
 | Key | Action |
 | --- | --- |
@@ -50,9 +52,13 @@ A task opens its fields, its description, its subtasks, and its notes.
 | `o` | on a task: open the form of a new subtask |
 | `e` | on a task: open the form that changes it |
 | `E` | on a task: open the form that changes the subtask under the cursor |
+| `i` | on a task: open its history, the newest event first |
 | `J`, `K` | scroll a long message at the top down, or up |
 | `r` | read the source again |
 | `q` or `ctrl+c` | quit. While text is selected, `ctrl+c` copies it |
+
+Text that you copy from the history page holds the line breaks of the screen,
+so a long line arrives as several lines.
 
 On a task, the cursor stands on a line of its subtasks, at the start on the
 first open one. Where no line is left to move to, the same keys scroll the
@@ -260,9 +266,11 @@ This table names the place of each kind of change in `battodo/tui/`:
 | the order inside the page of a task | `compose` in `task_screen.py` |
 | the order inside a form | `compose` in `forms.py` |
 | the order inside a question | `compose` in `question_screen.py` |
+| the order inside the history of a task | `compose` in `history_screen.py` |
 | the place of the line of keys | a `Footer` rule with `dock` in `tui.tcss` |
 | a block or a field of a task | `task_page.py` |
 | a field of a form | `form_page.py` |
+| a text of the history of a task | `history_page.py` |
 
 A cell, such as an overdue date, takes no colour of its own yet. To add one,
 start with a tone in `TONES` that the column in `models.py` picks from the row.
@@ -704,9 +712,10 @@ that ignores one reads `~/todo`
 Each change adds a record to the journal, and the record names its writer
 ([ADR 0038](docs/decisions/0034-library-door/0038-writer-and-front-end.md)).
 The name is a label. btodo checks only its form, so the name does not
-prove who made a change. Without `actor`, btodo records the name of your
-account. The journal is permanent, so the name stays in it and in every
-copy of it. Set another name before the first change:
+prove who made a change. The history page of the terminal UI shows it.
+`agent` on an old record names nobody. Without `actor`, btodo records the
+name of your account. The journal is permanent, so the name stays in it
+and in every copy of it. Set another name before the first change:
 
 ```bash
 export BATTODO_ACTOR=me
