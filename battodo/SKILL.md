@@ -332,6 +332,12 @@ btodo list <list> update [--title TITLE] [--parked yes|no]
   the command exits 1, writes nothing and prints
   `<name> must hold no line break, not '<value>'`. `<name>` is `title`,
   `REPEAT` or `TAGS`. A line break is a line feed or a carriage return.
+  btodo refuses each other control character in the same way: the message
+  then says `no tab`, or `no control character` with the code point, such
+  as `U+001B`. In a text that a list holds from before this rule, the text
+  output shows `�` for each. It also shows `�` for a character that shows
+  nothing, such as a direction mark, and splits a joined emoji.
+  `--format json` gives the exact text.
 - `list <list> add`, `task <selector> add` and `task <selector> update
   --title` write a title without its outer spaces.
 - Give a title that holds text, for a task and for a list. btodo refuses
@@ -342,8 +348,8 @@ btodo list <list> update [--title TITLE] [--parked yes|no]
   becomes one description line under the task. `update --description
   None` clears it, as `update --description ''` does. A subtask takes a
   description too. btodo refuses a line that is blank, reads as a task,
-  a heading or a comment, or holds a carriage return. `show` prints the
-  description.
+  a heading or a comment, or holds a carriage return, a tab or another
+  control character. `show` prints the description.
 - Before `add`, look for a finished task with the same meaning:
   `btodo task <a key word of the title> history`. One match prints that
   task's history. Several matches exit 1 and print one candidate per
@@ -464,8 +470,9 @@ task the command names. `note` records them with no other change.
 - To record no attributes, leave both options off. btodo refuses each
   of these before it writes anything: a key given twice (`note=` in
   `--attrs` beside `--note`, or beside the `TEXT` of `note`, counts),
-  an empty value (`--attrs ''` and `--note ''` count), a line break, a
-  segment with no `=`, and a key outside the grammar.
+  an empty value (`--attrs ''` and `--note ''` count), a line break or
+  another control character in a value, a segment with no `=`, and a key
+  outside the grammar.
 - `update` records attributes with a change, or alone:
   `update --attrs 'status=processing'` writes a `TaskUpdated` event and
   leaves each value of the task as it is. A task with no `[ID:]` gets

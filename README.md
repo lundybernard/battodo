@@ -231,8 +231,12 @@ see a change by another writer in that time, and your text replaces it if both
 changed the same field. The journal keeps it.
 
 A field shows one `�` for each character that a screen cannot show, and the
-form tells you so. The text of the task keeps the character itself. A copy or a
-cut takes the `�`, but from a description it takes the character itself.
+form tells you so. The text of the task keeps the character itself. The form
+refuses a new or changed text that holds a control character, but it takes the
+tabs and the line breaks of a description. In a paste, a character that ends a
+line, such as a form feed, becomes a line break in a description. In another
+field it becomes a space, or nothing at the end of the paste. A copy or a cut
+takes the `�`, but from a description it takes the character itself.
 
 A character that would show nothing, or that would change how the terminal
 shows the text, appears as `�`. A joined emoji appears as its parts in a row.
@@ -351,6 +355,15 @@ exits 1 and names the repeating subtask until its repeat is cleared
 `btodo task permit update --help`.
 [SKILL.md](battodo/SKILL.md) states the rules and the refusals of each command
 for an agent.
+
+A write takes no text with a control character, such as a tab. The one
+exception is the line feed between the lines of a description. Where a source
+already holds a control character, a text output prints `�` in its place, by
+the same filter as `btodo-tui`
+([ADR 0047](docs/decisions/0047-control-characters-stop-at-the-door.md)). A
+message that quotes a text shows an escape instead. The list files and
+`completed.md` keep each stored character exactly, so a program that prints
+these files shows it raw.
 
 Items are ordered by a rank computed from the file and the clock —
 priority as a multiplier, scaled by how near its due date is and by how
