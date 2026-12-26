@@ -183,6 +183,9 @@ class PageTests(TestCase):
         closing = page.closing(scratch=True)
         stored = Closing(list_name, field, title, True, field, 1, field)
         t.assertEqual(closing, stored)
+        (step,) = page.outline
+        ret = (step.edit.list_name, step.edit.task_id, step.edit.title)
+        t.assertEqual(ret, (list_name, field, title))
 
     @given(TEXTS, TEXTS, TEXTS, TEXTS, TEXTS)
     def test_question(
@@ -221,19 +224,27 @@ class PageTests(TestCase):
         t.assertEqual(targets, [replaced(title), replaced(list_name)])
         t.assertEqual(writer.text, replaced(actor))
 
-    @given(TEXTS, TEXTS, TEXTS)
-    def test_edit(t, list_name: str, title: str, actor: str) -> None:
-        task = specced(task_id='ab12cd', title=title, fields={})
-        edit = Edit.of_task(list_name, task)
+    @given(TEXTS, TEXTS, TEXTS, TEXTS)
+    def test_edit(
+        t, list_name: str, title: str, value: str, actor: str
+    ) -> None:
+        values = dict.fromkeys(('DUE', 'P', 'TAGS', 'LOE', 'REPEAT'), value)
+        task = specced(task_id='ab12cd', title=title, fields=values)
+        for is_subtask, left_out in ((False, ()), (True, ('priority',))):
+            edit = Edit.of_task(list_name, task, is_subtask=is_subtask)
 
-        page = EditPage(edit, actor, sentinel.write)
+            page = EditPage(edit, actor, sentinel.write)
 
-        targets = [entry.text for entry in page.target.entries]
-        t.assertEqual(targets, [replaced(title), replaced(list_name)])
-        # A write takes the texts of the fields, which no filter changes.
-        t.assertEqual(page.fields[0].text, title)
-        names = [field.name for field in page.fields]
-        t.assertEqual(names, [field.name for field in fields(edit.stored)])
+            targets = [entry.text for entry in page.target.entries]
+            t.assertEqual(targets, [replaced(title), replaced(list_name)])
+            # A write takes the texts of the fields, which no filter changes.
+            texts = [field.text for field in page.fields]
+            t.assertEqual(texts, [title, *[value] * (len(texts) - 1)])
+            names = [field.name for field in page.fields]
+            stored = [field.name for field in fields(edit.stored)]
+            t.assertEqual(
+                names, [name for name in stored if name not in left_out]
+            )
 
     @given(TEXTS)
     def test_field(t, text: str) -> None:
@@ -264,6 +275,7 @@ class PageTests(TestCase):
         edit = replace(Edit.of_task('a-list', stored), title='A task', due='')
         changed = specced(title=message, fields={'DUE': field})
         edited = specced(task=changed, warnings=(message,))
+        ticked = OutlineLine(None, title, 0, False, closing, edit)
         tick = replace(closing, above=(field,))
         last = LastSubtaskError(field, None, repeats=True, subtask_count=1)
         for notice in (
@@ -277,6 +289,7 @@ class PageTests(TestCase):
             *subtask.after_change().messages,
             *subtask.after_failure(ValueError(message)).messages,
             edit.refusal,
+            ticked.edit_refusal,
             edit.progress,
             *edit.after_write(edited).notices,
             *edit.after_refusal(refusal).messages,
