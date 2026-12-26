@@ -1,0 +1,132 @@
+"""End-to-end tests of what the task screen says of a tick, by real times."""
+
+from time import monotonic
+from unittest import IsolatedAsyncioTestCase
+
+from textual.events import Paste
+
+from battodo.tui.task_screen import TaskScreen
+from tests.sources import source_dir, write
+
+from .apps import shown, todo_app
+from .closes import after_real_keys, key_at, settled, written
+from .outline_test import TASK, THREE, under_cursor
+from .tick_test import SIZES, WAIT, press_at
+
+TALL = (
+    'the screen has no room for the whole line of this subtask, so the '
+    'space key does not tick it: make the window larger.'
+)
+
+
+class TickHintTests(IsolatedAsyncioTestCase):
+    """End-to-end tests for the hints of battodo.tui.task_screen.TaskScreen."""
+
+    maxDiff = None
+
+    def setUp(t) -> None:
+        t.source = source_dir(t)
+        write(t.source, 'a-list', TASK, *THREE)
+        t.start = after_real_keys()
+
+    async def test_other_screen(t) -> None:
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press('j', 'enter', 'a', 'space')
+            on_page = shown(app, '#banner')
+            await pilot.press('escape')
+            ret = (len(app.screen_stack), shown(app, '#banner'))
+
+        t.assertEqual(on_page, WAIT)
+        t.assertEqual(ret, (1, ''))
+
+    async def test_last_write(t) -> None:
+        app = todo_app(t, t.source)
+        ret = []
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press('j', 'enter')
+            for time, name in (
+                (0.0, ' '),
+                (2.0, 'a'),
+                (2.5, ' '),
+                # A repeat of a held space keeps the hint.
+                (3.0, ' '),
+                (4.0, 'j'),
+            ):
+                await press_at(pilot, t.start + time, name)
+                ret.append(shown(app, '#banner'))
+
+        done = "'One' is completed"
+        hint = f'{WAIT}\n{done}'
+        t.assertEqual(ret, [done, done, hint, hint, done])
+
+    async def test_paste(t) -> None:
+        app = todo_app(t, t.source)
+        paste = Paste('some text')
+        paste.time = t.start
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press('j', 'enter')
+            app.post_message(paste)
+            await press_at(pilot, t.start + 0.125, ' ')
+            ret = shown(app, '#banner')
+
+        t.assertEqual(ret, WAIT)
+        t.assertEqual(written(t.source), [])
+
+    async def test_unpainted_page(t) -> None:
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press('j')
+            app.post_message(key_at(monotonic() - 1, 'enter'))
+            await pilot.pause()
+            await settled(pilot)
+            page = app.screen
+            assert isinstance(page, TaskScreen)
+            painted_at = page._shown_at
+            await press_at(pilot, painted_at, ' ')
+            early = (shown(app, '#banner'), len(written(t.source)))
+            await press_at(pilot, painted_at + 1, ' ')
+            late = (shown(app, '#banner'), len(written(t.source)))
+
+        t.assertEqual(early, (WAIT, 0))
+        t.assertEqual(late, ("'One' is completed", 1))
+
+    async def test_tall_line(t) -> None:
+        tall = f'  - [ ] {"word " * 400}[ID:ta01ab]'
+        write(t.source, 'a-list', TASK, tall, *THREE)
+        for size in SIZES:
+            with t.subTest(size=size):
+                app = todo_app(t, t.source)
+                ret = []
+
+                async with app.run_test(size=size) as pilot:
+                    await pilot.press('j', 'enter')
+                    for time, name in ((0.0, ' '), (2.0, ' '), (3.0, 'j')):
+                        await press_at(pilot, t.start + time, name)
+                        ret.append(' '.join(shown(app, '#banner').split()))
+
+                t.assertEqual(ret, [TALL, TALL, ''])
+                t.assertEqual(written(t.source), [])
+
+    async def test_line_as_tall_as_the_screen(t) -> None:
+        # Each word takes one of the eight lines between title and footer.
+        title = ' '.join(['x' * 30] * 8)
+        write(t.source, 'a-list', TASK, f'  - [ ] {title} [ID:ta01ab]', *THREE)
+        app = todo_app(t, t.source)
+        ret = []
+
+        async with app.run_test(size=(40, 10)) as pilot:
+            await pilot.press('j', 'enter')
+            for time, name in ((0.0, 'a'), (0.5, ' '), (3.0, ' '), (4.0, ' ')):
+                await press_at(pilot, t.start + time, name)
+                ret.append((shown(app, '#banner'), len(written(t.source))))
+            line = under_cursor(app)
+
+        # The hint takes a line of the screen, so its end shows the subtask.
+        t.assertEqual(ret[:3], [('', 0), (WAIT, 0), ('', 0)])
+        t.assertEqual(ret[3][1], 1)
+        t.assertTrue(line[0].startswith('[x] x'), line)
