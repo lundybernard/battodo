@@ -23,8 +23,8 @@ from .task_page import QuestionPage
 from .task_screen import TaskScreen
 from .text import one_line
 
-# A `y` confirms, and an `o` or an `e` opens a form, after this time without
-# another key, in seconds.
+# A `y` confirms, and an `o`, an `e` or an `E` opens a form, after this time
+# without another key, in seconds.
 _QUIET = 0.5
 
 
@@ -101,9 +101,9 @@ class TodoApp(App[None]):
         """Whether `key` follows the last one too soon to start a change.
 
         An `e` is the most common letter of a text, so it needs the longer
-        pause of a tick (ADR 0046).
+        pause of a tick (ADR 0046). An `E` opens the same form, for a subtask.
         """
-        if key.key == 'e' and self._tick_keys.follows_text:
+        if key.key in ('e', 'E') and self._tick_keys.follows_text:
             return True
         last = self._last_key
         return last is not None and key.time - last.time < (

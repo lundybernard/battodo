@@ -26,7 +26,8 @@ form:
 ## Decision
 
 **An `e` opens the form of an edit only if no key came within the last 0.5
-seconds, and no key of a text within the last 2 seconds.**
+seconds, and no key of a text within the last 2 seconds.** The same wait holds
+for `E`, which opens this form for a subtask.
 
 A key of a text is each key but a cursor key, a `space`, and the Enter that
 opened the page. This is the same count that a tick uses

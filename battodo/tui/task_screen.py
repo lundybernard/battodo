@@ -35,8 +35,11 @@ _WAIT = 'Wait a moment, then press space again.'
 # What the page says of a key that came too soon to open its form.
 _WAIT_HINTS = {
     'o': WAIT_TO_ADD,
-    'e': 'Wait two seconds, then press e again.',
+    **{key: f'Wait two seconds, then press {key} again.' for key in 'eE'},
 }
+_NO_SUBTASK = (
+    'this task has no subtask to change: press e to change the task itself'
+)
 _MOVED = (
     'the list changed, and the cursor stands on another subtask: look at it, '
     'then press space again.'
@@ -54,7 +57,8 @@ class TaskScreen(PageScreen):
         # A footer of 80 columns has no room for this key.
         Binding('r', 'read_again', show=False),
         Binding('space', 'tick', 'Tick'),
-        Binding('e', 'edit', 'Edit'),
+        Binding('e', 'edit', 'Edit', key_display='e/E'),
+        Binding('E', 'edit_subtask', show=False),
         Binding('o', 'add', 'New'),
         Binding('d', 'close(False)', 'Done'),
         Binding('x', 'close(True)', 'Scratch'),
@@ -180,6 +184,17 @@ class TaskScreen(PageScreen):
     def action_edit(self) -> None:
         """Ask the program for the form of the task, or say why not."""
         self._ask(self._page.edit, self.EditAsked)
+
+    def action_edit_subtask(self) -> None:
+        """Ask for the form of the subtask under the cursor, or say why not."""
+        subtask = self._text.subtask
+        if subtask is None:
+            if self._page.edit:
+                self._tell(_NO_SUBTASK)
+        elif subtask.edit_refusal:
+            self._tell(subtask.edit_refusal)
+        else:
+            self.post_message(self.EditAsked(self, subtask.edit))
 
     def _ask(
         self,
