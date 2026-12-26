@@ -272,7 +272,7 @@ class FormRow(Horizontal):
         super().__init__()
         self.field = field
         self._label = Static(Content(field.label))
-        self._input = FormField(field.hint, receive)
+        self._input = FormField(field, receive)
 
     def compose(self) -> ComposeResult:
         """The widgets of the row."""
@@ -295,16 +295,19 @@ class FormField(Input):
     """One line of text. It gives each key to `receive` before it types."""
 
     BINDINGS: ClassVar[list[BindingType]] = [
-        Binding('enter', 'screen.send', 'Add'),
+        Binding('enter', 'screen.send', 'Save'),
         Binding('up', 'app.focus_previous', show=False),
         Binding('down', 'app.focus_next', show=False),
         Binding('ctrl+down', 'screen.scroll_banner(1)', show=False),
         Binding('ctrl+up', 'screen.scroll_banner(-1)', show=False),
     ]
 
-    def __init__(self, hint: str, receive: 'Receive') -> None:
+    def __init__(self, field: Field, receive: 'Receive') -> None:
         super().__init__(
-            placeholder=hint, highlighter=ShownText(self), compact=True
+            value=field.text,
+            placeholder=field.hint,
+            highlighter=ShownText(self),
+            compact=True,
         )
         # A selected text would go at the first letter that the user types.
         self.select_on_focus = False  # pragma: no mutate
@@ -326,7 +329,7 @@ class FormField(Input):
         self.replace(text, *self.selection)
 
     def replace(self, text: str, start: int, end: int) -> None:
-        """Put `text` in a range: each new text of a field passes here."""
+        """Put `text` in a range: what the user types or pastes passes here."""
         super().replace(' '.join(text.splitlines()), start, end)
 
     @property
@@ -420,6 +423,10 @@ def _wrapped(entry: Entry, width: int) -> list[Entry]:
     """An entry as one entry per line, with an indent for its later lines."""
     size = len(entry.mark)
     # A character can take two cells.
-    first, *later = Content(entry.text).wrap(max(width - size, 2))
+    room = max(width - size, 2)
+    text = Content(entry.text)
+    if entry.is_cut:
+        return [Entry(entry.mark, text.truncate(room, ellipsis=True).plain)]
+    first, *later = text.wrap(room)
     indented = (Entry(' ' * size, line.plain) for line in later)
     return [Entry(entry.mark, first.plain), *indented]

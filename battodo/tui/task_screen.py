@@ -1,8 +1,8 @@
 """The screen of one task: a widget module, as `screens.py` is."""
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import replace
-from typing import ClassVar
+from typing import Any, ClassVar
 
 from textual.app import ComposeResult
 from textual.binding import Binding, BindingType
@@ -13,7 +13,9 @@ from textual.geometry import Region
 from textual.message import Message
 from textual.widgets import Static
 
+from .addition import Addition
 from .closing import Closing
+from .edit import Edit
 from .models import TaskKey, with_notices
 from .outcome import Outcome
 from .page_screen import (
@@ -27,9 +29,14 @@ from .page_screen import (
     titled_lines,
 )
 from .session import Session
-from .task_page import OutlineLine, TaskPage, cursor_position
+from .task_page import Entry, OutlineLine, TaskPage, cursor_position
 
 _WAIT = 'Wait a moment, then press space again.'
+# What the page says of a key that came too soon to open its form.
+_WAIT_HINTS = {
+    'o': WAIT_TO_ADD,
+    'e': 'Wait two seconds, then press e again.',
+}
 _MOVED = (
     'the list changed, and the cursor stands on another subtask: look at it, '
     'then press space again.'
@@ -44,9 +51,10 @@ class TaskScreen(PageScreen):
     """One open task: its fields, its description, its subtasks, its notes."""
 
     BINDINGS: ClassVar[list[BindingType]] = [
-        # A longer word moves the last key out of a footer of 80 columns.
-        Binding('r', 'read_again', 'Read'),
+        # A footer of 80 columns has no room for this key.
+        Binding('r', 'read_again', show=False),
         Binding('space', 'tick', 'Tick'),
+        Binding('e', 'edit', 'Edit'),
         Binding('o', 'add', 'New'),
         Binding('d', 'close(False)', 'Done'),
         Binding('x', 'close(True)', 'Scratch'),
@@ -63,6 +71,14 @@ class TaskScreen(PageScreen):
 
     class Ticked(Asked):
         """The user ticks a subtask of the task that `screen` shows."""
+
+    class EditAsked(Message):
+        """The user asks for the form of an edit, on `screen`."""
+
+        def __init__(self, screen: 'TaskScreen', edit: Edit) -> None:
+            super().__init__()
+            self.screen = screen
+            self.edit = edit
 
     _pane: 'TaskPane'
 
@@ -145,25 +161,38 @@ class TaskScreen(PageScreen):
     def takes(self, key: Key, *, hurried: bool) -> bool:
         """Whether the screen takes `key`. A space has a guard of its own.
 
-        An `o` that soon follows another key can be a letter of a text, and
-        the user can press one before the page shows its task.
+        A key that opens a form can be a letter of a text if it soon follows
+        another key, and the user can press one before the page shows its task.
         """
-        return key.key != 'o' or (self.is_fresh(key) and not hurried)
+        return key.key not in _WAIT_HINTS or (
+            self.is_fresh(key) and not hurried
+        )
 
     def refuse(self, key: Key) -> None:
-        """Say how an `o` that the screen did not take can open the form."""
+        """Say how a key that the screen did not take can open its form."""
         if self._page.addition:
-            self._tell(WAIT_TO_ADD)
+            self._tell(_WAIT_HINTS[key.key])
 
     def action_add(self) -> None:
         """Ask the program for the form of a new subtask, or say why not."""
-        addition = self._page.addition
-        if addition is None:
+        self._ask(self._page.addition, self.AddAsked)
+
+    def action_edit(self) -> None:
+        """Ask the program for the form of the task, or say why not."""
+        self._ask(self._page.edit, self.EditAsked)
+
+    def _ask(
+        self,
+        change: Addition | Edit | None,
+        asked: Callable[['TaskScreen', Any], Message],
+    ) -> None:
+        """Ask for the form of `change`, if the task is open and has an id."""
+        if change is None:
             return
-        if addition.refusal:
-            self._tell(addition.refusal)
+        if change.refusal:
+            self._tell(change.refusal)
         else:
-            self.post_message(self.AddAsked(self, addition))
+            self.post_message(asked(self, change))
 
     def follow(self, outcome: Outcome) -> None:
         """Show the task in the list that a write found it in.
@@ -254,9 +283,10 @@ class TaskText(TextScroll):
         self._above.update(_above_outline(page))
         self._notes.update(Content('\n') + titled_lines('Notes', page.notes))
         self._notes.display = bool(page.notes)
-        outline = page.outline
-        if outline != self._outline:
-            self._show_outline(outline)
+        before, self._outline = self._outline, page.outline
+        # A move of the task to another list changes each line, and no row.
+        if _rows(before) != _rows(self._outline):
+            self._show_outline(before)
 
     @property
     def _shows_cursor(self) -> bool:
@@ -280,12 +310,10 @@ class TaskText(TextScroll):
             )
             self._is_revealed = True
 
-    def _show_outline(self, lines: Sequence[OutlineLine]) -> None:
-        """Show a row for each of `lines`, and keep the cursor on its line."""
-        position = cursor_position(lines, self._outline, self._position)
-        self._outline = lines
-        self._fill_rows(lines)
-        self._point(position)
+    def _show_outline(self, before: Sequence[OutlineLine]) -> None:
+        """Show a row for each line, and keep the cursor on that of `before`."""
+        self._fill_rows(self._outline)
+        self._point(cursor_position(self._outline, before, self._position))
         self._chosen = self._chosen or self.subtask
 
     @property
@@ -396,6 +424,11 @@ class TaskText(TextScroll):
         """Go to the last line, or scroll to the end of the task."""
         if not self._move(len(self._rows) - 1):
             super().action_scroll_end()
+
+
+def _rows(lines: Sequence[OutlineLine]) -> list[tuple[str | None, Entry]]:
+    """What the rows of an outline show, and the subtask of each."""
+    return [(line.task_id, line.entry) for line in lines]
 
 
 def _above_outline(page: TaskPage) -> Content:
