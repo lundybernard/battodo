@@ -42,22 +42,34 @@ class FormPage:
         The name that the record gets.
     """
 
-    fields = (
-        Field('title', 'Title', 'needed'),
-        Field('due', 'Due', 'such as 2026-08-31'),
-        Field('priority', 'Priority', 'a whole number'),
-        Field('tags', 'Tags', 'such as home,garden'),
-    )
-
     def __init__(self, addition: Addition, actor: str) -> None:
         self._addition = addition
         self._actor = actor
 
     @property
+    def fields(self) -> tuple[Field, ...]:
+        """The fields, without the priority for a subtask, which has none."""
+        priority = Field('priority', 'Priority', 'a whole number')
+        return (
+            Field('title', 'Title', 'needed'),
+            Field('due', 'Due', 'such as 2026-08-31'),
+            *([] if self._addition.parent else [priority]),
+            Field('tags', 'Tags', 'such as home,garden'),
+        )
+
+    @property
     def target(self) -> Block:
-        """The heading of the form, and the name of the list."""
+        """The heading of the form, and what gets the new task."""
         entry = Entry('List         ', one_line(self._addition.list_name))
-        return Block('New task', (entry,))
+        return Block(f'New {self._addition.kind}', (*self._parent, entry))
+
+    @property
+    def _parent(self) -> tuple[Entry, ...]:
+        """What names the task that gets a new subtask."""
+        parent = self._addition.parent
+        if parent is None:
+            return ()
+        return (Entry('Parent       ', one_line(parent.title)),)
 
     @property
     def writer(self) -> Block:
@@ -67,12 +79,16 @@ class FormPage:
     @property
     def enter_again(self) -> str:
         """What the form says of an Enter that can be a part of a paste."""
-        raise NotImplementedError
+        return f'press enter again to add the {self._addition.kind}'
 
     @property
     def replaced(self) -> str:
         """What the form says of a field that shows another character."""
-        raise NotImplementedError
+        return (
+            'A field shows \N{REPLACEMENT CHARACTER} for each character that '
+            f'a screen cannot show. The {self._addition.kind} gets the '
+            'character that you typed.'
+        )
 
     def filled(self, texts: Mapping[str, Any]) -> Addition:
         """The new task with `texts` in the fields that they name."""
@@ -80,4 +96,6 @@ class FormPage:
 
     def after(self, outcome: Outcome) -> 'FormPage':
         """The page for the next send: a refusal can hold a changed parent."""
-        raise NotImplementedError
+        if isinstance(outcome.asks, Addition):
+            return FormPage(outcome.asks, self._actor)
+        return self

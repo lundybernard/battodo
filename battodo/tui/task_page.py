@@ -126,7 +126,10 @@ class TaskPage:
     @property
     def addition(self) -> Addition | None:
         """A new subtask of the task, or None where it is not open any more."""
-        raise NotImplementedError
+        if self._row is None:
+            return None
+        list_name = self._key.list_name
+        return Addition(list_name).below(list_name, self._row.task)
 
 
 class QuestionPage:

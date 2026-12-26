@@ -3,11 +3,12 @@
 Each message is raw text, as in `outcome.py`.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from ..parser import TaskNode
 from ..receipt import TaskReceipt
 from .outcome import (
+    NO_ID,
     Outcome,
     progress_text,
     quoted,
@@ -49,17 +50,20 @@ class Addition:
         task : TaskNode
             The task as one read of its list holds it.
         """
-        raise NotImplementedError
+        parent = Parent(task.task_id or '', task.title)
+        return replace(self, list_name=list_name, parent=parent)
 
     @property
     def kind(self) -> str:
         """What the user adds, as one word."""
-        raise NotImplementedError
+        return 'subtask' if self.parent else 'task'
 
     @property
     def refusal(self) -> str:
         """Why no form opens for the task, as raw text, or nothing."""
-        raise NotImplementedError
+        if self.parent is None or self.parent.task_id:
+            return ''
+        return f'{quoted(self.parent.title)} takes no subtask here: {NO_ID}'
 
     @property
     def has_title(self) -> bool:
@@ -73,10 +77,15 @@ class Addition:
 
     def after_refusal(self, error: Exception) -> Outcome:
         """The outcome of an error before the write: nothing is written."""
-        message = f'{self._name} is not added: {refusal_text(error)}'
-        return Outcome(
-            False, self.list_name, (message,), field=refused_field(error)
-        )
+        field = refused_field(error)
+        message = f'{self._name} is not added: {self._reason(error, field)}'
+        return Outcome(False, self.list_name, (message,), field=field)
+
+    def _reason(self, error: Exception, field: str | None) -> str:
+        """The text of an error, after the field or the parent at fault."""
+        if self.parent and field == 'selector':
+            return f'parent {quoted(self.parent.title)}: {error_text(error)}'
+        return refusal_text(error)
 
     def after_change(self) -> Outcome:
         """The outcome for a parent that changed after the UI last read it.
@@ -84,22 +93,27 @@ class Addition:
         This addition holds the parent of the new read, and the next send can
         write it.
         """
-        raise NotImplementedError
+        message = (
+            f'{self._name} is not added: the title or the list of its parent '
+            f'task changed. Press enter again to add it to the {self._holder} '
+            f'of the list {quoted(self.list_name)}'
+        )
+        return Outcome(False, self.list_name, (message,), asks=self)
 
     def after_failure(self, error: Exception) -> Outcome:
         """The outcome of any other error, which can follow the write."""
         message = (
-            f'{self._name} can be in the list {quoted(self.list_name)} or '
-            f'not: {error_text(error)}; look at the list before you send the '
-            'form again'
+            f'{self._name} can be in the {self._holder} or not: '
+            f'{error_text(error)}; look at the {self._holder_kind} before you '
+            'send the form again'
         )
         return Outcome(False, self.list_name, (message,))
 
     def after_write(self, receipt: TaskReceipt) -> Outcome:
         """The outcome of a write that is done, with each of its warnings."""
         summary = (
-            f'{self._name} is added to the list {quoted(self.list_name)} '
-            f'with the id {receipt.task_id}'
+            f'{self._name} is added to the {self._holder} with the id '
+            f'{receipt.task_id}'
         )
         return Outcome(
             True,
@@ -114,7 +128,19 @@ class Addition:
         """The title in quotes, or other words before there is one."""
         if self.title:
             return quoted(self.title)
-        return f'a new task of the list {quoted(self.list_name)}'
+        return f'a new {self.kind} of the {self._holder}'
+
+    @property
+    def _holder(self) -> str:
+        """What gets the new task: another task, or a list."""
+        if self.parent:
+            return f'task {quoted(self.parent.title)}'
+        return f'list {quoted(self.list_name)}'
+
+    @property
+    def _holder_kind(self) -> str:
+        """What gets the new task, as one word."""
+        return 'task' if self.parent else 'list'
 
 
 @dataclass(frozen=True)
