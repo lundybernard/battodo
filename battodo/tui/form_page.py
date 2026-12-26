@@ -200,8 +200,9 @@ class EditPage(FormPage[Edit]):
 
     @property
     def _names(self) -> tuple[str, ...]:
-        """The names of the fields that the user can change."""
-        return ('title', 'due', 'priority', 'tags')
+        """The names, without the priority for a subtask, which has none."""
+        priority = () if self.change.is_subtask else ('priority',)
+        return ('title', 'due', *priority, 'tags')
 
     @property
     def target(self) -> Block:
@@ -212,13 +213,14 @@ class EditPage(FormPage[Edit]):
     def _stored(self) -> tuple[Entry, ...]:
         """What names the task, before the user changes its title."""
         return (
-            Entry(
-                'Task         ',
-                one_line(self.change.stored.title),
-                is_cut=True,
-            ),
+            Entry(self._mark, one_line(self.change.stored.title), is_cut=True),
             Entry('List         ', one_line(self.change.list_name)),
         )
+
+    @property
+    def _mark(self) -> str:
+        """The kind of the task, as wide as the other marks."""
+        return f'{self.change.kind.capitalize():<13}'
 
     @property
     def enter_again(self) -> str:

@@ -72,14 +72,15 @@ class Edit:
             task.task_id or '',
             stored,
             **asdict(stored),
-            is_subtask=False,
+            is_subtask=is_subtask,
         )
 
     def over(self, list_name: str, task: TaskNode) -> 'Edit':
         """The same change to the task as another read holds it.
 
         A field that the user changed keeps its text. Every other field takes
-        the new one, so the next write does not bring an old value back.
+        the new one, so the next write does not bring an old value back. The
+        form keeps its fields, also where the subtask is a top-level task.
 
         Parameters
         ----------
@@ -88,7 +89,7 @@ class Edit:
         task : TaskNode
             The task as this read holds it.
         """
-        new = Edit.of_task(list_name, task)
+        new = Edit.of_task(list_name, task, is_subtask=self.is_subtask)
         rewritten = replace(new, stored=self.stored)._changed
         return replace(
             new, rewritten=(*self.rewritten, *rewritten), **self._typed
@@ -128,7 +129,7 @@ class Edit:
     @property
     def kind(self) -> str:
         """What the user changes, as one word."""
-        return 'task'
+        return 'subtask' if self.is_subtask else 'task'
 
     @property
     def refusal(self) -> str:

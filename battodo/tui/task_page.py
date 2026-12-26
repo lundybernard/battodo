@@ -361,7 +361,11 @@ class OutlineLine:
     @property
     def edit_refusal(self) -> str:
         """Why the line opens no form, as raw text, or nothing if it does."""
-        raise NotImplementedError
+        if not self.is_open:
+            return (
+                f'{self._name} is ticked already: this page does not change it'
+            )
+        return self.edit.refusal
 
     @property
     def _name(self) -> str:
@@ -404,7 +408,7 @@ class _Outline:
             closing=Closing.of_task(
                 self._list_name, task, scratch=False, above=self._titles
             ),
-            edit=Edit.of_task(self._list_name, task),
+            edit=Edit.of_task(self._list_name, task, is_subtask=True),
         )
 
     @property
