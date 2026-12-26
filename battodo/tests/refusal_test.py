@@ -2,6 +2,7 @@ from pathlib import Path
 from unittest import TestCase
 
 from ..refusal import (
+    LastSubtaskError,
     NestedMoveError,
     OpenTaskError,
     RefusalError,
@@ -60,6 +61,24 @@ class RepeatingSubtaskErrorTests(TestCase):
         t.assertEqual(ret.title, 'A task')
         t.assertEqual(ret.subtask, "'A step' [ID:st01aa]")
         t.assertEqual(ret.selector, 'st01aa')
+
+
+class LastSubtaskErrorTests(TestCase):
+    """Unit tests for battodo.refusal.LastSubtaskError."""
+
+    def test___init__(t) -> None:
+        ret = LastSubtaskError(
+            'A task', 'ta01aa', repeats=True, subtask_count=3
+        )
+
+        t.assertEqual(
+            str(ret), "the close of this subtask also completes 'A task'"
+        )
+        t.assertEqual(ret.field, 'selector')
+        t.assertEqual(ret.title, 'A task')
+        t.assertEqual(ret.task_id, 'ta01aa')
+        t.assertIs(ret.repeats, True)
+        t.assertEqual(ret.subtask_count, 3)
 
 
 class NestedMoveErrorTests(TestCase):

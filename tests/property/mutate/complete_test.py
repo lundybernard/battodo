@@ -2,20 +2,24 @@
 
 from unittest import TestCase
 
-from hypothesis import given
+from hypothesis import assume, given
 from hypothesis import strategies as st
 
 from battodo.lib import complete_item
 
 from ..strategies import grammar
+from ..task_test import Answer
 from .completion import completed, scratched
 from .inputs import either, logs, near_days, supplied_attributes
 from .model import (
     Source,
     configuration,
     foreseen,
+    held,
     list_selectors,
     observed,
+    placed,
+    sought,
     source_lists,
     written,
 )
@@ -54,6 +58,62 @@ class CompleteItemTests(TestCase):
             )
 
         t.assertEqual(ret, expected)
+
+    @given(st.data())
+    def test_refused_last_subtask(t, data: st.DataObject) -> None:
+        """With 'refuse', the close of a subtask takes no line away."""
+        lists = data.draw(source_lists())
+        below = [
+            ancestry[-1].title
+            for *_, ancestry in placed(lists)
+                if len(ancestry) > 1
+                and not ancestry[-1].done
+        ]  # fmt: skip
+        assume(below)
+        selector = data.draw(st.sampled_from(below))
+        assume(names_plain_subtask(sought(lists, selector)))
+        before = Source(lists, None, [])
+
+        with written(before) as directory:
+            conf = configuration(directory)
+            observed(
+                complete_item,
+                conf,
+                directory,
+                selector=selector,
+                last_subtask='refuse',
+            )
+            ret = held(directory).lists
+
+        t.assertEqual(open_top_level(ret), open_top_level(lists))
+        t.assertEqual(titles(ret), titles(lists))
+
+
+def names_plain_subtask(found: Answer) -> bool:
+    """Whether a selector reached a subtask, with no repeat down to it.
+
+    The close of a repeating subtask, or of the last one below it, removes
+    the subtasks of that subtask alone.
+    """
+    if isinstance(found, str):
+        return False
+    below = found[2][1:]
+    return bool(below) and not any(task.repeat for task in below)
+
+
+def open_top_level(lists: dict[str, str]) -> list[str]:
+    """The title of each open top-level task, in file order."""
+    return [
+        ancestry[0].title
+        for *_, ancestry in placed(lists)
+            if len(ancestry) == 1
+            and not ancestry[0].done
+    ]  # fmt: skip
+
+
+def titles(lists: dict[str, str]) -> list[str]:
+    """The title of each task at any depth, in file order."""
+    return [ancestry[-1].title for *_, ancestry in placed(lists)]
 
 
 def completion_days() -> st.SearchStrategy[str | None]:
