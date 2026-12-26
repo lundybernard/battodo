@@ -92,10 +92,15 @@ jobs:
           environments: tui
       - run: HYPOTHESIS_PROFILE=ci pixi run --locked fuz
 
-  # A survivor does not fail this job: mutmut exits 0 with survivors.
+  # Each leg runs one equal share of the mutants. A survivor does not fail a
+  # leg: mutmut exits 0 with survivors, and the end of the log names them.
   mutate:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        share: [1/4, 2/4, 3/4, 4/4]
 
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4
@@ -105,6 +110,8 @@ jobs:
           locked: true
           environments: mutation
       - run: pixi run --locked mutate
+        env:
+          MUTATION_SHARE: ${{ matrix.share }}
 
   all-checks:
     if: always()
