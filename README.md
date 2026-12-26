@@ -24,8 +24,8 @@ btodo --help
 
 ### Terminal UI
 
-`btodo-tui` shows the lists in a terminal UI, and it adds and closes tasks.
-Start it from a clone, in the environment that holds
+`btodo-tui` shows the lists in a terminal UI. It adds, changes and closes
+tasks. Start it from a clone, in the environment that holds
 [Textual](https://textual.textualize.io/):
 
 ```bash
@@ -48,6 +48,7 @@ A task opens its fields, its description, its subtasks, and its notes.
 | `x` | on a task: scratch it, after a question |
 | `o` | on the home screen or a list: open the form of a new task |
 | `o` | on a task: open the form of a new subtask |
+| `e` | on a task: open the form that changes it |
 | `J`, `K` | scroll a long message at the top down, or up |
 | `r` | read the source again |
 | `q` or `ctrl+c` | quit. While text is selected, `ctrl+c` copies it |
@@ -122,8 +123,8 @@ every field on a screen of 20 columns or more.
 | Key in the form | Action |
 | --- | --- |
 | `tab` or `↓`, `shift+tab` or `↑` | go to the next field, or the one before |
-| `enter` | add the task, from any field |
-| `escape` | go back. If a field holds text, press it again after a second |
+| `enter` | save the task, from any field |
+| `escape` | go back. If you changed a field, press it again after a second |
 | `ctrl+↓`, `ctrl+↑` | scroll a long message at the top down, or up |
 | `ctrl+c` | quit. While text is selected, `ctrl+c` copies it |
 
@@ -164,9 +165,41 @@ list screens do the same with a new task. One typed line adds at most one
 subtask or task. A paste adds nothing if the terminal marks it, or if its keys
 come less than 0.05 seconds apart.
 
+On a task, `e` opens a form with the title, the due date, the priority and the
+tags of the task of the page. The write takes only the fields that you change,
+and each other field stays as it is. An empty due date or an empty tags field
+clears it, and so does the word `None`, as on the command line. The form
+takes no title and no priority away. An `enter` without a change writes
+nothing. After the write, the page stays open, and the line at the top names
+each field that you changed, with its new text. A task without an id opens no
+form.
+
+An `e` opens this form after half a second without a key. In the last two
+seconds, only a key that moves the cursor, a `space`, or the `enter` that
+opened the page can come before it. If your `e` comes sooner, the screen asks
+you to wait.
+
+Text that you type into the wrong window can change a title, at any typing
+speed. If a line starts with `e` and comes two seconds or more after the last
+key of a text, the form opens, the rest of the line goes to the end of the
+title, and the `enter` of the line saves it. At a second or more per key, an
+`e` inside a line can do the same. Only these protect you: the wait of two
+seconds, the rule for a paste, the message that names the task and its new
+title, and the journal, which keeps the old title.
+
+When you send this form, the UI reads the task again. If the title, the list,
+the due date, the priority or the tags changed, the UI writes nothing. The
+fields that you did not change then show the new values, your own texts stay,
+and an `enter` a second or more later saves them. The message names each field
+that you both changed, with the value that your text would replace. This
+comparison runs before the write takes the lock of the source, and the write
+can wait some seconds for the lock. The UI does not see a change by another
+writer in that time, and your text replaces it if both changed the same field.
+The journal keeps it.
+
 A field shows one `�` for each character that a screen cannot show, and the
-form tells you so. The task gets the character that you typed. A copy or a cut
-takes the `�`.
+form tells you so. The text of the task keeps the character itself. A copy or a
+cut takes the `�`.
 
 A character that would show nothing, or that would change how the terminal
 shows the text, appears as `�`. A joined emoji appears as its parts in a row.
