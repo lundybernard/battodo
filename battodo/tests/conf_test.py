@@ -181,7 +181,8 @@ class ConfigFileTests(TestCase):
 
         with (
             t.subTest('XDG_CONFIG_HOME names the user config directory'),
-            patch.dict('os.environ', {'XDG_CONFIG_HOME': '/xdg'}),
+            # This path sorts before the one of the project.
+            patch.dict('os.environ', {'XDG_CONFIG_HOME': '/a-config-home'}),
         ):
             ret = ConfigFile()._candidates
 
@@ -189,7 +190,7 @@ class ConfigFileTests(TestCase):
                 ret,
                 (
                     Path('/project/battodo.toml'),
-                    Path('/xdg/battodo/config.toml'),
+                    Path('/a-config-home/battodo/config.toml'),
                 ),
             )
 

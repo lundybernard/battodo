@@ -91,6 +91,19 @@ class TodoDocumentTests(TestCase):
             t.assertEqual(fieldless.fields, {})
             t.assertEqual(titles, ['Fieldless subtask'])
 
+        with t.subTest('subtasks in file order, whatever their titles'):
+            document = TodoDocument(
+                '## Open\n\n- [ ] A parent\n  - [ ] b, first in file\n'
+                '  - [ ] a, second\n  - [ ] c, the last one in file\n'
+            )
+
+            (parent,) = document.tasks
+
+            t.assertEqual(
+                [task.title for task in parent.children],
+                ['b, first in file', 'a, second', 'c, the last one in file'],
+            )
+
         with t.subTest('a note line is an index on its task, not a child'):
             t.assertEqual(ret[0].note_indices, [NOTE_INDEX])
 
