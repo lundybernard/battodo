@@ -4,10 +4,13 @@ from pathlib import Path
 from unittest import IsolatedAsyncioTestCase
 
 from battodo.tui.app import TodoApp
+from battodo.tui.closing import Closing
+from battodo.tui.task_screen import TaskScreen
 from tests.journals import ENVELOPE, a_record, write_journal
 from tests.sources import source_dir, write
 
 from .apps import cursor, footer, rendered, shown, styles, todo_app
+from .closes import settled, written
 
 TASK = """\
 A task
@@ -162,9 +165,8 @@ class TaskScreenTests(IsolatedAsyncioTestCase):
             [
                 'j Down',
                 'k Up',
-                'g First',
-                'G Last',
                 'r Read again',
+                'space Tick',
                 'd Done',
                 'x Scratch',
                 'h Back',
@@ -191,6 +193,25 @@ class TaskScreenTests(IsolatedAsyncioTestCase):
         t.assertEqual(changed, 'A new title')
         t.assertEqual(closed, ('', gone))
         t.assertEqual(home, '')
+
+    async def test_late_tick(t) -> None:
+        # A tick can arrive after the key that leaves the page.
+        source = source_dir(t)
+        steps = ('  - [ ] A step [ID:st01ab]', '  - [ ] Another step')
+        write(source, 'a-list', '- [ ] A task [ID:ab12cd]', *steps)
+        app = todo_app(t, source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press('j', 'enter')
+            page = app.screen
+            assert isinstance(page, TaskScreen)
+            await pilot.press('escape')
+            closing = Closing('a-list', 'st01ab', 'A step', scratch=False)
+            app.post_message(TaskScreen.Ticked(page, closing))
+            await pilot.pause()
+            await settled(pilot)
+
+        t.assertEqual(written(source), [])
 
     async def test_long_text(t) -> None:
         source = source_dir(t)

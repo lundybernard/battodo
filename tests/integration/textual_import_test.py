@@ -14,7 +14,14 @@ import battodo
 from tests.integration.cli_boundary_test import reached
 
 ROOT = Path(battodo.__file__).parent
-WIDGET_MODULES = ('app', 'forms', 'page_screen', 'screens', 'task_screen')
+WIDGET_MODULES = (
+    'app',
+    'forms',
+    'page_screen',
+    'question_screen',
+    'screens',
+    'task_screen',
+)
 
 
 class TextualImportTests(TestCase):
@@ -31,16 +38,21 @@ class TextualImportTests(TestCase):
             ('textual.widgets._markdown', set()),
             ('textual.widgets._markdown_viewer', set()),
             ('battodo.tui.app', {'battodo.tui.run'}),
-            ('battodo.tui.forms', {'battodo.tui.app'}),
+            (
+                'battodo.tui.forms',
+                {'battodo.tui.app', 'battodo.tui.question_screen'},
+            ),
             (
                 'battodo.tui.page_screen',
                 {
                     'battodo.tui.app',
                     'battodo.tui.forms',
+                    'battodo.tui.question_screen',
                     'battodo.tui.screens',
                     'battodo.tui.task_screen',
                 },
             ),
+            ('battodo.tui.question_screen', {'battodo.tui.app'}),
             ('battodo.tui.screens', {'battodo.tui.app', 'battodo.tui.forms'}),
             (
                 'battodo.tui.task_screen',

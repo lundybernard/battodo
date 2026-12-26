@@ -16,7 +16,7 @@ from textual.events import Key
 from textual.pilot import Pilot
 
 from battodo.tui.app import TodoApp
-from battodo.tui.forms import QuestionScreen
+from battodo.tui.question_screen import QuestionScreen
 from tests.sources import source_dir, write
 
 
@@ -67,6 +67,11 @@ def no_quiet_time(t: IsolatedAsyncioTestCase) -> None:
     t.enterContext(patch('battodo.tui.app._QUIET', 0.0))
 
 
+def no_burst_time(t: IsolatedAsyncioTestCase) -> None:
+    """Take a `space` right after another key: a test types at any speed."""
+    t.enterContext(patch('battodo.tui.keys._BURST', 0.0))
+
+
 def questions(app: TodoApp) -> int:
     """The count of the questions that stand on the stack of screens."""
     return sum(isinstance(each, QuestionScreen) for each in app.screen_stack)
@@ -87,6 +92,7 @@ def after_real_keys() -> float:
 
 def key_at(time: float, name: str) -> Key:
     """The press of a key at `time`, on the clock of `monotonic`."""
-    key = Key(name, name if len(name) == 1 else None)
+    character = ' ' if name == 'space' else name
+    key = Key(name, character if len(character) == 1 else None)
     key.time = time
     return key

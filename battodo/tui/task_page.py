@@ -7,10 +7,12 @@ in `models.py`.
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from ..lib import LastSubtaskError
 from ..parser import TaskNode
 from ..view import Row, Selection
 from .closing import Closing
 from .models import Section, TaskKey, banner_text, messages
+from .outcome import quoted
 from .session import Answer, Note
 from .text import many_lines, one_line
 
@@ -22,6 +24,8 @@ _LABEL = (
     'The name is a label that the writing program supplied.',
     'It does not prove who wrote the record.',
 )
+# What a question says first if it comes back after a yes.
+_CHANGED = 'The task changed: read this question again.'
 
 
 class TaskPage:
@@ -85,7 +89,9 @@ class TaskPage:
     @property
     def outline(self) -> tuple['OutlineLine', ...]:
         """A line for each task below the task."""
-        return _Outline(self._row.task).lines if self._row else ()
+        if self._row is None:
+            return ()
+        return _Outline(self._key.list_name, self._row.task).lines
 
     @property
     def notes(self) -> tuple['Entry', ...]:
@@ -140,14 +146,24 @@ class QuestionPage:
     @property
     def heading(self) -> str:
         """What a yes does."""
+        if self._closing.last:
+            return self._change + _last_question(
+                self._closing.last, self._closing.others
+            )
         if self._closing.scratch:
             return 'Scratch this task? It then closes without a completion.'
         return 'Complete this task?'
 
     @property
+    def _change(self) -> str:
+        """The first line of a question that comes back, or nothing."""
+        return f'{_CHANGED}\n' if self._closing.again else ''
+
+    @property
     def entries(self) -> tuple['Entry', ...]:
         """What names the task and the writer, each on a line of its own."""
         return (
+            *self._parent,
             Entry('List         ', one_line(self._closing.list_name)),
             Entry('ID           ', one_line(self._closing.task_id)),
             Entry('Title        ', one_line(self._closing.title)),
@@ -155,6 +171,52 @@ class QuestionPage:
             Entry('Subtasks     ', f'{self._closing.subtasks} open'),
             *writer_entries(self._actor),
         )
+
+    @property
+    def _parent(self) -> tuple['Entry', ...]:
+        """What names the top-level task that a last subtask completes too."""
+        last = self._closing.last
+        if last is None:
+            return ()
+        return (
+            Entry('Parent       ', one_line(last.title or '-')),
+            Entry('Parent ID    ', one_line(last.task_id or '-')),
+        )
+
+
+def _last_question(last: LastSubtaskError, others: int) -> str:
+    """What a yes does to the task above a last subtask (ADR 0045).
+
+    No title stands in it, because a title can read as words of the program.
+    `others` counts the open subtasks below ticked ones, which the library
+    does not see as open.
+    """
+    question = _question_with(others)
+    if not last.repeats:
+        return question
+    one = last.subtask_count == 1
+    subtasks = '1 subtask is' if one else f'{last.subtask_count} subtasks are'
+    return (
+        f'{question} The parent task opens again with its next due date, and '
+        f'its {subtasks} removed.'
+    )
+
+
+def _question_with(others: int) -> str:
+    """The question alone, or with what goes besides the last subtask."""
+    if not others:
+        return (
+            'This is the last open subtask. Tick it and complete the parent '
+            'task?'
+        )
+    lost = (
+        '1 open subtask below a ticked one is'
+        if others == 1
+        else f'{others} open subtasks below ticked ones are'
+    )
+    return (
+        f'Tick this subtask and complete the parent task? {lost} removed too.'
+    )
 
 
 def writer_entries(actor: str) -> tuple['Entry', ...]:
@@ -244,15 +306,14 @@ class OutlineLine:
     """The line of one task below the open one.
 
     `task_id` is the stored id, or None. No widget shows it. `depth` is 0 for
-    a direct subtask. An open task at any depth below the line counts for
-    `has_open_children`.
+    a direct subtask. `closing` is the close that a tick of the line writes.
     """
 
     task_id: str | None
     text: str
     depth: int
     is_open: bool
-    has_open_children: bool
+    closing: Closing
 
     @property
     def entry(self) -> Entry:
@@ -260,13 +321,41 @@ class OutlineLine:
         box = '[ ]' if self.is_open else '[x]'
         return Entry(f'{_INDENT * self.depth}{box} ', self.text)
 
+    @property
+    def refusal(self) -> str:
+        """Why the line takes no tick, as raw text, or nothing if it does."""
+        if not self.is_open:
+            return (
+                f'{self._name} is ticked already: this page does not open it '
+                'again'
+            )
+        if self.closing.subtasks == 1:
+            return f'{self._name} has 1 open subtask: tick it first'
+        if self.closing.subtasks:
+            return (
+                f'{self._name} has {self.closing.subtasks} open subtasks: '
+                'tick them first'
+            )
+        return ''
+
+    @property
+    def _name(self) -> str:
+        """The title in quotes, cut to a length."""
+        return quoted(self.closing.title)
+
 
 class _Outline:
-    """The tasks below a task, in the order in which `btodo` shows them."""
+    """The tasks below a task, in the order in which `btodo` shows them.
 
-    def __init__(self, task: TaskNode, depth: int = 0) -> None:
+    `above` holds the titles of the tasks above that task, the nearest first.
+    """
+
+    def __init__(
+        self, list_name: str, task: TaskNode, above: tuple[str, ...] = ()
+    ) -> None:
+        self._list_name = list_name
         self._task = task
-        self._depth = depth
+        self._above = above
 
     @property
     def lines(self) -> tuple[OutlineLine, ...]:
@@ -276,20 +365,26 @@ class _Outline:
             for subtask in self._task.children
             for line in (
                 self._line(subtask),
-                *_Outline(subtask, self._depth + 1).lines,
+                *_Outline(self._list_name, subtask, self._titles).lines,
             )
         )
 
     def _line(self, task: TaskNode) -> OutlineLine:
         """The title and the fields of a direct subtask."""
-        text = f'{one_line(task.title)}{_fields(task)}'
         return OutlineLine(
             task.task_id,
-            text,
-            self._depth,
+            f'{one_line(task.title)}{_fields(task)}',
+            len(self._above),
             is_open=not task.done,
-            has_open_children=bool(task.open_subtasks),
+            closing=Closing.of_task(
+                self._list_name, task, scratch=False, above=self._titles
+            ),
         )
+
+    @property
+    def _titles(self) -> tuple[str, ...]:
+        """The titles of the tasks above a direct subtask."""
+        return self._task.title, *self._above
 
 
 def _fields(task: TaskNode) -> str:

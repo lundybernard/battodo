@@ -28,11 +28,22 @@ from .page_screen import (
 from .session import Session
 from .task_page import OutlineLine, TaskPage, cursor_position
 
+_WAIT = 'Wait a moment, then press space again.'
+_MOVED = (
+    'the list changed, and the cursor stands on another subtask: look at it, '
+    'then press space again.'
+)
+_TALL = (
+    'the screen has no room for the whole line of this subtask, so the '
+    'space key does not tick it: make the window larger.'
+)
+
 
 class TaskScreen(PageScreen):
     """One open task: its fields, its description, its subtasks, its notes."""
 
     BINDINGS: ClassVar[list[BindingType]] = [
+        Binding('space', 'tick', 'Tick'),
         Binding('d', 'close(False)', 'Done'),
         Binding('x', 'close(True)', 'Scratch'),
         BACK,
@@ -46,16 +57,21 @@ class TaskScreen(PageScreen):
             self.screen = screen
             self.closing = closing
 
+    class Ticked(Asked):
+        """The user ticks a subtask of the task that `screen` shows."""
+
     _pane: 'TaskPane'
 
     def __init__(self, session: Session, key: TaskKey) -> None:
         super().__init__(session)
         self._pane = TaskPane()
         self._key = key
+        # What the page says of the last space, if anything.
+        self._hints: tuple[str, ...] = ()
 
     def show(self) -> None:
-        """Show the page of the task in the pane."""
-        self._pane.show(self._page, self._session.notices)
+        """Show the page of the task, with its hint above the notices."""
+        self._pane.show(self._page, (*self._hints, *self._session.notices))
 
     @property
     def _page(self) -> TaskPage:
@@ -68,7 +84,7 @@ class TaskScreen(PageScreen):
 
         A banner gives only the text another size, and does not scroll it.
         """
-        self._pane.reveal_cursor()
+        self._text.reveal_cursor()
 
     def action_close(self, scratch: bool) -> None:
         """Ask the program for a close, if the task is open."""
@@ -76,9 +92,60 @@ class TaskScreen(PageScreen):
         if closing:
             self.post_message(self.Asked(self, closing))
 
+    def action_tick(self) -> None:
+        """Ask the program to tick the subtask under the cursor.
+
+        A line that the user cannot see, or did not choose, takes no tick.
+        """
+        subtask = self._text.subtask
+        if subtask is None:
+            return
+        if not self._text.is_cursor_seen:
+            self._text.reveal_cursor()
+            # The last hint is gone from the screen then, and gives its room.
+            self.call_after_refresh(self._explain_tall_line)
+        elif not self._text.is_chosen(subtask):
+            self._text.choose_cursor()
+            self._tell(_MOVED)
+        elif subtask.refusal:
+            self._tell(subtask.refusal)
+        else:
+            self.post_message(self.Ticked(self, subtask.closing))
+
+    @property
+    def _text(self) -> 'TaskText':
+        """The text with the cursor."""
+        return self._pane.text
+
+    def _explain_tall_line(self) -> None:
+        """Say why no space ticks a line that the screen has no room for."""
+        if self._text.is_cursor_tall:
+            self._tell(_TALL)
+
+    def _tell(self, hint: str) -> None:
+        """Show a hint in the banner, until the user presses another key."""
+        self._hints = (hint,)
+        self.show()
+
+    def drop_hint(self) -> None:
+        """Take the hint away, if there is one."""
+        if self._hints:
+            self._hints = ()
+            self.show()
+
+    def refuse_tick(self) -> None:
+        """Say that a space came too soon."""
+        if self._text.subtask:
+            self._tell(_WAIT)
+
     def follow(self, outcome: Outcome) -> None:
-        """Show the task in the list that a write found it in."""
+        """Show the task in the list that a write found it in.
+
+        The tick of a last subtask asks the user first.
+        """
         self._key = replace(self._key, list_name=outcome.list_name)
+        if isinstance(outcome.asks, Closing):
+            self.post_message(self.Asked(self, outcome.asks))
 
 
 class TaskPane(Vertical):
@@ -87,21 +154,17 @@ class TaskPane(Vertical):
     def __init__(self) -> None:
         super().__init__()
         self._banner = Banner()
-        self._text = TaskText()
+        self.text = TaskText()
 
     def compose(self) -> ComposeResult:
         """The widgets of the pane."""
         yield self._banner
-        yield self._text
+        yield self.text
 
     def show(self, page: TaskPage, notices: Iterable[str]) -> None:
         """Fill the widgets with `page`, below the notices of a write."""
         self._banner.show(with_notices(notices, page.banner))
-        self._text.show(page)
-
-    def reveal_cursor(self) -> None:
-        """Scroll the text to its cursor."""
-        self._text.reveal_cursor()
+        self.text.show(page)
 
 
 class TaskText(TextScroll):
@@ -112,6 +175,11 @@ class TaskText(TextScroll):
     from the cursor, a key toward it scrolls back, one line at a time.
     """
 
+    # The footer has no room for these two at 80 columns.
+    BINDINGS: ClassVar[list[BindingType]] = [
+        Binding('g', 'scroll_home', show=False),
+        Binding('G', 'scroll_end', show=False),
+    ]
     # The styles of the cursor on the lines of a list.
     DEFAULT_CSS = """
     TaskText > .cursor {
@@ -124,6 +192,8 @@ class TaskText(TextScroll):
     # The outline of the last read, and where the cursor stands in it.
     _outline: Sequence[OutlineLine] = ()
     _position = 0
+    # The first line with the cursor, or the last one that the user chose.
+    _chosen: OutlineLine | None = None
     # Whether the text has scrolled to the cursor since its last move. The
     # next key can arrive before that.
     _is_revealed = False
@@ -185,6 +255,33 @@ class TaskText(TextScroll):
         self._outline = lines
         self._fill_rows(lines)
         self._point(position)
+        self._chosen = self._chosen or self.subtask
+
+    @property
+    def subtask(self) -> OutlineLine | None:
+        """The line under the cursor, or None in a task without a subtask."""
+        return self._outline[self._position] if self._outline else None
+
+    @property
+    def is_cursor_seen(self) -> bool:
+        """Whether the screen shows the cursor where it stands."""
+        return self._is_revealed and self._shows_cursor
+
+    @property
+    def is_cursor_tall(self) -> bool:
+        """Whether the line under the cursor is taller than the text."""
+        lines = self.query('.cursor')
+        return any(line.size.height > self.size.height for line in lines)
+
+    def is_chosen(self, line: OutlineLine) -> bool:
+        """Whether the user, and no read, put the cursor on `line`."""
+        return (
+            self._chosen is not None and line.task_id == self._chosen.task_id
+        )
+
+    def choose_cursor(self) -> None:
+        """Take the line under the cursor as the choice of the user."""
+        self._chosen = self.subtask
 
     def _fill_rows(self, lines: Sequence[OutlineLine]) -> None:
         """Fill a row for each of `lines`, and keep no other row.
@@ -209,7 +306,12 @@ class TaskText(TextScroll):
     def on_click(self, event: Click) -> None:
         """Put the cursor on a line that the user clicks."""
         if event.widget in self._rows:
-            self._point(self._rows.index(event.widget))
+            self._choose(self._rows.index(event.widget))
+
+    def _choose(self, position: int) -> None:
+        """Put the cursor where the user wants it."""
+        self._point(position)
+        self.choose_cursor()
 
     def action_scroll_down(self) -> None:
         """Go to the next line, or scroll down."""
@@ -225,7 +327,7 @@ class TaskText(TextScroll):
         """Put the cursor on another line, and say whether there is one."""
         moves = position != self._position and 0 <= position < len(self._rows)
         if moves:
-            self._point(position)
+            self._choose(position)
         return moves
 
     @property

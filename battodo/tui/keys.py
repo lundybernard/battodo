@@ -1,8 +1,9 @@
-"""What a key means in a form, by the time after the key before it.
+"""What a key means in a form, and on the page of a task, by its time.
 
 This module imports no Textual. Each time is in seconds.
 """
 
+from dataclasses import dataclass
 from enum import Enum, auto
 from math import inf
 
@@ -16,6 +17,11 @@ _BURST = 0.05
 _ONCE = ('enter', 'escape')
 # The name that Textual gives a line feed.
 _LINE_FEED = 'ctrl+j'
+# The keys that can come right before a tick: those that move the cursor, and
+# the tick itself.
+_TICK_KEYS = ('j', 'k', 'g', 'G', 'up', 'down', 'home', 'end', 'space')
+# No tick comes within this time after any other key.
+_TEXT_PAUSE = 2.0
 
 
 class Role(Enum):
@@ -78,3 +84,120 @@ class FormKeys:
             return Role.SEND
         breaks = last_name in ('enter', _LINE_FEED) and pause < _BURST
         return Role.PASS_AFTER_BREAK if breaks else Role.PASS
+
+
+class Press(Enum):
+    """What the page of a task does with a key."""
+
+    # The page takes the key.
+    PASS = auto()
+    # The space can be a part of a text: the user must press it again.
+    WAIT = auto()
+    # A repeat of a held space does nothing.
+    DROP = auto()
+
+
+class TickKeys:
+    """The guard of a tick (ADR 0044): every key of the program passes here.
+
+    A space ticks after a key that moves the cursor, after another space, or
+    after the Enter that opened the page. No other key can come within the
+    2 seconds before it, and no key at all within the time of a paste.
+    """
+
+    # When the last key that can be a part of a text came.
+    _text_time = -inf
+    # The key before the last one.
+    _before: '_Noted'
+
+    def __init__(self) -> None:
+        self._last = _Noted()
+
+    def note(
+        self, name: str, time: float, page: object, *, typed: bool
+    ) -> None:
+        """Keep a key as the last one.
+
+        Parameters
+        ----------
+        name : str
+            The name that Textual gives the key.
+        time : float
+            The time of the key press.
+        page : object
+            The screen that gets the key. An Enter opened a page if the next
+            key goes to another screen.
+        typed : bool
+            Whether the key comes from the keyboard. A click on the footer
+            sends a key too.
+        """
+        self._before = self._last
+        self._last = _Noted(name, time, page, typed)
+        if not (self._opens or self._before.name in _TICK_KEYS):
+            self._text_time = self._before.time
+
+    def note_paste(self, time: float) -> None:
+        """Keep a marked paste as a key that is a text.
+
+        Parameters
+        ----------
+        time : float
+            The time of the paste.
+        """
+        self._last = _Noted(time=time)
+
+    @property
+    def _opens(self) -> bool:
+        """Whether the key before the last one is an Enter that opened."""
+        return self._before.name == 'enter' and self._turns
+
+    @property
+    def _turns(self) -> bool:
+        """Whether the last two keys go to two screens."""
+        return self._before.page is not self._last.page
+
+    @property
+    def press(self) -> Press:
+        """What the page does with the last key."""
+        if self._last.name != 'space':
+            return Press.PASS
+        if not self._last.typed:
+            return Press.WAIT
+        if self._repeats:
+            return Press.DROP
+        return Press.PASS if self._follows and self._pauses else Press.WAIT
+
+    @property
+    def _repeats(self) -> bool:
+        """Whether the last key comes from a space that the user holds."""
+        return self._before.name == 'space' and self._gap < REPEAT
+
+    @property
+    def _gap(self) -> float:
+        """The time between the last two keys."""
+        return self._last.time - self._before.time
+
+    @property
+    def _follows(self) -> bool:
+        """Whether the key before allows a tick."""
+        moves = self._before.name in _TICK_KEYS and not self._turns
+        return self._opens or moves
+
+    @property
+    def _pauses(self) -> bool:
+        """Whether the last key can be no part of a paste, and of no text."""
+        pause = self._last.time - self._text_time
+        return self._gap >= _BURST and pause >= _TEXT_PAUSE
+
+
+@dataclass(frozen=True)
+class _Noted:
+    """One key that `TickKeys` keeps, by the parameters of `note`.
+
+    The defaults stand for no key, and an empty name for a paste.
+    """
+
+    name: str = ''
+    time: float = -inf
+    page: object = None
+    typed: bool = True

@@ -3,9 +3,10 @@
 Each message is raw text. `models.py` filters it, and cuts it to a length.
 """
 
-from dataclasses import dataclass
+from collections.abc import Sequence
+from dataclasses import dataclass, field, replace
 
-from ..lib import RefusalError
+from ..lib import LastSubtaskError, RefusalError
 from ..parser import TaskNode
 from ..receipt import TaskReceipt
 from .outcome import Outcome, progress_text, quoted, refusal_text
@@ -29,6 +30,18 @@ class Closing:
     added : str or None
         The entry day of the task. A close of a repeating task rewrites it,
         also where the next due date is the old one.
+    above : tuple[str, ...]
+        The titles of the tasks above a subtask, the nearest first. It is
+        empty for a top-level task.
+    others : int
+        How many other subtasks of the top-level task are open, without the
+        groups that hold the subtask.
+    last : LastSubtaskError or None
+        The refusal that the user confirmed: the close also completes the
+        top-level task.
+    again : bool
+        Whether the question of a last subtask comes back, because the
+        source changed after the user confirmed another one.
     """
 
     list_name: str
@@ -38,10 +51,20 @@ class Closing:
     due: str | None = None
     subtasks: int = 0
     added: str | None = None
+    # Two closes are equal by their own task, not by the tasks above it.
+    above: tuple[str, ...] = field(default=(), compare=False)
+    others: int = field(default=0, compare=False)
+    last: LastSubtaskError | None = field(default=None, compare=False)
+    again: bool = field(default=False, compare=False)
 
     @classmethod
     def of_task(
-        cls, list_name: str, task: TaskNode, *, scratch: bool
+        cls,
+        list_name: str,
+        task: TaskNode,
+        *,
+        scratch: bool,
+        above: tuple[str, ...] = (),
     ) -> 'Closing':
         """The close of a task as one read of its list holds it."""
         return cls(
@@ -52,6 +75,26 @@ class Closing:
             task.due,
             len(task.open_subtasks),
             task.added,
+            above,
+        )
+
+    def below(self, tasks: Sequence[TaskNode]) -> 'Closing':
+        """The same close, with what a read says of the tasks above it.
+
+        Parameters
+        ----------
+        tasks : Sequence[TaskNode]
+            The tasks above the subtask, the top-level one first. It is empty
+            for a top-level task.
+        """
+        if not tasks:
+            return self
+        # The last tick completes each open group above the subtask too.
+        groups = [task for task in tasks[1:] if not task.done]
+        return replace(
+            self,
+            above=tuple(task.title for task in reversed(tasks)),
+            others=len(tasks[0].open_subtasks) - len(groups) - 1,
         )
 
     def require_id(self) -> None:
@@ -67,6 +110,34 @@ class Closing:
                 'it has no id. On the command line, a note gives it one: '
                 "btodo task '<a part of its title>' note '<a note>'"
             )
+
+    def confirms(self, found: 'Closing', error: LastSubtaskError) -> bool:
+        """Whether the user confirmed the question that `error` asks.
+
+        Parameters
+        ----------
+        found : Closing
+            The same close, by a new read.
+        error : LastSubtaskError
+            The refusal of that close.
+        """
+        return self.question == replace(found, last=error).question
+
+    @property
+    def question(self) -> tuple[object, ...] | None:
+        """What the question of a last subtask says of the top-level task.
+
+        It says the count of all subtasks only for a task that repeats.
+        """
+        if self.last is None:
+            return None
+        return (
+            self.last.task_id,
+            self.last.title,
+            self.last.repeats,
+            self.last.subtask_count if self.last.repeats else None,
+            self.others,
+        )
 
     @property
     def progress(self) -> str:
@@ -91,10 +162,30 @@ class Closing:
         """The message of a close that did not happen."""
         return f'{self._name} is not closed: {reason}'
 
-    def after_refusal(self, error: Exception) -> Outcome:
-        """The outcome of an error before the write: nothing is written."""
+    def after_refusal(
+        self, error: Exception, *, again: bool = False
+    ) -> Outcome:
+        """The outcome of an error before the write: nothing is written.
+
+        Parameters
+        ----------
+        error : Exception
+            The error.
+        again : bool
+            Whether the user confirmed a question of this close before.
+        """
+        if isinstance(error, LastSubtaskError):
+            return self._after_last(error, again)
         message = self._refused(refusal_text(error))
         return Outcome(False, self.list_name, (message,))
+
+    def _after_last(self, error: LastSubtaskError, again: bool) -> Outcome:
+        """The outcome for a last subtask: the user can still confirm."""
+        message = self._refused(
+            f'its close also completes {quoted(str(error.title))}'
+        )
+        asks = replace(self, last=error, again=again)
+        return Outcome(False, self.list_name, (message,), asks=asks)
 
     def after_failure(self, error: Exception) -> Outcome:
         """The outcome of any other error, which can follow the write."""
@@ -104,19 +195,39 @@ class Closing:
         )
         return Outcome(False, self.list_name, (message,))
 
-    def after_write(self, receipt: TaskReceipt) -> Outcome:
-        """The outcome of a write that is done, with each of its warnings."""
+    def after_write(
+        self, receipt: TaskReceipt, reopened: TaskNode | None = None
+    ) -> Outcome:
+        """The outcome of a write that is done, with each of its warnings.
+
+        Parameters
+        ----------
+        receipt : TaskReceipt
+            The receipt of the write.
+        reopened : TaskNode or None
+            The top-level task of a last subtask, if it is open after the
+            write.
+        """
+        # The receipt has an entry for each task that the write closed.
+        stays = len(receipt.entries) <= len(self.above)
         messages = receipt.warnings
         if receipt.task:
-            due = receipt.task.due
-            messages += (
-                f'{self._name} repeats: it is open again, and due {due}',
-            )
-        return Outcome(True, self.list_name, messages, self._summary)
+            messages += (_repeats(self.title, receipt.task),)
+        if reopened and not stays:
+            messages += (_repeats(self.above[-1], reopened),)
+        summary = self._summary(self.above[: len(receipt.entries) - 1])
+        return Outcome(True, self.list_name, messages, summary, stays=stays)
+
+    def _summary(self, titles: tuple[str, ...]) -> str:
+        """What the close did, also to the tasks above with these titles."""
+        if titles:
+            names = ', '.join(map(quoted, titles))
+            return f'{self._did}, and with it {names}'
+        return self._did
 
     @property
-    def _summary(self) -> str:
-        """What the close did."""
+    def _did(self) -> str:
+        """What the close did to its own task."""
         return (
             f'{self._name} is {"scratched" if self.scratch else "completed"}'
         )
@@ -125,3 +236,8 @@ class Closing:
     def _name(self) -> str:
         """The title in quotes, cut to a length."""
         return quoted(self.title)
+
+
+def _repeats(title: str, task: TaskNode) -> str:
+    """The message of a closed task that is open again."""
+    return f'{quoted(title)} repeats: it is open again, and due {task.due}'

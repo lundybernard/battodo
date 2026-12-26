@@ -8,6 +8,7 @@ from ..task_page import (
     Block,
     Closing,
     Entry,
+    LastSubtaskError,
     Note,
     OutlineLine,
     QuestionPage,
@@ -29,6 +30,7 @@ BARE = {
     'children': [],
     'open_subtasks': [],
 }
+STEP = Closing('a-list', 'st01ab', 'A step', scratch=False)
 
 
 class TaskPageTests(TestCase):
@@ -148,17 +150,36 @@ class TaskPageTests(TestCase):
 
             ret = t.page.outline
 
-            another = 'Another [DUE:2026-08-05] [REPEAT:7d]'
+            above = ('A \x1btask',)
             t.assertEqual(
                 ret,
                 (
-                    OutlineLine('st01\x1b', 'A \ufffdstep', 0, False, True),
                     OutlineLine(
-                        None, 'A part [LOE:2] [TAGS:a,b]', 1, True, False
+                        'st01\x1b',
+                        'A \ufffdstep',
+                        0,
+                        False,
+                        a_closing('A \nstep', 'st01\x1b', above, subtasks=1),
                     ),
-                    OutlineLine(None, another, 0, True, False),
+                    OutlineLine(
+                        None,
+                        'A part [LOE:2] [TAGS:a,b]',
+                        1,
+                        True,
+                        a_closing('A part', '', ('A \nstep', *above)),
+                    ),
+                    OutlineLine(
+                        None,
+                        'Another [DUE:2026-08-05] [REPEAT:7d]',
+                        0,
+                        True,
+                        a_closing('Another', '', above, due='2026-08-05'),
+                    ),
                 ),
             )
+            # The comparison of two closes leaves these titles out.
+            titles = [line.closing.above for line in ret]
+            t.assertEqual(titles, [above, ('A \nstep', *above), above])
 
         with t.subTest('a closed task'):
             t.category.rows = []
@@ -271,9 +292,38 @@ class OutlineLineTests(TestCase):
             (2, True, '    [ ] '),
         ):
             with t.subTest(mark):
-                line = OutlineLine(None, 'A step', depth, is_open, False)
+                line = OutlineLine(None, 'A step', depth, is_open, STEP)
                 ret = line.entry
                 t.assertEqual(ret, Entry(mark, 'A step'))
+
+    def test_refusal(t) -> None:
+        ticked = "'A step' is ticked already: this page does not open it again"
+        for label, is_open, subtasks, expected in (
+            ('an open line', True, 0, ''),
+            ('a ticked line', False, 0, ticked),
+            ('a ticked line with an open subtask', False, 1, ticked),
+            (
+                'one open subtask',
+                True,
+                1,
+                "'A step' has 1 open subtask: tick it first",
+            ),
+            (
+                'two open subtasks',
+                True,
+                2,
+                "'A step' has 2 open subtasks: tick them first",
+            ),
+        ):
+            with t.subTest(label):
+                closing = Closing(
+                    'a-list', '', 'A step', False, subtasks=subtasks
+                )
+                line = OutlineLine(None, 'A step', 0, is_open, closing)
+
+                ret = line.refusal
+
+                t.assertEqual(ret, expected)
 
 
 class CursorPositionTests(TestCase):
@@ -283,7 +333,7 @@ class CursorPositionTests(TestCase):
         for states, expected in (((False, True, True), 1), ((False,) * 2, 0)):
             with t.subTest(states):
                 lines = [
-                    OutlineLine('st01ab', 'A step', 0, is_open, False)
+                    OutlineLine('st01ab', 'A step', 0, is_open, STEP)
                     for is_open in states
                 ]
 
@@ -328,6 +378,36 @@ class QuestionPageTests(TestCase):
                 ret = t.page.heading
                 t.assertEqual(ret, expected)
 
+        last = (
+            'This is the last open subtask. Tick it and complete the parent '
+            'task?'
+        )
+        also = 'Tick this subtask and complete the parent task?'
+        one = f'{also} 1 open subtask below a ticked one is removed too.'
+        two = f'{also} 2 open subtasks below ticked ones are removed too.'
+        again = 'The parent task opens again with its next due date, and its'
+        for others, repeats, count, expected in (
+            (0, False, 3, last),
+            (0, True, 1, f'{last} {again} 1 subtask is removed.'),
+            (0, True, 2, f'{last} {again} 2 subtasks are removed.'),
+            (1, False, 3, one),
+            (2, True, 4, f'{two} {again} 4 subtasks are removed.'),
+        ):
+            with t.subTest(others=others, repeats=repeats, count=count):
+                t.page._closing = a_last_closing(
+                    'A task', repeats=repeats, count=count, others=others
+                )
+                ret = t.page.heading
+                t.assertEqual(ret, expected)
+
+        with t.subTest('a question that comes back'):
+            t.page._closing = a_last_closing('A task', again=True)
+
+            ret = t.page.heading
+
+            changed = 'The task changed: read this question again.'
+            t.assertEqual(ret, f'{changed}\n{last}')
+
     def test_entries(t) -> None:
         label = 'The name is a label that the writing program supplied.'
         worth = 'It does not prove who wrote the record.'
@@ -356,6 +436,48 @@ class QuestionPageTests(TestCase):
                     ),
                 )
 
+        for title, task_id, shown in (
+            ('A \x1btask', 'ab\x1b', ('A \ufffdtask', 'ab\ufffd')),
+            (None, None, ('-', '-')),
+        ):
+            with t.subTest('a last subtask', title=title):
+                t.page._closing = a_last_closing(title, task_id=task_id)
+
+                ret = t.page.entries
+
+                t.assertEqual(
+                    ret[:3],
+                    (
+                        Entry('Parent       ', shown[0]),
+                        Entry('Parent ID    ', shown[1]),
+                        Entry('List         ', 'a-list'),
+                    ),
+                )
+
+
+def a_last_closing(
+    title: str | None,
+    *,
+    task_id: str | None = 'ab12cd',
+    repeats: bool = False,
+    count: int = 1,
+    others: int = 0,
+    again: bool = False,
+) -> Closing:
+    """The close of a last subtask, with these facts of its parent task."""
+    last = LastSubtaskError(
+        title, task_id, repeats=repeats, subtask_count=count
+    )
+    return Closing(
+        'a-list',
+        'st01ab',
+        'A step',
+        scratch=False,
+        others=others,
+        last=last,
+        again=again,
+    )
+
 
 def titled(blocks: list[Block]) -> list[tuple[str, tuple[Entry, ...]]]:
     """The title and the entries of each block."""
@@ -365,9 +487,16 @@ def titled(blocks: list[Block]) -> list[tuple[str, tuple[Entry, ...]]]:
 def outline(ids: str) -> list[OutlineLine]:
     """An open line for each letter of `ids`. A `-` stands for no id."""
     return [
-        OutlineLine(None if name == '-' else name, 'A step', 0, True, False)
+        OutlineLine(None if name == '-' else name, 'A step', 0, True, STEP)
         for name in ids
     ]
+
+
+def a_closing(
+    title: str, task_id: str, above: tuple[str, ...], **values: Any
+) -> Closing:
+    """The close of a subtask in the list of `TaskPageTests`."""
+    return Closing('a\tlist', task_id, title, False, above=above, **values)
 
 
 def a_task(**values: Any) -> Mock:

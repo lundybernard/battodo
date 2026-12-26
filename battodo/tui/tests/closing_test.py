@@ -1,8 +1,16 @@
+from dataclasses import replace
 from pathlib import Path
+from typing import Any
 from unittest import TestCase
 from unittest.mock import Mock
 
-from ..closing import Closing, Outcome, RefusalError, TaskReceipt
+from ..closing import (
+    Closing,
+    LastSubtaskError,
+    Outcome,
+    RefusalError,
+    TaskReceipt,
+)
 
 
 class ClosingTests(TestCase):
@@ -39,6 +47,12 @@ class ClosingTests(TestCase):
                     ),
                 )
 
+        with t.subTest('a subtask'):
+            ret = Closing.of_task(
+                'a-list', task, scratch=False, above=('A group', 'A task')
+            )
+            t.assertEqual(ret.above, ('A group', 'A task'))
+
     def test_require_id(t) -> None:
         with t.subTest('a task with an id'):
             t.closing.require_id()
@@ -54,6 +68,74 @@ class ClosingTests(TestCase):
                 'it has no id. On the command line, a note gives it one: '
                 "btodo task '<a part of its title>' note '<a note>'",
             )
+
+    def test_below(t) -> None:
+        with t.subTest('a top-level task'):
+            ret = t.closing.below([])
+            t.assertEqual((ret.above, ret.others), ((), 0))
+
+        task = Mock(spec=['title', 'open_subtasks'], title='A task')
+        ticked = Mock(
+            spec=['title', 'done'], title='A ticked group', done=True
+        )
+        group = Mock(spec=['title', 'done'], title='A group', done=False)
+        for label, groups, open_subtasks, expected in (
+            ('the last one', [], ['the step'], 0),
+            ('two more', [], ['the step', 'a step', 'another step'], 2),
+            ('below an open group', [group], ['A group', 'the step'], 0),
+            ('below a ticked group', [ticked], ['the step', 'a step'], 1),
+            ('below both', [ticked, group], ['A group', 'the step'], 0),
+        ):
+            with t.subTest(label):
+                task.open_subtasks = open_subtasks
+
+                ret = t.closing.below([task, *groups])
+
+                above = (*(each.title for each in groups[::-1]), 'A task')
+                t.assertEqual(ret, t.closing)
+                t.assertEqual((ret.above, ret.others), (above, expected))
+
+    def test_confirms(t) -> None:
+        shown: dict[str, Any] = {
+            'title': 'A task',
+            'task_id': 'ab12cd',
+            'repeats': False,
+            'subtask_count': 2,
+        }
+        last = LastSubtaskError(**shown)
+        for label, facts, others, expected in (
+            ('the same question', {}, 1, True),
+            ('another task', {'task_id': 'ef56ab'}, 1, False),
+            ('another title', {'title': 'Renamed'}, 1, False),
+            ('a task that repeats', {'repeats': True}, 1, False),
+            # The question shows this count only for a task that repeats.
+            ('another count', {'subtask_count': 3}, 1, True),
+            ('another open subtask', {}, 2, False),
+        ):
+            with t.subTest(label):
+                asked = replace(t.closing, last=last, others=1)
+                found = replace(t.closing, others=others)
+                refusal = LastSubtaskError(**(shown | facts))
+
+                ret = asked.confirms(found, refusal)
+
+                t.assertIs(ret, expected)
+
+        for count, expected in ((2, True), (3, False)):
+            with t.subTest('the count of a task that repeats', count=count):
+                repeats = shown | {'repeats': True}
+                asked = replace(t.closing, last=LastSubtaskError(**repeats))
+                refusal = LastSubtaskError(
+                    **(repeats | {'subtask_count': count})
+                )
+
+                ret = asked.confirms(t.closing, refusal)
+
+                t.assertIs(ret, expected)
+
+        with t.subTest('no question before'):
+            ret = t.closing.confirms(t.closing, last)
+            t.assertIs(ret, False)
 
     def test_progress(t) -> None:
         for label, title, name in (
@@ -78,9 +160,33 @@ class ClosingTests(TestCase):
         t.assertEqual(ret, Outcome(False, 'b-list', (message,)))
 
     def test_after_refusal(t) -> None:
-        ret = t.closing.after_refusal(RefusalError('why', field='actor'))
-        message = "'A task' is not closed: actor: why"
-        t.assertEqual(ret, Outcome(False, 'a-list', (message,)))
+        with t.subTest('a refusal'):
+            ret = t.closing.after_refusal(RefusalError('why', field='actor'))
+            message = "'A task' is not closed: actor: why"
+            t.assertEqual(ret, Outcome(False, 'a-list', (message,)))
+
+        cases: tuple[tuple[str, dict[str, bool], bool], ...] = (
+            ('default parameters', {}, False),
+            ('after another question', {'again': True}, True),
+        )
+        for label, options, again in cases:
+            with t.subTest(label):
+                closing = Closing('a-list', 'st01ab', 'A step', scratch=False)
+                error = LastSubtaskError(
+                    'A task', 'ab12cd', repeats=False, subtask_count=2
+                )
+
+                ret = closing.after_refusal(error, **options)
+
+                message = (
+                    "'A step' is not closed: its close also completes 'A task'"
+                )
+                t.assertEqual(
+                    ret, Outcome(False, 'a-list', (message,), asks=closing)
+                )
+                assert isinstance(ret.asks, Closing)
+                t.assertIs(ret.asks.last, error)
+                t.assertIs(ret.asks.again, again)
 
     def test_after_failure(t) -> None:
         for label, error, reason in (
@@ -124,3 +230,39 @@ class ClosingTests(TestCase):
             closing = Closing('a-list', 'ab12cd', 'A task', scratch=True)
             ret = closing.after_write(receipt)
             t.assertEqual(ret.summary, "'A task' is scratched")
+
+        closing = Closing(
+            'a-list', 'st01ab', 'A step', False, above=('A group', 'A task')
+        )
+        again = "'A task' repeats: it is open again, and due 2026-08-12"
+        reopened = Mock(spec=['due'], due='2026-08-12')
+        group = ", and with it 'A group'"
+        both = f"{group}, 'A task'"
+        for label, closed, task, stays, said, more in (
+            ('a subtask', 1, None, True, [], ''),
+            ('a subtask of an open task', 1, reopened, True, [], ''),
+            ('its group too', 2, reopened, True, [], group),
+            ('a last subtask', 3, None, False, [], both),
+            ('of a repeating task', 3, reopened, False, [again], both),
+        ):
+            with t.subTest(label):
+                receipt = TaskReceipt(
+                    None,
+                    'st01ab',
+                    ('a line',) * closed,
+                    Path('a-list.md'),
+                    ('a warning',),
+                )
+
+                ret = closing.after_write(receipt, task)
+
+                t.assertEqual(
+                    ret,
+                    Outcome(
+                        True,
+                        'a-list',
+                        ('a warning', *said),
+                        f"'A step' is completed{more}",
+                        stays=stays,
+                    ),
+                )

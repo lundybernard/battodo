@@ -4,12 +4,15 @@ This is a widget module, as `screens.py` is.
 """
 
 from collections.abc import Iterable
-from typing import ClassVar
+from math import inf
+from time import monotonic
+from typing import ClassVar, TypeVar
 
 from textual.app import ComposeResult
 from textual.binding import Binding, BindingType
 from textual.containers import VerticalScroll
 from textual.content import Content
+from textual.events import Event
 from textual.screen import Screen
 from textual.style import Style
 from textual.widget import Widget
@@ -18,6 +21,7 @@ from textual.widgets import Footer, Static
 from .session import Session
 from .task_page import Entry
 
+T = TypeVar('T')
 # The home screen has no such key, because no screen is below it.
 BACK = Binding('h,escape', 'app.pop_screen', 'Back')
 
@@ -27,7 +31,24 @@ DIM = Style(dim=True)
 _BLOCK_TITLE = Style(bold=True, underline=True)
 
 
-class PageScreen(Screen[None]):
+class FreshScreen(Screen[T]):
+    """A screen that knows the keys from before it showed."""
+
+    _shown_at = inf
+
+    def on_mount(self) -> None:
+        """Take keys from the time at which the screen stands painted."""
+        self.call_after_refresh(self._take_keys)
+
+    def _take_keys(self) -> None:
+        self._shown_at = monotonic()
+
+    def is_fresh(self, event: Event) -> bool:
+        """Whether the user saw the screen before the event."""
+        return event.time > self._shown_at
+
+
+class PageScreen(FreshScreen[None]):
     """One page of the last read of a session, in the pane of a subclass."""
 
     _pane: Widget
