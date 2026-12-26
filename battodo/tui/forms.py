@@ -3,6 +3,7 @@
 from asyncio import TimerHandle, get_running_loop
 from collections.abc import Callable
 from itertools import accumulate
+from math import inf
 from typing import ClassVar
 
 from rich.highlighter import Highlighter
@@ -74,6 +75,7 @@ class FormScreen(FreshScreen[None]):
         # The program keeps each key by this call.
         self._note = note
         self._banner = Banner()
+        self._target = BlockText(page.target, id='target')
         self._rows = [FormRow(field, self._receive) for field in page.fields]
         self._replaced = Static(Content(page.replaced), id='replaced')
         self._replaced.display = False
@@ -83,7 +85,7 @@ class FormScreen(FreshScreen[None]):
         """The widgets of the screen. A form that is too high scrolls."""
         yield self._banner
         with FormScroll():
-            yield BlockText(self._page.target, id='target')
+            yield self._target
             yield from self._rows
             yield self._replaced
             yield BlockText(self._page.writer, id='writer')
@@ -138,7 +140,7 @@ class FormScreen(FreshScreen[None]):
         if self._session.writes:
             return name in _QUIT_KEYS
         if role is Role.DROP:
-            if self._leaving:
+            if self._leaving and name == 'escape':
                 self._say(_WAIT)
             return False
         self._end_line(field, event, role)
@@ -221,10 +223,24 @@ class FormScreen(FreshScreen[None]):
             row.mark(refused=row.field.name == name)
 
     def follow(self, outcome: Outcome) -> None:
-        """Point at the new task below, or mark the field of a refusal."""
+        """Show what gets the new task, and mark the field of a refusal.
+
+        The screen below follows the outcome too.
+        """
+        self._page = self._page.after(outcome)
+        self._target.show(self._page.target)
         self._below.follow(outcome)
         if not outcome.written:
             self._mark(outcome.field)
+        if outcome.asks:
+            # The user has not seen the new target yet.
+            self._shown_at = inf
+            self.call_after_refresh(self._ask_again)
+
+    def _ask_again(self) -> None:
+        """Take keys again, and an Enter only after a time to read."""
+        self._take_keys()
+        self._keys.ask(self._shown_at)
 
 
 class FormScroll(VerticalScroll, can_focus=False):
@@ -371,6 +387,11 @@ class BlockText(Widget):
     def __init__(self, block: Block, id: str) -> None:
         super().__init__(id=id)
         self._block = block
+
+    def show(self, block: Block) -> None:
+        """Show another block, which can take another count of lines."""
+        self._block = block
+        self.refresh(layout=True)
 
     def get_content_height(
         self, container: Size, viewport: Size, width: int

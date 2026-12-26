@@ -33,7 +33,7 @@ from .models import (
     with_notices,
 )
 from .outcome import Outcome
-from .page_screen import BACK, BOLD, DIM, Banner, PageScreen
+from .page_screen import BACK, BOLD, DIM, WAIT_TO_ADD, Banner, PageScreen
 from .session import Session
 from .task_screen import TaskScreen
 
@@ -162,7 +162,7 @@ class LinePane(Vertical):
     def __init__(self) -> None:
         super().__init__()
         self._banner = Banner()
-        self._hint = Static('Wait a moment, then press o again.', id='hint')
+        self._hint = Static(WAIT_TO_ADD, id='hint')
         self._heading = Static(id='heading')
         self._note = Static(id='note')
         self._lines = LineList()

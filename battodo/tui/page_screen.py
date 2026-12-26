@@ -29,6 +29,7 @@ T = TypeVar('T')
 BACK = Binding('h,escape', 'app.pop_screen', 'Back')
 
 
+WAIT_TO_ADD = 'Wait a moment, then press o again.'
 BOLD = Style(bold=True)
 DIM = Style(dim=True)
 _BLOCK_TITLE = Style(bold=True, underline=True)
