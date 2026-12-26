@@ -3,7 +3,7 @@
 Each message is raw text, as in `outcome.py`.
 """
 
-from dataclasses import asdict, dataclass, field, replace
+from dataclasses import asdict, astuple, dataclass, field, replace
 from typing import Any
 
 from ..lib import CLEAR_TOKEN
@@ -12,12 +12,17 @@ from ..receipt import TaskReceipt
 from .outcome import (
     NO_ID,
     Outcome,
+    field_word,
     progress_text,
     quoted,
     refusal_text,
     refused_field,
 )
-from .text import error_text
+from .text import error_text, shortened
+
+# The most characters of a stored text in the message of a refused save. With
+# six such texts, it stays within the 500 characters that a banner shows.
+_LIMIT = 36
 
 
 @dataclass(frozen=True)
@@ -177,7 +182,7 @@ class Edit:
         """What the task holds where the next save replaces another writer."""
         if not self._replacing:
             return ''
-        values = _values(self._replacing, self.stored)
+        values = _values(self._replacing, self.stored.short)
         return f' Where you typed, it holds {values}.'
 
     @property
@@ -214,7 +219,8 @@ def _values(names: tuple[str, ...], texts: '_Texts') -> str:
 
 def _value(name: str, text: str) -> str:
     """A field with its new text, or the words for a cleared one."""
-    return f'{name} {quoted(text)}' if text else f'no {name}'
+    word = field_word(name)
+    return f'{word} {quoted(text)}' if text else f'no {word}'
 
 
 @dataclass(frozen=True)
@@ -234,12 +240,15 @@ class _Texts:
     @classmethod
     def of_task(cls, task: TaskNode) -> '_Texts':
         """The texts that the line of a task holds."""
-        due, priority, tags = (
-            task.fields.get(name, '') for name in ('DUE', 'P', 'TAGS')
+        return cls(
+            task.title,
+            *(
+                task.fields.get(name, '')
+                for name in ('DUE', 'P', 'TAGS', 'LOE', 'REPEAT')
+            ),
         )
-        return cls(task.title, due, priority, tags, '', '')
 
     @property
     def short(self) -> '_Texts':
         """The same texts, so short that one message has room for them all."""
-        raise NotImplementedError
+        return _Texts(*(shortened(text, _LIMIT) for text in astuple(self)))

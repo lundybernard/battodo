@@ -18,7 +18,7 @@ NO_ID = (
 # The most characters of a title inside a message.
 _NAME_LIMIT = 60
 # The field of a refusal, where the terminal UI has another word for it.
-_FIELD_NAMES = {'selector': 'id', 'list_name': 'list'}
+_FIELD_NAMES = {'selector': 'id', 'list_name': 'list', 'loe': 'effort'}
 
 
 class Change(Protocol):
@@ -90,13 +90,13 @@ def progress_text(action: str) -> str:
 def refusal_text(error: Exception) -> str:
     """The text of an error, after the field that a refusal names."""
     field = refused_field(error)
-    prefix = f'{_FIELD_NAMES.get(field, field)}: ' if field else ''
+    prefix = f'{field_word(field)}: ' if field else ''
     return f'{prefix}{error_text(error)}'
 
 
 def field_word(field: str) -> str:
     """The word of the terminal UI for a field of the library."""
-    raise NotImplementedError
+    return _FIELD_NAMES.get(field, field)
 
 
 def refused_field(error: Exception) -> str | None:

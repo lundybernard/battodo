@@ -303,6 +303,8 @@ class Session:
             due=edit.given('due'),
             priority=edit.given('priority', empty=''),
             tags=edit.given('tags'),
+            loe=edit.given('loe'),
+            repeat=edit.given('repeat'),
             reopen=False,
         )
 

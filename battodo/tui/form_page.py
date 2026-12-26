@@ -43,6 +43,8 @@ _FIELDS = {
     'due': ('Due', 'such as 2026-08-31'),
     'priority': ('Priority', 'a whole number'),
     'tags': ('Tags', 'such as home,garden'),
+    'loe': ('Effort', 'a whole number of 1 or more'),
+    'repeat': ('Repeat', 'such as 7d or weekly:mon'),
 }
 
 
@@ -202,7 +204,7 @@ class EditPage(FormPage[Edit]):
     def _names(self) -> tuple[str, ...]:
         """The names, without the priority for a subtask, which has none."""
         priority = () if self.change.is_subtask else ('priority',)
-        return ('title', 'due', *priority, 'tags')
+        return ('title', 'due', *priority, 'tags', 'loe', 'repeat')
 
     @property
     def target(self) -> Block:
