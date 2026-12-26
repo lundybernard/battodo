@@ -55,7 +55,7 @@ class ViewTests(TestCase):
 
     @patch.dict(environ, {'COLUMNS': '60'})
     def test_table_keeps_to_the_terminal_width(t) -> None:
-        write(t.source, 'career', f'- [ ] {LONG_TITLE} [P:3]')
+        write(t.source, 'a-list', f'- [ ] {LONG_TITLE} [P:3]')
 
         ret = unscheduled_text(t.source)
 
@@ -66,7 +66,7 @@ class ViewTests(TestCase):
 
     @patch.dict(environ, {'COLUMNS': '60'})
     def test_title_wider_than_its_table_is_clipped(t) -> None:
-        write(t.source, 'career', f'- [ ] {LONG_TITLE} [P:3]')
+        write(t.source, 'a-list', f'- [ ] {LONG_TITLE} [P:3]')
 
         ret = unscheduled_text(t.source)
 
@@ -75,7 +75,7 @@ class ViewTests(TestCase):
 
     @patch.dict(environ, {'COLUMNS': '120'})
     def test_title_that_fits_its_table_is_whole(t) -> None:
-        write(t.source, 'career', f'- [ ] {LONG_TITLE} [P:3]')
+        write(t.source, 'a-list', f'- [ ] {LONG_TITLE} [P:3]')
         ret = unscheduled_text(t.source)
         t.assertIn(LONG_TITLE, ret)
 
@@ -141,14 +141,14 @@ class SelectionJsonViewTests(TestCase):
         ret = loads(selection_json(t.source))
 
         tasks = ret['categories'][0]['tasks']
-        t.assertEqual({task['list'] for task in tasks}, {'career'})
+        t.assertEqual({task['list'] for task in tasks}, {'a-list'})
 
     def test_rank_carries_two_decimals(t) -> None:
         # Seven days over a 30-day scale is a repeating fraction, so
         # the raw rank has more decimals than the document publishes.
         write(
             t.source,
-            'career',
+            'a-list',
             '- [ ] A fractional rank task [ADDED:2026-07-29]',
         )
 
@@ -159,7 +159,7 @@ class SelectionJsonViewTests(TestCase):
         t.assertNotEqual(task['rank'], 1 + 7 / 30)
 
     def test_document_is_indented_two_spaces_to_the_level(t) -> None:
-        write(t.source, 'career', '- [ ] A single task [P:2]')
+        write(t.source, 'a-list', '- [ ] A single task [P:2]')
 
         ret = selection_json(t.source)
 

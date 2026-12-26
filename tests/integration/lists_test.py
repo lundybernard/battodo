@@ -59,7 +59,7 @@ class TodoSourceTests(TestCase):
 
         with t.subTest('no file without an open heading of its own'):
             source = source_dir(t)
-            career = write(source, 'career', '- [ ] A visible task [P:2]')
+            listed = write(source, 'a-list', '- [ ] A visible task [P:2]')
             unlisted = {
                 'notes.md': '# Notes\n\nNothing open here.\n',
                 'longer-heading.md': LONGER_HEADING,
@@ -70,7 +70,7 @@ class TodoSourceTests(TestCase):
 
             lists = TodoSource(source).lists
 
-            t.assertEqual([todo.path for todo in lists], [career])
+            t.assertEqual([todo.path for todo in lists], [listed])
 
         with t.subTest('no file whose name is blank'):
             source = source_dir(t)

@@ -12,13 +12,13 @@ from battodo.present import ItemJsonView, ItemView
 from tests.items import a_three_task_source, read
 
 PARENT_TEXT = """A parent task
-  list         work
+  list         a-list
   id           pt01ab
   rank         8.0
   P            4.0
   LOE          8
   DUE          2026-08-12
-  TAGS         yard, summer
+  TAGS         b-tag, a-tag
   ADDED        2026-07-06
   description  A description of the task.
                Its second line.
@@ -42,7 +42,7 @@ class ItemJsonViewTests(TestCase):
             t.assertEqual(
                 loads(ret),
                 {
-                    'list': 'work',
+                    'list': 'a-list',
                     'id': 'pt01ab',
                     'title': 'A parent task',
                     'done': False,
@@ -53,7 +53,7 @@ class ItemJsonViewTests(TestCase):
                     'earliest_due': '2026-08-12',
                     'added': '2026-07-06',
                     'repeat': None,
-                    'tags': ['yard', 'summer'],
+                    'tags': ['b-tag', 'a-tag'],
                     'description': (
                         'A description of the task.\nIts second line.'
                     ),

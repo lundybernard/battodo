@@ -18,8 +18,8 @@ _LOG = """\
 
 <!-- YYYY-MM-DD | CATEGORY | DONE | TITLE [P:N] -->
 2026-07-29 | work | DONE | A record before the week [P:4]
-2026-08-05 | work | DONE | A record of today [P:25] [TAGS:worklog]
-2026-07-31 | van | DONE | A record before the month [LOE:2]
+2026-08-05 | work | DONE | A record of today [P:25] [TAGS:a-tag]
+2026-07-31 | the-ad-hoc-category | DONE | A record before the month [LOE:2]
 2026-08-04 | work | SCRATCHED | A scratched record
 2026-08-04 | chores | DONE | A parent > A record [LOE:2]
 """
