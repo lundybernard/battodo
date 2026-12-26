@@ -110,6 +110,22 @@ class AdditionPageTests(TestCase):
                 ret = t.page.lack
                 t.assertEqual(ret, expected)
 
+    def test_is_touched(t) -> None:
+        with t.subTest('no text'):
+            ret = t.page.is_touched
+            t.assertIs(ret, False)
+
+        for addition in (
+            Addition('a-list', title=' '),
+            Addition('a-list', due=' '),
+            Addition('a-list', priority=' '),
+            Addition('a-list', tags=' '),
+        ):
+            with t.subTest(addition):
+                t.page.change = addition
+                ret = t.page.is_touched
+                t.assertIs(ret, True)
+
 
 def task_page() -> AdditionPage:
     """The page of a new top-level task."""
