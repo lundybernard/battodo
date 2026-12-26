@@ -1,4 +1,4 @@
-"""What a key means in a form, by the time after the key before it.
+"""What a key means in a form, and on the page of a task, by its time.
 
 This module imports no Textual. Each time is in seconds.
 """
@@ -78,3 +78,58 @@ class FormKeys:
             return Role.SEND
         breaks = last_name in ('enter', _LINE_FEED) and pause < _BURST
         return Role.PASS_AFTER_BREAK if breaks else Role.PASS
+
+
+class Press(Enum):
+    """What the page of a task does with a key."""
+
+    # The page takes the key.
+    PASS = auto()
+    # The space can be a part of a text: the user must press it again.
+    WAIT = auto()
+    # A repeat of a held space does nothing.
+    DROP = auto()
+
+
+class TickKeys:
+    """The guard of a tick (ADR 0044): every key of the program passes here.
+
+    A space ticks after a key that moves the cursor, after another space, or
+    after the Enter that opened the page. No other key can come within the
+    2 seconds before it, and no key at all within the time of a paste.
+    """
+
+    def note(
+        self, name: str, time: float, page: object, *, typed: bool
+    ) -> None:
+        """Keep a key as the last one.
+
+        Parameters
+        ----------
+        name : str
+            The name that Textual gives the key.
+        time : float
+            The time of the key press.
+        page : object
+            The screen that gets the key. An Enter opened a page if the next
+            key goes to another screen.
+        typed : bool
+            Whether the key comes from the keyboard. A click on the footer
+            sends a key too.
+        """
+        raise NotImplementedError
+
+    def note_paste(self, time: float) -> None:
+        """Keep a marked paste as a key that is a text.
+
+        Parameters
+        ----------
+        time : float
+            The time of the paste.
+        """
+        raise NotImplementedError
+
+    @property
+    def press(self) -> Press:
+        """What the page does with the last key."""
+        raise NotImplementedError
