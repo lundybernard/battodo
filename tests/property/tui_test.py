@@ -1,7 +1,7 @@
 """Property tests for the text that the terminal UI shows."""
 
 from collections.abc import Iterable
-from dataclasses import replace
+from dataclasses import fields, replace
 from datetime import UTC, datetime
 from itertools import chain
 from typing import Any
@@ -19,7 +19,8 @@ from battodo.lib import LastSubtaskError, RefusalError
 from battodo.tui.addition import Addition
 from battodo.tui.app import TodoApp
 from battodo.tui.closing import Closing
-from battodo.tui.form_page import AdditionPage
+from battodo.tui.edit import Edit
+from battodo.tui.form_page import AdditionPage, EditPage
 from battodo.tui.models import (
     COLUMNS,
     HomePage,
@@ -219,6 +220,20 @@ class PageTests(TestCase):
         t.assertEqual(targets, [replaced(title), replaced(list_name)])
         t.assertEqual(writer.text, replaced(actor))
 
+    @given(TEXTS, TEXTS, TEXTS)
+    def test_edit(t, list_name: str, title: str, actor: str) -> None:
+        task = specced(task_id='ab12cd', title=title, fields={})
+        edit = Edit.of_task(list_name, task)
+
+        page = EditPage(edit, actor, sentinel.write)
+
+        targets = [entry.text for entry in page.target.entries]
+        t.assertEqual(targets, [replaced(title), replaced(list_name)])
+        # A write takes the texts of the fields, which no filter changes.
+        t.assertEqual(page.fields[0].text, title)
+        names = [field.name for field in page.fields]
+        t.assertEqual(names, [field.name for field in fields(edit.stored)])
+
     @given(TEXTS)
     def test_field(t, text: str) -> None:
         ret = in_place(text)
@@ -244,6 +259,10 @@ class PageTests(TestCase):
             entries=('a line', 'another line'),
             warnings=(message,),
         )
+        stored = specced(title=title, task_id='', fields={'DUE': field})
+        edit = replace(Edit.of_task('a-list', stored), title='A task', due='')
+        changed = specced(title=message, fields={'DUE': field})
+        edited = specced(task=changed, warnings=(message,))
         tick = replace(closing, above=(field,))
         last = LastSubtaskError(field, None, repeats=True, subtask_count=1)
         for notice in (
@@ -256,6 +275,12 @@ class PageTests(TestCase):
             *subtask.after_refusal(last).messages,
             *subtask.after_change().messages,
             *subtask.after_failure(ValueError(message)).messages,
+            edit.refusal,
+            edit.progress,
+            *edit.after_write(edited).notices,
+            *edit.after_refusal(refusal).messages,
+            *edit.after_change().messages,
+            *edit.after_failure(ValueError(message)).messages,
             closing.progress,
             *closing.after_write(receipt).notices,
             *closing.after_change(title).messages,

@@ -37,6 +37,7 @@ class TickKeysTests(TestCase):
 
             if name == 'space' and ret is Press.PASS:
                 t.assertTrue(is_guarded(noted))
+            t.assertEqual(tick_keys.follows_text, hurries(noted))
 
 
 def is_guarded(noted: list[tuple[str, int, str]]) -> bool:
@@ -45,8 +46,27 @@ def is_guarded(noted: list[tuple[str, int, str]]) -> bool:
     Each key has its name, its time in eighths of a second, and its screen.
     """
     _, now, page = noted[-1]
-    # What each key before the space is: a text, a move, or an opener.
-    kinds = [
+    kinds = kinds_of(noted)
+    follows = kinds[-1:] == ['opener'] or (
+        kinds[-1:] == ['move'] and noted[-2][2] == page
+    )
+    pauses = noted[-2:][0][1] < now
+    return follows and pauses and not hurries(noted)
+
+
+def hurries(noted: list[tuple[str, int, str]]) -> bool:
+    """Whether the last key comes within 2 seconds of a text before it."""
+    _, now, _ = noted[-1]
+    return any(
+        now - time < 16
+        for (_, time, _), kind in zip(noted, kinds_of(noted))
+            if kind == 'text'
+    )  # fmt: skip
+
+
+def kinds_of(noted: list[tuple[str, int, str]]) -> list[str]:
+    """What each key before the last is: a text, a move, or an opener."""
+    return [
         'opener'
         if key[0] == 'enter' and key[2] != after[2]
         else 'move'
@@ -54,13 +74,3 @@ def is_guarded(noted: list[tuple[str, int, str]]) -> bool:
         else 'text'
         for key, after in pairwise(noted)
     ]
-    texts = [
-        time
-        for (_, time, _), kind in zip(noted, kinds)
-            if kind == 'text'
-    ]  # fmt: skip
-    follows = kinds[-1:] == ['opener'] or (
-        kinds[-1:] == ['move'] and noted[-2][2] == page
-    )
-    pauses = noted[-2:][0][1] < now
-    return follows and pauses and all(now - time >= 16 for time in texts)
