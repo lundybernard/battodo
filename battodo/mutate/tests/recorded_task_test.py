@@ -138,13 +138,13 @@ class RecordedTaskTests(TestCase):
     def test_ids(t, children: PropertyMock) -> None:
         with t.subTest('its own id and each below it'):
             children.return_value = [
-                Mock(spec=['ids'], ids={'cc03ef', 'gc04gh'}),
+                Mock(spec=['ids'], ids={'cc03ef', 'cc04gh'}),
                 Mock(spec=['ids'], ids={'sc05ij'}),
             ]
 
             ret = t.rt.ids
 
-            t.assertEqual(ret, {'ta01ab', 'cc03ef', 'gc04gh', 'sc05ij'})
+            t.assertEqual(ret, {'ta01ab', 'cc03ef', 'cc04gh', 'sc05ij'})
 
         with t.subTest('no task below it: its own id'):
             children.reset_mock()

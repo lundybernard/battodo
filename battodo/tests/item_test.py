@@ -100,9 +100,17 @@ class ItemTests(TestCase):
             title='A closed subtask',
             fields={},
         )
-        t.node.children = [first, second]
+        third = TaskNode(
+            raw_index=3,
+            indent=2,
+            done=False,
+            title='A last subtask of it',
+            fields={},
+        )
+        t.node.children = [first, second, third]
 
         ret = t.it.subtasks
 
-        # The parser's children, done ones included, in file order.
-        t.assertEqual(ret, [first, second])
+        # The parser's children, done ones included, in file order. No
+        # order of the titles is the order of the file.
+        t.assertEqual(ret, [first, second, third])

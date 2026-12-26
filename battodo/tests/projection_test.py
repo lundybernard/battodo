@@ -353,7 +353,10 @@ class SourceStateTests(TestCase):
 
         with t.subTest('the list where the parent is not known'):
             change.event.parent_id = 'pt01ab'
+            t.ss._tasks = {'pt02cd': sentinel.other}
+
             ret = t.ss._home(change)
+
             t.assertIs(ret, t.a_list)
 
         with t.subTest('the parent that the event names'):
@@ -384,9 +387,12 @@ class TaskChangeTests(TestCase):
         )
 
     def test_task_id(t) -> None:
-        t.event.raw = {'stream_id': 'task/ab12cd'}
-        ret = t.tc.task_id
-        t.assertEqual(ret, 'ab12cd')
+        cases = {'a letter first': 'ab12cd', 'a digit first': '1b12cd'}
+        for name, task_id in cases.items():
+            with t.subTest(name):
+                t.event.raw = {'stream_id': f'task/{task_id}'}
+                ret = t.tc.task_id
+                t.assertEqual(ret, task_id)
 
     def test_list_name(t) -> None:
         t.event.raw = {'payload': {}}

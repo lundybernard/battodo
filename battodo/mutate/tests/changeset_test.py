@@ -38,7 +38,7 @@ class ChangesetTests(TestCase):
         ]
         t.cs = Changeset(
             {
-                t.path: 'the list as written',
+                t.path: '# A title as written',
                 t.other: 'the other list as written',
             },
             t.events,
@@ -321,7 +321,7 @@ class ChangesetTests(TestCase):
         t.assertEqual(
             replacement.mock_calls,
             [
-                call(t.path, 'the list as written'),
+                call(t.path, '# A title as written'),
                 call().refuse_unencodable(),
                 call(t.other, 'the other list as written'),
                 call().refuse_unencodable(),
@@ -340,7 +340,7 @@ class ChangesetTests(TestCase):
         t.assertEqual(
             replacement.mock_calls,
             [
-                call(t.path, 'the list as written'),
+                call(t.path, '# A title as written'),
                 call().write(),
                 call(t.other, 'the other list as written'),
                 call().write(),
@@ -351,7 +351,7 @@ class ChangesetTests(TestCase):
     def test__changed(t, ordered: PropertyMock) -> None:
         in_order = [
             (t.other, 'the other list as written'),
-            (t.path, 'the list as written'),
+            (t.path, '# A title as written'),
         ]
         ordered.return_value = in_order
 
@@ -361,14 +361,14 @@ class ChangesetTests(TestCase):
 
         with t.subTest('no list that was read with its text'):
             ordered.reset_mock()
-            t.cs._lists_read[t.path] = 'the list as written'
+            t.cs._lists_read[t.path] = '# A title as written'
 
             ret = t.cs._changed
 
             t.assertEqual(ret, {t.other: 'the other list as written'})
 
     def test__ordered(t) -> None:
-        at_path = (t.path, 'the list at path')
+        at_path = (t.path, '# A title at path')
         others = [
             (t.other, 'the other list'),
             (sentinel.third, 'the third list'),

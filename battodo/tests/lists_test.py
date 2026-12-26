@@ -633,12 +633,12 @@ class TodoSourceTests(TestCase):
         taken_ids.return_value = {'ta01ab', 'ta02ab'}
 
         with t.subTest('a free id is kept for the draws that follow'):
-            new_task_id.side_effect = ['fr01ab']
+            new_task_id.side_effect = ['1r01ab']
 
             ret = t.ts.draw_task_id()
 
-            t.assertEqual(ret, 'fr01ab')
-            t.assertEqual(t.ts._drawn_ids, {'fr01ab'})
+            t.assertEqual(ret, '1r01ab')
+            t.assertEqual(t.ts._drawn_ids, {'1r01ab'})
 
         with t.subTest('a taken id is drawn again, until one is free'):
             new_task_id.reset_mock()

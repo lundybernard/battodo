@@ -898,6 +898,8 @@ class TaskCompletionTests(TestCase):
             t.assertEqual(ret, 'TaskScratched')
 
     def test__own_id(t) -> None:
+        # The id on the line of the task, not the least or the greatest id.
+        t.tc._ids = {3: 'zz01ab', 1: '1t01ab', 0: '0c01ab'}
         ret = t.tc._own_id
         t.assertEqual(ret, '1t01ab')
 

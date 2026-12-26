@@ -91,6 +91,19 @@ class TodoDocumentTests(TestCase):
             t.assertEqual(fieldless.fields, {})
             t.assertEqual(titles, ['Fieldless subtask'])
 
+        with t.subTest('subtasks in file order, whatever their titles'):
+            document = TodoDocument(
+                '## Open\n\n- [ ] A parent\n  - [ ] b, first in file\n'
+                '  - [ ] a, second\n  - [ ] c, the last one in file\n'
+            )
+
+            (parent,) = document.tasks
+
+            t.assertEqual(
+                [task.title for task in parent.children],
+                ['b, first in file', 'a, second', 'c, the last one in file'],
+            )
+
         with t.subTest('a note line is an index on its task, not a child'):
             t.assertEqual(ret[0].note_indices, [NOTE_INDEX])
 
@@ -323,14 +336,14 @@ class TodoDocumentTests(TestCase):
     def test_task_ids(t, ancestries: PropertyMock) -> None:
         parent, child, bare, empty = (
             Mock(spec=['task_id'], task_id=task_id)
-            for task_id in ('pa01ab', 'ch01ab', None, '')
+            for task_id in ('pa01ab', '1h01ab', None, '')
         )
         ancestries.return_value = [[parent], [parent, child], [bare], [empty]]
 
         ret = t.td.task_ids
 
         # An `[ID:]` with nothing in it is no id.
-        t.assertEqual(ret, {'pa01ab', 'ch01ab'})
+        t.assertEqual(ret, {'pa01ab', '1h01ab'})
 
     def test_text(t) -> None:
         with t.subTest('the source, byte for byte, until a method writes'):

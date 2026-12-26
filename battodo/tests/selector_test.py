@@ -170,11 +170,11 @@ class TaskSelectionTests(TestCase):
                 t.assertEqual(caught.exception.field, 'selector')
 
     def test_has_open_id(t) -> None:
-        t.child.fields = {'ID': 'zz01ab'}
-        t.sibling.title = 'A task that quotes zz01ab'
+        t.child.fields = {'ID': '1z01ab'}
+        t.sibling.title = 'A task that quotes 1z01ab'
         carrier = TaskRecord(t.path, t.doc, [t.parent, t.child])
         quoting = TaskRecord(t.path, t.doc, [t.sibling])
-        selection = TaskSelection(t.source, 'zz01ab')
+        selection = TaskSelection(t.source, '1z01ab')
         cases = {
             'one of two tasks has the id': ([quoting, carrier], True),
             'a title alone holds the text': ([quoting], False),
@@ -187,11 +187,11 @@ class TaskSelectionTests(TestCase):
                 t.assertIs(ret, expected)
 
     def test_checked_off(t) -> None:
-        t.child.fields = {'ID': 'zz01ab'}
-        t.checked.fields = {'ID': 'cc02ab'}
+        t.child.fields = {'ID': '1z01ab'}
+        t.checked.fields = {'ID': '1c02ab'}
         cases = {
-            'the id of a checked-off task': ('cc02ab', True),
-            'the id of an open task': ('zz01ab', False),
+            'the id of a checked-off task': ('1c02ab', True),
+            'the id of an open task': ('1z01ab', False),
             'the title of a checked-off task': ('Checked subtask', False),
         }
         for name, (selector, expected) in cases.items():
@@ -200,13 +200,13 @@ class TaskSelectionTests(TestCase):
                 t.assertIs(ret, expected)
 
     def test_by_id(t) -> None:
-        t.parent.title = 'A task that quotes zz01ab'
-        t.child.fields = {'ID': 'zz01ab'}
+        t.parent.title = 'A task that quotes 1z01ab'
+        t.child.fields = {'ID': '1z01ab'}
         t.checked.fields = {'ID': 'cc02ab'}
         other = Path('/a-source/b-list.md')
         cases = {
             'the open task with the id, and no title that quotes it': (
-                'zz01ab',
+                '1z01ab',
                 t.path,
                 t.child,
             ),
@@ -216,7 +216,7 @@ class TaskSelectionTests(TestCase):
                 t.path,
                 None,
             ),
-            'another list has the id': ('zz01ab', other, None),
+            'another list has the id': ('1z01ab', other, None),
         }
         for name, (selector, path, expected) in cases.items():
             with t.subTest(name):
@@ -288,6 +288,14 @@ class SelectorTests(TestCase):
             with t.subTest(name):
                 ret = t.selector.matches(candidates)
                 t.assertEqual(ret, expected)
+
+        with t.subTest('an id that starts with a digit'):
+            selector = Selector('1d01ab')
+            digit_carrier = a_candidate('1d01ab', 'The carrier of such an id')
+
+            ret = selector.matches([carrier, digit_carrier])
+
+            t.assertEqual(ret, [digit_carrier])
 
         with t.subTest('a space around the text is a part of it'):
             selector = Selector(' Ab12 ')
