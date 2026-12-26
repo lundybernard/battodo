@@ -44,7 +44,7 @@ class FormScreen(FreshScreen[None]):
     ]
     # What the form says of the last key, below the notices of a write.
     _hint = ''
-    # The Enter that waits for the text of a paste.
+    # The save that waits for the text of a paste.
     _held: TimerHandle | None = None
     # The place where a line break of a paste waits for the text after it.
     _broken: 'tuple[FormField, Selection] | None' = None
@@ -191,7 +191,7 @@ class FormScreen(FreshScreen[None]):
         self._banner.scroll_relative(y=lines)
 
     def action_send(self) -> None:
-        """Send the form, unless the next key shows that Enter was text."""
+        """Send the form, unless the next key shows that this one was text."""
         # A timer of Textual can skip its only call on a busy machine.
         self._held = get_running_loop().call_later(self._keys.wait, self._send)
 
@@ -239,7 +239,7 @@ class FormScreen(FreshScreen[None]):
             self.call_after_refresh(self._ask_again)
 
     def _ask_again(self) -> None:
-        """Take keys again, and an Enter only after a time to read."""
+        """Take keys again, and a save only after a time to read."""
         self._take_keys()
         self._keys.ask(self._shown_at)
 
@@ -287,7 +287,8 @@ class FormField(Input):
     """One line of text. It gives each key to `receive` before it types."""
 
     BINDINGS: ClassVar[list[BindingType]] = [
-        Binding('enter', 'screen.send', 'Save'),
+        # The form takes ctrl+s too. The footer shows one key per action.
+        Binding('enter', 'screen.send', 'Save', key_display='⏎ ^s'),
         Binding('up', 'app.focus_previous', show=False),
         Binding('down', 'app.focus_next', show=False),
         Binding('ctrl+down', 'screen.scroll_banner(1)', show=False),

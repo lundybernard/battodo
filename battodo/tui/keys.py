@@ -14,8 +14,10 @@ REPEAT = 1.0
 # A terminal that does not mark a paste sends it as keys, and each of them
 # comes within this time after the one before it.
 _BURST = 0.05
+# The keys that send a form.
+_SAVE = ('enter', 'ctrl+s')
 # The keys whose repeats do nothing.
-_ONCE = ('enter', 'escape')
+_ONCE = (*_SAVE, 'escape')
 # The name that Textual gives a line feed.
 _LINE_FEED = 'ctrl+j'
 # The keys that can come right before a tick: those that move the cursor, and
@@ -32,13 +34,14 @@ class Role(Enum):
     PASS = auto()
     # The same, and the key before was a line break of a paste.
     PASS_AFTER_BREAK = auto()
-    # An Enter sends the form, but for a BREAK or a PASS_AFTER_BREAK within
-    # the wait.
+    # An Enter or a ctrl+s sends the form, but for a BREAK or a
+    # PASS_AFTER_BREAK within the wait.
     SEND = auto()
-    # The key is a line break of a paste.
+    # The key is a line break of a paste, or a ctrl+s that can be a part of
+    # one.
     BREAK = auto()
-    # A repeat of a held key does nothing, and so does an Enter that comes too
-    # soon after `ask`.
+    # A repeat of a held key does nothing, and so does a key that would send
+    # the form too soon after `ask`.
     DROP = auto()
 
 
@@ -50,18 +53,18 @@ class FormKeys:
     # Whether the last key was a repeat. The first repeat of a held key comes
     # late, and the later ones can come as fast as the keys of a paste.
     _repeats = False
-    # No Enter sends the form before this time.
+    # No key sends the form before this time.
     _send_from = -inf
 
     @property
     def wait(self) -> float:
-        """How long an Enter waits for the text of a paste."""
+        """How long a save waits for the text of a paste."""
         return _BURST
 
     def role(self, name: str, time: float) -> Role:
         """What the next key does.
 
-        No user presses a key within the wait of an Enter, so every key there
+        No user presses a key within the wait of a save, so every key there
         belongs to a paste.
 
         Parameters
@@ -77,20 +80,20 @@ class FormKeys:
         holds, self._repeats = repeats and self._repeats, repeats
         if holds:
             return Role.DROP
-        if name == _LINE_FEED or (name == 'enter' and pause < _BURST):
+        if name == _LINE_FEED or (name in _SAVE and pause < _BURST):
             # The Enter that sends the form can follow at once: it is no
             # repeat of a line break.
             self._last_name = _LINE_FEED
             return Role.BREAK
-        if repeats or (name == 'enter' and time < self._send_from):
+        if repeats or (name in _SAVE and time < self._send_from):
             return Role.DROP
-        if name == 'enter':
+        if name in _SAVE:
             return Role.SEND
-        breaks = last_name in ('enter', _LINE_FEED) and pause < _BURST
+        breaks = last_name in (*_SAVE, _LINE_FEED) and pause < _BURST
         return Role.PASS_AFTER_BREAK if breaks else Role.PASS
 
     def ask(self, time: float) -> None:
-        """Give the user the time to read what another Enter does.
+        """Give the user the time to read what another save does.
 
         Parameters
         ----------
