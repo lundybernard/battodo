@@ -21,6 +21,8 @@ from battodo.tui.app import TodoApp
 from battodo.tui.closing import Closing
 from battodo.tui.edit import Edit
 from battodo.tui.form_page import AdditionPage, EditPage
+from battodo.tui.history_event import HistoryEvent
+from battodo.tui.history_page import HistoryPage
 from battodo.tui.models import (
     COLUMNS,
     HomePage,
@@ -29,7 +31,7 @@ from battodo.tui.models import (
     with_notices,
 )
 from battodo.tui.screens import CellRow
-from battodo.tui.session import Answer, Note
+from battodo.tui.session import Answer, History, Note
 from battodo.tui.task_page import (
     OutlineLine,
     QuestionPage,
@@ -186,6 +188,31 @@ class PageTests(TestCase):
         (step,) = page.outline
         ret = (step.edit.list_name, step.edit.task_id, step.edit.title)
         t.assertEqual(ret, (list_name, field, title))
+
+    @given(TEXTS, TEXTS, TEXTS)
+    def test_history(t, title: str, text: str, name: str) -> None:
+        event = HistoryEvent(
+            day=f'{NOW.date()}',
+            kind=text,
+            reopen=False,
+            closes=False,
+            changes={name: (text, None), 'title': (None, text)},
+            attrs={'note': text, name: text},
+        )
+
+        answer = Answer(History(title, (event,)), (text,), name)
+        page = HistoryPage(answer)
+
+        (block,) = page.blocks
+        heading = f'History: {title}' if title else 'History'
+        t.assertEqual(page.heading, replaced(heading))
+        t.assertFalse(steered(block.headline))
+        t.assertRegex(block.headline, r"""^Unknown event (['"]).*\1$""")
+        t.assertFalse(steered(page.banner.replace('\n', '')))
+        for line in block.details:
+            t.assertFalse(steered(line.text.replace('\t', '')))
+        details = '\n'.join(line.text for line in block.details)
+        t.assertIn(replaced(text, but='\n\t'), details)
 
     @given(TEXTS, TEXTS, TEXTS, TEXTS, TEXTS)
     def test_question(
