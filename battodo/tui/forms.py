@@ -19,7 +19,6 @@ from textual.widget import Widget
 from textual.widgets import Footer, Input, Static
 from textual.widgets.input import Selection
 
-from .addition import Addition
 from .form_page import Field, FormPage
 from .keys import FormKeys, Role
 from .models import with_notices
@@ -33,7 +32,6 @@ from .text import in_place
 _QUIT_KEYS = ('ctrl+c', 'ctrl+q')
 # A paste stands in the row of the keys under this name.
 _PASTE = 'paste'
-_NO_TITLE = 'a title is needed: type one, then press enter'
 _AGAIN = 'press escape again to drop what you typed'
 _WAIT = 'wait a moment, then press escape again'
 
@@ -54,12 +52,14 @@ class FormScreen(FreshScreen[None]):
     _leaving = False
 
     class Sent(Message):
-        """The user sends the form, on `screen`."""
+        """The user sends the form on `screen`: `work` writes its change."""
 
-        def __init__(self, screen: 'FormScreen', addition: Addition) -> None:
+        def __init__(
+            self, screen: 'FormScreen', work: Callable[[], Outcome]
+        ) -> None:
             super().__init__()
             self.screen = screen
-            self.addition = addition
+            self.work = work
 
     def __init__(
         self,
@@ -181,7 +181,7 @@ class FormScreen(FreshScreen[None]):
 
     def action_leave(self) -> None:
         """Go back, or ask for a second Escape before a typed text goes."""
-        if self._leaving or not any(row.text for row in self._rows):
+        if self._leaving or not self._filled.is_touched:
             self.dismiss()
         else:
             self._leaving = True
@@ -197,22 +197,22 @@ class FormScreen(FreshScreen[None]):
         self._held = get_running_loop().call_later(self._keys.wait, self._send)
 
     def _send(self) -> None:
-        """Send the form, if it has a title."""
+        """Send the form, or say what it needs first."""
         if self._held:
             self._held.cancel()
             self._held = None
-        if self._addition.has_title:
+        if self._filled.lack is None:
             self._mark(None)
             # The form takes no text from here on.
-            self._session.begin(self._addition)
-            self.post_message(self.Sent(self, self._addition))
+            self._session.begin(self._filled.change)
+            self.post_message(self.Sent(self, self._filled.write))
         else:
-            self._mark('title')
-            self._say(_NO_TITLE)
+            self._mark(self._filled.lack.field)
+            self._say(self._filled.lack.hint)
 
     @property
-    def _addition(self) -> Addition:
-        """The new task of the page, with the texts of the fields."""
+    def _filled(self) -> FormPage:
+        """The page with the texts of the fields."""
         return self._page.filled(
             {row.field.name: row.text for row in self._rows}
         )
@@ -223,7 +223,7 @@ class FormScreen(FreshScreen[None]):
             row.mark(refused=row.field.name == name)
 
     def follow(self, outcome: Outcome) -> None:
-        """Show what gets the new task, and mark the field of a refusal.
+        """Show the target of the next send, and mark the field of a refusal.
 
         The screen below follows the outcome too.
         """

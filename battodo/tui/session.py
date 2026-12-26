@@ -175,9 +175,9 @@ class Session:
         """Whether the user can confirm a close. The notices say why not."""
         return self._accepts(closing, closing.require_id)
 
-    def accepts_addition(self, addition: Addition) -> bool:
-        """Whether the form of a new task can open. The notices say why not."""
-        return self._accepts(addition)
+    def accepts_form(self, change: Change) -> bool:
+        """Whether the form of a change can open. The notices say why not."""
+        return self._accepts(change)
 
     def _accepts(self, change: Change, *checks: Callable[[], None]) -> bool:
         """Whether a write can start, by each of `checks` and the actor."""
@@ -205,19 +205,31 @@ class Session:
         are two steps: a parent that gets another title or another list
         between them still gets the subtask, by its exact id.
         """
+        return self._send(addition, self._found_addition, self._write_addition)
+
+    def _send(
+        self,
+        change: Addition,
+        find: Callable[[Addition], Addition],
+        write: Callable[[Addition], TaskReceipt],
+    ) -> Outcome:
+        """Write the change of a form, if a new read finds the same one.
+
+        `find` gives the change as the new read holds it.
+        """
         try:
-            found = self._found_addition(addition)
+            found = find(change)
         except Exception as error:  # noqa: BLE001
-            return addition.after_refusal(error)
-        if found != addition:
+            return change.after_refusal(error)
+        if found != change:
             return found.after_change()
         try:
-            receipt = self._write_addition(addition)
+            receipt = write(change)
         except RefusalError as error:
-            return addition.after_refusal(error)
+            return change.after_refusal(error)
         except Exception as error:  # noqa: BLE001
-            return addition.after_failure(error)
-        return addition.after_write(receipt)
+            return change.after_failure(error)
+        return change.after_write(receipt)
 
     def _found_addition(self, addition: Addition) -> Addition:
         """The same new task, below its parent as a new read holds it."""
