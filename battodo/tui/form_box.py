@@ -78,7 +78,8 @@ class FormBox(TextArea):
 
     def put(self, text: str) -> None:
         """Put `text` at the cursor, in place of what is selected."""
-        self.replace(text, *self.selection, maintain_selection_offset=False)
+        lines = _with_line_feeds(text)
+        self.replace(lines, *self.selection, maintain_selection_offset=False)
 
     def action_cursor_up(self, select: bool = False) -> None:
         """Go up, and from the first line to the field above."""
@@ -115,3 +116,9 @@ class _ShownDocument(Document):
         if isinstance(line_index, slice):
             return self.lines[line_index]
         return in_place_lines(self.raw_lines[line_index])
+
+
+def _with_line_feeds(text: str) -> str:
+    """The text with a line feed for each line break that Python knows."""
+    # Textual drops a last line break such as U+000C. The `|` keeps it.
+    return '\n'.join(f'{text}|'.splitlines())[:-1]

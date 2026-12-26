@@ -48,7 +48,10 @@ class Field:
         """
         if not self.has_lines or text == self.text:
             return False
-        *lines, last = (line.rstrip() for line in text.split('\n'))
+        *lines, last = (
+            line if _holds_unit_separator(line) else line.rstrip()
+            for line in text.split('\n')
+        )
         typed = [*lines, last] if last else lines
         return typed != _kept(text)
 
@@ -65,8 +68,19 @@ def written_lines(text: str) -> str:
 
 def _kept(text: str) -> list[str]:
     """Each line that the form saves, with spaces for each tab."""
-    lines = (line.expandtabs(_TAB_SIZE).strip() for line in text.split('\n'))
-    return [line for line in lines if line]
+    lines = (line.expandtabs(_TAB_SIZE) for line in text.split('\n'))
+    kept = (
+        line if _holds_unit_separator(line) else line.strip() for line in lines
+    )
+    return [line for line in kept if line]
+
+
+def _holds_unit_separator(line: str) -> bool:
+    """Whether the line holds U+001F, which a strip can take away.
+
+    Such a line stays as it is, so that btodo refuses it.
+    """
+    return '\x1f' in line
 
 
 # The label and the hint of each field, by its name.
@@ -158,7 +172,8 @@ class FormPage(ABC, Generic[C]):
         return (
             'A field shows \N{REPLACEMENT CHARACTER} for each character that '
             f'a screen cannot show. The text of the {self.change.kind} keeps '
-            'the character itself.'
+            'the character itself, unless btodo refuses it: then delete the '
+            '\N{REPLACEMENT CHARACTER}.'
         )
 
     def filled(self, texts: Mapping[str, Any]) -> Self:

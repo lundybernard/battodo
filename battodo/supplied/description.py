@@ -2,6 +2,7 @@
 
 from ..parser import CHECKBOX_RE
 from ..refusal import RefusalError
+from .text import control_kind
 
 
 class SuppliedDescription:
@@ -22,8 +23,7 @@ class SuppliedDescription:
         ------
         RefusalError
             A line is blank, reads as a task line, a heading or a
-            comment, or holds a carriage return. The parser reads such
-            a line back as something other than a description line.
+            comment, or holds a control character.
         """
         if not self._raw_text:
             return []
@@ -60,12 +60,13 @@ class DescriptionLine:
 
     @property
     def _refusal(self) -> str | None:
-        """Why the parser reads the line back as no description line.
+        """Why the line is refused, or None for a description line.
 
-        A blank line, a task line, a heading or a comment, checked in
-        that order, then a carriage return. None for a description line.
-        The carriage-return check reads the line as given, because the
-        strip removes a trailing one.
+        The parser reads a blank line, a task line, a heading, a comment
+        or a line with a carriage return back as something else. The
+        checks run in that order, then the one for another control
+        character. The last two read the line as given, because the
+        strip removes a character at an end.
         """
         if not self._stripped:
             return 'is blank'
@@ -77,7 +78,14 @@ class DescriptionLine:
             return 'reads as a comment'
         if '\r' in self._raw_text:
             return 'holds a carriage return'
+        if self._control_kind is not None:
+            return f'holds a {self._control_kind}'
         return None
+
+    @property
+    def _control_kind(self) -> str | None:
+        """The first control character of the line, its indent included."""
+        return control_kind(self._raw_text)
 
     @property
     def _stripped(self) -> str:

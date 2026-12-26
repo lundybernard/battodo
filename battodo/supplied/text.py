@@ -1,6 +1,7 @@
 """A supplied title, and the checks of a text on one line."""
 
 import re
+from unicodedata import category
 
 from ..list_header import PARKED_MARKER
 from ..parser import FIELD_START_RE
@@ -107,7 +108,7 @@ class PlainText:
 
 
 class LineText:
-    """A supplied text that must hold no line break.
+    """A supplied text that must hold no control character.
 
     `name` names the text in a refusal. `field` is the keyword of the text.
     """
@@ -124,16 +125,24 @@ class LineText:
         Raises
         ------
         RefusalError
-            The text holds a line feed or a carriage return. Either ends
+            The text holds a line feed or a carriage return, or another
+            control character, checked in that order. A line break ends
             a task line when the list is read again.
         """
-        if '\n' in self._raw_text or '\r' in self._raw_text:
+        if self._refused_kind is not None:
             raise RefusalError(
-                f'{self._name} must hold no line break, '
+                f'{self._name} must hold no {self._refused_kind}, '
                 f'not {self._raw_text!r}',
                 field=self._field,
             )
         return self._raw_text
+
+    @property
+    def _refused_kind(self) -> str | None:
+        """What the text must not hold, or None for a text without it."""
+        if '\n' in self._raw_text or '\r' in self._raw_text:
+            return 'line break'
+        return control_kind(self._raw_text)
 
 
 def control_kind(text: str) -> str | None:
@@ -150,4 +159,9 @@ def control_kind(text: str) -> str | None:
         `tab`, or `control character` with the code point. None for a text
         without one.
     """
-    raise NotImplementedError
+    for character in text:
+        if character == '\t':
+            return 'tab'
+        if category(character) == 'Cc':
+            return f'control character U+{ord(character):04X}'
+    return None
