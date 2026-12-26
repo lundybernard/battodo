@@ -4,6 +4,7 @@ This module imports no Textual. Each text of a page is ready for a screen, as
 in `models.py`.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from ..parser import TaskNode
@@ -319,3 +320,31 @@ def _dated(note: Note) -> tuple[Entry, ...]:
     first, *later = many_lines(note.text).split('\n')
     below = (Entry(_NOTE_INDENT, line) for line in later)
     return Entry(f'{note.day}  ', first), *below
+
+
+def cursor_position(
+    lines: Sequence[OutlineLine],
+    before: Sequence[OutlineLine],
+    position: int,
+) -> int:
+    """Where the cursor stands in the `lines` of a new read.
+
+    Parameters
+    ----------
+    lines : Sequence[OutlineLine]
+        The outline of the new read.
+    before : Sequence[OutlineLine]
+        The outline of the last read. It is empty at the start.
+    position : int
+        Where the cursor stands in `before`.
+
+    Returns
+    -------
+    int
+        At the start, the first open line, or else the first one. After
+        that, the line with the id under the cursor. If that line is gone,
+        the nearest one that is left: the next one, or else the one before,
+        and -1 where no line is left. A line without an id keeps its
+        position.
+    """
+    raise NotImplementedError

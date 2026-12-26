@@ -28,7 +28,12 @@ from battodo.tui.models import (
 )
 from battodo.tui.screens import CellRow
 from battodo.tui.session import Answer, Note
-from battodo.tui.task_page import QuestionPage, TaskPage
+from battodo.tui.task_page import (
+    OutlineLine,
+    QuestionPage,
+    TaskPage,
+    cursor_position,
+)
 from battodo.tui.text import in_place
 
 # Each range of characters that a screen never shows, beside the controls, the
@@ -85,6 +90,18 @@ TEXTS = st.one_of(
     JOINED,
     WIDE,
     st.builds(lambda text: text * 200, st.text(CHARACTERS, max_size=9)),
+)
+# Few ids, so that two reads share some. A task without one has the id None.
+OUTLINES = st.lists(
+    st.builds(
+        OutlineLine,
+        st.none() | st.sampled_from('abcdefgh'),
+        text=st.just('A step'),
+        depth=st.just(0),
+        is_open=st.booleans(),
+        has_open_children=st.just(False),
+    ),
+    min_size=1,
 )
 # The least width that shows each column.
 MIN_WIDTH = 46
@@ -224,6 +241,28 @@ class PageTests(TestCase):
             t.assertFalse(steered(ret))
             # The mark of the cut comes on top of the limit.
             t.assertLessEqual(len(ret), 501)
+
+
+class CursorPositionTests(TestCase):
+    """Property tests for battodo.tui.task_page.cursor_position."""
+
+    @given(OUTLINES, OUTLINES, st.data())
+    def test_line(
+        t,
+        before: list[OutlineLine],
+        lines: list[OutlineLine],
+        data: st.DataObject,
+    ) -> None:
+        position = data.draw(st.integers(0, len(before) - 1))
+        task_id = before[position].task_id
+
+        start = cursor_position(lines, (), position)
+        ret = cursor_position(lines, before, position)
+
+        t.assertIn(start, range(len(lines)))
+        t.assertIn(ret, range(len(lines)))
+        if task_id and task_id in [line.task_id for line in lines]:
+            t.assertEqual(lines[ret].task_id, task_id)
 
 
 class CellRowTests(TestCase):
