@@ -1,0 +1,168 @@
+"""End-to-end tests of the shipped key table, on each kind of page.
+
+A page opens by the keys of the table, so a change of a key changes nothing
+here.
+"""
+
+from string import punctuation
+from unittest import IsolatedAsyncioTestCase, TestCase
+
+from textual.keys import (
+    REPLACED_KEYS,
+    Keys,
+    _character_to_key,
+    format_key,
+    key_to_character,
+)
+
+from battodo.tui.key_table import TABLE, names, shown_key
+from tests.sources import source_dir, write
+
+from .apps import footer, table_app
+from .closes import no_quiet_time, no_text_pause
+from .outline_test import TASK, THREE
+
+LINES = ('down', 'up', 'first', 'last')
+PAGE = (*LINES, 'banner_down', 'banner_up', 'read_again', 'quit')
+FORM = ('leave', 'form_banner_down', 'form_banner_up')
+MODIFIERS = {'alt', 'ctrl', 'hyper', 'meta', 'shift', 'super'}
+# Each page: the actions, or the fixed keys, that open it, and the actions
+# that it has.
+PAGES = {
+    'home': ((), (*PAGE, 'open', 'add', 'every_list')),
+    'list': (('enter',), (*PAGE, 'open', 'add', 'back')),
+    'task': (
+        ('down', 'enter'),
+        (
+            *PAGE,
+            'back',
+            'tick',
+            'done',
+            'scratch',
+            'add',
+            'edit',
+            'edit_subtask',
+            'history',
+        ),
+    ),
+    'history': (('down', 'enter', 'history'), (*PAGE, 'back')),
+    'question': (
+        ('down', 'enter', 'done'),
+        (*LINES, 'yes', 'no', 'quit'),
+    ),
+    'form': (('add',), FORM),
+    'description': (
+        ('down', 'enter', 'edit', 'shift+tab'),
+        (*FORM, 'save'),
+    ),
+}
+
+
+class PagesTests(TestCase):
+    """Contract test for the actions of `PAGES`."""
+
+    def test_rows(t) -> None:
+        # Enter saves from a field of one line, and it never changes.
+        ret = {
+            'save_line',
+            *(row for _, rows in PAGES.values() for row in rows),
+        }
+        t.assertEqual(ret, set(TABLE))
+
+
+class ShownKeyTests(TestCase):
+    """Contract test for battodo.tui.key_table.shown_key."""
+
+    def test_punctuation(t) -> None:
+        for each in punctuation:
+            with t.subTest('a hint shows what the footer shows', key=each):
+                name = _character_to_key(each)
+                ret = shown_key(name)
+                t.assertEqual(ret, format_key(name))
+
+
+class ShippedKeysTests(IsolatedAsyncioTestCase):
+    """End-to-end tests for battodo.tui.key_table.TABLE."""
+
+    async def asyncSetUp(t) -> None:
+        t.source = source_dir(t)
+        write(t.source, 'a-list', TASK, *THREE)
+        no_quiet_time(t)
+        no_text_pause(t)
+
+    async def test_pages(t) -> None:
+        for page, (steps, rows) in PAGES.items():
+            app = table_app(t, t.source)
+
+            async with app.run_test(size=(80, 24)) as pilot:
+                await pilot.press(*(key_of(step) for step in steps))
+                shown = await footer(pilot)
+                bindings = app.screen.active_bindings
+
+            with t.subTest('each key starts its own action', page=page):
+                found = {
+                    key: each.binding.id for key, each in bindings.items()
+                }
+                expected = [
+                    (key, row) for row in rows for key in TABLE[row].keys
+                ]
+                ret = [(key, found.get(key)) for key, _ in expected]
+                t.assertEqual(ret, expected)
+
+            with t.subTest('the footer fits 80 columns', page=page):
+                t.assertNotIn('', shown)
+
+    def test_names(t) -> None:
+        for key in names(*TABLE):
+            with t.subTest('Textual gives a key this name', key=key):
+                ret = is_known(key)
+                t.assertTrue(
+                    ret,
+                    'no key has this name: write a name of `Keys` in '
+                    'textual.keys, or that of a character, such as '
+                    '`question_mark`, after its modifiers in the order of '
+                    'the alphabet',
+                )
+
+    def test_letters(t) -> None:
+        # A form reads these keys before its field types them.
+        for key in names('save', 'leave'):
+            with t.subTest('a field can type each letter', key=key):
+                ret = character(key) or '\x00'
+                t.assertFalse(ret.isprintable())
+
+    def test_tick(t) -> None:
+        for key in names('tick'):
+            with t.subTest('the key types a character', key=key):
+                ret = character(key)
+                t.assertIsNotNone(
+                    ret,
+                    'the guard of a tick refuses each press of this key: give '
+                    'the row `tick` a letter, a digit or `space`',
+                )
+
+
+def key_of(step: str) -> str:
+    """The first key of an action, or `step` if it is a fixed key."""
+    return TABLE[step].names[0] if step in TABLE else step
+
+
+def is_known(name: str) -> bool:
+    """Whether Textual gives a key this name.
+
+    `Keys` leaves out most names with a modifier, such as `ctrl+enter`.
+    """
+    known = {each.value for each in Keys}
+    *modifiers, key = name.split('+')
+    typed = character(key)
+    is_key = key in known or (
+        typed is not None and _character_to_key(typed) == key
+    )
+    # Textual sorts the modifiers.
+    in_order = sorted(MODIFIERS.intersection(modifiers))
+    return name in known or (is_key and modifiers == in_order)
+
+
+def character(key: str) -> str | None:
+    """What a key types. Textual has a second name for some characters."""
+    return key_to_character(REPLACED_KEYS.get(key, key))
