@@ -206,6 +206,10 @@ class LineList(OptionList):
         """Scroll to the cursor, after a line above has changed the height."""
         self.call_after_refresh(self.scroll_to_highlight)
 
+    def on_resize(self) -> None:
+        """Keep the cursor on the screen: a scroll can run before a layout."""
+        self.reveal()
+
     def _position_in(self, lines: Sequence[Line]) -> int:
         """Where the cursor stands in `lines`: on the first one at the start."""
         if self.line is None:
