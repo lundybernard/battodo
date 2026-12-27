@@ -61,6 +61,10 @@ class TodoApp(App[None]):
         self._last_key: Key | None = None
         self._tick_keys = TickKeys()
         self.sub_title = one_line(str(session.source_dir))
+        # The whole table: a part of it would change the order of the footer.
+        self.set_keymap(
+            {row: ','.join(act.keys) for row, act in TABLE.items() if act.keys}
+        )
 
     def get_key_display(self, binding: Binding) -> str:
         """The key as the footer shows it, or the keys of a pair."""
