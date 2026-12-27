@@ -8,7 +8,7 @@ list or a task, and no widget shows it.
 
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from ..view import Category, Row, Selection
@@ -251,7 +251,23 @@ class TaskKey:
         Only an id names the task in another list, because two tasks can have
         the same title. If no list holds the task, the key stays as it is.
         """
-        raise NotImplementedError
+        if view.value is None or not self.task_id:
+            return self
+        lists = view.value.every_category
+        keys = (self, *(replace(self, list_name=each.name) for each in lists))
+        return next(
+            (
+                key
+                for key in keys
+                    if key.row_in(view)
+            ),
+            self,
+        )  # fmt: skip
+
+    def row_in(self, view: Answer[Selection]) -> Row | None:
+        """The open task in the list of the key, or None."""
+        section = Section.named(view, self.list_name)
+        return section.row(self) if section else None
 
 
 Line = ListLine | TaskLine

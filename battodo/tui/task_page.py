@@ -14,7 +14,7 @@ from .addition import Addition
 from .annotation import Annotation
 from .closing import Closing
 from .edit import Edit
-from .models import Section, TaskKey, banner_text, messages
+from .models import TaskKey, banner_text, messages
 from .outcome import quoted
 from .reopening import Reopening
 from .session import Answer, Note
@@ -40,7 +40,7 @@ class TaskPage:
     view : Answer[Selection]
         The view of the source, or the refusal of its read.
     key : TaskKey
-        The key of the task, from the line that opens it.
+        The key of the task, in the list that holds it.
     notes : Answer[tuple[Note, ...]]
         The notes of the task, or the refusal of their read.
     """
@@ -109,8 +109,7 @@ class TaskPage:
     @property
     def _row(self) -> Row | None:
         """The task in the view, or None where it is not open any more."""
-        section = Section.named(self._view, self._key.list_name)
-        return section.row(self._key) if section else None
+        return self._key.row_in(self._view)
 
     def closing(self, *, scratch: bool) -> Closing | None:
         """The close of the task, or None where it is not open any more.

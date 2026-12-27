@@ -296,6 +296,27 @@ class TaskKeyTests(TestCase):
             ret = key.found_in(WARNED)
             t.assertEqual(ret, key)
 
+    def test_row_in(t) -> None:
+        row = a_row('One', task_id='ab12cd')
+        another = a_row('One', task_id='cd34ef')
+        selection = Mock(
+            spec=['every_category'],
+            every_category=[
+                a_category('a', another, row),
+                a_category('b', another),
+            ],
+        )
+        view: Answer[Any] = Answer(selection)
+        for label, name, answer, expected in (
+            ('the open task', 'a', view, row),
+            ('a task that is not open', 'b', view, None),
+            ('no such list', 'gone', view, None),
+            ('a refusal', 'a', WARNED, None),
+        ):
+            with t.subTest(label):
+                ret = TaskKey(name, 'ab12cd', None, 0).row_in(answer)
+                t.assertIs(ret, expected)
+
 
 class WithNoticesTests(TestCase):
     """Unit tests for battodo.tui.models.with_notices."""

@@ -1,7 +1,6 @@
 """The screen of one task: a widget module, as `screens.py` is."""
 
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import replace
 from typing import Any, ClassVar
 
 from textual.app import ComposeResult
@@ -95,7 +94,12 @@ class TaskScreen(PageScreen):
     def _page(self) -> TaskPage:
         """The page of the task in the last read."""
         notes = self._session.notes(self._key.task_id)
-        return TaskPage(self._session.view, self._key, notes)
+        return TaskPage(self._session.view, self._found_key, notes)
+
+    @property
+    def _found_key(self) -> TaskKey:
+        """The key in the list that holds the task in the last read."""
+        return self._key.found_in(self._session.view)
 
     def on_resize(self) -> None:
         """Keep the cursor on the screen: a line can wrap at another width.
@@ -235,13 +239,7 @@ class TaskScreen(PageScreen):
             self._tell(_NO_HISTORY)
 
     def follow(self, outcome: Outcome) -> None:
-        """If the task left its list, show it in the list of the write.
-
-        A subtask can move to another list without the task. The cursor goes to
-        a new subtask.
-        """
-        if self._page.edit is None:
-            self._key = replace(self._key, list_name=outcome.list_name)
+        """Put the cursor on a new subtask."""
         if outcome.task_id:
             self.show()
             self._text.choose(outcome.task_id)
