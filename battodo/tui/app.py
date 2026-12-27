@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from functools import partial
 from typing import Any, ClassVar
+from weakref import WeakSet
 
 from textual.app import App
 from textual.binding import Binding, BindingType
@@ -62,6 +63,9 @@ class TodoApp(App[None]):
         self._session = session
         self._last_key: Key | None = None
         self._tick_keys = TickKeys()
+        # The keys that no key press sent. Not every one of them reaches
+        # `_note`, so the set keeps none alive.
+        self._clicks: WeakSet[Key] = WeakSet()
         self.sub_title = one_line(str(session.source_dir))
         # The whole table: a part of it would change the order of the footer.
         self.set_keymap(
@@ -83,6 +87,12 @@ class TodoApp(App[None]):
     def get_default_screen(self) -> HomeScreen:
         """The screen at the bottom of the stack."""
         return HomeScreen(self._session)
+
+    def simulate_key(self, key: str) -> None:
+        """Send a key for a click on the footer, and keep it as a click."""
+        event = Key(key, None)
+        self._clicks.add(event)
+        self.post_message(event)
 
     def on_key(self, event: Key) -> None:
         """Keep a key from a screen that does not take it.
@@ -115,9 +125,8 @@ class TodoApp(App[None]):
             # The Enter that sends a form opens no page.
             self._tick_keys.note_text(key.time)
         else:
-            # A click on the footer sends a key without a character.
             self._tick_keys.note(
-                key.key, key.time, self._top, typed=key.character is not None
+                key.key, key.time, self._top, typed=key not in self._clicks
             )
         hurried = self._hurries(key)
         self._last_key = key

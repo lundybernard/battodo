@@ -57,8 +57,6 @@ TABLE = {
         'All',
         'on the home screen: show every list, a parked one too, or not',
     ),
-    # A key that types no character, such as f5, never ticks: its guard cannot
-    # tell it from a click on the footer.
     'tick': Act(
         ('space',),
         'Tick',

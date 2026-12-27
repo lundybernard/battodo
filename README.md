@@ -302,8 +302,7 @@ keys, the help, the hints and the waits before a change then follow. The help
 shows every key, and the words of the line that say what the action does. The
 line of keys and the hints name the first key. Only the hint after an answer
 that comes too soon names the key that you pressed. A character that is no
-letter needs the name that Textual gives it, such as `question_mark`. The key
-of `tick` must type a character: with a key such as `f5`, no press ticks.
+letter needs the name that Textual gives it, such as `question_mark`.
 
 After a change of a key, `tests/integration/key_readme_test.py` fails and
 prints the new row for the table of keys above. No test reads the prose, so
