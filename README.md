@@ -265,7 +265,7 @@ This table names the place of each kind of change in `battodo/tui/`:
 | bold or dim text inside a widget | `TONES` in `page_screen.py` |
 | a column of a list | its line in `COLUMNS` in `models.py` |
 | the space between two columns | `GAP` in `models.py` |
-| the colour of one cell of a list | no place yet: see below |
+| the colour of one cell of a list | `tone=` in `COLUMNS`, a name in `TONES` |
 | the order of the parts of a page | `PageScreen.compose` in `page_screen.py` |
 | the order inside a page of lines | `LinePane.compose` in `screens.py` |
 | the order inside the page of a task | `compose` in `task_screen.py` |
@@ -277,8 +277,24 @@ This table names the place of each kind of change in `battodo/tui/`:
 | a field of a form | `form_page.py` |
 | a text of the history of a task | `history_page.py` |
 
-A cell, such as an overdue date, takes no colour of its own yet. To add one,
-start with a tone in `TONES` that the column in `models.py` picks from the row.
+The `tone` of a column reads a name in `TONES` from the row of a task, or `''`
+for a plain cell. An overdue date has the tone `late`. To colour a priority
+of 0, add the first line to `TONES`, and replace the line `P` of `COLUMNS`
+with the others:
+
+```python
+'zero': '$foreground on $warning-muted',
+Column(
+    'P',
+    4,
+    lambda row: f'{row.priority:.1f}',
+    right=True,
+    tone=lambda row: '' if row.priority else 'zero',
+),
+```
+
+Give a colour its own background, as here: the cell then stays readable on the
+line of the cursor.
 
 A new line of `COLUMNS` adds a column to the header and to each task. This
 one shows the tags in 12 cells:
