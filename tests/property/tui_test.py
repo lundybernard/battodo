@@ -39,6 +39,7 @@ from battodo.tui.task_page import (
     TaskPage,
     cursor_position,
 )
+from battodo.tui.tests.pinned_labels import pin_labels
 from battodo.tui.text import in_place
 
 from .filter_model import HIDDEN, replaced, steered, steers
@@ -105,6 +106,9 @@ class TodoAppTests(TestCase):
 
 class PageTests(TestCase):
     """Property tests for the pages of the terminal UI."""
+
+    def setUp(t) -> None:
+        pin_labels(t)
 
     @given(TEXTS, TEXTS, TEXTS, TEXTS)
     def test_lines(

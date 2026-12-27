@@ -1,12 +1,14 @@
 from unittest import TestCase
 
 from ..reopen_page import Entry, Reopening, ReopenPage
+from .pinned_labels import pin_labels
 
 
 class ReopenPageTests(TestCase):
     """Unit tests for battodo.tui.reopen_page.ReopenPage."""
 
     def setUp(t) -> None:
+        pin_labels(t)
         reopening = Reopening('a\tlist', 'st\x1b', 'A \nstep')
         t.page = ReopenPage(reopening, 'an\x1bagent')
 

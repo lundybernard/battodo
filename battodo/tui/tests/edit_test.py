@@ -5,6 +5,7 @@ from unittest import TestCase
 from unittest.mock import Mock, patch
 
 from ..edit import Edit, Outcome, TaskReceipt, _Texts
+from .pinned_labels import pin_labels
 
 SRC = 'battodo.tui.edit'
 STORED = _Texts(
@@ -21,6 +22,7 @@ class EditTests(TestCase):
     """Unit tests for battodo.tui.edit.Edit."""
 
     def setUp(t) -> None:
+        pin_labels(t)
         t.edit = an_edit(STORED)
         t.bare = an_edit(BARE)
 

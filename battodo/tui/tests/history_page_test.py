@@ -9,6 +9,7 @@ from ..history_page import (
     HistoryEvent,
     HistoryPage,
 )
+from .pinned_labels import pin_labels
 
 # What a write changes that gives an id to a task without one.
 NEW_ID = {'ID': (None, 'ab12cd')}
@@ -113,6 +114,7 @@ class EventBlockTests(TestCase):
     """Unit tests for battodo.tui.history_page.EventBlock, on a page."""
 
     def setUp(t) -> None:
+        pin_labels(t)
         t.page = HistoryPage(a_read())
 
     def test_headline(t) -> None:

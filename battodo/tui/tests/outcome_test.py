@@ -9,6 +9,7 @@ from ..outcome import (
     refusal_text,
     refused_field,
 )
+from .pinned_labels import pin_labels
 
 
 class OutcomeTests(TestCase):
@@ -54,6 +55,7 @@ class RefusalTextTests(TestCase):
     """Unit tests for battodo.tui.outcome.refusal_text."""
 
     def test_field(t) -> None:
+        pin_labels(t)
         for label, error, expected in (
             ('no field', RefusalError('why'), 'why'),
             (
@@ -83,6 +85,7 @@ class FieldWordTests(TestCase):
     """Unit tests for battodo.tui.outcome.field_word."""
 
     def test_word(t) -> None:
+        pin_labels(t)
         for field, expected in (
             ('selector', 'id'),
             ('list_name', 'list'),

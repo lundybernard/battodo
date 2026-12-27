@@ -17,6 +17,7 @@ from ..task_page import (
     TaskPage,
     cursor_position,
 )
+from .pinned_labels import pin_labels
 
 SRC = 'battodo.tui.task_page'
 
@@ -41,6 +42,7 @@ class TaskPageTests(TestCase):
     """Unit tests for battodo.tui.task_page.TaskPage."""
 
     def setUp(t) -> None:
+        pin_labels(t)
         t.task = a_task(title='A \x1btask')
         t.row = Mock(
             spec=['task', 'rank', 'priority', 'due_below'],
@@ -445,6 +447,7 @@ class QuestionPageTests(TestCase):
     """Unit tests for battodo.tui.task_page.QuestionPage."""
 
     def setUp(t) -> None:
+        pin_labels(t)
         closing = Closing('a\tlist', 'ab\x1b', 'A \ntask', scratch=False)
         t.page = QuestionPage(closing, 'agent')
 

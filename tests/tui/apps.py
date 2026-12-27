@@ -18,6 +18,7 @@ from battodo.conf import get_config
 from battodo.tui.app import TodoApp
 from battodo.tui.screens import LineList
 from battodo.tui.session import Session
+from battodo.tui.tests.pinned_labels import pin_labels
 from tests.config_files import enter_search_dirs
 from tests.environment import CLOCK, NOW, SOURCE_VAR, isolate_environ
 from tests.pinned_keys import pin_keys
@@ -34,9 +35,11 @@ def todo_app(t: TestCase, source: object, **settings: str) -> TodoApp:
 def table_app(t: TestCase, source: object, **settings: str) -> TodoApp:
     """The application on the directory `source`, at the time `NOW`.
 
-    It takes the keys of the key table as it stands. Each of `settings` is an
-    item of the view configuration, such as `top`.
+    It takes the keys of the key table as it stands, and the labels that the
+    tests expect. Each of `settings` is an item of the view configuration, such
+    as `top`.
     """
+    pin_labels(t)
     _, _, config_home = enter_search_dirs(t)
     values = {'XDG_CONFIG_HOME': str(config_home), SOURCE_VAR: str(source)}
     for name, value in settings.items():

@@ -3,12 +3,14 @@ from unittest import TestCase
 from unittest.mock import Mock
 
 from ..reopening import Outcome, RefusalError, Reopening, TaskReceipt
+from .pinned_labels import pin_labels
 
 
 class ReopeningTests(TestCase):
     """Unit tests for battodo.tui.reopening.Reopening."""
 
     def setUp(t) -> None:
+        pin_labels(t)
         t.reopening = Reopening('a-list', 'st01ab', 'A step')
 
     def test_of_task(t) -> None:

@@ -17,6 +17,7 @@ from ..form_page import (
     Outcome,
     written_lines,
 )
+from .pinned_labels import pin_labels
 
 # The fields of a form, with the raw texts of a change.
 FIELDS = (
@@ -103,6 +104,7 @@ class FormPageTests(TestCase):
     """Unit tests for battodo.tui.form_page.FormPage, by a subclass."""
 
     def setUp(t) -> None:
+        pin_labels(t)
         t.page = task_page()
         t.subtask_page = subtask_page()
 
@@ -176,6 +178,7 @@ class AdditionPageTests(TestCase):
 
     def setUp(t) -> None:
         use_keys(t)
+        pin_labels(t)
         t.page = task_page()
         t.subtask_page = subtask_page()
 
@@ -246,6 +249,7 @@ class EditPageTests(TestCase):
 
     def setUp(t) -> None:
         use_keys(t)
+        pin_labels(t)
         t.change = Mock(
             spec=[
                 'has_title',
@@ -384,6 +388,7 @@ class AnnotationPageTests(TestCase):
 
     def setUp(t) -> None:
         use_keys(t)
+        pin_labels(t)
         annotation = Annotation('a\tlist', 'ab12cd', 'A\x1btask')
         t.page = AnnotationPage(annotation, 'agent', sentinel.write)
 
