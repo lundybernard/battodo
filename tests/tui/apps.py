@@ -4,6 +4,9 @@ Not named `*_test.py`, so the discovery pattern imports it without
 collecting it.
 """
 
+from asyncio import get_running_loop
+from collections.abc import Awaitable, Callable
+from functools import partial
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
@@ -17,6 +20,8 @@ from battodo.tui.screens import LineList
 from battodo.tui.session import Session
 from tests.config_files import enter_search_dirs
 from tests.environment import CLOCK, NOW, SOURCE_VAR, isolate_environ
+
+from .quiet import quiet
 
 
 def todo_app(t: TestCase, source: object, **settings: str) -> TodoApp:
@@ -36,7 +41,19 @@ def todo_app(t: TestCase, source: object, **settings: str) -> TodoApp:
     app = TodoApp(Session(get_config()))
     # A scroll then ends within the key press that starts it.
     app.animation_level = 'none'
+    # The test case turns on the debug mode of the loop, which slows each test.
+    get_running_loop().set_debug(False)
+    use_wait(t, partial(quiet, app))
     return app
+
+
+def use_wait(t: TestCase, wait: Callable[..., Awaitable[None]]) -> None:
+    """End each key press, and each pause without a time, with `wait`.
+
+    A test gives `wait_for_idle` of Textual for a screen that never rests.
+    """
+    for module in ('app', 'pilot'):
+        t.enterContext(patch(f'textual.{module}.wait_for_idle', wait))
 
 
 def rendered(widget: Widget) -> list[str]:

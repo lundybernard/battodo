@@ -12,7 +12,7 @@ from tests.environment import ACTOR_VAR, SOURCE_VAR
 from tests.sources import file_texts, source_dir, write
 
 from .apps import footer, painted, rendered, shown, todo_app
-from .closes import no_burst_time, no_quiet_time, settled, until, written
+from .closes import no_burst_time, no_quiet_time, unchanged, until, written
 from .form_fields import fill, focused, forms, labels, no_burst, send, typed
 from .outline_test import TASK, THREE, long_source, under_cursor
 from .task_test import write_notes
@@ -100,6 +100,7 @@ class SubtaskFormTests(IsolatedAsyncioTestCase):
                         await pilot.press('j', 'enter')
                         write(t.source, 'a-list', task)
                         await pilot.press('r', 'o')
+                        await unchanged(pilot)
                         ret = ' '.join(shown(app, '#banner').split())
                         count = forms(app)
 
@@ -111,6 +112,7 @@ class SubtaskFormTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(200, 24)) as pilot:
             await pilot.press(*OPEN)
+            await unchanged(pilot)
             ret = (forms(app), shown(app, '#banner'))
 
         t.assertEqual(ret, (0, NO_NAME))
@@ -123,6 +125,7 @@ class SubtaskFormTests(IsolatedAsyncioTestCase):
             await pilot.press('j', 'enter', 'j', 'o', 'escape')
             empty = (len(app.screen_stack), under_cursor(app))
             await pilot.press('o', 'a', 'escape')
+            await unchanged(pilot)
             asked = (forms(app), shown(app, '#banner'))
 
         t.assertEqual(empty, (2, ('[ ] Two', 'painted')))
@@ -249,6 +252,7 @@ class SubtaskAddTests(IsolatedAsyncioTestCase):
             await fill(pilot, ' ', '2026-08-31')
             await pilot.press('down')
             await send(pilot)
+            await unchanged(pilot)
             ret = (typed(app), focused(app), labels(app))
             banner = shown(app, '#banner')
 
@@ -281,6 +285,7 @@ class SubtaskAddTests(IsolatedAsyncioTestCase):
                     await pilot.press(*OPEN)
                     await fill(pilot, *texts)
                     await send(pilot)
+                    await unchanged(pilot)
                     ret = (typed(app), focused(app), labels(app))
                     banner = shown(app, '#banner')
                     refused = written(source)
@@ -315,6 +320,7 @@ class SubtaskAddTests(IsolatedAsyncioTestCase):
                     banner = shown(app, '#banner')
                     await fill(pilot, '', '', '')
                     await pilot.press('escape')
+                    await unchanged(pilot)
                     page = shown(app, '#banner')
 
                 t.assertEqual(ret, (list(FULL), LABELS))
@@ -346,6 +352,7 @@ class SubtaskAddTests(IsolatedAsyncioTestCase):
                         write(source, 'a-list')
                         write(source, name, task, *THREE)
                         await send(pilot)
+                        await unchanged(pilot)
                         banner = ' '.join(shown(app, '#banner').split())
                         target = shown(app, '#target')
                         ret = (typed(app), labels(app))
@@ -416,6 +423,7 @@ class SubtaskAddTests(IsolatedAsyncioTestCase):
             await fill(pilot, *FULL)
             with SourceLock(t.source):
                 await send(pilot)
+            await unchanged(pilot)
             ret = (typed(app), labels(app))
             banner = shown(app, '#banner')
 
@@ -437,6 +445,7 @@ class SubtaskAddTests(IsolatedAsyncioTestCase):
             await pilot.press(*OPEN)
             await fill(pilot, *FULL)
             await send(pilot)
+            await unchanged(pilot)
             ret = (typed(app), labels(app))
             banner = shown(app, '#banner')
 
@@ -462,7 +471,7 @@ class SubtaskAddTests(IsolatedAsyncioTestCase):
                 ret = (typed(app), app.return_code)
                 banner = shown(app, '#banner')
                 held = written(t.source)
-            await settled(pilot)
+            await unchanged(pilot)
             depth = len(app.screen_stack)
 
         t.assertEqual(ret, (list(FULL), None))
@@ -477,8 +486,9 @@ class SubtaskAddTests(IsolatedAsyncioTestCase):
         async with app.run_test(size=(200, 24)) as pilot:
             with SourceLock(t.source):
                 await pilot.press('j', 'enter', 'space', 'o')
-                ret = (forms(app), shown(app, '#banner'))
-            await settled(pilot)
+                banner = shown(app, '#banner')
+            await unchanged(pilot)
+            ret = forms(app)
 
-        t.assertEqual(ret[0], 0)
-        t.assertIn("closing 'One': ", ret[1])
+        t.assertEqual(ret, 0)
+        t.assertIn("closing 'One': ", banner)

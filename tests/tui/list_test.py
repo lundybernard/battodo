@@ -7,6 +7,7 @@ from battodo.tui.screens import HomeScreen, LineList
 from tests.sources import source_dir, write
 
 from .apps import cursor, footer, shown, todo_app
+from .closes import unchanged
 
 HOME = """\
 A list
@@ -64,7 +65,7 @@ class ListScreenTests(IsolatedAsyncioTestCase):
             lines = app.screen.query_one(LineList)
             lines.action_select()
             lines.action_select()
-            await pilot.pause()
+            await unchanged(pilot)
             ret = len(app.screen_stack)
 
         t.assertEqual(ret, 2)

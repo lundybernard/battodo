@@ -1,5 +1,6 @@
 """End-to-end tests of the Enter that adds a task, and of its write."""
 
+from asyncio import get_running_loop
 from functools import partial
 from threading import Event
 from typing import Any
@@ -22,6 +23,7 @@ from .closes import (
     key_at,
     no_quiet_time,
     settled,
+    unchanged,
     until,
 )
 from .form_fields import (
@@ -68,6 +70,8 @@ class AddTests(IsolatedAsyncioTestCase):
 
     async def test_record(t) -> None:
         app = todo_app(t, t.source)
+        # The debug mode refuses a call from the thread of a write.
+        get_running_loop().set_debug(True)
 
         async with app.run_test(size=(120, 24)) as pilot:
             await pilot.press('o')
@@ -140,6 +144,7 @@ class AddTests(IsolatedAsyncioTestCase):
                     await fill(pilot, title, '2026-08-31')
                     await pilot.press('down')
                     await send(pilot)
+                    await unchanged(pilot)
                     ret = (typed(app), focused(app), labels(app))
                     banner = shown(app, '#banner')
                     await pilot.press('a')
@@ -181,6 +186,7 @@ class AddTests(IsolatedAsyncioTestCase):
                     await pilot.press('o')
                     await fill(pilot, *texts)
                     await send(pilot)
+                    await unchanged(pilot)
                     ret = (typed(app), focused(app), labels(app))
                     banner = shown(app, '#banner')
                     refused = added(source)
@@ -206,6 +212,7 @@ class AddTests(IsolatedAsyncioTestCase):
             await fill(pilot, *FULL)
             (t.source / 'a-list.md').unlink()
             await send(pilot)
+            await unchanged(pilot)
             ret = (typed(app), labels(app))
             banner = shown(app, '#banner')
 
@@ -225,6 +232,7 @@ class AddTests(IsolatedAsyncioTestCase):
             await fill(pilot, *FULL)
             with SourceLock(t.source):
                 await send(pilot)
+            await unchanged(pilot)
             ret = (typed(app), labels(app))
             banner = shown(app, '#banner')
 
@@ -246,6 +254,7 @@ class AddTests(IsolatedAsyncioTestCase):
             await pilot.press('o')
             await fill(pilot, *FULL)
             await send(pilot)
+            await unchanged(pilot)
             ret = (typed(app), labels(app))
             banner = shown(app, '#banner')
             await fill(pilot, '', '', '', '')
@@ -275,7 +284,7 @@ class AddTests(IsolatedAsyncioTestCase):
                 ret = (typed(app), focused(app), app.return_code)
                 banner = shown(app, '#banner')
                 held = added(t.source)
-            await settled(pilot)
+            await unchanged(pilot)
             depth = len(app.screen_stack)
 
         t.assertEqual(ret, (list(FULL), 0, None))
@@ -324,7 +333,7 @@ class AddTests(IsolatedAsyncioTestCase):
             await until(partial(writes, app))
             await pilot.press('ctrl+q')
             quit_pressed.set()
-            await settled(pilot)
+            await unchanged(pilot)
             ret = (typed(app), app.return_code)
 
         t.assertEqual(ret, (list(FULL), None))
@@ -389,6 +398,7 @@ class EnterTests(IsolatedAsyncioTestCase):
                     await settled(pilot)
                     # No Enter waits any more.
                     await sent(pilot, app.screen)
+                    await unchanged(pilot)
                     ret = (forms(app), typed(app)[0])
 
                 t.assertEqual(ret, (1, text))
@@ -412,7 +422,7 @@ class EnterTests(IsolatedAsyncioTestCase):
                     with patch(LOOP, autospec=True):
                         for time, name in ((0.0, 'a'), *burst):
                             app.post_message(key_at(t.start + time, name))
-                        await settled(pilot)
+                        await unchanged(pilot)
                     form = app.screen
                     ret = (typed(app)[0], shown(app, '#banner'))
                     held = added(source)
@@ -447,6 +457,7 @@ class EnterTests(IsolatedAsyncioTestCase):
                         app.post_message(key_at(t.start + time, name))
                         await settled(pilot)
                         await sent(pilot, form)
+                    await unchanged(pilot)
                     ret = (typed(app)[0], shown(app, '#banner'))
 
                 t.assertEqual(ret, (text, ''))
@@ -500,8 +511,7 @@ class EnterTests(IsolatedAsyncioTestCase):
                         with patch('battodo.tui.keys._BURST', 0.25):
                             app.post_message(key_at(t.start, 'enter'))
                             app.post_message(key_at(t.start + time, 'ctrl+q'))
-                            await settled(pilot)
-                            await settled(pilot)
+                            await unchanged(pilot)
                         ret = app.return_code
 
                 t.assertEqual((ret, len(added(source))), expected)
@@ -521,6 +531,7 @@ class EnterTests(IsolatedAsyncioTestCase):
                 app.post_message(key_at(t.start + time, 'enter'))
                 await pilot.pause()
                 await sent(pilot, form)
+                await unchanged(pilot)
                 ret.append((call.call_count, typed(app)[0]))
 
         t.assertEqual(ret, [(n, 'A new task') for n in (1, 1, 1, 2)])
@@ -574,7 +585,7 @@ class EnterTests(IsolatedAsyncioTestCase):
                     app.screen.query_one(LineList).highlighted = 0
                     for time, name in keys:
                         app.post_message(key_at(t.start + time, name))
-                        await settled(pilot)
+                        await unchanged(pilot)
                         ret.append(len(app.screen_stack))
 
                 t.assertEqual(ret, expected)

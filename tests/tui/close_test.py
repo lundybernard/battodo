@@ -1,8 +1,11 @@
 """End-to-end tests of a close from the task screen."""
 
+from asyncio import get_running_loop
 from os import environ
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import Mock, patch
+
+from textual._wait import wait_for_idle
 
 from battodo.conf import get_config
 from battodo.lib import RefusalError, complete_item
@@ -10,8 +13,15 @@ from battodo.lock import SourceLock
 from tests.environment import ACTOR_VAR, NOW
 from tests.sources import fault_after_write, file_texts, write
 
-from .apps import cursor, footer, shown, styles, todo_app
-from .closes import close_source, no_quiet_time, questions, settled, written
+from .apps import cursor, footer, shown, styles, todo_app, use_wait
+from .closes import (
+    close_source,
+    no_quiet_time,
+    questions,
+    settled,
+    unchanged,
+    written,
+)
 
 SESSION = 'battodo.tui.session'
 FIELDS = """\
@@ -66,6 +76,7 @@ class QuestionScreenTests(IsolatedAsyncioTestCase):
                     in_footer = await footer(pilot)
                     marks = styles(app.screen.query_one('#question'), 2)
                     await pilot.press(leave)
+                    await unchanged(pilot)
                     depth = len(app.screen_stack)
                     page = shown(app, '#task').splitlines()[0]
 
@@ -156,6 +167,9 @@ class QuestionScreenTests(IsolatedAsyncioTestCase):
         ):
             with t.subTest(label, width=width):
                 app = todo_app(t, t.source)
+                if width == 4:
+                    # The page of the task repeats its layout without an end.
+                    use_wait(t, wait_for_idle)
 
                 async with app.run_test(size=(start, 8)) as pilot:
                     await pilot.press('j', 'enter', 'd')
@@ -175,6 +189,7 @@ class QuestionScreenTests(IsolatedAsyncioTestCase):
             await pilot.press('j', 'enter', 'd')
             app.screen.query_one('#question').text_select_all()
             await pilot.press('ctrl+c')
+            await unchanged(pilot)
             ret = app.clipboard.splitlines()
             code = app.return_code
 
@@ -203,6 +218,7 @@ class QuestionScreenTests(IsolatedAsyncioTestCase):
 
                 async with app.run_test(size=(200, 24)) as pilot:
                     await pilot.press(*keys)
+                    await unchanged(pilot)
                     depth = len(app.screen_stack)
                     banner = shown(app, '#banner')
                     await pilot.press('r')
@@ -218,6 +234,7 @@ class QuestionScreenTests(IsolatedAsyncioTestCase):
             await pilot.press('j', 'enter')
             write(t.source, 'a-list')
             await pilot.press('r', 'd', 'x')
+            await unchanged(pilot)
             depth = len(app.screen_stack)
 
         t.assertEqual((depth, app.return_code), (2, None))
@@ -229,7 +246,7 @@ class QuestionScreenTests(IsolatedAsyncioTestCase):
             await pilot.press('j', 'enter')
             for key in ('d', 'x', 'd'):
                 app.simulate_key(key)
-            await pilot.pause()
+            await unchanged(pilot)
             ret = questions(app)
 
         t.assertEqual(ret, 1)
@@ -256,6 +273,8 @@ class WriteTests(IsolatedAsyncioTestCase):
                 with t.subTest(key, opener=opener):
                     source = close_source(t)
                     app = todo_app(t, source)
+                    # The debug mode refuses a call from the thread of a write.
+                    get_running_loop().set_debug(True)
 
                     async with app.run_test() as pilot:
                         await pilot.press(*opener, key, 'y')
@@ -298,7 +317,7 @@ class WriteTests(IsolatedAsyncioTestCase):
                 ret = (questions(app), shown(app, '#banner'))
                 title = shown(app, '#task').splitlines()[0]
                 held = written(t.source)
-            await settled(pilot)
+            await unchanged(pilot)
             after = (len(app.screen_stack), shown(app, '#task'))
             last = shown(app, '#banner')
 
@@ -323,6 +342,7 @@ class WriteTests(IsolatedAsyncioTestCase):
             with SourceLock(t.source):
                 await pilot.press('j', 'enter', 'd', 'y')
                 await settled(pilot)
+            await unchanged(pilot)
             ret = (len(app.screen_stack), shown(app, '#task')[:13])
             banner = shown(app, '#banner')
 
@@ -375,7 +395,7 @@ class WriteTests(IsolatedAsyncioTestCase):
                     write(source, 'a-list')
                     write(source, name, line)
                     await pilot.press('y')
-                    await settled(pilot)
+                    await unchanged(pilot)
                     depth = len(app.screen_stack)
                     page = shown(app, '#task').split('\n')
                     banner = shown(app, '#banner')
@@ -408,7 +428,7 @@ class WriteTests(IsolatedAsyncioTestCase):
                         exact_id=True,
                     )
                     await pilot.press('y')
-                    await settled(pilot)
+                    await unchanged(pilot)
                     banner = shown(app, '#banner')
 
                 writers = [front_end for *_, front_end in written(source)]
@@ -427,7 +447,7 @@ class WriteTests(IsolatedAsyncioTestCase):
                 '  - [ ] A new step',
             )
             await pilot.press('y')
-            await settled(pilot)
+            await unchanged(pilot)
             page = shown(app, '#task')
             banner = shown(app, '#banner')
 
@@ -456,7 +476,7 @@ class WriteTests(IsolatedAsyncioTestCase):
 
                 async with app.run_test(size=(200, 24)) as pilot:
                     await pilot.press('j', 'enter', 'd', 'y')
-                    await settled(pilot)
+                    await unchanged(pilot)
                     depth = len(app.screen_stack)
                     banner = shown(app, '#banner')
 

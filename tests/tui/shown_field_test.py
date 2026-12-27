@@ -6,7 +6,7 @@ from textual.widgets import Input
 from textual.widgets.input import Selection
 
 from .apps import rendered, shown, todo_app
-from .closes import close_source, settled
+from .closes import close_source, settled, unchanged
 from .form_fields import added, fill, forms, no_burst, send
 
 TITLE = 'A\u202e[b]\u200bé文 task'
@@ -114,6 +114,7 @@ class ShownFieldTests(IsolatedAsyncioTestCase):
             cut = (app.clipboard, field.value)
             await fill(pilot, 'a\ud800b')
             await send(pilot)
+            await unchanged(pilot)
             ret = (forms(app), field.value, app.return_code)
 
         t.assertEqual(copied, 'a\ufffdb\ufffd')

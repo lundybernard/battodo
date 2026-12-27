@@ -3,6 +3,7 @@
 from unittest import IsolatedAsyncioTestCase
 
 from .apps import todo_app
+from .closes import unchanged
 
 
 class TodoAppTests(IsolatedAsyncioTestCase):
@@ -41,6 +42,7 @@ class TodoAppTests(IsolatedAsyncioTestCase):
 
         async with app.run_test() as pilot:
             await pilot.press('ctrl+p')
+            await unchanged(pilot)
             ret = len(app.screen_stack)
 
         t.assertEqual(ret, 1)

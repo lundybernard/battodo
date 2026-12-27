@@ -13,6 +13,7 @@ from battodo.tui.screens import LineList
 from tests.sources import source_dir, write
 
 from .apps import painted, rendered, shown, styles, todo_app
+from .closes import unchanged
 from .task_test import scroll, write_notes
 
 TASK = '- [ ] A task [ID:ab12cd]'
@@ -108,8 +109,8 @@ class TaskTextTests(IsolatedAsyncioTestCase):
                     with late_scroll(app):
                         for key in keys:
                             app.simulate_key(key)
-                            await pilot.pause()
-                            await pilot.pause()
+                            # A pause without a time waits for the scroll.
+                            await pilot.pause(0.1)
                     await pilot.wait_for_animation()
                     await pilot.pause()
                     ret = under_cursor(app)
@@ -362,6 +363,7 @@ class TaskTextTests(IsolatedAsyncioTestCase):
             await pilot.press('j', 'enter', 'j')
             page = shown(app, '#task')
             await pilot.press('enter', 'l', 'o', 'a')
+            await unchanged(pilot)
             same = (len(app.screen_stack), shown(app, '#task') == page)
             line = under_cursor(app)
             await pilot.press('d')
@@ -403,6 +405,7 @@ class TaskTextTests(IsolatedAsyncioTestCase):
             await pilot.click(three)
             line = under_cursor(app)
             await pilot.click(heading)
+            await unchanged(pilot)
             same = under_cursor(app)
             depth = len(app.screen_stack)
             await pilot.press('k')
@@ -423,6 +426,7 @@ class TaskTextTests(IsolatedAsyncioTestCase):
             await pilot.hover(two, offset=(7, 0))
             await pilot.mouse_up(two, offset=(7, 0))
             await pilot.press('ctrl+c')
+            await unchanged(pilot)
             ret = app.clipboard
             line = under_cursor(app)
             code = app.return_code
