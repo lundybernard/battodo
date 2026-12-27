@@ -17,7 +17,7 @@ PINNED = {
     'first': ('g',),
     'last': ('G',),
     'open': ('l',),
-    'back': ('h', 'escape'),
+    'back': ('h', 'left', 'escape'),
     'every_list': ('a',),
     'tick': ('space',),
     'done': ('d',),

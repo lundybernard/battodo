@@ -1,7 +1,7 @@
 """End-to-end tests of the shipped key table, on each kind of page.
 
 A page opens by the keys of the table, so a change of a key changes nothing
-here.
+here, but for the left and the right arrow.
 """
 
 from string import punctuation
@@ -20,6 +20,7 @@ from tests.sources import source_dir, write
 
 from .apps import footer, table_app
 from .closes import no_quiet_time, no_text_pause
+from .form_fields import typed
 from .outline_test import TASK, THREE
 
 LINES = ('down', 'up', 'first', 'last')
@@ -107,14 +108,76 @@ class ShippedKeysTests(IsolatedAsyncioTestCase):
                 found = {
                     key: each.binding.id for key, each in bindings.items()
                 }
+                # A widget of Textual binds `left` to a scroll, and passes it
+                # on where its text is not wide: `test_left` presses it.
                 expected = [
-                    (key, row) for row in rows for key in TABLE[row].keys
-                ]
+                    (key, row)
+                    for row in rows
+                    for key in TABLE[row].keys
+                        if key != 'left'
+                ]  # fmt: skip
                 ret = [(key, found.get(key)) for key, _ in expected]
                 t.assertEqual(ret, expected)
 
             with t.subTest('the footer fits 80 columns', page=page):
                 t.assertNotIn('', shown)
+
+    async def test_left(t) -> None:
+        for page in ('list', 'task', 'history', 'help'):
+            with t.subTest('left goes back', page=page):
+                steps, _ = PAGES[page]
+                app = table_app(t, t.source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press(*(key_of(step) for step in steps))
+                    *below, _ = app.screen_stack
+                    await pilot.press('left')
+                    ret = list(app.screen_stack)
+
+                t.assertEqual(ret, below)
+
+    async def test_right(t) -> None:
+        for label, steps, opened in (
+            ('a list, from the home screen', (), 'ListScreen'),
+            ('a task, from the home screen', ('down',), 'TaskScreen'),
+            ('a task, from its list', ('enter',), 'TaskScreen'),
+        ):
+            with t.subTest(label):
+                app = table_app(t, t.source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press(*steps, 'right')
+                    ret = type(app.screen).__name__
+
+                t.assertEqual(ret, opened)
+
+    async def test_other_arrows(t) -> None:
+        for page, key in (
+            ('home', 'left'),
+            ('question', 'left'),
+            ('question', 'right'),
+        ):
+            with t.subTest('the key does nothing', page=page, key=key):
+                steps, _ = PAGES[page]
+                app = table_app(t, t.source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press(*(key_of(step) for step in steps))
+                    before = list(app.screen_stack)
+                    await pilot.press(key)
+                    ret = list(app.screen_stack)
+
+                t.assertEqual(ret, before)
+
+        with t.subTest('each key moves the cursor of a field'):
+            app = table_app(t, t.source)
+
+            async with app.run_test(size=(80, 24)) as pilot:
+                await pilot.press(key_of('add'), *'ab', 'left', 'c')
+                await pilot.press('right', 'd')
+                title = typed(app)[0]
+
+            t.assertEqual(title, 'acbd')
 
     def test_names(t) -> None:
         for key in names(*TABLE):

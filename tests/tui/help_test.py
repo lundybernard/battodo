@@ -41,7 +41,7 @@ class HelpScreenTests(IsolatedAsyncioTestCase):
                 (
                     'Keys of the home screen',
                     'j/↓      move down',
-                    'l/⏎      open the list or the task',
+                    'l/→/⏎    open the list or the task',
                     'J        scroll a long message at the top down',
                 ),
             ),
@@ -49,8 +49,8 @@ class HelpScreenTests(IsolatedAsyncioTestCase):
                 'list',
                 (
                     'Keys of a list',
-                    'l/⏎      open the list or the task',
-                    'h/esc    go back',
+                    'l/→/⏎    open the list or the task',
+                    'h/←/esc  go back',
                 ),
             ),
             (

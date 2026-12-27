@@ -9,7 +9,13 @@ from unittest import TestCase
 from battodo.tui.key_table import TABLE, Act
 
 README = Path(__file__).parents[2] / 'README.md'
-SIGNS = {'down': '↓', 'up': '↑', 'question_mark': '?'}
+SIGNS = {
+    'down': '↓',
+    'up': '↑',
+    'left': '←',
+    'right': '→',
+    'question_mark': '?',
+}
 
 
 class KeyReadmeTests(TestCase):

@@ -158,7 +158,7 @@ HELP = """\
  d        on a task: complete it, after a question
  x        on a task: scratch it, after a question
  i        on a task: open its history, the newest event first
- h/esc    go back
+ h/←/esc  go back
  ?        show the keys of the page, or go back from them
  q/^c/^q  quit. While text is selected, ctrl+c copies it
 
