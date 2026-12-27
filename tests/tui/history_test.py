@@ -1,6 +1,7 @@
 """End-to-end tests of the history screen, with no terminal behind it."""
 
 from pathlib import Path
+from string import ascii_lowercase
 from typing import Any
 from unittest import IsolatedAsyncioTestCase
 
@@ -158,6 +159,143 @@ class HistoryScreenTests(IsolatedAsyncioTestCase):
             # The height of the headline has room for its last letter.
             t.assertEqual((width, words), (1, ['2026-10-02', 'Added']))
 
+    async def test_copy(t) -> None:
+        gap = ' ' * 40
+        # The screen shows four of these words on a line.
+        words = ' '.join(f'word{letter}' for letter in 'abcdefghijkl')
+        # A detail starts at x=12, and each later part of a line at x=14.
+        for label, note, start, end, expected in (
+            (
+                'a line that wraps, then a line of the text',
+                f'{words}\x1b[2J\nlast',
+                (12, 0),
+                (18, 4),
+                f'{words}\ufffd[2J\n  last',
+            ),
+            (
+                'from the middle of a part to that of a later one',
+                words,
+                (16, 0),
+                (17, 2),
+                f'{words[4:48]}word',
+            ),
+            (
+                'from the indent of a part to that of the next one',
+                words,
+                (13, 1),
+                (12, 2),
+                'worde wordf wordg wordh ',
+            ),
+            (
+                'a word that is wider than the screen',
+                'word' * 12,
+                (12, 0),
+                (37, 1),
+                'word' * 12,
+            ),
+            (
+                'a gap that is wider than the screen',
+                f'One{gap}two',
+                (12, 0),
+                (37, 1),
+                f'One{gap}two',
+            ),
+            (
+                'a tab, as the screen shows it',
+                f'One\t{words}',
+                (12, 0),
+                (37, 3),
+                f'One     {words}',
+            ),
+            (
+                'a word that misses the end of a row by one cell',
+                f'{"a" * 23} b {"c" * 22} last',
+                (16, 1),
+                (17, 2),
+                f'{"c" * 22} last',
+            ),
+        ):
+            with t.subTest(label):
+                event = ('TaskAnnotated', {'attrs': {'note': note}})
+                write_events(t.source, event)
+                app = todo_app(t, t.source)
+
+                async with app.run_test(size=(40, 24)) as pilot:
+                    await open_history(pilot)
+                    await select(pilot, start, end)
+                    await pilot.press('ctrl+c')
+                    ret = app.clipboard
+
+                t.assertEqual(ret, expected)
+
+        with t.subTest('from a headline that wraps to its details'):
+            kind = 'An event that has a long name'
+            write_events(t.source, (kind, {'attrs': {'note': words}}))
+            app = todo_app(t, t.source)
+
+            async with app.run_test(size=(40, 24)) as pilot:
+                await open_history(pilot)
+                await select(pilot, (0, 0), (17, 1), first='#events > *')
+                await pilot.press('ctrl+c')
+                ret = app.clipboard
+
+            headline = f"2026-10-02  Unknown event '{kind}'"
+            t.assertEqual(ret, f'{headline}\n{words[:27]}')
+
+        line = f'{"word " * 8}end'
+        # A row shows ten of these words at 80 columns, and four at 40.
+        words = ' '.join(f'word{letter}' for letter in ascii_lowercase)
+        for label, note, start, end, widths, expected in (
+            (
+                'a part that is gone from a wider screen',
+                line,
+                (12, 1),
+                (37, 1),
+                (40, 80),
+                '',
+            ),
+            (
+                'to a part that is gone from a wider screen',
+                line,
+                (12, 0),
+                (37, 1),
+                (40, 80),
+                line,
+            ),
+            (
+                'to a place behind the end of a narrower row',
+                words,
+                (12, 0),
+                (70, 0),
+                (80, 40),
+                'worda wordb wordc wordd',
+            ),
+            (
+                'from a place behind the end of a narrower row',
+                words,
+                (60, 1),
+                (20, 2),
+                (80, 40),
+                # The space stands where the row ends.
+                ' wordi w',
+            ),
+        ):
+            with t.subTest(label):
+                event = ('TaskAnnotated', {'attrs': {'note': note}})
+                write_events(t.source, event)
+                app = todo_app(t, t.source)
+                before, after = widths
+
+                async with app.run_test(size=(before, 24)) as pilot:
+                    await open_history(pilot)
+                    await select(pilot, start, end)
+                    await pilot.resize_terminal(after, 24)
+                    await pilot.press('ctrl+c')
+                    code = app.return_code
+                    ret = app.clipboard
+
+                t.assertEqual((ret, code), (expected, None))
+
     async def test_styles(t) -> None:
         write_events(t.source, ADD)
         app = todo_app(t, t.source)
@@ -313,6 +451,20 @@ async def open_history(pilot: Pilot[None]) -> None:
     """Open the history of the first task."""
     await pilot.press('j', 'enter', 'i')
     await pilot.pause()
+
+
+async def select(
+    pilot: Pilot[None],
+    start: tuple[int, int],
+    end: tuple[int, int],
+    first: str = '.details',
+) -> None:
+    """Drag the mouse from the widget `first` to the details of an event."""
+    details = pilot.app.screen.query('.details').first()
+    start_widget = pilot.app.screen.query(first).first()
+    await pilot.mouse_down(start_widget, offset=start)
+    await pilot.hover(details, offset=end)
+    await pilot.mouse_up(details, offset=end)
 
 
 def write_events(source: Path, *events: tuple[str, dict[str, Any]]) -> None:
