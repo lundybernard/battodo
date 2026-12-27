@@ -3,14 +3,19 @@
 Each test changes rows of the table, as a user of the repository does.
 """
 
+from functools import partial
+from pathlib import Path
 from time import monotonic
 from unittest import IsolatedAsyncioTestCase
+from unittest.mock import patch
 
+from battodo.lock import SourceLock
 from battodo.tui.app import TodoApp
 from battodo.tui.task_screen import TaskScreen
 from tests.pinned_keys import PINNED, pin_keys
 from tests.sources import source_dir, write
 
+from .add_test import LOOP, writes
 from .apps import footer, shown, table_app
 from .closes import (
     after_real_keys,
@@ -18,9 +23,10 @@ from .closes import (
     no_quiet_time,
     settled,
     unchanged,
+    until,
     written,
 )
-from .form_fields import fill, forms, no_burst, send
+from .form_fields import fill, forms, no_burst, send, typed
 from .outline_test import TASK, THREE
 from .tick_test import press_at
 
@@ -237,6 +243,58 @@ class RebindTests(IsolatedAsyncioTestCase):
         t.assertEqual(prompt, 'Press / to confirm, or n to go back.')
         t.assertEqual(question_hint, 'Wait a moment, then press / again.')
 
+    async def test_quit(t) -> None:
+        start = after_real_keys()
+        # A `q` is a letter of a title too, so it ends no form.
+        pin_keys(t, {**PINNED, 'quit': ('f10', 'q')})
+        with t.subTest('during a write'):
+            app = f10_app(t, t.source)
+
+            async with app.run_test() as pilot:
+                await pilot.press('o')
+                await fill(pilot, 'A title')
+                with SourceLock(t.source):
+                    await pilot.press('enter')
+                    await until(partial(writes, app))
+                    await pilot.press('f10')
+                    during = app.return_code
+                await unchanged(pilot)
+                after = app.return_code
+
+            t.assertEqual((during, after), (None, 0))
+            t.assertEqual(len(written(t.source)), 1)
+
+        with t.subTest('soon after an Enter'):
+            app = f10_app(t, t.source)
+
+            # The timer of the wait never ends here.
+            with patch(LOOP, autospec=True):
+                async with app.run_test() as pilot:
+                    await pilot.press('o')
+                    await fill(pilot, 'A title')
+                    with patch('battodo.tui.keys._BURST', 0.25):
+                        await press_at(pilot, start, 'enter')
+                        await press_at(pilot, start + 0.125, 'f10')
+                        await unchanged(pilot)
+                    ret = (forms(app), typed(app)[0], app.return_code)
+
+            t.assertEqual(ret, (1, 'A title', None))
+
+        with t.subTest('without a focus'):
+            app = f10_app(t, t.source)
+
+            async with app.run_test() as pilot:
+                await pilot.press('o')
+                app.screen.set_focus(None)
+                await pilot.press('q', 'q')
+                await unchanged(pilot)
+                before = (typed(app)[0], app.return_code)
+                app.screen.set_focus(None)
+                await pilot.press('f10')
+                after = app.return_code
+
+            t.assertEqual((before, after), (('q', None), 0))
+
     async def test_second_key(t) -> None:
         start = after_real_keys()
         pin_keys(t, SECOND)
@@ -264,6 +322,17 @@ class RebindTests(IsolatedAsyncioTestCase):
                 t.assertEqual(hint, 'Wait a moment, then press o again.')
                 t.assertEqual(form_keys, ['⏎ ^s Save', 'esc Back'])
                 t.assertEqual(count, 1)
+
+
+def f10_app(t: IsolatedAsyncioTestCase, source: Path) -> TodoApp:
+    """The application of a table that holds `f10` as a key of `quit`.
+
+    The class got its `q` at its import. In a form, Textual drops that binding
+    before it reads the new keys, so the test binds `f10` itself.
+    """
+    app = table_app(t, source)
+    app.bind('f10', 'quit')
+    return app
 
 
 def first_line(app: TodoApp, selector: str) -> str:
