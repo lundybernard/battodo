@@ -33,17 +33,18 @@ _TONES = r'\U0001f3fb-\U0001f3ff'
 # them.
 _TONED = r'\u261d\u26f9\u270a-\u270d\U0001f385-\U0001f3fa\U0001f400-\U0001faff'
 # Each run of marks without a width of their own. An ordinary word of Burmese
-# holds five marks in a row, so the marks with a width do not count. No block
-# from U+1F000 on holds a mark, but for the selectors of `_HIDDEN`.
+# holds five marks in a row, so the marks with a width do not count. From
+# U+1F000 on, only `_SELECTORS` are marks.
 _MARK_RUNS = ''.join(
     character if category(character) in ('Mn', 'Me') else ' '
     for code in range(0x1F000)
     for character in chr(code)
 ).split()
 _MARK_RANGES = [f'{run[0]}-{run[-1]}' for run in _MARK_RUNS]
+_SELECTORS = r'\U000e0100-\U000e01ef'
 # The vowels and the finals of Hangul, which have no width either.
 _JAMO = r'\u1161-\u11ff\ud7b0-\ud7fb'
-_MARKS = _JAMO + ''.join(_MARK_RANGES)
+_MARKS = _JAMO + _SELECTORS + ''.join(_MARK_RANGES)
 # Each character that `_UNSAFE` can replace. A search tries each range above
 # U+FFFF in turn, so one wide range stands there for those of the marks.
 _SUSPECTS = (
