@@ -48,6 +48,10 @@ class FormBox(TextArea):
         self.move_cursor(self.document.end)
         self.app.cursor_position = place
 
+    def _show_cursor(self) -> None:
+        """Scroll the box, and then the form, no further than the cursor."""
+        raise NotImplementedError
+
     @property
     def raw_text(self) -> str:
         """The text as the user typed it, or as the task holds it.

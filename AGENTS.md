@@ -284,10 +284,10 @@ neither reason can go stale, and nothing reports it.
   | Question | `close`, `confirm`, `last_tick`, `reopen`, `look` |
   | Task form | `form`, `add`, `leave`, `paste`, `shown_field`, `look` |
   | Sub-task form | `subtask_form`, `subtask_guard`, `leave` |
-  | Task form and sub-task form, description | `add_description` |
+  | Task form and sub-task form, description | `add_description`, `box_view` |
   | Edit form | `edit_form`, `edit_change`, `edit_guard`, `edit_subtask` |
   | Edit form, a leave and a quit | `leave` |
-  | Edit form, description | `description`, `form_box` |
+  | Edit form, description | `description`, `form_box`, `box_view` |
   | Task form, sub-task form and edit form, an undo | `box_undo` |
   | Task form and edit form, a control character | `control_character` |
   | Every screen, its keys | `rebind`, `shipped_keys` |
