@@ -1,3 +1,5 @@
+from sys import maxunicode
+from unicodedata import category
 from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
@@ -101,6 +103,11 @@ CASES = (
         '\U0001e900' + '\U0001e944' * 4 + '\ufffd',
     ),
     (
+        'marks and selectors in one row',
+        'e\u0301\U000e0100\u0301\U000e0100\u0301',
+        'e\u0301\ufffd\u0301\ufffd\ufffd',
+    ),
+    (
         'a Hangul syllable in three parts',
         '\u1112\u1161\u11ab',
         '\u1112\u1161\u11ab',
@@ -177,6 +184,32 @@ class InPlaceTests(TestCase):
             with t.subTest(label):
                 ret = in_place(text)
                 t.assertEqual(ret, expected)
+
+    def test_marks(t) -> None:
+        """The marks of Unicode count in a row, and two other classes do.
+
+        Those are the vowels and finals of Hangul, and the non-joiner.
+        """
+        every = [chr(code) for code in range(maxunicode + 1)]
+        marks = {
+            each
+            for each in every
+                if category(each) in ('Mn', 'Me')
+        }  # fmt: skip
+        jamo = map(chr, range(0x1161, 0x1200))
+        more_jamo = map(chr, range(0xD7B0, 0xD7FC))
+        # The mark after four characters that count gets a replacement.
+        rows = ''.join(f'{each * 4}\u0301 ' for each in every)
+
+        ret = in_place(rows)
+
+        lasts = zip(every, ret[4::6], strict=True)
+        counted = {
+            each
+            for each, last in lasts
+                if last == '\ufffd'
+        }  # fmt: skip
+        t.assertEqual(counted, {*marks, *jamo, *more_jamo, '\u200c'})
 
 
 class InPlaceLinesTests(TestCase):
