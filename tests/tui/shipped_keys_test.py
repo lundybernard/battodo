@@ -198,16 +198,6 @@ class ShippedKeysTests(IsolatedAsyncioTestCase):
                 ret = character(key) or '\x00'
                 t.assertFalse(ret.isprintable())
 
-    def test_tick(t) -> None:
-        for key in names('tick'):
-            with t.subTest('the key types a character', key=key):
-                ret = character(key)
-                t.assertIsNotNone(
-                    ret,
-                    'the guard of a tick refuses each press of this key: give '
-                    'the row `tick` a letter, a digit or `space`',
-                )
-
 
 def key_of(step: str) -> str:
     """The first key of an action, or `step` if it is a fixed key."""

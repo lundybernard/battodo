@@ -28,7 +28,7 @@ from .closes import (
 )
 from .form_fields import fill, forms, no_burst, send, typed
 from .outline_test import TASK, THREE
-from .tick_test import press_at
+from .tick_test import click_key, press_at
 
 SWAPPED = {
     **PINNED,
@@ -218,6 +218,66 @@ class RebindTests(IsolatedAsyncioTestCase):
                     ret = (hint, len(written(source)), forms(app))
 
                 t.assertEqual(ret, expected)
+
+    async def test_tick(t) -> None:
+        start = after_real_keys()
+        # A key that types no character, and one that types its own name.
+        for key in ('f5', 't'):
+            hint = (f'Wait a moment, then press {key} again.', 0)
+            pin_keys(t, {**PINNED, 'tick': (key,)})
+
+            with t.subTest(
+                'a press ticks, but not soon after a text', key=key
+            ):
+                source = source_dir(t)
+                write(source, 'a-list', TASK, *THREE)
+                app = table_app(t, source)
+                ret = []
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press('j', 'enter')
+                    for time, name in (
+                        (0.0, 'r'),
+                        (1.0, 'j'),
+                        (1.875, key),
+                        (3.0, key),
+                    ):
+                        await press_at(pilot, start + time, name)
+                        await unchanged(pilot)
+                        ret.append(
+                            (shown(app, '#banner'), len(written(source)))
+                        )
+
+                ticked = ("'Two' is completed", 1)
+                t.assertEqual(ret, [('', 0), ('', 0), hint, ticked])
+
+            with t.subTest('a click on the footer never ticks', key=key):
+                source = source_dir(t)
+                write(source, 'a-list', TASK, *THREE)
+                app = table_app(t, source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press('j', 'enter', 'j')
+                    await click_key(pilot, key)
+                    await unchanged(pilot)
+                    clicked = (shown(app, '#banner'), len(written(source)))
+
+                t.assertEqual(clicked, hint)
+
+            with t.subTest('two clicks that wait together', key=key):
+                source = source_dir(t)
+                write(source, 'a-list', TASK, *THREE)
+                app = table_app(t, source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press('j', 'enter', 'j')
+                    # What a click on the footer calls.
+                    app.simulate_key(key)
+                    app.simulate_key(key)
+                    await unchanged(pilot)
+                    clicked = (shown(app, '#banner'), len(written(source)))
+
+                t.assertEqual(clicked, hint)
 
     async def test_character(t) -> None:
         start = after_real_keys()

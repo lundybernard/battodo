@@ -410,13 +410,7 @@ class TickGuardTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press('j', 'enter', 'j')
-            (key,) = [
-                each
-                for each in app.screen.query('FooterKey')
-                    if getattr(each, 'key', '') == 'space'
-            ]  # fmt: skip
-            await pilot.click(key)
-            await settled(pilot)
+            await click_key(pilot, 'space')
             banner = shown(app, '#banner')
             rows = app.screen.query('#task > Static')
             await pilot.click(rows[3])
@@ -476,6 +470,17 @@ async def press_at(pilot: Pilot[None], time: float, name: str) -> None:
     """Press a key at `time`, and wait for the end of a write."""
     pilot.app.post_message(a_key(time, name))
     await pilot.pause()
+    await settled(pilot)
+
+
+async def click_key(pilot: Pilot[None], name: str) -> None:
+    """Click a key of the footer, and wait for the end of a write."""
+    (key,) = [
+        each
+        for each in pilot.app.screen.query('FooterKey')
+            if getattr(each, 'key', '') == name
+    ]  # fmt: skip
+    await pilot.click(key)
     await settled(pilot)
 
 
