@@ -74,9 +74,9 @@ goes up to the fields. A second `G` goes to the end of the notes, and a second
 `g` to the title. While the cursor stands above the screen, `k` scrolls up by
 one line, so you can read the notes upward. While the cursor stands below the
 screen, `j` scrolls down by one line. A click puts the cursor on a subtask. The
-keys `d`, `x` and `e` act on the task of the page, not on the subtask under the
-cursor. After a new read, the cursor stands on the same subtask, or on the
-nearest one that is left.
+keys `d`, `x`, `e` and `n` act on the task of the page, not on the subtask
+under the cursor. After a new read, the cursor stands on the same subtask, or
+on the nearest one that is left.
 
 A `space` completes the subtask under the cursor, and the page stays open. A
 subtask that repeats is then open again, with its next due date. If the tick
@@ -201,7 +201,7 @@ page stays open, and the line at the top names each field that you changed,
 with its new text. Of a description, it shows the first line. A task without
 an id opens no form.
 
-In each form, the description is a box of several lines. The cursor starts at
+In a form, the description is a box of several lines. The cursor starts at
 the end of the text. `↑` and `↓` move between the lines. There, `enter` starts
 a line and `ctrl+s` saves. To save without a chord, press `tab`, which goes to
 the title, and then `enter`. A paste keeps its line breaks. A list keeps no
@@ -247,8 +247,20 @@ the source, and the write can wait some seconds for the lock. The UI does not
 see a change by another writer in that time, and your text replaces it if both
 changed the same field. The journal keeps it.
 
+On a task, `n` opens a form for a new note, after the same time without a key
+as `o`. The form names the task and its list, and it has one field of one
+line, because a note holds no line break. A note without a text is not saved.
+The save writes the note to the journal and changes no field of the task, as
+[`note` on the command line](#notes-on-a-task) does. The page of the task and
+its history then show the note. A saved note stays, because no command takes a
+note back. A task without an id opens no form. If the task is closed, or if
+its title or its list changed, the UI does what it does for a new subtask, and
+your text stays in the form. A line that you type by accident can add a note
+too, as it can add a subtask after an `o`. For a note on a subtask, use the
+command line.
+
 A field shows one `�` for each character that a screen cannot show, and the
-form tells you so. The text of the task keeps the character itself. The form
+form tells you so. The stored text keeps the character itself. The form
 refuses a new or changed text that holds a control character, but it takes the
 tabs and the line breaks of a description. In a paste, a character that ends a
 line, such as a form feed, becomes a line break in a description. In another

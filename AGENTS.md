@@ -294,7 +294,7 @@ neither reason can go stale, and nothing reports it.
   | Task form and edit form, a control character | `control_character` |
   | Every screen, its keys | `rebind`, `shipped_keys` |
 
-  The modules of a form also test the key that opens it. The three forms
+  The modules of a form also test the key that opens it. The forms
   share `forms.py`. Every screen depends on `app.py`, `key_table.py`,
   `keys.py`, `page_screen.py` and `tui.tcss`, so the task `tui` tests a
   change of one of these.
