@@ -295,6 +295,7 @@ class Session:
                 title=addition.title,
                 due=addition.due or None,
                 tags=addition.tags or None,
+                description=addition.description or None,
                 exact_id=True,
             )
         return add_item(
@@ -306,6 +307,7 @@ class Session:
             due=addition.due or None,
             priority=addition.priority or None,
             tags=addition.tags or None,
+            description=addition.description or None,
         )
 
     def edit(self, edit: Edit) -> Outcome:
