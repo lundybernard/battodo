@@ -6,9 +6,10 @@ from unittest import IsolatedAsyncioTestCase
 from battodo.tui.screens import HomeScreen, LineList
 from tests.sources import source_dir, write
 
-from .apps import cursor, footer, shown, todo_app
+from .apps import cursor, footer, shown, todo_app, toned
 from .closes import unchanged
 from .lines import cursor_title
+from .outline_test import colors
 
 HOME = """\
 A list
@@ -58,6 +59,35 @@ class ListScreenTests(IsolatedAsyncioTestCase):
 
                 t.assertEqual(home, HOME)
                 t.assertEqual(ret, (heading, lines))
+
+    async def test_late_task(t) -> None:
+        write(
+            t.source,
+            'a-list',
+            '- [ ] Late [P:4] [DUE:2026-08-04]',
+            '- [ ] Due on the day [P:2] [DUE:2026-08-05]',
+            '- [ ] Not dated [P:1]',
+        )
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(70, 24)) as pilot:
+            await unchanged(pilot)
+            lines = app.screen.query_one(LineList)
+            home = [toned(lines, y) for y in range(1, 4)]
+            await pilot.press('enter')
+            await unchanged(pilot)
+            lines = app.screen.query_one(LineList)
+            ret = [toned(lines, y) for y in range(3)]
+            grounds = colors(lines, 0)
+            await pilot.press('j')
+            below = toned(lines, 0)
+
+        t.assertEqual(home, [['OVERDUE'], [], []])
+        # The cursor stands on the line of the late task, then below it.
+        t.assertEqual(ret, [['OVERDUE'], [], []])
+        # The background of the cursor line, and that of the date.
+        t.assertEqual(len(grounds), 2)
+        t.assertEqual(below, ['OVERDUE'])
 
     async def test_open_twice(t) -> None:
         app = todo_app(t, t.source)

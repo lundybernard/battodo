@@ -250,9 +250,15 @@ def _line_visual(line: Line) -> Visual:
 
 
 class CellRow(Visual):
-    """One cell for each of COLUMNS, on one line of the width it gets."""
+    """One cell for each of COLUMNS, on one line of the width it gets.
 
-    def __init__(self, cells: Iterable[str]) -> None:
+    Each of `tones` is a name in TONES, or '' for a cell in the plain style.
+    A row without `tones` is plain.
+    """
+
+    def __init__(
+        self, cells: Iterable[str], tones: Iterable[str] = ()
+    ) -> None:
         self._cells = list(cells)
 
     def render_strips(

@@ -76,6 +76,20 @@ def styles(widget: Widget, y: int) -> list[str]:
     ]  # fmt: skip
 
 
+def toned(widget: Widget, y: int) -> list[str]:
+    """Each text on the line `y` of `widget` in another style than its start."""
+    texts = [part for part in widget.render_line(y) if part.text.strip()]
+    # The style of a part also holds its place on the line.
+    looks = [
+        part.style and part.style.clear_meta_and_links() for part in texts
+    ]
+    return [
+        part.text
+        for part, look in zip(texts, looks)
+            if look != looks[0]
+    ]  # fmt: skip
+
+
 def shown(app: App[None], selector: str) -> str:
     """The lines with text of the one widget that `selector` names.
 
