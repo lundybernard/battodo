@@ -9,6 +9,7 @@ from unittest.mock import patch
 from textual.widget import Widget
 
 from battodo.tui.app import TodoApp
+from battodo.tui.page_screen import Banner
 from battodo.tui.screens import LineList
 from tests.sources import source_dir, write
 
@@ -319,6 +320,21 @@ class TaskTextTests(IsolatedAsyncioTestCase):
         t.assertEqual(lines, [(True, one), (False, one)])
         # The user reads the head of the task, above the cursor.
         t.assertEqual(places, [(True, 0), (False, 0)])
+
+    async def test_late_banner(t) -> None:
+        *_, last = long_source(t.source)
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 14)) as pilot:
+            await pilot.press('j', 'enter', 'G')
+            before = under_cursor(app)
+            # The banner takes its room after the last scroll of the text.
+            app.screen.query_one(Banner).show('A warning')
+            await pilot.pause()
+            ret = under_cursor(app)
+
+        t.assertEqual(before, (last, 'painted'))
+        t.assertEqual(ret, (last, 'painted'))
 
     async def test_longer_description(t) -> None:
         write(t.source, 'a-list', TASK, *THREE)
