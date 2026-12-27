@@ -109,6 +109,17 @@ class FormBox(TextArea):
         """Whether the cursor stands on the first line that the box draws."""
         return self.navigator.is_first_wrapped_line(self.cursor_location)
 
+    # Workaround for a fault of Textual:
+    # https://github.com/Textualize/textual/issues/6686
+    # Textual measures the cursor before an undo or a redo puts it back, so
+    # its line can be past the end of the text. Remove this override, and its
+    # guard test, when the locked Textual holds the fix.
+    def _recompute_cursor_offset(self) -> None:
+        """Measure the cursor from a place that the text has."""
+        self._cursor_offset = self.wrapped_document.location_to_offset(
+            self.clamp_visitable(self.cursor_location)
+        )
+
 
 class _ShownDocument(Document):
     """A document that gives its lines as the box draws them.

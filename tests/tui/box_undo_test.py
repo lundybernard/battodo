@@ -1,15 +1,19 @@
 """End-to-end tests of an undo and a redo in a description box."""
 
+from contextlib import redirect_stderr
+from io import StringIO
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import patch
 
+from textual.app import App, ComposeResult
 from textual.events import Paste
+from textual.widgets import TextArea
 
 from battodo.tui.form_box import FormBox
 from tests.sources import source_dir, write
 
 from .apps import todo_app
-from .closes import no_quiet_time, no_text_pause, unchanged
+from .closes import no_quiet_time, no_text_pause, unchanged, until
 from .description_test import OPEN
 from .form_fields import no_burst, send
 from .tick_test import events
@@ -178,3 +182,38 @@ class BoxUndoTests(IsolatedAsyncioTestCase):
 def held(box: FormBox) -> tuple[str, tuple[int, int]]:
     """The text of a box, and its cursor."""
     return box.raw_text, box.cursor_location
+
+
+# Workaround for a fault of Textual:
+# https://github.com/Textualize/textual/issues/6686
+class PlainBoxTests(IsolatedAsyncioTestCase):
+    """End-to-end tests for the undo of textual.widgets.TextArea."""
+
+    async def test_paste(t) -> None:
+        app = PlainApp()
+        # Textual prints the traceback of the error.
+        t.enterContext(redirect_stderr(StringIO()))
+
+        # The error of a message handler leaves `run_test` at its end.
+        with t.assertRaises(
+            ValueError,
+            msg='Textual holds the fix: remove '
+            '`FormBox._recompute_cursor_offset` and this test',
+        ) as caught:
+            async with app.run_test(size=SIZE) as pilot:
+                box = app.query_one(TextArea)
+                app.post_message(Paste(TEN))
+                await until(lambda: box.show_vertical_scrollbar)
+                await pilot.press('ctrl+z')
+
+        t.assertRegex(str(caught.exception), '^The document line index 1 is ')
+
+
+class PlainApp(App[None]):
+    """A program with a box of Textual alone, which scrolls as a `FormBox`."""
+
+    CSS = 'TextArea { height: auto; max-height: 9; }'
+
+    def compose(self) -> ComposeResult:
+        """Give the box: it takes the focus as the one widget."""
+        yield TextArea()

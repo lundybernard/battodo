@@ -207,6 +207,10 @@ neither reason can go stale, and nothing reports it.
 - A code comment states the one constraint that the code cannot show, in
   one or two active-voice sentences. It says only what the code and the
   neighbouring comments leave unsaid.
+- A workaround for a fault of a dependency has a comment that starts with
+  `Workaround`, holds the URL of the dependency's issue, and says when the
+  workaround goes. A guard test fails when the dependency no longer has the
+  fault.
 - Write docstrings, commit bodies, docs, and ADRs in short sentences,
   active voice, and present tense (ASD-STE100).
 - Diagnose before you fix: show the failure point before you change the
@@ -284,6 +288,7 @@ neither reason can go stale, and nothing reports it.
   | Edit form | `edit_form`, `edit_change`, `edit_guard`, `edit_subtask` |
   | Edit form, a leave and a quit | `leave` |
   | Edit form, description | `description`, `form_box` |
+  | Task form, sub-task form and edit form, an undo | `box_undo` |
   | Task form and edit form, a control character | `control_character` |
   | Every screen, its keys | `rebind`, `shipped_keys` |
 
