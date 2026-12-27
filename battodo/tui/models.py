@@ -175,7 +175,7 @@ class Section:
     def every_task(self) -> list['TaskLine']:
         """A line for each open task, in the order of the view."""
         return [
-            TaskLine(_cells(row), key)
+            TaskLine(_cells(row), _tones(row), key)
             for row, key in zip(self._category.rows, self._keys)
         ]
 
@@ -220,9 +220,10 @@ class ListLine:
 
 @dataclass(frozen=True)
 class TaskLine:
-    """A line that opens a task: one cell for each of COLUMNS."""
+    """A line that opens a task: a cell and its tone for each of COLUMNS."""
 
     cells: tuple[str, ...]
+    tones: tuple[str, ...]
     key: 'TaskKey'
 
     @property
@@ -251,6 +252,11 @@ Line = ListLine | TaskLine
 def _cells(row: Row) -> tuple[str, ...]:
     """The text of each of COLUMNS for one task, through the filter."""
     return tuple(one_line(column.cell(row)) for column in COLUMNS)
+
+
+def _tones(row: Row) -> tuple[str, ...]:
+    """The tone of each of COLUMNS for one task."""
+    return ('',) * len(COLUMNS)
 
 
 def _list_title(name: str) -> str:
@@ -293,13 +299,15 @@ def short_banner_text(texts: Iterable[str]) -> str:
 class Column:
     """One column of the task lines. The one without a width gives way.
 
-    `cell` reads the raw text of the column from the row of a task.
+    `cell` reads the raw text of the column from the row of a task. `tone`
+    reads the name of the style of that text, or '' for the plain one.
     """
 
     name: str
     width: int | None
     cell: Callable[[Row], str]
     right: bool = False
+    tone: Callable[[Row], str] = lambda row: ''
 
 
 def _effort(row: Row) -> str:

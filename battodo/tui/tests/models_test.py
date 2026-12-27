@@ -227,6 +227,22 @@ class TaskLineTests(TestCase):
 
                 t.assertEqual(ret.cells, expected)
 
+    def test_tones(t) -> None:
+        for label, overdue, expected in (
+            ('a late task', True, ('', '', '', '', 'late')),
+            ('a task that is not late', False, ('', '', '', '', '')),
+        ):
+            with t.subTest(label):
+                category = a_category('a-list', a_row(overdue=overdue))
+                selection = Mock(
+                    spec=['every_category'], every_category=[category]
+                )
+                page = ListPage(Answer(selection), 'a-list')
+
+                (ret,) = page.lines
+
+                t.assertEqual(ret.tones, expected)
+
     def test_key(t) -> None:
         for task_id, title in (('ab12cd', None), (None, 'One'), ('', 'One')):
             with t.subTest(task_id=task_id):
@@ -286,6 +302,22 @@ class ColumnTests(TestCase):
 
         t.assertEqual(ret.cells, ('6.0', 'One\ufffdend'))
 
+    @patch(
+        f'{SRC}.COLUMNS',
+        (
+            Column('PLAIN', 6, lambda row: str(row.rank)),
+            Column('TONED', 6, lambda row: '', tone=lambda row: row.due_label),
+        ),
+    )
+    def test_tone(t) -> None:
+        category = a_category('a-list', a_row(due_label='a tone'))
+        selection = Mock(spec=['every_category'], every_category=[category])
+        page = ListPage(Answer(selection), 'a-list')
+
+        (ret,) = page.lines
+
+        t.assertEqual(ret.tones, ('', 'a tone'))
+
 
 class ColumnWidthsTests(TestCase):
     """Unit tests for battodo.tui.models.column_widths."""
@@ -338,8 +370,8 @@ class PositionOfTaskTests(TestCase):
     def test_position(t) -> None:
         lines: list[Line] = [
             ListLine('A list', 'a-list', heading=True),
-            TaskLine((), TaskKey('a-list', None, 'One', 0)),
-            TaskLine((), TaskKey('a-list', 'ab12cd', None, 0)),
+            TaskLine((), (), TaskKey('a-list', None, 'One', 0)),
+            TaskLine((), (), TaskKey('a-list', 'ab12cd', None, 0)),
         ]
         for task_id, position, expected in (
             ('ab12cd', 0, 2),
@@ -376,6 +408,7 @@ def a_row(title: str = 'One', **values: Any) -> Mock:
         'subtasks': 0,
         'due_label': '',
         'due_below': False,
+        'overdue': False,
     }
     task |= {name: values[name] for name in task.keys() & values.keys()}
     row |= {name: values[name] for name in row.keys() & values.keys()}
@@ -385,4 +418,4 @@ def a_row(title: str = 'One', **values: Any) -> Mock:
 def a_line(title: str, list_name: str) -> TaskLine:
     """The line of `a_row(title)` in the list `list_name`."""
     cells = ('6.0', '3.0', '', title, '')
-    return TaskLine(cells, TaskKey(list_name, None, title, 0))
+    return TaskLine(cells, ('',) * 5, TaskKey(list_name, None, title, 0))

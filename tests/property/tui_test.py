@@ -414,6 +414,7 @@ def a_row(title: str, field: str = '', text: str = '') -> Mock:
         subtasks=1,
         due_label=field,
         due_below=True,
+        overdue=True,
     )
 
 
