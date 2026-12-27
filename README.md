@@ -266,6 +266,7 @@ This table names the place of each kind of change in `battodo/tui/`:
 
 | Change | Place |
 | --- | --- |
+| a key, or the word beside it | its line in `TABLE` in `key_table.py` |
 | a colour, a border or a size | the rule in `tui.tcss` |
 | bold or dim text inside a widget | `TONES` in `page_screen.py` |
 | a column of a list | its line in `COLUMNS` in `models.py` |
@@ -281,6 +282,21 @@ This table names the place of each kind of change in `battodo/tui/`:
 | a block or a field of a task | `task_page.py` |
 | a field of a form | `form_page.py` |
 | a text of the history of a task | `history_page.py` |
+
+A line of `TABLE` starts with the keys of an action. To complete a task with
+`c`, change `('d',)` to `('c',)` in the line `done`. To save with a second key,
+change `('ctrl+s',)` to `('ctrl+s', 'f2')` in the line `save`. The line of
+keys, the hints and the waits before a change then follow. The line of keys
+and the hints name the first key. Only the hint after an answer that comes too
+soon names the key that you pressed. A character that is no letter needs the
+name that Textual gives it, such as `question_mark`. The key of `tick` must
+type a character: with a key such as `f5`, no press ticks.
+
+After a change of a key, `tests/integration/key_readme_test.py` fails and
+prints the new row for the table of keys above. No test reads the prose, so
+look there for the old key. `tests/tui/shipped_keys_test.py` fails if two
+actions of a page have the same key, if Textual does not know the name of a
+key, or if the line of keys is wider than 80 columns.
 
 The `tone` of a column reads a name in `TONES` from the row of a task, or `''`
 for a plain cell. An overdue date has the tone `late`. To colour a priority

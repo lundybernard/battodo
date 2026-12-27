@@ -20,9 +20,11 @@ project template, so its design rules are stricter than its size suggests.
 - `battodo/tui/`: the terminal UI. Only `app.py`, `form_box.py`,
   `forms.py`, `history_screen.py`, `page_screen.py`, `question_screen.py`,
   `screens.py` and `task_screen.py` import Textual. `tui.tcss` holds the
-  colours and the boxes of the widgets, and `COLUMNS` in `models.py` the
-  columns of a list. `tests/tui/look_test.py` pins the text of the screens:
-  see `README.md`, "Change the display".
+  colours and the boxes of the widgets, `COLUMNS` in `models.py` the columns
+  of a list, and `TABLE` in `key_table.py` the keys of each action. No other
+  module names a key that can change: a binding takes its row by `bound`, a
+  guard by `names`, and a hint by `said`. `tests/tui/look_test.py` pins the
+  text of the screens: see `README.md`, "Change the display".
 - `battodo/logconf.py`: the logging wiring that `cli/main.py` applies at
   import.
 - `battodo/conf.py`: the batconf configuration dataclasses and `get_config`.
@@ -279,11 +281,18 @@ neither reason can go stale, and nothing reports it.
   | Edit form | `edit_form`, `edit_change`, `edit_guard`, `edit_subtask` |
   | Edit form, description | `description`, `form_box` |
   | Task form and edit form, a control character | `control_character` |
+  | Every screen, its keys | `rebind`, `shipped_keys` |
 
   The modules of a form also test the key that opens it. The three forms
-  share `forms.py`. Every screen depends on `app.py`, `keys.py`,
-  `page_screen.py` and `tui.tcss`, so the task `tui` tests a change of one
-  of these.
+  share `forms.py`. Every screen depends on `app.py`, `key_table.py`,
+  `keys.py`, `page_screen.py` and `tui.tcss`, so the task `tui` tests a
+  change of one of these.
+- A driven test presses literal keys: `todo_app` gives the program the keys
+  of `tests/pinned_keys.py`, so a change of a key in `TABLE` fails none of
+  these tests, but for a `quit` key that types no character: a form then
+  shows the pinned `q Quit`, and the tests that pin that text fail. A new
+  action adds a row to `TABLE`, to `PINNED`, to `PAGES` in
+  `tests/tui/shipped_keys_test.py` and to `README.md`.
 - The unit suite runs without Textual. A widget module, which imports
   Textual as `battodo/tui/app.py` does, has its tests in `tests/tui/` and
   a line in the coverage `omit` list of `pyproject.toml`. The other
