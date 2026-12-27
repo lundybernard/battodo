@@ -6,7 +6,7 @@ from typing import Any, ClassVar
 from textual.binding import BindingType
 from textual.containers import Horizontal, VerticalScroll
 from textual.events import Key, Paste
-from textual.geometry import Region
+from textual.geometry import Region, Size
 from textual.widgets import TextArea
 from textual.widgets.text_area import (
     Document,
@@ -162,6 +162,21 @@ class FormBox(TextArea):
     def _is_at_top(self) -> bool:
         """Whether the cursor stands on the first line that the box draws."""
         return self.navigator.is_first_wrapped_line(self.cursor_location)
+
+    # Workaround for a fault of Textual:
+    # https://github.com/Textualize/textual/issues/6785
+    # Textual gives the height of the text at its last width, so the scroll bar
+    # of the form can come and go without end. Remove this override, and its
+    # guard test, when the locked Textual holds the fix.
+    def get_content_height(
+        self, container: Size, viewport: Size, width: int
+    ) -> int:
+        """Count the lines of the text in a box of `width` columns."""
+        # The cursor and the scroll bar of the box take columns from the text.
+        # Textual does not wrap again when the bar leaves the text no column.
+        room = max(width - 1, 0)
+        text_width = max(room - self.scrollbar_size_vertical, 0) or room
+        return WrappedDocument(self.document, text_width).height
 
     # Workaround for a fault of Textual:
     # https://github.com/Textualize/textual/issues/6686
