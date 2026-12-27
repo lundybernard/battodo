@@ -1,8 +1,10 @@
 """CLI tests for the commands that create a list and change its header."""
 
 from unittest import TestCase
+from unittest.mock import MagicMock, patch
 
 from battodo.journal import Journal
+from tests.environment import CLOCK, NOW
 from tests.import_script import files, journal_texts, run_script
 from tests.sources import empty_dir, file_texts, source_dir
 
@@ -163,7 +165,9 @@ class ListUpdateTests(TestCase):
             _, err, code = run_script(str(t.source))
             t.assertEqual((err, code), ('', None))
 
-    def test_view(t) -> None:
+    @patch(CLOCK, autospec=True)
+    def test_view(t, clock: MagicMock) -> None:
+        clock.now.return_value = NOW
         before = run_on(t.source, 'view', '--all')
 
         with t.subTest('a parked list goes'):

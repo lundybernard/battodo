@@ -6,8 +6,9 @@ The import script makes each source here, as the owner of a source runs it.
 from json import loads
 from pathlib import Path
 from unittest import TestCase
+from unittest.mock import MagicMock, patch
 
-from tests.environment import SOURCE_VAR
+from tests.environment import CLOCK, NOW, SOURCE_VAR
 from tests.import_script import run_script, write_files
 from tests.sources import empty_dir, file_texts, source_dir
 
@@ -134,7 +135,9 @@ class JournalReadTests(TestCase):
         _, err, code = run_cli(t.view, t.env)
         t.assertEqual((err, code), ('', 0))
 
-    def test_warnings(t) -> None:
+    @patch(CLOCK, autospec=True)
+    def test_warnings(t, clock: MagicMock) -> None:
+        clock.now.return_value = NOW
         (t.source / 'completed.md').write_text('')
         no_file = (
             "warning: 'a-list.md': no file that btodo can read, "

@@ -5,7 +5,7 @@ from unittest import TestCase
 from unittest.mock import MagicMock, Mock, patch
 
 from battodo.journal import Journal
-from tests.environment import ACTOR_VAR, SOURCE_VAR
+from tests.environment import ACTOR_VAR, CLOCK, NOW, SOURCE_VAR
 from tests.sources import held, source_dir
 
 from .cli_runner import run_cli
@@ -59,7 +59,9 @@ class AuthorTests(TestCase):
         t.assertEqual(add['metadata']['actor'], 'an-account')
         getpwuid.assert_called_once_with(geteuid())
 
-    def test_refused(t) -> None:
+    @patch(CLOCK, autospec=True)
+    def test_refused(t, clock: MagicMock) -> None:
+        clock.now.return_value = NOW
         before = held(t.source)
 
         with t.subTest('a write stops, and writes nothing'):
