@@ -16,6 +16,7 @@ from textual.widgets import Static
 from .addition import Addition
 from .edit import Edit
 from .history_screen import HistoryScreen
+from .key_table import names, said
 from .models import TaskKey, with_notices
 from .outcome import Outcome
 from .page_screen import (
@@ -33,10 +34,12 @@ from .session import Session
 from .task_page import Entry, OutlineLine, TaskPage, cursor_position
 
 _WAIT = 'Wait a moment, then press space again.'
-# What the page says of a key that came too soon to open its form.
+# What the page says of a key that came too soon to open its form, by the
+# action of the key.
 _WAIT_HINTS = {
-    'o': WAIT_TO_ADD,
-    **{key: f'Wait two seconds, then press {key} again.' for key in 'eE'},
+    'add': WAIT_TO_ADD,
+    'edit': 'Wait two seconds, then press {edit} again.',
+    'edit_subtask': 'Wait two seconds, then press {edit_subtask} again.',
 }
 _NO_SUBTASK = (
     'this task has no subtask to change: press e to change the task itself'
@@ -150,24 +153,26 @@ class TaskScreen(PageScreen):
             self.show()
 
     def refuse_tick(self) -> None:
-        """Say that a space came too soon."""
+        """Say that a key came too soon to tick."""
         if self._text.subtask:
             self._tell(_WAIT)
 
     def takes(self, key: Key, *, hurried: bool) -> bool:
-        """Whether the screen takes `key`. A space has a guard of its own.
+        """Whether the screen takes `key`. A tick has a guard of its own.
 
         A key that opens a form can be a letter of a text if it soon follows
         another key, and the user can press one before the page shows its task.
         """
-        return key.key not in _WAIT_HINTS or (
+        return key.key not in names(*_WAIT_HINTS) or (
             self.is_fresh(key) and not hurried
         )
 
     def refuse(self, key: Key) -> None:
         """Say how a key that the screen did not take can open its form."""
         if self._page.addition:
-            self._tell(_WAIT_HINTS[key.key])
+            for row, hint in _WAIT_HINTS.items():
+                if key.key in names(row):
+                    self._tell(said(hint))
 
     def action_add(self) -> None:
         """Ask the program for the form of a new subtask, or say why not."""

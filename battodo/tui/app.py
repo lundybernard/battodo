@@ -13,7 +13,7 @@ from textual.worker import Worker, WorkerState
 from .closing import Closing
 from .form_page import AdditionPage, EditPage, FormPage
 from .forms import FormScreen
-from .key_table import TABLE
+from .key_table import TABLE, names
 from .keys import REPEAT, Press, TickKeys
 from .outcome import Change, Outcome
 from .page_screen import PageScreen, bound
@@ -25,8 +25,8 @@ from .task_page import QuestionPage
 from .task_screen import TaskScreen
 from .text import one_line
 
-# A `y` confirms, and an `o`, an `e` or an `E` opens a form, after this time
-# without another key, in seconds.
+# A key confirms a question, or opens a form, after this time without another
+# key, in seconds.
 _QUIET = 0.5
 # The entries of the footer that name a second action too: what stands between
 # the two keys, and the row of the second one.
@@ -118,10 +118,11 @@ class TodoApp(App[None]):
     def _hurries(self, key: Key) -> bool:
         """Whether `key` follows the last one too soon to start a change.
 
-        An `e` is the most common letter of a text, so it needs the longer
-        pause of a tick (ADR 0046). An `E` opens the same form, for a subtask.
+        A key that opens the form of an edit can be a common letter of a text,
+        so it needs the longer pause of a tick (ADR 0046).
         """
-        if key.key in ('e', 'E') and self._tick_keys.follows_text:
+        edits = key.key in names('edit', 'edit_subtask')
+        if edits and self._tick_keys.follows_text:
             return True
         last = self._last_key
         return last is not None and key.time - last.time < (
@@ -129,10 +130,10 @@ class TodoApp(App[None]):
         )
 
     def _guard_tick(self, key: Key, screen: TaskScreen) -> None:
-        """Keep a space from the page of a task, if it can be no tick."""
+        """Keep a key from the page of a task, if it can be no tick."""
         press = self._tick_keys.press
-        # The user can press a space before the page shows its lines.
-        early = key.key == 'space' and not screen.is_fresh(key)
+        # The user can press the key before the page shows its lines.
+        early = key.key in names('tick') and not screen.is_fresh(key)
         if press is Press.PASS and not early:
             screen.drop_hint()
             return
@@ -141,7 +142,7 @@ class TodoApp(App[None]):
             screen.refuse_tick()
 
     def on_paste(self, event: Paste) -> None:
-        """Keep a paste as a text: no space ticks right after it."""
+        """Keep a paste as a text: no key ticks right after it."""
         self._tick_keys.note_text(event.time)
 
     @property

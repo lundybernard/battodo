@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from enum import Enum, auto
 from math import inf
 
+from .key_table import names
+
 # A key that the user holds comes again within this time. The first repeat is
 # the late one: a common delay is 0.66 seconds. `FormKeys.ask` gives the user
 # the same time to read.
@@ -14,15 +16,15 @@ REPEAT = 1.0
 # A terminal that does not mark a paste sends it as keys, and each of them
 # comes within this time after the one before it.
 _BURST = 0.05
-# The keys that send a form.
-_SAVE = ('enter', 'ctrl+s')
-# The keys whose repeats do nothing.
-_ONCE = (*_SAVE, 'escape')
+# The actions that send a form.
+_SAVE = ('save_line', 'save')
+# The actions whose keys do nothing on a repeat.
+_ONCE = (*_SAVE, 'leave')
 # The name that Textual gives a line feed.
 _LINE_FEED = 'ctrl+j'
-# The keys that can come right before a tick: those that move the cursor, and
-# the tick itself.
-_TICK_KEYS = ('j', 'k', 'g', 'G', 'up', 'down', 'home', 'end', 'space')
+# The actions that can come right before a tick: those that move the cursor,
+# and the tick itself.
+_BEFORE_TICK = ('down', 'up', 'first', 'last', 'tick')
 # No tick comes within this time after any other key, and no edit form.
 _TEXT_PAUSE = 2.0
 
@@ -34,11 +36,11 @@ class Role(Enum):
     PASS = auto()
     # The same, and the key before was a line break of a paste.
     PASS_AFTER_BREAK = auto()
-    # An Enter or a ctrl+s sends the form, but for a BREAK or a
-    # PASS_AFTER_BREAK within the wait.
+    # A key that saves sends the form, but for a BREAK or a PASS_AFTER_BREAK
+    # within the wait.
     SEND = auto()
-    # The key is a line break of a paste, or a ctrl+s that can be a part of
-    # one.
+    # The key is a line break of a paste, or a key that saves and can be a
+    # part of one.
     BREAK = auto()
     # A repeat of a held key does nothing, and so does a key that would send
     # the form too soon after `ask`.
@@ -82,20 +84,21 @@ class FormKeys:
         self._last_name, self._last_time = name, time
         if lines and name in ('enter', _LINE_FEED):
             return Role.LINE
-        repeats = name == last_name and name in _ONCE and pause < REPEAT
+        saves, once = name in names(*_SAVE), name in names(*_ONCE)
+        repeats = name == last_name and once and pause < REPEAT
         holds, self._repeats = repeats and self._repeats, repeats
         if holds:
             return Role.DROP
-        if name == _LINE_FEED or (name in _SAVE and pause < _BURST):
+        if name == _LINE_FEED or (saves and pause < _BURST):
             # The Enter that sends the form can follow at once: it is no
             # repeat of a line break.
             self._last_name = _LINE_FEED
             return Role.BREAK
-        if repeats or (name in _SAVE and time < self._send_from):
+        if repeats or (saves and time < self._send_from):
             return Role.DROP
-        if name in _SAVE:
+        if saves:
             return Role.SEND
-        breaks = last_name in (*_SAVE, _LINE_FEED) and pause < _BURST
+        breaks = last_name in (*names(*_SAVE), _LINE_FEED) and pause < _BURST
         return Role.PASS_AFTER_BREAK if breaks else Role.PASS
 
     def ask(self, time: float) -> None:
@@ -114,18 +117,18 @@ class Press(Enum):
 
     # The page takes the key.
     PASS = auto()
-    # The space can be a part of a text: the user must press it again.
+    # The key that ticks can be a part of a text: the user must press it again.
     WAIT = auto()
-    # A repeat of a held space does nothing.
+    # A repeat of a held key that ticks does nothing.
     DROP = auto()
 
 
 class TickKeys:
     """The guard of a tick (ADR 0044): every key of the program passes here.
 
-    A space ticks after a key that moves the cursor, after another space, or
-    after the Enter that opened the page. No other key can come within the
-    2 seconds before it, and no key at all within the time of a paste.
+    A key ticks after a key that moves the cursor, after another tick, or after
+    the Enter that opened the page. No other key can come within the 2 seconds
+    before it, and no key at all within the time of a paste.
     """
 
     # When the last key that can be a part of a text came.
@@ -156,7 +159,7 @@ class TickKeys:
         """
         self._before = self._last
         self._last = _Noted(name, time, page, typed)
-        if not (self._opens or self._before.name in _TICK_KEYS):
+        if not (self._opens or self._before.name in names(*_BEFORE_TICK)):
             self._text_time = self._before.time
 
     def note_text(self, time: float) -> None:
@@ -182,7 +185,7 @@ class TickKeys:
     @property
     def press(self) -> Press:
         """What the page does with the last key."""
-        if self._last.name != 'space':
+        if self._last.name not in names('tick'):
             return Press.PASS
         if not self._last.typed:
             return Press.WAIT
@@ -192,8 +195,8 @@ class TickKeys:
 
     @property
     def _repeats(self) -> bool:
-        """Whether the last key comes from a space that the user holds."""
-        return self._before.name == 'space' and self._gap < REPEAT
+        """Whether the last key comes from a key that the user holds."""
+        return self._before.name == self._last.name and self._gap < REPEAT
 
     @property
     def _gap(self) -> float:
@@ -203,8 +206,8 @@ class TickKeys:
     @property
     def _follows(self) -> bool:
         """Whether the key before allows a tick."""
-        moves = self._before.name in _TICK_KEYS and not self._turns
-        return self._opens or moves
+        moves = self._before.name in names(*_BEFORE_TICK)
+        return self._opens or (moves and not self._turns)
 
     @property
     def follows_text(self) -> bool:

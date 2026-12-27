@@ -21,6 +21,7 @@ from textual.widgets import OptionList, Static
 from textual.widgets.option_list import Option
 
 from .addition import Addition
+from .key_table import names
 from .models import (
     COLUMNS,
     GAP,
@@ -60,12 +61,13 @@ class LineScreen(PageScreen):
     def takes(self, key: Key, *, hurried: bool) -> bool:
         """Whether the screen takes `key`.
 
-        An `o` that soon follows another key can be a letter of a text.
+        A key for a new task can be a letter of a text, if it soon follows
+        another key.
         """
-        return not (hurried and key.key == 'o')
+        return not (hurried and key.key in names('add'))
 
     def refuse(self, key: Key) -> None:
-        """Say how an `o` that the screen did not take can open the form."""
+        """Say how a key that the screen did not take can open the form."""
         self._pane.show_hint()
 
     def action_add(self) -> None:
@@ -174,7 +176,7 @@ class LinePane(Vertical):
         self._lines.show(page.lines)
 
     def show_hint(self) -> None:
-        """Show the hint of an early `o`, until the pane shows a page again."""
+        """Show the hint of an early key, until the pane shows a page again."""
         self._hint.display = True
         self._lines.reveal()
 

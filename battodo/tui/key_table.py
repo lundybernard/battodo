@@ -6,6 +6,9 @@ module of battodo.
 """
 
 from dataclasses import dataclass
+from re import sub
+from string import punctuation
+from unicodedata import name as unicode_name
 
 
 @dataclass(frozen=True)
@@ -110,6 +113,18 @@ TABLE = {
         ('ctrl+up',), 'Banner up', 'scroll a long message at the top up'
     ),
 }
+# Each punctuation character, by the name that Textual gives its key: the one
+# of Unicode, but for six of them.
+_CHARACTERS = {
+    sub('[ -]', '_', unicode_name(each).lower()): each for each in punctuation
+} | {
+    'slash': '/',
+    'backslash': '\\',
+    'at': '@',
+    'minus': '-',
+    'plus': '+',
+    'underscore': '_',
+}
 
 
 def names(*rows: str) -> tuple[str, ...]:
@@ -121,3 +136,28 @@ def names(*rows: str) -> tuple[str, ...]:
         The name of each row in `TABLE`.
     """
     return tuple(name for row in rows for name in TABLE[row].names)
+
+
+def said(text: str) -> str:
+    """A text of the program, with the key of each action that it names.
+
+    Parameters
+    ----------
+    text : str
+        A constant text, such as `'press {edit} again'`. A stored text can
+        hold a brace, so it never passes here.
+    """
+    return text.format_map(
+        {row: shown_key(act.names[0]) for row, act in TABLE.items()}
+    )
+
+
+def shown_key(name: str) -> str:
+    """The character of a key that stands for one, such as `?`, or its name.
+
+    Parameters
+    ----------
+    name : str
+        The name that Textual gives the key, such as `question_mark`.
+    """
+    return _CHARACTERS.get(name, name)

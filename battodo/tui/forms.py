@@ -20,6 +20,7 @@ from textual.widgets import Footer, Input, Static
 
 from .form_box import FormBox
 from .form_page import Field, FormPage
+from .key_table import names
 from .keys import FormKeys, Role
 from .models import with_notices
 from .outcome import Outcome
@@ -59,11 +60,11 @@ class FormScreen(FreshScreen[None]):
     _hint = ''
     # The save that waits for the text of a paste.
     _held: TimerHandle | None = None
-    # Whether the last key can be a line break: a ctrl+s in a paste is none.
+    # Whether the last key can be a line break: a key of `save` is none.
     _ends = False
     # The place where a line break of a paste waits for the text after it.
     _broken: 'tuple[_AnyField, object] | None' = None
-    # Whether the last key was an Escape that asked for a second one.
+    # Whether the last key asked to go back, and needs a second one.
     _leaving = False
 
     class Sent(Message):
@@ -126,7 +127,7 @@ class FormScreen(FreshScreen[None]):
         self._banner.show(with_notices(self._session.notices, self._hint))
 
     def on_key(self, event: Key) -> None:
-        """Give the focus back to a field: without it, a `q` would quit.
+        """Give the focus back to a field: without it, a letter could quit.
 
         The key does no more than that. After a focus report of the terminal,
         Textual gives the focus back itself, and the first key counts.
@@ -164,13 +165,13 @@ class FormScreen(FreshScreen[None]):
         if self._session.writes:
             return name in _QUIT_KEYS
         if role is Role.DROP:
-            if self._leaving and name == 'escape':
+            if self._leaving and name in names('leave'):
                 self._say(_WAIT)
             return False
-        self._ends = name != 'ctrl+s'
+        self._ends = name not in names('save')
         self._end_line(field, event, role)
         # The bindings would run after the keys that wait for the field.
-        if name == 'escape':
+        if name in names('leave'):
             self.action_leave()
             return False
         self._leaving = False  # pragma: no mutate
@@ -210,7 +211,7 @@ class FormScreen(FreshScreen[None]):
             self.show()
 
     def action_leave(self) -> None:
-        """Go back, or ask for a second Escape before a typed text goes."""
+        """Go back, or ask for a second key before a typed text goes."""
         if self._leaving or not self._filled.is_touched:
             self.dismiss()
         else:
