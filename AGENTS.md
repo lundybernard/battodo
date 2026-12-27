@@ -289,6 +289,7 @@ neither reason can go stale, and nothing reports it.
   | Edit form, a leave and a quit | `leave` |
   | Edit form, description | `description`, `form_box`, `box_view` |
   | Task form, sub-task form and edit form, an undo | `box_undo` |
+  | Task form and edit form, the height of the description | `box_height` |
   | Task form and edit form, a control character | `control_character` |
   | Every screen, its keys | `rebind`, `shipped_keys` |
 
