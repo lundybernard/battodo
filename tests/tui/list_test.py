@@ -169,7 +169,6 @@ class ListScreenTests(IsolatedAsyncioTestCase):
         t.assertEqual(
             keys,
             [
-                'j Down',
                 'k Up',
                 'g First',
                 'G Last',
@@ -177,6 +176,7 @@ class ListScreenTests(IsolatedAsyncioTestCase):
                 'r Read again',
                 'o New',
                 'h Back',
+                '? Keys',
                 'q Quit',
             ],
         )

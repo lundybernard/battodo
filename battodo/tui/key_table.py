@@ -85,6 +85,11 @@ TABLE = {
         ('K',), 'Banner up', 'scroll a long message at the top up'
     ),
     'read_again': Act(('r',), 'Read again', 'read the source again'),
+    'help': Act(
+        ('question_mark',),
+        'Keys',
+        'show the keys of the page, or go back from them',
+    ),
     'quit': Act(
         ('q',),
         'Quit',

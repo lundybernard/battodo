@@ -15,10 +15,12 @@ from .history_page import INDENT, EventBlock, HistoryPage
 from .models import with_notices
 from .page_screen import (
     BACK,
+    HELP,
     TONES,
     Banner,
     PageScreen,
     TextScroll,
+    bound,
     marked_line,
 )
 from .session import Session
@@ -27,8 +29,9 @@ from .session import Session
 class HistoryScreen(PageScreen):
     """Each event of one task, open or closed. No key here writes."""
 
-    BINDINGS: ClassVar[list[BindingType]] = [BACK]
+    BINDINGS: ClassVar[list[BindingType]] = [BACK, HELP]
 
+    kind = 'history'
     _pane: 'HistoryPane'
 
     def __init__(self, session: Session, task_id: str) -> None:
@@ -70,6 +73,10 @@ class EventScroll(TextScroll):
     The details stand below the headline, also where a long one wraps.
     """
 
+    # The footers of the home screen, a list and a task leave it out too.
+    BINDINGS: ClassVar[list[BindingType]] = [
+        bound('down', 'scroll_down', show=False)
+    ]
     # What the widgets show.
     _shown: tuple[tuple[EventBlock, ...], str] = ((), '')
 

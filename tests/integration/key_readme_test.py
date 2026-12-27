@@ -9,7 +9,7 @@ from unittest import TestCase
 from battodo.tui.key_table import TABLE, Act
 
 README = Path(__file__).parents[2] / 'README.md'
-ARROWS = {'down': '↓', 'up': '↑'}
+SIGNS = {'down': '↓', 'up': '↑', 'question_mark': '?'}
 
 
 class KeyReadmeTests(TestCase):
@@ -38,5 +38,5 @@ def readme_row(act: Act) -> str:
 
 
 def readme_key(name: str) -> str:
-    """The name of a key, with an arrow for each arrow key."""
-    return '+'.join(ARROWS.get(part, part) for part in name.split('+'))
+    """The name of a key, with the sign of each key in `SIGNS`."""
+    return '+'.join(SIGNS.get(part, part) for part in name.split('+'))

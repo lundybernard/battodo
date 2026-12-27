@@ -44,6 +44,8 @@ def bound(row: str, action: str, *, show: bool = True) -> Binding:
 
 # The home screen has no such key, because no screen is below it.
 BACK = bound('back', 'app.pop_screen')
+# Each page names it last, so that it has the same place in every footer.
+HELP = bound('help', 'help')
 WAIT_TO_ADD = 'Wait a moment, then press {add} again.'
 # The style of each kind of text inside a widget: the heading of a list or a
 # task, the count of the rest of a list, the mark before an entry, the title
@@ -82,6 +84,8 @@ class FreshScreen(Screen[T]):
 class PageScreen(FreshScreen[None]):
     """One page of the last read of a session, in the pane of a subclass."""
 
+    # What the help calls the page: a name in `help_page.py`.
+    kind: ClassVar[str]
     _pane: Widget
 
     BINDINGS: ClassVar[list[BindingType]] = [
@@ -125,6 +129,13 @@ class PageScreen(FreshScreen[None]):
             self.screen = screen
             self.reopening = reopening
 
+    class HelpAsked(Message):
+        """The user asks for the keys of `screen`."""
+
+        def __init__(self, screen: 'PageScreen') -> None:
+            super().__init__()
+            self.screen = screen
+
     def __init__(self, session: Session) -> None:
         super().__init__()
         self._session = session
@@ -165,6 +176,10 @@ class PageScreen(FreshScreen[None]):
         """
         if isinstance(outcome.asks, Closing):
             self.post_message(self.Asked(self, outcome.asks))
+
+    def action_help(self) -> None:
+        """Ask the program for the keys of the page."""
+        self.post_message(self.HelpAsked(self))
 
     def action_scroll_banner(self, lines: int) -> None:
         """Scroll a banner that is longer than its part of the screen.

@@ -23,7 +23,7 @@ from .closes import no_quiet_time, no_text_pause
 from .outline_test import TASK, THREE
 
 LINES = ('down', 'up', 'first', 'last')
-PAGE = (*LINES, 'banner_down', 'banner_up', 'read_again', 'quit')
+PAGE = (*LINES, 'banner_down', 'banner_up', 'read_again', 'help', 'quit')
 FORM = ('leave', 'form_banner_down', 'form_banner_up')
 MODIFIERS = {'alt', 'ctrl', 'hyper', 'meta', 'shift', 'super'}
 # Each page: the actions, or the fixed keys, that open it, and the actions
@@ -46,6 +46,10 @@ PAGES = {
         ),
     ),
     'history': (('down', 'enter', 'history'), (*PAGE, 'back')),
+    'help': (
+        ('help',),
+        (*LINES, 'banner_down', 'banner_up', 'back', 'help', 'quit'),
+    ),
     'question': (
         ('down', 'enter', 'done'),
         (*LINES, 'yes', 'no', 'quit'),

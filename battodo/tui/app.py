@@ -13,6 +13,8 @@ from textual.worker import Worker, WorkerState
 from .closing import Closing
 from .form_page import AdditionPage, EditPage, FormPage
 from .forms import FormScreen
+from .help_page import HelpPage
+from .help_screen import HelpScreen
 from .key_table import TABLE, names
 from .keys import REPEAT, Press, TickKeys
 from .outcome import Change, Outcome
@@ -72,8 +74,11 @@ class TodoApp(App[None]):
         if binding.id not in _PAIRS:
             return shown
         gap, row = _PAIRS[binding.id]
-        second = binding.with_key(TABLE[row].names[0])
-        return f'{shown}{gap}{super().get_key_display(second)}'
+        return f'{shown}{gap}{self._key_text(TABLE[row].names[0])}'
+
+    def _key_text(self, key: str) -> str:
+        """One key as the footer shows it."""
+        return super().get_key_display(Binding(key, ''))
 
     def get_default_screen(self) -> HomeScreen:
         """The screen at the bottom of the stack."""
@@ -156,6 +161,17 @@ class TodoApp(App[None]):
         Textual fails on a key without a screen.
         """
         return self.screen if self.screen_stack else None
+
+    def on_page_screen_help_asked(self, event: PageScreen.HelpAsked) -> None:
+        """Show the keys of a page.
+
+        A second key press can arrive below the help, and it opens nothing.
+        """
+        if event.screen.is_active:
+            active = event.screen.active_bindings.values()
+            rows = [each.binding.id for each in active]
+            page = HelpPage(event.screen.kind, rows, self._key_text)
+            self.push_screen(HelpScreen(self._session, page))
 
     def on_page_screen_add_asked(self, event: PageScreen.AddAsked) -> None:
         """Show the form of a new task, or the reason for none."""

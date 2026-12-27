@@ -72,12 +72,12 @@ class HistoryScreenTests(IsolatedAsyncioTestCase):
         t.assertEqual(
             keys,
             [
-                'j Down',
                 'k Up',
                 'g First',
                 'G Last',
                 'r Read again',
                 'h Back',
+                '? Keys',
                 'q Quit',
             ],
         )

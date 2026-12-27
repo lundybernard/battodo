@@ -98,7 +98,6 @@ class RebindTests(IsolatedAsyncioTestCase):
             t.assertEqual(
                 keys,
                 [
-                    'j Down',
                     't Tick',
                     'm/e Edit',
                     'c New',
@@ -106,6 +105,7 @@ class RebindTests(IsolatedAsyncioTestCase):
                     'd Scratch',
                     'i Info',
                     'h Back',
+                    '? Keys',
                     'q Quit',
                 ],
             )

@@ -40,7 +40,7 @@ HOME = """\
 
 
 
- j Down  k Up  g First  G Last  l Open  r Read again  o New  a All  q Quit"""
+ k Up  g First  G Last  l Open  r Read again  o New  a All  ? Keys  q Quit"""
 LIST = """\
                               battodo — /a/source
  A list — a-list
@@ -65,7 +65,7 @@ LIST = """\
 
 
 
- j Down  k Up  g First  G Last  l Open  r Read again  o New  h Back  q Quit"""
+ k Up  g First  G Last  l Open  r Read again  o New  h Back  ? Keys  q Quit"""
 EMPTY_LIST = """\
                               battodo — /a/source
  Empty list — empty-list
@@ -90,7 +90,7 @@ EMPTY_LIST = """\
 
 
 
- j Down  k Up  g First  G Last  l Open  r Read again  o New  h Back  q Quit"""
+ k Up  g First  G Last  l Open  r Read again  o New  h Back  ? Keys  q Quit"""
 TASK = """\
                               battodo — /a/source
  Wait a moment, then press o again.
@@ -115,7 +115,7 @@ TASK = """\
  2026-10-02  A note
 
 
- j Down  space Tick  e/E Edit  o New  d Done  x Scratch  i Info  h Back  q Quit"""
+ space Tick  e/E Edit  o New  d Done  x Scratch  i Info  h Back  ? Keys  q Quit"""
 HISTORY = """\
                               battodo — /a/source
  History: A task
@@ -140,7 +140,7 @@ HISTORY = """\
 
 
 
- j Down  k Up  g First  G Last  r Read again  h Back  q Quit"""
+ k Up  g First  G Last  r Read again  h Back  ? Keys  q Quit"""
 HELP = """\
                               battodo — /a/source
  Keys of a task

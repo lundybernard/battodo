@@ -115,7 +115,6 @@ class HomeScreenTests(IsolatedAsyncioTestCase):
         t.assertEqual(
             ret,
             [
-                'j Down',
                 'k Up',
                 'g First',
                 'G Last',
@@ -123,6 +122,7 @@ class HomeScreenTests(IsolatedAsyncioTestCase):
                 'r Read again',
                 'o New',
                 'a All',
+                '? Keys',
                 'q Quit',
             ],
         )

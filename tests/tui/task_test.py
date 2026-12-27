@@ -164,7 +164,6 @@ class TaskScreenTests(IsolatedAsyncioTestCase):
         t.assertEqual(
             keys,
             [
-                'j Down',
                 'space Tick',
                 'e/E Edit',
                 'o New',
@@ -172,6 +171,7 @@ class TaskScreenTests(IsolatedAsyncioTestCase):
                 'x Scratch',
                 'i Info',
                 'h Back',
+                '? Keys',
                 'q Quit',
             ],
         )

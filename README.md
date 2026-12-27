@@ -57,6 +57,7 @@ record gives.
 | `J` | scroll a long message at the top down |
 | `K` | scroll a long message at the top up |
 | `r` | read the source again |
+| `?` | show the keys of the page, or go back from them |
 | `q` or `ctrl+c` or `ctrl+q` | quit. While text is selected, ctrl+c copies it |
 | `y` | in a question: confirm it |
 | `n` or `escape` | in a question: go back |

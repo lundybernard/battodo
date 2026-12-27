@@ -21,6 +21,7 @@ from .models import TaskKey, with_notices
 from .outcome import Outcome
 from .page_screen import (
     BACK,
+    HELP,
     TONES,
     WAIT_TO_ADD,
     Banner,
@@ -70,8 +71,10 @@ class TaskScreen(PageScreen):
         bound('scratch', 'close(True)'),
         bound('history', 'history'),
         BACK,
+        HELP,
     ]
 
+    kind = 'task'
     _pane: 'TaskPane'
 
     def __init__(self, session: Session, key: TaskKey) -> None:
@@ -267,6 +270,7 @@ class TaskText(TextScroll):
 
     # The footer has no room for these at 80 columns.
     BINDINGS: ClassVar[list[BindingType]] = [
+        bound('down', 'scroll_down', show=False),
         bound('up', 'scroll_up', show=False),
         bound('first', 'scroll_home', show=False),
         bound('last', 'scroll_end', show=False),

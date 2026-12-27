@@ -37,6 +37,7 @@ from .models import (
 from .outcome import Outcome
 from .page_screen import (
     BACK,
+    HELP,
     TONES,
     WAIT_TO_ADD,
     Banner,
@@ -111,8 +112,12 @@ class LineScreen(PageScreen):
 class HomeScreen(LineScreen):
     """The ranked view across the lists, one section per list."""
 
-    BINDINGS: ClassVar[list[BindingType]] = [bound('every_list', 'every_list')]
+    BINDINGS: ClassVar[list[BindingType]] = [
+        bound('every_list', 'every_list'),
+        HELP,
+    ]
 
+    kind = 'home'
     _every_list = False
 
     def show(self) -> None:
@@ -129,7 +134,9 @@ class HomeScreen(LineScreen):
 class ListScreen(LineScreen):
     """One list in full, parked or not."""
 
-    BINDINGS: ClassVar[list[BindingType]] = [BACK]
+    BINDINGS: ClassVar[list[BindingType]] = [BACK, HELP]
+
+    kind = 'list'
 
     def __init__(self, session: Session, list_name: str) -> None:
         super().__init__(session)
@@ -194,7 +201,8 @@ class LineList(OptionList):
     """The lines of a page, with a cursor on one of them."""
 
     BINDINGS: ClassVar[list[BindingType]] = [
-        bound('down', 'cursor_down'),
+        # A footer of 80 columns has no room for this key.
+        bound('down', 'cursor_down', show=False),
         bound('up', 'cursor_up'),
         bound('first', 'first'),
         bound('last', 'last'),
