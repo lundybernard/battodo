@@ -20,14 +20,22 @@ from battodo.tui.screens import LineList
 from battodo.tui.session import Session
 from tests.config_files import enter_search_dirs
 from tests.environment import CLOCK, NOW, SOURCE_VAR, isolate_environ
+from tests.pinned_keys import pin_keys
 
 from .quiet import quiet
 
 
 def todo_app(t: TestCase, source: object, **settings: str) -> TodoApp:
+    """The application of `table_app`, with the keys that the tests press."""
+    pin_keys(t)
+    return table_app(t, source, **settings)
+
+
+def table_app(t: TestCase, source: object, **settings: str) -> TodoApp:
     """The application on the directory `source`, at the time `NOW`.
 
-    Each of `settings` is an item of the view configuration, such as `top`.
+    It takes the keys of the key table as it stands. Each of `settings` is an
+    item of the view configuration, such as `top`.
     """
     _, _, config_home = enter_search_dirs(t)
     values = {'XDG_CONFIG_HOME': str(config_home), SOURCE_VAR: str(source)}

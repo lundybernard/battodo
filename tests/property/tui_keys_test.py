@@ -7,6 +7,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from battodo.tui.keys import Press, TickKeys
+from tests.pinned_keys import pin_keys
 
 CURSOR_KEYS = ('j', 'k', 'g', 'G', 'up', 'down', 'home', 'end')
 # Each key with the pause before it, in eighths of a second, and its screen.
@@ -21,6 +22,9 @@ PRESSES = st.lists(
 
 class TickKeysTests(TestCase):
     """Property tests for battodo.tui.keys.TickKeys."""
+
+    def setUp(t) -> None:
+        pin_keys(t)
 
     @given(PRESSES)
     def test_press(t, presses: list[tuple[str, int, str]]) -> None:

@@ -1,0 +1,47 @@
+"""The keys that the tests of the terminal UI press.
+
+A test runs with these, so a change of the shipped key table fails no test of
+another behaviour.
+"""
+
+from collections.abc import Mapping
+from dataclasses import replace
+from unittest import TestCase
+from unittest.mock import patch
+
+from battodo.tui.key_table import TABLE
+
+PINNED = {
+    'down': ('j',),
+    'up': ('k',),
+    'first': ('g',),
+    'last': ('G',),
+    'open': ('l',),
+    'back': ('h', 'escape'),
+    'every_list': ('a',),
+    'tick': ('space',),
+    'done': ('d',),
+    'scratch': ('x',),
+    'add': ('o',),
+    'edit': ('e',),
+    'edit_subtask': ('E',),
+    'history': ('i',),
+    'banner_down': ('J',),
+    'banner_up': ('K',),
+    'read_again': ('r',),
+    'quit': ('q',),
+    'yes': ('y',),
+    'no': ('n', 'escape'),
+    'save': ('ctrl+s',),
+    'leave': ('escape',),
+    'form_banner_down': ('ctrl+down',),
+    'form_banner_up': ('ctrl+up',),
+}
+
+
+def pin_keys(
+    t: TestCase, keys: Mapping[str, tuple[str, ...]] = PINNED
+) -> None:
+    """Give each row of the key table in `keys` these keys, for a test."""
+    rows = {row: replace(TABLE[row], keys=each) for row, each in keys.items()}
+    t.enterContext(patch.dict(TABLE, rows))

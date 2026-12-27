@@ -1,7 +1,7 @@
 from dataclasses import replace
 from typing import Any
 from unittest import TestCase
-from unittest.mock import Mock, sentinel
+from unittest.mock import Mock, patch, sentinel
 
 from ..form_page import (
     Addition,
@@ -23,6 +23,19 @@ FIELDS = (
     Field('priority', 'Priority', 'a whole number', 'c'),
     Field('tags', 'Tags', 'such as home,garden', 'd'),
 )
+
+
+def use_keys(t: TestCase) -> None:
+    """Name these keys in the hints of a page, for a test."""
+    t.enterContext(
+        patch(
+            'battodo.tui.form_page.said',
+            autospec=True,
+            side_effect=lambda text: text.format(
+                save_line='enter', save='ctrl+s', leave='escape'
+            ),
+        )
+    )
 
 
 class FieldTests(TestCase):
@@ -153,6 +166,7 @@ class AdditionPageTests(TestCase):
     """Unit tests for battodo.tui.form_page.AdditionPage."""
 
     def setUp(t) -> None:
+        use_keys(t)
         t.page = task_page()
         t.subtask_page = subtask_page()
 
@@ -213,6 +227,7 @@ class EditPageTests(TestCase):
     """Unit tests for battodo.tui.form_page.EditPage."""
 
     def setUp(t) -> None:
+        use_keys(t)
         t.change = Mock(
             spec=[
                 'has_title',

@@ -1,14 +1,41 @@
 from unittest import TestCase
+from unittest.mock import patch
 
 from ..keys import FormKeys, Press, Role, TickKeys
 
 AFTER_BREAK = Role.PASS_AFTER_BREAK
+# The key table of these tests. Each `f` key stands in no shipped row, so a
+# guard that does not read the table fails on it.
+KEYS = {
+    'down': ('j', 'down', 'f1'),
+    'up': ('k', 'up', 'f2'),
+    'first': ('g', 'home', 'f3'),
+    'last': ('G', 'end', 'f4'),
+    'tick': ('space', 'f5'),
+    'save_line': ('enter', 'f6'),
+    'save': ('ctrl+s', 'f7'),
+    'leave': ('escape', 'f8'),
+}
+
+
+def use_keys(t: TestCase) -> None:
+    """Take the key of each action from `KEYS`, for a test."""
+    t.enterContext(
+        patch(
+            'battodo.tui.keys.names',
+            autospec=True,
+            side_effect=lambda *rows: tuple(
+                name for row in rows for name in KEYS[row]
+            ),
+        )
+    )
 
 
 class FormKeysTests(TestCase):
     """Unit tests for battodo.tui.keys.FormKeys."""
 
     def setUp(t) -> None:
+        use_keys(t)
         t.keys = FormKeys()
 
     def test_wait(t) -> None:
@@ -41,6 +68,11 @@ class FormKeysTests(TestCase):
             ('a held Escape', 'escape', 'escape', 0.9, Role.DROP),
             ('a second Escape', 'escape', 'escape', 1.0, Role.PASS),
             ('a held letter', 'a', 'a', 0.0, Role.PASS),
+            ('another key of save_line', 'a', 'f6', 0.05, Role.SEND),
+            ('another key of save', 'a', 'f7', 0.05, Role.SEND),
+            ('another key of save, held', 'f7', 'f7', 0.9, Role.DROP),
+            ('a letter after it', 'f7', 'a', 0.04, AFTER_BREAK),
+            ('another key of leave, held', 'f8', 'f8', 0.9, Role.DROP),
         ):
             with t.subTest(label):
                 t.keys._last_name, t.keys._last_time = last, 0.0
@@ -130,6 +162,9 @@ class FormKeysTests(TestCase):
 class TickKeysTests(TestCase):
     """Unit tests for battodo.tui.keys.TickKeys."""
 
+    def setUp(t) -> None:
+        use_keys(t)
+
     def test_press(t) -> None:
         # Each case: the keys with their times. The page of the task gets the
         # keys after the `|`, and another screen gets those before it.
@@ -154,6 +189,13 @@ class TickKeysTests(TestCase):
             ('a click on the footer', '| j 0 click 0', Press.WAIT),
             ('a space after a click', '| j 0 click 0 space 1', Press.PASS),
             ('a key that is no space', '| a 0 d 0', Press.PASS),
+            ('another key of down', '| f1 0 f5 1', Press.PASS),
+            ('another key of up', '| f2 0 f5 1', Press.PASS),
+            ('another key of first', '| f3 0 f5 1', Press.PASS),
+            ('another key of last', '| f4 0 f5 1', Press.PASS),
+            ('another key of tick, held', '| j 0 f5 0 f5 0.9', Press.DROP),
+            ('two keys of tick', '| j 0 space 1 f5 1.9', Press.PASS),
+            ('another key of tick, after a text', '| a 0 f5 1', Press.WAIT),
         ):
             with t.subTest(label):
                 tick_keys = noted(keys)
@@ -173,6 +215,8 @@ class TickKeysTests(TestCase):
             ('a text, then a cursor key later', '| a 0 j 1 e 2', False),
             ('the same key', '| e 0 e 1.9', True),
             ('a text on another screen', 'a 0 enter 1 | e 1.9', True),
+            ('another key of down', '| f1 0 e 1.9', False),
+            ('another key of tick', '| f5 0 e 1.9', False),
         ):
             with t.subTest(label):
                 tick_keys = noted(keys)
