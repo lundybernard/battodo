@@ -110,3 +110,14 @@ TABLE = {
         ('ctrl+up',), 'Banner up', 'scroll a long message at the top up'
     ),
 }
+
+
+def names(*rows: str) -> tuple[str, ...]:
+    """Each key that starts one of the actions `rows`.
+
+    Parameters
+    ----------
+    *rows : str
+        The name of each row in `TABLE`.
+    """
+    return tuple(name for row in rows for name in TABLE[row].names)

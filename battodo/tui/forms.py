@@ -23,7 +23,13 @@ from .form_page import Field, FormPage
 from .keys import FormKeys, Role
 from .models import with_notices
 from .outcome import Outcome
-from .page_screen import Banner, FreshScreen, PageScreen, titled_lines
+from .page_screen import (
+    Banner,
+    FreshScreen,
+    PageScreen,
+    bound,
+    titled_lines,
+)
 from .session import Session
 from .task_page import Block, Entry
 from .text import in_place
@@ -45,9 +51,9 @@ class FormScreen(FreshScreen[None]):
     """The form of `page`, for a change to what the screen `below` shows."""
 
     BINDINGS: ClassVar[list[BindingType]] = [
-        Binding('escape', 'leave', 'Back'),
-        Binding('ctrl+down', 'scroll_banner(1)', show=False),
-        Binding('ctrl+up', 'scroll_banner(-1)', show=False),
+        bound('leave', 'leave'),
+        bound('form_banner_down', 'scroll_banner(1)', show=False),
+        bound('form_banner_up', 'scroll_banner(-1)', show=False),
     ]
     # What the form says of the last key, below the notices of a write.
     _hint = ''
@@ -314,8 +320,8 @@ class FormField(Input):
     """One line of text. It gives each key to `receive` before it types."""
 
     BINDINGS: ClassVar[list[BindingType]] = [
-        # The form takes ctrl+s too. The footer shows one key per action.
-        Binding('enter', 'screen.send', 'Save', key_display='⏎ ^s'),
+        # The form takes each key of `save` too.
+        bound('save_line', 'screen.send'),
         Binding('up', 'app.focus_previous', show=False),
         Binding('down', 'app.focus_next', show=False),
     ]

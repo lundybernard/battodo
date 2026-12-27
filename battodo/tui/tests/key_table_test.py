@@ -1,6 +1,9 @@
 from unittest import TestCase
+from unittest.mock import patch
 
-from ..key_table import Act
+from ..key_table import Act, names
+
+SRC = 'battodo.tui.key_table'
 
 
 class ActTests(TestCase):
@@ -16,3 +19,24 @@ class ActTests(TestCase):
             act = Act(('shown',), 'Label', 'what it does', ('fixed',))
             ret = act.names
             t.assertEqual(ret, ('shown', 'fixed'))
+
+
+class TableTests(TestCase):
+    """Unit tests for the readers of battodo.tui.key_table.TABLE."""
+
+    def setUp(t) -> None:
+        rows = {
+            'one': Act(('a', 'b'), 'One', 'the first action', ('c',)),
+            'two': Act((), 'Two', 'the second action', ('d',)),
+        }
+        t.enterContext(patch(f'{SRC}.TABLE', rows))
+
+    def test_names(t) -> None:
+        for rows, expected in (
+            ((), ()),
+            (('one',), ('a', 'b', 'c')),
+            (('two', 'one'), ('d', 'a', 'b', 'c')),
+        ):
+            with t.subTest(rows):
+                ret = names(*rows)
+                t.assertEqual(ret, expected)

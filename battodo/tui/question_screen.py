@@ -3,35 +3,33 @@
 from typing import ClassVar
 
 from textual.app import ComposeResult
-from textual.binding import Binding, BindingType
+from textual.binding import BindingType
 from textual.content import Content
 from textual.events import Key
 from textual.widgets import Footer, Static
 
 from .forms import BlockText
-from .page_screen import FreshScreen, TextScroll
+from .key_table import names
+from .page_screen import FreshScreen, TextScroll, bound
 from .reopen_page import ReopenPage
 from .task_page import Block, QuestionPage
 
 
-class QuestionScreen(FreshScreen[str]):
-    """The question of a page. Its answer is the key that confirms, if any."""
+class QuestionScreen(FreshScreen[bool]):
+    """The question of a page. Its answer is True if the user confirms it."""
 
     BINDINGS: ClassVar[list[BindingType]] = [
-        Binding('n,escape', 'dismiss', 'No'),
+        # A click on a key of the footer presses the key. A yes there could
+        # stand where the click that opened the question was, so the footer
+        # leaves it out.
+        bound('yes', 'dismiss(True)', show=False),
+        bound('no', 'dismiss'),
     ]
 
     def __init__(self, page: QuestionPage | ReopenPage) -> None:
         super().__init__()
-        self._page = page
         self._block = Block(page.heading, page.entries)
         self._keys = Static(Content(page.prompt), id='keys')
-        # Textual has no public hook for the keys of one screen object.
-        for key in page.keys:
-            # A click on a key of the footer presses the key. A `y` there
-            # could stand where the click that opened the question was, so
-            # the binding has no description, and the footer leaves it out.
-            self._bindings.bind(key, f"dismiss('{key}')")
 
     def compose(self) -> ComposeResult:
         """The widgets of the screen. A long title scrolls."""
@@ -46,12 +44,10 @@ class QuestionScreen(FreshScreen[str]):
         A key from before the question showed answers something else, and so
         can a key that confirms, soon after another key.
         """
-        return self.is_fresh(key) and not (
-            hurried and key.key in self._page.keys
-        )
+        return self.is_fresh(key) and not (hurried and key.key in names('yes'))
 
     def refuse(self, key: Key) -> None:
         """Say how a key that the question did not take can confirm."""
-        if key.key in self._page.keys:
+        if key.key in names('yes'):
             hint = f'Wait a moment, then press {key.key} again.'
             self._keys.update(Content(hint))

@@ -50,6 +50,7 @@ class TextualImportTests(TestCase):
                 'battodo.tui.page_screen',
                 {
                     'battodo.tui.app',
+                    'battodo.tui.form_box',
                     'battodo.tui.forms',
                     'battodo.tui.history_screen',
                     'battodo.tui.question_screen',

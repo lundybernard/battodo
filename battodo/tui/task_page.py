@@ -152,9 +152,6 @@ class QuestionPage:
         The name that the record gets.
     """
 
-    # The keys that confirm. `keys` must not repeat a key that the screen
-    # binds, such as `n`.
-    keys = ('y',)
     prompt = 'Press y to confirm, or n to go back.'
 
     def __init__(self, closing: Closing, actor: str) -> None:

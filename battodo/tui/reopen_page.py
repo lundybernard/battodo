@@ -16,7 +16,6 @@ class ReopenPage:
         The name that the record gets.
     """
 
-    keys = QuestionPage.keys
     prompt = QuestionPage.prompt
 
     def __init__(self, reopening: Reopening, actor: str) -> None:

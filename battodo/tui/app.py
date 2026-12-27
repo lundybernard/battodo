@@ -30,7 +30,10 @@ from .text import one_line
 _QUIET = 0.5
 # The entries of the footer that name a second action too: what stands between
 # the two keys, and the row of the second one.
-_PAIRS = {'edit': ('/', 'edit_subtask')}
+_PAIRS = {
+    'edit': ('/', 'edit_subtask'),
+    'save_line': (' ', 'save'),
+}
 
 
 class TodoApp(App[None]):
@@ -196,12 +199,12 @@ class TodoApp(App[None]):
         else:
             event.screen.show()
 
-    def _write(self, asked: PageScreen.Asked, key: str | None) -> None:
-        """Write a close that a key confirmed.
+    def _write(self, asked: PageScreen.Asked, confirmed: bool | None) -> None:
+        """Write a close that the user confirmed.
 
         No question opens while a write runs, so no second write starts.
         """
-        if key:
+        if confirmed:
             self._close(asked.screen, asked.closing)
 
     def on_page_screen_ticked(self, event: PageScreen.Ticked) -> None:
@@ -239,9 +242,11 @@ class TodoApp(App[None]):
         else:
             event.screen.show()
 
-    def _reopen(self, asked: PageScreen.ReopenAsked, key: str | None) -> None:
-        """Write a reopen that a key confirmed, in a thread of its own."""
-        if key:
+    def _reopen(
+        self, asked: PageScreen.ReopenAsked, confirmed: bool | None
+    ) -> None:
+        """Write a reopen that the user confirmed, in a thread of its own."""
+        if confirmed:
             self._session.begin(asked.reopening)
             work = partial(self._session.reopen, asked.reopening)
             self._start(asked.screen, work)

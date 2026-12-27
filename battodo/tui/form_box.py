@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from typing import Any, ClassVar
 
-from textual.binding import Binding, BindingType
+from textual.binding import BindingType
 from textual.events import Key, Paste
 from textual.widgets import TextArea
 from textual.widgets.text_area import (
@@ -13,15 +13,14 @@ from textual.widgets.text_area import (
 )
 
 from .form_page import Field, written_lines
+from .page_screen import bound
 from .text import in_place_lines
 
 
 class FormBox(TextArea):
     """A text of several lines. It gives each key to `receive` first."""
 
-    BINDINGS: ClassVar[list[BindingType]] = [
-        Binding('ctrl+s', 'screen.send', 'Save'),
-    ]
+    BINDINGS: ClassVar[list[BindingType]] = [bound('save', 'screen.send')]
     has_lines = True
     document: '_ShownDocument'
 
