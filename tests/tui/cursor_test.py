@@ -53,6 +53,36 @@ class CursorTests(IsolatedAsyncioTestCase):
                 t.assertNotIn('Task 40', ret)
                 t.assertIn('Task 41', ret)
 
+    async def test_resize(t) -> None:
+        for label, keys in (('the home screen', []), ('a list', ['enter'])):
+            with t.subTest(label):
+                app = todo_app(t, long_source(t), top='60')
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press(*keys, 'G')
+                    before = painted(app, 'LineList')
+                    await pilot.resize_terminal(80, 23)
+                    await pilot.pause()
+                    ret = painted(app, 'LineList')
+
+                t.assertIn('Task 49', before)
+                t.assertIn('Task 49', ret)
+
+    async def test_scrolled_away(t) -> None:
+        app = todo_app(t, long_source(t), top='60')
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press('G')
+            app.screen.query_one('LineList').scroll_home(animate=False)
+            await pilot.pause()
+            away = painted(app, 'LineList')
+            await pilot.resize_terminal(80, 23)
+            await pilot.pause()
+            ret = painted(app, 'LineList')
+
+        t.assertNotIn('Task 49', away)
+        t.assertIn('Task 49', ret)
+
 
 class HintTests(IsolatedAsyncioTestCase):
     """End-to-end tests for the cursor below the hint of an early `o`."""
@@ -70,6 +100,20 @@ class HintTests(IsolatedAsyncioTestCase):
             ret = painted(app, 'LineList')
 
         t.assertTrue(hint)
+        t.assertIn('Task 49', ret)
+
+    async def test_late_layout(t) -> None:
+        app = todo_app(t, long_source(t), top='60')
+
+        async with app.run_test() as pilot:
+            await pilot.press('G')
+            before = painted(app, 'LineList')
+            # On a busy machine, the hint takes its line after the last scroll.
+            app.screen.query_one('#hint').display = True
+            await pilot.pause()
+            ret = painted(app, 'LineList')
+
+        t.assertIn('Task 49', before)
         t.assertIn('Task 49', ret)
 
 
