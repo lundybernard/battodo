@@ -50,7 +50,8 @@ pixi global install --git "file://$repo" --rev "$rev" \
 python="$PIXI_HOME/envs/battodo/bin/python"
 site=$("$python" -I -c \
 	'import sysconfig; print(sysconfig.get_path("purelib"))')
-git archive --output="$work/tree.tar" "$rev" pyproject.toml scripts tests
+git archive --output="$work/tree.tar" "$rev" \
+	README.md pyproject.toml scripts tests
 mkdir "$work/tree"
 tar -xf "$work/tree.tar" -C "$work/tree"
 

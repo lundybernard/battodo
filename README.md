@@ -40,22 +40,26 @@ record gives.
 
 | Key | Action |
 | --- | --- |
-| `j` or `↓`, `k` or `↑` | move down, or up |
-| `g` or `home`, `G` or `end` | go to the first line, or the last |
+| `j` or `↓` | move down |
+| `k` or `↑` | move up |
+| `g` or `home` | go to the first line |
+| `G` or `end` | go to the last line |
 | `l` or `enter` | open the list or the task |
 | `h` or `escape` | go back |
 | `a` | on the home screen: show every list, a parked one too, or not |
 | `space` | on a task: tick the subtask under the cursor, or open it again |
 | `d` | on a task: complete it, after a question |
 | `x` | on a task: scratch it, after a question |
-| `o` | on the home screen or a list: open the form of a new task |
-| `o` | on a task: open the form of a new subtask |
+| `o` | open the form of a new task, or on a task that of a new subtask |
 | `e` | on a task: open the form that changes it |
 | `E` | on a task: open the form that changes the subtask under the cursor |
 | `i` | on a task: open its history, the newest event first |
-| `J`, `K` | scroll a long message at the top down, or up |
+| `J` | scroll a long message at the top down |
+| `K` | scroll a long message at the top up |
 | `r` | read the source again |
-| `q` or `ctrl+c` | quit. While text is selected, `ctrl+c` copies it |
+| `q` or `ctrl+c` or `ctrl+q` | quit. While text is selected, ctrl+c copies it |
+| `y` | in a question: confirm it |
+| `n` or `escape` | in a question: go back |
 
 Text that you copy from the history page holds the line breaks of the screen,
 so a long line arrives as several lines.
@@ -134,7 +138,8 @@ every field on a screen of 20 columns or more.
 | `enter` | save, from a field of one line. Start a line in a description |
 | `ctrl+s` | save, from any field |
 | `escape` | go back. If you changed a field, press it again after a second |
-| `ctrl+↓`, `ctrl+↑` | scroll a long message at the top down, or up |
+| `ctrl+↓` | scroll a long message at the top down |
+| `ctrl+↑` | scroll a long message at the top up |
 | `ctrl+c` | quit. While text is selected, `ctrl+c` copies it |
 
 Every letter is text in a field, so `q` does not quit there. The form takes no
