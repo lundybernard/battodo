@@ -36,7 +36,8 @@ It has four screens. The home screen shows what `btodo view` shows. From
 there, the title of a list or its count of more tasks opens the list in full.
 A task opens its fields, its description, its subtasks, and its notes. Its
 history shows what each event changed, and the name and the front end that the
-record gives.
+record gives. On each of the four, `?` shows the keys of that page, with those
+that the line of keys at the bottom has no room for.
 
 | Key | Action |
 | --- | --- |
@@ -283,15 +284,17 @@ This table names the place of each kind of change in `battodo/tui/`:
 | a block or a field of a task | `task_page.py` |
 | a field of a form | `form_page.py` |
 | a text of the history of a task | `history_page.py` |
+| a heading or the columns of the help | `help_page.py` |
 
 A line of `TABLE` starts with the keys of an action. To complete a task with
 `c`, change `('d',)` to `('c',)` in the line `done`. To save with a second key,
 change `('ctrl+s',)` to `('ctrl+s', 'f2')` in the line `save`. The line of
-keys, the hints and the waits before a change then follow. The line of keys
-and the hints name the first key. Only the hint after an answer that comes too
-soon names the key that you pressed. A character that is no letter needs the
-name that Textual gives it, such as `question_mark`. The key of `tick` must
-type a character: with a key such as `f5`, no press ticks.
+keys, the help, the hints and the waits before a change then follow. The help
+shows every key, and the words of the line that say what the action does. The
+line of keys and the hints name the first key. Only the hint after an answer
+that comes too soon names the key that you pressed. A character that is no
+letter needs the name that Textual gives it, such as `question_mark`. The key
+of `tick` must type a character: with a key such as `f5`, no press ticks.
 
 After a change of a key, `tests/integration/key_readme_test.py` fails and
 prints the new row for the table of keys above. No test reads the prose, so

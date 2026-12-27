@@ -18,13 +18,14 @@ project template, so its design rules are stricter than its size suggests.
 - `battodo/present/`: the presenters, one text form and one JSON form per
   domain object. A presenter imports no UI module.
 - `battodo/tui/`: the terminal UI. Only `app.py`, `form_box.py`,
-  `forms.py`, `history_screen.py`, `page_screen.py`, `question_screen.py`,
-  `screens.py` and `task_screen.py` import Textual. `tui.tcss` holds the
-  colours and the boxes of the widgets, `COLUMNS` in `models.py` the columns
-  of a list, and `TABLE` in `key_table.py` the keys of each action. No other
-  module names a key that can change: a binding takes its row by `bound`, a
-  guard by `names`, and a hint by `said`. `tests/tui/look_test.py` pins the
-  text of the screens: see `README.md`, "Change the display".
+  `forms.py`, `help_screen.py`, `history_screen.py`, `page_screen.py`,
+  `question_screen.py`, `screens.py` and `task_screen.py` import Textual.
+  `tui.tcss` holds the colours and the boxes of the widgets, `COLUMNS` in
+  `models.py` the columns of a list, and `TABLE` in `key_table.py` the keys of
+  each action. No other module names a key that can change: a binding takes
+  its row by `bound`, a guard by `names`, and a hint by `said`.
+  `tests/tui/look_test.py` pins the text of the screens: see `README.md`,
+  "Change the display".
 - `battodo/logconf.py`: the logging wiring that `cli/main.py` applies at
   import.
 - `battodo/conf.py`: the batconf configuration dataclasses and `get_config`.
@@ -275,6 +276,7 @@ neither reason can go stale, and nothing reports it.
   | Task page | `task`, `outline`, `tick`, `tick_hint`, `shown_text`, `look` |
   | Task page, a ticked subtask | `reopen` |
   | History | `history`, `look` |
+  | Help | `help`, `look` |
   | Question | `close`, `confirm`, `last_tick`, `reopen`, `look` |
   | Task form | `form`, `add`, `leave`, `paste`, `shown_field`, `look` |
   | Sub-task form | `subtask_form`, `subtask_guard` |
@@ -292,7 +294,8 @@ neither reason can go stale, and nothing reports it.
   these tests, but for a `quit` key that types no character: a form then
   shows the pinned `q Quit`, and the tests that pin that text fail. A new
   action adds a row to `TABLE`, to `PINNED`, to `PAGES` in
-  `tests/tui/shipped_keys_test.py` and to `README.md`.
+  `tests/tui/shipped_keys_test.py` and to `README.md`, and, on the task page,
+  to `HELP` in `tests/tui/look_test.py`.
 - The unit suite runs without Textual. A widget module, which imports
   Textual as `battodo/tui/app.py` does, has its tests in `tests/tui/` and
   a line in the coverage `omit` list of `pyproject.toml`. The other
