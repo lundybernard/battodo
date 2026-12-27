@@ -141,6 +141,31 @@ HISTORY = """\
 
 
  j Down  k Up  g First  G Last  r Read again  h Back  q Quit"""
+HELP = """\
+                              battodo — /a/source
+ Keys of a task
+ j/↓      move down
+ k/↑      move up
+ g/home   go to the first line
+ G/end    go to the last line
+ r        read the source again
+ J        scroll a long message at the top down
+ K        scroll a long message at the top up
+ space    on a task: tick the subtask under the cursor, or open it again
+ e        on a task: open the form that changes it
+ E        on a task: open the form that changes the subtask under the cursor
+ o        open the form of a new task, or on a task that of a new subtask
+ d        on a task: complete it, after a question
+ x        on a task: scratch it, after a question
+ i        on a task: open its history, the newest event first
+ h/esc    go back
+ ?        show the keys of the page, or go back from them
+ q/^c/^q  quit. While text is selected, ctrl+c copies it
+
+
+
+
+ j Down  k Up  g First  G Last  h Back  q Quit"""
 FORM = """\
  a title is needed: type one, then press enter
  New task
@@ -250,6 +275,13 @@ class LookTests(IsolatedAsyncioTestCase):
             ret = page(t.app)
 
         t.assertEqual(ret, HISTORY)
+
+    async def test_help(t) -> None:
+        async with t.app.run_test(size=(80, 24)) as pilot:
+            await pilot.press('j', 'enter', '?')
+            ret = page(t.app)
+
+        t.assertEqual(ret, HELP)
 
     async def test_form(t) -> None:
         no_burst(t)
