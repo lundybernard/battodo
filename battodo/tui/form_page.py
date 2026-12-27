@@ -178,7 +178,15 @@ class FormPage(ABC, Generic[C]):
 
     def filled(self, texts: Mapping[str, Any]) -> Self:
         """The page with `texts` in the fields that they name."""
-        return self._with(replace(self.change, **texts))
+        written: dict[str, Any] = {
+            name: self._written(text) if name == 'description' else text
+            for name, text in texts.items()
+        }
+        return self._with(replace(self.change, **written))
+
+    def _written(self, description: str) -> str:
+        """The description as its list keeps it."""
+        return written_lines(description)
 
     def _with(self, change: C) -> Self:
         """The same kind of page, for another change."""
@@ -270,15 +278,14 @@ class EditPage(FormPage[Edit]):
             'and an edit of the description stores the line break.'
         )
 
-    def filled(self, texts: Mapping[str, Any]) -> Self:
-        """The page with `texts`, and a new description as its list keeps it.
+    def _written(self, description: str) -> str:
+        """The description as its list keeps it.
 
-        The stored description stays as it is, with each tab that it holds.
+        The stored one stays as it is, with each tab that it holds.
         """
-        description = texts['description']
-        if description != self.change.stored.description:
-            description = written_lines(description)
-        return super().filled({**texts, 'description': description})
+        if description == self.change.stored.description:
+            return description
+        return super()._written(description)
 
     @property
     def target(self) -> Block:
