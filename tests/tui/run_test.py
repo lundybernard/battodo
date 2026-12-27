@@ -12,6 +12,7 @@ RENAME = (
     'view.source_dir is now source_dir, and BATTODO_VIEW_SOURCE_DIR '
     'is now BATTODO_SOURCE_DIR: rename it'
 )
+NO_ENVIRONMENT = 'names no environment: set default_env in its table [batconf]'
 
 
 @patch.object(TodoApp, 'run', autospec=True)
@@ -39,6 +40,21 @@ class MainTests(TestCase):
                 t.assertEqual(app.sub_title, '/the/lists')
                 t.assertEqual(caught.exception.code, code)
 
+    def test_empty_config_file(t, run: MagicMock) -> None:
+        empty = t.directory / 'empty.toml'
+        empty.touch()
+        values = {'HOME': str(t.directory), 'BATTODO_CONFIG_FILE': str(empty)}
+        t.enterContext(isolate_environ(t.config_home | values))
+        default = t.directory.resolve() / 'todo'
+        run.side_effect = lambda app: app.exit(return_code=0)
+
+        with t.assertRaises(SystemExit) as caught:
+            main()
+
+        t.assertEqual(caught.exception.code, 0)
+        app = run.call_args.args[0]
+        t.assertEqual(app.sub_title, str(default))
+
     def test_configuration_error(t, _run: MagicMock) -> None:
         no_table = t.directory / 'no-table.toml'
         no_table.write_text('[no-batconf-table]\n')
@@ -56,7 +72,7 @@ class MainTests(TestCase):
                 'a config file that names no environment',
                 'BATTODO_CONFIG_FILE',
                 str(no_table),
-                "'batconf'",
+                f"'{no_table}' {NO_ENVIRONMENT}",
             ),
             (
                 'an environment name with control characters',

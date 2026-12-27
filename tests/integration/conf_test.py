@@ -27,7 +27,8 @@ class ConfigFileSearchTests(TestCase):
     def test_get_config(t) -> None:
         """Neither searched directory holds a file in the first two cases.
 
-        Each later case adds one location, lowest rank first.
+        Each later case adds one location, lowest rank first. The last case
+        empties the file in the working directory.
         """
         with t.subTest('no file: the dataclass default answers'):
             conf = get_config()
@@ -67,6 +68,11 @@ class ConfigFileSearchTests(TestCase):
         ):
             conf = get_config(config_file_name=given)
             t.assertEqual(conf.source_dir, '/given')
+
+        (t.project / 'battodo.toml').write_text('', encoding='utf-8')
+        with t.subTest('an empty file outranks the user file too'):
+            conf = get_config()
+            t.assertEqual(conf.source_dir, '~/todo')
 
 
 class ActorTests(TestCase):

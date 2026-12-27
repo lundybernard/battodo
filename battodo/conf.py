@@ -145,6 +145,33 @@ class ConfigFile:
         )
 
 
+class FileSource:
+    """The config source of one file, for a file without an environment too.
+
+    Parameters
+    ----------
+    path : str
+        The path of the file.
+    toml : TomlSource
+        The source that reads the environment of the run from the file.
+    """
+
+    def __init__(self, path: str, toml: TomlSource) -> None:
+        self._path = path
+        self._toml = toml
+
+    def get(self, key: str, path: str | None = None) -> str | None:
+        """The value of an item, or None where the file sets none.
+
+        Raises
+        ------
+        RefusalError
+            The run names no environment, and the file is not empty but
+            holds no `default_env`.
+        """
+        raise NotImplementedError
+
+
 def get_config(
     # mypy rejects the class default, because a dataclass types
     # `__dataclass_fields__` as `dict[str, Field[Any]]` and `ConfigP` names
