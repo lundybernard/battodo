@@ -25,7 +25,9 @@ class Act:
     does : str
         What the action does, for a list of the keys.
     fixed : tuple[str, ...]
-        The keys that start the action too, and never change.
+        The keys that start the action too. A list or the program binds them
+        by itself. `open` and `quit` need at least one: an empty tuple there
+        stops the program at import.
     """
 
     keys: tuple[str, ...]
@@ -45,8 +47,10 @@ TABLE = {
     'up': Act(('k',), 'Up', 'move up', ('up',)),
     'first': Act(('g',), 'First', 'go to the first line', ('home',)),
     'last': Act(('G',), 'Last', 'go to the last line', ('end',)),
-    'open': Act(('l',), 'Open', 'open the list or the task', ('enter',)),
-    'back': Act(('h', 'escape'), 'Back', 'go back'),
+    'open': Act(
+        ('l',), 'Open', 'open the list or the task', ('right', 'enter')
+    ),
+    'back': Act(('h', 'left', 'escape'), 'Back', 'go back'),
     'every_list': Act(
         ('a',),
         # A longer word moves the last key out of a footer of 80 columns.

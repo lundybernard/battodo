@@ -9,7 +9,7 @@ from itertools import zip_longest
 from typing import ClassVar
 
 from textual.app import ComposeResult
-from textual.binding import BindingType
+from textual.binding import Binding, BindingType
 from textual.containers import Vertical
 from textual.content import Content
 from textual.css.styles import RulesMap
@@ -21,7 +21,7 @@ from textual.widgets import OptionList, Static
 from textual.widgets.option_list import Option
 
 from .addition import Addition
-from .key_table import names, said
+from .key_table import TABLE, names, said
 from .models import (
     COLUMNS,
     GAP,
@@ -207,6 +207,9 @@ class LineList(OptionList):
         bound('first', 'first'),
         bound('last', 'last'),
         bound('open', 'select'),
+        # Textual binds `right` to a scroll. As a key of `bound`, it would
+        # move `Open` to the start of the footer.
+        Binding(','.join(TABLE['open'].fixed), 'select', show=False),
     ]
 
     def show(self, lines: Sequence[Line]) -> None:

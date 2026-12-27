@@ -45,8 +45,8 @@ that the line of keys at the bottom has no room for.
 | `k` or `↑` | move up |
 | `g` or `home` | go to the first line |
 | `G` or `end` | go to the last line |
-| `l` or `enter` | open the list or the task |
-| `h` or `escape` | go back |
+| `l` or `→` or `enter` | open the list or the task |
+| `h` or `←` or `escape` | go back |
 | `a` | on the home screen: show every list, a parked one too, or not |
 | `space` | on a task: tick the subtask under the cursor, or open it again |
 | `d` | on a task: complete it, after a question |
@@ -309,7 +309,8 @@ After a change of a key, `tests/integration/key_readme_test.py` fails and
 prints the new row for the table of keys above. No test reads the prose, so
 look there for the old key. `tests/tui/shipped_keys_test.py` fails if two
 actions of a page have the same key, if Textual does not know the name of a
-key, or if the line of keys is wider than 80 columns.
+key, if the line of keys is wider than 80 columns, if `left` does not go back,
+or if `right` does not open the line under the cursor.
 
 The `tone` of a column reads a name in `TONES` from the row of a task, or `''`
 for a plain cell. An overdue date has the tone `late`. To colour a priority
