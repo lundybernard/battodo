@@ -178,11 +178,19 @@ class AdditionPageTests(TestCase):
         t.subtask_page = subtask_page()
 
     def test_fields(t) -> None:
-        texts = {'title': 'A\x1b', 'due': 'b', 'priority': 'c', 'tags': 'd'}
+        texts = {
+            'title': 'A\x1b',
+            'due': 'b',
+            'priority': 'c',
+            'tags': 'd',
+            'description': 'g\nh',
+        }
         title, due, priority, tags = FIELDS
+        hint = 'enter starts a line, ctrl+s saves'
+        description = Field('description', 'Description', hint, 'g\nh')
         for page, expected in (
-            (t.page, (title, due, priority, tags)),
-            (t.subtask_page, (title, due, tags)),
+            (t.page, (title, due, priority, tags, description)),
+            (t.subtask_page, (title, due, tags, description)),
         ):
             with t.subTest(page.change.kind):
                 ret = page.filled(texts).fields
@@ -223,6 +231,7 @@ class AdditionPageTests(TestCase):
             Addition('a-list', due=' '),
             Addition('a-list', priority=' '),
             Addition('a-list', tags=' '),
+            Addition('a-list', description=' '),
         ):
             with t.subTest(addition):
                 t.page.change = addition

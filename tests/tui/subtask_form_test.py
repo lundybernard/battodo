@@ -19,8 +19,9 @@ from .task_test import write_notes
 from .tick_test import SIZES, events
 
 SESSION = 'battodo.tui.session'
-FULL = ('A new [b]step', '2026-08-31', 'home,garden')
-LABELS = ['Title', 'Due', 'Tags']
+# `add_description_test.py` fills the last field.
+FULL = ('A new [b]step', '2026-08-31', 'home,garden', '')
+LABELS = ['Title', 'Due', 'Tags', 'Description']
 TARGET = """\
 New subtask
 Parent       A task
@@ -49,7 +50,9 @@ class SubtaskFormTests(IsolatedAsyncioTestCase):
         no_quiet_time(t)
 
     async def test_fields(t) -> None:
-        for size in SIZES:
+        # The hint of a description wraps on the small screen.
+        hints = ('enter starts a line, ctrl+s saves', 'enter starts a line,')
+        for size, hint in zip(SIZES, hints):
             with t.subTest(size=size):
                 app = todo_app(t, t.source)
 
@@ -70,6 +73,7 @@ class SubtaskFormTests(IsolatedAsyncioTestCase):
                         ['Title', 'needed'],
                         ['Due', 'such as 2026-08-31'],
                         ['Tags', 'such as home,garden'],
+                        ['Description', hint],
                     ],
                 )
                 t.assertEqual(keys, ['⏎ ^s Save', 'esc Back'])
@@ -258,7 +262,8 @@ class SubtaskAddTests(IsolatedAsyncioTestCase):
             banner = shown(app, '#banner')
 
         t.assertEqual(
-            ret, ([' ', '2026-08-31', ''], 0, ['Title !', 'Due', 'Tags'])
+            ret,
+            ([' ', '2026-08-31', '', ''], 0, ['Title !', *LABELS[1:]]),
         )
         t.assertEqual(banner, 'a title is needed: type one, then press enter')
         t.assertEqual(written(t.source), [])

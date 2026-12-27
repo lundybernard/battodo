@@ -280,6 +280,7 @@ neither reason can go stale, and nothing reports it.
   | Question | `close`, `confirm`, `last_tick`, `reopen`, `look` |
   | Task form | `form`, `add`, `leave`, `paste`, `shown_field`, `look` |
   | Sub-task form | `subtask_form`, `subtask_guard` |
+  | Task form and sub-task form, description | `add_description` |
   | Edit form | `edit_form`, `edit_change`, `edit_guard`, `edit_subtask` |
   | Edit form, description | `description`, `form_box` |
   | Task form and edit form, a control character | `control_character` |

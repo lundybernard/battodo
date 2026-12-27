@@ -40,8 +40,9 @@ from .form_fields import (
 
 SESSION = 'battodo.tui.session'
 LOOP = 'battodo.tui.forms.get_running_loop'
-FULL = ('A new [b]task', '2026-08-31', '2', 'home,garden')
-LABELS = ['Title', 'Due', 'Priority', 'Tags']
+# `add_description_test.py` fills the last field.
+FULL = ('A new [b]task', '2026-08-31', '2', 'home,garden', '')
+LABELS = ['Title', 'Due', 'Priority', 'Tags', 'Description']
 NO_TITLE = 'a title is needed: type one, then press enter'
 ENTER_AGAIN = 'press enter again to add the task'
 
@@ -153,7 +154,7 @@ class AddTests(IsolatedAsyncioTestCase):
                 t.assertEqual(
                     ret,
                     (
-                        [title, '2026-08-31', '', ''],
+                        [title, '2026-08-31', '', '', ''],
                         0,
                         ['Title !', *LABELS[1:]],
                     ),
@@ -465,11 +466,11 @@ class EnterTests(IsolatedAsyncioTestCase):
 
     async def test_other_field(t) -> None:
         for label, tabs, clicked, width, expected in (
-            ('a click', False, 1, 0, ['a', 'b', '', '']),
-            ('a tab', True, None, 0, ['a', 'b', '', '']),
-            ('a click in the same field', False, 0, 0, ['ba', '', '', '']),
-            ('a tab and a click back', True, 0, 0, ['ba', '', '', '']),
-            ('a drag over the text', False, 0, 1, ['b', '', '', '']),
+            ('a click', False, 1, 0, ['a', 'b']),
+            ('a tab', True, None, 0, ['a', 'b']),
+            ('a click in the same field', False, 0, 0, ['ba', '']),
+            ('a tab and a click back', True, 0, 0, ['ba', '']),
+            ('a drag over the text', False, 0, 1, ['b', '']),
         ):
             with t.subTest(label):
                 app = todo_app(t, t.source)
@@ -491,7 +492,7 @@ class EnterTests(IsolatedAsyncioTestCase):
                     await settled(pilot)
                     ret = typed(app)
 
-                t.assertEqual(ret, expected)
+                t.assertEqual(ret, [*expected, '', '', ''])
 
     async def test_quit(t) -> None:
         for label, time, expected in (

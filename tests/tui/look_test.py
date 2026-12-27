@@ -174,15 +174,15 @@ FORM = """\
  Due          such as 2026-08-31
  Priority     a whole number
  Tags         home�
+ Description  enter starts a line, ctrl+s saves
+
+
  A field shows � for each character that a screen cannot show. The text of the
  task keeps the character itself, unless btodo refuses it: then delete the �.
  Writer
  Recorded as  agent
               The name is a label that the writing program supplied.
               It does not prove who wrote the record.
-
-
-
 
 
 

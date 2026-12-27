@@ -32,7 +32,7 @@ class PasteTests(IsolatedAsyncioTestCase):
             await unchanged(pilot)
             ret = (forms(app), typed(app), focused(app))
 
-        t.assertEqual(ret, (1, ['xa [b] b  cy', 'q', '', ''], 1))
+        t.assertEqual(ret, (1, ['xa [b] b  cy', 'q', '', '', ''], 1))
         t.assertEqual(added(t.source), [])
 
     async def test_clipboard(t) -> None:
@@ -71,7 +71,7 @@ class PasteTests(IsolatedAsyncioTestCase):
             await unchanged(pilot)
             ret = typed(app)
 
-        t.assertEqual(ret, [''] * 4)
+        t.assertEqual(ret, [''] * 5)
 
     async def test_no_focus(t) -> None:
         app = todo_app(t, t.source)
@@ -84,7 +84,7 @@ class PasteTests(IsolatedAsyncioTestCase):
             await unchanged(pilot)
             ret = (forms(app), typed(app), app.return_code)
 
-        t.assertEqual(ret, (1, [''] * 4, None))
+        t.assertEqual(ret, (1, [''] * 5, None))
         t.assertEqual(added(t.source), [])
 
     async def test_running(t) -> None:
