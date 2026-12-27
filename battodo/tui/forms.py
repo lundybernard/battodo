@@ -210,11 +210,16 @@ class FormScreen(FreshScreen[None]):
 
     def action_leave(self) -> None:
         """Go back, or ask for a second key before a typed text goes."""
-        if self._leaving or not self._filled.is_touched:
+        if self._gives_up(said(_AGAIN)):
             self.dismiss()
-        else:
-            self._leaving = True
-            self._say(said(_AGAIN))
+
+    def _gives_up(self, hint: str) -> bool:
+        """Whether a typed text can go. The first key only shows `hint`."""
+        if self._leaving or not self._filled.is_touched:
+            return True
+        self._leaving = True
+        self._say(hint)
+        return False
 
     def action_scroll_banner(self, lines: int) -> None:
         """Scroll a banner that is longer than its part of the screen."""
