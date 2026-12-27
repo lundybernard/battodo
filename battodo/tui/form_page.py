@@ -94,6 +94,8 @@ _FIELDS = {
     'loe': ('Effort', 'a whole number of 1 or more'),
     'repeat': ('Repeat', 'such as 7d or weekly:mon'),
     'description': ('Description', 'enter starts a line, {save} saves'),
+    # btodo refuses a line break in a note, so this is a field of one line.
+    'text': ('Note', 'needed'),
 }
 
 
@@ -114,6 +116,7 @@ class Lack:
 
 
 _NO_TITLE = 'a title is needed: type one, then press {save_line}'
+_NO_NOTE = 'a note is needed: type one, then press {save_line}'
 _NO_CHANGE = 'nothing is changed: change a field, or press {leave} to go back'
 
 
@@ -331,23 +334,33 @@ class AnnotationPage(FormPage[Annotation]):
     @property
     def _names(self) -> tuple[str, ...]:
         """The name of the one field."""
-        raise NotImplementedError
+        return ('text',)
 
     @property
     def target(self) -> Block:
         """The heading of the form, and the task that gets the note."""
-        raise NotImplementedError
+        return Block(f'New {self.change.kind}', self._holder)
+
+    @property
+    def _holder(self) -> tuple[Entry, ...]:
+        """What names the task."""
+        return (
+            Entry('Task         ', one_line(self.change.title), is_cut=True),
+            Entry('List         ', one_line(self.change.list_name)),
+        )
 
     def save_again(self, key: str) -> str:
         """What the form says of a save that can be a part of a paste."""
-        raise NotImplementedError
+        return f'press {key} again to add the {self.change.kind}'
 
     @property
     def lack(self) -> Lack | None:
         """The note, if it holds no more than spaces."""
-        raise NotImplementedError
+        if self.change.has_text:
+            return None
+        return Lack('text', said(_NO_NOTE))
 
     @property
     def is_touched(self) -> bool:
         """Whether the field holds a text."""
-        raise NotImplementedError
+        return bool(self.change.text)

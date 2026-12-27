@@ -7,7 +7,18 @@ from dataclasses import dataclass
 
 from ..parser import TaskNode
 from ..receipt import TaskReceipt
-from .outcome import Outcome
+from .key_table import said
+from .outcome import (
+    NO_ID,
+    Outcome,
+    progress_text,
+    quoted,
+    refusal_text,
+    refused_field,
+)
+from .text import error_text
+
+_AGAIN = 'Press {save_line} again'
 
 
 @dataclass(frozen=True)
@@ -34,31 +45,38 @@ class Annotation:
         cls, list_name: str, task: TaskNode, text: str = ''
     ) -> 'Annotation':
         """The note on a task as one read of its list holds the task."""
-        raise NotImplementedError
+        return cls(list_name, task.task_id or '', task.title, text)
 
     @property
     def kind(self) -> str:
         """What the user adds, as one word."""
-        raise NotImplementedError
+        return 'note'
 
     @property
     def refusal(self) -> str:
         """Why no form opens for the task, as raw text, or nothing."""
-        raise NotImplementedError
+        if self.task_id:
+            return ''
+        return f'{self._name} takes no note here: {NO_ID}'
 
     @property
     def has_text(self) -> bool:
         """Whether the note holds more than spaces."""
-        raise NotImplementedError
+        return bool(self.text.strip())
 
     @property
     def progress(self) -> str:
         """The message while the write runs."""
-        raise NotImplementedError
+        return progress_text(f'adding a note to {self._name}')
 
     def after_refusal(self, error: Exception) -> Outcome:
         """The outcome of an error before the write: nothing is written."""
-        raise NotImplementedError
+        message = (
+            f'the note is not added to {self._name}: {refusal_text(error)}'
+        )
+        return Outcome(
+            False, self.list_name, (message,), field=refused_field(error)
+        )
 
     def after_change(self) -> Outcome:
         """The outcome for a task that changed after the UI last read it.
@@ -66,12 +84,28 @@ class Annotation:
         This note holds the task of the new read, and the next send can write
         it.
         """
-        raise NotImplementedError
+        message = (
+            'the note is not added: the title or the list of its task '
+            f'changed. {said(_AGAIN)} to add it to the task {self._name} of '
+            f'the list {quoted(self.list_name)}'
+        )
+        return Outcome(False, self.list_name, (message,), asks=self)
 
     def after_failure(self, error: Exception) -> Outcome:
         """The outcome of any other error, which can follow the write."""
-        raise NotImplementedError
+        message = (
+            f'the note on {self._name} can be in the journal or not: '
+            f'{error_text(error)}; look at the task before you send the form '
+            'again'
+        )
+        return Outcome(False, self.list_name, (message,))
 
     def after_write(self, receipt: TaskReceipt) -> Outcome:
         """The outcome of a write that is done, with each of its warnings."""
-        raise NotImplementedError
+        summary = f'a note is added to {self._name}'
+        return Outcome(True, self.list_name, receipt.warnings, summary)
+
+    @property
+    def _name(self) -> str:
+        """The title of the task in quotes."""
+        return quoted(self.title)

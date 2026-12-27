@@ -20,6 +20,7 @@ from textual.widget import Widget
 from textual.widgets import Footer, Static
 
 from .addition import Addition
+from .annotation import Annotation
 from .closing import Closing
 from .edit import Edit
 from .key_table import TABLE
@@ -109,6 +110,16 @@ class PageScreen(FreshScreen[None]):
             super().__init__()
             self.screen = screen
             self.edit = edit
+
+    class NoteAsked(Message):
+        """The user asks for the form of a new note, on `screen`."""
+
+        def __init__(
+            self, screen: 'PageScreen', annotation: Annotation
+        ) -> None:
+            super().__init__()
+            self.screen = screen
+            self.annotation = annotation
 
     class Asked(Message):
         """The user asks on `screen` to close a task."""

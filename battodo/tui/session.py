@@ -22,6 +22,7 @@ from ..lib import (
     RefusalError,
     add_item,
     add_subtask,
+    annotate_item,
     complete_item,
     get_history,
     get_item,
@@ -356,7 +357,27 @@ class Session:
         first compares the title and the list of the task. A task that changes
         between that read and the write still gets the note, by its exact id.
         """
-        raise NotImplementedError
+        return self._send(
+            annotation, self._found_annotation, self._write_annotation
+        )
+
+    def _found_annotation(self, annotation: Annotation) -> Annotation:
+        """The same note, on its task as a new read holds it."""
+        item = get_item(
+            self._conf, self._now, selector=annotation.task_id, exact_id=True
+        )
+        return Annotation.of_task(item.category, item.node, annotation.text)
+
+    def _write_annotation(self, annotation: Annotation) -> TaskReceipt:
+        """Write the note on the exact task."""
+        return annotate_item(
+            self._conf,
+            self._now,
+            front_end=_FRONT_END,
+            selector=annotation.task_id,
+            text=annotation.text,
+            exact_id=True,
+        )
 
     def reopen(self, reopening: Reopening) -> Outcome:
         """Open a ticked subtask again, below a top-level task that is open.

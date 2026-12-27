@@ -12,7 +12,7 @@ from textual.screen import Screen
 from textual.worker import Worker, WorkerState
 
 from .closing import Closing
-from .form_page import AdditionPage, EditPage, FormPage
+from .form_page import AdditionPage, AnnotationPage, EditPage, FormPage
 from .forms import FormScreen
 from .help_page import HelpPage
 from .help_screen import HelpScreen
@@ -193,6 +193,13 @@ class TodoApp(App[None]):
         """Show the form of a stored task, or the reason for none."""
         new_page = partial(EditPage, event.edit, write=self._session.edit)
         self._open_form(event.screen, event.edit, new_page)
+
+    def on_page_screen_note_asked(self, event: PageScreen.NoteAsked) -> None:
+        """Show the form of a new note, or the reason for none."""
+        new_page = partial(
+            AnnotationPage, event.annotation, write=self._session.annotate
+        )
+        self._open_form(event.screen, event.annotation, new_page)
 
     def _open_form(
         self,

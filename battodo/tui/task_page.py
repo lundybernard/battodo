@@ -144,7 +144,9 @@ class TaskPage:
     @property
     def annotation(self) -> Annotation | None:
         """A new note on the task, or None where it is not open any more."""
-        raise NotImplementedError
+        if self._row is None:
+            return None
+        return Annotation.of_task(self._key.list_name, self._row.task)
 
 
 class QuestionPage:

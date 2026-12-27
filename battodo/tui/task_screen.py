@@ -14,6 +14,7 @@ from textual.message import Message
 from textual.widgets import Static
 
 from .addition import Addition
+from .annotation import Annotation
 from .edit import Edit
 from .history_screen import HistoryScreen
 from .key_table import names, said
@@ -41,6 +42,7 @@ _WAIT_HINTS = {
     'add': WAIT_TO_ADD,
     'edit': 'Wait two seconds, then press {edit} again.',
     'edit_subtask': 'Wait two seconds, then press {edit_subtask} again.',
+    'note': 'Wait a moment, then press {note} again.',
 }
 _NO_SUBTASK = (
     'this task has no subtask to change: press {edit} to change the task '
@@ -61,11 +63,12 @@ class TaskScreen(PageScreen):
     """One open task: its fields, its description, its subtasks, its notes."""
 
     BINDINGS: ClassVar[list[BindingType]] = [
-        # A footer of 80 columns has no room for this key.
+        # A footer of 80 columns has no room for a key with `show=False`.
         bound('read_again', 'read_again', show=False),
         bound('tick', 'tick'),
         bound('edit', 'edit'),
         bound('edit_subtask', 'edit_subtask', show=False),
+        bound('note', 'note', show=False),
         bound('add', 'add'),
         bound('done', 'close(False)'),
         bound('scratch', 'close(True)'),
@@ -199,9 +202,13 @@ class TaskScreen(PageScreen):
         else:
             self.post_message(self.EditAsked(self, subtask.edit))
 
+    def action_note(self) -> None:
+        """Ask the program for the form of a new note, or say why not."""
+        self._ask(self._page.annotation, self.NoteAsked)
+
     def _ask(
         self,
-        change: Addition | Edit | None,
+        change: Addition | Annotation | Edit | None,
         asked: Callable[['TaskScreen', Any], Message],
     ) -> None:
         """Ask for the form of `change`, if the task is open and has an id."""

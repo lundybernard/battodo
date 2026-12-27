@@ -18,7 +18,12 @@ NO_ID = (
 # The most characters of a title inside a message.
 _NAME_LIMIT = 60
 # The field of a refusal, where the terminal UI has another word for it.
-_FIELD_NAMES = {'selector': 'id', 'list_name': 'list', 'loe': 'effort'}
+_FIELD_NAMES = {
+    'selector': 'id',
+    'list_name': 'list',
+    'loe': 'effort',
+    'text': 'note',
+}
 
 
 class Change(Protocol):
