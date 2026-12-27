@@ -33,7 +33,7 @@ from .page_screen import (
 from .session import Session
 from .task_page import Entry, OutlineLine, TaskPage, cursor_position
 
-_WAIT = 'Wait a moment, then press space again.'
+_WAIT = 'Wait a moment, then press {tick} again.'
 # What the page says of a key that came too soon to open its form, by the
 # action of the key.
 _WAIT_HINTS = {
@@ -42,7 +42,8 @@ _WAIT_HINTS = {
     'edit_subtask': 'Wait two seconds, then press {edit_subtask} again.',
 }
 _NO_SUBTASK = (
-    'this task has no subtask to change: press e to change the task itself'
+    'this task has no subtask to change: press {edit} to change the task '
+    'itself'
 )
 _MOVED = (
     'the list changed, and the cursor stands on another subtask: look at it, '
@@ -50,7 +51,7 @@ _MOVED = (
 )
 _TALL = (
     'the screen has no room for the whole line of this subtask, so the '
-    'space key does not tick it: make the window larger.'
+    '{tick} key does not tick it: make the window larger.'
 )
 _NO_HISTORY = 'This task has no id, so the journal holds no history of it.'
 
@@ -77,7 +78,7 @@ class TaskScreen(PageScreen):
         super().__init__(session)
         self._pane = TaskPane()
         self._key = key
-        # What the page says of the last space, if anything.
+        # What the page says of the last key, if anything.
         self._hints: tuple[str, ...] = ()
 
     def show(self) -> None:
@@ -117,7 +118,7 @@ class TaskScreen(PageScreen):
             # The last hint is gone from the screen then, and gives its room.
             self.call_after_refresh(self._explain_tall_line)
         elif not self._text.is_chosen(subtask):
-            self._ask_again('press space')
+            self._ask_again(said('press {tick}'))
         elif subtask.reopening:
             self.post_message(self.ReopenAsked(self, subtask.reopening))
         elif subtask.refusal:
@@ -131,9 +132,9 @@ class TaskScreen(PageScreen):
         return self._pane.text
 
     def _explain_tall_line(self) -> None:
-        """Say why no space ticks a line that the screen has no room for."""
+        """Say why no key ticks a line that the screen has no room for."""
         if self._text.is_cursor_tall:
-            self._tell(_TALL)
+            self._tell(said(_TALL))
 
     def _ask_again(self, step: str) -> None:
         """Say that a read moved the cursor, and that `step` then counts."""
@@ -155,7 +156,7 @@ class TaskScreen(PageScreen):
     def refuse_tick(self) -> None:
         """Say that a key came too soon to tick."""
         if self._text.subtask:
-            self._tell(_WAIT)
+            self._tell(said(_WAIT))
 
     def takes(self, key: Key, *, hurried: bool) -> bool:
         """Whether the screen takes `key`. A tick has a guard of its own.
@@ -187,9 +188,9 @@ class TaskScreen(PageScreen):
         subtask = self._text.subtask
         if subtask is None:
             if self._page.edit:
-                self._tell(_NO_SUBTASK)
+                self._tell(said(_NO_SUBTASK))
         elif not self._text.is_chosen(subtask):
-            self._ask_again('wait two seconds and press E')
+            self._ask_again(said('wait two seconds and press {edit_subtask}'))
         elif subtask.edit_refusal:
             self._tell(subtask.edit_refusal)
         else:

@@ -20,7 +20,7 @@ from textual.widgets import Footer, Input, Static
 
 from .form_box import FormBox
 from .form_page import Field, FormPage
-from .key_table import names
+from .key_table import names, said
 from .keys import FormKeys, Role
 from .models import with_notices
 from .outcome import Outcome
@@ -41,8 +41,8 @@ _QUIT_KEYS = ('ctrl+c', 'ctrl+q')
 _TEXT_ROLES = (Role.PASS_AFTER_BREAK, Role.BREAK, Role.LINE)
 # A paste stands in the row of the keys under this name.
 _PASTE = 'paste'
-_AGAIN = 'press escape again to drop what you typed'
-_WAIT = 'wait a moment, then press escape again'
+_AGAIN = 'press {leave} again to drop what you typed'
+_WAIT = 'wait a moment, then press {leave} again'
 _REDUCED = (
     'The list keeps no blank line, no indent and no tab of a description.'
 )
@@ -166,7 +166,7 @@ class FormScreen(FreshScreen[None]):
             return name in _QUIT_KEYS
         if role is Role.DROP:
             if self._leaving and name in names('leave'):
-                self._say(_WAIT)
+                self._say(said(_WAIT))
             return False
         self._ends = name not in names('save')
         self._end_line(field, event, role)
@@ -175,7 +175,7 @@ class FormScreen(FreshScreen[None]):
             self.action_leave()
             return False
         self._leaving = False  # pragma: no mutate
-        key = 'ctrl+s' if field.has_lines else 'enter'
+        key = said('{save}' if field.has_lines else '{save_line}')
         self._say(self._page.save_again(key) if role is Role.BREAK else '')
         if role is Role.SEND:
             self.action_send()
@@ -216,7 +216,7 @@ class FormScreen(FreshScreen[None]):
             self.dismiss()
         else:
             self._leaving = True
-            self._say(_AGAIN)
+            self._say(said(_AGAIN))
 
     def action_scroll_banner(self, lines: int) -> None:
         """Scroll a banner that is longer than its part of the screen."""

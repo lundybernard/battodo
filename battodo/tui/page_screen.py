@@ -44,7 +44,7 @@ def bound(row: str, action: str, *, show: bool = True) -> Binding:
 
 # The home screen has no such key, because no screen is below it.
 BACK = bound('back', 'app.pop_screen')
-WAIT_TO_ADD = 'Wait a moment, then press o again.'
+WAIT_TO_ADD = 'Wait a moment, then press {add} again.'
 # The style of each kind of text inside a widget: the heading of a list or a
 # task, the count of the rest of a list, the mark before an entry, the title
 # of a block, the day, the headline and the writer of an event, and a due date

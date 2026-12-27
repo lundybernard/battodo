@@ -7,6 +7,7 @@ from dataclasses import dataclass, replace
 
 from ..parser import TaskNode
 from ..receipt import TaskReceipt
+from .key_table import said
 from .outcome import (
     NO_ID,
     Outcome,
@@ -16,6 +17,8 @@ from .outcome import (
     refused_field,
 )
 from .text import error_text
+
+_AGAIN = 'Press {save_line} again'
 
 
 @dataclass(frozen=True)
@@ -95,7 +98,7 @@ class Addition:
         """
         message = (
             f'{self._name} is not added: the title or the list of its parent '
-            f'task changed. Press enter again to add it to the {self._holder} '
+            f'task changed. {said(_AGAIN)} to add it to the {self._holder} '
             f'of the list {quoted(self.list_name)}'
         )
         return Outcome(False, self.list_name, (message,), asks=self)

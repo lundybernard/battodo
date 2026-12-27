@@ -1,7 +1,7 @@
 """The question before a reopen. This module imports no Textual."""
 
 from .reopening import Reopening
-from .task_page import Entry, QuestionPage, writer_entries
+from .task_page import Entry, writer_entries
 from .text import one_line
 
 
@@ -15,8 +15,6 @@ class ReopenPage:
     actor : str
         The name that the record gets.
     """
-
-    prompt = QuestionPage.prompt
 
     def __init__(self, reopening: Reopening, actor: str) -> None:
         self._reopening = reopening

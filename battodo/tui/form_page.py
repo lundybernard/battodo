@@ -10,6 +10,7 @@ from typing import Any, Generic, Self, TypeVar
 
 from .addition import Addition
 from .edit import Edit
+from .key_table import said
 from .outcome import Outcome
 from .task_page import Block, Entry, writer_entries
 from .text import one_line
@@ -83,7 +84,7 @@ def _holds_unit_separator(line: str) -> bool:
     return '\x1f' in line
 
 
-# The label and the hint of each field, by its name.
+# The label and the hint of each field, by its name. A hint passes `said`.
 _FIELDS = {
     'title': ('Title', 'needed'),
     'due': ('Due', 'such as 2026-08-31'),
@@ -91,7 +92,7 @@ _FIELDS = {
     'tags': ('Tags', 'such as home,garden'),
     'loe': ('Effort', 'a whole number of 1 or more'),
     'repeat': ('Repeat', 'such as 7d or weekly:mon'),
-    'description': ('Description', 'enter starts a line, ctrl+s saves'),
+    'description': ('Description', 'enter starts a line, {save} saves'),
 }
 
 
@@ -111,10 +112,8 @@ class Lack:
     hint: str
 
 
-_NO_TITLE = Lack('title', 'a title is needed: type one, then press enter')
-_NO_CHANGE = Lack(
-    None, 'nothing is changed: change a field, or press escape to go back'
-)
+_NO_TITLE = 'a title is needed: type one, then press {save_line}'
+_NO_CHANGE = 'nothing is changed: change a field, or press {leave} to go back'
 
 
 class FormPage(ABC, Generic[C]):
@@ -150,7 +149,8 @@ class FormPage(ABC, Generic[C]):
 
     def _field(self, name: str) -> Field:
         """The field with this name, and with the text of the change."""
-        return Field(name, *_FIELDS[name], getattr(self.change, name))
+        label, hint = _FIELDS[name]
+        return Field(name, label, said(hint), getattr(self.change, name))
 
     @property
     @abstractmethod
@@ -235,7 +235,9 @@ class AdditionPage(FormPage[Addition]):
     @property
     def lack(self) -> Lack | None:
         """The title, if it holds no more than spaces."""
-        return None if self.change.has_title else _NO_TITLE
+        if self.change.has_title:
+            return None
+        return Lack('title', said(_NO_TITLE))
 
     @property
     def is_touched(self) -> bool:
@@ -304,8 +306,10 @@ class EditPage(FormPage[Edit]):
     def lack(self) -> Lack | None:
         """The title, if it holds no more than spaces, or else a change."""
         if not self.change.has_title:
-            return _NO_TITLE
-        return None if self.change.is_changed else _NO_CHANGE
+            return Lack('title', said(_NO_TITLE))
+        if not self.change.is_changed:
+            return Lack(None, said(_NO_CHANGE))
+        return None
 
     @property
     def is_touched(self) -> bool:

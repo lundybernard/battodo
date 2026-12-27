@@ -9,10 +9,12 @@ from textual.events import Key
 from textual.widgets import Footer, Static
 
 from .forms import BlockText
-from .key_table import names
+from .key_table import names, said, shown_key
 from .page_screen import FreshScreen, TextScroll, bound
 from .reopen_page import ReopenPage
 from .task_page import Block, QuestionPage
+
+_PROMPT = 'Press {yes} to confirm, or {no} to go back.'
 
 
 class QuestionScreen(FreshScreen[bool]):
@@ -29,7 +31,7 @@ class QuestionScreen(FreshScreen[bool]):
     def __init__(self, page: QuestionPage | ReopenPage) -> None:
         super().__init__()
         self._block = Block(page.heading, page.entries)
-        self._keys = Static(Content(page.prompt), id='keys')
+        self._keys = Static(Content(said(_PROMPT)), id='keys')
 
     def compose(self) -> ComposeResult:
         """The widgets of the screen. A long title scrolls."""
@@ -49,5 +51,6 @@ class QuestionScreen(FreshScreen[bool]):
     def refuse(self, key: Key) -> None:
         """Say how a key that the question did not take can confirm."""
         if key.key in names('yes'):
-            hint = f'Wait a moment, then press {key.key} again.'
+            pressed = shown_key(key.key)
+            hint = f'Wait a moment, then press {pressed} again.'
             self._keys.update(Content(hint))

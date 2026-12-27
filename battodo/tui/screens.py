@@ -21,7 +21,7 @@ from textual.widgets import OptionList, Static
 from textual.widgets.option_list import Option
 
 from .addition import Addition
-from .key_table import names
+from .key_table import names, said
 from .models import (
     COLUMNS,
     GAP,
@@ -152,7 +152,7 @@ class LinePane(Vertical):
     def __init__(self) -> None:
         super().__init__()
         self._banner = Banner()
-        self._hint = Static(WAIT_TO_ADD, id='hint')
+        self._hint = Static(said(WAIT_TO_ADD), id='hint')
         self._heading = Static(id='heading')
         self._note = Static(id='note')
         self._lines = LineList()

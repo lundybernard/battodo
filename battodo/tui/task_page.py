@@ -152,8 +152,6 @@ class QuestionPage:
         The name that the record gets.
     """
 
-    prompt = 'Press y to confirm, or n to go back.'
-
     def __init__(self, closing: Closing, actor: str) -> None:
         self._closing = closing
         self._actor = actor
