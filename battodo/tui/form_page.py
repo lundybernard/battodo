@@ -12,6 +12,7 @@ from .addition import Addition
 from .annotation import Annotation
 from .edit import Edit
 from .key_table import said
+from .labels import LABELS, mark
 from .outcome import Outcome
 from .task_page import Block, Entry, writer_entries
 from .text import one_line
@@ -85,17 +86,18 @@ def _holds_unit_separator(line: str) -> bool:
     return '\x1f' in line
 
 
-# The label and the hint of each field, by its name. A hint passes `said`.
-_FIELDS = {
-    'title': ('Title', 'needed'),
-    'due': ('Due', 'such as 2026-08-31'),
-    'priority': ('Priority', 'a whole number'),
-    'tags': ('Tags', 'such as home,garden'),
-    'loe': ('Effort', 'a whole number of 1 or more'),
-    'repeat': ('Repeat', 'such as 7d or weekly:mon'),
-    'description': ('Description', 'enter starts a line, {save} saves'),
+# The hint of each field, by its name, in the order of a form from the top down.
+# A hint passes `said`.
+_HINTS = {
+    'title': 'needed',
+    'due': 'such as 2026-08-31',
+    'priority': 'a whole number',
+    'tags': 'such as home,garden',
+    'loe': 'a whole number of 1 or more',
+    'repeat': 'such as 7d or weekly:mon',
+    'description': 'enter starts a line, {save} saves',
     # btodo refuses a line break in a note, so this is a field of one line.
-    'text': ('Note', 'needed'),
+    'text': 'needed',
 }
 
 
@@ -147,22 +149,31 @@ class FormPage(ABC, Generic[C]):
     @property
     def fields(self) -> tuple[Field, ...]:
         """The fields, from the top down."""
-        return tuple(self._field(name) for name in self._names)
+        return tuple(
+            self._field(name)
+            for name in _HINTS
+                if name in self._names
+        )  # fmt: skip
 
     @property
     @abstractmethod
-    def _names(self) -> tuple[str, ...]:
-        """The name of each field, from the top down."""
+    def _names(self) -> set[str]:
+        """The name of each field."""
 
     def _field(self, name: str) -> Field:
         """The field with this name, and with the text of the change."""
-        label, hint = _FIELDS[name]
-        return Field(name, label, said(hint), getattr(self.change, name))
+        text = getattr(self.change, name)
+        return Field(name, LABELS[name], said(_HINTS[name]), text)
 
     @property
     @abstractmethod
     def target(self) -> Block:
         """The heading of the form, and what the change applies to."""
+
+    @property
+    def _list(self) -> Entry:
+        """What names the list of the change."""
+        return Entry(mark('list_name'), one_line(self.change.list_name))
 
     @property
     def writer(self) -> Block:
@@ -224,16 +235,15 @@ class AdditionPage(FormPage[Addition]):
     """The page of the form for a new task."""
 
     @property
-    def _names(self) -> tuple[str, ...]:
+    def _names(self) -> set[str]:
         """The names, without the priority for a subtask, which has none."""
         priority = () if self.change.parent else ('priority',)
-        return ('title', 'due', *priority, 'tags', 'description')
+        return {'title', 'due', *priority, 'tags', 'description'}
 
     @property
     def target(self) -> Block:
         """The heading of the form, and what gets the new task."""
-        entry = Entry('List         ', one_line(self.change.list_name))
-        return Block(f'New {self.change.kind}', (*self._parent, entry))
+        return Block(f'New {self.change.kind}', (*self._parent, self._list))
 
     @property
     def _parent(self) -> tuple[Entry, ...]:
@@ -241,7 +251,7 @@ class AdditionPage(FormPage[Addition]):
         parent = self.change.parent
         if parent is None:
             return ()
-        return (Entry('Parent       ', one_line(parent.title)),)
+        return (Entry(mark('parent'), one_line(parent.title)),)
 
     @property
     def lack(self) -> Lack | None:
@@ -262,10 +272,10 @@ class EditPage(FormPage[Edit]):
     _verb = 'save'
 
     @property
-    def _names(self) -> tuple[str, ...]:
+    def _names(self) -> set[str]:
         """The names, without the priority for a subtask, which has none."""
         priority = () if self.change.is_subtask else ('priority',)
-        return (
+        return {
             'title',
             'due',
             *priority,
@@ -273,7 +283,7 @@ class EditPage(FormPage[Edit]):
             'loe',
             'repeat',
             'description',
-        )
+        }
 
     @property
     def replaced(self) -> str:
@@ -301,14 +311,13 @@ class EditPage(FormPage[Edit]):
     def _stored(self) -> tuple[Entry, ...]:
         """What names the task, before the user changes its title."""
         return (
-            Entry(self._mark, one_line(self.change.stored.title), is_cut=True),
-            Entry('List         ', one_line(self.change.list_name)),
+            Entry(
+                mark(self.change.kind),
+                one_line(self.change.stored.title),
+                is_cut=True,
+            ),
+            self._list,
         )
-
-    @property
-    def _mark(self) -> str:
-        """The kind of the task, as wide as the other marks."""
-        return f'{self.change.kind.capitalize():<13}'
 
     @property
     def lack(self) -> Lack | None:
@@ -329,9 +338,9 @@ class AnnotationPage(FormPage[Annotation]):
     """The page of the form for a new note on a stored task."""
 
     @property
-    def _names(self) -> tuple[str, ...]:
+    def _names(self) -> set[str]:
         """The name of the one field."""
-        return ('text',)
+        return {'text'}
 
     @property
     def target(self) -> Block:
@@ -342,8 +351,8 @@ class AnnotationPage(FormPage[Annotation]):
     def _holder(self) -> tuple[Entry, ...]:
         """What names the task."""
         return (
-            Entry('Task         ', one_line(self.change.title), is_cut=True),
-            Entry('List         ', one_line(self.change.list_name)),
+            Entry(mark('task'), one_line(self.change.title), is_cut=True),
+            self._list,
         )
 
     @property

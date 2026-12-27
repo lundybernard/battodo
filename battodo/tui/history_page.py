@@ -15,6 +15,7 @@ from ..journal import (
     UPDATED_EVENT,
 )
 from .history_event import HistoryEvent
+from .labels import LABELS
 from .models import messages, short_banner_text
 from .session import Answer, History
 from .task_page import Entry
@@ -30,18 +31,18 @@ _HEADLINES = {
     SCRATCHED_EVENT: 'Scratched',
     UPDATED_EVENT: 'Changed',
 }
-# The words of the page of a task, for the names of a record.
-_LABELS = {
-    'ID': 'ID',
-    'P': 'Priority',
-    'LOE': 'Effort',
-    'DUE': 'Due',
-    'REPEAT': 'Repeat',
-    'TAGS': 'Tags',
-    'ADDED': 'Added',
-    'title': 'Title',
-    'description': 'Description',
-    'list': 'List',
+# The row of `LABELS` for each name of a record.
+_FIELDS = {
+    'ID': 'task_id',
+    'P': 'priority',
+    'LOE': 'loe',
+    'DUE': 'due',
+    'REPEAT': 'repeat',
+    'TAGS': 'tags',
+    'ADDED': 'added',
+    'title': 'title',
+    'description': 'description',
+    'list': 'list_name',
 }
 # The page of the task shows both, so the first value of one says nothing.
 _FIRST_LEFT_OUT = ('ID', 'ADDED')
@@ -206,8 +207,8 @@ class _Event:
         """The lines of each changed field that the page shows."""
         for name, (old, new) in self._shown_changes.items():
             step = _step(old, new)
-            if name in _LABELS:
-                yield from _lines(f'{_LABELS[name]}  ', step)
+            if name in _FIELDS:
+                yield from _lines(f'{LABELS[_FIELDS[name]]}  ', step)
             else:
                 yield from _lines('', f'{one_line(name)}  {step}')
 

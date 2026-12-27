@@ -14,6 +14,7 @@ from .addition import Addition
 from .annotation import Annotation
 from .closing import Closing
 from .edit import Edit
+from .labels import DAY_WIDTH, LABEL_WIDTH, LABELS, mark
 from .models import TaskKey, banner_text, messages
 from .outcome import quoted
 from .reopening import Reopening
@@ -21,8 +22,6 @@ from .session import Answer, Note
 from .text import many_lines, one_line
 
 _INDENT = '  '
-# What starts a later line of a note: the width of its day and of the gap.
-_NOTE_INDENT = ' ' * 12
 # What the name of a writer is worth (ADR 0038).
 _LABEL = (
     'The name is a label that the writing program supplied.',
@@ -87,7 +86,7 @@ class TaskPage:
         description = _described(self._row.task.description)
         return [
             Block('Fields', fields.entries),
-            Block('Description', description),
+            Block(LABELS['description'], description),
         ]
 
     @property
@@ -184,11 +183,11 @@ class QuestionPage:
         """What names the task and the writer, each on a line of its own."""
         return (
             *self._parent,
-            Entry('List         ', one_line(self._closing.list_name)),
-            Entry('ID           ', one_line(self._closing.task_id)),
-            Entry('Title        ', one_line(self._closing.title)),
-            Entry('Due          ', one_line(self._closing.due or '-')),
-            Entry('Subtasks     ', f'{self._closing.subtasks} open'),
+            Entry(mark('list_name'), one_line(self._closing.list_name)),
+            Entry(mark('task_id'), one_line(self._closing.task_id)),
+            Entry(mark('title'), one_line(self._closing.title)),
+            Entry(mark('due'), one_line(self._closing.due or '-')),
+            Entry(mark('subtasks'), f'{self._closing.subtasks} open'),
             *writer_entries(self._actor),
         )
 
@@ -199,8 +198,8 @@ class QuestionPage:
         if last is None:
             return ()
         return (
-            Entry('Parent       ', one_line(last.title or '-')),
-            Entry('Parent ID    ', one_line(last.task_id or '-')),
+            Entry(mark('parent'), one_line(last.title or '-')),
+            Entry(mark('parent_id'), one_line(last.task_id or '-')),
         )
 
 
@@ -241,8 +240,8 @@ def _question_with(others: int) -> str:
 
 def writer_entries(actor: str) -> tuple['Entry', ...]:
     """The name that a record gets, and what the name is worth."""
-    worth = (Entry('             ', line) for line in _LABEL)
-    return Entry('Recorded as  ', one_line(actor)), *worth
+    worth = (Entry(' ' * LABEL_WIDTH, line) for line in _LABEL)
+    return Entry(mark('writer'), one_line(actor)), *worth
 
 
 @dataclass(frozen=True)
@@ -289,8 +288,8 @@ class _Fields:
     def _present(self) -> list[tuple[str, str]]:
         """The label and the value of each field that the task has."""
         return [
-            (label, str(value))
-            for label, value in self._all
+            (LABELS[name], str(value))
+            for name, value in self._all
                 if value is not None
         ]  # fmt: skip
 
@@ -301,19 +300,19 @@ class _Fields:
 
     @property
     def _all(self) -> tuple[tuple[str, str | int | None], ...]:
-        """The label and the value of each field, None for a missing one."""
+        """The name and the value of each field, None for a missing one."""
         task = self._row.task
         return (
-            ('List', self._list_name),
-            ('ID', task.task_id or '-'),
-            ('Rank', f'{self._row.rank:.1f}'),
-            ('Priority', f'{self._row.priority:.1f}'),
-            ('Effort', task.loe),
-            ('Due', task.due),
-            ('Subtask due', self._subtask_due),
-            ('Repeat', task.repeat),
-            ('Tags', ', '.join(task.tags) or None),
-            ('Added', task.added),
+            ('list_name', self._list_name),
+            ('task_id', task.task_id or '-'),
+            ('rank', f'{self._row.rank:.1f}'),
+            ('priority', f'{self._row.priority:.1f}'),
+            ('loe', task.loe),
+            ('due', task.due),
+            ('subtask_due', self._subtask_due),
+            ('repeat', task.repeat),
+            ('tags', ', '.join(task.tags) or None),
+            ('added', task.added),
         )
 
     @property
@@ -454,8 +453,8 @@ def _described(description: str | None) -> tuple[Entry, ...]:
 def _dated(note: Note) -> tuple[Entry, ...]:
     """The first line of a note beside its day, and each later one below."""
     first, *later = many_lines(note.text).split('\n')
-    below = (Entry(_NOTE_INDENT, line) for line in later)
-    return Entry(f'{note.day}  ', first), *below
+    below = (Entry(' ' * DAY_WIDTH, line) for line in later)
+    return Entry(f'{note.day!s:<{DAY_WIDTH}}', first), *below
 
 
 def cursor_position(

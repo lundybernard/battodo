@@ -1,5 +1,6 @@
 """The question before a reopen. This module imports no Textual."""
 
+from .labels import mark
 from .reopening import Reopening
 from .task_page import Entry, writer_entries
 from .text import one_line
@@ -33,11 +34,11 @@ class ReopenPage:
     def entries(self) -> tuple[Entry, ...]:
         """What names the subtask, each task that opens too, and the writer."""
         return (
-            Entry('List         ', one_line(self._reopening.list_name)),
-            Entry('ID           ', one_line(self._reopening.task_id)),
-            Entry('Title        ', one_line(self._reopening.title)),
+            Entry(mark('list_name'), one_line(self._reopening.list_name)),
+            Entry(mark('task_id'), one_line(self._reopening.task_id)),
+            Entry(mark('title'), one_line(self._reopening.title)),
             *(
-                Entry('Also opens   ', one_line(title))
+                Entry(mark('also_opens'), one_line(title))
                 for title in self._reopening.groups
             ),
             *writer_entries(self._actor),

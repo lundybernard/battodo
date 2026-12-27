@@ -13,6 +13,7 @@ from textual.widget import Widget
 from textual.widgets import Static
 
 from .history_page import INDENT, EventBlock, HistoryPage
+from .labels import DAY_WIDTH
 from .models import with_notices
 from .page_screen import (
     BACK,
@@ -102,7 +103,7 @@ class EventScroll(TextScroll):
 def _widgets(blocks: Iterable[EventBlock]) -> Iterator['IndentedText']:
     """The headline of each event, then its details if it has any."""
     for block in blocks:
-        day = Content.styled(f'{block.day}  ', TONES['event day'])
+        day = Content.styled(f'{block.day:<{DAY_WIDTH}}', TONES['event day'])
         headline = Content.styled(block.headline, TONES['event headline'])
         writer = Content.styled(block.writer, TONES['event writer'])
         yield IndentedText([day + headline + writer])

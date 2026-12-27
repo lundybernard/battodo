@@ -18,6 +18,7 @@ from .help_page import HelpPage
 from .help_screen import HelpScreen
 from .key_table import TABLE, names
 from .keys import REPEAT, Press, TickKeys
+from .labels import DAY_WIDTH, LABEL_WIDTH
 from .outcome import Change, Outcome
 from .page_screen import PageScreen, bound
 from .question_screen import QuestionScreen
@@ -71,6 +72,10 @@ class TodoApp(App[None]):
         self.set_keymap(
             {row: ','.join(act.keys) for row, act in TABLE.items() if act.keys}
         )
+
+    def get_theme_variable_defaults(self) -> dict[str, str]:
+        """The widths that `tui.tcss` shares with the texts of the pages."""
+        return {'label-width': str(LABEL_WIDTH), 'day-width': str(DAY_WIDTH)}
 
     def get_key_display(self, binding: Binding) -> str:
         """The key as the footer shows it, or the keys of a pair."""

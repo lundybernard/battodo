@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from ..lib import RefusalError
+from .labels import LABELS
 from .text import error_text, shortened
 
 # Why a write needs an id: a title can name another task.
@@ -19,13 +20,6 @@ NO_ID = (
 AGAIN = 'Press {save_line} again'
 # The most characters of a title inside a message.
 _NAME_LIMIT = 60
-# The field of a refusal, where the terminal UI has another word for it.
-_FIELD_NAMES = {
-    'selector': 'id',
-    'list_name': 'list',
-    'loe': 'effort',
-    'text': 'note',
-}
 
 
 class Change(Protocol):
@@ -103,7 +97,9 @@ def refusal_text(error: Exception) -> str:
 
 def field_word(field: str) -> str:
     """The word of the terminal UI for a field of the library."""
-    return _FIELD_NAMES.get(field, field)
+    # The terminal UI selects a task by its id alone.
+    name = 'task_id' if field == 'selector' else field
+    return LABELS.get(name, name).lower()
 
 
 def refused_field(error: Exception) -> str | None:

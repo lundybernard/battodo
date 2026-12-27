@@ -288,7 +288,9 @@ This table names the place of each kind of change in `battodo/tui/`:
 | Change | Place |
 | --- | --- |
 | a key, or the word beside it | its line in `TABLE` in `key_table.py` |
-| a colour, a border or a size | the rule in `tui.tcss` |
+| the label of a field | its line in `LABELS` in `labels.py` |
+| the width of the labels | `LABEL_WIDTH` in `labels.py` |
+| a colour, a border or another size | the rule in `tui.tcss` |
 | bold or dim text inside a widget | `TONES` in `page_screen.py` |
 | a column of a list | its line in `COLUMNS` in `models.py` |
 | the space between two columns | `GAP` in `models.py` |
@@ -349,9 +351,11 @@ Column('TAGS', 12, lambda row: ', '.join(row.task.tags)),
 
 `tests/tui/look_test.py` holds a page of each kind of screen as painted text.
 A change of the text or of its place fails there. Compare the two pages in
-the message, and put the new page in the file. Of the forms, it holds only
-that of a new task. A change of a column also fails the tests that hold a row
-of a list. No test holds a colour, so look at the page.
+the message, and put the new page in the file. After a change of a label,
+`battodo/tui/tests/labels_test.py` fails: put the new label there. Of the
+forms, `look_test.py` holds only that of a new task. A change of a column also
+fails the tests that hold a row of a list. No test holds a colour, so look at
+the page.
 `pixi run tui` runs the tests of the terminal UI.
 
 ## Usage

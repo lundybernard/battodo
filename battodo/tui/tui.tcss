@@ -80,10 +80,10 @@ IndentedText {
     height: auto;
 }
 
-/* The details stand below the headline, which follows the day and two
- * spaces. */
+/* The details stand below the headline, which follows the day: `DAY_WIDTH` in
+ * `labels.py`. */
 EventScroll > .details {
-    padding-left: 12;
+    padding-left: $day-width;
 }
 
 /* The question before a close: the line that names its keys. */
@@ -104,9 +104,9 @@ FormRow {
     height: auto;
 }
 
-/* The padded labels in `form_page.py` and `task_page.py` share this width. */
+/* `LABEL_WIDTH` in `labels.py`, which the entries around the fields share. */
 FormRow > Static {
-    width: 13;
+    width: $label-width;
 }
 
 FormRow > FormField {
