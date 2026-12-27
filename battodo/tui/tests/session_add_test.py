@@ -5,7 +5,15 @@ from ..session import Outcome, RefusalError, Session
 
 SRC = 'battodo.tui.session'
 # What a write reads of a new task.
-FIELDS = ('list_name', 'title', 'due', 'priority', 'tags', 'parent')
+FIELDS = (
+    'list_name',
+    'title',
+    'due',
+    'priority',
+    'tags',
+    'description',
+    'parent',
+)
 OUTCOMES = ('after_failure', 'after_refusal', 'after_write')
 
 
@@ -78,48 +86,57 @@ class SessionAddTests(TestCase):
                 'a task with every field',
                 t.addition,
                 add_item,
-                {'due': '2026-08-05', 'priority': '3', 'tags': 'a,b'},
+                {
+                    'due': '2026-08-05',
+                    'priority': '3',
+                    'tags': 'a,b',
+                    'description': 'c\nd',
+                },
                 {
                     'list_name': 'a-list',
                     'due': '2026-08-05',
                     'priority': '3',
                     'tags': 'a,b',
+                    'description': 'c\nd',
                 },
             ),
             (
                 'a task with a title alone',
                 t.addition,
                 add_item,
-                {'due': '', 'priority': '', 'tags': ''},
+                {'due': '', 'priority': '', 'tags': '', 'description': ''},
                 {
                     'list_name': 'a-list',
                     'due': None,
                     'priority': None,
                     'tags': None,
+                    'description': None,
                 },
             ),
             (
                 'a subtask with every field',
                 t.subtask,
                 add_subtask,
-                {'due': '2026-08-05', 'tags': 'a,b'},
+                {'due': '2026-08-05', 'tags': 'a,b', 'description': 'c\nd'},
                 {
                     'selector': 'ab12cd',
                     'exact_id': True,
                     'due': '2026-08-05',
                     'tags': 'a,b',
+                    'description': 'c\nd',
                 },
             ),
             (
                 'a subtask with a title alone',
                 t.subtask,
                 add_subtask,
-                {'due': '', 'tags': ''},
+                {'due': '', 'tags': '', 'description': ''},
                 {
                     'selector': 'ab12cd',
                     'exact_id': True,
                     'due': None,
                     'tags': None,
+                    'description': None,
                 },
             ),
         ):

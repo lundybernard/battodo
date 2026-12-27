@@ -29,7 +29,7 @@ class Addition:
     ----------
     list_name : str
         The raw name of the list that gets the task.
-    title, due, priority, tags : str
+    title, due, priority, tags, description : str
         The raw text of each field. A field that the user did not fill is
         empty. A subtask takes no priority.
     parent : Parent or None
@@ -41,6 +41,7 @@ class Addition:
     due: str = ''
     priority: str = ''
     tags: str = ''
+    description: str = ''
     parent: 'Parent | None' = None
 
     def below(self, list_name: str, task: TaskNode) -> 'Addition':

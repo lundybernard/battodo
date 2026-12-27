@@ -126,11 +126,18 @@ class FormPageTests(TestCase):
                 t.assertEqual(ret, expected)
 
     def test_filled(t) -> None:
-        texts = {'title': 'A\x1b', 'due': 'b', 'priority': 'c', 'tags': 'd'}
+        texts = {
+            'title': 'A\x1b',
+            'due': 'b',
+            'priority': 'c',
+            'tags': 'd',
+            'description': 'g\n\n  h',
+        }
 
         ret = t.page.filled(texts)
 
-        expected = Addition('a\tlist', 'A\x1b', 'b', 'c', 'd')
+        # The page holds each line of a description as a list keeps it.
+        expected = Addition('a\tlist', 'A\x1b', 'b', 'c', 'd', 'g\nh')
         t.assertEqual(ret.change, expected)
         t.assertEqual(ret.writer, t.page.writer)
         t.assertIs(ret._write, sentinel.write)
