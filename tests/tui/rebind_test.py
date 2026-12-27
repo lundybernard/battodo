@@ -1,0 +1,271 @@
+"""End-to-end tests of a change of the key table.
+
+Each test changes rows of the table, as a user of the repository does.
+"""
+
+from time import monotonic
+from unittest import IsolatedAsyncioTestCase
+
+from battodo.tui.app import TodoApp
+from battodo.tui.task_screen import TaskScreen
+from tests.pinned_keys import PINNED, pin_keys
+from tests.sources import source_dir, write
+
+from .apps import footer, shown, table_app
+from .closes import (
+    after_real_keys,
+    key_at,
+    no_quiet_time,
+    settled,
+    unchanged,
+    written,
+)
+from .form_fields import fill, forms, no_burst, send
+from .outline_test import TASK, THREE
+from .tick_test import press_at
+
+SWAPPED = {
+    **PINNED,
+    'done': ('x',),
+    'scratch': ('d',),
+    'edit': ('m',),
+    'edit_subtask': ('e',),
+    'add': ('c',),
+    'tick': ('t',),
+    'yes': ('o',),
+    'save': ('f2',),
+    'leave': ('f3',),
+}
+SECOND = {**PINNED, 'add': ('o', 'n'), 'save': ('ctrl+s', 'f2')}
+
+
+class RebindTests(IsolatedAsyncioTestCase):
+    """End-to-end tests for battodo.tui.key_table.TABLE with other keys."""
+
+    maxDiff = None
+
+    async def asyncSetUp(t) -> None:
+        t.source = source_dir(t)
+        write(t.source, 'a-list', TASK, *THREE)
+        no_burst(t)
+
+    async def test_swap(t) -> None:
+        no_quiet_time(t)
+        pin_keys(t, SWAPPED)
+        for label, key, selector, expected in (
+            ('done', 'x', '#question', 'Complete this task?'),
+            (
+                'scratch',
+                'd',
+                '#question',
+                'Scratch this task? It then closes without a completion.',
+            ),
+            (
+                'the text that names a key',
+                'x',
+                '#keys',
+                'Press o to confirm, or n to go back.',
+            ),
+            ('edit', 'm', '#target', 'Edit task'),
+            ('edit_subtask', 'e', '#target', 'Edit subtask'),
+        ):
+            with t.subTest(label):
+                app = table_app(t, t.source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press('j', 'enter', key)
+                    await pilot.pause()
+                    ret = first_line(app, selector)
+
+                t.assertEqual(ret, expected)
+
+        with t.subTest('the footer, and a key that the table leaves out'):
+            app = table_app(t, t.source)
+
+            async with app.run_test(size=(80, 24)) as pilot:
+                await pilot.press('j', 'enter')
+                keys = await footer(pilot)
+                await pilot.press('o')
+                await unchanged(pilot)
+                count = forms(app)
+
+            t.assertEqual(
+                keys,
+                [
+                    'j Down',
+                    't Tick',
+                    'm/e Edit',
+                    'c New',
+                    'x Done',
+                    'd Scratch',
+                    'i Info',
+                    'h Back',
+                    'q Quit',
+                ],
+            )
+            t.assertEqual(count, 0)
+
+        with t.subTest('a form'):
+            app = table_app(t, t.source)
+
+            async with app.run_test(size=(80, 24)) as pilot:
+                await pilot.press('c')
+                keys = await footer(pilot)
+                await fill(pilot, 'A title')
+                await pilot.press('ctrl+s')
+                await unchanged(pilot)
+                before = len(written(t.source))
+                await send(pilot, 'f2')
+                after = len(written(t.source))
+
+            t.assertEqual(keys, ['⏎ f2 Save', 'f3 Back'])
+            t.assertEqual((before, after), (0, 1))
+
+    async def test_leave(t) -> None:
+        start = after_real_keys()
+        pin_keys(t, SWAPPED)
+        app = table_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press('c')
+            await fill(pilot, 'A title')
+            await press_at(pilot, start, 'f3')
+            await unchanged(pilot)
+            before = forms(app)
+            await press_at(pilot, start + 3, 'f3')
+            await unchanged(pilot)
+            after = forms(app)
+
+        # The first press asks for a second one: the form holds a text.
+        t.assertEqual((before, after), (1, 0))
+
+    async def test_tick_before_the_page_shows(t) -> None:
+        pin_keys(t, SWAPPED)
+        app = table_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press('j')
+            app.post_message(key_at(monotonic() - 1, 'enter'))
+            await pilot.pause()
+            await settled(pilot)
+            page = app.screen
+            assert isinstance(page, TaskScreen)
+            await press_at(pilot, page._shown_at, 't')
+            await unchanged(pilot)
+            ret = (shown(app, '#banner'), len(written(t.source)))
+
+        t.assertEqual(ret, ('Wait a moment, then press t again.', 0))
+
+    async def test_guard(t) -> None:
+        start = after_real_keys()
+        pin_keys(t, SWAPPED)
+        # The hint after an early key, then the count of the records and of
+        # the forms after the same key at a later time. A key of an edit is
+        # early for longer than the other keys.
+        for label, before, wait, key, selector, expected in (
+            (
+                'add',
+                'j',
+                0.125,
+                'c',
+                '#banner',
+                ('Wait a moment, then press c again.', 0, 1),
+            ),
+            (
+                'edit',
+                'r',
+                1,
+                'm',
+                '#banner',
+                ('Wait two seconds, then press m again.', 0, 1),
+            ),
+            (
+                'tick',
+                'r',
+                0.125,
+                't',
+                '#banner',
+                ('Wait a moment, then press t again.', 1, 0),
+            ),
+            (
+                'yes',
+                'x',
+                0.125,
+                'o',
+                '#keys',
+                ('Wait a moment, then press o again.', 1, 0),
+            ),
+        ):
+            with t.subTest(label):
+                source = source_dir(t)
+                write(source, 'a-list', TASK, *THREE)
+                app = table_app(t, source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press('j', 'enter')
+                    await press_at(pilot, start, before)
+                    await press_at(pilot, start + wait, key)
+                    await unchanged(pilot)
+                    hint = shown(app, selector)
+                    await press_at(pilot, start + wait + 3, key)
+                    await unchanged(pilot)
+                    ret = (hint, len(written(source)), forms(app))
+
+                t.assertEqual(ret, expected)
+
+    async def test_character(t) -> None:
+        start = after_real_keys()
+        pin_keys(t, {**PINNED, 'add': ('question_mark',), 'yes': ('slash',)})
+        app = table_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            page_keys = await footer(pilot)
+            await press_at(pilot, start, 'j')
+            await press_at(pilot, start + 0.125, 'question_mark')
+            await unchanged(pilot)
+            page_hint = shown(app, '#hint')
+            await press_at(pilot, start + 3, 'enter')
+            await press_at(pilot, start + 6, 'd')
+            await unchanged(pilot)
+            prompt = shown(app, '#keys')
+            await press_at(pilot, start + 6.125, 'slash')
+            await unchanged(pilot)
+            question_hint = shown(app, '#keys')
+
+        t.assertIn('? New', page_keys)
+        t.assertEqual(page_hint, 'Wait a moment, then press ? again.')
+        t.assertEqual(prompt, 'Press / to confirm, or n to go back.')
+        t.assertEqual(question_hint, 'Wait a moment, then press / again.')
+
+    async def test_second_key(t) -> None:
+        start = after_real_keys()
+        pin_keys(t, SECOND)
+        for add, save in (('o', 'ctrl+s'), ('n', 'f2')):
+            with t.subTest('each key acts', add=add, save=save):
+                source = source_dir(t)
+                write(source, 'a-list', TASK, *THREE)
+                app = table_app(t, source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    page_keys = await footer(pilot)
+                    await press_at(pilot, start, 'j')
+                    await press_at(pilot, start + 0.125, add)
+                    await unchanged(pilot)
+                    hint = shown(app, '#hint')
+                    await press_at(pilot, start + 3, add)
+                    form_keys = await footer(pilot)
+                    await fill(pilot, 'A title')
+                    await press_at(pilot, start + 6, save)
+                    await unchanged(pilot)
+                    count = len(written(source))
+
+                # The footer and the hint name the first key.
+                t.assertIn('o New', page_keys)
+                t.assertEqual(hint, 'Wait a moment, then press o again.')
+                t.assertEqual(form_keys, ['⏎ ^s Save', 'esc Back'])
+                t.assertEqual(count, 1)
+
+
+def first_line(app: TodoApp, selector: str) -> str:
+    """The first line of the widget that `selector` names."""
+    return shown(app, selector).split('\n')[0].strip()
