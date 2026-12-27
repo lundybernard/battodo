@@ -772,9 +772,14 @@ finds of:
    `~/.config/battodo/config.toml` when that variable is unset.
 
 Finding none is normal: defaults and environment variables answer on
-their own. `example.config.toml` is the file to copy into place, and
-`--env NAME` picks an environment from whichever file is read. The
-order is [ADR 0015](docs/decisions/0015-config-file-location.md).
+their own. `btodo` reads only the first file that it finds, also when that
+file is empty: it does not go on to the next one. With an empty file, or one
+with comments alone, the defaults and the environment variables apply.
+Without `--env`, any other file with no `default_env` stops `btodo` and
+`btodo-tui` with exit 1 and a message that names the file.
+`example.config.toml` is the file to copy into place, and `--env NAME` picks
+an environment from whichever file is read. The order is
+[ADR 0015](docs/decisions/0015-config-file-location.md).
 
 ### A source for each environment
 
@@ -799,11 +804,11 @@ btodo --env staging view  # the staging lists
 
 `BATTODO_SOURCE_DIR` wins over both, so unset it before you rely on
 `--env`. Two setups fall back to `~/todo` without a word: `--env` when
-btodo finds no config file, and an environment whose battodo table leaves
-`source_dir` out or empty. In an environment that holds no battodo table,
-btodo runs on the defaults, exits 0, and prints one log line of the
-configuration library that does not name the source. With a config file, a
-misspelled environment stops with exit 1.
+btodo finds no config file or an empty one, and an environment whose battodo
+table leaves `source_dir` out or empty. In an environment that holds no
+battodo table, btodo runs on the defaults, exits 0, and prints one log line
+of the configuration library that does not name the source. With a config
+file that is not empty, a misspelled environment stops with exit 1.
 
 The item was `view.source_dir`, and the variable
 `BATTODO_VIEW_SOURCE_DIR`. btodo refuses both old names, because a run

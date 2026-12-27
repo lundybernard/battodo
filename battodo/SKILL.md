@@ -683,6 +683,15 @@ Finding no config file is normal. Defaults and environment variables
 answer on their own. A file named by `--conf` or `$BATTODO_CONFIG_FILE`
 must exist; the searched paths (3, 4) are optional.
 
+btodo reads only the first of these that it finds, also when that file is
+empty or holds comments alone. Such a file counts as no config file.
+
+Any other file needs a `default_env`, or `--env` on each run. With neither,
+every command that reads the config file exits 1 and prints `'<file>' names
+no environment: set default_env in its table [batconf]`. Tell the user, who
+adds the table `[batconf]` with `default_env = "<env>"`, as in the example
+above.
+
 ### Writer name
 
 Every event that a write command adds to the history stores a writer name.
@@ -743,12 +752,12 @@ of these that is set:
 `--env` does not prove that its environment has a source. In two cases
 the command reads the default source and prints no warning:
 
-- no config file exists,
+- no config file exists, or the one that btodo reads is empty,
 - the table `[<env>.battodo]` holds no `source_dir`, or an empty one.
 
 In an environment that holds no battodo table, btodo runs on the
 defaults, exits 0, and prints one log line of the configuration library
 to stderr, which does not name the source.
 
-A name that the config file does not hold exits 1 and prints
+A name that a config file with content does not hold exits 1 and prints
 `Config Environment "<name>" not found in <file>` to stderr.

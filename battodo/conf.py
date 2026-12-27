@@ -131,20 +131,29 @@ class ConfigFile:
         return None
 
     @cached_property
-    def source(self) -> TomlSource | None:
+    def source(self) -> 'FileSource | None':
         """A config source for the file, or None when there is none."""
         if not self._path:
             return None
-        return TomlSource(
+        return FileSource(
             self._path,
-            config_env=self._config_env,
-            # A file the user named must exist: an unreadable one is a
-            # configuration error, not an empty result. A file the
-            # search found exists already.
-            missing_file_option='error' if self._named else 'ignore',
+            TomlSource(
+                self._path,
+                config_env=self._config_env,
+                # A file the user named must exist: an unreadable one is a
+                # configuration error, not an empty result. A file the
+                # search found exists already.
+                missing_file_option='error' if self._named else 'ignore',
+            ),
         )
 
 
+# Workaround for a fault of batconf:
+# https://github.com/lundybernard/batconf/issues/254
+# batconf raises a bare KeyError for a file that is empty or holds no
+# `default_env`. Remove this class, and its guard test, when the locked
+# batconf runs an empty file on the defaults and refuses, by name, a file
+# with content and no `default_env`.
 class FileSource:
     """The config source of one file, for a file without an environment too.
 
@@ -169,7 +178,20 @@ class FileSource:
             The run names no environment, and the file is not empty but
             holds no `default_env`.
         """
-        raise NotImplementedError
+        # A second read of the file can give other content, so the check
+        # reads the content that batconf keeps for the lookup. The name is
+        # private: without it, a file with content still answers.
+        if not getattr(self._toml, '_raw_data', True):
+            return None
+        try:
+            return self._toml.get(key, path=path)
+        # batconf looks up `default_env` at the first read of an item. A
+        # value of the wrong type there raises the TypeError.
+        except (KeyError, TypeError):
+            raise RefusalError(
+                f'{self._path!r} names no environment: set default_env in its '
+                'table [batconf]'
+            ) from None
 
 
 def get_config(

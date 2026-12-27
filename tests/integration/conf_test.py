@@ -11,9 +11,12 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
+from batconf import TomlSource
+
 from battodo.conf import get_config, time_zone
 from tests.config_files import enter_search_dirs, write_config
 from tests.environment import isolate_environ
+from tests.sources import empty_dir
 
 ENV_VAR = 'BATTODO_CONFIG_FILE'
 
@@ -73,6 +76,27 @@ class ConfigFileSearchTests(TestCase):
         with t.subTest('an empty file outranks the user file too'):
             conf = get_config()
             t.assertEqual(conf.source_dir, '~/todo')
+
+
+# Workaround for a fault of batconf:
+# https://github.com/lundybernard/batconf/issues/254
+class PlainTomlSourceTests(TestCase):
+    """Contract tests for batconf.TomlSource."""
+
+    def test_get(t) -> None:
+        config_file = empty_dir(t) / 'config.toml'
+        config_file.write_text('[battodo]\ntop = "3"\n', encoding='utf-8')
+        source = TomlSource(str(config_file))
+        fixed = (
+            'batconf changed: remove `FileSource` and this test when the '
+            'locked batconf runs an empty file on the defaults and refuses, '
+            'by name, a file with content and no `default_env`'
+        )
+
+        with t.assertRaises(Exception, msg=fixed) as caught:
+            source.get('top', path='battodo')
+
+        t.assertEqual(repr(caught.exception), "KeyError('batconf')", fixed)
 
 
 class ActorTests(TestCase):
