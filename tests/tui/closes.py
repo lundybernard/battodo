@@ -110,6 +110,12 @@ def no_text_pause(t: IsolatedAsyncioTestCase) -> None:
     t.enterContext(patch('battodo.tui.keys._TEXT_PAUSE', 0.0))
 
 
+def exact_paint_time(t: IsolatedAsyncioTestCase, time: float) -> None:
+    """Paint each page at `time`: a whole number of seconds sums exactly."""
+    clock = patch('battodo.tui.page_screen.monotonic', autospec=True)
+    t.enterContext(clock).return_value = time
+
+
 def questions(app: TodoApp) -> int:
     """The count of the questions that stand on the stack of screens."""
     return sum(isinstance(each, QuestionScreen) for each in app.screen_stack)

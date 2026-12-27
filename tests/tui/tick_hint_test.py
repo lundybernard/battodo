@@ -5,12 +5,18 @@ from unittest import IsolatedAsyncioTestCase
 
 from textual.events import Paste
 
-from battodo.tui.task_screen import TaskScreen
 from tests.sources import source_dir, write
 
 from .apps import shown, todo_app
 from .close_test import CHANGED
-from .closes import after_real_keys, key_at, settled, unchanged, written
+from .closes import (
+    after_real_keys,
+    exact_paint_time,
+    key_at,
+    settled,
+    unchanged,
+    written,
+)
 from .outline_test import TASK, THREE, under_cursor
 from .tick_test import SIZES, WAIT, press_at
 
@@ -95,6 +101,7 @@ class TickHintTests(IsolatedAsyncioTestCase):
         t.assertEqual(written(t.source), [])
 
     async def test_unpainted_page(t) -> None:
+        exact_paint_time(t, t.start)
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
@@ -102,9 +109,7 @@ class TickHintTests(IsolatedAsyncioTestCase):
             app.post_message(key_at(monotonic() - 1, 'enter'))
             await pilot.pause()
             await settled(pilot)
-            page = app.screen
-            assert isinstance(page, TaskScreen)
-            painted_at = page._shown_at
+            painted_at = t.start
             await press_at(pilot, painted_at, ' ')
             await unchanged(pilot)
             early = (shown(app, '#banner'), len(written(t.source)))

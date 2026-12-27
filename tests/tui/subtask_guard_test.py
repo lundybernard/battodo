@@ -10,12 +10,12 @@ from unittest.mock import patch
 
 from textual.events import Paste
 
-from battodo.tui.task_screen import TaskScreen
 from tests.sources import file_texts, source_dir, write
 
 from .apps import shown, todo_app
 from .closes import (
     after_real_keys,
+    exact_paint_time,
     key_at,
     settled,
     unchanged,
@@ -120,6 +120,7 @@ class SubtaskGuardTests(IsolatedAsyncioTestCase):
         t.assertEqual((early, len(written(t.source))), (0, 1))
 
     async def test_unpainted_page(t) -> None:
+        exact_paint_time(t, t.start)
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
@@ -127,9 +128,7 @@ class SubtaskGuardTests(IsolatedAsyncioTestCase):
             app.post_message(key_at(monotonic() - 1, 'enter'))
             await pilot.pause()
             await settled(pilot)
-            page = app.screen
-            assert isinstance(page, TaskScreen)
-            painted_at = page._shown_at
+            painted_at = t.start
             await press_at(pilot, painted_at, 'o')
             await unchanged(pilot)
             early = (forms(app), shown(app, '#banner'))
