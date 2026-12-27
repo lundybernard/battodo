@@ -5,6 +5,7 @@ each text through the filter.
 """
 
 from collections.abc import Iterable, Sequence
+from itertools import zip_longest
 from typing import ClassVar
 
 from textual.app import ComposeResult
@@ -246,7 +247,7 @@ def _line_visual(line: Line) -> Visual:
     if isinstance(line, ListLine):
         tone = 'heading' if line.heading else 'rest'
         return Content.styled(line.text, TONES[tone])
-    return CellRow(line.cells)
+    return CellRow(line.cells, line.tones)
 
 
 class CellRow(Visual):
@@ -259,7 +260,8 @@ class CellRow(Visual):
     def __init__(
         self, cells: Iterable[str], tones: Iterable[str] = ()
     ) -> None:
-        self._cells = list(cells)
+        self._raw_cells = tuple(cells)
+        self._tones = tuple(tones)
 
     def render_strips(
         self,
@@ -275,14 +277,22 @@ class CellRow(Visual):
     def _content(self, width: int) -> Content:
         """The cells side by side on a line of `width` cells."""
         cells = [
-            Content(cell).right(size, ellipsis=True)
+            cell.right(size, ellipsis=True)
             if column.right
-            else Content(cell).truncate(size, ellipsis=True, pad=True)
+            else cell.truncate(size, ellipsis=True, pad=True)
             for cell, column, size in zip(
                 self._cells, COLUMNS, column_widths(width)
             )
         ]
         return Content(' ' * GAP).join(cells)
+
+    @property
+    def _cells(self) -> list[Content]:
+        """The text of each cell, in its tone."""
+        return [
+            Content.styled(text, TONES[tone] if tone else '')
+            for text, tone in zip_longest(self._raw_cells, self._tones)
+        ]
 
     def get_optimal_width(self, rules: RulesMap, container_width: int) -> int:
         """The whole width of the container."""

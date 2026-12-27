@@ -35,8 +35,10 @@ BACK = Binding('h,escape', 'app.pop_screen', 'Back')
 WAIT_TO_ADD = 'Wait a moment, then press o again.'
 # The style of each kind of text inside a widget: the heading of a list or a
 # task, the count of the rest of a list, the mark before an entry, the title
-# of a block, and the day, the headline and the writer of an event.
-TONES = {
+# of a block, the day, the headline and the writer of an event, and a due date
+# that has passed. A string can name a colour of the theme. A colour needs its
+# own background, or the cursor line can hide it.
+TONES: dict[str, Style | str] = {
     'heading': Style(bold=True),
     'rest': Style(dim=True),
     'mark': Style(dim=True),
@@ -44,6 +46,7 @@ TONES = {
     'event day': Style(dim=True),
     'event headline': Style(bold=True),
     'event writer': Style(dim=True),
+    'late': '$foreground on $error-muted',
 }
 
 
