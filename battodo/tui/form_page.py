@@ -220,7 +220,7 @@ class AdditionPage(FormPage[Addition]):
     def _names(self) -> tuple[str, ...]:
         """The names, without the priority for a subtask, which has none."""
         priority = () if self.change.parent else ('priority',)
-        return ('title', 'due', *priority, 'tags')
+        return ('title', 'due', *priority, 'tags', 'description')
 
     @property
     def target(self) -> Block:
