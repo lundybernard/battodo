@@ -4,7 +4,9 @@ from collections.abc import Callable
 from typing import Any, ClassVar
 
 from textual.binding import BindingType
+from textual.containers import Horizontal, VerticalScroll
 from textual.events import Key, Paste
+from textual.geometry import Region
 from textual.widgets import TextArea
 from textual.widgets.text_area import (
     Document,
@@ -48,9 +50,54 @@ class FormBox(TextArea):
         self.move_cursor(self.document.end)
         self.app.cursor_position = place
 
+    def on_focus(self) -> None:
+        """Show the cursor, after the screen has scrolled to the box.
+
+        That scroll shows only the start of a box that is higher than the form.
+        """
+        self.screen.call_later(self.reveal_cursor)
+
+    def on_text_area_selection_changed(self) -> None:
+        """Show the cursor, which has moved."""
+        self.reveal_cursor()
+
+    def reveal_cursor(self) -> None:
+        """Scroll to the cursor, once each widget has its new place."""
+        self.call_after_refresh(self._show_cursor)
+
     def _show_cursor(self) -> None:
-        """Scroll the box, and then the form, no further than the cursor."""
-        raise NotImplementedError
+        """Scroll the box, and then the form, no further than the cursor.
+
+        Textual scrolls the box alone, and before it has its new height. This
+        call can come after another field, or the page below, has the focus.
+        """
+        if self.app.focused is self:
+            self.scroll_cursor_visible()
+            # The next call would measure from the middle of a running scroll.
+            self.app.animator.force_stop_animation(self._form, 'scroll_y')
+            self._form.scroll_to_region(
+                self._cursor_line, animate=False, immediate=True
+            )
+
+    @property
+    def _form(self) -> VerticalScroll:
+        """The part of the form that scrolls, with the box in it."""
+        return self.query_ancestor(VerticalScroll)
+
+    @property
+    def _cursor_line(self) -> Region:
+        """The line of the cursor, by its place in the form."""
+        return self._row._replace(y=self._row.y + self._cursor_y, height=1)
+
+    @property
+    def _row(self) -> Region:
+        """The place of the box and its label in the form."""
+        return self.query_ancestor(Horizontal).virtual_region
+
+    @property
+    def _cursor_y(self) -> int:
+        """The count of the lines that the box shows above the cursor."""
+        return self.cursor_screen_offset.y - self.region.y
 
     @property
     def raw_text(self) -> str:
@@ -87,7 +134,10 @@ class FormBox(TextArea):
 
     def on_key(self, event: Key) -> None:
         """Drop a key that the form does not take."""
-        if not self._receive(self, event):
+        if self._receive(self, event):
+            # The user can scroll away, and press a key that moves no cursor.
+            self.reveal_cursor()
+        else:
             event.stop()
             event.prevent_default()
 

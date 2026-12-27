@@ -334,6 +334,11 @@ def _quits(event: Key | Paste) -> bool:
 class FormScroll(VerticalScroll, can_focus=False):
     """The part of a form that scrolls. The focus stays on the fields."""
 
+    def on_resize(self) -> None:
+        """Keep the cursor of a box on the screen: a note can take lines."""
+        for box in self.query(FormBox):
+            box.reveal_cursor()
+
 
 class FormRow(Horizontal):
     """One field of a form, after its label."""
