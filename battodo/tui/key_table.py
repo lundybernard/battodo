@@ -1,8 +1,8 @@
 """The keys of the terminal UI, one row per action.
 
-A change of a key is a change of its row. The bindings, the footer, the hints
-and the time guards read the rows. This module imports no Textual, and no
-module of battodo.
+A change of a key is a change of its row. The bindings, the footer, the help,
+the hints and the time guards read the rows. This module imports no Textual,
+and no module of battodo.
 """
 
 from dataclasses import dataclass

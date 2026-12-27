@@ -5,7 +5,8 @@ This module imports no Textual. The key table gives each key and its text.
 
 from collections.abc import Callable, Iterable
 
-from .task_page import Block
+from .key_table import TABLE
+from .task_page import Block, Entry
 
 # The heading of the help, by the `kind` of the page that it is for.
 _HEADINGS = {
@@ -43,4 +44,26 @@ class HelpPage:
     @property
     def block(self) -> Block:
         """The heading, then the keys of each action and what it does."""
-        raise NotImplementedError
+        return Block(_HEADINGS[self._kind], self._entries)
+
+    @property
+    def _entries(self) -> tuple[Entry, ...]:
+        """A line for each action, its text in a column of its own."""
+        return tuple(
+            Entry(f'{keys:{self._width}}  ', TABLE[row].does)
+            for row, keys in self._keys.items()
+        )
+
+    @property
+    def _width(self) -> int:
+        """The width of the longest keys."""
+        return max(len(keys) for keys in self._keys.values())
+
+    @property
+    def _keys(self) -> dict[str, str]:
+        """The keys of each action, side by side as the footer has a pair."""
+        return {
+            row: '/'.join(self._key_text(name) for name in TABLE[row].names)
+            for row in self._bindings
+                if row in TABLE
+        }  # fmt: skip
