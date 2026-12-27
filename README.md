@@ -142,7 +142,7 @@ needed. You can reach every field on a screen of 20 columns or more.
 | `escape` | go back. If you changed a field, press it again after a second |
 | `ctrl+↓` | scroll a long message at the top down |
 | `ctrl+↑` | scroll a long message at the top up |
-| `ctrl+c` | quit. While text is selected, `ctrl+c` copies it |
+| `ctrl+c` or `ctrl+q` | quit. While text is selected, `ctrl+c` copies it |
 
 Every letter is text in a field, so `q` does not quit there. The form takes no
 key that you pressed before it showed. A paste that the terminal marks goes
@@ -154,6 +154,13 @@ carriage return that arrives alone counts as `enter`, and a line feed never
 does. If your own `enter` comes that soon after a letter, the form asks you to
 press `enter` again. An `enter` that you hold adds the task once and opens
 nothing after that. The same times hold for `ctrl+s`, in every field.
+
+If you changed a field, the first `ctrl+c` or `ctrl+q` does not quit. The form
+says that a change is not saved, and a second press quits without it. A key
+that you hold counts as one press, so wait a second before you press the same
+key again. After this hint, or after the one of `escape`, an `escape` goes back
+and a `ctrl+c` or a `ctrl+q` quits. Any other key takes the hint away, and the
+form asks again.
 
 While the UI writes, the form stays open and takes no text. Then the cursor
 stands on the new task, if the screen shows it, and the line at the top holds
