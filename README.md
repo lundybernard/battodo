@@ -64,9 +64,6 @@ that the line of keys at the bottom has no room for.
 | `y` | in a question: confirm it |
 | `n` or `escape` | in a question: go back |
 
-Text that you copy from the history page holds the line breaks of the screen,
-so a long line arrives as several lines.
-
 On a task, the cursor stands on a line of its subtasks, at the start on the
 first open one. Where no line is left to move to, the same keys scroll the
 text: `j` on the last subtask goes on to the notes, and `k` on the first one
