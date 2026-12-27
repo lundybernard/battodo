@@ -20,7 +20,7 @@ from textual.widgets import Footer, Input, Static
 
 from .form_box import FormBox
 from .form_page import Field, FormPage
-from .key_table import names, said
+from .key_table import names, said, shown_key
 from .keys import FormKeys, Role
 from .models import with_notices
 from .outcome import Outcome
@@ -40,7 +40,9 @@ _TEXT_ROLES = (Role.PASS_AFTER_BREAK, Role.BREAK, Role.LINE)
 # A paste stands in the row of the keys under this name.
 _PASTE = 'paste'
 _AGAIN = 'press {leave} again to drop what you typed'
-_WAIT = 'wait a moment, then press {leave} again'
+# These two name the key that the user pressed.
+_QUIT_AGAIN = 'a change is not saved: press {key} again to quit without it'
+_WAIT = 'wait a moment, then press {key} again'
 _REDUCED = (
     'The list keeps no blank line, no indent and no tab of a description.'
 )
@@ -62,8 +64,11 @@ class FormScreen(FreshScreen[None]):
     _ends = False
     # The place where a line break of a paste waits for the text after it.
     _broken: 'tuple[_AnyField, object] | None' = None
-    # Whether the last key asked to go back, and needs a second one.
+    # Whether the last key asked to go back or to quit, and needs a second one.
     _leaving = False
+    # The last key that came through a field. A key can come to the form alone,
+    # also while a field has the focus: the key before it can give the focus.
+    _received: Key | None = None
 
     class Sent(Message):
         """The user sends the form on `screen`: `work` writes its change."""
@@ -127,12 +132,19 @@ class FormScreen(FreshScreen[None]):
     def on_key(self, event: Key) -> None:
         """Give the focus back to a field: without it, a letter could quit.
 
-        The key does no more than that. After a focus report of the terminal,
-        Textual gives the focus back itself, and the first key counts.
+        The key only does that, and takes the question back. After a focus
+        report of the terminal, Textual gives the focus back itself, and the
+        first key counts. A key that quits does the same as in a field.
         """
-        if self.focused is None and not _quits(event):
+        if event is self._received:
+            return
+        if _quits(event):
+            if not self._rows[0].takes(event):
+                event.stop()
+        elif self.focused is None:
             event.stop()
             if self.is_fresh(event):
+                self._take_back()
                 self.focus_next()
 
     def on_text_area_changed(self) -> None:
@@ -146,25 +158,33 @@ class FormScreen(FreshScreen[None]):
         key. A key can still wait for the field after the form is gone.
         """
         if isinstance(event, Key):
+            self._received = event
             self._note(event)
         if not (self.is_active and self.is_fresh(event)):
             return False
         name = event.key if isinstance(event, Key) else _PASTE
-        role = self._keys.role(name, event.time, lines=field.has_lines)
+        pressed = shown_key(name)
+        copied = _quits(event) and self._copy(name, field)
+        quits = _quits(event) and not copied
+        if not (quits or name in names('leave')):
+            self._take_back()
+        role = self._keys.role(
+            name,
+            event.time,
+            lines=field.has_lines,
+            once=quits and self._leaving,
+        )
         if self._held and role in _TEXT_ROLES:
             self._held.cancel()
             self._held = None
             self._broken = (field, field.selection) if self._ends else None
-            if _quits(event):
-                # A quit would drop a form that the user can mean to send.
-                return False
         elif role is not Role.DROP and self._held:
             self._send()
         if self._session.writes:
-            return _quits(event)
+            return quits
         if role is Role.DROP:
-            if self._leaving and name in names('leave'):
-                self._say(said(_WAIT))
+            if self._leaving:
+                self._say(_WAIT.format(key=pressed))
             return False
         self._ends = name not in names('save')
         self._end_line(field, event, role)
@@ -172,7 +192,8 @@ class FormScreen(FreshScreen[None]):
         if name in names('leave'):
             self.action_leave()
             return False
-        self._leaving = False  # pragma: no mutate
+        if quits:
+            return self._gives_up(_QUIT_AGAIN.format(key=pressed))
         key = said('{save}' if field.has_lines else '{save_line}')
         self._say(self._page.save_again(key) if role is Role.BREAK else '')
         if role is Role.SEND:
@@ -182,7 +203,22 @@ class FormScreen(FreshScreen[None]):
             field.put(event.text)
         if role is Role.LINE:
             field.put('\n')
-        return role not in (Role.BREAK, Role.LINE)
+        return not copied and role not in (Role.BREAK, Role.LINE)
+
+    def _copy(self, name: str, field: '_AnyField') -> bool:
+        """Copy the selected text, if the key `name` does so before it quits.
+
+        The binding would run after the keys that wait for the field. One of
+        them can end the selection, and the key would then quit.
+        """
+        if self.active_bindings[name].binding.action == 'quit':
+            return False
+        selected = field.selected_text if field is self.focused else ''
+        text = selected or self.get_selected_text()
+        if text is None:
+            return False
+        self.app.copy_to_clipboard(text)
+        return True
 
     def _end_line(
         self, field: '_AnyField', event: Key | Paste, role: Role
@@ -220,6 +256,12 @@ class FormScreen(FreshScreen[None]):
         self._leaving = True
         self._say(hint)
         return False
+
+    def _take_back(self) -> None:
+        """Take the question back: the last key was no answer to it."""
+        if self._leaving:
+            self._leaving = False
+            self._say('')
 
     def action_scroll_banner(self, lines: int) -> None:
         """Scroll a banner that is longer than its part of the screen."""
@@ -281,7 +323,7 @@ class FormScreen(FreshScreen[None]):
 
 
 def _quits(event: Key | Paste) -> bool:
-    """Whether a form lets `event` end the program: a field types a letter."""
+    """Whether `event` is a key that quits: a field types a letter."""
     return (
         isinstance(event, Key)
         and event.key in names('quit')
@@ -302,6 +344,7 @@ class FormRow(Horizontal):
         self._label = Static(Content(field.label))
         kind = FormBox if field.has_lines else FormField
         self._input: _AnyField = kind(field, receive)
+        self._receive = receive
 
     def compose(self) -> ComposeResult:
         """The widgets of the row."""
@@ -317,6 +360,10 @@ class FormRow(Horizontal):
     def is_replaced(self) -> bool:
         """Whether the field shows another character than the user typed."""
         return self._input.is_replaced
+
+    def takes(self, key: Key) -> bool:
+        """Whether a key goes on after the form gets it from this field."""
+        return self._receive(self._input, key)
 
     def fill(self, text: str) -> None:
         """Put a raw text in the field. The same text moves no cursor."""

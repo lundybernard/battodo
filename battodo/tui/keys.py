@@ -94,7 +94,7 @@ class FormKeys:
         self._last_name, self._last_time = name, time
         if lines and name in ('enter', _LINE_FEED):
             return Role.LINE
-        saves, once = name in names(*_SAVE), name in names(*_ONCE)
+        saves, once = name in names(*_SAVE), once or name in names(*_ONCE)
         repeats = name == last_name and once and pause < REPEAT
         holds, self._repeats = repeats and self._repeats, repeats
         if holds:
