@@ -256,7 +256,7 @@ def _cells(row: Row) -> tuple[str, ...]:
 
 def _tones(row: Row) -> tuple[str, ...]:
     """The tone of each of COLUMNS for one task."""
-    return ('',) * len(COLUMNS)
+    return tuple(column.tone(row) for column in COLUMNS)
 
 
 def _list_title(name: str) -> str:
@@ -332,7 +332,7 @@ COLUMNS = (
     Column('P', 4, lambda row: f'{row.priority:.1f}', right=True),
     Column('LOE', 4, _effort, right=True),
     Column('TASK', None, _title),
-    Column('DUE', 14, _due),
+    Column('DUE', 14, _due, tone=lambda row: 'late' if row.overdue else ''),
 )
 # The space between two columns.
 GAP = 2
