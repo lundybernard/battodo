@@ -19,6 +19,8 @@ from .tick_test import SIZES, events
 
 TASK = ('- [ ] A task [ID:ab12cd]', '      One [b]line', '      Two')
 OPEN = ('j', 'enter', 'e')
+# The keys to the start of a text that the box holds without a scroll.
+START = ('pageup', 'home')
 # What Textual makes of each character that is no text.
 NAMES = {'\r': 'enter', '\t': 'tab', '\x13': 'ctrl+s'}
 AGAIN = 'press enter again to save the task'
@@ -70,10 +72,10 @@ class DescriptionTests(IsolatedAsyncioTestCase):
             ret = (typed(app)[-1], forms(app), shown(app, '#banner'))
 
         t.assertEqual(lines, ['One [b]line', 'Two', ''])
-        t.assertEqual((place, keys), ((0, 0), ['^s Save', 'esc Back']))
+        t.assertEqual((place, keys), ((1, 3), ['^s Save', 'esc Back']))
         # The box shows each line break as one.
         t.assertEqual(note, '')
-        t.assertEqual(ret, ('x\ny\nzOne [b]line\nTwo', 1, ''))
+        t.assertEqual(ret, ('One [b]line\nTwox\ny\nz', 1, ''))
         t.assertEqual(written(t.source), [])
 
     async def test_record(t) -> None:
@@ -85,7 +87,7 @@ class DescriptionTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press(*OPEN, 'shift+tab')
+            await pilot.press(*OPEN, 'shift+tab', *START)
             app.post_message(Paste(f'- One [DUE:x]\r\n{words}# * `two`\n'))
             await unchanged(pilot)
             pasted = (typed(app)[-1], len(written(t.source)))
@@ -119,7 +121,7 @@ class DescriptionTests(IsolatedAsyncioTestCase):
 
         t.assertEqual(len(written(t.source)), 1)
         text = file_texts(t.source)['a-list.md']
-        t.assertIn('\n      xOne [b]line\n      Two\n', text)
+        t.assertIn('\n      One [b]line\n      Twox\n', text)
 
     async def test_refused(t) -> None:
         no_burst(t)
@@ -190,7 +192,7 @@ class DescriptionTests(IsolatedAsyncioTestCase):
                 ret = []
 
                 async with app.run_test(size=size) as pilot:
-                    await pilot.press(*OPEN, 'shift+tab')
+                    await pilot.press(*OPEN, 'shift+tab', *START)
                     for key in ('down', 'up', 'up', 'down', 'tab'):
                         await pilot.press(key)
                         await unchanged(pilot)
@@ -232,7 +234,7 @@ class DescriptionTests(IsolatedAsyncioTestCase):
                     app = todo_app(t, source)
 
                     async with app.run_test(size=size) as pilot:
-                        await pilot.press(*OPEN, 'z', 'shift+tab', key)
+                        await pilot.press(*OPEN, 'z', 'shift+tab', *START, key)
                         box = app.screen.query_one(FormBox)
                         place = box.cursor_location
                         write(source, 'a-list', *task)
@@ -288,7 +290,7 @@ class DescriptionTests(IsolatedAsyncioTestCase):
         # The box starts a line at each character that Python splits at.
         t.assertEqual(lines, ['a', 'b', 'c', '\ufffd[2Jd\ufffd'])
         t.assertEqual((note, before), (True, stored))
-        t.assertEqual(after, 'xa\nb\nc\n\x1b[2Jd\u202e')
+        t.assertEqual(after, 'a\nb\nc\n\x1b[2Jd\u202ex')
         t.assertTrue(all(len(line) <= width for line in wide))
         rows = [line.rstrip() for line in wide]
         t.assertEqual(rows[0], '\ufffd\ufffdab')
@@ -310,7 +312,7 @@ class DescriptionTests(IsolatedAsyncioTestCase):
                     await pilot.press('x')
                     after = typed(app)[-1]
 
-                t.assertEqual((note, after), (True, 'xa\nb'))
+                t.assertEqual((note, after), (True, 'a\nbx'))
 
     async def test_reduced(t) -> None:
         no_burst(t)

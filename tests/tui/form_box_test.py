@@ -11,8 +11,9 @@ from tests.sources import file_texts, source_dir, write
 
 from .apps import rendered, todo_app
 from .closes import no_quiet_time, unchanged
-from .description_test import OPEN, TASK
+from .description_test import OPEN, TASK, shows_cursor
 from .form_fields import fill, focused, no_burst, send, typed
+from .tick_test import SIZES
 
 WIDE = 'word ' * 40
 
@@ -27,6 +28,67 @@ class FormBoxTests(IsolatedAsyncioTestCase):
         write(t.source, 'a-list', *TASK)
         no_quiet_time(t)
         no_burst(t)
+
+    async def test_first_text(t) -> None:
+        step = '  - [ ] A step [ID:st01ab]'
+        for label, above, key, indent in (
+            ('a task', TASK[:1], 'e', ' ' * 6),
+            ('a subtask', (TASK[0], step), 'E', ' ' * 8),
+        ):
+            for lines, expected in (
+                ([], 'x'),
+                (['One'], 'Onex'),
+                (['One', 'Two', 'Three'], 'One\nTwo\nThreex'),
+            ):
+                with t.subTest(label, lines=lines):
+                    source = source_dir(t)
+                    text = [indent + line for line in lines]
+                    write(source, 'a-list', *above, *text)
+                    app = todo_app(t, source)
+
+                    async with app.run_test(size=(80, 24)) as pilot:
+                        await pilot.press('j', 'enter', key, 'shift+tab', 'x')
+                        ret = typed(app)[-1]
+                        await send(pilot, 'ctrl+s')
+
+                    t.assertEqual(ret, expected)
+                    *_, stored = file_texts(source)['a-list.md'].splitlines()
+                    t.assertEqual(stored, indent + expected.split('\n')[-1])
+
+    async def test_first_view(t) -> None:
+        for label, lines, last in (
+            ('a line that wraps', [f'{WIDE * 2}end'], 'end'),
+            ('a text that scrolls', [f'Line {n}' for n in range(30)], '29'),
+        ):
+            for size in SIZES:
+                with t.subTest(label, size=size):
+                    source = source_dir(t)
+                    text = [f'      {line}' for line in lines]
+                    write(source, 'a-list', TASK[0], *text)
+                    app = todo_app(t, source)
+
+                    async with app.run_test(size=size) as pilot:
+                        await pilot.press(*OPEN, 'shift+tab')
+                        box = app.screen.query_one(FormBox)
+                        ret, sees = rendered(box)[-1], shows_cursor(app)
+                        place = box.cursor_screen_offset
+                        await pilot.press('up')
+                        moved = box.cursor_screen_offset - place
+
+                    t.assertEqual(ret.split()[-1], last)
+                    t.assertEqual((sees, moved), (True, (0, -1)))
+
+    async def test_second_focus(t) -> None:
+        write(t.source, 'a-list', *TASK, '      Three')
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press(*OPEN, 'shift+tab', 'up', 'left')
+            await pilot.press('tab', 'shift+tab')
+            await unchanged(pilot)
+            ret = (focused(app), app.screen.query_one(FormBox).cursor_location)
+
+        t.assertEqual(ret, (6, (1, 2)))
 
     async def test_up(t) -> None:
         for label, text, keys, place, selected, field in (
