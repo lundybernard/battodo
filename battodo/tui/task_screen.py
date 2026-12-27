@@ -89,7 +89,7 @@ class TaskScreen(PageScreen):
     def on_resize(self) -> None:
         """Keep the cursor on the screen: a line can wrap at another width.
 
-        A banner gives only the text another size, and does not scroll it.
+        A banner gives only the text another size: `TaskText` follows that.
         """
         self._text.reveal_cursor()
 
@@ -269,9 +269,10 @@ class TaskText(TextScroll):
     _position = 0
     # The first line with the cursor, or the last one that the user chose.
     _chosen: OutlineLine | None = None
-    # Whether the text has scrolled to the cursor since its last move. The
-    # next key can arrive before that.
-    _is_revealed = False
+    # Where the jump to the cursor took the text: at another place, the user
+    # has scrolled since. None from a move of the cursor to its jump, because
+    # the next key can arrive before the jump.
+    _revealed_y: float | None = None
 
     def __init__(self) -> None:
         super().__init__(id='task')
@@ -323,7 +324,12 @@ class TaskText(TextScroll):
             self.scroll_to_widget(
                 self._rows[self._position], duration=0, immediate=True
             )
-            self._is_revealed = True
+            self._revealed_y = self.scroll_target_y
+
+    def on_resize(self) -> None:
+        """Keep the cursor on the screen: a scroll can run before a layout."""
+        if self.scroll_target_y == self._revealed_y:
+            self.reveal_cursor()
 
     def _show_outline(self, before: Sequence[OutlineLine]) -> None:
         """Show a row for each line, and keep the cursor on that of `before`."""
@@ -339,7 +345,7 @@ class TaskText(TextScroll):
     @property
     def is_cursor_seen(self) -> bool:
         """Whether the screen shows the cursor where it stands."""
-        return self._is_revealed and self._shows_cursor
+        return self._revealed_y is not None and self._shows_cursor
 
     @property
     def is_cursor_tall(self) -> bool:
@@ -372,7 +378,7 @@ class TaskText(TextScroll):
 
     def _point(self, position: int) -> None:
         """Put the cursor on the line at `position`, and scroll to it."""
-        self._position, self._is_revealed = position, False
+        self._position, self._revealed_y = position, None
         for place, row in enumerate(self._rows):
             row.set_class(place == position, 'cursor')
         self.reveal_cursor()
@@ -401,7 +407,10 @@ class TaskText(TextScroll):
     @property
     def _is_below(self) -> bool:
         """Whether the line under the cursor ends below the screen."""
-        return self._is_revealed and self._line.bottom > self._screen_end
+        return (
+            self._revealed_y is not None
+            and self._line.bottom > self._screen_end
+        )
 
     def _move(self, position: int) -> bool:
         """Put the cursor on another line, and say whether there is one."""
@@ -428,7 +437,10 @@ class TaskText(TextScroll):
     @property
     def _is_above(self) -> bool:
         """Whether the line under the cursor starts above the screen."""
-        return self._is_revealed and self._line.y < self.scroll_target_y
+        return (
+            self._revealed_y is not None
+            and self._line.y < self.scroll_target_y
+        )
 
     def action_scroll_home(self) -> None:
         """Go to the first line, or scroll to the head of the task."""
