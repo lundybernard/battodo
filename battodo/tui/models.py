@@ -245,6 +245,14 @@ class TaskKey:
     title: str | None
     place: int
 
+    def found_in(self, view: Answer[Selection]) -> 'TaskKey':
+        """The key in the list that holds the open task: its own list first.
+
+        Only an id names the task in another list, because two tasks can have
+        the same title. If no list holds the task, the key stays as it is.
+        """
+        raise NotImplementedError
+
 
 Line = ListLine | TaskLine
 

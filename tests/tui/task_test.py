@@ -2,6 +2,9 @@
 
 from pathlib import Path
 from unittest import IsolatedAsyncioTestCase
+from unittest.mock import patch
+
+from textual.pilot import Pilot
 
 from battodo.tui.app import TodoApp
 from battodo.tui.closing import Closing
@@ -10,9 +13,18 @@ from tests.journals import ENVELOPE, a_record, write_journal
 from tests.sources import source_dir, write
 
 from .apps import footer, rendered, shown, styles, todo_app
-from .closes import unchanged, written
+from .closes import (
+    no_burst_time,
+    no_quiet_time,
+    no_text_pause,
+    settled,
+    unchanged,
+    written,
+)
+from .form_fields import fill, send
 from .lines import cursor_title
 
+STEP = '- [ ] A step [ID:st01ab]'
 TASK = """\
 A task
 Fields
@@ -196,6 +208,178 @@ class TaskScreenTests(IsolatedAsyncioTestCase):
         t.assertEqual(closed, ('', gone))
         t.assertEqual(home, '')
 
+    async def test_comes_back(t) -> None:
+        no_burst_time(t)
+        no_text_pause(t)
+        with_id, without_id = '- [ ] A task [ID:ab12cd]', '- [ ] A task'
+        # Each move names the list where a tick finds its step, and then the
+        # list where the task comes back.
+        for label, task, moves in (
+            ('its own list', with_id, [('b', 'a')]),
+            ('its own list, a task without an id', without_id, [('b', 'a')]),
+            ('the list of the write', with_id, [('b', 'b')]),
+            ('the list that it moved to', with_id, [('b', 'b'), ('c', 'b')]),
+        ):
+            with t.subTest(label):
+                source = source_dir(t)
+                write(source, 'a', task, f'  {STEP}')
+                app = todo_app(t, source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press('j', 'enter')
+                    gone = [
+                        await tick_in(pilot, source, written_in, back, task)
+                        for written_in, back in moves
+                    ]
+                    ret = page_head(app)
+
+                t.assertEqual(gone, [''] * len(moves))
+                t.assertEqual(
+                    ret, (f'A task\nFields\nList      {moves[-1][1]}', '')
+                )
+
+    async def test_another_list(t) -> None:
+        source = source_dir(t)
+        write(source, 'a', '- [ ] A task [ID:ab12cd]', f'  {STEP}')
+        app = todo_app(t, source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press('j', 'enter')
+            ret = []
+            for name in ('b', 'a', 'c'):
+                move(source, name, '- [ ] A task [ID:ab12cd]', f'  {STEP}')
+                await pilot.press('r')
+                ret.append(page_head(app))
+
+        t.assertEqual(
+            ret,
+            [
+                ('A task\nFields\nList      b', ''),
+                ('A task\nFields\nList      a', ''),
+                ('A task\nFields\nList      c', ''),
+            ],
+        )
+
+    async def test_own_list_first(t) -> None:
+        for label, name, title in (
+            ('the page never left it', 'b', 'A task'),
+            ('the page comes back to it', 'a', 'A copy'),
+        ):
+            with t.subTest(label):
+                source = source_dir(t)
+                write(source, name, '- [ ] A task [ID:ab12cd]')
+                app = todo_app(t, source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press('j', 'enter')
+                    move(source, 'b', '- [ ] A task [ID:ab12cd]')
+                    await pilot.press('r')
+                    write(source, 'a', '- [ ] A copy [ID:ab12cd]')
+                    await pilot.press('r')
+                    ret = page_head(app)
+
+                t.assertEqual(ret, (f'{title}\nFields\nList      {name}', ''))
+
+    async def test_writes_in_another_list(t) -> None:
+        no_burst_time(t)
+        no_text_pause(t)
+        no_quiet_time(t)
+        # The id of a new task is random.
+        new_task_id = t.enterContext(
+            patch('battodo.lists.new_task_id', autospec=True)
+        )
+        new_task_id.return_value = 'nw01ab'
+        source = source_dir(t)
+        another = '  - [ ] Another [ID:st02ab]'
+        task = ('- [ ] A task [ID:ab12cd]', f'  {STEP}', another)
+        write(source, 'a', *task)
+        app = todo_app(t, source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press('j', 'enter')
+            move(source, 'b', *task)
+            await pilot.press('r', 'j', 'k', 'space')
+            await settled(pilot)
+            lists = []
+            for keys, text in (
+                ('e', 'A new title'),
+                ('n', 'A note'),
+                ('jE', 'A new step'),
+                ('o', 'Last'),
+            ):
+                await pilot.press(*keys)
+                lists.append(shown(app, '#target').splitlines()[-1])
+                await fill(pilot, text)
+                await send(pilot)
+            ret = page_head(app)
+            await pilot.press('d')
+            lists.append(shown(app, '#question').splitlines()[1])
+            await pilot.press('y')
+            await settled(pilot)
+
+        t.assertEqual(
+            ret,
+            (
+                'A new title\nFields\nList      b',
+                "'Last' is added to the task 'A new title' with the id nw01ab",
+            ),
+        )
+        t.assertEqual(lists, ['List         b'] * 5)
+        t.assertEqual(
+            written(source),
+            [
+                ('TaskCompleted', 'task/st01ab', 'agent', 'tui'),
+                ('TaskUpdated', 'task/ab12cd', 'agent', 'tui'),
+                ('TaskAnnotated', 'task/ab12cd', 'agent', 'tui'),
+                ('TaskUpdated', 'task/st02ab', 'agent', 'tui'),
+                ('TaskAdded', 'task/nw01ab', 'agent', 'tui'),
+                ('TaskCompleted', 'task/ab12cd', 'agent', 'tui'),
+            ],
+        )
+
+    async def test_same_title(t) -> None:
+        no_burst_time(t)
+        no_text_pause(t)
+        no_quiet_time(t)
+        for label, task, other in (
+            ('no id', '- [ ] A task', '- [ ] A task'),
+            ('its own id', '- [ ] A task [ID:ab12cd]', '- [ ] A task'),
+            ('another id', '- [ ] A task', '- [ ] A task [ID:cd34ef]'),
+        ):
+            with t.subTest(label):
+                source = source_dir(t)
+                own = (task, f'  {STEP}')
+                others = (other, '  - [ ] Another step [ID:st02ab]')
+                write(source, 'a', *own)
+                write(source, 'b', *others)
+                app = todo_app(t, source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press('j', 'enter')
+                    ret = []
+                    for in_a, in_b, keys in (
+                        ((), others, ()),
+                        (own, others, ()),
+                        # This tick finds its step in `b`, and is refused.
+                        ((), (*others, STEP), ('j', 'space')),
+                        (own, others, ()),
+                        ((), others, ()),
+                    ):
+                        write(source, 'a', *in_a)
+                        write(source, 'b', *in_b)
+                        await pilot.press(*keys)
+                        await settled(pilot)
+                        await pilot.press('r')
+                        ret.append(page_head(app))
+                    await pilot.press('j', 'space', 'E')
+                    await unchanged(pilot)
+                    depth = len(app.screen_stack)
+
+                gone = ('', 'this task is not open in the list any more')
+                back = ('A task\nFields\nList      a', '')
+                t.assertEqual(ret, [gone, back, gone, back, gone])
+                t.assertEqual((depth, written(source)), (2, []))
+
     async def test_late_tick(t) -> None:
         # A tick can arrive after the key that leaves the page.
         source = source_dir(t)
@@ -304,3 +488,35 @@ def write_notes(source: Path, *notes: str) -> None:
 def scroll(app: TodoApp) -> int:
     """The first line of the task that stands on the screen."""
     return round(app.screen.query_one('#task').scroll_offset.y)
+
+
+async def tick_in(
+    pilot: Pilot[None], source: Path, found_in: str, back: str, task: str
+) -> str:
+    """Tick `STEP` after it moved alone, and then bring its task back.
+
+    The tick finds the step in the list `found_in`, and is refused. The task
+    comes back in the list `back`. The result is the text of the page while
+    no list holds the task.
+    """
+    move(source, found_in, STEP)
+    # A tick counts only after a key that moves the cursor.
+    await pilot.press('j', 'space')
+    await settled(pilot)
+    gone = shown(pilot.app, '#task')
+    move(source, back, task, f'  {STEP}')
+    await pilot.press('r')
+    return gone
+
+
+def page_head(app: TodoApp) -> tuple[str, str]:
+    """The first lines of the page, down to its list, and its banner."""
+    lines = shown(app, '#task').splitlines()
+    return '\n'.join(lines[:3]), shown(app, '#banner')
+
+
+def move(source: Path, name: str, *items: str) -> None:
+    """Write `items` in the list `name`, and leave every other list empty."""
+    for path in source.glob('*.md'):
+        write(source, path.stem)
+    write(source, name, *items)

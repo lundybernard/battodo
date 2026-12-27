@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any
 from unittest import TestCase
@@ -256,6 +257,44 @@ class TaskLineTests(TestCase):
 
                 t.assertEqual(ret.key, TaskKey('a-list', task_id, title, 0))
                 t.assertEqual(ret.list_name, 'a-list')
+
+
+class TaskKeyTests(TestCase):
+    """Unit tests for battodo.tui.models.TaskKey."""
+
+    def test_found_in(t) -> None:
+        with_id = a_row('One', task_id='ab12cd')
+        another = a_row('One', task_id='cd34ef')
+        no_id, empty_id = a_row('One'), a_row('One', task_id='')
+        key = TaskKey('b', 'ab12cd', None, 0)
+        no_id_key = TaskKey('b', None, 'One', 0)
+        empty_id_key = TaskKey('b', '', 'One', 0)
+        for label, sought, rows, expected in (
+            ('its own list first', key, (with_id, with_id, with_id), 'b'),
+            ('its own list, no id', no_id_key, (no_id, no_id, no_id), 'b'),
+            ('the first list', key, (with_id, another, another), 'a'),
+            ('the last list', key, (another, no_id, with_id), 'c'),
+            ('no list', key, (another, no_id, empty_id), 'b'),
+            ('no list, no id', no_id_key, (no_id, another, with_id), 'b'),
+            ('no list, an empty id', empty_id_key, (empty_id, no_id), 'b'),
+            ('its own list is gone', key, (with_id,), 'a'),
+        ):
+            with t.subTest(label):
+                categories = [
+                    a_category(name, a_row('Two'), row)
+                    for name, row in zip('abc', rows)
+                ]
+                selection = Mock(
+                    spec=['every_category'], every_category=categories
+                )
+
+                ret = sought.found_in(Answer(selection))
+
+                t.assertEqual(ret, replace(sought, list_name=expected))
+
+        with t.subTest('a refusal'):
+            ret = key.found_in(WARNED)
+            t.assertEqual(ret, key)
 
 
 class WithNoticesTests(TestCase):
