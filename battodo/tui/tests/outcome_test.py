@@ -87,6 +87,7 @@ class FieldWordTests(TestCase):
             ('selector', 'id'),
             ('list_name', 'list'),
             ('loe', 'effort'),
+            ('text', 'note'),
             ('repeat', 'repeat'),
         ):
             with t.subTest(field):

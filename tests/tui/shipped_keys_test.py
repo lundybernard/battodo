@@ -43,6 +43,7 @@ PAGES = {
             'add',
             'edit',
             'edit_subtask',
+            'note',
             'history',
         ),
     ),

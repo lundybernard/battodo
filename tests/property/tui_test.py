@@ -15,10 +15,11 @@ from textual.visual import RenderOptions
 
 from battodo.lib import LastSubtaskError, RefusalError
 from battodo.tui.addition import Addition
+from battodo.tui.annotation import Annotation
 from battodo.tui.app import TodoApp
 from battodo.tui.closing import Closing
 from battodo.tui.edit import Edit
-from battodo.tui.form_page import AdditionPage, EditPage
+from battodo.tui.form_page import AdditionPage, AnnotationPage, EditPage
 from battodo.tui.history_event import HistoryEvent
 from battodo.tui.history_page import HistoryPage
 from battodo.tui.models import (
@@ -250,6 +251,19 @@ class PageTests(TestCase):
         t.assertEqual(targets, [replaced(title), replaced(list_name)])
         t.assertEqual(writer.text, replaced(actor))
 
+    @given(TEXTS, TEXTS, TEXTS)
+    def test_note(t, list_name: str, title: str, text: str) -> None:
+        task = specced(task_id='ab12cd', title=title)
+        annotation = Annotation.of_task(list_name, task)
+
+        page = AnnotationPage(annotation, 'agent', sentinel.write)
+        filled = page.filled({'text': text})
+
+        targets = [entry.text for entry in page.target.entries]
+        t.assertEqual(targets, [replaced(title), replaced(list_name)])
+        # A write takes the text of the field, which no filter changes.
+        t.assertEqual(filled.change.text, text)
+
     @given(TEXTS, TEXTS, TEXTS, TEXTS)
     def test_edit(
         t, list_name: str, title: str, value: str, actor: str
@@ -292,6 +306,7 @@ class PageTests(TestCase):
         addition = Addition(field, title)
         task = specced(task_id=None, title=message)
         subtask = addition.below(title, task)
+        note = Annotation(field, '', title, message)
         refusal = RefusalError(message, field=field)
         receipt = specced(
             task=specced(due=field),
@@ -318,6 +333,12 @@ class PageTests(TestCase):
             *subtask.after_refusal(last).messages,
             *subtask.after_change().messages,
             *subtask.after_failure(ValueError(message)).messages,
+            note.refusal,
+            note.progress,
+            *note.after_write(receipt).notices,
+            *note.after_refusal(refusal).messages,
+            *note.after_change().messages,
+            *note.after_failure(ValueError(message)).messages,
             edit.refusal,
             ticked.edit_refusal,
             edit.progress,

@@ -38,6 +38,7 @@ from ..parser import TaskNode
 from ..receipt import TaskReceipt
 from ..view import Selection
 from .addition import Addition
+from .annotation import Annotation
 from .closing import Closing
 from .edit import Edit
 from .history_event import HistoryEvent
@@ -47,7 +48,7 @@ from .text import error_text
 
 T = TypeVar('T')
 # A change that a new read of the source must find again.
-C = TypeVar('C', Addition, Edit, Reopening)
+C = TypeVar('C', Addition, Annotation, Edit, Reopening)
 # What each record of this program names as its front end.
 _FRONT_END: FrontEnd = 'tui'
 
@@ -347,6 +348,15 @@ class Session:
             description=edit.given('description'),
             reopen=False,
         )
+
+    def annotate(self, annotation: Annotation) -> Outcome:
+        """Write a new note on a task, if the task is open and unchanged.
+
+        It can run in a thread beside the screens, as `close` can. A new read
+        first compares the title and the list of the task. A task that changes
+        between that read and the write still gets the note, by its exact id.
+        """
+        raise NotImplementedError
 
     def reopen(self, reopening: Reopening) -> Outcome:
         """Open a ticked subtask again, below a top-level task that is open.

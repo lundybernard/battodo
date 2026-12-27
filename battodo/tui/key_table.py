@@ -77,6 +77,9 @@ TABLE = {
         'Edit subtask',
         'on a task: open the form that changes the subtask under the cursor',
     ),
+    'note': Act(
+        ('n',), 'Note', 'on a task: open the form that adds a note to it'
+    ),
     'history': Act(
         ('i',), 'Info', 'on a task: open its history, the newest event first'
     ),

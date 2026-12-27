@@ -54,6 +54,7 @@ that the line of keys at the bottom has no room for.
 | `o` | open the form of a new task, or on a task that of a new subtask |
 | `e` | on a task: open the form that changes it |
 | `E` | on a task: open the form that changes the subtask under the cursor |
+| `n` | on a task: open the form that adds a note to it |
 | `i` | on a task: open its history, the newest event first |
 | `J` | scroll a long message at the top down |
 | `K` | scroll a long message at the top up |

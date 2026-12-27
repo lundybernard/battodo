@@ -207,18 +207,22 @@ class QuitTests(IsolatedAsyncioTestCase):
             ('a new subtask', ['j', 'enter', 'o']),
             ('an edit of a task', ['j', 'enter', 'e']),
             ('an edit of a subtask', ['j', 'enter', 'j', 'E']),
+            ('a note', ['j', 'enter', 'n']),
         ):
             for key, hint in (('ctrl+q', QUIT), ('ctrl+c', QUIT_C)):
                 with t.subTest(label, key=key):
                     app = todo_app(t, t.source)
+                    # On a slow machine, all cases take longer than the time
+                    # that one start leaves for the real keys.
+                    start = after_real_keys()
 
                     async with app.run_test() as pilot:
                         await pilot.press(*keys)
                         await fill(pilot, 'A change')
-                        app.post_message(key_at(t.start, key))
+                        app.post_message(key_at(start, key))
                         await unchanged(pilot)
                         first = (said_by(app), typed(app)[0])
-                        app.post_message(key_at(t.start + 1, key))
+                        app.post_message(key_at(start + 1, key))
                         await unchanged(pilot)
 
                     t.assertEqual(first, ((1, hint), 'A change'))

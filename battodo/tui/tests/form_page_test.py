@@ -6,6 +6,8 @@ from unittest.mock import Mock, patch, sentinel
 from ..form_page import (
     Addition,
     AdditionPage,
+    Annotation,
+    AnnotationPage,
     Block,
     Edit,
     EditPage,
@@ -373,6 +375,46 @@ class EditPageTests(TestCase):
         for expected in (True, False):
             with t.subTest(expected):
                 t.change.is_changed = expected
+                ret = t.page.is_touched
+                t.assertIs(ret, expected)
+
+
+class AnnotationPageTests(TestCase):
+    """Unit tests for battodo.tui.form_page.AnnotationPage."""
+
+    def setUp(t) -> None:
+        use_keys(t)
+        annotation = Annotation('a\tlist', 'ab12cd', 'A\x1btask')
+        t.page = AnnotationPage(annotation, 'agent', sentinel.write)
+
+    def test_fields(t) -> None:
+        ret = t.page.filled({'text': ' A\x1b'}).fields
+        t.assertEqual(ret, (Field('text', 'Note', 'needed', ' A\x1b'),))
+
+    def test_target(t) -> None:
+        ret = t.page.target
+        entries = (
+            Entry('Task         ', 'A\ufffdtask', is_cut=True),
+            Entry('List         ', 'a\ufffdlist'),
+        )
+        t.assertEqual(ret, Block('New note', entries))
+
+    def test_save_again(t) -> None:
+        ret = t.page.save_again('a key')
+        t.assertEqual(ret, 'press a key again to add the note')
+
+    def test_lack(t) -> None:
+        hint = 'a note is needed: type one, then press enter'
+        for text, expected in (('A note', None), (' ', Lack('text', hint))):
+            with t.subTest(text=text):
+                t.page.change = Annotation('a-list', 'ab12cd', 'A task', text)
+                ret = t.page.lack
+                t.assertEqual(ret, expected)
+
+    def test_is_touched(t) -> None:
+        for text, expected in (('', False), (' ', True)):
+            with t.subTest(text=text):
+                t.page.change = Annotation('a-list', 'ab12cd', 'A task', text)
                 ret = t.page.is_touched
                 t.assertIs(ret, expected)
 

@@ -11,6 +11,7 @@ from ..lib import LastSubtaskError
 from ..parser import TaskNode
 from ..view import Row, Selection
 from .addition import Addition
+from .annotation import Annotation
 from .closing import Closing
 from .edit import Edit
 from .models import Section, TaskKey, banner_text, messages
@@ -139,6 +140,11 @@ class TaskPage:
         if self._row is None:
             return None
         return Edit.of_task(self._key.list_name, self._row.task)
+
+    @property
+    def annotation(self) -> Annotation | None:
+        """A new note on the task, or None where it is not open any more."""
+        raise NotImplementedError
 
 
 class QuestionPage:

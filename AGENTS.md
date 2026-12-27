@@ -285,6 +285,7 @@ neither reason can go stale, and nothing reports it.
   | Task form | `form`, `add`, `leave`, `paste`, `shown_field`, `look` |
   | Sub-task form | `subtask_form`, `subtask_guard`, `leave` |
   | Task form and sub-task form, description | `add_description`, `box_view` |
+  | Note form | `note`, `leave` |
   | Edit form | `edit_form`, `edit_change`, `edit_guard`, `edit_subtask` |
   | Edit form, a leave and a quit | `leave` |
   | Edit form, description | `description`, `form_box`, `box_view` |

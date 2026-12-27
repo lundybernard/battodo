@@ -9,6 +9,7 @@ from dataclasses import dataclass, replace
 from typing import Any, Generic, Self, TypeVar
 
 from .addition import Addition
+from .annotation import Annotation
 from .edit import Edit
 from .key_table import said
 from .outcome import Outcome
@@ -16,7 +17,7 @@ from .task_page import Block, Entry, writer_entries
 from .text import one_line
 
 # The change of a form.
-C = TypeVar('C', Addition, Edit)
+C = TypeVar('C', Addition, Annotation, Edit)
 # A box draws a tab up to the next multiple of this column. It counts two for
 # a wide character, and this module counts one.
 _TAB_SIZE = 4
@@ -121,7 +122,7 @@ class FormPage(ABC, Generic[C]):
 
     Parameters
     ----------
-    change : Addition or Edit
+    change : Addition, Annotation or Edit
         The change that the form sends. The fields of the form give its
         texts.
     actor : str
@@ -322,3 +323,31 @@ class EditPage(FormPage[Edit]):
     def is_touched(self) -> bool:
         """Whether a text differs from the stored one."""
         return self.change.is_changed
+
+
+class AnnotationPage(FormPage[Annotation]):
+    """The page of the form for a new note on a stored task."""
+
+    @property
+    def _names(self) -> tuple[str, ...]:
+        """The name of the one field."""
+        raise NotImplementedError
+
+    @property
+    def target(self) -> Block:
+        """The heading of the form, and the task that gets the note."""
+        raise NotImplementedError
+
+    def save_again(self, key: str) -> str:
+        """What the form says of a save that can be a part of a paste."""
+        raise NotImplementedError
+
+    @property
+    def lack(self) -> Lack | None:
+        """The note, if it holds no more than spaces."""
+        raise NotImplementedError
+
+    @property
+    def is_touched(self) -> bool:
+        """Whether the field holds a text."""
+        raise NotImplementedError

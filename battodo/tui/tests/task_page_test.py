@@ -241,6 +241,18 @@ class TaskPageTests(TestCase):
             ret = t.page.edit
             t.assertIsNone(ret)
 
+    @patch(f'{SRC}.Annotation', autospec=True)
+    def test_annotation(t, Annotation: MagicMock) -> None:
+        with t.subTest('an open task'):
+            ret = t.page.annotation
+            t.assertIs(ret, Annotation.of_task.return_value)
+            Annotation.of_task.assert_called_once_with('a\tlist', t.task)
+
+        with t.subTest('a closed task'):
+            t.category.rows = []
+            ret = t.page.annotation
+            t.assertIsNone(ret)
+
     def test_notes(t) -> None:
         with t.subTest('the lines of each note'):
             t.page._notes = Answer(
