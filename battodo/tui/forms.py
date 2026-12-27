@@ -35,8 +35,6 @@ from .session import Session
 from .task_page import Block, Entry
 from .text import in_place
 
-# The keys that a form takes while its write runs.
-_QUIT_KEYS = ('ctrl+c', 'ctrl+q')
 # The role of a key shows that the save before it was a part of a paste.
 _TEXT_ROLES = (Role.PASS_AFTER_BREAK, Role.BREAK, Role.LINE)
 # A paste stands in the row of the keys under this name.
@@ -132,7 +130,7 @@ class FormScreen(FreshScreen[None]):
         The key does no more than that. After a focus report of the terminal,
         Textual gives the focus back itself, and the first key counts.
         """
-        if self.focused is None and event.key not in _QUIT_KEYS:
+        if self.focused is None and not _quits(event):
             event.stop()
             if self.is_fresh(event):
                 self.focus_next()
@@ -157,13 +155,13 @@ class FormScreen(FreshScreen[None]):
             self._held.cancel()
             self._held = None
             self._broken = (field, field.selection) if self._ends else None
-            if name in _QUIT_KEYS:
+            if _quits(event):
                 # A quit would drop a form that the user can mean to send.
                 return False
         elif role is not Role.DROP and self._held:
             self._send()
         if self._session.writes:
-            return name in _QUIT_KEYS
+            return _quits(event)
         if role is Role.DROP:
             if self._leaving and name in names('leave'):
                 self._say(said(_WAIT))
@@ -275,6 +273,15 @@ class FormScreen(FreshScreen[None]):
         """Take keys again, and a save only after a time to read."""
         self._take_keys()
         self._keys.ask(self._shown_at)
+
+
+def _quits(event: Key | Paste) -> bool:
+    """Whether a form lets `event` end the program: a field types a letter."""
+    return (
+        isinstance(event, Key)
+        and event.key in names('quit')
+        and not event.is_printable
+    )
 
 
 class FormScroll(VerticalScroll, can_focus=False):
