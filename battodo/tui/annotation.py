@@ -9,6 +9,7 @@ from ..parser import TaskNode
 from ..receipt import TaskReceipt
 from .key_table import said
 from .outcome import (
+    AGAIN,
     NO_ID,
     Outcome,
     progress_text,
@@ -17,8 +18,6 @@ from .outcome import (
     refused_field,
 )
 from .text import error_text
-
-_AGAIN = 'Press {save_line} again'
 
 
 @dataclass(frozen=True)
@@ -86,7 +85,7 @@ class Annotation:
         """
         message = (
             'the note is not added: the title or the list of its task '
-            f'changed. {said(_AGAIN)} to add it to the task {self._name} of '
+            f'changed. {said(AGAIN)} to add it to the task {self._name} of '
             f'the list {quoted(self.list_name)}'
         )
         return Outcome(False, self.list_name, (message,), asks=self)

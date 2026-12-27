@@ -134,6 +134,9 @@ class FormPage(ABC, Generic[C]):
         The call that writes a change.
     """
 
+    # What a save does with the change.
+    _verb = 'add'
+
     def __init__(
         self, change: C, actor: str, write: Callable[[C], Outcome]
     ) -> None:
@@ -166,9 +169,9 @@ class FormPage(ABC, Generic[C]):
         """The name that the record gets, and what the name is worth."""
         return Block('Writer', writer_entries(self._actor))
 
-    @abstractmethod
     def save_again(self, key: str) -> str:
         """What the form says of a save that can be a part of a paste."""
+        return f'press {key} again to {self._verb} the {self.change.kind}'
 
     @property
     def replaced(self) -> str:
@@ -240,10 +243,6 @@ class AdditionPage(FormPage[Addition]):
             return ()
         return (Entry('Parent       ', one_line(parent.title)),)
 
-    def save_again(self, key: str) -> str:
-        """What the form says of a save that can be a part of a paste."""
-        return f'press {key} again to add the {self.change.kind}'
-
     @property
     def lack(self) -> Lack | None:
         """The title, if it holds no more than spaces."""
@@ -259,6 +258,8 @@ class AdditionPage(FormPage[Addition]):
 
 class EditPage(FormPage[Edit]):
     """The page of the form for the fields of a stored task."""
+
+    _verb = 'save'
 
     @property
     def _names(self) -> tuple[str, ...]:
@@ -309,10 +310,6 @@ class EditPage(FormPage[Edit]):
         """The kind of the task, as wide as the other marks."""
         return f'{self.change.kind.capitalize():<13}'
 
-    def save_again(self, key: str) -> str:
-        """What the form says of a save that can be a part of a paste."""
-        return f'press {key} again to save the {self.change.kind}'
-
     @property
     def lack(self) -> Lack | None:
         """The title, if it holds no more than spaces, or else a change."""
@@ -348,10 +345,6 @@ class AnnotationPage(FormPage[Annotation]):
             Entry('Task         ', one_line(self.change.title), is_cut=True),
             Entry('List         ', one_line(self.change.list_name)),
         )
-
-    def save_again(self, key: str) -> str:
-        """What the form says of a save that can be a part of a paste."""
-        return f'press {key} again to add the {self.change.kind}'
 
     @property
     def lack(self) -> Lack | None:

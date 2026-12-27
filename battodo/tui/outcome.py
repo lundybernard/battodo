@@ -15,6 +15,8 @@ NO_ID = (
     'it has no id. On the command line, a note gives it one: '
     "btodo task '<a part of its title>' note '<a note>'"
 )
+# What sends a form again after its task changed. A message passes it to `said`.
+AGAIN = 'Press {save_line} again'
 # The most characters of a title inside a message.
 _NAME_LIMIT = 60
 # The field of a refusal, where the terminal UI has another word for it.
