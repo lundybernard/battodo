@@ -130,9 +130,9 @@ The form of a new task shows the list that gets the task, and the name that
 the record gets. On the home screen, this is the list under the cursor. An `o`
 opens the form after half a second without a key, or after a full second if
 the last key was an `o` too. If yours comes sooner, the screen asks you to
-wait a moment and press `o` again. The form has four fields: the title, the
-due date, the priority and the tags. Only the title is needed. You can reach
-every field on a screen of 20 columns or more.
+wait a moment and press `o` again. The form has five fields: the title, the
+due date, the priority, the tags and the description. Only the title is
+needed. You can reach every field on a screen of 20 columns or more.
 
 | Key in the form | Action |
 | --- | --- |
@@ -193,17 +193,18 @@ page stays open, and the line at the top names each field that you changed,
 with its new text. Of a description, it shows the first line. A task without
 an id opens no form.
 
-The description is a box of several lines. The cursor starts at the end of the
-text. `↑` and `↓` move between the lines. There, `enter` starts a line and
-`ctrl+s` saves. To save without a chord, press `tab`, which goes to the title,
-and then `enter`. A paste keeps its line breaks. A list keeps no blank line and
-no indent of a description: if you type one, the form says so, and the save
-leaves it out. If you change a
+In each form, the description is a box of several lines. The cursor starts at
+the end of the text. `↑` and `↓` move between the lines. There, `enter` starts
+a line and `ctrl+s` saves. To save without a chord, press `tab`, which goes to
+the title, and then `enter`. A paste keeps its line breaks. A list keeps no
+blank line and no indent of a description: if you type one, the form says so,
+and the save leaves it out. If you write or change a
 description, each tab in it becomes spaces, up to the next column that is a
 multiple of four, counted in characters. After a wide character, the box can
-show another number of spaces. Each character that the box shows as a line
-break, such as a form feed, then becomes a line break too, and a note of the
-form says so before. A line that the list would read as something else, such
+show another number of spaces. A stored description can hold a character that
+the box shows as a line break, such as a form feed. In the form of `e` or `E`,
+a change of the description makes a line break of it, and a note of the form
+says so before. A line that the list would read as something else, such
 as `- [ ] a step`, is refused.
 
 An `E` opens the same form for the subtask under the cursor, without the
