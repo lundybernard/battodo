@@ -5,7 +5,7 @@ from dataclasses import replace
 from typing import Any, ClassVar
 
 from textual.app import ComposeResult
-from textual.binding import Binding, BindingType
+from textual.binding import BindingType
 from textual.containers import Vertical
 from textual.content import Content
 from textual.events import Click, Key
@@ -25,6 +25,7 @@ from .page_screen import (
     Banner,
     PageScreen,
     TextScroll,
+    bound,
     marked_line,
     titled_lines,
 )
@@ -56,14 +57,14 @@ class TaskScreen(PageScreen):
 
     BINDINGS: ClassVar[list[BindingType]] = [
         # A footer of 80 columns has no room for this key.
-        Binding('r', 'read_again', show=False),
-        Binding('space', 'tick', 'Tick'),
-        Binding('e', 'edit', 'Edit', key_display='e/E'),
-        Binding('E', 'edit_subtask', show=False),
-        Binding('o', 'add', 'New'),
-        Binding('d', 'close(False)', 'Done'),
-        Binding('x', 'close(True)', 'Scratch'),
-        Binding('i', 'history', 'Info'),
+        bound('read_again', 'read_again', show=False),
+        bound('tick', 'tick'),
+        bound('edit', 'edit'),
+        bound('edit_subtask', 'edit_subtask', show=False),
+        bound('add', 'add'),
+        bound('done', 'close(False)'),
+        bound('scratch', 'close(True)'),
+        bound('history', 'history'),
         BACK,
     ]
 
@@ -260,9 +261,9 @@ class TaskText(TextScroll):
 
     # The footer has no room for these at 80 columns.
     BINDINGS: ClassVar[list[BindingType]] = [
-        Binding('k', 'scroll_up', show=False),
-        Binding('g', 'scroll_home', show=False),
-        Binding('G', 'scroll_end', show=False),
+        bound('up', 'scroll_up', show=False),
+        bound('first', 'scroll_home', show=False),
+        bound('last', 'scroll_end', show=False),
     ]
     # The outline of the last read, and where the cursor stands in it.
     _outline: Sequence[OutlineLine] = ()

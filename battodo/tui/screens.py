@@ -9,7 +9,7 @@ from itertools import zip_longest
 from typing import ClassVar
 
 from textual.app import ComposeResult
-from textual.binding import Binding, BindingType
+from textual.binding import BindingType
 from textual.containers import Vertical
 from textual.content import Content
 from textual.css.styles import RulesMap
@@ -34,7 +34,14 @@ from .models import (
     with_notices,
 )
 from .outcome import Outcome
-from .page_screen import BACK, TONES, WAIT_TO_ADD, Banner, PageScreen
+from .page_screen import (
+    BACK,
+    TONES,
+    WAIT_TO_ADD,
+    Banner,
+    PageScreen,
+    bound,
+)
 from .session import Session
 from .task_screen import TaskScreen
 
@@ -42,7 +49,7 @@ from .task_screen import TaskScreen
 class LineScreen(PageScreen):
     """A page of lines. The user can add a task to a list of the page."""
 
-    BINDINGS: ClassVar[list[BindingType]] = [Binding('o', 'add', 'New')]
+    BINDINGS: ClassVar[list[BindingType]] = [bound('add', 'add')]
 
     _pane: 'LinePane'
 
@@ -102,10 +109,7 @@ class LineScreen(PageScreen):
 class HomeScreen(LineScreen):
     """The ranked view across the lists, one section per list."""
 
-    BINDINGS: ClassVar[list[BindingType]] = [
-        # A longer word moves the last key out of a footer of 80 columns.
-        Binding('a', 'every_list', 'All')
-    ]
+    BINDINGS: ClassVar[list[BindingType]] = [bound('every_list', 'every_list')]
 
     _every_list = False
 
@@ -188,11 +192,11 @@ class LineList(OptionList):
     """The lines of a page, with a cursor on one of them."""
 
     BINDINGS: ClassVar[list[BindingType]] = [
-        Binding('j', 'cursor_down', 'Down'),
-        Binding('k', 'cursor_up', 'Up'),
-        Binding('g', 'first', 'First'),
-        Binding('G', 'last', 'Last'),
-        Binding('l', 'select', 'Open'),
+        bound('down', 'cursor_down'),
+        bound('up', 'cursor_up'),
+        bound('first', 'first'),
+        bound('last', 'last'),
+        bound('open', 'select'),
     ]
 
     def show(self, lines: Sequence[Line]) -> None:

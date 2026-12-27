@@ -13,9 +13,10 @@ from textual.worker import Worker, WorkerState
 from .closing import Closing
 from .form_page import AdditionPage, EditPage, FormPage
 from .forms import FormScreen
+from .key_table import TABLE
 from .keys import REPEAT, Press, TickKeys
 from .outcome import Change, Outcome
-from .page_screen import PageScreen
+from .page_screen import PageScreen, bound
 from .question_screen import QuestionScreen
 from .reopen_page import ReopenPage
 from .screens import HomeScreen, LineScreen
@@ -27,6 +28,9 @@ from .text import one_line
 # A `y` confirms, and an `o`, an `e` or an `E` opens a form, after this time
 # without another key, in seconds.
 _QUIET = 0.5
+# The entries of the footer that name a second action too: what stands between
+# the two keys, and the row of the second one.
+_PAIRS = {'edit': ('/', 'edit_subtask')}
 
 
 class TodoApp(App[None]):
@@ -36,10 +40,10 @@ class TodoApp(App[None]):
     CSS_PATH = 'tui.tcss'
     ENABLE_COMMAND_PALETTE = False
     BINDINGS: ClassVar[list[BindingType]] = [
-        ('q,ctrl+c', 'quit', 'Quit'),
+        bound('quit', 'quit'),
         # The `ctrl+q` of Textual has priority: it overtakes the keys that
-        # wait, and a `y` can be one of them.
-        Binding('ctrl+q', 'quit', show=False),
+        # wait, and one of them can confirm a question.
+        Binding(','.join(TABLE['quit'].fixed), 'quit', show=False),
     ]
     # The screen that asked for the last write.
     _asker: PageScreen | FormScreen
@@ -54,6 +58,15 @@ class TodoApp(App[None]):
         self._last_key: Key | None = None
         self._tick_keys = TickKeys()
         self.sub_title = one_line(str(session.source_dir))
+
+    def get_key_display(self, binding: Binding) -> str:
+        """The key as the footer shows it, or the keys of a pair."""
+        shown = super().get_key_display(binding)
+        if binding.id not in _PAIRS:
+            return shown
+        gap, row = _PAIRS[binding.id]
+        second = binding.with_key(TABLE[row].names[0])
+        return f'{shown}{gap}{super().get_key_display(second)}'
 
     def get_default_screen(self) -> HomeScreen:
         """The screen at the bottom of the stack."""

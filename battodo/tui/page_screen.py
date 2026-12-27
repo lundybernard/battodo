@@ -22,16 +22,28 @@ from textual.widgets import Footer, Static
 from .addition import Addition
 from .closing import Closing
 from .edit import Edit
+from .key_table import TABLE
 from .outcome import Outcome
 from .reopening import Reopening
 from .session import Session
 from .task_page import Entry
 
 T = TypeVar('T')
+
+
+def bound(row: str, action: str, *, show: bool = True) -> Binding:
+    """The binding of `action` to the keys of a row of the key table.
+
+    The name of the row is the id of the binding. A row without a key that can
+    change gives its fixed keys.
+    """
+    act = TABLE[row]
+    keys = ','.join(act.keys or act.fixed)
+    return Binding(keys, action, act.label, show=show, id=row)
+
+
 # The home screen has no such key, because no screen is below it.
-BACK = Binding('h,escape', 'app.pop_screen', 'Back')
-
-
+BACK = bound('back', 'app.pop_screen')
 WAIT_TO_ADD = 'Wait a moment, then press o again.'
 # The style of each kind of text inside a widget: the heading of a list or a
 # task, the count of the rest of a list, the mark before an entry, the title
@@ -73,9 +85,9 @@ class PageScreen(FreshScreen[None]):
     _pane: Widget
 
     BINDINGS: ClassVar[list[BindingType]] = [
-        Binding('r', 'read_again', 'Read again'),
-        Binding('J', 'scroll_banner(1)', 'Banner down', show=False),
-        Binding('K', 'scroll_banner(-1)', 'Banner up', show=False),
+        bound('read_again', 'read_again'),
+        bound('banner_down', 'scroll_banner(1)', show=False),
+        bound('banner_up', 'scroll_banner(-1)', show=False),
     ]
 
     class AddAsked(Message):
@@ -179,10 +191,10 @@ class TextScroll(VerticalScroll):
     """A text that the keys scroll."""
 
     BINDINGS: ClassVar[list[BindingType]] = [
-        Binding('j', 'scroll_down', 'Down'),
-        Binding('k', 'scroll_up', 'Up'),
-        Binding('g', 'scroll_home', 'First'),
-        Binding('G', 'scroll_end', 'Last'),
+        bound('down', 'scroll_down'),
+        bound('up', 'scroll_up'),
+        bound('first', 'scroll_home'),
+        bound('last', 'scroll_end'),
     ]
 
 
