@@ -280,6 +280,25 @@ class RebindTests(IsolatedAsyncioTestCase):
 
             t.assertEqual(ret, (1, 'A title', None))
 
+        with t.subTest('from a changed form'):
+            app = f10_app(t, t.source)
+
+            async with app.run_test() as pilot:
+                await pilot.press('o')
+                await fill(pilot, 'A title')
+                await press_at(pilot, start, 'f10')
+                await unchanged(pilot)
+                during = app.return_code
+                hint = shown(app, '#banner')
+                await press_at(pilot, start + 1, 'f10')
+                after = app.return_code
+
+            t.assertEqual(
+                hint,
+                'a change is not saved: press f10 again to quit without it',
+            )
+            t.assertEqual((during, after), (None, 0))
+
         with t.subTest('without a focus'):
             app = f10_app(t, t.source)
 
@@ -289,6 +308,7 @@ class RebindTests(IsolatedAsyncioTestCase):
                 await pilot.press('q', 'q')
                 await unchanged(pilot)
                 before = (typed(app)[0], app.return_code)
+                await fill(pilot, '')
                 app.screen.set_focus(None)
                 await pilot.press('f10')
                 after = app.return_code

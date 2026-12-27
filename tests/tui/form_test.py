@@ -260,7 +260,7 @@ class EarlyKeyTests(IsolatedAsyncioTestCase):
         t.source = close_source(t)
 
     async def test_early_key(t) -> None:
-        for key in ('a', 'q', 'escape', 'tab'):
+        for key in ('a', 'q', 'escape', 'tab', 'ctrl+q'):
             with t.subTest(key):
                 app = todo_app(t, t.source)
 

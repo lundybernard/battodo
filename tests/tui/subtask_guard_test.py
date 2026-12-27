@@ -116,7 +116,11 @@ class SubtaskGuardTests(IsolatedAsyncioTestCase):
             await pilot.pause()
             await sent(pilot, form)
 
-        t.assertEqual(hint, 'press escape again to drop what you typed')
+        # An Enter that comes too soon still takes the question back.
+        t.assertEqual(
+            hint,
+            "enter again to add it to the task 'A chore' of the list 'a-list'",
+        )
         t.assertEqual((early, len(written(t.source))), (0, 1))
 
     async def test_unpainted_page(t) -> None:

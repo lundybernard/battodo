@@ -65,7 +65,14 @@ class FormKeys:
         """How long a save waits for the text of a paste."""
         return _BURST
 
-    def role(self, name: str, time: float, *, lines: bool = False) -> Role:
+    def role(
+        self,
+        name: str,
+        time: float,
+        *,
+        lines: bool = False,
+        once: bool = False,
+    ) -> Role:
         """What the next key does.
 
         No user presses a key within the wait of a save, so every key there
@@ -79,6 +86,9 @@ class FormKeys:
             The time of the key press.
         lines : bool
             Whether the field of the key holds several lines.
+        once : bool
+            Whether a repeat of this key does nothing, as for each key that
+            saves or goes back.
         """
         last_name, pause = self._last_name, time - self._last_time
         self._last_name, self._last_time = name, time
