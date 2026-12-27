@@ -31,6 +31,23 @@ class FormBox(TextArea):
         self._receive = receive
         self._filled = field.text
 
+    def on_mount(self) -> None:
+        """Put the cursor at the end of the text, as in a field of one line.
+
+        A text wraps by the size of the box, so this waits for the first
+        layout.
+        """
+        self.call_after_refresh(self._go_to_end)
+
+    def _go_to_end(self) -> None:
+        """Move the cursor of the box, and leave that of the terminal.
+
+        Textual moves both, also while another field has the focus.
+        """
+        place = self.app.cursor_position
+        self.move_cursor(self.document.end)
+        self.app.cursor_position = place
+
     @property
     def raw_text(self) -> str:
         """The text as the user typed it, or as the task holds it.

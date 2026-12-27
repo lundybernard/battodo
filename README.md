@@ -193,11 +193,12 @@ page stays open, and the line at the top names each field that you changed,
 with its new text. Of a description, it shows the first line. A task without
 an id opens no form.
 
-The description is a box of several lines, and `↑` and `↓` move between its
-lines. There, `enter` starts a line and `ctrl+s` saves. To save without a
-chord, press `tab`, which goes to the title, and then `enter`. A paste keeps
-its line breaks. A list keeps no blank line and no indent of a description: if
-you type one, the form says so, and the save leaves it out. If you change a
+The description is a box of several lines. The cursor starts at the end of the
+text. `↑` and `↓` move between the lines. There, `enter` starts a line and
+`ctrl+s` saves. To save without a chord, press `tab`, which goes to the title,
+and then `enter`. A paste keeps its line breaks. A list keeps no blank line and
+no indent of a description: if you type one, the form says so, and the save
+leaves it out. If you change a
 description, each tab in it becomes spaces, up to the next column that is a
 multiple of four, counted in characters. After a wide character, the box can
 show another number of spaces. Each character that the box shows as a line

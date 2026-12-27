@@ -78,6 +78,19 @@ class FormBoxTests(IsolatedAsyncioTestCase):
                     t.assertEqual(ret.split()[-1], last)
                     t.assertEqual((sees, moved), (True, (0, -1)))
 
+    async def test_terminal_cursor(t) -> None:
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press(*OPEN)
+            await unchanged(pilot)
+            box = app.screen.query_one(FormBox)
+            # An input method shows its text at the terminal cursor, so it
+            # stays out of a box without the focus.
+            ret = box.region.contains(*app.cursor_position)
+
+        t.assertFalse(ret)
+
     async def test_second_focus(t) -> None:
         write(t.source, 'a-list', *TASK, '      Three')
         app = todo_app(t, t.source)
