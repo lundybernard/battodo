@@ -146,10 +146,10 @@ The form of a new task shows the list that gets the task, and the name that
 the record gets. On the home screen, this is the list under the cursor. An `o`
 opens the form after half a second without a key, or after a full second if
 the last key was an `o` too. If yours comes sooner, the screen asks you to
-wait one second without a key, and then to press `o` again. The form has five
-fields: the title, the due date, the priority, the tags and the description.
-Only the title is needed. You can reach every field on a screen of 20 columns
-or more.
+wait one second without a key, and then to press `o` again. The form has seven
+fields: the title, the due date, the priority, the tags, the effort, the repeat
+and the description. Only the title is needed. You can reach every field on a
+screen of 20 columns or more.
 
 | Key in the form | Action |
 | --- | --- |

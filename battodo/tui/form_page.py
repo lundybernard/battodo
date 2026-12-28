@@ -237,9 +237,8 @@ class AdditionPage(FormPage[Addition]):
 
     @property
     def _names(self) -> set[str]:
-        """The names, without the priority for a subtask, which has none."""
-        priority = () if self.change.parent else ('priority',)
-        return {'title', 'due', *priority, 'tags', 'description'}
+        """The name of each field of the new task."""
+        return _task_names(is_subtask=bool(self.change.parent))
 
     @property
     def target(self) -> Block:
@@ -269,6 +268,12 @@ class AdditionPage(FormPage[Addition]):
         return any(getattr(self.change, field.name) for field in self.fields)
 
 
+def _task_names(*, is_subtask: bool) -> set[str]:
+    """The name of each field of a task. A subtask takes no priority."""
+    priority = () if is_subtask else ('priority',)
+    return {'title', 'due', *priority, 'tags', 'loe', 'repeat', 'description'}
+
+
 class EditPage(FormPage[Edit]):
     """The page of the form for the fields of a stored task."""
 
@@ -276,17 +281,8 @@ class EditPage(FormPage[Edit]):
 
     @property
     def _names(self) -> set[str]:
-        """The names, without the priority for a subtask, which has none."""
-        priority = () if self.change.is_subtask else ('priority',)
-        return {
-            'title',
-            'due',
-            *priority,
-            'tags',
-            'loe',
-            'repeat',
-            'description',
-        }
+        """The name of each field of the stored task."""
+        return _task_names(is_subtask=self.change.is_subtask)
 
     @property
     def replaced(self) -> str:

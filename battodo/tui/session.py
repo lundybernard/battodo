@@ -297,6 +297,8 @@ class Session:
                 title=addition.title,
                 due=addition.due or None,
                 tags=addition.tags or None,
+                loe=addition.loe or None,
+                repeat=addition.repeat or None,
                 description=addition.description or None,
                 exact_id=True,
             )
@@ -309,6 +311,8 @@ class Session:
             due=addition.due or None,
             priority=addition.priority or None,
             tags=addition.tags or None,
+            loe=addition.loe or None,
+            repeat=addition.repeat or None,
             description=addition.description or None,
         )
 
