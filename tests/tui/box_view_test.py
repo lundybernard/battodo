@@ -22,8 +22,8 @@ TASK = '- [ ] A task [ID:ab12cd]'
 LONG = '\n'.join(f'Line {n}' for n in range(30))
 # The keys to each form, and a size at which its box grows below the view.
 FORMS = (
-    ('a new task', 'o', (40, 10)),
-    ('a new subtask', 'j enter o', (40, 10)),
+    ('a new task', 'o', (40, 12)),
+    ('a new subtask', 'j enter o', (40, 12)),
     ('an edit of a task', 'j enter e', (80, 15)),
     ('an edit of a subtask', 'j enter E', (40, 10)),
 )
@@ -154,7 +154,7 @@ class BoxViewTests(IsolatedAsyncioTestCase):
         app.animation_level = 'full'
         places: list[float] = []
 
-        async with app.run_test(size=(40, 10)) as pilot:
+        async with app.run_test(size=(40, 12)) as pilot:
             await pilot.press('o', 'shift+tab')
             await pasted(pilot, 'a\nb\nc')
             box = app.screen.query_one(FormBox)
@@ -166,7 +166,7 @@ class BoxViewTests(IsolatedAsyncioTestCase):
                 lambda y: places.append(y),
                 init=False,
             )
-            await pilot.resize_terminal(40, 9)
+            await pilot.resize_terminal(40, 11)
             await unchanged(pilot)
             heights.append(box.size.height)
             ret = line_at_cursor(app)
@@ -240,7 +240,7 @@ class TerminalCursorTests(IsolatedAsyncioTestCase):
 
     async def test_typed_lines(t) -> None:
         for label, keys, size, count, place in (
-            ('a new task', 'o', (40, 10), 3, (14, 8)),
+            ('a new task', 'o', (40, 12), 3, (14, 10)),
             ('an edit of a task', 'j enter e', (80, 15), 5, (14, 13)),
         ):
             with t.subTest(label):
@@ -256,12 +256,12 @@ class TerminalCursorTests(IsolatedAsyncioTestCase):
     async def test_paste(t) -> None:
         app = todo_app(t, t.source)
 
-        async with app.run_test(size=(40, 10)) as pilot:
+        async with app.run_test(size=(40, 12)) as pilot:
             await pilot.press('o', 'shift+tab')
             await pasted(pilot, 'a\nb\nc\nd')
             ret = cursors(app)
 
-        t.assertEqual(ret, ((15, 8), (15, 8)))
+        t.assertEqual(ret, ((15, 10), (15, 10)))
 
     async def test_fewer_rows(t) -> None:
         app = todo_app(t, t.source)

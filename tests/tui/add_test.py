@@ -41,8 +41,16 @@ from .form_fields import (
 SESSION = 'battodo.tui.session'
 LOOP = 'battodo.tui.forms.get_running_loop'
 # `add_description_test.py` fills the last field.
-FULL = ('A new [b]task', '2026-08-31', '2', 'home,garden', '')
-LABELS = ['Title', 'Due', 'Priority', 'Tags', 'Description']
+FULL = ('A new [b]task', '2026-08-31', '2', 'home,garden', '5', '1w', '')
+LABELS = [
+    'Title',
+    'Due',
+    'Priority',
+    'Tags',
+    'Effort',
+    'Repeat',
+    'Description',
+]
 NO_TITLE = 'a title is needed: type one, then press enter'
 ENTER_AGAIN = 'press enter again to add the task'
 
@@ -91,6 +99,8 @@ class AddTests(IsolatedAsyncioTestCase):
                     P='2',
                     DUE='2026-08-31',
                     TAGS='home,garden',
+                    LOE='5',
+                    REPEAT='1w',
                 )
             ],
         )
@@ -154,7 +164,7 @@ class AddTests(IsolatedAsyncioTestCase):
                 t.assertEqual(
                     ret,
                     (
-                        [title, '2026-08-31', '', '', ''],
+                        [title, '2026-08-31', *[''] * 5],
                         0,
                         ['Title !', *LABELS[1:]],
                     ),
@@ -174,6 +184,13 @@ class AddTests(IsolatedAsyncioTestCase):
             (1, 'due', 'soon', "DUE must be an ISO date, not 'soon'"),
             (2, 'priority', 'x', "P must be a whole number, not 'x'"),
             (3, 'tags', 'a]', "TAGS must hold no ']', not 'a]'"),
+            (
+                4,
+                'effort',
+                'x',
+                "LOE must be a whole number of 1 or more, not 'x'",
+            ),
+            (5, 'repeat', 'x', "unrecognised REPEAT value: 'x'"),
         ):
             with t.subTest(name):
                 source = close_source(t)
@@ -258,7 +275,7 @@ class AddTests(IsolatedAsyncioTestCase):
             await unchanged(pilot)
             ret = (typed(app), labels(app))
             banner = shown(app, '#banner')
-            await fill(pilot, '', '', '', '')
+            await fill(pilot, *[''] * len(FULL))
             await pilot.press('escape')
             lines = shown(app, 'LineList')
 
@@ -492,7 +509,7 @@ class EnterTests(IsolatedAsyncioTestCase):
                     await settled(pilot)
                     ret = typed(app)
 
-                t.assertEqual(ret, [*expected, '', '', ''])
+                t.assertEqual(ret, [*expected, *[''] * 5])
 
     async def test_quit(t) -> None:
         for label, time, expected in (

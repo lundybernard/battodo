@@ -20,8 +20,13 @@ from .tick_test import SIZES, events
 
 SESSION = 'battodo.tui.session'
 # `add_description_test.py` fills the last field.
-FULL = ('A new [b]step', '2026-08-31', 'home,garden', '')
-LABELS = ['Title', 'Due', 'Tags', 'Description']
+FULL = ('A new [b]step', '2026-08-31', 'home,garden', '5', '1w', '')
+# The same fields on the command line.
+OPTIONS = [
+    *('--due', '2026-08-31', '--tags', 'home,garden'),
+    *('--loe', '5', '--repeat', '1w'),
+]
+LABELS = ['Title', 'Due', 'Tags', 'Effort', 'Repeat', 'Description']
 TARGET = """\
 New subtask
 Parent       A task
@@ -50,22 +55,32 @@ class SubtaskFormTests(IsolatedAsyncioTestCase):
         no_quiet_time(t)
 
     async def test_fields(t) -> None:
-        # The hint of a description wraps on the small screen.
-        hints = ('enter starts a line, ctrl+s saves', 'enter starts a line,')
-        for size, hint in zip(SIZES, hints):
+        # The hints of an effort and of a description wrap on the small screen.
+        hints = (
+            (
+                'a whole number of 1 or more',
+                'enter starts a line, ctrl+s saves',
+            ),
+            ('a whole number of 1 or', 'enter starts a line,'),
+        )
+        for size, (effort, hint) in zip(SIZES, hints):
             with t.subTest(size=size):
                 app = todo_app(t, t.source)
 
                 async with app.run_test(size=size) as pilot:
                     await pilot.press(*OPEN)
                     target = shown(app, '#target')
-                    rows = [
-                        [rendered(part)[0].strip() for part in row.children]
+                    texts = [
+                        [rendered(part)[0] for part in row.children]
                         for row in app.screen.query('FormRow')
                     ]
                     keys = await footer(pilot)
                     screen = painted(app, 'FormScroll')
 
+                rows = [
+                    [text.splitlines()[0].strip() for text in row]
+                    for row in texts
+                ]
                 t.assertEqual(target, TARGET)
                 t.assertEqual(
                     rows,
@@ -73,6 +88,8 @@ class SubtaskFormTests(IsolatedAsyncioTestCase):
                         ['Title', 'needed'],
                         ['Due', 'such as 2026-08-31'],
                         ['Tags', 'such as home,garden'],
+                        ['Effort', effort],
+                        ['Repeat', 'such as 7d or weekly:mon'],
                         ['Description', hint],
                     ],
                 )
@@ -175,7 +192,7 @@ class SubtaskAddTests(IsolatedAsyncioTestCase):
         new_task_id.return_value = 'nw01ab'
         for size in SIZES:
             for texts, options in (
-                (FULL, ['--due', FULL[1], '--tags', FULL[2]]),
+                (FULL, OPTIONS),
                 (FULL[:1], []),
             ):
                 with t.subTest(texts, size=size):
@@ -263,7 +280,7 @@ class SubtaskAddTests(IsolatedAsyncioTestCase):
 
         t.assertEqual(
             ret,
-            ([' ', '2026-08-31', '', ''], 0, ['Title !', *LABELS[1:]]),
+            ([' ', '2026-08-31', *[''] * 4], 0, ['Title !', *LABELS[1:]]),
         )
         t.assertEqual(banner, 'a title is needed: type one, then press enter')
         t.assertEqual(written(t.source), [])
@@ -278,6 +295,13 @@ class SubtaskAddTests(IsolatedAsyncioTestCase):
             ),
             (1, 'due', 'soon', "DUE must be an ISO date, not 'soon'"),
             (2, 'tags', 'a]', "TAGS must hold no ']', not 'a]'"),
+            (
+                3,
+                'effort',
+                'x',
+                "LOE must be a whole number of 1 or more, not 'x'",
+            ),
+            (4, 'repeat', 'x', "unrecognised REPEAT value: 'x'"),
         ):
             with t.subTest(name):
                 source = source_dir(t)
@@ -324,7 +348,7 @@ class SubtaskAddTests(IsolatedAsyncioTestCase):
                     await send(pilot)
                     ret = (typed(app), labels(app))
                     banner = shown(app, '#banner')
-                    await fill(pilot, '', '', '')
+                    await fill(pilot, *[''] * len(FULL))
                     await pilot.press('escape')
                     await unchanged(pilot)
                     page = shown(app, '#banner')

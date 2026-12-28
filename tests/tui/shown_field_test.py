@@ -80,7 +80,7 @@ class ShownFieldTests(IsolatedAsyncioTestCase):
             await pilot.press('o')
             await fill(pilot, '', '', '', 'a\x1b')
             during = app.screen.query_one('#replaced').display
-            await pilot.press('up', 'up', 'end', 'backspace')
+            await pilot.press(*['up'] * 4, 'end', 'backspace')
             after = app.screen.query_one('#replaced').display
 
         t.assertEqual((during, after), (True, False))

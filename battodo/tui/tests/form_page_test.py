@@ -25,6 +25,8 @@ FIELDS = (
     Field('due', 'Due', 'such as 2026-08-31', 'b'),
     Field('priority', 'Priority', 'a whole number', 'c'),
     Field('tags', 'Tags', 'such as home,garden', 'd'),
+    Field('loe', 'Effort', 'a whole number of 1 or more', 'e'),
+    Field('repeat', 'Repeat', 'such as 7d or weekly:mon', 'f'),
 )
 
 
@@ -135,13 +137,17 @@ class FormPageTests(TestCase):
             'due': 'b',
             'priority': 'c',
             'tags': 'd',
+            'loe': 'e',
+            'repeat': 'f',
             'description': 'g\n\n  h',
         }
 
         ret = t.page.filled(texts)
 
         # The page holds each line of a description as a list keeps it.
-        expected = Addition('a\tlist', 'A\x1b', 'b', 'c', 'd', 'g\nh')
+        expected = Addition(
+            'a\tlist', 'A\x1b', 'b', 'c', 'd', 'e', 'f', 'g\nh'
+        )
         t.assertEqual(ret.change, expected)
         t.assertEqual(ret.writer, t.page.writer)
         t.assertIs(ret._write, sentinel.write)
@@ -188,14 +194,16 @@ class AdditionPageTests(TestCase):
             'due': 'b',
             'priority': 'c',
             'tags': 'd',
+            'loe': 'e',
+            'repeat': 'f',
             'description': 'g\nh',
         }
-        title, due, priority, tags = FIELDS
+        title, due, priority, *rest = FIELDS
         hint = 'enter starts a line, ctrl+s saves'
         description = Field('description', 'Description', hint, 'g\nh')
         for page, expected in (
-            (t.page, (title, due, priority, tags, description)),
-            (t.subtask_page, (title, due, tags, description)),
+            (t.page, (title, due, priority, *rest, description)),
+            (t.subtask_page, (title, due, *rest, description)),
         ):
             with t.subTest(page.change.kind):
                 ret = page.filled(texts).fields
@@ -236,6 +244,8 @@ class AdditionPageTests(TestCase):
             Addition('a-list', due=' '),
             Addition('a-list', priority=' '),
             Addition('a-list', tags=' '),
+            Addition('a-list', loe=' '),
+            Addition('a-list', repeat=' '),
             Addition('a-list', description=' '),
         ):
             with t.subTest(addition):
@@ -283,16 +293,12 @@ class EditPageTests(TestCase):
         t.page = EditPage(t.change, 'agent', sentinel.write)
 
     def test_fields(t) -> None:
-        title, due, priority, tags = FIELDS
+        title, due, priority, *rest = FIELDS
         hint = 'enter starts a line, ctrl+s saves'
-        last = (
-            Field('loe', 'Effort', 'a whole number of 1 or more', 'e'),
-            Field('repeat', 'Repeat', 'such as 7d or weekly:mon', 'f'),
-            Field('description', 'Description', hint, 'g\nh'),
-        )
+        description = Field('description', 'Description', hint, 'g\nh')
         for is_subtask, expected in (
-            (False, (title, due, priority, tags, *last)),
-            (True, (title, due, tags, *last)),
+            (False, (title, due, priority, *rest, description)),
+            (True, (title, due, *rest, description)),
         ):
             with t.subTest(is_subtask=is_subtask):
                 t.change.is_subtask = is_subtask

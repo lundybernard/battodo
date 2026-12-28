@@ -91,7 +91,7 @@ class FormScreenTests(IsolatedAsyncioTestCase):
             keys = await footer(pilot)
 
         # A field has no border, so its text stands on the line of the label.
-        t.assertEqual(heights, [1, 1, 1, 1])
+        t.assertEqual(heights, [1] * 6)
         t.assertEqual(
             rows,
             [
@@ -99,6 +99,8 @@ class FormScreenTests(IsolatedAsyncioTestCase):
                 ['Due', 'such as 2026-08-31'],
                 ['Priority', 'a whole number'],
                 ['Tags', 'such as home,garden'],
+                ['Effort', 'a whole number of 1 or more'],
+                ['Repeat', 'such as 7d or weekly:mon'],
                 ['Description', 'enter starts a line, ctrl+s saves'],
             ],
         )
@@ -115,7 +117,7 @@ class FormScreenTests(IsolatedAsyncioTestCase):
                 ret.append(focused(app))
 
         # A `down` in the box of the description moves between its lines.
-        t.assertEqual(ret, [1, 2, 1, 0, 4, 4, 0])
+        t.assertEqual(ret, [1, 2, 1, 0, 6, 6, 0])
 
     async def test_text(t) -> None:
         app = todo_app(t, t.source)
@@ -128,7 +130,7 @@ class FormScreenTests(IsolatedAsyncioTestCase):
             ret = typed(app)
             code = app.return_code
 
-        t.assertEqual(ret, ['hjklgGqodxr J[', '', 'ab', '', ''])
+        t.assertEqual(ret, ['hjklgGqodxr J[', '', 'ab', *[''] * 4])
         t.assertIsNone(code)
 
     async def test_copy(t) -> None:
@@ -377,7 +379,7 @@ class EarlyKeyTests(IsolatedAsyncioTestCase):
                     await unchanged(pilot)
                     ret = (forms(app), focused(app), typed(app))
 
-                t.assertEqual(ret, (1, 0, [''] * 5))
+                t.assertEqual(ret, (1, 0, [''] * 7))
                 t.assertIsNone(app.return_code)
 
     async def test_key_below(t) -> None:
@@ -405,7 +407,7 @@ class EarlyKeyTests(IsolatedAsyncioTestCase):
             await unchanged(pilot)
             ret = (forms(app), typed(app), app.return_code)
 
-        t.assertEqual(ret, (1, [''] * 5, None))
+        t.assertEqual(ret, (1, [''] * 7, None))
 
     async def test_burst(t) -> None:
         start = after_real_keys()
@@ -422,7 +424,7 @@ class EarlyKeyTests(IsolatedAsyncioTestCase):
             await unchanged(pilot)
             ret = (forms(app), typed(app), app.return_code)
 
-        t.assertEqual(ret, (1, [''] * 5, None))
+        t.assertEqual(ret, (1, [''] * 7, None))
 
     async def test_no_focus(t) -> None:
         app = todo_app(t, t.source)
@@ -434,4 +436,4 @@ class EarlyKeyTests(IsolatedAsyncioTestCase):
             await unchanged(pilot)
             ret = (typed(app), app.return_code)
 
-        t.assertEqual(ret, (['a', '', '', '', ''], None))
+        t.assertEqual(ret, (['a', *[''] * 6], None))

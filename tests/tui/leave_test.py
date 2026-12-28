@@ -379,7 +379,7 @@ class QuitTests(IsolatedAsyncioTestCase):
     async def test_selection(t) -> None:
         for label, place, keys, copied, expected in (
             ('a copy', 0, ['ctrl+c'], 'A title', (1, '')),
-            ('a copy of several lines', 4, ['ctrl+c'], 'A\ntext', (1, '')),
+            ('a copy of several lines', -1, ['ctrl+c'], 'A\ntext', (1, '')),
             ('two copies', 0, ['ctrl+c'] * 2, 'A title', (1, '')),
             ('a key that copies nothing', 0, ['ctrl+q'], '', (1, QUIT)),
             ('a letter ends it', 0, ['ctrl+c', 'b'], 'A title', (1, '')),
@@ -403,7 +403,7 @@ class QuitTests(IsolatedAsyncioTestCase):
 
                 async with app.run_test() as pilot:
                     await pilot.press('o')
-                    await fill(pilot, 'A title', '', '', '', 'A\ntext')
+                    await fill(pilot, 'A title', *[''] * 5, 'A\ntext')
                     field = app.screen.query('FormField, FormBox')[place]
                     field.focus()
                     await app.run_action('select_all', field)

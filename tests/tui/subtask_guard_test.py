@@ -249,5 +249,5 @@ class SubtaskGuardTests(IsolatedAsyncioTestCase):
             await unchanged(pilot)
             ret = (forms(app), typed(app))
 
-        t.assertEqual(ret, (1, ['some text', '', '', '']))
+        t.assertEqual(ret, (1, ['some text', *[''] * 5]))
         t.assertEqual(written(t.source), [])

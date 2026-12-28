@@ -28,9 +28,9 @@ class Addition:
     ----------
     list_name : str
         The raw name of the list that gets the task.
-    title, due, priority, tags, description : str
+    title, due, priority, tags, loe, repeat, description : str
         The raw text of each field. A field that the user did not fill is
-        empty. A subtask takes no priority.
+        empty. `loe` is the effort. A subtask takes no priority.
     parent : Parent or None
         The task that gets a new subtask. It is None for a top-level task.
     """
@@ -40,6 +40,8 @@ class Addition:
     due: str = ''
     priority: str = ''
     tags: str = ''
+    loe: str = ''
+    repeat: str = ''
     description: str = ''
     parent: 'Parent | None' = None
 

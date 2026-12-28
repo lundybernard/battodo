@@ -174,6 +174,8 @@ FORM = """\
  Due          such as 2026-08-31
  Priority     a whole number
  Tags         home�
+ Effort       a whole number of 1 or more
+ Repeat       such as 7d or weekly:mon
  Description  enter starts a line, ctrl+s saves
 
 
@@ -183,8 +185,6 @@ FORM = """\
  Recorded as  agent
               The name is a label that the writing program supplied.
               It does not prove who wrote the record.
-
-
 
 
 

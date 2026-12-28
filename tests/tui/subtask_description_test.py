@@ -92,7 +92,7 @@ class SubtaskRowTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press('j', 'enter', 'o')
-            await fill(pilot, 'New', '', '', 'text')
+            await fill(pilot, 'New', *[''] * 4, 'text')
             await send(pilot)
             ret = subtasks(app)
 

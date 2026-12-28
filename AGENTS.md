@@ -293,6 +293,7 @@ neither reason can go stale, and nothing reports it.
   | Task form | `form`, `add`, `leave`, `paste`, `shown_field`, `look` |
   | Sub-task form | `subtask_form`, `subtask_guard`, `leave` |
   | Task form and sub-task form, description | `add_description`, `box_view` |
+  | Task form and sub-task form, effort and repeat | `add_fields` |
   | Note form | `note`, `note_subtask`, `leave` |
   | Edit form | `edit_form`, `edit_change`, `edit_guard`, `edit_subtask` |
   | Edit form, a leave and a quit | `leave` |

@@ -17,9 +17,9 @@ from .tick_test import events
 
 TASK = '- [ ] A task [ID:ab12cd]'
 # The keys to the form, and the empty fields between the title and the box.
-HOME = (('o',), [''] * 3)
-LIST = (('enter', 'o'), [''] * 3)
-SUBTASK = (('j', 'enter', 'o'), [''] * 2)
+HOME = (('o',), [''] * 5)
+LIST = (('enter', 'o'), [''] * 5)
+SUBTASK = (('j', 'enter', 'o'), [''] * 4)
 # What the journal holds of a new task without a description.
 NEW_TASK: dict[str, Any] = {
     'delta': {'ADDED': [None, '2026-08-05'], 'ID': [None, 'nw01ab']},
@@ -96,7 +96,7 @@ class AddDescriptionTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press('o')
-            await fill(pilot, 'New', '', '', '', 'One [b]line\nTwo')
+            await fill(pilot, 'New', *[''] * 5, 'One [b]line\nTwo')
             await send(pilot, 'ctrl+s')
             # The cursor stands on the new task.
             await pilot.press('enter')
@@ -131,12 +131,12 @@ class AddDescriptionTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press('o')
-            await fill(pilot, 'New', '', '', '', 'One')
+            await fill(pilot, 'New', *[''] * 5, 'One')
             await send(pilot, 'ctrl+s')
             await pilot.press('o')
             ret = (forms(app), typed(app))
 
-        t.assertEqual(ret, (1, ['', '', '', '', '']))
+        t.assertEqual(ret, (1, [''] * 7))
 
     async def test_refused(t) -> None:
         task_line = "description line '- [ ] Two' reads as a task line"

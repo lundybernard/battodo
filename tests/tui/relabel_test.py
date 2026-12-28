@@ -89,7 +89,7 @@ class RelabelTests(IsolatedAsyncioTestCase):
             (
                 'the form of a new subtask',
                 (*OPEN, 'o'),
-                'Above Area Name Until Topics Details Author',
+                'Above Area Name Until Topics Hours Every Details Author',
             ),
             (
                 'the form of a task',
