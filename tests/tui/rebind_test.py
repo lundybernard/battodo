@@ -4,7 +4,6 @@ Each test changes rows of the table, as a user of the repository does.
 """
 
 from functools import partial
-from pathlib import Path
 from time import monotonic
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import patch
@@ -328,7 +327,7 @@ class RebindTests(IsolatedAsyncioTestCase):
         # A `q` is a letter of a title too, so it ends no form.
         pin_keys(t, {**PINNED, 'quit': ('f10', 'q')})
         with t.subTest('during a write'):
-            app = f10_app(t, t.source)
+            app = table_app(t, t.source)
 
             async with app.run_test() as pilot:
                 await pilot.press('o')
@@ -345,7 +344,7 @@ class RebindTests(IsolatedAsyncioTestCase):
             t.assertEqual(len(written(t.source)), 1)
 
         with t.subTest('soon after an Enter'):
-            app = f10_app(t, t.source)
+            app = table_app(t, t.source)
 
             # The timer of the wait never ends here.
             with patch(LOOP, autospec=True):
@@ -361,7 +360,7 @@ class RebindTests(IsolatedAsyncioTestCase):
             t.assertEqual(ret, (1, 'A title', None))
 
         with t.subTest('from a changed form'):
-            app = f10_app(t, t.source)
+            app = table_app(t, t.source)
 
             async with app.run_test() as pilot:
                 await pilot.press('o')
@@ -380,7 +379,7 @@ class RebindTests(IsolatedAsyncioTestCase):
             t.assertEqual((during, after), (None, 0))
 
         with t.subTest('without a focus'):
-            app = f10_app(t, t.source)
+            app = table_app(t, t.source)
 
             async with app.run_test() as pilot:
                 await pilot.press('o')
@@ -424,17 +423,6 @@ class RebindTests(IsolatedAsyncioTestCase):
                 )
                 t.assertEqual(form_keys, ['⏎ ^s Save', 'esc Back'])
                 t.assertEqual(count, 1)
-
-
-def f10_app(t: IsolatedAsyncioTestCase, source: Path) -> TodoApp:
-    """The application of a table that holds `f10` as a key of `quit`.
-
-    The class got its `q` at its import. In a form, Textual drops that binding
-    before it reads the new keys, so the test binds `f10` itself.
-    """
-    app = table_app(t, source)
-    app.bind('f10', 'quit')
-    return app
 
 
 def first_line(app: TodoApp, selector: str) -> str:

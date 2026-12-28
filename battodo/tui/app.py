@@ -25,7 +25,7 @@ from .question_page import QuestionPage
 from .question_screen import QuestionScreen
 from .reopen_page import ReopenPage
 from .reopening import Reopening
-from .screens import HomeScreen, LineScreen
+from .screens import SHOWN_QUIT, HomeScreen, LineScreen
 from .session import Session
 from .task_screen import TaskScreen
 from .text import one_line
@@ -50,7 +50,8 @@ class TodoApp(App[None]):
     CSS_PATH = 'tui.tcss'
     ENABLE_COMMAND_PALETTE = False
     BINDINGS: ClassVar[list[BindingType]] = [
-        bound('quit', 'quit'),
+        # The home screen shows the key: on another page, a user goes back.
+        bound('quit', 'quit', show=False),
         # The `ctrl+q` of Textual has priority: it overtakes the keys that
         # wait, and one of them can confirm a question.
         Binding(','.join(TABLE['quit'].fixed), 'quit', show=False),
@@ -71,9 +72,11 @@ class TodoApp(App[None]):
         # `_note`, so the set keeps none alive.
         self._clicks: WeakSet[Key] = WeakSet()
         self.sub_title = one_line(str(session.source_dir))
-        # The whole table: a part of it would change the order of the footer.
+        # The whole table, and the key that the home screen shows for `quit`: a
+        # part of them would change the order of the footer.
         self.set_keymap(
             {row: ','.join(act.keys) for row, act in TABLE.items() if act.keys}
+            | {SHOWN_QUIT: TABLE['quit'].names[0]}
         )
 
     def get_theme_variable_defaults(self) -> dict[str, str]:
@@ -188,7 +191,8 @@ class TodoApp(App[None]):
         """
         if event.screen.is_active:
             active = event.screen.active_bindings.values()
-            rows = [each.binding.id for each in active]
+            ids = [each.binding.id for each in active]
+            rows = ['quit' if each == SHOWN_QUIT else each for each in ids]
             page = HelpPage(event.screen.kind, rows, self._key_text)
             self.push_screen(HelpScreen(self._session, page))
 

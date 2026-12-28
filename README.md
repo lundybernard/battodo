@@ -56,7 +56,8 @@ a task under the cursor says so where there is none.
 | `g` or `home` | go to the first line |
 | `G` or `end` | go to the last line |
 | `l` or `→` or `enter` | open the list or the task |
-| `h` or `←` or `escape` | go back |
+| `h` or `←` or `escape` or `q` | go back |
+| `q` | on the home screen: say how to quit |
 | `a` | on the home screen: show every list, a parked one too, or not |
 | `space` | on a task: tick the subtask under the cursor, or open it again |
 | `d` | on a task: complete it, after a question |
@@ -72,9 +73,12 @@ a task under the cursor says so where there is none.
 | `K` | scroll a long message at the top up |
 | `r` | read the source again |
 | `?` | show the keys of the page, or go back from them |
-| `q` or `ctrl+c` or `ctrl+q` | quit. While text is selected, ctrl+c copies it |
+| `ctrl+q` or `ctrl+c` | quit. While text is selected, ctrl+c copies it |
 | `y` | in a question: confirm it |
-| `n` or `escape` | in a question: go back |
+| `n` or `escape` or `q` | in a question: go back |
+
+A `q` goes up one page, as `h` does, and never ends the program. On the home
+screen, it shows a line that names `ctrl+q`, the key that does.
 
 On a task, the description of a subtask, open or ticked, stands in full below
 its line. The cursor never stands on a description. If one is longer than the
@@ -122,7 +126,7 @@ ticks it alone.
 The question shows the list, the id, the full title, the due date and the
 count of open subtasks of the task, and the name that the record gets: see
 [The writer of a record](#the-writer-of-a-record). `y` closes the task, and
-`n` or `escape` goes back. The question takes no key that you pressed before
+`n`, `escape` or `q` goes back. The question takes no key pressed before
 it showed. A `y` confirms after half a second without a key, or after a full
 second if the last key was a `y` too. If yours comes sooner, the question asks
 you to wait one second without a key, and then to press `y` again.
@@ -161,7 +165,7 @@ screen of 20 columns or more.
 | `ctrl+↑` | scroll a long message at the top up |
 | `ctrl+c` or `ctrl+q` | quit. While text is selected, `ctrl+c` copies it |
 
-Every letter is text in a field, so `q` does not quit there. The form takes no
+Every letter is text in a field, so `q` does not go back. The form takes no
 key that you pressed before it showed. A paste that the terminal marks goes
 into one field and never adds the task. In a field of one line, each line
 break inside it becomes a space. The next rules hold for a field of one line.

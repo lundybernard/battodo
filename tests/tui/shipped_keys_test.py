@@ -16,6 +16,7 @@ from textual.keys import (
 )
 
 from battodo.tui.key_table import TABLE, names, shown_key
+from battodo.tui.screens import SHOWN_QUIT
 from tests.sources import source_dir, write
 
 from .apps import footer, table_app
@@ -30,7 +31,7 @@ MODIFIERS = {'alt', 'ctrl', 'hyper', 'meta', 'shift', 'super'}
 # Each page: the actions, or the fixed keys, that open it, and the actions
 # that it has.
 PAGES = {
-    'home': ((), (*PAGE, 'open', 'add', 'every_list')),
+    'home': ((), (*PAGE, 'open', 'add', 'every_list', 'how_to_quit')),
     'list': (('enter',), (*PAGE, 'open', 'add', 'back')),
     'task': (
         ('down', 'enter'),
@@ -111,6 +112,12 @@ class ShippedKeysTests(IsolatedAsyncioTestCase):
                 found = {
                     key: each.binding.id for key, each in bindings.items()
                 }
+                # The home page shows a key of `quit` under an id of its own.
+                found |= {
+                    key: 'quit'
+                    for key, row in found.items()
+                        if row == SHOWN_QUIT
+                }  # fmt: skip
                 # A widget of Textual binds `left` to a scroll, and passes it
                 # on where its text is not wide: `test_left` presses it.
                 expected = [

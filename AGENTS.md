@@ -304,7 +304,7 @@ neither reason can go stale, and nothing reports it.
   | Task form and edit form, an `escape` and a quit in turn | `leave_hint` |
   | Task form and edit form, a text wider than its field | `shown_field` |
   | Every form, its methods without an application | `form_screen` |
-  | Every screen, its keys | `rebind`, `shipped_keys` |
+  | Every screen, its keys | `rebind`, `shipped_keys`, `go_up` |
   | Every screen, the line of a key that came too soon | `wait_hint` |
   | Every screen, its colours | `theme` |
 
@@ -314,8 +314,7 @@ neither reason can go stale, and nothing reports it.
   so the task `tui` tests a change of one of these.
 - A driven test presses literal keys: `todo_app` gives the program the keys
   of `tests/pinned_keys.py`, so a change of a key in `TABLE` fails none of
-  these tests, but for a `quit` key that types no character: a form then
-  shows the pinned `q Quit`, and the tests that pin that text fail. A new
+  these tests. The keys in `fixed` have no pin. A new
   action adds a row to `TABLE`, to `PINNED`, to `PAGES` in
   `tests/tui/shipped_keys_test.py` and to `README.md`, and, on the task page,
   to `HELP` in `tests/tui/look_test.py`. `todo_app` also gives the program the

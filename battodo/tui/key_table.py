@@ -50,7 +50,11 @@ TABLE = {
     'open': Act(
         ('l',), 'Open', 'open the list or the task', ('right', 'enter')
     ),
-    'back': Act(('h', 'left', 'escape'), 'Back', 'go back'),
+    'back': Act(('h', 'left', 'escape', 'q'), 'Back', 'go back'),
+    # The home page has no page above it, so there `q` has an action of its own.
+    'how_to_quit': Act(
+        ('q',), 'How to quit', 'on the home screen: say how to quit'
+    ),
     'every_list': Act(
         ('a',),
         # A longer word moves the last key out of a footer of 80 columns.
@@ -106,13 +110,13 @@ TABLE = {
         'show the keys of the page, or go back from them',
     ),
     'quit': Act(
-        ('q',),
+        (),
         'Quit',
         'quit. While text is selected, ctrl+c copies it',
-        ('ctrl+c', 'ctrl+q'),
+        ('ctrl+q', 'ctrl+c'),
     ),
     'yes': Act(('y',), 'Yes', 'in a question: confirm it'),
-    'no': Act(('n', 'escape'), 'No', 'in a question: go back'),
+    'no': Act(('n', 'escape', 'q'), 'No', 'in a question: go back'),
     # An Enter is also a line break of a paste, so it never changes.
     'save_line': Act(
         (),

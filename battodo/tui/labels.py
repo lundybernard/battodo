@@ -34,8 +34,8 @@ LABELS = {
 # task page also reads `description` and `subtasks` of `LABELS`. A question
 # before the last tick joins several rows. `counted` puts a number in `{count}`.
 # The last rows are the next step on an empty home page, the text for a key
-# without a line, and the one for a missing source. `said` puts a key in a name
-# such as `{add}`.
+# without a line, the one for a key that goes back from the home page, and the
+# one for a missing source. `said` puts a key in a name such as `{add}`.
 HEADINGS = {
     'fields': 'Fields',
     'notes': 'Notes',
@@ -85,6 +85,7 @@ HEADINGS = {
         ' cursor.'
     ),
     'no_line': 'No list or task is under the cursor.',
+    'how_to_quit': 'Press {quit} to quit.',
     'no_source': (
         "'{path}' is not a btodo source: run btodo init, or correct source_dir"
     ),

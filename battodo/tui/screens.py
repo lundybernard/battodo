@@ -50,6 +50,9 @@ from .page_screen import (
 from .session import Session
 from .task_screen import TaskScreen
 
+# The id of the key that the home screen shows for the row `quit`.
+SHOWN_QUIT = 'shown_quit'
+
 
 class LineScreen(PageScreen):
     """A page of lines. The user can add a task to a list of the page."""
@@ -139,6 +142,15 @@ class HomeScreen(LineScreen):
     BINDINGS: ClassVar[list[BindingType]] = [
         bound('every_list', 'every_list'),
         HELP,
+        bound('how_to_quit', 'how_to_quit', show=False),
+        # Only the first key: Textual copies a selected text with `ctrl+c`,
+        # and a binding of the screen would take that key.
+        Binding(
+            TABLE['quit'].names[0],
+            'app.quit',
+            TABLE['quit'].label,
+            id=SHOWN_QUIT,
+        ),
     ]
 
     kind = 'home'
@@ -153,6 +165,10 @@ class HomeScreen(LineScreen):
         """Show each list that the view leaves out too, or hide it again."""
         self._every_list = not self._every_list
         self.show()
+
+    def action_how_to_quit(self) -> None:
+        """Name the key that ends the program: no page is above this one."""
+        self._pane.show_hint(said(HEADINGS['how_to_quit']))
 
 
 class ListScreen(LineScreen):
