@@ -184,8 +184,9 @@ neither reason can go stale, and nothing reports it.
 - The local `mutate` task runs every mutant. With
   `MUTATION_SHARE=<number>/<count>`, it runs one of `<count>` equal shares
   and ends with a report on the mutants of that share. The CI `mutate` job
-  runs the shares `1/4` to `4/4` on parallel legs. A survivor does not fail
-  a leg, so read the report in the log of each leg.
+  runs every share on a leg of its own, and the workflow file sets the count
+  of the shares. A survivor does not fail a leg, so read the report in the
+  log of each leg.
 - For the final review, run `final-check` without a share. Its mutation run
   starts with two runs of the whole suite, and the second one reports a
   test that fails on its second run in one process. Such a test counts
