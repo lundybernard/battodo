@@ -94,11 +94,10 @@ class SubtaskGuardTests(IsolatedAsyncioTestCase):
             await press_at(pilot, t.start + 1, 'a')
             write(t.source, 'a-list', TASK.replace('task', 'chore'), *THREE)
             form = app.screen
+            clock.return_value = t.start + 8
             app.post_message(key_at(t.start + 2, 'enter'))
             await until(lambda: app._session.writes)
             await until(lambda: not app._session.writes)
-            # The form names the new parent, and is not painted yet.
-            clock.return_value = t.start + 8
             for time, name in (
                 (7, 'enter'),
                 (8.25, 'b'),
