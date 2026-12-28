@@ -9,7 +9,7 @@ from tests.environment import SOURCE_VAR
 from tests.sources import file_texts, source_dir, write
 
 from .apps import shown, todo_app
-from .closes import after_real_keys, no_quiet_time, unchanged, until, written
+from .closes import after_real_keys, unchanged, until, written
 from .form_fields import (
     fill,
     focused,
@@ -53,7 +53,6 @@ class NoteSubtaskFormTests(IsolatedAsyncioTestCase):
         t.source = source_dir(t)
         write(t.source, 'a-list', TASK, *THREE)
         no_burst(t)
-        no_quiet_time(t)
 
     async def test_fields(t) -> None:
         for size in SIZES:
@@ -147,7 +146,6 @@ class NoteSubtaskAddTests(IsolatedAsyncioTestCase):
         t.source = source_dir(t)
         write(t.source, 'a-list', TASK, *THREE)
         no_burst(t)
-        no_quiet_time(t)
 
     async def test_record(t) -> None:
         for size in SIZES:

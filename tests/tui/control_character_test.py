@@ -9,7 +9,7 @@ from tests.import_script import run_script
 from tests.sources import empty_dir, file_texts, source_dir, write
 
 from .apps import shown, todo_app
-from .closes import close_source, no_quiet_time, no_text_pause, unchanged
+from .closes import close_source, unchanged
 from .edit_form_test import OPEN
 from .form_fields import edit, fill, focused, labels, no_burst, send, typed
 from .shown_field_test import NOTE
@@ -29,7 +29,6 @@ class ControlCharacterTests(IsolatedAsyncioTestCase):
 
     def setUp(t) -> None:
         no_burst(t)
-        no_quiet_time(t)
 
     async def test_paste(t) -> None:
         reason = (
@@ -118,7 +117,6 @@ class ControlCharacterTests(IsolatedAsyncioTestCase):
     async def test_stored(t) -> None:
         # The first Enter names a field, and the second one counts at once.
         t.enterContext(patch('battodo.tui.keys.REPEAT', 0.0))
-        no_text_pause(t)
         source = source_dir(t)
         write(source, 'a-list', f'- [ ] {STORED} [P:3] [ID:st01ab]')
         backup = str(empty_dir(t) / 'copy')

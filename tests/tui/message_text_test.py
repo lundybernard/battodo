@@ -35,7 +35,6 @@ TEXTS = (
     question_screen.wait_hint('{yes}'),
     task_screen._WAIT,
     task_screen._SECOND,
-    *task_screen._WAIT_HINTS.values(),
     *task_screen._NO_SUBTASK.values(),
     task_screen._MOVED,
     task_screen._TALL,

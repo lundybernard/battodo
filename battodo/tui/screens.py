@@ -13,7 +13,6 @@ from textual.binding import Binding, BindingType
 from textual.containers import Vertical
 from textual.content import Content
 from textual.css.styles import RulesMap
-from textual.events import Key
 from textual.message import Message
 from textual.strip import Strip
 from textual.style import Style
@@ -22,7 +21,7 @@ from textual.widgets import OptionList, Static
 from textual.widgets.option_list import Option
 
 from .addition import Addition
-from .key_table import TABLE, names, said
+from .key_table import TABLE
 from .labels import HEADINGS
 from .models import (
     COLUMNS,
@@ -41,7 +40,6 @@ from .page_screen import (
     BACK,
     HELP,
     TONES,
-    WAIT_TO_ADD,
     Banner,
     PageScreen,
     bound,
@@ -65,34 +63,16 @@ class LineScreen(PageScreen):
         super().__init__(session)
         self._pane = LinePane()
 
-    def takes(self, key: Key, *, hurried: bool) -> bool:
-        """Whether the screen takes `key`.
-
-        A key for a new task can be a letter of a text, if it soon follows
-        another key.
-        """
-        return not (hurried and key.key in names('add'))
-
-    def refuse(self, key: Key) -> None:
-        """Say how a key that the screen did not take can open the form."""
-        if self._target is None:
-            self._refuse_no_line()
-            return
-        if not self._message_row.line:
-            self.accept()
-        hint = self._counted(said(WAIT_TO_ADD))
-        self._message_row.say(hint)
-
-    def _refuse_no_line(self) -> None:
-        """Say that a key has no line to act on."""
-        self._message_row.say(HEADINGS['no_line'])
-
     def action_add(self) -> None:
         """Ask the program for the form, or say that no list gets the task."""
         if self._target is None:
             self._refuse_no_line()
         else:
             self.post_message(self.AddAsked(self, Addition(self._target)))
+
+    def _refuse_no_line(self) -> None:
+        """Say that a key has no line to act on."""
+        self._message_row.say(HEADINGS['no_line'])
 
     @property
     def _target(self) -> str | None:

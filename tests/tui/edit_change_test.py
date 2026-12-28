@@ -11,7 +11,6 @@ from .apps import shown, todo_app
 from .closes import (
     after_real_keys,
     key_at,
-    no_quiet_time,
     paint_after_write,
     unchanged,
     until,
@@ -30,7 +29,6 @@ class EditChangeTests(IsolatedAsyncioTestCase):
 
     async def test_changed(t) -> None:
         no_burst(t)
-        no_quiet_time(t)
         # A second save counts at once.
         t.enterContext(patch('battodo.tui.keys.REPEAT', 0.0))
         title, due, priority, *rest = STORED
@@ -125,7 +123,6 @@ class EditChangeTests(IsolatedAsyncioTestCase):
 
     async def test_changed_by_command(t) -> None:
         no_burst(t)
-        no_quiet_time(t)
         source = source_dir(t)
         write(source, 'a-list', TASK.replace('[b]', '\u202e'), *THREE)
         app = todo_app(t, source)
@@ -158,7 +155,6 @@ class EditChangeTests(IsolatedAsyncioTestCase):
 
     async def test_same_value(t) -> None:
         no_burst(t)
-        no_quiet_time(t)
         # A second save counts at once.
         t.enterContext(patch('battodo.tui.keys.REPEAT', 0.0))
         source = source_dir(t)

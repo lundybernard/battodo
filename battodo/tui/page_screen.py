@@ -59,7 +59,6 @@ def wait_hint(key: str, pause: str = '1 second') -> str:
 BACK = bound('back', 'app.pop_screen')
 # Each page names it last, so that it has the same place in every footer.
 HELP = bound('help', 'help')
-WAIT_TO_ADD = wait_hint('{add}')
 # The style of each kind of text inside a widget: the heading of a list or a
 # task, the count of the rest of a list, the mark before an entry, the title
 # of a block, the day, the headline and the writer of an event, and a due date

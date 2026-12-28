@@ -17,7 +17,6 @@ from .outcome import Outcome
 from .page_screen import (
     BACK,
     HELP,
-    WAIT_TO_ADD,
     PageScreen,
     bound,
     wait_hint,
@@ -26,19 +25,12 @@ from .session import Session
 from .task_page import OutlineLine, TaskPage
 from .task_text import TaskPane, TaskText
 
+# The actions that open a form.
+_FORMS = ('add', 'edit', 'edit_subtask', 'note', 'note_subtask')
 # What the page says of a key that came too soon to tick: soon after a text,
 # and at any other time.
 _WAIT = wait_hint('{tick}', '2 seconds')
 _SECOND = 'Press {tick} a second time, after 1 second without a key.'
-# What the page says of a key that came too soon to open its form, by the
-# action of the key.
-_WAIT_HINTS = {
-    'add': WAIT_TO_ADD,
-    'edit': wait_hint('{edit}', '2 seconds'),
-    'edit_subtask': wait_hint('{edit_subtask}', '2 seconds'),
-    'note': wait_hint('{note}'),
-    'note_subtask': wait_hint('{note_subtask}'),
-}
 # What the page says of a key for the subtask under the cursor, by the action
 # of the key: in a task without a subtask, and after a read moved the cursor.
 _NO_SUBTASK = {
@@ -55,15 +47,9 @@ _NO_SUBTASK = {
         'task itself'
     ),
 }
-# The history opens at once: its key writes nothing and opens no form.
-_STEPS = {
-    'edit_subtask': 'wait two seconds and press {edit_subtask}',
-    'note_subtask': 'wait a moment and press {note_subtask}',
-    'history_subtask': 'press {history_subtask}',
-}
 _MOVED = (
     'the list changed, and the cursor stands on another subtask: look at it, '
-    'then {step} again.'
+    'then press {{{row}}} again.'
 )
 _TALL = (
     'the screen has no room for the whole line of this subtask, so the '
@@ -145,7 +131,7 @@ class TaskScreen(PageScreen):
             # The last hint is gone from the screen then, and gives its room.
             self.call_after_refresh(self._explain_tall_line)
         elif not self._text.is_chosen(subtask):
-            self._ask_again(said('press {tick}'))
+            self._ask_again('tick')
         elif subtask.reopening:
             self.post_message(self.ReopenAsked(self, subtask.reopening))
         elif subtask.refusal:
@@ -163,10 +149,10 @@ class TaskScreen(PageScreen):
         if self._text.is_cursor_tall:
             self._tell(said(_TALL))
 
-    def _ask_again(self, step: str) -> None:
-        """Say that a read moved the cursor, and that `step` then counts."""
+    def _ask_again(self, row: str) -> None:
+        """Say that a read moved the cursor; ask for the key of `row` again."""
         self._text.choose_cursor()
-        self._tell(_MOVED.format(step=step))
+        self._tell(said(_MOVED.format(row=row)))
         self._text.reveal_cursor()
 
     def _tell(self, hint: str) -> None:
@@ -212,22 +198,12 @@ class TaskScreen(PageScreen):
         self._take_hint_away()
         self._message_row.say(self._counted(hint))
 
-    def takes(self, key: Key, *, hurried: bool) -> bool:
+    def takes(self, key: Key) -> bool:
         """Whether the screen takes `key`. A tick has a guard of its own.
 
-        A key that opens a form can be a letter of a text if it soon follows
-        another key, and the user can press one before the page shows its task.
+        The user can press a key for a form before the page shows its task.
         """
-        return key.key not in names(*_WAIT_HINTS) or (
-            self.is_fresh(key) and not hurried
-        )
-
-    def refuse(self, key: Key) -> None:
-        """Say how a key that the screen did not take can open its form."""
-        if self._page.addition:
-            for row, text in _WAIT_HINTS.items():
-                if key.key in names(row):
-                    self._refuse(said(text))
+        return key.key not in names(*_FORMS) or self.is_fresh(key)
 
     def action_add(self) -> None:
         """Ask the program for the form of a new subtask, or say why not."""
@@ -257,7 +233,7 @@ class TaskScreen(PageScreen):
                 self._message_row.say(said(_NO_SUBTASK[row]))
             return None
         if not self._text.is_chosen(subtask):
-            self._ask_again(said(_STEPS[row]))
+            self._ask_again(row)
             return None
         return subtask
 

@@ -11,7 +11,7 @@ from battodo.tui.app import TodoApp
 from tests.sources import file_texts, source_dir, write
 
 from .apps import shown, todo_app
-from .closes import after_real_keys, ended, key_at, no_quiet_time, unchanged
+from .closes import after_real_keys, ended, key_at, unchanged
 from .form_fields import fill, no_burst, rest, typed
 from .outline_test import TASK, THREE
 
@@ -33,7 +33,6 @@ class LeaveHintTests(IsolatedAsyncioTestCase):
         write(t.source, 'a-list', TASK, *THREE)
         t.before = file_texts(t.source)
         no_burst(t)
-        no_quiet_time(t)
 
     async def test_escape_after_quit(t) -> None:
         for label, keys in FORMS.items():

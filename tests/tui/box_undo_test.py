@@ -13,7 +13,7 @@ from battodo.tui.form_box import FormBox
 from tests.sources import source_dir, write
 
 from .apps import todo_app
-from .closes import no_quiet_time, no_text_pause, unchanged, until
+from .closes import no_quiet_time, unchanged, until
 from .description_test import OPEN
 from .form_fields import edit, no_burst, send
 from .tick_test import events
@@ -141,7 +141,6 @@ class BoxUndoTests(IsolatedAsyncioTestCase):
         t.assertEqual(after, f'{THIRTY}x')
 
     async def test_save(t) -> None:
-        no_text_pause(t)
         # The id of a new task is random.
         new_task_id = t.enterContext(
             patch('battodo.lists.new_task_id', autospec=True)

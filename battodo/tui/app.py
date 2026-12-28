@@ -112,13 +112,15 @@ class TodoApp(App[None]):
         hurried = self._note(event)
         if self._top is None or self._sent:
             event.prevent_default()
-        elif isinstance(
-            self._top, QuestionScreen | LineScreen | TaskScreen
-        ) and not self._top.takes(event, hurried=hurried):
+        elif isinstance(self._top, QuestionScreen) and not self._top.takes(
+            event, hurried=hurried
+        ):
             event.prevent_default()
             self._top.refuse(event)
-        elif isinstance(self._top, FormScreen) and not self._top.is_fresh(
-            event
+        elif (
+            isinstance(self._top, FormScreen) and not self._top.is_fresh(event)
+        ) or (
+            isinstance(self._top, TaskScreen) and not self._top.takes(event)
         ):
             event.prevent_default()
         elif isinstance(self._top, TaskScreen):
@@ -144,14 +146,7 @@ class TodoApp(App[None]):
         return hurried
 
     def _hurries(self, key: Key) -> bool:
-        """Whether `key` follows the last one too soon to start a change.
-
-        A key that opens the form of an edit can be a common letter of a text,
-        so it needs the longer pause of a tick (ADR 0046).
-        """
-        edits = key.key in names('edit', 'edit_subtask')
-        if edits and self._tick_keys.follows_text:
-            return True
+        """Whether `key` follows the last one too soon to start a change."""
         last = self._last_key
         return last is not None and key.time - last.time < (
             REPEAT if last.key == key.key else QUIET

@@ -6,7 +6,7 @@ from unittest.mock import patch
 from tests.sources import file_texts
 
 from .apps import painted, shown, todo_app
-from .closes import close_source, no_quiet_time, unchanged
+from .closes import close_source, unchanged
 from .form_fields import fill, no_burst, rest, send, typed
 from .tick_test import SIZES
 
@@ -21,7 +21,6 @@ class AddFieldsTests(IsolatedAsyncioTestCase):
     def setUp(t) -> None:
         t.source = close_source(t)
         no_burst(t)
-        no_quiet_time(t)
 
     async def test_alone(t) -> None:
         # The id of a new task is random.
