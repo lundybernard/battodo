@@ -23,11 +23,10 @@ class FormBox(TextArea):
     """A text of several lines. It gives each key to `receive` first."""
 
     BINDINGS: ClassVar[list[BindingType]] = [bound('save', 'screen.send')]
-    has_lines = True
     document: '_ShownDocument'
 
     def __init__(
-        self, field: Field, receive: Callable[['FormBox', Key | Paste], bool]
+        self, field: Field, receive: Callable[[Key | Paste], bool]
     ) -> None:
         super().__init__(field.text, placeholder=field.hint, compact=True)
         self._receive = receive
@@ -157,18 +156,15 @@ class FormBox(TextArea):
         self._rewrap_and_refresh_virtual_size()
 
     def on_key(self, event: Key) -> None:
-        """Drop a key that the form does not take."""
-        if self._receive(self, event):
+        """Give the key to the form before the box types it."""
+        if self._receive(event):
             # The user can scroll away, and press a key that moves no cursor.
             self.reveal_cursor()
-        else:
-            event.stop()
-            event.prevent_default()
 
     def on_paste(self, event: Paste) -> None:
         """Give a paste to the form."""
         event.prevent_default()
-        self._receive(self, event)
+        self._receive(event)
 
     def put(self, text: str) -> None:
         """Put `text` at the cursor, in place of what is selected."""

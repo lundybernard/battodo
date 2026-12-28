@@ -21,20 +21,38 @@ from .text import in_place
 
 
 class FormRow(Horizontal):
-    """One field of a form, after its label."""
+    """One row of a form: a label, and the field after it.
 
-    def __init__(self, field: Field, receive: 'Receive') -> None:
+    The form screen asks the row for all that it needs, and calls none of its
+    widgets.
+    """
+
+    def __init__(
+        self, field: Field, receive: Callable[['FormRow', Key | Paste], bool]
+    ) -> None:
         super().__init__()
         self.field = field
         self._label = Static(Content(field.label))
         kind = FormBox if field.has_lines else FormField
-        self._input: AnyField = kind(field, receive)
+        self._input: FormBox | FormField = kind(field, self.takes)
         self._receive = receive
 
     def compose(self) -> ComposeResult:
         """The widgets of the row."""
         yield self._label
         yield self._input
+
+    def takes(self, event: Key | Paste) -> bool:
+        """Give a key or a paste of this row to the form.
+
+        The answer says whether a key goes on. The row stops a key that does
+        not.
+        """
+        goes_on = self._receive(self, event)
+        if isinstance(event, Key) and not goes_on:
+            event.stop()
+            event.prevent_default()
+        return goes_on
 
     @property
     def text(self) -> str:
@@ -47,13 +65,38 @@ class FormRow(Horizontal):
         return self.field.is_changed(self.text)
 
     @property
+    def is_reduced(self) -> bool:
+        """Whether a save changes the lines or the spaces of the text."""
+        return self.field.reduces(self.text)
+
+    @property
     def is_replaced(self) -> bool:
         """Whether the field shows another character than the user typed."""
         return self._input.is_replaced
 
-    def takes(self, key: Key) -> bool:
-        """Whether a key goes on after the form gets it from this field."""
-        return self._receive(self._input, key)
+    @property
+    def has_lines(self) -> bool:
+        """Whether an Enter starts a line in the field."""
+        return self.field.has_lines
+
+    @property
+    def selection(self) -> object:
+        """The place of the cursor, and of the other end of what is selected."""
+        return self._input.selection
+
+    @property
+    def selected_text(self) -> str:
+        """What a copy takes, while the focus is in the row."""
+        return self._input.selected_text if self.has_focus_within else ''
+
+    def put(self, text: str) -> None:
+        """Put `text` at the cursor, in place of what is selected."""
+        self._input.put(text)
+
+    def show(self, field: Field) -> None:
+        """Show the text of the next send."""
+        self.field = field
+        self.fill(field.text)
 
     def fill(self, text: str) -> None:
         """Put a raw text in the field. The same text moves no cursor."""
@@ -75,9 +118,10 @@ class FormField(Input):
         Binding('up', 'app.focus_previous', show=False),
         Binding('down', 'app.focus_next', show=False),
     ]
-    has_lines = False
 
-    def __init__(self, field: Field, receive: 'Receive') -> None:
+    def __init__(
+        self, field: Field, receive: Callable[[Key | Paste], bool]
+    ) -> None:
         super().__init__(
             value=field.text,
             placeholder=field.hint,
@@ -103,15 +147,13 @@ class FormField(Input):
         self.value = text
 
     def on_key(self, event: Key) -> None:
-        """Drop a key that the form does not take."""
-        if not self._receive(self, event):
-            event.stop()
-            event.prevent_default()
+        """Give the key to the form before the field types it."""
+        self._receive(event)
 
     def on_paste(self, event: Paste) -> None:
         """Give a paste to the form: the base would take its first line."""
         event.prevent_default()
-        self._receive(self, event)
+        self._receive(event)
 
     def put(self, text: str) -> None:
         """Put `text` at the cursor, in place of what is selected."""
@@ -181,10 +223,6 @@ class FormField(Input):
     def _position_to_cell(self, position: int) -> int:
         """The cells before a position: the base counts the typed text."""
         return Content(in_place(self.value)[:position]).cell_length
-
-
-AnyField = FormField | FormBox
-Receive = Callable[[AnyField, Key | Paste], bool]
 
 
 class ShownText(Highlighter):

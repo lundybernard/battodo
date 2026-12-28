@@ -13,7 +13,7 @@ from textual.message import Message
 from textual.widgets import Static
 
 from .form_box import FormBox
-from .form_field import AnyField, FormRow
+from .form_field import FormRow
 from .form_page import FormPage
 from .key_table import names, said, shown_key
 from .keys import FormKeys, Role
@@ -60,11 +60,11 @@ class FormScreen(FreshScreen[None]):
     # Whether the last key can be a line break: a key of `save` is none.
     _ends = False
     # The place where a line break of a paste waits for the text after it.
-    _broken: 'tuple[AnyField, object] | None' = None
+    _broken: 'tuple[FormRow, object] | None' = None
     # What the last key asked for, `leave` or `quit`: only a second key of the
     # same action confirms it.
     _asked = ''
-    # The last key that came through a field. A key can come to the form alone,
+    # The last key that came through a row. A key can come to the form alone,
     # also while a field has the focus: the key before it can give the focus.
     _received: Key | None = None
 
@@ -115,9 +115,7 @@ class FormScreen(FreshScreen[None]):
     def on_input_changed(self) -> None:
         """Say how a field, or its list, differs from what the user typed."""
         self._replaced.display = any(row.is_replaced for row in self._rows)
-        self._reduced.display = any(
-            row.field.reduces(row.text) for row in self._rows
-        )
+        self._reduced.display = any(row.is_reduced for row in self._rows)
 
     def on_screen_resume(self) -> None:
         """Show the banner, which has no text at first."""
@@ -138,8 +136,7 @@ class FormScreen(FreshScreen[None]):
         if event is self._received:
             return
         if _quits(event):
-            if not self._rows[0].takes(event):
-                event.stop()
+            self._rows[0].takes(event)
         elif self.focused is None:
             event.stop()
             if self.is_fresh(event):
@@ -150,11 +147,11 @@ class FormScreen(FreshScreen[None]):
         """Say the same of a field with several lines."""
         self.on_input_changed()
 
-    def _receive(self, field: 'AnyField', event: Key | Paste) -> bool:
-        """Do what a key or a paste in `field` stands for.
+    def _receive(self, row: FormRow, event: Key | Paste) -> bool:
+        """Do what a key or a paste in `row` stands for.
 
-        The answer says whether the field, or the program, goes on with a
-        key. A key can still wait for the field after the form is gone.
+        The answer says whether the row, or the program, goes on with a key.
+        A key can still wait for the row after the form is gone.
         """
         if isinstance(event, Key):
             self._received = event
@@ -163,20 +160,20 @@ class FormScreen(FreshScreen[None]):
             return False
         name = event.key if isinstance(event, Key) else _PASTE
         pressed = shown_key(name)
-        copied = _quits(event) and self._copy(name, field)
+        copied = _quits(event) and self._copy(name, row)
         quits = _quits(event) and not copied
         if not (quits or name in names('leave')):
             self._take_back()
         role = self._keys.role(
             name,
             event.time,
-            lines=field.has_lines,
+            lines=row.has_lines,
             once=quits and self._asked == 'quit',
         )
         if self._held and role in _TEXT_ROLES:
             self._held.cancel()
             self._held = None
-            self._broken = (field, field.selection) if self._ends else None
+            self._broken = (row, row.selection) if self._ends else None
         elif role is not Role.DROP and self._held:
             self._send()
         if self._session.writes:
@@ -187,53 +184,50 @@ class FormScreen(FreshScreen[None]):
                 self._say('', wait)
             return False
         self._ends = name not in names('save')
-        self._end_line(field, event, role)
-        # The bindings would run after the keys that wait for the field.
+        self._end_line(row, event, role)
+        # The bindings would run after the keys that wait for the row.
         if name in names('leave'):
             self.action_leave()
             return False
         if quits:
             return self._gives_up('quit', _QUIT_AGAIN.format(key=pressed))
-        key = said('{save}' if field.has_lines else '{save_line}')
+        key = said('{save}' if row.has_lines else '{save_line}')
         self._say(self._page.save_again(key) if role is Role.BREAK else '')
         if role is Role.SEND:
             self.action_send()
             return False
         if isinstance(event, Paste):
-            field.put(event.text)
+            row.put(event.text)
         if role is Role.LINE:
-            field.put('\n')
+            row.put('\n')
         return not copied and role not in (Role.BREAK, Role.LINE)
 
-    def _copy(self, name: str, field: 'AnyField') -> bool:
+    def _copy(self, name: str, row: FormRow) -> bool:
         """Copy the selected text, if the key `name` does so before it quits.
 
-        The binding would run after the keys that wait for the field. One of
+        The binding would run after the keys that wait for the row. One of
         them can end the selection, and the key would then quit.
         """
         if self.active_bindings[name].binding.action == 'quit':
             return False
-        selected = field.selected_text if field is self.focused else ''
-        text = selected or self.get_selected_text()
+        text = row.selected_text or self.get_selected_text()
         if text is None:
             return False
         self.app.copy_to_clipboard(text)
         return True
 
-    def _end_line(
-        self, field: 'AnyField', event: Key | Paste, role: Role
-    ) -> None:
+    def _end_line(self, row: FormRow, event: Key | Paste, role: Role) -> None:
         """Put a space for the last line break, if `event` is more text.
 
         A click can move the cursor away from the line break, and no space
         follows then. Every key but a tab drops the line break: the text after
-        a tab of a paste still comes to the same field. In a field with several
+        a tab of a paste still comes to the same row. In a field with several
         lines, a line break never waits.
         """
-        here = (field, field.selection)
+        here = (row, row.selection)
         is_text = isinstance(event, Paste) or event.is_printable
-        if is_text and self._broken == here and not field.has_lines:
-            field.put(' ')
+        if is_text and self._broken == here and not row.has_lines:
+            row.put(' ')
         if not (isinstance(event, Key) and event.key == 'tab'):
             is_break = role is Role.BREAK and self._ends
             self._broken = here if is_break else None
@@ -315,8 +309,7 @@ class FormScreen(FreshScreen[None]):
         self._page = self._filled.after(outcome)
         self._target.show(self._page.target)
         for row, field in zip(self._rows, self._page.fields):
-            row.field = field
-            row.fill(field.text)
+            row.show(field)
         self._below.follow(outcome)
         if not outcome.written:
             self._mark(outcome.field)
