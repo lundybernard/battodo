@@ -161,7 +161,7 @@ class PageScreen(FreshScreen[None]):
         # of Textual then ends the program with a traceback.
         yield Static(self._title_line, id='title')
         yield self._pane
-        yield Footer()
+        yield KeyFooter()
 
     @property
     def _title_line(self) -> Content:
@@ -217,6 +217,15 @@ def marked_line(entry: Entry) -> Content:
     return Content.styled(entry.mark, TONES['mark']) + Content(entry.text)
 
 
+class KeyFooter(Footer):
+    """The keys of a screen. They scroll sideways on a narrow screen."""
+
+    def watch_scroll_x(self, old_value: float, new_value: float) -> None:
+        """Keep the target of the scroll with the view."""
+        super().watch_scroll_x(old_value, new_value)
+        keep_target(self)
+
+
 class ScrollArea(VerticalScroll):
     """A part of a screen that scrolls."""
 
@@ -229,19 +238,25 @@ class ScrollArea(VerticalScroll):
 # Workaround for a fault of Textual:
 # The next step of a scroll counts from its target, and Textual moves the view
 # without the target in two cases. `PlainScrollTests` holds its guard tests.
-# - A content gets shorter, or its view gets higher. When Textual clamps the
-#   target, only `LineList` needs this function, without the clamp.
+# - A content gets smaller, or its view gets larger. When Textual clamps the
+#   target of both axes, only `LineList` needs this function, without the
+#   clamp.
 # - A list takes its options again. When Textual resets the target, the clamp
 #   alone is enough, with and without a running scroll.
-# When Textual does both, remove the function and each `watch_scroll_y` that
-# calls it. A known limit: when a content gets shorter and longer again in one
-# running scroll, the next step counts from the lowest clamp.
+# When Textual does both, remove the function, `KeyFooter`, and each watcher
+# of a scroll that calls the function. A known limit: when a content gets
+# smaller and larger again in one running scroll, the next step counts from
+# the lowest clamp.
 def keep_target(area: Widget) -> None:
-    """Put the target of a scroll where the view stands, or will stand."""
-    if area.app.animator.is_being_animated(area, 'scroll_y'):
-        area.scroll_target_y = min(area.scroll_target_y, area.max_scroll_y)
-    else:
-        area.scroll_target_y = area.scroll_y
+    """Put the target of each axis where the view stands, or will stand."""
+    for place, target in (
+        ('scroll_x', 'scroll_target_x'),
+        ('scroll_y', 'scroll_target_y'),
+    ):
+        end = getattr(area, place)
+        if area.app.animator.is_being_animated(area, place):
+            end = min(getattr(area, target), getattr(area, f'max_{place}'))
+        setattr(area, target, end)
 
 
 class TextScroll(ScrollArea):

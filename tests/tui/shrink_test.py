@@ -4,7 +4,11 @@ from functools import partial
 from unittest import IsolatedAsyncioTestCase
 
 from textual.app import App, ComposeResult
-from textual.containers import VerticalScroll
+from textual.containers import (
+    HorizontalScroll,
+    ScrollableContainer,
+    VerticalScroll,
+)
 from textual.events import MouseScrollUp
 from textual.pilot import Pilot
 from textual.widget import Widget
@@ -253,8 +257,33 @@ class PlainScrollTests(IsolatedAsyncioTestCase):
         t.assertEqual(
             (start, ret),
             (27, 27),
-            'Textual clamps the target: remove the clamp of `keep_target`, '
-            '`watch_scroll_y` of `ScrollArea` and of `FormBox`, and this test',
+            'Textual clamps the target up and down: remove `watch_scroll_y` '
+            'of `ScrollArea` and of `FormBox`, and this test. When it also '
+            'clamps the target sideways, remove the clamp of `keep_target`',
+        )
+
+    async def test_wider_view(t) -> None:
+        app = PlainApp(HorizontalScroll)
+        app.animation_level = 'none'
+        use_wait(t, partial(quiet, app))
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            text = app.query_one(HorizontalScroll)
+            app.query_one(Static).styles.width = 100
+            await pilot.pause()
+            text.scroll_to(x=20, animate=False)
+            await pilot.pause()
+            await pilot.resize_terminal(90, 24)
+            start = text.scroll_offset.x
+            await pilot.press('left')
+            ret = text.scroll_offset.x
+
+        t.assertEqual(
+            (start, ret),
+            (10, 10),
+            'Textual clamps the target sideways: remove `KeyFooter`, '
+            '`watch_scroll_x` of `FormField`, and this test. When it also '
+            'clamps the target up and down, remove the clamp of `keep_target`',
         )
 
     async def test_options_again(t) -> None:
@@ -283,7 +312,7 @@ class PlainScrollTests(IsolatedAsyncioTestCase):
 class PlainApp(App[None]):
     """A program with a text in a scroll area of `kind`, and no page."""
 
-    def __init__(self, kind: type[VerticalScroll]) -> None:
+    def __init__(self, kind: type[ScrollableContainer]) -> None:
         super().__init__()
         self._kind = kind
 

@@ -15,7 +15,7 @@ from textual.widgets import Input, Static
 
 from .form_box import FormBox
 from .form_page import Field
-from .page_screen import bound
+from .page_screen import bound, keep_target
 from .text import in_place
 
 
@@ -120,6 +120,11 @@ class FormField(Input):
         """What a copy or a cut takes: the text that the field shows."""
         start, end = sorted(self.selection)
         return in_place(self.value)[start:end]
+
+    def watch_scroll_x(self, old_value: float, new_value: float) -> None:
+        """Keep the target of the scroll with the view."""
+        super().watch_scroll_x(old_value, new_value)
+        keep_target(self)
 
     # Textual has no public hook for this: a click and a drag of the mouse
     # each call this method.

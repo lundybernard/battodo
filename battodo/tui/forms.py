@@ -10,7 +10,7 @@ from textual.binding import BindingType
 from textual.content import Content
 from textual.events import Key, Paste
 from textual.message import Message
-from textual.widgets import Footer, Static
+from textual.widgets import Static
 
 from .form_box import FormBox
 from .form_field import AnyField, FormRow
@@ -23,6 +23,7 @@ from .page_screen import (
     Banner,
     BlockText,
     FreshScreen,
+    KeyFooter,
     PageScreen,
     ScrollArea,
     bound,
@@ -106,7 +107,7 @@ class FormScreen(FreshScreen[None]):
             yield BlockText(self._page.writer, id='writer')
         # A save leaves out what this line names, so it never scrolls away.
         yield self._reduced
-        yield Footer()
+        yield KeyFooter()
 
     def on_input_changed(self) -> None:
         """Say how a field, or its list, differs from what the user typed."""

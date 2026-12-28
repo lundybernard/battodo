@@ -6,10 +6,10 @@ from textual.app import ComposeResult
 from textual.binding import BindingType
 from textual.content import Content
 from textual.events import Key
-from textual.widgets import Footer, Static
+from textual.widgets import Static
 
 from .key_table import names, said, shown_key
-from .page_screen import BlockText, FreshScreen, TextScroll, bound
+from .page_screen import BlockText, FreshScreen, KeyFooter, TextScroll, bound
 from .question_page import QuestionPage
 from .reopen_page import ReopenPage
 from .task_page import Block
@@ -38,7 +38,7 @@ class QuestionScreen(FreshScreen[bool]):
         with TextScroll():
             yield BlockText(self._block, id='question')
         yield self._keys
-        yield Footer()
+        yield KeyFooter()
 
     def takes(self, key: Key, *, hurried: bool) -> bool:
         """Whether the question takes `key`.
