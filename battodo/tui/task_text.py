@@ -17,6 +17,7 @@ from .models import with_notices
 from .page_screen import (
     TONES,
     Banner,
+    KeyFooter,
     TextScroll,
     bound,
     marked_line,
@@ -115,9 +116,21 @@ class TaskText(TextScroll):
     @property
     def _shows_cursor(self) -> bool:
         """Whether the whole line under the cursor stands on the screen."""
-        return bool(self._rows) and self.region.contains_region(
-            self._rows[self._position].region
+        return (
+            bool(self._rows)
+            and self.region.contains_region(self._cursor_region)
+            and self._cursor_region.bottom <= self._keys_region.y
         )
+
+    @property
+    def _cursor_region(self) -> Region:
+        """Where the line under the cursor stands on the screen."""
+        return self._rows[self._position].region
+
+    @property
+    def _keys_region(self) -> Region:
+        """Where the line of the keys stands. It can cover the text."""
+        return self.screen.query_one(KeyFooter).region
 
     def reveal_cursor(self) -> None:
         """Jump to the cursor, once each line has its new place."""
