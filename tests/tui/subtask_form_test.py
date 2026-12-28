@@ -13,7 +13,16 @@ from tests.sources import file_texts, source_dir, write
 
 from .apps import footer, painted, rendered, shown, todo_app
 from .closes import no_burst_time, no_quiet_time, unchanged, until, written
-from .form_fields import fill, focused, forms, labels, no_burst, send, typed
+from .form_fields import (
+    fill,
+    focused,
+    forms,
+    labels,
+    no_burst,
+    rest,
+    send,
+    typed,
+)
 from .outline_test import TASK, THREE, long_source, under_cursor
 from .task_test import write_notes
 from .tick_test import SIZES, events
@@ -93,7 +102,7 @@ class SubtaskFormTests(IsolatedAsyncioTestCase):
                         ['Description', hint],
                     ],
                 )
-                t.assertEqual(keys, ['⏎ ^s Save', 'esc Back'])
+                t.assertEqual(keys, ['⏎ Done', '^s Save', 'esc Done'])
                 t.assertIn('Tags         such as home,garden', screen)
 
     async def test_target(t) -> None:
@@ -143,9 +152,13 @@ class SubtaskFormTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter', 'j', 'o', 'escape')
+            await pilot.press('j', 'enter', 'j', 'o')
+            await rest(pilot)
+            await pilot.press('escape')
             empty = (len(app.screen_stack), under_cursor(app))
-            await pilot.press('o', 'a', 'escape')
+            await pilot.press('o', 'a')
+            await rest(pilot)
+            await pilot.press('escape')
             await unchanged(pilot)
             asked = (forms(app), shown(app, '#message'))
 
@@ -164,7 +177,7 @@ class SubtaskFormTests(IsolatedAsyncioTestCase):
             await fill(pilot, 'a\x1b')
             replaced = ' '.join(shown(app, '#replaced').split())
 
-        t.assertEqual(again, 'press enter again to add the subtask')
+        t.assertEqual(again, 'Press enter again to end the edit.')
         t.assertEqual(
             replaced,
             'A field shows \ufffd for each character that a screen cannot '
@@ -282,7 +295,7 @@ class SubtaskAddTests(IsolatedAsyncioTestCase):
             ret,
             ([' ', '2026-08-31', *[''] * 4], 0, ['Title !', *LABELS[1:]]),
         )
-        t.assertEqual(banner, 'a title is needed: type one, then press enter')
+        t.assertEqual(banner, 'a title is needed: type one, then press ctrl+s')
         t.assertEqual(written(t.source), [])
 
     async def test_refused_fields(t) -> None:
@@ -349,6 +362,7 @@ class SubtaskAddTests(IsolatedAsyncioTestCase):
                     ret = (typed(app), labels(app))
                     banner = shown(app, '#banner')
                     await fill(pilot, *[''] * len(FULL))
+                    await rest(pilot)
                     await pilot.press('escape')
                     await unchanged(pilot)
                     page = shown(app, '#banner')
@@ -393,8 +407,8 @@ class SubtaskAddTests(IsolatedAsyncioTestCase):
                     t.assertEqual(
                         banner,
                         "'A new [b]step' is not added: the title or the list "
-                        'of its parent task changed. Press enter again to add '
-                        f"it to the task '{title}' of the list '{name}'",
+                        'of its parent task changed. Press ctrl+s again to '
+                        f"add it to the task '{title}' of the list '{name}'",
                     )
                     t.assertEqual(
                         target,
@@ -439,6 +453,7 @@ class SubtaskAddTests(IsolatedAsyncioTestCase):
             write(t.source, 'b-list', TASK, *THREE)
             await send(pilot)
             await fill(pilot, '')
+            await rest(pilot)
             await pilot.press('escape')
             ret = shown(app, '#task')
 
@@ -495,7 +510,7 @@ class SubtaskAddTests(IsolatedAsyncioTestCase):
             await pilot.press(*OPEN)
             await fill(pilot, *FULL)
             with SourceLock(t.source):
-                await pilot.press('enter')
+                await pilot.press('ctrl+s')
                 await until(lambda: app._session.writes)
                 await pilot.press('x', 'escape', 'enter', 'q')
                 ret = (typed(app), app.return_code)

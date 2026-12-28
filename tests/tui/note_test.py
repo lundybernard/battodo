@@ -27,7 +27,16 @@ from .closes import (
     until,
     written,
 )
-from .form_fields import fill, focused, forms, labels, no_burst, send, typed
+from .form_fields import (
+    fill,
+    focused,
+    forms,
+    labels,
+    no_burst,
+    rest,
+    send,
+    typed,
+)
 from .outline_test import TASK, THREE, under_cursor
 from .subtask_form_test import GONE
 from .tick_test import SIZES, events, press_at
@@ -76,7 +85,7 @@ class NoteFormTests(IsolatedAsyncioTestCase):
                 t.assertEqual(ret, (['Note'], [''], 0))
                 t.assertEqual(target, TARGET)
                 t.assertIn('needed', row)
-                t.assertEqual(keys, ['⏎ ^s Save', 'esc Back'])
+                t.assertEqual(keys, ['⏎ Done', '^s Save', 'esc Done'])
 
     async def test_no_form(t) -> None:
         for label, task, message in (
@@ -124,7 +133,7 @@ class NoteFormTests(IsolatedAsyncioTestCase):
 
                 t.assertEqual(ret, ([text], 0, ['Note !']))
                 t.assertEqual(
-                    banner, 'a note is needed: type one, then press enter'
+                    banner, 'a note is needed: type one, then press ctrl+s'
                 )
                 t.assertEqual(written(t.source), [])
 
@@ -142,8 +151,8 @@ class NoteAddTests(IsolatedAsyncioTestCase):
 
     async def test_record(t) -> None:
         for size in SIZES:
-            for key in ('enter', 'ctrl+s'):
-                with t.subTest(size=size, key=key):
+            for on_line in (False, True):
+                with t.subTest(size=size, on_line=on_line):
                     source, twin = source_dir(t), source_dir(t)
                     for each in (source, twin):
                         write(each, 'a-list', TASK, *THREE)
@@ -154,7 +163,9 @@ class NoteAddTests(IsolatedAsyncioTestCase):
                         # The note is on the task of the page, wherever the
                         # cursor stands.
                         await pilot.press('j', 'enter', 'j', 'n', *NOTE)
-                        await send(pilot, key)
+                        if on_line:
+                            await rest(pilot)
+                        await send(pilot)
                         banner = shown(app, '#banner')
                         ret = (len(app.screen_stack), under_cursor(app))
                         page = shown(app, '#task').splitlines()
@@ -292,7 +303,7 @@ class NoteAddTests(IsolatedAsyncioTestCase):
                     t.assertEqual(
                         banner,
                         'the note is not added: the title or the list of its '
-                        'task changed. Press enter again to add it to the '
+                        'task changed. Press ctrl+s again to add it to the '
                         f"task '{title}' of the list '{name}'",
                     )
                     t.assertEqual(
@@ -360,7 +371,7 @@ class NoteAddTests(IsolatedAsyncioTestCase):
             await pilot.press(*OPEN)
             await fill(pilot, NOTE)
             with SourceLock(t.source):
-                await pilot.press('enter')
+                await pilot.press('ctrl+s')
                 await until(lambda: app._session.writes)
                 await pilot.press('x', 'escape', 'enter', 'q')
                 ret = (typed(app), app.return_code)

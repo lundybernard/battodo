@@ -12,7 +12,16 @@ from tests.sources import file_texts, source_dir, write
 from .apps import footer, painted, rendered, shown, todo_app
 from .closes import no_quiet_time, unchanged
 from .description_test import shows_cursor
-from .form_fields import fill, focused, forms, labels, no_burst, send, typed
+from .form_fields import (
+    fill,
+    focused,
+    forms,
+    labels,
+    no_burst,
+    rest,
+    send,
+    typed,
+)
 from .tick_test import events
 
 TASK = '- [ ] A task [ID:ab12cd]'
@@ -114,6 +123,7 @@ class AddDescriptionTests(IsolatedAsyncioTestCase):
             keys = await footer(pilot)
             await pilot.press('x', 'enter', 'y')
             text = box.raw_text
+            await rest(pilot)
             await pilot.press('escape')
             await unchanged(pilot)
             left = (forms(app), shown(app, '#message'))
@@ -121,7 +131,7 @@ class AddDescriptionTests(IsolatedAsyncioTestCase):
             field = focused(app)
 
         t.assertEqual(hint, 'enter starts a line, ctrl+s saves')
-        t.assertEqual((place, keys), ((0, 0), ['^s Save', 'esc Back']))
+        t.assertEqual((place, keys), ((0, 0), ['^s Save', 'esc Done']))
         t.assertEqual((text, field), ('x\ny', 0))
         # A description alone is a text that the user would lose.
         t.assertEqual(left, (1, 'press escape again to drop what you typed'))
@@ -143,7 +153,7 @@ class AddDescriptionTests(IsolatedAsyncioTestCase):
         control = (
             "description line 'A\\x1b line' holds a control character U+001B"
         )
-        box, title = ('ctrl+s',), ('tab', 'enter')
+        box, title = ('ctrl+s',), ('tab', 'ctrl+s')
         for label, form, text, sending, reason in (
             ('a task line', HOME, 'One\n- [ ] Two', box, task_line),
             ('the same, from the title', HOME, '- [ ] Two', title, task_line),

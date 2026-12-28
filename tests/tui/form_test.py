@@ -21,7 +21,7 @@ from .closes import (
     unchanged,
     until,
 )
-from .form_fields import added, edit, focused, forms, typed
+from .form_fields import added, edit, focused, forms, in_field, rest, typed
 
 WRITER = """\
 Writer
@@ -104,7 +104,7 @@ class FormScreenTests(IsolatedAsyncioTestCase):
                 ['Description', 'enter starts a line, ctrl+s saves'],
             ],
         )
-        t.assertEqual(keys, ['⏎ ^s Save', 'esc Back'])
+        t.assertEqual(keys, ['⏎ Done', '^s Save', 'esc Done'])
 
     async def test_move(t) -> None:
         app = todo_app(t, t.source)
@@ -245,6 +245,7 @@ class FormScreenTests(IsolatedAsyncioTestCase):
         async with app.run_test() as pilot:
             await pilot.press('j', 'j', 'o')
             during = forms(app)
+            await rest(pilot)
             await pilot.press('escape')
             await unchanged(pilot)
             ret = (len(app.screen_stack), cursor(app))
@@ -332,6 +333,7 @@ class QuietTimeTests(IsolatedAsyncioTestCase):
 
         async with app.run_test() as pilot:
             await pilot.press('o')
+            await rest(pilot)
             for time, name in ((0, 'escape'), (0.25, 'o'), (1.25, 'o')):
                 app.post_message(key_at(t.start + time, name))
                 await unchanged(pilot)
@@ -353,6 +355,7 @@ class QuietTimeTests(IsolatedAsyncioTestCase):
                     ret = shown(app, '#message')
                     app.post_message(key_at(t.start + 2, 'o'))
                     await settled(pilot)
+                    await rest(pilot)
                     await pilot.press('escape')
                     after = shown(app, '#message')
 
@@ -377,9 +380,11 @@ class EarlyKeyTests(IsolatedAsyncioTestCase):
                     await pilot.press('o')
                     app.post_message(early)
                     await unchanged(pilot)
-                    ret = (forms(app), focused(app), typed(app))
+                    place = (focused(app), in_field(app))
+                    ret = (forms(app), typed(app))
 
-                t.assertEqual(ret, (1, 0, [''] * 7))
+                t.assertEqual(place, (0, True))
+                t.assertEqual(ret, (1, [''] * 7))
                 t.assertIsNone(app.return_code)
 
     async def test_key_below(t) -> None:
@@ -392,9 +397,9 @@ class EarlyKeyTests(IsolatedAsyncioTestCase):
             app.screen_stack[0].query_one('LineList')._forward_event(early)
             await until(lambda: app._last_key is early)
             await unchanged(pilot)
-            ret = (forms(app), app.return_code)
+            ret = (forms(app), in_field(app), app.return_code)
 
-        t.assertEqual(ret, (1, None))
+        t.assertEqual(ret, (1, True, None))
 
     async def test_unpainted(t) -> None:
         t.enterContext(

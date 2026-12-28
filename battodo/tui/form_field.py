@@ -132,6 +132,8 @@ class LineLabel(Static, can_focus=True):
     BINDINGS: ClassVar[list[BindingType]] = [
         bound('edit_line', 'screen.edit_line'),
         bound('save', 'screen.send'),
+        bound('leave', 'screen.leave'),
+        # No press runs these: they let a test find a key with two actions.
         bound('edit_line_key', 'screen.edit_line', show=False),
         bound('down', 'screen.next_field', show=False),
         bound('up', 'screen.previous_field', show=False),
@@ -158,8 +160,10 @@ class FormField(Input):
     """One line of text. It gives each key to `receive` before it types."""
 
     BINDINGS: ClassVar[list[BindingType]] = [
-        # The form takes each key of `save` too.
-        bound('save_line', 'screen.send'),
+        # The footer joins two keys of one action, so each has its own.
+        bound('end_line', 'screen.end_after_wait'),
+        bound('save', 'screen.send'),
+        bound('end_edit', 'screen.end_edit'),
         Binding('up', 'screen.previous_field', show=False),
         Binding('down', 'screen.next_field', show=False),
     ]

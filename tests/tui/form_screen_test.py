@@ -34,7 +34,7 @@ def form_screen() -> FormScreen:
 def form_field() -> Mock:
     """The edited row of one line, with the cursor behind three characters."""
     return Mock(
-        spec=['has_lines', 'selection', 'put', 'is_edited'],
+        spec=['has_lines', 'selection', 'put', 'is_edited', 'rest'],
         has_lines=False,
         selection=(3, 3),
         is_edited=True,
@@ -139,6 +139,7 @@ def receiving_form(role: Role = Role.PASS) -> Any:
         '_gives_up',
         'action_leave',
         'action_send',
+        'action_end_after_wait',
     ):
         setattr(form, name, create_autospec(getattr(form, name)))
     form._copy.return_value = False
@@ -155,6 +156,7 @@ class ReceiveTests(TestCase):
 
     def setUp(t) -> None:
         pin_keys(t)
+        pin_labels(t)
         t.is_active = t.enterContext(
             patch.object(
                 FormScreen,
@@ -167,6 +169,7 @@ class ReceiveTests(TestCase):
     def test__receive(t) -> None:
         letter, paste = a_letter(), Paste('text')
         enter, escape = Key('enter', '\r'), Key('escape', '\x1b')
+        save = Key('ctrl+s', '\x13')
         # This key quits, and copies a selected text first.
         ctrl_c = Key('ctrl+c', '\x03')
 
@@ -268,17 +271,19 @@ class ReceiveTests(TestCase):
             form._copy.assert_called_once_with('ctrl+c', field)
 
         # A key that is no answer takes the question back.
-        for name, event, copied, asked in (
-            ('a letter is no answer', letter, False, ''),
-            ('a paste is no answer', paste, False, ''),
-            ('a key that copies is no answer', ctrl_c, True, ''),
-            ('a key that quits is an answer', ctrl_c, False, 'quit'),
-            ('a key that goes back keeps the question', escape, False, 'quit'),
+        for name, event, edits, copied, asked in (
+            ('a letter is no answer', letter, True, False, ''),
+            ('a paste is no answer', paste, True, False, ''),
+            ('a key that copies is no answer', ctrl_c, True, True, ''),
+            ('a key that quits is an answer', ctrl_c, True, False, 'quit'),
+            ('the end of an edit is no answer', escape, True, False, ''),
+            ('a key that goes back keeps it', escape, False, False, 'quit'),
         ):
             with t.subTest(name):
                 form = receiving_form()
                 form._asked = 'quit'
                 form._copy.return_value = copied
+                form._rows[0].is_edited = edits
 
                 form._receive(form_field(), event)
 
@@ -346,18 +351,20 @@ class ReceiveTests(TestCase):
                 form._end_line.assert_not_called()
                 t.assertEqual(form._message_row.line, 'the last hint')
 
-        # A dropped key does nothing, but for a hint after a question.
+        # A dropped key does nothing, but some of them give a hint.
         wait = 'Wait 1 second without a key, then press escape again.'
-        for name, asked, said in (
-            ('a dropped key', '', []),
-            ('a dropped key after a question', 'leave', [call(wait)]),
+        for name, event, asked, said in (
+            ('a dropped key', enter, '', []),
+            ('a dropped key that goes back', escape, '', [call(wait)]),
+            ('the same after a question', escape, 'leave', [call(wait)]),
         ):
             with t.subTest(name):
                 form = receiving_form(Role.DROP)
+                form._rows[0].is_edited = False
                 form._asked = asked
                 form._say = Mock(spec=form._say)
 
-                ret = form._receive(form_field(), escape)
+                ret = form._receive(form_field(), event)
 
                 t.assertIs(ret, False)
                 t.assertEqual(form._say.mock_calls, said)
@@ -389,16 +396,17 @@ class ReceiveTests(TestCase):
             t.assertIsNone(form._broken)
             t.assertEqual(field.put.mock_calls, [call(' '), call('text')])
 
-        # A key that goes back or quits keeps the hint.
-        with t.subTest('a key that goes back'):
+        with t.subTest('a key that ends an edit at once'):
             form = receiving_form()
 
             ret = form._receive(form_field(), escape)
 
             t.assertIs(ret, False)
-            form.action_leave.assert_called_once_with()
-            t.assertEqual(form._message_row.line, 'the last hint')
+            form._rows[0].rest.assert_called_once_with()
+            form.action_leave.assert_not_called()
+            t.assertEqual(form._message_row.line, '')
 
+        # A key that quits keeps the hint.
         for gives_up in (True, False):
             with t.subTest('a key that quits', gives_up=gives_up):
                 form = receiving_form()
@@ -418,15 +426,14 @@ class ReceiveTests(TestCase):
 
         # Every other key ends the hint, and a line break shows a new one.
         again = 'the hint of the page'
-        one, more = [call('enter')], [call('ctrl+s')]
-        for name, event, role, lines, hint, calls in (
-            ('a letter', letter, Role.PASS, False, '', []),
-            ('enter in one line', enter, Role.BREAK, False, again, one),
-            ('enter in several lines', enter, Role.BREAK, True, again, more),
+        end_again = 'Press enter again to end the edit.'
+        for name, event, role, hint, calls in (
+            ('a letter', letter, Role.PASS, '', []),
+            ('an enter', enter, Role.BREAK, end_again, []),
+            ('a save', save, Role.BREAK, again, [call('ctrl+s')]),
         ):
             with t.subTest('hint', key=name):
                 form, field = receiving_form(role), form_field()
-                field.has_lines = lines
                 form._page.save_again.return_value = again
 
                 form._receive(field, event)
@@ -437,7 +444,7 @@ class ReceiveTests(TestCase):
         # The form sends, or puts a text that the field does not type.
         pasted, new_line = [call('text')], [call('\n')]
         for name, event, role, count, calls in (
-            ('a key that sends', enter, Role.SEND, 1, []),
+            ('a key that sends', save, Role.SEND, 1, []),
             ('a letter', letter, Role.PASS, 0, []),
             ('a paste', paste, Role.PASS, 0, pasted),
             ('a new line', enter, Role.LINE, 0, new_line),
@@ -458,7 +465,7 @@ class ReceiveTests(TestCase):
             ('a letter after a break', letter, after_break, False, True),
             ('a line break', letter, Role.BREAK, False, False),
             ('a new line', letter, Role.LINE, False, False),
-            ('a key that sends', enter, Role.SEND, False, False),
+            ('a key that sends', save, Role.SEND, False, False),
             ('a key that copies', ctrl_c, Role.PASS, True, False),
         ):
             with t.subTest('answer', key=name):
@@ -624,8 +631,8 @@ class SettleTests(TestCase):
                     action, edits=is_edited, role=next_role, writes=writes
                 ):
                     form, field = receiving_form(role), form_field()
-                    # The method of the class stands behind the mock.
-                    del form.action_send
+                    # The methods of the class stand behind the mocks.
+                    del form.action_send, form.action_end_after_wait
                     if action == '_send':
                         del form._send
                     form._rows[0].is_edited = is_edited

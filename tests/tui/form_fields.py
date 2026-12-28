@@ -48,7 +48,7 @@ def labels(app: TodoApp) -> list[str]:
 
 
 def no_burst(t: IsolatedAsyncioTestCase) -> None:
-    """Let an Enter send the form at once, for the rest of a test."""
+    """Let a key that waits act at once, for the rest of a test."""
     t.enterContext(patch('battodo.tui.keys._BURST', 0.0))
 
 
@@ -71,6 +71,14 @@ async def edit(pilot: Pilot[None]) -> None:
         await until(lambda: in_field(pilot.app))
 
 
+async def rest(pilot: Pilot[None]) -> None:
+    """End the edit without a key, so that a test can time its own keys."""
+    for row in pilot.app.screen.query(FormRow):
+        if row.is_edited:
+            row.rest()
+    await pilot.pause()
+
+
 async def send(pilot: Pilot[None], key: str = 'ctrl+s') -> None:
     """Press a key that saves, and wait for the end of the write."""
     form = pilot.app.screen
@@ -79,7 +87,7 @@ async def send(pilot: Pilot[None], key: str = 'ctrl+s') -> None:
 
 
 async def sent(pilot: Pilot[None], form: Screen[Any]) -> None:
-    """Wait for the wait of an Enter in `form`, and for the write after it."""
+    """Wait until no key waits in `form`, and for the write after it."""
     await until(lambda: getattr(form, '_held', None) is None)
     await pilot.pause()
     await settled(pilot)

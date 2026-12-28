@@ -94,7 +94,7 @@ class PasteTests(IsolatedAsyncioTestCase):
             await pilot.press('o')
             await fill(pilot, 'A new task')
             with SourceLock(t.source):
-                await pilot.press('enter')
+                await pilot.press('ctrl+s')
                 await until(lambda: app._session.writes)
                 app.post_message(Paste('a'))
                 await pilot.pause()

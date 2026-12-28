@@ -32,7 +32,7 @@ from .page_screen import (
 )
 from .session import Session
 
-# The role of a key shows that the save before it was a part of a paste.
+# The role of a key shows that the key before it was a part of a paste.
 _TEXT_ROLES = (Role.PASS_AFTER_BREAK, Role.BREAK, Role.LINE)
 # A paste stands in the row of the keys under this name.
 _PASTE = 'paste'
@@ -52,7 +52,6 @@ class FormScreen(FreshScreen[None]):
     """
 
     BINDINGS: ClassVar[list[BindingType]] = [
-        bound('leave', 'leave'),
         bound('next_field', 'next_field', show=False),
         bound('previous_field', 'previous_field', show=False),
         bound('form_banner_down', 'scroll_banner(1)', show=False),
@@ -167,10 +166,10 @@ class FormScreen(FreshScreen[None]):
         if not (self.is_active and self.is_fresh(event)):
             return False
         name = _name(event)
-        pressed = shown_key(name)
         copied = _quits(event) and self._copy(name, row)
         quits = _quits(event) and not copied
-        if not (quits or name in names('leave')):
+        leaves = name in names('leave') and not self._edits
+        if not (quits or leaves):
             self._take_back()
         role = self._keys.role(
             name,
@@ -183,12 +182,13 @@ class FormScreen(FreshScreen[None]):
         if self._session.writes:
             return quits
         if role is Role.DROP:
-            if self._asked:
-                self._say(self._counted(wait_hint(pressed)))
+            if self._asked or leaves:
+                self._say(self._counted(wait_hint(shown_key(name))))
             return False
         if quits:
             self._broken = None
-            return self._gives_up('quit', _QUIT_AGAIN.format(key=pressed))
+            hint = _QUIT_AGAIN.format(key=shown_key(name))
+            return self._gives_up('quit', hint)
         # The key that waited can start or end an edit, so this asks again.
         if self._edits:
             goes_on = self._edit(row, event, role)
@@ -209,20 +209,30 @@ class FormScreen(FreshScreen[None]):
         name = _name(event)
         self._ends = name not in names('save')
         self._end_line(row, event, role)
+        self._say(self._edit_hint(name, role))
         # The bindings would run after the keys that wait for the row.
-        if name in names('leave'):
-            self.action_leave()
+        if name in names('end_edit'):
+            self.action_end_edit()
             return False
-        key = said('{save}' if row.has_lines else '{save_line}')
-        self._say(self._page.save_again(key) if role is Role.BREAK else '')
         if role is Role.SEND:
             self.action_send()
+            return False
+        if role is Role.END:
+            self.action_end_after_wait()
             return False
         if isinstance(event, Paste):
             row.put(event.text)
         if role is Role.LINE:
             row.put('\n')
         return role not in (Role.BREAK, Role.LINE)
+
+    def _edit_hint(self, name: str, role: Role) -> str:
+        """What the form says of a key that it takes as a part of a paste."""
+        if role is not Role.BREAK:
+            return ''
+        if name in names('save'):
+            return self._page.save_again(said('{save}'))
+        return said(HEADINGS['end_again'])
 
     def _navigate(self, event: Key | Paste, role: Role) -> bool:
         """Do what a key or a paste does on a line: it changes no field.
@@ -303,9 +313,16 @@ class FormScreen(FreshScreen[None]):
             if row.has_focus_within:
                 row.edit()
 
+    def action_end_after_wait(self) -> None:
+        """End the edit, unless the next key shows that this one was text."""
+        self._hold(self.action_end_edit)
+
     def action_end_edit(self) -> None:
         """Go from a field to its line, and keep the text."""
-        raise NotImplementedError
+        self.accept()
+        for row in self._rows:
+            if row.is_edited:
+                row.rest()
 
     def _copy(self, name: str, row: FormRow) -> bool:
         """Copy the selected text, if the key `name` does so before it quits.

@@ -23,13 +23,22 @@ from .closes import (
     unchanged,
     until,
 )
-from .form_fields import added, fill, forms, labels, no_burst, send, typed
+from .form_fields import (
+    added,
+    fill,
+    forms,
+    labels,
+    no_burst,
+    rest,
+    send,
+    typed,
+)
 from .outline_test import TASK, THREE
 from .tick_test import press_at
 
 AGAIN = 'press escape again to drop what you typed'
 WAIT = 'Wait 1 second without a key, then press escape again.'
-NO_TITLE = 'a title is needed: type one, then press enter'
+NO_TITLE = 'a title is needed: type one, then press ctrl+s'
 QUIT = 'a change is not saved: press ctrl+q again to quit without it'
 QUIT_C = 'a change is not saved: press ctrl+c again to quit without it'
 QUIT_WAIT = 'Wait 1 second without a key, then press ctrl+q again.'
@@ -88,7 +97,7 @@ class LeaveTests(IsolatedAsyncioTestCase):
                 'a letter after an Escape',
                 'A',
                 [(0, 'escape'), (1, 'b')],
-                (1, ''),
+                (1, 'Press enter to edit this line.'),
             ),
             (
                 'two Escapes in an empty form',
@@ -97,9 +106,9 @@ class LeaveTests(IsolatedAsyncioTestCase):
                 (0, ''),
             ),
             (
-                'a held Enter without a title',
+                'a held key of a save without a title',
                 '',
-                [(0, 'enter'), (0.5, 'enter')],
+                [(0, 'ctrl+s'), (0.5, 'ctrl+s')],
                 (1, NO_TITLE),
             ),
         ):
@@ -109,6 +118,8 @@ class LeaveTests(IsolatedAsyncioTestCase):
                 async with app.run_test(size=(100, 24)) as pilot:
                     await pilot.press('o')
                     await fill(pilot, '', '', text)
+                    if keys[0][1] == 'escape':
+                        await rest(pilot)
                     for time, name in keys:
                         app.post_message(key_at(start + time, name))
                     await unchanged(pilot)
@@ -124,6 +135,7 @@ class LeaveTests(IsolatedAsyncioTestCase):
 
         async with app.run_test() as pilot:
             await pilot.press('o', 'A')
+            await rest(pilot)
             app.post_message(key_at(start, 'escape'))
             paste = Paste('b')
             paste.time = start + 1
@@ -132,7 +144,7 @@ class LeaveTests(IsolatedAsyncioTestCase):
             await unchanged(pilot)
             ret = (forms(app), typed(app)[0], shown(app, '#message'))
 
-        t.assertEqual(ret, (1, 'Ab', AGAIN))
+        t.assertEqual(ret, (1, 'A', AGAIN))
 
     async def test_no_focus(t) -> None:
         app = todo_app(t, t.source)
@@ -160,6 +172,7 @@ class LeaveTests(IsolatedAsyncioTestCase):
                 async with app.run_test() as pilot:
                     await pilot.press('o')
                     await fill(pilot, 'A')
+                    await rest(pilot)
                     await press_at(pilot, start, 'escape')
                     app.screen.set_focus(None)
                     await press_at(pilot, start + 1, name)
@@ -177,6 +190,7 @@ class LeaveTests(IsolatedAsyncioTestCase):
         async with app.run_test(size=(100, 24)) as pilot:
             await pilot.press('o')
             await fill(pilot, 'A', '', 'x')
+            await rest(pilot)
             await pilot.press('escape')
             await send(pilot)
             ret = shown(app, '#banner')
@@ -325,6 +339,8 @@ class QuitTests(IsolatedAsyncioTestCase):
                 async with app.run_test() as pilot:
                     await pilot.press('o')
                     await fill(pilot, text)
+                    if keys[0][1] == 'escape':
+                        await rest(pilot)
                     for time, name in keys:
                         app.post_message(key_at(t.start + time, name))
                     await unchanged(pilot)
@@ -337,7 +353,7 @@ class QuitTests(IsolatedAsyncioTestCase):
             ('a changed form', 'A title', (1, QUIT)),
             ('an empty form', '', ENDED),
         ):
-            with t.subTest('a quit in the wait of an Enter', form=label):
+            with t.subTest('a quit in the wait of a save', form=label):
                 app = todo_app(t, t.source)
 
                 # The timer of the wait never ends here.
@@ -346,7 +362,7 @@ class QuitTests(IsolatedAsyncioTestCase):
                         await pilot.press('o')
                         await fill(pilot, text)
                         with patch('battodo.tui.keys._BURST', 0.25):
-                            app.post_message(key_at(t.start, 'enter'))
+                            app.post_message(key_at(t.start, 'ctrl+s'))
                             app.post_message(key_at(t.start + 0.125, 'ctrl+q'))
                             await unchanged(pilot)
                         ret = said_by(app)
@@ -363,13 +379,13 @@ class QuitTests(IsolatedAsyncioTestCase):
             await press_at(pilot, t.start, 'o')
             await press_at(pilot, t.start + 1, 'a')
             write(t.source, 'a-list', TASK.replace('task', 'chore'), *THREE)
-            app.post_message(key_at(t.start + 2, 'enter'))
+            app.post_message(key_at(t.start + 2, 'ctrl+s'))
             await until(lambda: app._session.writes)
-            # The form names the new parent, and drops an early Enter.
+            # The form names the new parent, and drops an early save.
             await unchanged(pilot)
             for time, name in (
                 (8.25, 'ctrl+q'),
-                (8.5, 'enter'),
+                (8.5, 'ctrl+s'),
                 (9.5, 'ctrl+q'),
             ):
                 await press_at(pilot, t.start + time, name)

@@ -125,6 +125,15 @@ TABLE = {
     'edit_line_key': Act(
         ('e', 'i'), 'Edit', 'on a line of a form: edit its field too'
     ),
+    'end_line': Act(
+        (),
+        'Done',
+        'in a field of one line: end the edit, and keep the text',
+        ('enter',),
+    ),
+    'end_edit': Act(
+        ('escape',), 'Done', 'in each field: end the edit, and keep the text'
+    ),
     'next_field': Act(
         ('tab',), 'Next field', 'in a form: go to the next line or field'
     ),
@@ -133,17 +142,11 @@ TABLE = {
         'Previous field',
         'in a form: go to the line or the field before',
     ),
-    'save_line': Act(
-        (),
-        'Save',
-        'save, from a field of one line. Start a line in a description',
-        ('enter',),
-    ),
-    'save': Act(('ctrl+s',), 'Save', 'save, from any field'),
+    'save': Act(('ctrl+s',), 'Save', 'save, from any line or field'),
     'leave': Act(
         ('escape',),
         'Back',
-        'go back. If you changed a field, press it again after a second',
+        'on a line: go back. After a change, press it again after a second',
     ),
     'form_banner_down': Act(
         ('ctrl+down',), 'Banner down', 'scroll a long message at the top down'

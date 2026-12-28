@@ -103,7 +103,7 @@ class AnnotationTests(TestCase):
 
                 message = (
                     'the note is not added: the title or the list of its '
-                    f'{holder} changed. Press enter again to add it to the '
+                    f'{holder} changed. Press ctrl+s again to add it to the '
                     f"{name} of the list 'a-list'"
                 )
                 expected = Outcome(

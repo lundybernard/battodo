@@ -10,7 +10,16 @@ from tests.sources import file_texts, source_dir, write
 
 from .apps import shown, todo_app
 from .closes import after_real_keys, no_quiet_time, unchanged, until, written
-from .form_fields import fill, focused, forms, labels, no_burst, send, typed
+from .form_fields import (
+    fill,
+    focused,
+    forms,
+    labels,
+    no_burst,
+    rest,
+    send,
+    typed,
+)
 from .message_line_test import cut
 from .note_test import NOTE, attributes
 from .outline_test import TASK, THREE, under_cursor
@@ -110,7 +119,7 @@ class NoteSubtaskFormTests(IsolatedAsyncioTestCase):
 
                 t.assertEqual(ret, ([text], ['Note !']))
                 t.assertEqual(
-                    banner, 'a note is needed: type one, then press enter'
+                    banner, 'a note is needed: type one, then press ctrl+s'
                 )
                 t.assertEqual(written(t.source), [])
 
@@ -120,6 +129,7 @@ class NoteSubtaskFormTests(IsolatedAsyncioTestCase):
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press(*OPEN)
             await fill(pilot, NOTE)
+            await rest(pilot)
             await pilot.press('escape')
             await unchanged(pilot)
             ret = (forms(app), typed(app), shown(app, '#message'))
@@ -236,7 +246,7 @@ class NoteSubtaskAddTests(IsolatedAsyncioTestCase):
                 t.assertEqual(
                     banner,
                     'the note is not added: the title or the list of its '
-                    'subtask changed. Press enter again to add it to the '
+                    'subtask changed. Press ctrl+s again to add it to the '
                     f"subtask '{title}' of the list '{name}'",
                 )
                 t.assertEqual(
@@ -253,7 +263,7 @@ class NoteSubtaskAddTests(IsolatedAsyncioTestCase):
             await pilot.press(*OPEN)
             await fill(pilot, NOTE)
             with SourceLock(t.source):
-                await pilot.press('enter')
+                await pilot.press('ctrl+s')
                 await until(lambda: app._session.writes)
                 await pilot.press('enter', 'ctrl+s')
                 banner = shown(app, '#banner')

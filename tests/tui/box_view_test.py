@@ -15,7 +15,7 @@ from tests.sources import source_dir, write
 from .apps import footer, painted, todo_app, use_wait
 from .closes import no_quiet_time, unchanged
 from .form_box_test import opened
-from .form_fields import edit, fill, focused, forms, no_burst, send
+from .form_fields import edit, fill, focused, forms, no_burst, rest, send
 from .quiet import quiet
 
 TASK = '- [ ] A task [ID:ab12cd]'
@@ -204,6 +204,7 @@ class BoxViewTests(IsolatedAsyncioTestCase):
         async with app.run_test(size=(80, 15)) as pilot:
             await opened(pilot, '')
             await pasted(pilot, LONG)
+            await rest(pilot)
             await pilot.press('escape')
             line = line_at_cursor(app)
             screen = painted(app, 'FormScroll')
@@ -214,7 +215,9 @@ class BoxViewTests(IsolatedAsyncioTestCase):
         # The writer stands below the box, and leaves the view.
         t.assertNotIn('Writer', screen)
         hint = 'press escape again to drop what you typed'
-        t.assertEqual((banner, keys), (hint, ['^s Save', 'esc Back']))
+        t.assertEqual(
+            (banner, keys), (hint, ['⏎ Edit', '^s Save', 'esc Back'])
+        )
 
     async def test_other_fields(t) -> None:
         app = todo_app(t, t.source)

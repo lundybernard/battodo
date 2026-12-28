@@ -17,7 +17,7 @@ NO_ID = (
     "btodo task '<a part of its title>' note '<a note>'"
 )
 # What sends a form again after its task changed. A message passes it to `said`.
-AGAIN = 'Press {save_line} again'
+AGAIN = 'Press {save} again'
 # The most characters of a title inside a message.
 _NAME_LIMIT = 60
 

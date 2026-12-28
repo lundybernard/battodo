@@ -134,8 +134,8 @@ class Lack:
     hint: str
 
 
-_NO_TITLE = 'a title is needed: type one, then press {save_line}'
-_NO_NOTE = 'a note is needed: type one, then press {save_line}'
+_NO_TITLE = 'a title is needed: type one, then press {save}'
+_NO_NOTE = 'a note is needed: type one, then press {save}'
 _NO_CHANGE = 'nothing is changed: change a field, or press {leave} to go back'
 
 

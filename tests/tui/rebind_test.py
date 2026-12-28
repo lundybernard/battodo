@@ -25,7 +25,7 @@ from .closes import (
     until,
     written,
 )
-from .form_fields import edit, fill, forms, no_burst, send, typed
+from .form_fields import edit, fill, forms, no_burst, rest, send, typed
 from .outline_test import TASK, THREE
 from .tick_test import click_key, press_at
 
@@ -123,7 +123,7 @@ class RebindTests(IsolatedAsyncioTestCase):
                 await send(pilot, 'f2')
                 after = len(written(t.source))
 
-            t.assertEqual(keys, ['⏎ f2 Save', 'f3 Back'])
+            t.assertEqual(keys, ['⏎ Done', 'f2 Save', 'esc Done'])
             t.assertEqual((before, after), (0, 1))
 
     async def test_leave(t) -> None:
@@ -134,6 +134,7 @@ class RebindTests(IsolatedAsyncioTestCase):
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press('c')
             await fill(pilot, 'A title')
+            await rest(pilot)
             await press_at(pilot, start, 'f3')
             await unchanged(pilot)
             before = forms(app)
@@ -336,7 +337,7 @@ class RebindTests(IsolatedAsyncioTestCase):
                 await pilot.press('o')
                 await fill(pilot, 'A title')
                 with SourceLock(t.source):
-                    await pilot.press('enter')
+                    await pilot.press('ctrl+s')
                     await until(partial(writes, app))
                     await pilot.press('f10')
                     during = app.return_code
@@ -346,7 +347,7 @@ class RebindTests(IsolatedAsyncioTestCase):
             t.assertEqual((during, after), (None, 0))
             t.assertEqual(len(written(t.source)), 1)
 
-        with t.subTest('soon after an Enter'):
+        with t.subTest('soon after a key of `save`'):
             app = table_app(t, t.source)
 
             # The timer of the wait never ends here.
@@ -355,7 +356,7 @@ class RebindTests(IsolatedAsyncioTestCase):
                     await pilot.press('o')
                     await fill(pilot, 'A title')
                     with patch('battodo.tui.keys._BURST', 0.25):
-                        await press_at(pilot, start, 'enter')
+                        await press_at(pilot, start, 'f2')
                         await press_at(pilot, start + 0.125, 'f10')
                         await unchanged(pilot)
                     ret = (forms(app), typed(app)[0], app.return_code)
@@ -426,7 +427,7 @@ class RebindTests(IsolatedAsyncioTestCase):
                 t.assertEqual(
                     hint, 'Wait 1 second without a key, then press o again.'
                 )
-                t.assertEqual(form_keys, ['⏎ ^s Save', 'esc Back'])
+                t.assertEqual(form_keys, ['⏎ Done', '^s Save', 'esc Done'])
                 t.assertEqual(count, 1)
 
 

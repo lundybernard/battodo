@@ -7,7 +7,7 @@ from tests.sources import file_texts
 
 from .apps import painted, shown, todo_app
 from .closes import close_source, no_quiet_time, unchanged
-from .form_fields import fill, no_burst, send, typed
+from .form_fields import fill, no_burst, rest, send, typed
 from .tick_test import SIZES
 
 # The keys that open the form of a new task, and that of a new subtask.
@@ -101,6 +101,7 @@ class AddFieldsTests(IsolatedAsyncioTestCase):
                 async with app.run_test() as pilot:
                     await pilot.press(*keys)
                     await fill(pilot, *texts)
+                    await rest(pilot)
                     await pilot.press('escape')
                     await unchanged(pilot)
                     ret = typed(app)

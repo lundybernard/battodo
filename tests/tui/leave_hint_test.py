@@ -12,7 +12,7 @@ from tests.sources import file_texts, source_dir, write
 
 from .apps import shown, todo_app
 from .closes import after_real_keys, ended, key_at, no_quiet_time, unchanged
-from .form_fields import fill, no_burst, typed
+from .form_fields import fill, no_burst, rest, typed
 from .outline_test import TASK, THREE
 
 ESCAPE = 'press escape again to drop what you typed'
@@ -44,6 +44,7 @@ class LeaveHintTests(IsolatedAsyncioTestCase):
                     async with app.run_test() as pilot:
                         await pilot.press(*keys)
                         await fill(pilot, 'A change')
+                        await rest(pilot)
                         ret = await states(app, pilot, key, 'escape', 'escape')
 
                     t.assertEqual(
@@ -61,6 +62,7 @@ class LeaveHintTests(IsolatedAsyncioTestCase):
                     async with app.run_test() as pilot:
                         await pilot.press(*keys)
                         await fill(pilot, 'A change')
+                        await rest(pilot)
                         ret = await states(app, pilot, 'escape', key, key)
 
                     t.assertEqual(ret, [(ESCAPE, KEPT), (hint, KEPT), ENDED])

@@ -115,7 +115,7 @@ class AdditionTests(TestCase):
     def test_after_change(t) -> None:
         message = (
             "'A step' is not added: the title or the list of its parent task "
-            "changed. Press enter again to add it to the task 'A task' of the "
+            "changed. Press ctrl+s again to add it to the task 'A task' of the "
             "list 'a-list'"
         )
         expected = Outcome(False, 'a-list', (message,), asks=t.subtask)

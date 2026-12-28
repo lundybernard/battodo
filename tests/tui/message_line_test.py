@@ -13,7 +13,7 @@ from tests.sources import source_dir, write
 
 from .apps import painted, todo_app
 from .closes import after_real_keys, written
-from .form_fields import no_burst
+from .form_fields import no_burst, rest
 from .message_row_test import SIZES
 from .outline_test import TASK, THREE
 from .tick_test import press_at
@@ -91,7 +91,7 @@ CASES = {
         'Title',
         'escape',
         'press escape again to drop what you typed',
-        'end',
+        'home',
     ),
     'a quit in a form': Case(
         ('j', 'enter', 'e', 'enter', 'a'),
@@ -132,6 +132,8 @@ class MessageLineTests(IsolatedAsyncioTestCase):
                         for key in case.opens:
                             time += 3
                             await press_at(pilot, time, key)
+                        if case.key == 'escape':
+                            await rest(pilot)
                         before = content(app)
                         await press_at(pilot, time + 0.125, case.key)
                         during = content(app)

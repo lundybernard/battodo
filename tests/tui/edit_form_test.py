@@ -188,7 +188,7 @@ class EditFormTests(IsolatedAsyncioTestCase):
             await pilot.press('a', 'enter')
             ret = shown(app, '#message')
 
-        t.assertEqual(ret, 'press enter again to save the task')
+        t.assertEqual(ret, 'Press enter again to end the edit.')
 
 
 class EditWriteTests(IsolatedAsyncioTestCase):
@@ -376,7 +376,7 @@ class EditWriteTests(IsolatedAsyncioTestCase):
             banner = shown(app, '#message')
 
         t.assertEqual(ret, (0, ['Title !', *LABELS[1:]]))
-        t.assertEqual(banner, 'a title is needed: type one, then press enter')
+        t.assertEqual(banner, 'a title is needed: type one, then press ctrl+s')
         t.assertEqual(written(t.source), [])
 
     async def test_refused_fields(t) -> None:

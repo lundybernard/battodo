@@ -1,4 +1,4 @@
-"""End-to-end tests of the Enter that adds a task, and of its write."""
+"""End-to-end tests of the key that adds a task, and of its write."""
 
 from asyncio import get_running_loop
 from functools import partial
@@ -33,6 +33,7 @@ from .form_fields import (
     forms,
     labels,
     no_burst,
+    rest,
     send,
     sent,
     typed,
@@ -51,8 +52,8 @@ LABELS = [
     'Repeat',
     'Description',
 ]
-NO_TITLE = 'a title is needed: type one, then press enter'
-ENTER_AGAIN = 'press enter again to add the task'
+NO_TITLE = 'a title is needed: type one, then press ctrl+s'
+ENTER_AGAIN = 'Press enter again to end the edit.'
 
 
 def record(title: str, name: str = 'a-list', **fields: str) -> dict[str, Any]:
@@ -276,6 +277,7 @@ class AddTests(IsolatedAsyncioTestCase):
             ret = (typed(app), labels(app))
             banner = shown(app, '#banner')
             await fill(pilot, *[''] * len(FULL))
+            await rest(pilot)
             await pilot.press('escape')
             lines = shown(app, 'LineList')
 
@@ -296,7 +298,7 @@ class AddTests(IsolatedAsyncioTestCase):
             await pilot.press('o')
             await fill(pilot, *FULL)
             with SourceLock(t.source):
-                await pilot.press('enter')
+                await pilot.press('ctrl+s')
                 await until(partial(writes, app))
                 await pilot.press('x', 'escape', 'tab', 'enter', 'q')
                 ret = (typed(app), focused(app), app.return_code)
@@ -324,7 +326,7 @@ class AddTests(IsolatedAsyncioTestCase):
                     await pilot.press('o')
                     await fill(pilot, *FULL)
                     with SourceLock(source):
-                        await pilot.press('enter')
+                        await pilot.press('ctrl+s')
                         await until(partial(writes, app))
                         await pilot.press(key)
                         during = app.return_code
@@ -347,7 +349,7 @@ class AddTests(IsolatedAsyncioTestCase):
         async with app.run_test() as pilot:
             await pilot.press('o')
             await fill(pilot, *FULL)
-            await pilot.press('enter')
+            await pilot.press('ctrl+s')
             await until(partial(writes, app))
             await pilot.press('ctrl+q')
             quit_pressed.set()
@@ -444,7 +446,7 @@ class EnterTests(IsolatedAsyncioTestCase):
                     form = app.screen
                     ret = (typed(app)[0], shown(app, '#message'))
                     held = added(source)
-                    app.post_message(key_at(end + 0.25, 'enter'))
+                    app.post_message(key_at(end + 0.25, 'ctrl+s'))
                     await settled(pilot)
                     await sent(pilot, form)
 
@@ -456,13 +458,13 @@ class EnterTests(IsolatedAsyncioTestCase):
             ('more text', 'a', [(2.0, 'b')], 'a b'),
             ('a move, then text', 'a', [(2.0, 'home'), (3.0, 'b')], 'ba'),
             (
-                'an Escape, then text',
+                'an Escape and a new edit, then text',
                 'a',
-                [(2.0, 'escape'), (3.0, 'b')],
+                [(2.0, 'escape'), (3.0, 'enter'), (4.0, 'b')],
                 'ab',
             ),
             # The title of one space is refused.
-            ('an Enter, then text', ' ', [(0.25, 'enter'), (2.0, 'b')], ' b'),
+            ('an Enter, then text', ' ', [(0.25, 'ctrl+s'), (2.0, 'b')], ' b'),
         ):
             with t.subTest(label):
                 app = todo_app(t, t.source)
@@ -527,7 +529,7 @@ class EnterTests(IsolatedAsyncioTestCase):
                         await pilot.press('o')
                         await fill(pilot, 'A new task')
                         with patch('battodo.tui.keys._BURST', 0.25):
-                            app.post_message(key_at(t.start, 'enter'))
+                            app.post_message(key_at(t.start, 'ctrl+s'))
                             app.post_message(key_at(t.start + time, 'ctrl+q'))
                             await unchanged(pilot)
                         ret = app.return_code
@@ -546,7 +548,7 @@ class EnterTests(IsolatedAsyncioTestCase):
             await fill(pilot, 'A new task')
             form = app.screen
             for time in (0.0, 0.5, 1.25, 2.25):
-                app.post_message(key_at(t.start + time, 'enter'))
+                app.post_message(key_at(t.start + time, 'ctrl+s'))
                 await pilot.pause()
                 await sent(pilot, form)
                 await unchanged(pilot)
@@ -559,12 +561,12 @@ class EnterTests(IsolatedAsyncioTestCase):
 
         async with app.run_test() as pilot:
             await pilot.press('o')
-            app.post_message(key_at(t.start, 'enter'))
+            app.post_message(key_at(t.start, 'ctrl+s'))
             await pilot.pause()
             await sent(pilot, app.screen)
             # The later repeats come as fast as the keys of a paste.
             for time in (0.5, 0.53125, 0.5625):
-                app.post_message(key_at(t.start + time, 'enter'))
+                app.post_message(key_at(t.start + time, 'ctrl+s'))
             await settled(pilot)
             banner = shown(app, '#message')
             app.post_message(key_at(t.start + 2, 'b'))
@@ -577,8 +579,8 @@ class EnterTests(IsolatedAsyncioTestCase):
         no_burst(t)
         for label, keys, expected in (
             (
-                'a held Enter',
-                [(0.5, 'enter'), (1.25, 'enter'), (2.25, 'enter')],
+                'a held key of a save, then an Enter',
+                [(0.5, 'ctrl+s'), (1.25, 'ctrl+s'), (2.25, 'enter')],
                 [1, 1, 2],
             ),
             ('another key', [(0.25, 'k'), (0.5, 'enter')], [1, 2]),
@@ -586,6 +588,11 @@ class EnterTests(IsolatedAsyncioTestCase):
                 'a second Enter on the list',
                 [(1.0, 'enter'), (1.5, 'enter')],
                 [2, 3],
+            ),
+            (
+                'an Enter soon after the save',
+                [(0.25, 'enter'), (1.5, 'enter')],
+                [1, 2],
             ),
         ):
             with t.subTest(label):
@@ -596,7 +603,7 @@ class EnterTests(IsolatedAsyncioTestCase):
                     await pilot.press('o')
                     await fill(pilot, 'A new task', '', '9')
                     form = app.screen
-                    app.post_message(key_at(t.start, 'enter'))
+                    app.post_message(key_at(t.start, 'ctrl+s'))
                     await pilot.pause()
                     await sent(pilot, form)
                     # The first line is the title of the list.

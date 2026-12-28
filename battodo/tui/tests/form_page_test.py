@@ -37,7 +37,7 @@ def use_keys(t: TestCase) -> None:
             'battodo.tui.form_page.said',
             autospec=True,
             side_effect=lambda text: text.format(
-                save_line='enter', save='ctrl+s', leave='escape'
+                save='ctrl+s', leave='escape'
             ),
         )
     )
@@ -260,7 +260,7 @@ class AdditionPageTests(TestCase):
                 t.assertEqual(ret, f'press a key again to add the {kind}')
 
     def test_lack(t) -> None:
-        hint = 'a title is needed: type one, then press enter'
+        hint = 'a title is needed: type one, then press ctrl+s'
         for title, expected in (('A task', None), (' ', Lack('title', hint))):
             with t.subTest(title=title):
                 t.page.change = Addition('a-list', title)
@@ -390,7 +390,7 @@ class EditPageTests(TestCase):
 
     def test_lack(t) -> None:
         no_title = Lack(
-            'title', 'a title is needed: type one, then press enter'
+            'title', 'a title is needed: type one, then press ctrl+s'
         )
         no_change = Lack(
             None,
@@ -449,7 +449,7 @@ class AnnotationPageTests(TestCase):
         t.assertEqual(ret, 'press a key again to add the note')
 
     def test_lack(t) -> None:
-        hint = 'a note is needed: type one, then press enter'
+        hint = 'a note is needed: type one, then press ctrl+s'
         for text, expected in (('A note', None), (' ', Lack('text', hint))):
             with t.subTest(text=text):
                 t.page.change = Annotation('a-list', 'ab12cd', 'A task', text)

@@ -16,12 +16,10 @@ REPEAT = 1.0
 # A terminal that does not mark a paste sends it as keys, and each of them
 # comes within this time after the one before it.
 _BURST = 0.05
-# The actions that send a form.
-_SAVE = ('save_line', 'save')
 # The actions that start the edit of a line.
 _START = ('edit_line', 'edit_line_key')
 # The actions that wait for the text of a paste.
-_WAITING = (*_SAVE, *_START)
+_WAITING = ('save', 'end_line', *_START)
 # The name that Textual gives a line feed.
 _LINE_FEED = 'ctrl+j'
 # The actions that can come right before a tick: those that move the cursor,
@@ -71,7 +69,7 @@ class FormKeys:
 
     @property
     def wait(self) -> float:
-        """How long a save waits for the text of a paste."""
+        """How long a key that waits does so for the text of a paste."""
         return _BURST
 
     def role(
@@ -85,8 +83,7 @@ class FormKeys:
     ) -> Role:
         """What the next key does.
 
-        No user presses a key within the wait of a save or of a start, so
-        every key there belongs to a paste.
+        No user presses a key within the wait, so each one belongs to a paste.
 
         Parameters
         ----------
@@ -100,7 +97,7 @@ class FormKeys:
             Whether the field of the key holds several lines.
         once : bool
             Whether a repeat of this key does nothing, as for each key that
-            saves, starts an edit or goes back.
+            waits or goes back.
         """
         last_name, pause = self._last_name, time - self._last_time
         self._last_name, self._last_time = name, time
@@ -110,12 +107,13 @@ class FormKeys:
         if asked is Role.LINE:
             return Role.DROP if self._starts else Role.LINE
         waits = asked is not Role.PASS
-        repeats = again and (once or waits or name in names('leave'))
+        leaves = not edits and name in names('leave')
+        repeats = again and (once or waits or leaves)
         holds, self._repeats = repeats and self._repeats, repeats
         if holds:
             return Role.DROP
         if name == _LINE_FEED or (waits and pause < _BURST):
-            # The Enter that sends the form can follow at once: it is no
+            # The Enter that ends the edit can follow at once: it is no
             # repeat of a line break.
             self._last_name = _LINE_FEED
             return Role.BREAK
@@ -143,8 +141,10 @@ def _asked(name: str, *, edits: bool, lines: bool) -> Role:
     """What a key asks for, without the keys around it."""
     if edits and lines and name in ('enter', _LINE_FEED):
         return Role.LINE
-    if name in names(*(_SAVE if edits else ('save',))):
+    if name in names('save'):
         return Role.SEND
+    if edits and name in names('end_line'):
+        return Role.END
     if not edits and name in names(*_START):
         return Role.START
     return Role.PASS

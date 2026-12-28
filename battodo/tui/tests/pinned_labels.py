@@ -85,6 +85,7 @@ PINNED_HEADINGS = {
     'paste_refused': (
         'Nothing is pasted. Press {edit_line} to edit this line first.'
     ),
+    'end_again': 'Press {end_line} again to end the edit.',
     'read_again': 'The source is read again.',
     'every_list': 'Every list shows.',
     'lists_of_view': 'The usual lists show again.',

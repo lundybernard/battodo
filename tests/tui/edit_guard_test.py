@@ -20,7 +20,7 @@ from .closes import (
     written,
 )
 from .edit_subtask_test import WAIT as WAIT_SUBTASK
-from .form_fields import edit, forms, sent, typed
+from .form_fields import edit, forms, rest, sent, typed
 from .outline_test import TASK, THREE
 from .subtask_form_test import GONE
 from .tick_test import WAIT, a_key, press_at
@@ -95,6 +95,8 @@ class EditGuardTests(IsolatedAsyncioTestCase):
                 async with app.run_test(size=(80, 24)) as pilot:
                     await pilot.press('j', 'enter')
                     for time, name in keys:
+                        if name == 'escape':
+                            await rest(pilot)
                         await press_at(pilot, t.start + time, name)
                     await unchanged(pilot)
                     ret = (forms(app), shown(app, '#message'))
@@ -206,7 +208,7 @@ class EditGuardTests(IsolatedAsyncioTestCase):
             form = app.screen
             await edit(pilot)
             # The form is painted by the real clock, before these times.
-            for time, name in ((1.0, 'a'), (4.0, 'enter')):
+            for time, name in ((1.0, 'a'), (4.0, 'ctrl+s')):
                 app.post_message(key_at(t.start + time, name))
                 await pilot.pause()
                 await sent(pilot, form)

@@ -22,7 +22,7 @@ from .closes import (
     until,
     written,
 )
-from .form_fields import forms, sent, typed
+from .form_fields import forms, in_field, rest, sent, typed
 from .outline_test import TASK, THREE, under_cursor
 from .subtask_form_test import GONE
 from .tick_test import SECOND, SIZES, WAIT, a_key, press_at
@@ -91,30 +91,32 @@ class SubtaskGuardTests(IsolatedAsyncioTestCase):
             await press_at(pilot, t.start + 1, 'a')
             write(t.source, 'a-list', TASK.replace('task', 'chore'), *THREE)
             form = app.screen
-            app.post_message(key_at(t.start + 2, 'enter'))
+            app.post_message(key_at(t.start + 2, 'ctrl+s'))
             await until(lambda: app._session.writes)
             await until(lambda: not app._session.writes)
             for time, name in (
-                (7, 'enter'),
+                (7, 'ctrl+s'),
                 (8.25, 'b'),
-                (8.5, 'enter'),
+                (8.5, 'ctrl+s'),
                 (8.75, 'escape'),
-                (8.875, 'enter'),
+                (8.875, 'ctrl+s'),
             ):
+                if name == 'escape':
+                    await rest(pilot)
                 app.post_message(key_at(t.start + time, name))
                 await pilot.pause()
                 await sent(pilot, form)
             await unchanged(pilot)
             hint = shown(app, '#banner').splitlines()[-1]
             early = len(written(t.source))
-            app.post_message(key_at(t.start + 10, 'enter'))
+            app.post_message(key_at(t.start + 10, 'ctrl+s'))
             await pilot.pause()
             await sent(pilot, form)
 
-        # An Enter that comes too soon still takes the question back.
+        # A save that comes too soon still takes the question back.
         t.assertEqual(
             hint,
-            "enter again to add it to the task 'A chore' of the list 'a-list'",
+            "ctrl+s again to add it to the task 'A chore' of the list 'a-list'",
         )
         t.assertEqual((early, len(written(t.source))), (0, 1))
 
@@ -165,15 +167,14 @@ class SubtaskGuardTests(IsolatedAsyncioTestCase):
             await pilot.press('j', 'enter')
             for place, name in enumerate('go to oslo'):
                 await press_at(pilot, t.start + place * 0.625, name)
-            form = app.screen
-            app.post_message(key_at(t.start + 6.25, 'enter'))
-            await pilot.pause()
-            await sent(pilot, form)
-            line = under_cursor(app)
+            await press_at(pilot, t.start + 6.25, 'enter')
+            await unchanged(pilot)
+            ret = (forms(app), typed(app)[0], in_field(app))
 
         # A known limit: each pause is long enough for an o to open the form.
-        t.assertEqual(line, ('[ ] to oslo', 'painted'))
-        t.assertEqual(len(written(t.source)), 1)
+        # The Enter of the line only ends the edit.
+        t.assertEqual(ret, (1, ' to oslo', False))
+        t.assertEqual(written(t.source), [])
 
     async def test_paste(t) -> None:
         before = file_texts(t.source)
@@ -210,7 +211,7 @@ class SubtaskGuardTests(IsolatedAsyncioTestCase):
             await press_at(pilot, t.start, 'o')
             form = app.screen
             # The form is painted by the real clock, before these times.
-            for time, name in ((1.0, 'a'), (4.0, 'enter')):
+            for time, name in ((1.0, 'a'), (4.0, 'ctrl+s')):
                 app.post_message(key_at(t.start + time, name))
                 await pilot.pause()
                 await sent(pilot, form)
@@ -232,6 +233,8 @@ class SubtaskGuardTests(IsolatedAsyncioTestCase):
         async with app.run_test(size=(200, 24)) as pilot:
             await pilot.press('j', 'enter')
             for time, name in ((0.0, 'o'), (1.0, 'escape'), (4.0, ' ')):
+                if name == 'escape':
+                    await rest(pilot)
                 await press_at(pilot, t.start + time, name)
             await unchanged(pilot)
             ret = (forms(app), shown(app, '#message'))

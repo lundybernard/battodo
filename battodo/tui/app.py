@@ -39,7 +39,6 @@ _QUIET = 0.5
 # the two keys, and the row of the second one.
 _PAIRS = {
     'edit': ('/', 'edit_subtask'),
-    'save_line': (' ', 'save'),
 }
 
 

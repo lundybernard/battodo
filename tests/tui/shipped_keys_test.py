@@ -27,11 +27,11 @@ from .outline_test import TASK, THREE
 LINES = ('down', 'up', 'first', 'last')
 PAGE = (*LINES, 'banner_down', 'banner_up', 'read_again', 'help', 'quit')
 FORM = (
-    'leave',
     'form_banner_down',
     'form_banner_up',
     'next_field',
     'previous_field',
+    'save',
 )
 MODIFIERS = {'alt', 'ctrl', 'hyper', 'meta', 'shift', 'super'}
 # Each page: the actions, or the fixed keys, that open it, and the actions
@@ -67,12 +67,12 @@ PAGES = {
     ),
     'line of a form': (
         ('down', 'enter', 'edit'),
-        (*FORM, *LINES, 'edit_line_key', 'save'),
+        (*FORM, *LINES, 'edit_line_key', 'leave'),
     ),
-    'form': (('add',), FORM),
+    'form': (('add',), (*FORM, 'end_edit')),
     'description': (
         ('down', 'enter', 'edit', 'previous_field', 'edit_line'),
-        (*FORM, 'save'),
+        (*FORM, 'end_edit'),
     ),
 }
 
@@ -84,7 +84,7 @@ class PagesTests(TestCase):
         # The Enter of these rows never changes.
         ret = {
             'edit_line',
-            'save_line',
+            'end_line',
             *(row for _, rows in PAGES.values() for row in rows),
         }
         t.assertEqual(ret, set(TABLE))
@@ -215,7 +215,9 @@ class ShippedKeysTests(IsolatedAsyncioTestCase):
 
     def test_letters(t) -> None:
         # A form reads these keys before its field types them.
-        for key in names('save', 'leave', 'next_field', 'previous_field'):
+        for key in names(
+            'save', 'leave', 'end_edit', 'next_field', 'previous_field'
+        ):
             with t.subTest('a field can type each letter', key=key):
                 ret = character(key) or '\x00'
                 t.assertFalse(ret.isprintable())

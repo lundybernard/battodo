@@ -32,7 +32,7 @@ OPEN = ('j', 'enter', 'e')
 START = ('pageup', 'home')
 # What Textual makes of each character that is no text.
 NAMES = {'\r': 'enter', '\t': 'tab', '\x13': 'ctrl+s'}
-AGAIN = 'press enter again to save the task'
+AGAIN = 'Press enter again to end the edit.'
 REDUCED = (
     'The list keeps no blank line, no indent and no tab of a description.'
 )
@@ -93,7 +93,7 @@ class DescriptionTests(IsolatedAsyncioTestCase):
             messages = (shown(app, '#banner'), shown(app, '#message'))
 
         t.assertEqual(lines, ['One [b]line', 'Two', ''])
-        t.assertEqual((place, keys), ((1, 3), ['^s Save', 'esc Back']))
+        t.assertEqual((place, keys), ((1, 3), ['^s Save', 'esc Done']))
         # The box shows each line break as one.
         t.assertEqual(note, '')
         t.assertEqual(ret, ('One [b]line\nTwox\ny\nz', 1))

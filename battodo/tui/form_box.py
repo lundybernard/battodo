@@ -25,7 +25,10 @@ FIELDS = 'FormField, FormBox'
 class FormBox(TextArea):
     """A text of several lines. It gives each key to `receive` first."""
 
-    BINDINGS: ClassVar[list[BindingType]] = [bound('save', 'screen.send')]
+    BINDINGS: ClassVar[list[BindingType]] = [
+        bound('save', 'screen.send'),
+        bound('end_edit', 'screen.end_edit'),
+    ]
     document: '_ShownDocument'
 
     def __init__(

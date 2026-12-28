@@ -58,7 +58,7 @@ class UnchangedTests(IsolatedAsyncioTestCase):
 
     async def test_late_write(t) -> None:
         async with t.app.run_test() as pilot:
-            # An Enter waits a shorter time before it sends a form.
+            # A key waits a shorter time before it sends a form.
             get_running_loop().call_later(0.3, t.app.start, 1)
             await unchanged(pilot)
             ret = t.app.ended

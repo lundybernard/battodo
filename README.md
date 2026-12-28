@@ -166,11 +166,12 @@ screen of 20 columns or more.
 | `↓`, `↑` | in a field of one line: go to the next field, or the one before |
 | `enter` | on a line of a form: edit its field |
 | `e` or `i` | on a line of a form: edit its field too |
+| `enter` | in a field of one line: end the edit, and keep the text |
+| `escape` | in each field: end the edit, and keep the text |
 | `tab` | in a form: go to the next line or field |
 | `shift+tab` | in a form: go to the line or the field before |
-| `enter` | save, from a field of one line. Start a line in a description |
-| `ctrl+s` | save, from any field |
-| `escape` | go back. If you changed a field, press it again after a second |
+| `ctrl+s` | save, from any line or field |
+| `escape` | on a line: go back. After a change, press it again after a second |
 | `ctrl+↓` | scroll a long message at the top down |
 | `ctrl+↑` | scroll a long message at the top up |
 | `ctrl+c` or `ctrl+q` | quit. While text is selected, `ctrl+c` copies it |
