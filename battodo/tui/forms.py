@@ -254,12 +254,17 @@ class FormScreen(FreshScreen[None]):
 
         It can go only while the hint of the same `action` stands.
         """
-        if self._asked == action or not self._filled.is_touched:
+        if self._asked == action or not self._is_changed:
             return True
         self._asked = action
         self.accept()
         self._say(hint)
         return False
+
+    @property
+    def _is_changed(self) -> bool:
+        """Whether the user would lose a text with the form."""
+        return any(row.is_changed for row in self._rows)
 
     def _take_back(self) -> None:
         """Take the question back: the last key was no answer to it."""

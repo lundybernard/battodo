@@ -42,6 +42,11 @@ class FormRow(Horizontal):
         return self._input.raw_text
 
     @property
+    def is_changed(self) -> bool:
+        """Whether the user would lose a text of this row with the form."""
+        return self.field.is_changed(self.text)
+
+    @property
     def is_replaced(self) -> bool:
         """Whether the field shows another character than the user typed."""
         return self._input.is_replaced

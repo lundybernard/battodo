@@ -82,6 +82,33 @@ class FieldTests(TestCase):
                 ret = Field(name, '', '', '').has_lines
                 t.assertIs(ret, expected)
 
+    def test_is_changed(t) -> None:
+        for name, stored, text, expected in (
+            ('title', '', '', False),
+            ('title', '', ' ', True),
+            ('title', 'A task', 'A task', False),
+            ('title', 'A task', '', True),
+            ('description', '', '\n ', False),
+            ('description', 'a', 'a\n', False),
+            ('description', 'a\tb', 'a\tb', False),
+            ('description', 'a', 'a\nb', True),
+        ):
+            with t.subTest(name=name, stored=stored, text=text):
+                # The form can hold another text than the task.
+                field = Field(name, '', '', 'typed', stored)
+                ret = field.is_changed(text)
+                t.assertIs(ret, expected)
+
+    def test_written(t) -> None:
+        for label, name, text, expected in (
+            ('a field of one line', 'title', ' A\tb', ' A\tb'),
+            ('a new description', 'description', 'e\n\n  f\n', 'e\nf'),
+            ('the stored one keeps its tab', 'description', 'g\th', 'g\th'),
+        ):
+            with t.subTest(label):
+                ret = Field(name, '', '', '', 'g\th').written(text)
+                t.assertEqual(ret, expected)
+
 
 class WrittenLinesTests(TestCase):
     """Unit tests for battodo.tui.form_page.written_lines."""
@@ -234,25 +261,6 @@ class AdditionPageTests(TestCase):
                 ret = t.page.lack
                 t.assertEqual(ret, expected)
 
-    def test_is_touched(t) -> None:
-        with t.subTest('no text'):
-            ret = t.page.is_touched
-            t.assertIs(ret, False)
-
-        for addition in (
-            Addition('a-list', title=' '),
-            Addition('a-list', due=' '),
-            Addition('a-list', priority=' '),
-            Addition('a-list', tags=' '),
-            Addition('a-list', loe=' '),
-            Addition('a-list', repeat=' '),
-            Addition('a-list', description=' '),
-        ):
-            with t.subTest(addition):
-                t.page.change = addition
-                ret = t.page.is_touched
-                t.assertIs(ret, True)
-
 
 class EditPageTests(TestCase):
     """Unit tests for battodo.tui.form_page.EditPage."""
@@ -260,6 +268,15 @@ class EditPageTests(TestCase):
     def setUp(t) -> None:
         use_keys(t)
         pin_labels(t)
+        t.stored = {
+            'title': 'A stored\x1btask',
+            'due': 'old b',
+            'priority': 'old c',
+            'tags': 'old d',
+            'loe': 'old e',
+            'repeat': 'old f',
+            'description': 'g\th',
+        }
         t.change = Mock(
             spec=[
                 'has_title',
@@ -281,7 +298,7 @@ class EditPageTests(TestCase):
             is_subtask=False,
             kind='task',
             list_name='a\tlist',
-            stored=Mock(spec=['title'], title='A stored\x1btask'),
+            stored=Mock(spec=list(t.stored), **t.stored),
             title='A\x1b',
             due='b',
             priority='c',
@@ -293,12 +310,15 @@ class EditPageTests(TestCase):
         t.page = EditPage(t.change, 'agent', sentinel.write)
 
     def test_fields(t) -> None:
-        title, due, priority, *rest = FIELDS
         hint = 'enter starts a line, ctrl+s saves'
         description = Field('description', 'Description', hint, 'g\nh')
+        title, due, priority, *rest = (
+            replace(field, stored=t.stored[field.name])
+            for field in (*FIELDS, description)
+        )
         for is_subtask, expected in (
-            (False, (title, due, priority, *rest, description)),
-            (True, (title, due, *rest, description)),
+            (False, (title, due, priority, *rest)),
+            (True, (title, due, *rest)),
         ):
             with t.subTest(is_subtask=is_subtask):
                 t.change.is_subtask = is_subtask
@@ -325,8 +345,7 @@ class EditPageTests(TestCase):
             'loe': 'e',
             'repeat': 'f',
         }
-        stored = Mock(spec=['description'], description='g\th')
-        task = ('a-list', 'ab12cd', stored)
+        task = ('a-list', 'ab12cd', t.change.stored)
         old: dict[str, Any] = dict.fromkeys([*texts, 'description'], 'x')
         t.page.change = Edit(*task, **old, is_subtask=True)
         for label, typed, expected in (
@@ -381,13 +400,6 @@ class EditPageTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
-    def test_is_touched(t) -> None:
-        for expected in (True, False):
-            with t.subTest(expected):
-                t.change.is_changed = expected
-                ret = t.page.is_touched
-                t.assertIs(ret, expected)
-
 
 class AnnotationPageTests(TestCase):
     """Unit tests for battodo.tui.form_page.AnnotationPage."""
@@ -429,13 +441,6 @@ class AnnotationPageTests(TestCase):
                 t.page.change = Annotation('a-list', 'ab12cd', 'A task', text)
                 ret = t.page.lack
                 t.assertEqual(ret, expected)
-
-    def test_is_touched(t) -> None:
-        for text, expected in (('', False), (' ', True)):
-            with t.subTest(text=text):
-                t.page.change = Annotation('a-list', 'ab12cd', 'A task', text)
-                ret = t.page.is_touched
-                t.assertIs(ret, expected)
 
 
 def task_page() -> AdditionPage:

@@ -38,12 +38,15 @@ class Field:
         empty.
     text : str
         The raw text of the change, which a widget must filter.
+    stored : str
+        The raw text that the task holds. It is empty for a new task or note.
     """
 
     name: str
     label: str
     hint: str
     text: str
+    stored: str = ''
 
     def reduces(self, text: str) -> bool:
         """Whether a save changes the lines or the spaces of `text`.
@@ -63,6 +66,19 @@ class Field:
     def has_lines(self) -> bool:
         """Whether the text can hold several lines."""
         return self.name == 'description'
+
+    def is_changed(self, text: str) -> bool:
+        """Whether a save of `text` gives the task another text."""
+        return self.written(text) != self.stored
+
+    def written(self, text: str) -> str:
+        """The text as its list keeps it.
+
+        The stored one stays as it is, with each tab that it holds.
+        """
+        if not self.has_lines or text == self.stored:
+            return text
+        return written_lines(text)
 
 
 def written_lines(text: str) -> str:
@@ -163,8 +179,17 @@ class FormPage(ABC, Generic[C]):
 
     def _field(self, name: str) -> Field:
         """The field with this name, and with the text of the change."""
-        text = getattr(self.change, name)
-        return Field(name, LABELS[name], said(_HINTS[name]), text)
+        return Field(
+            name,
+            LABELS[name],
+            said(_HINTS[name]),
+            text=getattr(self.change, name),
+            stored=self._stored_text(name),
+        )
+
+    def _stored_text(self, name: str) -> str:
+        """What the task holds in the field with this name."""
+        return ''
 
     @property
     @abstractmethod
@@ -198,14 +223,10 @@ class FormPage(ABC, Generic[C]):
     def filled(self, texts: Mapping[str, Any]) -> Self:
         """The page with `texts` in the fields that they name."""
         written: dict[str, Any] = {
-            name: self._written(text) if name == 'description' else text
+            name: self._field(name).written(text)
             for name, text in texts.items()
         }
         return self._with(replace(self.change, **written))
-
-    def _written(self, description: str) -> str:
-        """The description as its list keeps it."""
-        return written_lines(description)
 
     def _with(self, change: C) -> Self:
         """The same kind of page, for another change."""
@@ -215,11 +236,6 @@ class FormPage(ABC, Generic[C]):
     @abstractmethod
     def lack(self) -> Lack | None:
         """What the change needs first, or None if the form can send it."""
-
-    @property
-    @abstractmethod
-    def is_touched(self) -> bool:
-        """Whether the user would lose a text with the form."""
 
     def write(self) -> Outcome:
         """Write the change. It can run in a thread beside the screens."""
@@ -262,11 +278,6 @@ class AdditionPage(FormPage[Addition]):
             return None
         return Lack('title', said(_NO_TITLE))
 
-    @property
-    def is_touched(self) -> bool:
-        """Whether a field holds a text."""
-        return any(getattr(self.change, field.name) for field in self.fields)
-
 
 def _task_names(*, is_subtask: bool) -> set[str]:
     """The name of each field of a task. A subtask takes no priority."""
@@ -284,6 +295,11 @@ class EditPage(FormPage[Edit]):
         """The name of each field of the stored task."""
         return _task_names(is_subtask=self.change.is_subtask)
 
+    def _stored_text(self, name: str) -> str:
+        """What the task holds in the field with this name."""
+        text: str = getattr(self.change.stored, name)
+        return text
+
     @property
     def replaced(self) -> str:
         """What the form says of a field that shows another character."""
@@ -291,15 +307,6 @@ class EditPage(FormPage[Edit]):
             f'{super().replaced} A description can show a line break instead, '
             'and an edit of the description stores the line break.'
         )
-
-    def _written(self, description: str) -> str:
-        """The description as its list keeps it.
-
-        The stored one stays as it is, with each tab that it holds.
-        """
-        if description == self.change.stored.description:
-            return description
-        return super()._written(description)
 
     @property
     def target(self) -> Block:
@@ -326,11 +333,6 @@ class EditPage(FormPage[Edit]):
         if not self.change.is_changed:
             return Lack(None, said(_NO_CHANGE))
         return None
-
-    @property
-    def is_touched(self) -> bool:
-        """Whether a text differs from the stored one."""
-        return self.change.is_changed
 
 
 class AnnotationPage(FormPage[Annotation]):
@@ -364,8 +366,3 @@ class AnnotationPage(FormPage[Annotation]):
         if self.change.has_text:
             return None
         return Lack('text', said(_NO_NOTE))
-
-    @property
-    def is_touched(self) -> bool:
-        """Whether the field holds a text."""
-        return bool(self.change.text)
