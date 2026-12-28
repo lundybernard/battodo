@@ -610,3 +610,19 @@ class StallTests(IsolatedAsyncioTestCase):
 
                 t.assertEqual(ret, (1, 0, False))
                 t.assertEqual(file_texts(t.source), before)
+
+    async def test_other_line(t) -> None:
+        app, start = todo_app(t, t.source), after_real_keys()
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press(*FIELDS['an edit of a task'])
+            before = typed(app)
+            paste = Paste('pasted')
+            paste.time = start + 4
+            for event in (key_at(start, 'j'), key_at(start + 2, 'enter')):
+                app.post_message(event)
+            app.post_message(paste)
+            await unchanged(pilot)
+            ret = (focused(app), in_field(app), typed(app))
+
+        t.assertEqual(ret, (1, True, before))
