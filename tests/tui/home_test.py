@@ -319,6 +319,17 @@ class EmptyPageTests(IsolatedAsyncioTestCase):
                     )
                     t.assertEqual((before, after), (False, False))
 
+    async def test_late_lines(t) -> None:
+        app = todo_app(t, home_source(t))
+
+        async with app.run_test() as pilot:
+            # As after an `enter`, then a key that fills the page.
+            app.screen.query_one(LineList).post_message(LineList.NoLine())
+            await pilot.pause()
+            ret = app.screen.query_one('#hint').display
+
+        t.assertFalse(ret)
+
     async def test_moves(t) -> None:
         app = todo_app(t, empty_list(t))
 

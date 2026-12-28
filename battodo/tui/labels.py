@@ -33,6 +33,9 @@ LABELS = {
 # The headings of the task page, the forms, the questions and the history. The
 # task page also reads `description` and `subtasks` of `LABELS`. A question
 # before the last tick joins several rows. `counted` puts a number in `{count}`.
+# The last rows are the next step on an empty home page, the text for a key
+# without a line, and the one for a missing source. `said` puts a key in a name
+# such as `{add}`.
 HEADINGS = {
     'fields': 'Fields',
     'notes': 'Notes',
@@ -67,6 +70,23 @@ HEADINGS = {
     'reopen_one': 'Open this subtask again, and the ticked task above it?',
     'reopen_many': (
         'Open this subtask again, and the {count} ticked tasks above it?'
+    ),
+    'no_list': (
+        'This source has no list. To make one:\n'
+        'btodo list <list> create\n'
+        'Then press {read_again} to read the source again.'
+    ),
+    'no_open_task': (
+        'No task is open. Press {every_list} to show every list, then {add}'
+        ' to add a task.'
+    ),
+    'no_open_task_shown': (
+        'No task is open. Press {add} to add a task to the list under the'
+        ' cursor.'
+    ),
+    'no_line': 'No list or task is under the cursor.',
+    'no_source': (
+        "'{path}' is not a btodo source: run btodo init, or correct source_dir"
     ),
 }
 # What each event of a history did to the task. The type of the event stands

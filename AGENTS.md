@@ -23,8 +23,9 @@ project template, so its design rules are stricter than its size suggests.
   `task_text.py` import Textual.
   `tui.tcss` holds the colours and the boxes of the widgets, and `COLUMNS` in
   `models.py` the columns of a list. In `labels.py`, `LABELS` holds the label
-  of each field, `HEADINGS` the questions and the headings of a task, a form
-  and a history, and `HEADLINES` the headline of each event of a history.
+  of each field, `HEADINGS` the questions, the headings of a task, a form and a
+  history, and the texts of an empty page, and `HEADLINES` the headline of each
+  event of a history.
   `TABLE` in `key_table.py` holds the keys of each action. No other module
   names a key that can change: a binding takes its row by `bound`, a guard by
   `names`, and a hint by `said`. `tests/tui/look_test.py` pins the text of the

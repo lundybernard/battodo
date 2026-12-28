@@ -12,6 +12,8 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from ..view import Category, Row, Selection
+from .key_table import said
+from .labels import HEADINGS
 from .session import Answer
 from .text import one_line, shortened
 
@@ -53,10 +55,14 @@ class HomePage:
 
     @property
     def note(self) -> str:
-        """What stands in place of tasks where no list has an open one."""
+        """The next step of the user, where no list has an open task."""
         if self._view.value is None or not self._view.value.empty:
             return ''
-        return _NO_TASK
+        if not self._view.value.every_category:
+            return said(HEADINGS['no_list'])
+        # The key that shows every list also hides them again.
+        row = 'no_open_task_shown' if self._every_list else 'no_open_task'
+        return said(HEADINGS[row])
 
     @property
     def lines(self) -> list['Line']:

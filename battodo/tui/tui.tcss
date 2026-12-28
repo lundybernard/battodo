@@ -54,6 +54,12 @@ LinePane > #heading {
     text-style: bold;
 }
 
+/* It tells the user the next step, so no part of it is cut. */
+LinePane > #note {
+    text-wrap: wrap;
+    text-overflow: fold;
+}
+
 LinePane > #columns {
     color: $text-muted;
 }

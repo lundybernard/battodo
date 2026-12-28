@@ -14,6 +14,7 @@ from textual.containers import Vertical
 from textual.content import Content
 from textual.css.styles import RulesMap
 from textual.events import Key
+from textual.message import Message
 from textual.strip import Strip
 from textual.style import Style
 from textual.visual import RenderOptions, Visual
@@ -22,6 +23,7 @@ from textual.widgets.option_list import Option
 
 from .addition import Addition
 from .key_table import TABLE, names, said
+from .labels import HEADINGS
 from .models import (
     COLUMNS,
     GAP,
@@ -70,11 +72,20 @@ class LineScreen(PageScreen):
 
     def refuse(self, key: Key) -> None:
         """Say how a key that the screen did not take can open the form."""
-        self._pane.show_hint()
+        if self._target is None:
+            self._refuse_no_line()
+        else:
+            self._pane.show_hint(said(WAIT_TO_ADD))
+
+    def _refuse_no_line(self) -> None:
+        """Say that a key has no line to act on."""
+        self._pane.show_hint(HEADINGS['no_line'])
 
     def action_add(self) -> None:
-        """Ask the program for the form, if there is a list for the task."""
-        if self._target is not None:
+        """Ask the program for the form, or say that no list gets the task."""
+        if self._target is None:
+            self._refuse_no_line()
+        else:
             self.post_message(self.AddAsked(self, Addition(self._target)))
 
     @property
@@ -108,6 +119,15 @@ class LineScreen(PageScreen):
             self.app.push_screen(ListScreen(self._session, line.list_name))
         else:
             self.app.push_screen(TaskScreen(self._session, line.key))
+
+    def on_line_list_no_line(self) -> None:
+        """Say why a key opened nothing.
+
+        A later key can fill the page before this message arrives, and the
+        text is then false.
+        """
+        if self._pane.list_name is None:
+            self._refuse_no_line()
 
 
 class HomeScreen(LineScreen):
@@ -160,7 +180,7 @@ class LinePane(Vertical):
     def __init__(self) -> None:
         super().__init__()
         self._banner = Banner()
-        self._hint = Static(said(WAIT_TO_ADD), id='hint')
+        self._hint = Static(id='hint')
         self._heading = Static(id='heading')
         self._note = Static(id='note')
         self._lines = LineList()
@@ -183,8 +203,9 @@ class LinePane(Vertical):
         self._note.display = bool(page.note)
         self._lines.show(page.lines)
 
-    def show_hint(self) -> None:
-        """Show the hint of an early key, until the pane shows a page again."""
+    def show_hint(self, text: str) -> None:
+        """Show why a key did nothing, until the pane shows a page again."""
+        self._hint.update(Content(text))
         self._hint.display = True
         self._lines.reveal()
 
@@ -212,6 +233,16 @@ class LineList(OptionList):
         # move `Open` to the start of the footer.
         Binding(','.join(TABLE['open'].fixed), 'select', show=False),
     ]
+
+    class NoLine(Message):
+        """The user opens the line under the cursor, and there is none."""
+
+    def action_select(self) -> None:
+        """Open the line under the cursor, or tell the screen of none."""
+        if self.line is None:
+            self.post_message(self.NoLine())
+        else:
+            super().action_select()
 
     def show(self, lines: Sequence[Line]) -> None:
         """Show `lines`, and keep the cursor on its line."""

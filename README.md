@@ -40,6 +40,13 @@ and the front end that the record gives. On each of the four, `?` shows the
 keys of that page, with those that the line of keys at the bottom has no room
 for.
 
+At the first start, the home screen names the next step. If the directory is
+no source, the top of the screen names `btodo init`. If the source has no list,
+the screen shows `btodo list <list> create`, because the UI makes no list.
+Press `r` after either command. If no task is open, the screen names the key
+that shows every list and the key that adds a task. A key that needs a list or
+a task under the cursor says so where there is none.
+
 | Key | Action |
 | --- | --- |
 | `j` or `↓` | move down |
@@ -314,6 +321,8 @@ This table names the place of each kind of change in `battodo/tui/`:
 | the heading `Description` or `Subtasks` | the same line in `LABELS` |
 | another heading of a task or of a form | `HEADINGS` in `labels.py` |
 | a question, or the heading of a history | `HEADINGS` in `labels.py` |
+| the next step on an empty home screen | `HEADINGS` in `labels.py` |
+| the text for a key without a line | `HEADINGS` in `labels.py` |
 | the headline of an event in a history | `HEADLINES` in `labels.py` |
 | the width of the labels | `LABEL_WIDTH` in `labels.py` |
 | a colour, a border or another size | the rule in `tui.tcss` |
