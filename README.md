@@ -34,10 +34,11 @@ pixi run --locked --environment tui btodo-tui
 
 It has four screens. The home screen shows what `btodo view` shows. From
 there, the title of a list or its count of more tasks opens the list in full.
-A task opens its fields, its description, its subtasks, and its notes. Its
-history shows what each event changed, and the name and the front end that the
-record gives. On each of the four, `?` shows the keys of that page, with those
-that the line of keys at the bottom has no room for.
+A task opens its fields, its description, its subtasks, and its notes. The
+history of a task or of a subtask shows what each event changed, and the name
+and the front end that the record gives. On each of the four, `?` shows the
+keys of that page, with those that the line of keys at the bottom has no room
+for.
 
 | Key | Action |
 | --- | --- |
@@ -73,7 +74,7 @@ goes up to the fields. A second `G` goes to the end of the notes, and a second
 `g` to the title. While the cursor stands above the screen, `k` scrolls up by
 one line, so you can read the notes upward. While the cursor stands below the
 screen, `j` scrolls down by one line. A click puts the cursor on a subtask. The
-keys `d`, `x`, `e` and `n` act on the task of the page, not on the subtask
+keys `d`, `x`, `e`, `n` and `i` act on the task of the page, not on the subtask
 under the cursor. After a new read, the cursor stands on the same subtask, or
 on the nearest one that is left.
 
@@ -259,11 +260,17 @@ too, as it can add a subtask after an `o`.
 
 An `N` opens the same form for the subtask under the cursor, after the same
 time without a key. After the save, the cursor stands on that subtask. The page
-shows no note of a subtask: its
-[history on the command line](#history-of-a-task) does. A ticked subtask, a
-subtask without an id and a task without a subtask open no form, and the top of
-the screen says why. If a new read moved the cursor to another subtask, the
-first `N` only tells you so.
+shows no note of a subtask: its history does. A ticked subtask, a subtask
+without an id and a task without a subtask open no form, and the top of the
+screen says why. If a new read moved the cursor to another subtask, the first
+`N` only tells you so.
+
+An `I` opens the history of the subtask under the cursor, open or ticked, with
+its notes and its changes. The history of the task does not show them. The key
+needs no wait, because it writes nothing. `h` or `escape` goes back to the same
+subtask. A subtask without an id and a task without a subtask open no history,
+and the top of the screen says why. If a new read moved the cursor to another
+subtask, the first `I` only tells you so.
 
 A field shows one `�` for each character that a screen cannot show, and the
 form tells you so. The stored text keeps the character itself. The form
