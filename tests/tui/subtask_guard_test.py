@@ -6,7 +6,6 @@ Each key has a time of its own, so no test waits for one.
 from asyncio import sleep
 from time import monotonic
 from unittest import IsolatedAsyncioTestCase
-from unittest.mock import patch
 
 from textual.events import Paste
 
@@ -17,6 +16,7 @@ from .closes import (
     after_real_keys,
     exact_paint_time,
     key_at,
+    paint_after_write,
     settled,
     unchanged,
     until,
@@ -82,10 +82,7 @@ class SubtaskGuardTests(IsolatedAsyncioTestCase):
             t.assertEqual(ret, (0, GONE))
 
     async def test_changed_parent(t) -> None:
-        clock = t.enterContext(
-            patch('battodo.tui.page_screen.monotonic', autospec=True)
-        )
-        clock.return_value = 0.0
+        paint_after_write(t, t.start + 8)
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
@@ -94,7 +91,6 @@ class SubtaskGuardTests(IsolatedAsyncioTestCase):
             await press_at(pilot, t.start + 1, 'a')
             write(t.source, 'a-list', TASK.replace('task', 'chore'), *THREE)
             form = app.screen
-            clock.return_value = t.start + 8
             app.post_message(key_at(t.start + 2, 'enter'))
             await until(lambda: app._session.writes)
             await until(lambda: not app._session.writes)

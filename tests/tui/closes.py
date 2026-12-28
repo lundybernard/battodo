@@ -16,6 +16,8 @@ from textual.events import Key
 from textual.pilot import Pilot
 
 from battodo.tui.app import TodoApp
+from battodo.tui.forms import FormScreen
+from battodo.tui.outcome import Outcome
 from battodo.tui.question_screen import QuestionScreen
 from tests.sources import source_dir, write
 
@@ -114,6 +116,27 @@ def exact_paint_time(t: IsolatedAsyncioTestCase, time: float) -> None:
     """Paint each page at `time`: a whole number of seconds sums exactly."""
     clock = patch('battodo.tui.page_screen.monotonic', autospec=True)
     t.enterContext(clock).return_value = time
+
+
+def paint_after_write(t: IsolatedAsyncioTestCase, time: float) -> None:
+    """Paint each page at 0.0, and at `time` after a write of a form.
+
+    The clock moves right after the form follows the write, so no paint can
+    come between the two.
+    """
+    patched = patch('battodo.tui.page_screen.monotonic', autospec=True)
+    clock = t.enterContext(patched)
+    clock.return_value = 0.0
+    follow = FormScreen.follow
+
+    def follow_then_move(form: FormScreen, outcome: Outcome) -> None:
+        follow(form, outcome)
+        clock.return_value = time
+
+    spy = patch.object(
+        FormScreen, 'follow', autospec=True, side_effect=follow_then_move
+    )
+    t.enterContext(spy)
 
 
 def questions(app: TodoApp) -> int:

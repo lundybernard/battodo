@@ -12,6 +12,7 @@ from .closes import (
     after_real_keys,
     key_at,
     no_quiet_time,
+    paint_after_write,
     unchanged,
     until,
     written,
@@ -183,11 +184,8 @@ class EditChangeTests(IsolatedAsyncioTestCase):
     async def test_time_to_read(t) -> None:
         source = source_dir(t)
         write(source, 'a-list', TASK, *THREE)
-        clock = t.enterContext(
-            patch('battodo.tui.page_screen.monotonic', autospec=True)
-        )
-        clock.return_value = 0.0
         start = after_real_keys()
+        paint_after_write(t, start + 8)
         app = todo_app(t, source)
 
         async with app.run_test(size=(80, 24)) as pilot:
@@ -199,8 +197,6 @@ class EditChangeTests(IsolatedAsyncioTestCase):
             app.post_message(key_at(start + 2, 'enter'))
             await until(lambda: app._session.writes)
             await until(lambda: not app._session.writes)
-            # The form shows the new priority, and is not painted yet.
-            clock.return_value = start + 8
             for time in (7.0, 8.875):
                 app.post_message(key_at(start + time, 'enter'))
                 await pilot.pause()
