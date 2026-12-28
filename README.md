@@ -156,10 +156,20 @@ The form of a new task shows the list that gets the task, and the name that
 the record gets. On the home screen, this is the list under the cursor. An `o`
 opens the form after half a second without a key, or after a full second if
 the last key was an `o` too. If yours comes sooner, the screen asks you to
-wait one second without a key, and then to press `o` again. The form has seven
-fields: the title, the due date, the priority, the tags, the effort, the repeat
-and the description. Only the title is needed. You can reach every field on a
-screen of 20 columns or more.
+wait one second without a key, and then to press `o` again. The form has a
+field for the title, the due date, the priority, the tags, the effort, the
+repeat and the description. Only the title is needed. You can reach every field
+on a screen of 20 columns or more.
+
+Every form has two modes. On a line, the label of a field has the focus, and no
+key changes a text. There, `↓` or `j` goes to the next line, `↑` or `k` to the
+line before, `g` or `home` to the first line, and `G` or `end` to the last one.
+In a field, you edit its text. The form of a new task, of a new subtask and of
+a note opens in its first field, and the form of an edit opens on its first
+line. On a line, `enter`, `e` or `i` starts the edit, and so does a click in
+the field. If you type a letter that has no action there, or paste a text, the
+form names `enter`. `ctrl+s` saves from a line and from a field. An `enter`
+never saves a form.
 
 | Key in the form | Action |
 | --- | --- |
@@ -177,24 +187,25 @@ screen of 20 columns or more.
 | `ctrl+c` or `ctrl+q` | quit. While text is selected, `ctrl+c` copies it |
 
 Every letter is text in a field, so `q` does not go back. The form takes no
-key that you pressed before it showed. A paste that the terminal marks goes
-into one field and never adds the task. In a field of one line, each line
-break inside it becomes a space. The next rules hold for a field of one line.
-A terminal without bracketed paste sends a paste as single keys. There, an
-`enter` within 0.05 seconds of another key is a line break of the paste. A
-carriage return that arrives alone counts as `enter`, and a line feed never
-does. If your own `enter` comes that soon after a letter, the form asks you to
-press `enter` again. An `enter` that you hold adds the task once and opens
-nothing after that. The same times hold for `ctrl+s`, in every field.
+key that you pressed before it showed. In a field, a paste that the terminal
+marks goes into this field alone and never adds the task. In a field of one
+line, each line break inside it becomes a space. The next rules hold for a
+field of one line. A terminal without bracketed paste sends a paste as single
+keys. There, an `enter` within 0.05 seconds of another key is a line break of
+the paste. A carriage return that arrives alone counts as `enter`, and a line
+feed never does. If your own `enter` comes that soon after a letter, the edit
+goes on, and the form asks you to press `enter` again. The same time holds for
+`ctrl+s`, on every line and in every field. A `ctrl+s` that you hold saves
+once.
 
 If you changed a field, the first `ctrl+c` or `ctrl+q` does not quit. The form
 says that a change is not saved, and a second press quits without it. A key
 that you hold counts as one press, so wait a second before you press the same
 key again. After this hint, a `ctrl+c` or a `ctrl+q` quits, and an `escape`
-shows the hint of `escape`. After the hint of `escape`, only an `escape` goes
-back, and a `ctrl+c` or a `ctrl+q` shows the hint of a quit. A change from one
-hint to the other keeps your text. Any other key takes the hint away, and the
-form asks again.
+on a line shows the hint of `escape`. After the hint of `escape`, only an
+`escape` goes back, and a `ctrl+c` or a `ctrl+q` shows the hint of a quit. A
+change from one hint to the other keeps your text. Any other key takes the hint
+away, and the form asks again.
 
 While the UI writes, the form stays open and takes no text. Then the cursor
 stands on the new task, if the screen shows it, and the line at the top holds
@@ -212,17 +223,16 @@ write, the page stays open with the cursor on the new subtask. The first
 send the form, the UI reads the task again. If the task is not open any more,
 the UI writes nothing.
 If its title or its list changed before this read, the UI writes nothing
-either: the form shows the new ones, and an `enter` a second or more later
+either: the form shows the new ones, and a `ctrl+s` a second or more later
 adds the subtask there. If they change between this read and the write, the
 task still gets the subtask, by its id, and the message names the task as the
 UI read it.
 
 An `o` that you type by accident can open this form, also inside a text. If
 the `o` comes half a second or more after another key, the form opens and
-takes the rest of the line, and a later `enter` adds that as a subtask. The
-list screens do the same with a new task. One typed line adds at most one
-subtask or task. A paste adds nothing if the terminal marks it, or if its keys
-come less than 0.05 seconds apart.
+its title takes the rest of the line. The `enter` of the line only ends the
+edit, so the line adds no subtask. The list screens do the same with a new
+task.
 
 On a task, `e` opens a form with the title, the due date, the priority, the
 tags, the effort, the repeat and the description of the task of the page. The
@@ -235,19 +245,18 @@ page stays open, and the line at the top names each field that you changed,
 with its new text. Of a description, it shows the first line. A task without
 an id opens no form.
 
-In a form, the description is a box of several lines. The cursor starts at
-the end of the text. `↑` and `↓` move between the lines. There, `enter` starts
-a line and `ctrl+s` saves. To save without a chord, press `tab`, which goes to
-the title, and then `enter`. A paste keeps its line breaks. A list keeps no
-blank line and no indent of a description: if you type one, the form says so,
-and the save leaves it out. If you write or change a
-description, each tab in it becomes spaces, up to the next column that is a
-multiple of four, counted in characters. After a wide character, the box can
-show another number of spaces. A stored description can hold a character that
-the box shows as a line break, such as a form feed. In the form of `e` or `E`,
-a change of the description makes a line break of it, and a note of the form
-says so before. A line that the list would read as something else, such
-as `- [ ] a step`, is refused.
+In a form, the description is a box of several lines. The cursor starts at the
+end of the text. While you edit the box, `↑` and `↓` move between its lines,
+`enter` starts a line, `escape` ends the edit, and `ctrl+s` saves. A paste
+keeps its line breaks. A list keeps no blank line and no indent of a
+description: if you type one, the form says so, and the save leaves it out. If
+you write or change a description, each tab in it becomes spaces, up to the
+next column that is a multiple of four, counted in characters. After a wide
+character, the box can show another number of spaces. A stored description can
+hold a character that the box shows as a line break, such as a form feed. In
+the form of `e` or `E`, a change of the description makes a line break of it,
+and a note of the form says so before. A line that the list would read as
+something else, such as `- [ ] a step`, is refused.
 
 An `E` opens the same form for the subtask under the cursor, without the
 priority, because a subtask takes none. The write changes that subtask alone,
@@ -262,13 +271,13 @@ that opened the page can come before it. If your key comes sooner, the screen
 asks you to wait two seconds without a key. A refused `e` or `E` starts these
 two seconds again.
 
-Text that you type into the wrong window can change a title, at any typing
+Text that you type into the wrong window can open this form, at any typing
 speed. If a line starts with `e` or `E` and comes two seconds or more after the
-last key of a text, the form opens, the rest of the line goes to the end of the
-title, and the `enter` of the line saves it. At a second or more per key, an
-`e` or an `E` inside a line can do the same. Only these protect you: the wait
-of two seconds, the rule for a paste, the message that names the task and its
-new title, and the journal, which keeps the old title.
+last key of a text, the form opens. At a second or more per key, an `e` or an
+`E` inside a line can do the same. The form opens on a line, so the text
+changes nothing there, unless an `e`, an `i` or an `enter` in it starts an
+edit. The field then takes the text that follows. No typed line saves the
+form.
 
 When you send this form, the UI reads the task again. If the title, the list,
 the due date, the priority, the tags, the effort, the repeat or the description
@@ -290,8 +299,8 @@ The save writes the note to the journal and changes no field of the task, as
 its history then show the note. A saved note stays, because no command takes a
 note back. A task without an id opens no form. If the task is closed, or if
 its title or its list changed, the UI does what it does for a new subtask, and
-your text stays in the form. A line that you type by accident can add a note
-too, as it can add a subtask after an `o`.
+your text stays in the form. A line that you type by accident can open this
+form too, and it adds no note.
 
 An `N` opens the same form for the subtask under the cursor, after the same
 time without a key. After the save, the cursor stands on that subtask. The page
