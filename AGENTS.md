@@ -19,7 +19,8 @@ project template, so its design rules are stricter than its size suggests.
   domain object. A presenter imports no UI module.
 - `battodo/tui/`: the terminal UI. Only `app.py`, `form_box.py`,
   `forms.py`, `help_screen.py`, `history_screen.py`, `page_screen.py`,
-  `question_screen.py`, `screens.py` and `task_screen.py` import Textual.
+  `question_screen.py`, `screens.py`, `task_screen.py` and `task_text.py`
+  import Textual.
   `tui.tcss` holds the colours and the boxes of the widgets, `COLUMNS` in
   `models.py` the columns of a list, `LABELS` in `labels.py` the label of each
   field, and `TABLE` in `key_table.py` the keys of each action. No other

@@ -305,7 +305,7 @@ This table names the place of each kind of change in `battodo/tui/`:
 | the colour of one cell of a list | `tone=` in `COLUMNS`, a name in `TONES` |
 | the order of the parts of a page | `PageScreen.compose` in `page_screen.py` |
 | the order inside a page of lines | `LinePane.compose` in `screens.py` |
-| the order inside the page of a task | `compose` in `task_screen.py` |
+| the order inside the page of a task | `compose` in `task_text.py` |
 | the order inside a form | `compose` in `forms.py` |
 | the order inside a question | `compose` in `question_screen.py` |
 | the order inside the history of a task | `compose` in `history_screen.py` |
