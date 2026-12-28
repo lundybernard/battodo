@@ -17,6 +17,8 @@ KEYS = {
     'leave': ('escape', 'f8'),
     'edit_line': ('enter', 'f9'),
     'edit_line_key': ('e', 'f10'),
+    'end_line': ('enter', 'f6'),
+    'end_edit': ('escape', 'f11'),
 }
 
 
@@ -207,6 +209,31 @@ class FormKeysTests(TestCase):
                 t.assertEqual(
                     roles, [Role.PASS, Role.DROP, Role.PASS, Role.SEND]
                 )
+
+        for label, last, name, time, expected in (
+            ('an Enter', 'a', 'enter', 0.05, Role.END),
+            ('a second Enter', 'enter', 'enter', 1.0, Role.END),
+            ('another key of end_line', 'a', 'f6', 0.05, Role.END),
+            ('a second Escape at once', 'escape', 'escape', 0.5, Role.PASS),
+        ):
+            with t.subTest(label):
+                t.keys._last_name, t.keys._last_time = last, 0.0
+                t.keys._repeats = False
+
+                ret = t.keys.role(name, time)
+
+                t.assertIs(ret, expected)
+
+        for name, end in (('enter', Role.END), ('escape', Role.PASS)):
+            with t.subTest('no repeat of the key acts on the line', key=name):
+                t.keys = FormKeys()
+                first = t.keys.role(name, 50.0)
+                roles = [
+                    t.keys.role(name, time, edits=False)
+                    for time in (50.7, 50.73, 50.8)
+                ]
+
+                t.assertEqual([first, *roles], [end, *[Role.DROP] * 3])
 
     def test_ask(t) -> None:
         t.keys.ask(5.0)

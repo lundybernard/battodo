@@ -10,6 +10,7 @@ from typing import Any
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import patch
 
+from textual.app import App
 from textual.pilot import Pilot
 from textual.screen import Screen
 from textual.widgets import Input, TextArea
@@ -58,11 +59,16 @@ async def fill(pilot: Pilot[None], *texts: str) -> None:
     await pilot.pause()
 
 
+def in_field(app: App[None]) -> bool:
+    """Whether the focus is in a field, and not on the line of one."""
+    return isinstance(app.focused, (Input, TextArea))
+
+
 async def edit(pilot: Pilot[None]) -> None:
     """Start the edit of the line with the focus, at any speed of the test."""
     with patch('battodo.tui.keys._BURST', 0.0):
         await pilot.press('enter')
-        await until(lambda: isinstance(pilot.app.focused, (Input, TextArea)))
+        await until(lambda: in_field(pilot.app))
 
 
 async def send(pilot: Pilot[None], key: str = 'ctrl+s') -> None:

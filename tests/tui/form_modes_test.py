@@ -1,21 +1,39 @@
 """End-to-end tests of the two modes of a form: on a line, and in a field."""
 
 from unittest import IsolatedAsyncioTestCase
+from unittest.mock import patch
 
 from textual.events import Paste
+from textual.pilot import Pilot
 
-from tests.sources import source_dir, write
+from tests.sources import file_texts, source_dir, write
 
-from .apps import shown, todo_app
+from .apps import footer, shown, todo_app
 from .closes import after_real_keys, key_at, no_quiet_time, unchanged
-from .form_fields import edit, focused, no_burst, typed
+from .form_fields import edit, focused, forms, in_field, no_burst, typed
 from .outline_test import TASK, THREE
+from .tick_test import press_at
 
 FORMS = {
     'the form of a task': ('j', 'enter', 'e'),
     'the form of a subtask': ('j', 'enter', 'E'),
 }
 EDIT_FIRST = 'Press enter to edit this line.'
+# The keys that go to a line or a field of each form.
+FIELDS = {
+    'a new task': ('o',),
+    'a new subtask': ('j', 'enter', 'o'),
+    'an edit of a task': ('j', 'enter', 'e'),
+    'an edit of a subtask': ('j', 'enter', 'E'),
+    'a note': ('j', 'enter', 'n'),
+}
+DESCRIPTIONS = {
+    'a new description': ('o', 'shift+tab'),
+    'a description': ('j', 'enter', 'e', 'G'),
+}
+LEAVE_AGAIN = 'press escape again to drop what you typed'
+LEAVE_WAIT = 'Wait 1 second without a key, then press escape again.'
+QUIT_AGAIN = 'a change is not saved: press ctrl+c again to quit without it'
 
 
 class LineTests(IsolatedAsyncioTestCase):
@@ -148,3 +166,201 @@ class LineTests(IsolatedAsyncioTestCase):
                     ret = typed(app)
 
                 t.assertEqual(ret, [f'{before[0]}eij', *before[1:]])
+
+
+async def edit_field(pilot: Pilot[None], *keys: str) -> None:
+    """Press `keys`, and go into the field of the line that they reach."""
+    await pilot.press(*keys)
+    if not in_field(pilot.app):
+        await edit(pilot)
+
+
+class EndTests(IsolatedAsyncioTestCase):
+    """End-to-end tests for the end of an edit: the text stays."""
+
+    def setUp(t) -> None:
+        t.source = source_dir(t)
+        write(t.source, 'a-list', TASK, *THREE)
+        no_quiet_time(t)
+        no_burst(t)
+
+    async def test_enter(t) -> None:
+        before = file_texts(t.source)
+        for form, keys in FIELDS.items():
+            with t.subTest('no Enter writes', form=form):
+                app, start = todo_app(t, t.source), after_real_keys()
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await edit_field(pilot, *keys)
+                    await pilot.press('x')
+                    texts = typed(app)
+                    ret = [in_field(app)]
+                    # The first one ends the edit, and the second one starts it.
+                    for time in (0, 1):
+                        await press_at(pilot, start + time, 'enter')
+                        await unchanged(pilot)
+                        ret.append(in_field(app))
+                    kept = typed(app)
+
+                t.assertEqual(texts[0][-1:], 'x')
+                t.assertEqual((ret, kept), ([True, False, True], texts))
+                t.assertEqual(file_texts(t.source), before)
+
+    async def test_escape(t) -> None:
+        before = file_texts(t.source)
+        for form, keys in (FIELDS | DESCRIPTIONS).items():
+            with t.subTest('each Escape goes up one level', form=form):
+                app, start = todo_app(t, t.source), after_real_keys()
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await edit_field(pilot, *keys)
+                    await pilot.press('x')
+                    texts, place = typed(app), focused(app)
+                    ret = []
+                    for time in (0, 1):
+                        await press_at(pilot, start + time, 'escape')
+                        await unchanged(pilot)
+                        kept = (typed(app), focused(app)) == (texts, place)
+                        line = shown(app, '#message').strip()
+                        ret.append((kept, in_field(app), line))
+                    await press_at(pilot, start + 2, 'escape')
+                    await unchanged(pilot)
+                    count = forms(app)
+
+                t.assertEqual(texts[place][-1:], 'x')
+                t.assertEqual(
+                    ret, [(True, False, ''), (True, False, LEAVE_AGAIN)]
+                )
+                t.assertEqual(count, 0)
+                t.assertEqual(file_texts(t.source), before)
+
+    async def test_held_escape(t) -> None:
+        for label, times, line in (
+            ('a second Escape too soon', (0, 0.5), LEAVE_WAIT),
+            (
+                'a held Escape',
+                (0, 0.75, 0.875),
+                f'{LEAVE_WAIT} 2 keys refused.',
+            ),
+        ):
+            with t.subTest(label):
+                app, start = todo_app(t, t.source), after_real_keys()
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await edit_field(pilot, *FIELDS['an edit of a task'])
+                    for time in times:
+                        app.post_message(key_at(start + time, 'escape'))
+                    await unchanged(pilot)
+                    ret = (
+                        forms(app),
+                        in_field(app),
+                        shown(app, '#message').strip(),
+                    )
+
+                t.assertEqual(ret, (1, False, line))
+
+    async def test_count(t) -> None:
+        app, start = todo_app(t, t.source), after_real_keys()
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await edit_field(pilot, *FIELDS['an edit of a task'])
+            for time, name in (
+                (0, 'escape'),
+                (0.5, 'escape'),
+                (2, 'enter'),
+                (3, 'escape'),
+                (3.5, 'escape'),
+            ):
+                await press_at(pilot, start + time, name)
+                await unchanged(pilot)
+            ret = shown(app, '#message').strip()
+
+        # The end of an edit starts the count of the refused keys again.
+        t.assertEqual(ret, LEAVE_WAIT)
+
+    async def test_question(t) -> None:
+        app, start = todo_app(t, t.source), after_real_keys()
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await edit_field(pilot, *FIELDS['an edit of a task'])
+            await pilot.press('x')
+            await press_at(pilot, start, 'escape')
+            await press_at(pilot, start + 1, 'escape')
+            asked = shown(app, '#message').strip()
+            t.assertEqual(asked, LEAVE_AGAIN)
+            await pilot.click(app.screen.query('FormField')[0])
+            # It ends the new edit, and answers no question.
+            await press_at(pilot, start + 2, 'escape')
+            await unchanged(pilot)
+            ret = (forms(app), in_field(app), shown(app, '#message').strip())
+
+        t.assertEqual(ret, (1, False, ''))
+
+    async def test_queued(t) -> None:
+        for name in ('enter', 'escape'):
+            with t.subTest('no key behind the end is typed', key=name):
+                app = todo_app(t, t.source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await edit_field(pilot, *FIELDS['an edit of a task'])
+                    await pilot.press('x')
+                    before, start = typed(app), after_real_keys()
+                    for wait, key in enumerate((name, 'y', 'z')):
+                        app.post_message(key_at(start + wait / 4, key))
+                    await unchanged(pilot)
+                    ret = (typed(app), shown(app, '#message').strip())
+
+                t.assertEqual(before[0], 'A taskx')
+                t.assertEqual(ret, (before, EDIT_FIRST))
+
+    async def test_paste(t) -> None:
+        app, start = todo_app(t, t.source), after_real_keys()
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await edit_field(pilot, *FIELDS['an edit of a task'])
+            with patch('battodo.tui.keys._BURST', 0.25):
+                app.post_message(key_at(start, 'x'))
+                app.post_message(key_at(start + 0.125, 'enter'))
+                await unchanged(pilot)
+            ret = (
+                typed(app)[0],
+                in_field(app),
+                shown(app, '#message').strip(),
+            )
+
+        line = 'Press enter again to end the edit.'
+        t.assertEqual(ret, ('A taskx', True, line))
+
+    async def test_copy(t) -> None:
+        app, start = todo_app(t, t.source), after_real_keys()
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await edit_field(pilot, *FIELDS['an edit of a task'])
+            await pilot.press('x')
+            await app.run_action('select_all', app.focused)
+            await press_at(pilot, start, 'ctrl+c')
+            copied = app.clipboard
+            await press_at(pilot, start + 1, 'escape')
+            await press_at(pilot, start + 2, 'ctrl+c')
+            await unchanged(pilot)
+            ret = shown(app, '#message').strip()
+
+        t.assertEqual((copied, ret), ('A taskx', QUIT_AGAIN))
+
+    async def test_footer(t) -> None:
+        task = FIELDS['an edit of a task']
+        for label, keys, starts, expected in (
+            ('on a line', task, False, ['⏎ Edit', '^s Save', 'esc Back']),
+            ('one line', task, True, ['⏎ Done', '^s Save', 'esc Done']),
+            ('a description', (*task, 'G'), True, ['^s Save', 'esc Done']),
+        ):
+            with t.subTest(label):
+                app = todo_app(t, t.source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press(*keys)
+                    if starts:
+                        await edit(pilot)
+                    ret = await footer(pilot)
+
+                t.assertEqual(ret, expected)

@@ -43,6 +43,8 @@ class Role(Enum):
     SEND = auto()
     # The key starts the edit of a line, under the same condition.
     START = auto()
+    # The key ends the edit of a line, under the same condition.
+    END = auto()
     # The key is a line break of a paste, or a key that waits and can be a
     # part of one.
     BREAK = auto()

@@ -303,6 +303,10 @@ class FormScreen(FreshScreen[None]):
             if row.has_focus_within:
                 row.edit()
 
+    def action_end_edit(self) -> None:
+        """Go from a field to its line, and keep the text."""
+        raise NotImplementedError
+
     def _copy(self, name: str, row: FormRow) -> bool:
         """Copy the selected text, if the key `name` does so before it quits.
 

@@ -586,6 +586,63 @@ def line_form() -> Any:
     return form
 
 
+class SettleTests(TestCase):
+    """Unit tests for battodo.tui.forms.FormScreen._settle."""
+
+    def setUp(t) -> None:
+        pin_keys(t)
+        pin_labels(t)
+        t.enterContext(
+            patch.object(
+                FormScreen,
+                'is_active',
+                new_callable=PropertyMock,
+                return_value=True,
+            )
+        )
+        t.enterContext(
+            patch('battodo.tui.forms.get_running_loop', autospec=True)
+        )
+
+    def test__settle(t) -> None:
+        enter, save = Key('enter', '\r'), Key('ctrl+s', '\x13')
+        after_break = Role.PASS_AFTER_BREAK
+        for action, event, role, is_edited in (
+            ('action_end_edit', enter, Role.END, True),
+            ('_start', enter, Role.START, False),
+            ('_send', save, Role.SEND, True),
+            ('_send', save, Role.SEND, False),
+        ):
+            for next_role, writes, count in (
+                (Role.PASS, False, 1),
+                (Role.PASS, True, 1),
+                (Role.DROP, False, 0),
+                (after_break, False, 0),
+                (Role.BREAK, False, 0),
+            ):
+                with t.subTest(
+                    action, edits=is_edited, role=next_role, writes=writes
+                ):
+                    form, field = receiving_form(role), form_field()
+                    # The method of the class stands behind the mock.
+                    del form.action_send
+                    if action == '_send':
+                        del form._send
+                    form._rows[0].is_edited = is_edited
+                    waits = create_autospec(getattr(form, action))
+                    setattr(form, action, waits)
+                    # This key waits, and the next one settles it.
+                    form._receive(field, event)
+                    before, is_held = waits.call_count, bool(form._held)
+                    form._keys.role.return_value = next_role
+                    form._session.writes = writes
+
+                    form._receive(field, a_letter())
+
+                    t.assertEqual((before, is_held), (0, True))
+                    t.assertEqual(waits.call_count, count)
+
+
 def used(form: Any) -> list[str]:
     """The name of each action that a key started."""
     return [name for name in ACTIONS if getattr(form, name).mock_calls]
