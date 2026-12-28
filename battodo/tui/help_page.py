@@ -10,10 +10,10 @@ from .task_page import Block, Entry
 
 # The heading of the help, by the `kind` of the page that it is for.
 _HEADINGS = {
-    'home': 'Keys of the home screen',
-    'list': 'Keys of a list',
-    'task': 'Keys of a task',
-    'history': 'Keys of the history of a task',
+    'home': 'Help: home screen',
+    'list': 'Help: list',
+    'task': 'Help: task',
+    'history': 'Help: task history',
 }
 
 

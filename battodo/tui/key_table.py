@@ -102,7 +102,7 @@ TABLE = {
     'read_again': Act(('r',), 'Read again', 'read the source again'),
     'help': Act(
         ('question_mark',),
-        'Keys',
+        'Help',
         'show the keys of the page, or go back from them',
     ),
     'quit': Act(
