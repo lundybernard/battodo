@@ -159,8 +159,10 @@ nothing after that. The same times hold for `ctrl+s`, in every field.
 If you changed a field, the first `ctrl+c` or `ctrl+q` does not quit. The form
 says that a change is not saved, and a second press quits without it. A key
 that you hold counts as one press, so wait a second before you press the same
-key again. After this hint, or after the one of `escape`, an `escape` goes back
-and a `ctrl+c` or a `ctrl+q` quits. Any other key takes the hint away, and the
+key again. After this hint, a `ctrl+c` or a `ctrl+q` quits, and an `escape`
+shows the hint of `escape`. After the hint of `escape`, only an `escape` goes
+back, and a `ctrl+c` or a `ctrl+q` shows the hint of a quit. A change from one
+hint to the other keeps your text. Any other key takes the hint away, and the
 form asks again.
 
 While the UI writes, the form stays open and takes no text. Then the cursor

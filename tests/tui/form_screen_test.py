@@ -99,17 +99,17 @@ class TakeBackTests(TestCase):
     def test__take_back(t, say: Mock) -> None:
         form = form_screen()
         no_hint = [call(form, '')]
-        for name, leaving, calls in (
-            ('a question', True, no_hint),
-            ('no question', False, []),
+        for name, asked, calls in (
+            ('a question', 'quit', no_hint),
+            ('no question', '', []),
         ):
             with t.subTest(name):
                 say.reset_mock()
-                form._leaving = leaving
+                form._asked = asked
 
                 form._take_back()
 
-                t.assertIs(form._leaving, False)
+                t.assertEqual(form._asked, '')
                 t.assertEqual(say.mock_calls, calls)
 
 
@@ -192,15 +192,16 @@ class ReceiveTests(TestCase):
                 )
 
         # Only the answer to a question counts once.
-        for name, event, leaving, copied, once in (
-            ('a second key that quits', ctrl_c, True, False, True),
-            ('a first key that quits', ctrl_c, False, False, False),
-            ('a second key that copies', ctrl_c, True, True, False),
-            ('a letter after a question', letter, True, False, False),
+        for name, event, asked, copied, once in (
+            ('a second key that quits', ctrl_c, 'quit', False, True),
+            ('a first key that quits', ctrl_c, '', False, False),
+            ('a quit after a key that leaves', ctrl_c, 'leave', False, False),
+            ('a second key that copies', ctrl_c, 'quit', True, False),
+            ('a letter after a question', letter, 'quit', False, False),
         ):
             with t.subTest(name):
                 form = receiving_form()
-                form._leaving = leaving
+                form._asked = asked
                 form._copy.return_value = copied
 
                 form._receive(form_field(), event)
@@ -225,21 +226,21 @@ class ReceiveTests(TestCase):
             form._copy.assert_called_once_with('ctrl+c', field)
 
         # A key that is no answer takes the question back.
-        for name, event, copied, leaving in (
-            ('a letter is no answer', letter, False, False),
-            ('a paste is no answer', paste, False, False),
-            ('a key that copies is no answer', ctrl_c, True, False),
-            ('a key that quits is an answer', ctrl_c, False, True),
-            ('a key that goes back is an answer', escape, False, True),
+        for name, event, copied, asked in (
+            ('a letter is no answer', letter, False, ''),
+            ('a paste is no answer', paste, False, ''),
+            ('a key that copies is no answer', ctrl_c, True, ''),
+            ('a key that quits is an answer', ctrl_c, False, 'quit'),
+            ('a key that goes back keeps the question', escape, False, 'quit'),
         ):
             with t.subTest(name):
                 form = receiving_form()
-                form._leaving = True
+                form._asked = 'quit'
                 form._copy.return_value = copied
 
                 form._receive(form_field(), event)
 
-                t.assertIs(form._leaving, leaving)
+                t.assertEqual(form._asked, asked)
 
         # More text shows that the key of a held save was a line break.
         for role in (Role.PASS_AFTER_BREAK, Role.BREAK, Role.LINE):
@@ -299,13 +300,13 @@ class ReceiveTests(TestCase):
 
         # A dropped key does nothing, but for a hint after a question.
         wait = 'wait a moment, then press escape again'
-        for name, leaving, hint in (
-            ('a dropped key', False, 'the last hint'),
-            ('a dropped key after a question', True, wait),
+        for name, asked, hint in (
+            ('a dropped key', '', 'the last hint'),
+            ('a dropped key after a question', 'leave', wait),
         ):
             with t.subTest(name):
                 form = receiving_form(Role.DROP)
-                form._leaving = leaving
+                form._asked = asked
 
                 ret = form._receive(form_field(), escape)
 
@@ -358,8 +359,9 @@ class ReceiveTests(TestCase):
 
                 t.assertIs(ret, gives_up)
                 form._gives_up.assert_called_once_with(
+                    'quit',
                     'a change is not saved: press ctrl+c again to quit '
-                    'without it'
+                    'without it',
                 )
                 t.assertEqual(form._hint, 'the last hint')
 

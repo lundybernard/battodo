@@ -59,8 +59,9 @@ class FormScreen(FreshScreen[None]):
     _ends = False
     # The place where a line break of a paste waits for the text after it.
     _broken: 'tuple[AnyField, object] | None' = None
-    # Whether the last key asked to go back or to quit, and needs a second one.
-    _leaving = False
+    # What the last key asked for, `leave` or `quit`: only a second key of the
+    # same action confirms it.
+    _asked = ''
     # The last key that came through a field. A key can come to the form alone,
     # also while a field has the focus: the key before it can give the focus.
     _received: Key | None = None
@@ -167,7 +168,7 @@ class FormScreen(FreshScreen[None]):
             name,
             event.time,
             lines=field.has_lines,
-            once=quits and self._leaving,
+            once=quits and self._asked == 'quit',
         )
         if self._held and role in _TEXT_ROLES:
             self._held.cancel()
@@ -178,7 +179,7 @@ class FormScreen(FreshScreen[None]):
         if self._session.writes:
             return quits
         if role is Role.DROP:
-            if self._leaving:
+            if self._asked:
                 self._say(_WAIT.format(key=pressed))
             return False
         self._ends = name not in names('save')
@@ -188,7 +189,7 @@ class FormScreen(FreshScreen[None]):
             self.action_leave()
             return False
         if quits:
-            return self._gives_up(_QUIT_AGAIN.format(key=pressed))
+            return self._gives_up('quit', _QUIT_AGAIN.format(key=pressed))
         key = said('{save}' if field.has_lines else '{save_line}')
         self._say(self._page.save_again(key) if role is Role.BREAK else '')
         if role is Role.SEND:
@@ -241,21 +242,24 @@ class FormScreen(FreshScreen[None]):
 
     def action_leave(self) -> None:
         """Go back, or ask for a second key before a typed text goes."""
-        if self._gives_up(said(_AGAIN)):
+        if self._gives_up('leave', said(_AGAIN)):
             self.dismiss()
 
-    def _gives_up(self, hint: str) -> bool:
-        """Whether a typed text can go. The first key only shows `hint`."""
-        if self._leaving or not self._filled.is_touched:
+    def _gives_up(self, action: str, hint: str) -> bool:
+        """Whether a typed text can go. If it cannot, show `hint`.
+
+        It can go only while the hint of the same `action` stands.
+        """
+        if self._asked == action or not self._filled.is_touched:
             return True
-        self._leaving = True
+        self._asked = action
         self._say(hint)
         return False
 
     def _take_back(self) -> None:
         """Take the question back: the last key was no answer to it."""
-        if self._leaving:
-            self._leaving = False
+        if self._asked:
+            self._asked = ''
             self._say('')
 
     def action_scroll_banner(self, lines: int) -> None:
