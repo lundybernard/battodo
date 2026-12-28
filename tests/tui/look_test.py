@@ -39,8 +39,8 @@ HOME = """\
 
 
 
-
- k Up  g First  G Last  l Open  r Read again  o New  a All  ? Help  ^q Quit"""
+ k Up  g First  G Last  l Open  r Read again  o New  a All  ? Help  ^q Quit
+"""
 LIST = """\
                               battodo — /a/source
  A list — a-list
@@ -64,8 +64,8 @@ LIST = """\
 
 
 
-
- k Up  g First  G Last  l Open  r Read again  o New  h Back  ? Help"""
+ k Up  g First  G Last  l Open  r Read again  o New  h Back  ? Help
+"""
 EMPTY_LIST = """\
                               battodo — /a/source
  Empty list — empty-list
@@ -89,8 +89,8 @@ EMPTY_LIST = """\
 
 
 
-
- k Up  g First  G Last  l Open  r Read again  o New  h Back  ? Help"""
+ k Up  g First  G Last  l Open  r Read again  o New  h Back  ? Help
+"""
 TASK = """\
                               battodo — /a/source
  Wait 1 second without a key, then press o again.
@@ -114,8 +114,8 @@ TASK = """\
  Notes
  2026-10-02  A note
 
-
- space Tick  e/E Edit  o New  d Done  x Scratch  i Info  h Back  ? Help"""
+ space Tick  e/E Edit  o New  d Done  x Scratch  i Info  h Back  ? Help
+"""
 HISTORY = """\
                               battodo — /a/source
  History: A task
@@ -139,8 +139,8 @@ HISTORY = """\
 
 
 
-
- k Up  g First  G Last  r Read again  h Back  ? Help"""
+ k Up  g First  G Last  r Read again  h Back  ? Help
+"""
 HELP = """\
                               battodo — /a/source
  Help: task
@@ -164,8 +164,8 @@ HELP = """\
  h/←/esc/q  go back
  ?          show the keys of the page, or go back from them
  ^q/^c      quit. While text is selected, ctrl+c copies it
-
- j Down  k Up  g First  G Last  h Back"""
+ j Down  k Up  g First  G Last  h Back
+"""
 FORM = """\
  a title is needed: type one, then press enter
  New task
@@ -189,8 +189,8 @@ FORM = """\
 
 
 
-
- ⏎ ^s Save  esc Back"""
+ ⏎ ^s Save  esc Back
+"""
 QUESTION = """\
  Complete this task?
  List         a-list
@@ -213,9 +213,9 @@ QUESTION = """\
 
 
 
-
  Press y to confirm, or n to go back.
- j Down  k Up  g First  G Last  n No"""
+ j Down  k Up  g First  G Last  n No
+"""
 
 
 class LookTests(IsolatedAsyncioTestCase):

@@ -86,7 +86,7 @@ class BoxViewTests(IsolatedAsyncioTestCase):
     async def test_scroll_stays(t) -> None:
         app = todo_app(t, t.source)
 
-        async with app.run_test(size=(80, 15)) as pilot:
+        async with app.run_test(size=(80, 16)) as pilot:
             await opened(pilot, '')
             await pasted(pilot, LONG)
             ret = [form_scroll(app)]
@@ -127,7 +127,7 @@ class BoxViewTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, source)
                 app.animation_level = level
 
-                async with app.run_test(size=(40, 10)) as pilot:
+                async with app.run_test(size=(40, 11)) as pilot:
                     box = await opened(pilot, 'a\n\nb\nc\nd\ne', 'A title')
                     # The notes on this change leave little room to the form.
                     write(source, 'a-list', TASK.replace('[ID', '[P:4] [ID'))
@@ -154,7 +154,7 @@ class BoxViewTests(IsolatedAsyncioTestCase):
         app.animation_level = 'full'
         places: list[float] = []
 
-        async with app.run_test(size=(40, 12)) as pilot:
+        async with app.run_test(size=(40, 13)) as pilot:
             await pilot.press('o', 'shift+tab')
             await pasted(pilot, 'a\nb\nc')
             box = app.screen.query_one(FormBox)
@@ -166,7 +166,7 @@ class BoxViewTests(IsolatedAsyncioTestCase):
                 lambda y: places.append(y),
                 init=False,
             )
-            await pilot.resize_terminal(40, 11)
+            await pilot.resize_terminal(40, 12)
             await unchanged(pilot)
             heights.append(box.size.height)
             ret = line_at_cursor(app)
@@ -178,7 +178,7 @@ class BoxViewTests(IsolatedAsyncioTestCase):
     async def test__show_cursor(t) -> None:
         app = todo_app(t, t.source)
 
-        async with app.run_test(size=(80, 15)) as pilot:
+        async with app.run_test(size=(80, 16)) as pilot:
             box = await opened(pilot, '')
             await pasted(pilot, 'a\nb\nc\nd\ne\nf')
             app.screen.query_one('FormScroll').scroll_home(animate=False)
@@ -214,7 +214,7 @@ class BoxViewTests(IsolatedAsyncioTestCase):
     async def test_other_fields(t) -> None:
         app = todo_app(t, t.source)
 
-        async with app.run_test(size=(40, 10)) as pilot:
+        async with app.run_test(size=(40, 11)) as pilot:
             await pilot.press('j', 'enter', 'e')
             await fill(pilot, 'A task', *[''] * 5, LONG)
             # The cursor of the box moves while another field has the focus.
@@ -240,8 +240,8 @@ class TerminalCursorTests(IsolatedAsyncioTestCase):
 
     async def test_typed_lines(t) -> None:
         for label, keys, size, count, place in (
-            ('a new task', 'o', (40, 12), 3, (14, 10)),
-            ('an edit of a task', 'j enter e', (80, 15), 5, (14, 13)),
+            ('a new task', 'o', (40, 13), 3, (14, 10)),
+            ('an edit of a task', 'j enter e', (80, 16), 5, (14, 13)),
         ):
             with t.subTest(label):
                 app = todo_app(t, t.source)
@@ -256,7 +256,7 @@ class TerminalCursorTests(IsolatedAsyncioTestCase):
     async def test_paste(t) -> None:
         app = todo_app(t, t.source)
 
-        async with app.run_test(size=(40, 12)) as pilot:
+        async with app.run_test(size=(40, 13)) as pilot:
             await pilot.press('o', 'shift+tab')
             await pasted(pilot, 'a\nb\nc\nd')
             ret = cursors(app)
@@ -266,9 +266,9 @@ class TerminalCursorTests(IsolatedAsyncioTestCase):
     async def test_fewer_rows(t) -> None:
         app = todo_app(t, t.source)
 
-        async with app.run_test(size=(80, 24)) as pilot:
+        async with app.run_test(size=(80, 25)) as pilot:
             await opened(pilot, '')
-            await pilot.resize_terminal(80, 7)
+            await pilot.resize_terminal(80, 8)
             await unchanged(pilot)
             ret = cursors(app)
 

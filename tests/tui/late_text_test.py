@@ -27,15 +27,15 @@ class LateTextTests(IsolatedAsyncioTestCase):
         one, three = ('[ ] One', 'painted'), ('[ ] Three', 'painted')
         page, cut = ['pagedown'], ('[ ] One', 'cut')
         for label, size, turns, counts, places, line in (
-            ('longer, first line', (80, 24), ['jk'], (1, 30), (0, 20), one),
-            ('longer, last line', (80, 24), ['G'], (1, 30), (0, 22), three),
-            ('longer, small screen', (60, 20), ['G'], (1, 30), (0, 26), three),
-            ('shorter, first line', (80, 24), ['jk'], (60, 1), (51, 12), one),
-            ('shorter, last line', (80, 24), ['G'], (60, 1), (52, 14), three),
-            ('stays in view', (80, 24), ['G'], (30, 20), (22, 22), three),
-            ('scrolled away', (80, 24), [page], (1, 5), (22, 22), cut),
+            ('longer, first line', (80, 25), ['jk'], (1, 30), (0, 20), one),
+            ('longer, last line', (80, 25), ['G'], (1, 30), (0, 22), three),
+            ('longer, small screen', (60, 21), ['G'], (1, 30), (0, 26), three),
+            ('shorter, first line', (80, 25), ['jk'], (60, 1), (51, 12), one),
+            ('shorter, last line', (80, 25), ['G'], (60, 1), (52, 14), three),
+            ('stays in view', (80, 25), ['G'], (30, 20), (22, 22), three),
+            ('scrolled away', (80, 25), [page], (1, 5), (22, 22), cut),
             # The user scrolls back to where the first jump took the text.
-            ('scrolled back', (80, 24), [page, 'g'], (1, 40, 45), (0, 0), cut),
+            ('scrolled back', (80, 25), [page, 'g'], (1, 40, 45), (0, 0), cut),
         ):
             with t.subTest(label):
                 ret = await late_read(t, size, turns, counts)

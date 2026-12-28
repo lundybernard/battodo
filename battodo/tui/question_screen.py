@@ -46,6 +46,7 @@ class QuestionScreen(FreshScreen[bool]):
             yield BlockText(self._block, id='question')
         yield self._keys
         yield KeyFooter()
+        yield self._message_row
 
     def takes(self, key: Key, *, hurried: bool) -> bool:
         """Whether the question takes `key`.

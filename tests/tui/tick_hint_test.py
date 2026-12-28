@@ -144,7 +144,7 @@ class TickHintTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
         ret = []
 
-        async with app.run_test(size=(40, 10)) as pilot:
+        async with app.run_test(size=(40, 11)) as pilot:
             await pilot.press('j', 'enter')
             for time, name in ((0.0, 'a'), (0.5, ' '), (3.0, ' '), (4.0, ' ')):
                 await press_at(pilot, t.start + time, name)

@@ -69,7 +69,7 @@ class EditFormTests(IsolatedAsyncioTestCase):
         no_quiet_time(t)
 
     async def test_fields(t) -> None:
-        for size in SIZES:
+        for size in ((80, 25), (40, 11)):
             with t.subTest(size=size):
                 app = todo_app(t, t.source)
 

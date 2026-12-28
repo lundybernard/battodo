@@ -224,7 +224,7 @@ class WaitHintTests(IsolatedAsyncioTestCase):
         write(t.source, 'a-list', TASK, long, *THREE[1:])
         app = todo_app(t, t.source)
 
-        async with app.run_test(size=(40, 10)) as pilot:
+        async with app.run_test(size=(40, 11)) as pilot:
             await pilot.press('j')
             await t.press(pilot, 0, 'l')
             await t.press(pilot, 5, 'space')

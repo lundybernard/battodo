@@ -206,7 +206,7 @@ class AddDescriptionTests(IsolatedAsyncioTestCase):
                 t.assertEqual(description, expected)
 
     async def test_small_screen(t) -> None:
-        for size in ((80, 15), (40, 10)):
+        for size in ((80, 16), (40, 11)):
             for label, (keys, _) in (('a task', HOME), ('a subtask', SUBTASK)):
                 with t.subTest(label, size=size):
                     app = todo_app(t, t.source)

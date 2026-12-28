@@ -73,7 +73,7 @@ class EditSubtaskTests(IsolatedAsyncioTestCase):
         write(t.source, 'a-list', *above, *lines, three)
         stored = [*STORED[:-1], 'One [b]line\nTwo']
         before = file_texts(t.source)
-        for size in SIZES:
+        for size in ((80, 25), (40, 11)):
             with t.subTest(size=size):
                 app = todo_app(t, t.source)
 

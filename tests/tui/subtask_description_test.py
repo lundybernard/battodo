@@ -161,7 +161,7 @@ class SubtaskRowTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
         ret = []
 
-        async with app.run_test(size=(80, 24)) as pilot:
+        async with app.run_test(size=(80, 25)) as pilot:
             await pilot.press('j', 'enter')
             for key in ('j', 'j', 'k', 'k'):
                 await pilot.press(key)

@@ -111,6 +111,7 @@ class FormScreen(FreshScreen[None]):
         # A save leaves out what this line names, so it never scrolls away.
         yield self._reduced
         yield KeyFooter()
+        yield self._message_row
 
     def on_input_changed(self) -> None:
         """Say how a field, or its list, differs from what the user typed."""

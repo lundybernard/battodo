@@ -41,7 +41,7 @@ class TextScrollTests(IsolatedAsyncioTestCase):
             with t.subTest(label):
                 app = task_app(t, before, notes=40)
 
-                async with app.run_test(size=(80, 24)) as pilot:
+                async with app.run_test(size=(80, 25)) as pilot:
                     await pilot.press('j', 'enter', *['pagedown'] * 5)
                     write_task(t, after)
                     await pilot.press('r')
@@ -57,7 +57,7 @@ class TextScrollTests(IsolatedAsyncioTestCase):
         no_burst(t)
         app = task_app(t, 60, notes=40)
 
-        async with app.run_test(size=(80, 24)) as pilot:
+        async with app.run_test(size=(80, 25)) as pilot:
             await pilot.press('j', 'enter', *['pagedown'] * 5, 'e')
             app.screen.query_one(FormBox).text = 'A line'
             await send(pilot, 'ctrl+s')
@@ -71,7 +71,7 @@ class TextScrollTests(IsolatedAsyncioTestCase):
     async def test_cursor_in_view(t) -> None:
         app = task_app(t, 60, notes=15)
 
-        async with app.run_test(size=(80, 24)) as pilot:
+        async with app.run_test(size=(80, 25)) as pilot:
             await pilot.press('j', 'enter', 'G', 'pagedown')
             write_task(t, 14)
             await pilot.press('r')
@@ -85,10 +85,10 @@ class TextScrollTests(IsolatedAsyncioTestCase):
     async def test_taller_terminal(t) -> None:
         app = task_app(t, 1, notes=1)
 
-        async with app.run_test(size=(80, 12)) as pilot:
+        async with app.run_test(size=(80, 13)) as pilot:
             await pilot.press('?', 'G')
             text = app.screen.query_one(TextScroll)
-            await pilot.resize_terminal(80, 14)
+            await pilot.resize_terminal(80, 15)
             start = text.scroll_offset.y
             await pilot.press('k')
             ret = text.scroll_offset.y
@@ -108,11 +108,11 @@ class BannerTests(IsolatedAsyncioTestCase):
     async def test_wider_terminal(t) -> None:
         app = todo_app(t, source_dir(t), top='x' * 2000)
 
-        async with app.run_test(size=(30, 24)) as pilot:
+        async with app.run_test(size=(30, 25)) as pilot:
             banner = app.screen.query_one('Banner')
             banner.scroll_end(animate=False)
             await pilot.pause()
-            await pilot.resize_terminal(60, 24)
+            await pilot.resize_terminal(60, 25)
             start = banner.scroll_offset.y
             await wheel_up(pilot, banner)
             ret = banner.scroll_offset.y
@@ -131,7 +131,7 @@ class FormTests(IsolatedAsyncioTestCase):
     async def test_form_scroll(t) -> None:
         app = todo_app(t, t.source)
 
-        async with app.run_test(size=(40, 16)) as pilot:
+        async with app.run_test(size=(40, 17)) as pilot:
             await pilot.press('j', 'enter', 'e')
             form = app.screen.query_one('FormScroll')
             form.scroll_end(animate=False)
@@ -225,9 +225,9 @@ class LineListTests(IsolatedAsyncioTestCase):
     async def test_taller_terminal(t) -> None:
         app = todo_app(t, long_source(t), top='60')
 
-        async with app.run_test(size=(80, 24)) as pilot:
+        async with app.run_test(size=(80, 25)) as pilot:
             await pilot.press('G')
-            await pilot.resize_terminal(80, 30)
+            await pilot.resize_terminal(80, 31)
             lines = app.screen.query_one('LineList')
             start = lines.scroll_offset.y
             await wheel_up(pilot, lines)

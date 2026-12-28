@@ -84,6 +84,10 @@ class FreshScreen(Screen[T]):
     # How many keys in a row came too soon.
     _refusals = 0
 
+    def __init__(self) -> None:
+        super().__init__()
+        self._message_row = MessageRow()
+
     def on_mount(self) -> None:
         """Take keys from the time at which the screen stands painted."""
         self.call_after_refresh(self._take_keys)
@@ -105,6 +109,16 @@ class FreshScreen(Screen[T]):
         if self._refusals == 1:
             return hint
         return f'{hint} {self._refusals} keys refused.'
+
+
+class MessageRow(Static):
+    """The last row of a screen, for one line of the program about a key.
+
+    The row is there without a line too, so no line moves the content.
+    """
+
+    def __init__(self) -> None:
+        super().__init__(id='message')
 
 
 class PageScreen(FreshScreen[None]):
@@ -183,6 +197,7 @@ class PageScreen(FreshScreen[None]):
         yield Static(self._title_line, id='title')
         yield self._pane
         yield KeyFooter()
+        yield self._message_row
 
     @property
     def _title_line(self) -> Content:

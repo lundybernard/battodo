@@ -15,6 +15,22 @@ PageScreen > #title {
     text-overflow: ellipsis;
 }
 
+/* Every screen: its last row holds one line about a key, and the line of the
+ * keys stands above it. Both keep their place without a text. */
+
+MessageRow {
+    dock: bottom;
+    height: 1;
+    padding: 0 1;
+    text-style: bold;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+}
+
+KeyFooter {
+    margin-bottom: 1;
+}
+
 /* The messages above a page: a warning or a refusal, and the hint of an early
  * key. */
 

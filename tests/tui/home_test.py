@@ -388,7 +388,7 @@ class RefusalTests(IsolatedAsyncioTestCase):
     async def test_long_refusal(t) -> None:
         app = todo_app(t, home_source(t), top='x' * 2000)
 
-        async with app.run_test(size=(30, 24)):
+        async with app.run_test(size=(30, 25)):
             banner = app.screen.query_one('Banner').size.height
             lines = app.screen.query_one('LineList').size.height
 
