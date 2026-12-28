@@ -202,6 +202,20 @@ class HistoryScreenTests(IsolatedAsyncioTestCase):
                 f'One{gap}two',
             ),
             (
+                'spaces of the text at the start of a part',
+                f'{gap}two',
+                (12, 1),
+                (37, 1),
+                f'{" " * 16}two',
+            ),
+            (
+                'a part with the same words as each part above it',
+                'word ' * 15,
+                (14, 1),
+                (17, 2),
+                'word ' * 5 + 'word',
+            ),
+            (
                 'a tab, as the screen shows it',
                 f'One\t{words}',
                 (12, 0),
@@ -262,6 +276,14 @@ class HistoryScreenTests(IsolatedAsyncioTestCase):
                 (37, 1),
                 (40, 80),
                 line,
+            ),
+            (
+                'to a part of the last line that is gone from a wider screen',
+                f'First\n{line}',
+                (12, 0),
+                (37, 2),
+                (40, 80),
+                f'First\n  {line}',
             ),
             (
                 'to a place behind the end of a narrower row',
