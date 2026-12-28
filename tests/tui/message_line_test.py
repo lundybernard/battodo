@@ -22,7 +22,8 @@ class Case(NamedTuple):
     """The key that gives a line, and the key that takes the line away.
 
     `opens` are the keys before it, and `cursor` is a text of the page that
-    stays in view. A question keeps its line, so its `clears` is empty.
+    stays in view. The line of a wait stays on a question and on a list, so
+    `clears` is empty there.
     """
 
     opens: tuple[str, ...]
@@ -36,12 +37,32 @@ CASES = {
     'the home page': Case(
         ('G',), 'Task 49', 'q', 'Press ctrl+q to quit.', 'G'
     ),
+    'every list': Case(('G',), 'Task 49', 'a', 'Every list shows.', 'G'),
+    'a new read of the home page': Case(
+        ('G',), 'Task 49', 'r', 'The source is read again.', 'G'
+    ),
+    'a new read of a list': Case(
+        ('enter', 'G'), 'Task 49', 'r', 'The source is read again.', 'G'
+    ),
+    'a new read of a task': Case(
+        ('j', 'enter', 'G'), 'Step 49', 'r', 'The source is read again.', 'G'
+    ),
+    'a new read of a history': Case(
+        ('j', 'enter', 'i'), 'History', 'r', 'The source is read again.', 'G'
+    ),
+    'a task without a subtask': Case(
+        ('G', 'enter'),
+        'Task 49',
+        'space',
+        'This task has no subtask to tick.',
+        'G',
+    ),
     'a list': Case(
         ('enter', 'G'),
         'Task 49',
         'o',
         'Wait 1 second without a key, then press o again.',
-        'r',
+        '',
     ),
     'a task': Case(
         ('j', 'enter', 'G'),

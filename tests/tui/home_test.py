@@ -318,7 +318,9 @@ class EmptyPageTests(IsolatedAsyncioTestCase):
                     t.assertEqual(
                         ret, ['No list or task is under the cursor.']
                     )
-                    t.assertEqual((before, after), ('', ''))
+                    t.assertEqual(
+                        (before, after), ('', 'The source is read again.')
+                    )
 
     async def test_late_lines(t) -> None:
         app = todo_app(t, home_source(t))

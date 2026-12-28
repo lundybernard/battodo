@@ -77,7 +77,8 @@ class GoUpTests(IsolatedAsyncioTestCase):
                     await pilot.press('r')
                     after = shown(app, '#message')
 
-                t.assertEqual((code, ret, after), (None, hint, ''))
+                t.assertEqual((code, ret), (None, hint))
+                t.assertEqual(after, 'The source is read again.')
 
     async def test_other_key(t) -> None:
         pin_keys(t, {**PINNED, 'quit': ('f10',)})

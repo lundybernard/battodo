@@ -264,9 +264,10 @@ class RebindTests(IsolatedAsyncioTestCase):
                         line = shown(app, '#message')
                         ret.append((banner, line, len(written(source))))
 
+                read = ('', 'The source is read again.', 0)
                 quiet = ('', '', 0)
                 ticked = ("'Two' is completed", '', 1)
-                t.assertEqual(ret, [quiet, quiet, hint, ticked])
+                t.assertEqual(ret, [read, quiet, hint, ticked])
 
             with t.subTest('a click on the footer never ticks', key=key):
                 source = source_dir(t)

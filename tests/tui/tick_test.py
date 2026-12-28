@@ -267,7 +267,20 @@ class TickGuardTests(IsolatedAsyncioTestCase):
             await unchanged(pilot)
             ret = (shown(app, '#banner'), shown(app, '#message'))
 
-        t.assertEqual(ret, ('', ''))
+        t.assertEqual(ret, ('', 'This task has no subtask to tick.'))
+
+    async def test_text_without_lines(t) -> None:
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press('j', 'enter')
+            await press_at(pilot, t.start, 'a')
+            # The key arrives before the text has the lines of the page.
+            vars(app.screen.query_one('#task'))['_outline'] = ()
+            await press_at(pilot, t.start + 0.25, 'space')
+            ret = shown(app, '#message')
+
+        t.assertEqual(ret, '')
 
     async def test_after_text(t) -> None:
         app = todo_app(t, t.source)
@@ -391,7 +404,7 @@ class TickGuardTests(IsolatedAsyncioTestCase):
         t.assertEqual(
             ret,
             [
-                ('', '', 0),
+                ('', 'The source is read again.', 0),
                 ('', WAIT, 0),
                 (MOVED, '', 0),
                 ("'Three' is completed", '', 1),
