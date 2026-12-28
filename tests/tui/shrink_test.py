@@ -1,10 +1,13 @@
-"""End-to-end tests of the first key after a text gets shorter."""
+"""End-to-end tests of the first step of a scroll after a change."""
 
 from functools import partial
 from unittest import IsolatedAsyncioTestCase
 
 from textual.app import App, ComposeResult
 from textual.containers import VerticalScroll
+from textual.events import MouseScrollUp
+from textual.pilot import Pilot
+from textual.widget import Widget
 from textual.widgets import Static
 
 from battodo.tui.app import TodoApp
@@ -14,6 +17,7 @@ from tests.sources import source_dir, write
 
 from .apps import todo_app, use_wait
 from .closes import no_quiet_time, no_text_pause, until
+from .cursor_test import long_source
 from .form_fields import no_burst, send
 from .outline_test import TASK, THREE, under_cursor
 from .quiet import quiet
@@ -94,6 +98,94 @@ class TextScrollTests(IsolatedAsyncioTestCase):
                 t.assertEqual(ret, place)
 
 
+class BannerTests(IsolatedAsyncioTestCase):
+    """End-to-end tests for battodo.tui.page_screen.Banner."""
+
+    async def test_wider_terminal(t) -> None:
+        app = todo_app(t, source_dir(t), top='x' * 2000)
+
+        async with app.run_test(size=(30, 24)) as pilot:
+            banner = app.screen.query_one('Banner')
+            banner.scroll_end(animate=False)
+            await pilot.pause()
+            await pilot.resize_terminal(60, 24)
+            start = banner.scroll_offset.y
+            await wheel_up(pilot, banner)
+            ret = banner.scroll_offset.y
+
+        t.assertEqual((start, ret), (26, 24))
+
+
+class FormTests(IsolatedAsyncioTestCase):
+    """End-to-end tests for FormScroll and FormBox of battodo.tui."""
+
+    def setUp(t) -> None:
+        t.source = source_dir(t)
+        write(t.source, 'a-list', TASK, *['      A line'] * 40)
+        no_quiet_time(t)
+
+    async def test_form_scroll(t) -> None:
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(40, 16)) as pilot:
+            await pilot.press('j', 'enter', 'e')
+            form = app.screen.query_one('FormScroll')
+            form.scroll_end(animate=False)
+            await pilot.pause()
+            app.screen.query_one(FormBox).text = 'A line'
+            await pilot.pause()
+            start = form.scroll_offset.y
+            await wheel_up(pilot, form)
+            ret = form.scroll_offset.y
+
+        t.assertEqual((start, ret), (4, 2))
+
+    async def test_form_box(t) -> None:
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 30)) as pilot:
+            await pilot.press('j', 'enter', 'e', 'shift+tab')
+            box = app.screen.query_one(FormBox)
+            box.replace('', (20, 0), box.document.end)
+            await pilot.pause()
+            start = box.scroll_offset.y
+            await wheel_up(pilot, box)
+            ret = box.scroll_offset.y
+
+        t.assertEqual((start, ret), (9, 7))
+
+
+class LineListTests(IsolatedAsyncioTestCase):
+    """End-to-end tests for battodo.tui.screens.LineList."""
+
+    async def test_read_again(t) -> None:
+        app = todo_app(t, long_source(t), top='60')
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            lines = app.screen.query_one('LineList')
+            lines.scroll_end(animate=False)
+            await pilot.pause()
+            await pilot.press('r')
+            start = lines.scroll_offset.y
+            await wheel_up(pilot, lines)
+            ret = lines.scroll_offset.y
+
+        t.assertEqual((start, ret), (0, 0))
+
+    async def test_taller_terminal(t) -> None:
+        app = todo_app(t, long_source(t), top='60')
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press('G')
+            await pilot.resize_terminal(80, 30)
+            lines = app.screen.query_one('LineList')
+            start = lines.scroll_offset.y
+            await wheel_up(pilot, lines)
+            ret = lines.scroll_offset.y
+
+        t.assertEqual((start, ret), (15, 13))
+
+
 # Workaround for a fault of Textual, in `TextScroll.watch_scroll_y`.
 class PlainScrollTests(IsolatedAsyncioTestCase):
     """End-to-end tests for the keys of textual.containers.VerticalScroll."""
@@ -147,6 +239,15 @@ async def place_after_key(t: TextScrollTests, count: int) -> int:
         await until(lambda: text.virtual_size.height == count + 1)
         await pilot.press('up')
         return text.scroll_offset.y
+
+
+async def wheel_up(pilot: Pilot[None], area: Widget) -> None:
+    """Turn the mouse wheel up by one step over `area`: two lines."""
+    x, y = area.region.offset
+    pilot.app.post_message(
+        MouseScrollUp(None, x, y, 0, -1, 0, False, False, False, x, y)
+    )
+    await pilot.pause()
 
 
 def task_app(t: TextScrollTests, count: int, notes: int) -> TodoApp:
