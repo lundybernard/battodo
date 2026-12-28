@@ -1,14 +1,18 @@
 """End-to-end tests of the two modes of a form: on a line, and in a field."""
 
-from unittest import IsolatedAsyncioTestCase
+from typing import Any
+from unittest import IsolatedAsyncioTestCase, TestCase
 from unittest.mock import patch
 
 from textual.events import Paste
 from textual.pilot import Pilot
 
+from battodo.tui.forms import FormScreen
+from battodo.tui.page_screen import bound
+from tests.pinned_keys import PINNED, pin_keys
 from tests.sources import file_texts, source_dir, write
 
-from .apps import footer, shown, todo_app
+from .apps import footer, shown, table_app, todo_app
 from .closes import after_real_keys, key_at, no_quiet_time, unchanged
 from .form_fields import (
     edit,
@@ -419,3 +423,75 @@ class RefusedTests(IsolatedAsyncioTestCase):
         # The refusal names no field, so the line of the last edit has it.
         t.assertEqual(before[:2], ['a', 'b'])
         t.assertEqual(ret, (1, False, before))
+
+
+def bind_form(t: TestCase) -> None:
+    """Bind the keys of a form as an import does with the table of the test.
+
+    A change of the table after the import leaves no key of Textual, because
+    the class of the form replaced it before.
+    """
+    form: Any = FormScreen
+    rows = [
+        bound(each.id, each.action, show=each.show) for each in form.BINDINGS
+    ]
+    t.enterContext(patch.object(form, 'BINDINGS', rows))
+    merged = form._merge_bindings()
+    t.enterContext(patch.object(form, '_merged_bindings', merged))
+
+
+class FreeTabTests(IsolatedAsyncioTestCase):
+    """End-to-end tests for a `tab` that no row of the key table holds."""
+
+    def setUp(t) -> None:
+        t.source = source_dir(t)
+        write(t.source, 'a-list', TASK, *THREE)
+        no_quiet_time(t)
+        no_burst(t)
+        moves = {'next_field': ('f4',), 'previous_field': ('f5',)}
+        pin_keys(t, PINNED | moves)
+        bind_form(t)
+
+    async def test_line(t) -> None:
+        for key in ('tab', 'shift+tab'):
+            with t.subTest('the key moves no focus', key=key):
+                app = table_app(t, t.source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press(*FIELDS['an edit of a task'], 'j')
+                    before = typed(app)
+                    # The letter shows that the focus is not in a field.
+                    await pilot.press(key, 'x')
+                    ret = (focused(app), in_field(app), typed(app))
+
+                t.assertEqual(ret, (1, False, before))
+
+    async def test_field(t) -> None:
+        for label, keys, place in (
+            ('one line', FIELDS['a new task'], 0),
+            ('a description', DESCRIPTIONS['a description'], 6),
+        ):
+            for key in ('tab', 'shift+tab'):
+                with t.subTest('the edit goes on', field=label, key=key):
+                    app = table_app(t, t.source)
+
+                    async with app.run_test(size=(80, 24)) as pilot:
+                        await edit_field(pilot, *keys)
+                        await pilot.press('x', key, 'y')
+                        ret = (focused(app), in_field(app), typed(app)[place])
+
+                    t.assertEqual(ret, (place, True, 'xy'))
+
+    async def test_table(t) -> None:
+        for label, keys, expected in (
+            ('from a line', FIELDS['an edit of a task'], (1, False)),
+            ('from a field', FIELDS['a new task'], (1, True)),
+        ):
+            with t.subTest('the keys of the table still move', label=label):
+                app = table_app(t, t.source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press(*keys, 'f4', 'f4', 'f5')
+                    ret = (focused(app), in_field(app))
+
+                t.assertEqual(ret, expected)
