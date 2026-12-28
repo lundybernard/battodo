@@ -220,6 +220,21 @@ class TaskTextTests(IsolatedAsyncioTestCase):
                 t.assertEqual(before, (texts[5], 'cut'))
                 t.assertEqual(ret, (texts[4], 'painted'))
 
+    async def test_way_back_after_read(t) -> None:
+        texts = long_source(t.source)
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(40, 10)) as pilot:
+            await pilot.press('j', 'enter', *'jjjjj', 'pagedown', 'r')
+            before = under_cursor(app)
+            place = scroll(app)
+            await pilot.press('k')
+            ret = (under_cursor(app)[0], scroll(app))
+
+        t.assertEqual(before, (texts[5], 'cut'))
+        # The key scrolls one line, and does not move the cursor.
+        t.assertEqual(ret, (texts[5], place - 1))
+
     async def test_jump(t) -> None:
         *_, last = long_source(t.source)
         app = todo_app(t, t.source)
