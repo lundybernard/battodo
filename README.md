@@ -254,8 +254,15 @@ its history then show the note. A saved note stays, because no command takes a
 note back. A task without an id opens no form. If the task is closed, or if
 its title or its list changed, the UI does what it does for a new subtask, and
 your text stays in the form. A line that you type by accident can add a note
-too, as it can add a subtask after an `o`. For a note on a subtask, use the
-command line.
+too, as it can add a subtask after an `o`.
+
+An `N` opens the same form for the subtask under the cursor, after the same
+time without a key. After the save, the cursor stands on that subtask. The page
+shows no note of a subtask: its
+[history on the command line](#history-of-a-task) does. A ticked subtask, a
+subtask without an id and a task without a subtask open no form, and the top of
+the screen says why. If a new read moved the cursor to another subtask, the
+first `N` only tells you so.
 
 A field shows one `�` for each character that a screen cannot show, and the
 form tells you so. The stored text keeps the character itself. The form
