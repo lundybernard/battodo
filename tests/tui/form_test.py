@@ -206,6 +206,35 @@ class FormScreenTests(IsolatedAsyncioTestCase):
 
                 t.assertEqual(ret, (expected, None))
 
+    async def test_narrow_title(t) -> None:
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(12, 24)) as pilot:
+            await pilot.press('o')
+            target = app.screen.query_one('#target')
+            ret = (target.size.width, rendered(target)[0])
+
+        # The title does not need room for an indent.
+        t.assertEqual(ret, (8, 'New task'))
+
+    async def test_indent_style(t) -> None:
+        # The dim style of a mark does not show on a space.
+        t.enterContext(patch.dict('battodo.tui.forms.TONES', mark='underline'))
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(40, 24)) as pilot:
+            await pilot.press('o')
+            writer = app.screen.query_one('#writer')
+            ret = [
+                part.text
+                for y in (1, 2, 3)
+                for part in writer.render_line(y)
+                    if part.style and part.style.underline
+            ]  # fmt: skip
+
+        # The last row goes on with the line of the row above it.
+        t.assertEqual(ret, ['Recorded as  ', ' ' * 13, ' ' * 13])
+
     async def test_leave(t) -> None:
         before = file_texts(t.source)
         app = todo_app(t, t.source)
