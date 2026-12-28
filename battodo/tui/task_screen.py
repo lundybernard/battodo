@@ -40,10 +40,16 @@ _NO_SUBTASK = {
         'this task has no subtask: press {note} to add a note to the task '
         'itself'
     ),
+    'history_subtask': (
+        'this task has no subtask: press {history} to open the history of the '
+        'task itself'
+    ),
 }
+# The history opens at once: its key writes nothing and opens no form.
 _STEPS = {
     'edit_subtask': 'wait two seconds and press {edit_subtask}',
     'note_subtask': 'wait a moment and press {note_subtask}',
+    'history_subtask': 'press {history_subtask}',
 }
 _MOVED = (
     'the list changed, and the cursor stands on another subtask: look at it, '
@@ -53,7 +59,7 @@ _TALL = (
     'the screen has no room for the whole line of this subtask, so the '
     '{tick} key does not tick it: make the window larger.'
 )
-_NO_HISTORY = 'This task has no id, so the journal holds no history of it.'
+_NO_HISTORY = 'This {holder} has no id, so the journal holds no history of it.'
 
 
 class TaskScreen(PageScreen):
@@ -71,6 +77,7 @@ class TaskScreen(PageScreen):
         bound('done', 'close(False)'),
         bound('scratch', 'close(True)'),
         bound('history', 'history'),
+        bound('history_subtask', 'history_subtask', show=False),
         BACK,
         HELP,
     ]
@@ -245,19 +252,30 @@ class TaskScreen(PageScreen):
             self._post(asked(self, change), change.refusal)
 
     def action_history(self) -> None:
-        """Open the history of the task, or say why there is none.
+        """Open the history of the task, or say why there is none."""
+        self._open_history(self._key.task_id, is_subtask=False)
+
+    def _open_history(self, task_id: str | None, *, is_subtask: bool) -> None:
+        """Open the history of a task or a subtask, if it has an id.
 
         A second key press can arrive below the new screen, and it opens
         nothing.
         """
         if not self.is_active:
             return
-        if self._key.task_id:
+        if task_id:
             self.app.push_screen(
-                HistoryScreen(self._session, self._key.task_id)
+                HistoryScreen(self._session, task_id, is_subtask=is_subtask)
             )
         else:
-            self._tell(_NO_HISTORY)
+            holder = 'subtask' if is_subtask else 'task'
+            self._tell(_NO_HISTORY.format(holder=holder))
+
+    def action_history_subtask(self) -> None:
+        """Open the history of the subtask under the cursor, or say why not."""
+        subtask = self._chosen_subtask('history_subtask')
+        if subtask:
+            self._open_history(subtask.task_id, is_subtask=True)
 
     def follow(self, outcome: Outcome) -> None:
         """Put the cursor on a new subtask."""

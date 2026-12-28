@@ -35,15 +35,24 @@ class HistoryScreen(PageScreen):
     kind = 'history'
     _pane: 'HistoryPane'
 
-    def __init__(self, session: Session, task_id: str) -> None:
+    def __init__(
+        self, session: Session, task_id: str, *, is_subtask: bool
+    ) -> None:
         super().__init__(session)
         self._pane = HistoryPane()
         self._task_id = task_id
+        self._is_subtask = is_subtask
 
     def show(self) -> None:
         """Show the history of a new read of the journal."""
-        page = HistoryPage(self._session.history(self._task_id))
-        self._pane.show(page, self._session.notices)
+        self._pane.show(self._page, self._session.notices)
+
+    @property
+    def _page(self) -> HistoryPage:
+        """The page of the history in a new read."""
+        return HistoryPage(
+            self._session.history(self._task_id), is_subtask=self._is_subtask
+        )
 
 
 class HistoryPane(Vertical):

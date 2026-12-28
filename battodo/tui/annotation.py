@@ -120,10 +120,8 @@ class Annotation:
 
     @property
     def _record_place(self) -> str:
-        """What shows the note. No page shows the notes of a subtask."""
-        if self.is_subtask:
-            return 'the history of the subtask on the command line'
-        return 'the task'
+        """What shows the note. A task page shows no note of a subtask."""
+        return 'the history of the subtask' if self.is_subtask else 'the task'
 
     def after_write(self, receipt: TaskReceipt) -> Outcome:
         """The outcome of a write that is done, with each of its warnings."""

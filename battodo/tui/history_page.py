@@ -76,15 +76,25 @@ class HistoryPage:
     def heading(self) -> str:
         """What the page is, and the title of the task."""
         if self._history.value is None or not self._history.value.title:
-            return 'History'
-        return one_line(f'History: {self._history.value.title}')
+            return self._name
+        return one_line(f'{self._name}: {self._history.value.title}')
+
+    @property
+    def _name(self) -> str:
+        """What the page is."""
+        return 'History of the subtask' if self._is_subtask else 'History'
 
     @property
     def note(self) -> str:
         """What stands in place of events where the page has none."""
         if self._history.value is None or self._shown_events:
             return ''
-        return 'The journal holds no history of this task.'
+        return f'The journal holds no history of this {self._holder}.'
+
+    @property
+    def _holder(self) -> str:
+        """What has the history, as one word."""
+        return 'subtask' if self._is_subtask else 'task'
 
     @property
     def blocks(self) -> tuple['EventBlock', ...]:
