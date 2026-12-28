@@ -131,12 +131,13 @@ class LeaveTests(IsolatedAsyncioTestCase):
             app.screen.set_focus(None)
             await pilot.press('escape', 'escape')
             await unchanged(pilot)
-            ret = (forms(app), shown(app, '#banner'))
+            ret = [said_by(app)]
             app.screen.set_focus(None)
             await pilot.press('ctrl+q')
+            await unchanged(pilot)
+            ret.append(said_by(app))
 
-        t.assertEqual(ret, (1, AGAIN))
-        t.assertEqual(app.return_code, 0)
+        t.assertEqual(ret, [(1, AGAIN), (1, QUIT)])
 
     async def test_lost_focus(t) -> None:
         start = after_real_keys()
@@ -260,18 +261,6 @@ class QuitTests(IsolatedAsyncioTestCase):
                 'A',
                 [(0, 'ctrl+q'), (0.25, 'ctrl+c')],
                 ENDED,
-            ),
-            (
-                'a quit after an Escape',
-                'A',
-                [(0, 'escape'), (0.25, 'ctrl+q')],
-                ENDED,
-            ),
-            (
-                'an Escape after a quit',
-                'A',
-                [(0, 'ctrl+q'), (0.25, 'escape')],
-                (0, ''),
             ),
             (
                 'a letter in between',

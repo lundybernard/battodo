@@ -298,6 +298,7 @@ neither reason can go stale, and nothing reports it.
   | Task form, sub-task form and edit form, an undo | `box_undo` |
   | Task form and edit form, the height of the description | `box_height` |
   | Task form and edit form, a control character | `control_character` |
+  | Task form and edit form, an `escape` and a quit in turn | `leave_hint` |
   | Task form and edit form, a text wider than its field | `shown_field` |
   | Every form, its methods without an application | `form_screen` |
   | Every screen, its keys | `rebind`, `shipped_keys` |
