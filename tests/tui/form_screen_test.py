@@ -2,7 +2,7 @@
 
 from typing import Any
 from unittest import TestCase
-from unittest.mock import Mock, call, sentinel
+from unittest.mock import Mock, call, patch, sentinel
 
 from textual.events import Key, Paste
 
@@ -80,3 +80,24 @@ class EndLineTests(TestCase):
                 t.form._end_line(t.field, Key('enter', '\r'), Role.BREAK)
 
                 t.assertEqual(t.form._broken, expected)
+
+
+class TakeBackTests(TestCase):
+    """Unit tests for battodo.tui.forms.FormScreen._take_back."""
+
+    @patch('battodo.tui.forms.FormScreen._say', autospec=True)
+    def test__take_back(t, say: Mock) -> None:
+        form = form_screen()
+        no_hint = [call(form, '')]
+        for name, leaving, calls in (
+            ('a question', True, no_hint),
+            ('no question', False, []),
+        ):
+            with t.subTest(name):
+                say.reset_mock()
+                form._leaving = leaving
+
+                form._take_back()
+
+                t.assertIs(form._leaving, False)
+                t.assertEqual(say.mock_calls, calls)
