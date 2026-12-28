@@ -37,10 +37,9 @@ NO_ID = (
 NO_SUBTASK = (
     'this task has no subtask: press n to add a note to the task itself'
 )
-WAIT = 'Wait 1 second without a key, then press N again.'
 MOVED = (
     'the list changed, and the cursor stands on another subtask: look at it, '
-    'then wait a moment and press N again.'
+    'then press N again.'
 )
 OPEN = ('j', 'enter', 'j', 'N')
 
@@ -284,21 +283,16 @@ class NoteSubtaskGuardTests(IsolatedAsyncioTestCase):
         t.start = after_real_keys()
 
     async def test_open(t) -> None:
-        for label, time, expected in (
-            ('too soon', 0.4375, (0, WAIT)),
-            ('after half a second', 0.5, (1, '')),
-        ):
-            with t.subTest(label):
-                app = todo_app(t, t.source)
+        app = todo_app(t, t.source)
 
-                async with app.run_test(size=(80, 24)) as pilot:
-                    await pilot.press('j', 'enter')
-                    await press_at(pilot, t.start, 'j')
-                    await press_at(pilot, t.start + time, 'N')
-                    await unchanged(pilot)
-                    ret = (forms(app), shown(app, '#message'))
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press('j', 'enter')
+            await press_at(pilot, t.start, 'j')
+            await press_at(pilot, t.start + 0.0625, 'N')
+            await unchanged(pilot)
+            ret = (forms(app), shown(app, '#message'))
 
-                t.assertEqual(ret, expected)
+        t.assertEqual(ret, (1, ''))
 
     async def test_moved_cursor(t) -> None:
         one, _, three = THREE

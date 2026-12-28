@@ -17,7 +17,6 @@ from .closes import (
     close_source,
     key_at,
     no_quiet_time,
-    settled,
     unchanged,
     until,
 )
@@ -279,8 +278,8 @@ class FormScreenTests(IsolatedAsyncioTestCase):
         t.assertIn("closing 'A [b]task[/b]': ", banner)
 
 
-class QuietTimeTests(IsolatedAsyncioTestCase):
-    """End-to-end tests for the time without a key before an `o`.
+class OpenKeyTests(IsolatedAsyncioTestCase):
+    """End-to-end tests for an `o` on the pages of lines.
 
     Each key has a time of its own, so no test waits for one.
     """
@@ -302,19 +301,18 @@ class QuietTimeTests(IsolatedAsyncioTestCase):
                         await unchanged(pilot)
                         ret.append(forms(app))
 
-                t.assertEqual(ret, [0] * 11)
+                # The first o opens the form, and no key of the line saves it.
+                t.assertEqual(ret, [0, *[1] * 10])
                 t.assertEqual(added(t.source), [])
 
     async def test_open(t) -> None:
         for label, keys, expected in (
-            ('an o too soon', [(0, 'j'), (0.4375, 'o')], 0),
-            ('an o after the time', [(0, 'j'), (0.5, 'o')], 1),
+            ('an o after a cursor key', [(0, 'j'), (0.0625, 'o')], 1),
             (
-                'a second o too soon',
-                [(0, 'j'), (0.25, 'o'), (1.125, 'o')],
-                0,
+                'an o on the page of a list',
+                [(0, 'enter'), (0.0625, 'o')],
+                1,
             ),
-            ('a second o', [(0, 'j'), (0.25, 'o'), (1.25, 'o')], 1),
         ):
             with t.subTest(label):
                 app = todo_app(t, t.source)
@@ -322,7 +320,7 @@ class QuietTimeTests(IsolatedAsyncioTestCase):
                 async with app.run_test() as pilot:
                     for time, name in keys:
                         app.post_message(key_at(t.start + time, name))
-                    await unchanged(pilot)
+                        await unchanged(pilot)
                     ret = forms(app)
 
                 t.assertEqual(ret, expected)
@@ -334,34 +332,12 @@ class QuietTimeTests(IsolatedAsyncioTestCase):
         async with app.run_test() as pilot:
             await pilot.press('o')
             await rest(pilot)
-            for time, name in ((0, 'escape'), (0.25, 'o'), (1.25, 'o')):
+            for time, name in ((0, 'escape'), (0.0625, 'o')):
                 app.post_message(key_at(t.start + time, name))
                 await unchanged(pilot)
                 ret.append(forms(app))
 
-        t.assertEqual(ret, [0, 0, 1])
-
-    async def test_hint(t) -> None:
-        for label, keys in (('the home screen', []), ('a list', ['enter'])):
-            with t.subTest(label):
-                app = todo_app(t, t.source)
-
-                async with app.run_test(size=(40, 10)) as pilot:
-                    await pilot.press(*keys)
-                    before = shown(app, '#message')
-                    for time, name in ((0, 'j'), (0.125, 'o')):
-                        app.post_message(key_at(t.start + time, name))
-                    await settled(pilot)
-                    ret = shown(app, '#message')
-                    app.post_message(key_at(t.start + 2, 'o'))
-                    await settled(pilot)
-                    await rest(pilot)
-                    await pilot.press('escape')
-                    after = shown(app, '#message')
-
-                hint = 'Wait 1 second without a key, then pre…'
-                t.assertEqual(ret, hint)
-                t.assertEqual((before, after), ('', ''))
+        t.assertEqual(ret, [0, 1])
 
 
 class EarlyKeyTests(IsolatedAsyncioTestCase):

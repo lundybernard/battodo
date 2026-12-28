@@ -237,7 +237,7 @@ class TickGuardTests(IsolatedAsyncioTestCase):
         for text, *expected in (
             # The first `i` opens the history, which takes the other keys.
             ('buy milk g jk mint ', ('', 3), ('', 3)),
-            ('buy a jug g jk nut ', (WAIT, 2), (WAIT_40, 2)),
+            ('buy a jug g jk but ', (WAIT, 2), (WAIT_40, 2)),
             # Into the history, back, and then a space.
             ('i h j ', (WAIT, 2), (WAIT_40, 2)),
         ):

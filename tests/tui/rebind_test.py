@@ -18,6 +18,7 @@ from .add_test import LOOP, writes
 from .apps import footer, shown, table_app
 from .closes import (
     after_real_keys,
+    exact_paint_time,
     key_at,
     no_quiet_time,
     settled,
@@ -164,12 +165,31 @@ class RebindTests(IsolatedAsyncioTestCase):
             ret, ('Press t a second time, after 1 second without a key.', 0)
         )
 
+    async def test_form_before_the_page_shows(t) -> None:
+        start = after_real_keys()
+        pin_keys(t, SWAPPED)
+        exact_paint_time(t, start)
+        app = table_app(t, t.source)
+        ret = []
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press('j')
+            app.post_message(key_at(monotonic() - 1, 'enter'))
+            await pilot.pause()
+            # The page is painted at the time of the first press.
+            for time in (0.0, 0.0625):
+                await press_at(pilot, start + time, 'c')
+                await unchanged(pilot)
+                ret.append(forms(app))
+
+        t.assertEqual(ret, [0, 1])
+
     async def test_guard(t) -> None:
         start = after_real_keys()
         pin_keys(t, SWAPPED)
-        # The hint after an early key, then the count of the records and of
-        # the forms after the same key at a later time. A key of an edit is
-        # early for longer than the other keys.
+        # The line of a key that comes soon after another, and the count of the
+        # forms after it. Then the count of the records and of the forms after
+        # the same key at a later time. A key that opens a form does not wait.
         for label, before, wait, key, selector, expected in (
             (
                 'add',
@@ -177,7 +197,7 @@ class RebindTests(IsolatedAsyncioTestCase):
                 0.125,
                 'c',
                 '#message',
-                ('Wait 1 second without a key, then press c again.', 0, 1),
+                ('', 1, 0, 1),
             ),
             (
                 'edit',
@@ -185,7 +205,7 @@ class RebindTests(IsolatedAsyncioTestCase):
                 1,
                 'm',
                 '#message',
-                ('Wait 2 seconds without a key, then press m again.', 0, 1),
+                ('', 1, 0, 1),
             ),
             (
                 'note_subtask',
@@ -193,7 +213,7 @@ class RebindTests(IsolatedAsyncioTestCase):
                 0.125,
                 'w',
                 '#message',
-                ('Wait 1 second without a key, then press w again.', 0, 1),
+                ('', 1, 0, 1),
             ),
             (
                 'tick',
@@ -201,7 +221,7 @@ class RebindTests(IsolatedAsyncioTestCase):
                 0.125,
                 't',
                 '#message',
-                ('Wait 2 seconds without a key, then press t again.', 1, 0),
+                ('Wait 2 seconds without a key, then press t again.', 0, 1, 0),
             ),
             (
                 'yes',
@@ -209,7 +229,7 @@ class RebindTests(IsolatedAsyncioTestCase):
                 0.125,
                 'o',
                 '#message',
-                ('Wait 1 second without a key, then press o again.', 1, 0),
+                ('Wait 1 second without a key, then press o again.', 0, 1, 0),
             ),
         ):
             with t.subTest(label):
@@ -222,10 +242,10 @@ class RebindTests(IsolatedAsyncioTestCase):
                     await press_at(pilot, start, before)
                     await press_at(pilot, start + wait, key)
                     await unchanged(pilot)
-                    hint = shown(app, selector)
+                    first = (shown(app, selector), forms(app))
                     await press_at(pilot, start + wait + 3, key)
                     await unchanged(pilot)
-                    ret = (hint, len(written(source)), forms(app))
+                    ret = (*first, len(written(source)), forms(app))
 
                 t.assertEqual(ret, expected)
 
@@ -306,9 +326,6 @@ class RebindTests(IsolatedAsyncioTestCase):
         async with app.run_test(size=(80, 24)) as pilot:
             page_keys = await footer(pilot)
             await press_at(pilot, start, 'j')
-            await press_at(pilot, start + 0.125, 'question_mark')
-            await unchanged(pilot)
-            page_hint = shown(app, '#message')
             await press_at(pilot, start + 3, 'enter')
             await press_at(pilot, start + 6, 'd')
             await unchanged(pilot)
@@ -318,9 +335,6 @@ class RebindTests(IsolatedAsyncioTestCase):
             question_hint = shown(app, '#message')
 
         t.assertIn('? New', page_keys)
-        t.assertEqual(
-            page_hint, 'Wait 1 second without a key, then press ? again.'
-        )
         t.assertEqual(prompt, 'Press / to confirm, or n to go back.')
         t.assertEqual(
             question_hint, 'Wait 1 second without a key, then press / again.'
@@ -413,20 +427,14 @@ class RebindTests(IsolatedAsyncioTestCase):
                     page_keys = await footer(pilot)
                     await press_at(pilot, start, 'j')
                     await press_at(pilot, start + 0.125, add)
-                    await unchanged(pilot)
-                    hint = shown(app, '#message')
-                    await press_at(pilot, start + 3, add)
                     form_keys = await footer(pilot)
                     await fill(pilot, 'A title')
                     await press_at(pilot, start + 6, save)
                     await unchanged(pilot)
                     count = len(written(source))
 
-                # The footer and the hint name the first key.
+                # The footer names the first key.
                 t.assertIn('o New', page_keys)
-                t.assertEqual(
-                    hint, 'Wait 1 second without a key, then press o again.'
-                )
                 t.assertEqual(form_keys, ['⏎ Done', '^s Save', 'esc Done'])
                 t.assertEqual(count, 1)
 

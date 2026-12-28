@@ -49,10 +49,9 @@ NO_ID = (
 NO_SUBTASK = (
     'this task has no subtask to change: press e to change the task itself'
 )
-WAIT = 'Wait 2 seconds without a key, then press E again.'
 MOVED = (
     'the list changed, and the cursor stands on another subtask: look at it, '
-    'then wait two seconds and press E again.'
+    'then press E again.'
 )
 OPEN = ('j', 'enter', 'j', 'E')
 
@@ -436,13 +435,11 @@ class EditSubtaskGuardTests(IsolatedAsyncioTestCase):
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press('j', 'enter')
             app.post_message(paste)
-            await press_at(pilot, t.start + 1, 'E')
+            await press_at(pilot, t.start + 0.0625, 'E')
             await unchanged(pilot)
-            early = (forms(app), shown(app, '#message'))
-            await press_at(pilot, t.start + 3, 'E')
-            late = forms(app)
+            ret = (forms(app), shown(app, '#message'))
 
-        t.assertEqual((early, late), ((0, WAIT), 1))
+        t.assertEqual(ret, (1, ''))
 
 
 def command(source: Path, *args: str) -> int:

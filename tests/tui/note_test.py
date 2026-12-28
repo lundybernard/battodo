@@ -55,7 +55,6 @@ NO_NAME = (
     "the note is not added to 'A task': actor: actor must hold 1 to 64 ASCII "
     "letters, digits or ._@+-, and not start with one of .@+-: 'a writer'"
 )
-WAIT = 'Wait 1 second without a key, then press n again.'
 OPEN = ('j', 'enter', 'n')
 
 
@@ -395,18 +394,15 @@ class NoteGuardTests(IsolatedAsyncioTestCase):
 
     async def test_open(t) -> None:
         for label, keys, expected in (
-            ('too soon', ((0, 'j'), (0.4375, 'n')), (0, WAIT)),
-            ('after half a second', ((0, 'j'), (0.5, 'n')), (1, '')),
             (
-                'a second n too soon',
-                ((0, 'j'), (0.25, 'n'), (1.125, 'n')),
-                (0, f'{WAIT} 2 keys refused.'),
+                'right after another key',
+                ((0, 'j'), (0.0625, 'n')),
+                (1, ''),
             ),
-            ('a second n', ((0, 'j'), (0.25, 'n'), (1.25, 'n')), (1, '')),
             (
-                'an n too soon after that of a question',
-                ((0, 'd'), (2, 'n'), (2.9375, 'n')),
-                (0, WAIT),
+                'right after that of a question',
+                ((0, 'd'), (2, 'n'), (2.0625, 'n')),
+                (1, ''),
             ),
         ):
             with t.subTest(label):
@@ -434,10 +430,10 @@ class NoteGuardTests(IsolatedAsyncioTestCase):
             await press_at(pilot, painted_at, 'n')
             await unchanged(pilot)
             early = (forms(app), shown(app, '#message'))
-            await press_at(pilot, painted_at + 1, 'n')
+            await press_at(pilot, painted_at + 0.0625, 'n')
             late = forms(app)
 
-        t.assertEqual((early, late), ((0, WAIT), 1))
+        t.assertEqual((early, late), ((0, ''), 1))
 
 
 def attributes(source: Path) -> list[object]:

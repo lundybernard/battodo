@@ -21,13 +21,9 @@ from .closes import (
     unchanged,
     written,
 )
-from .edit_subtask_test import WAIT as WAIT_SUBTASK
 from .form_fields import edit, forms, in_field, rest, sent, typed
 from .outline_test import TASK, THREE
-from .subtask_form_test import GONE
 from .tick_test import WAIT, a_key, press_at
-
-WAIT_E = 'Wait 2 seconds without a key, then press e again.'
 
 
 class EditGuardTests(IsolatedAsyncioTestCase):
@@ -42,54 +38,23 @@ class EditGuardTests(IsolatedAsyncioTestCase):
 
     async def test_open(t) -> None:
         for label, keys, expected in (
-            ('too soon', ((0, 'j'), (0.4375, 'e')), (0, WAIT_E)),
-            ('after half a second', ((0, 'j'), (0.5, 'e')), (1, '')),
             (
-                'too soon after a letter',
-                ((0, 'r'), (1.9375, 'e')),
-                (0, WAIT_E),
+                'right after a cursor key',
+                ((0, 'j'), (0.0625, 'e')),
+                (1, ''),
             ),
-            ('2 seconds after a letter', ((0, 'r'), (2, 'e')), (1, '')),
+            ('right after a letter', ((0, 'r'), (0.0625, 'e')), (1, '')),
             (
-                'too soon after a refused e',
-                ((0, 'j'), (0.25, 'e'), (2.1875, 'e')),
-                (0, f'{WAIT_E} 2 keys refused.'),
-            ),
-            (
-                '2 seconds after a refused e',
-                ((0, 'j'), (0.25, 'e'), (2.25, 'e')),
+                'right after a form',
+                ((0, 'o'), (1, 'escape'), (1.0625, 'e')),
                 (1, ''),
             ),
             (
-                'too soon after a form',
-                ((0, 'o'), (1, 'escape'), (2.9375, 'e')),
-                (0, WAIT_E),
-            ),
-            (
-                '2 seconds after a form',
-                ((0, 'o'), (1, 'escape'), (3, 'e')),
+                'the same key again, after its form',
+                ((0, 'e'), (0.25, 'escape'), (0.5, 'e')),
                 (1, ''),
             ),
-            (
-                'another key after it',
-                ((0, 'j'), (0.25, 'e'), (1, 'k')),
-                (0, ''),
-            ),
-            (
-                'too soon, for a subtask',
-                ((0, 'j'), (0.4375, 'E')),
-                (0, WAIT_SUBTASK),
-            ),
-            (
-                'too soon after a letter, for a subtask',
-                ((0, 'r'), (1.9375, 'E')),
-                (0, WAIT_SUBTASK),
-            ),
-            (
-                '2 seconds after a letter, for a subtask',
-                ((0, 'r'), (2, 'E')),
-                (1, ''),
-            ),
+            ('for a subtask', ((0, 'r'), (0.0625, 'E')), (1, '')),
         ):
             with t.subTest(label):
                 app = todo_app(t, t.source)
@@ -105,19 +70,6 @@ class EditGuardTests(IsolatedAsyncioTestCase):
 
                 t.assertEqual(ret, expected)
 
-        with t.subTest('too soon on a task that is gone'):
-            app = todo_app(t, t.source)
-
-            async with app.run_test(size=(80, 24)) as pilot:
-                await pilot.press('j', 'enter')
-                write(t.source, 'a-list')
-                await press_at(pilot, t.start, 'r')
-                await press_at(pilot, t.start + 0.25, 'e')
-                await unchanged(pilot)
-                ret = (forms(app), shown(app, '#banner'))
-
-            t.assertEqual(ret, (0, GONE))
-
     async def test_unpainted_page(t) -> None:
         exact_paint_time(t, t.start)
         app = todo_app(t, t.source)
@@ -131,10 +83,10 @@ class EditGuardTests(IsolatedAsyncioTestCase):
             await press_at(pilot, painted_at, 'e')
             await unchanged(pilot)
             early = (forms(app), shown(app, '#message'))
-            await press_at(pilot, painted_at + 2, 'e')
+            await press_at(pilot, painted_at + 0.0625, 'e')
             late = forms(app)
 
-        t.assertEqual((early, late), ((0, WAIT_E), 1))
+        t.assertEqual((early, late), ((0, ''), 1))
 
     async def test_prose(t) -> None:
         before = file_texts(t.source)
@@ -154,7 +106,8 @@ class EditGuardTests(IsolatedAsyncioTestCase):
                     await unchanged(pilot)
                     counts.append(forms(app))
 
-                t.assertEqual(counts, [0] * 20)
+                # The first e opens the form, and no key of the line saves it.
+                t.assertEqual(counts, [0, *[1] * 19])
                 t.assertEqual(file_texts(t.source), before)
 
     async def test_slow_prose(t) -> None:
@@ -164,20 +117,20 @@ class EditGuardTests(IsolatedAsyncioTestCase):
             await pilot.press('j', 'enter')
             for place, name in enumerate('we ate eggs'):
                 await press_at(pilot, t.start + place, name)
+                await unchanged(pilot)
             await press_at(pilot, t.start + 12, 'enter')
             await unchanged(pilot)
             ret = (forms(app), typed(app)[0])
 
-        # A known limit: at one second per key, the e after a space comes two
-        # seconds after the last letter, and opens the form. The letters after
-        # it come to a line, so they reach no field.
-        t.assertEqual(ret, (1, 'A task'))
+        # A known limit: the first e opens the form, and the next one starts
+        # an edit. The title takes the rest of the line, and nothing saves it.
+        t.assertEqual(ret, (1, 'A task eggs'))
         t.assertEqual(written(t.source), [])
 
     async def test_paste(t) -> None:
         before = file_texts(t.source)
         for text, expected in (
-            ('we were at a cafe\n', []),
+            ('we were at a cafe\n', ['A task']),
             # The first e opens the form, and the rest comes to a line.
             ('eat a pea\n', ['A task']),
             ('e\ne\ne\n', ['A task']),

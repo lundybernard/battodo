@@ -6,20 +6,16 @@ key has a time of its own, so no test waits for one.
 
 from unittest import IsolatedAsyncioTestCase
 
-from textual.events import ScreenResume
 from textual.pilot import Pilot
 
 from tests.sources import source_dir, write
 
 from .apps import painted, shown, todo_app
 from .closes import after_real_keys, questions, unchanged, written
-from .form_fields import forms
 from .home_test import empty_list, home_source
 from .outline_test import TASK, THREE
 from .tick_test import press_at
 
-EDIT = 'Wait 2 seconds without a key, then press e again.'
-ADD = 'Wait 1 second without a key, then press o again.'
 YES = 'Wait 1 second without a key, then press y again.'
 LEAVE = 'Wait 1 second without a key, then press escape again.'
 TEXT = 'Wait 2 seconds without a key, then press space again.'
@@ -51,58 +47,6 @@ class WaitHintTests(IsolatedAsyncioTestCase):
         t.source = source_dir(t)
         write(t.source, 'a-list', TASK, *THREE)
         t.start = after_real_keys()
-
-    async def test_edit(t) -> None:
-        for label, keys, expected in (
-            (
-                'after a letter',
-                ((0, 'r'), (1, 'e'), (1.5, 'e'), (2, 'e')),
-                [
-                    READ,
-                    EDIT,
-                    f'{EDIT} 2 keys refused.',
-                    f'{EDIT} 3 keys refused.',
-                ],
-            ),
-            (
-                'another key that is refused',
-                ((0, 'r'), (0.25, 'o'), (0.5, 'e')),
-                [READ, ADD, f'{EDIT} 2 keys refused.'],
-            ),
-            (
-                'a key in between that is taken',
-                ((0, 'r'), (0.25, 'e'), (0.5, 'e'), (1, 'j'), (1.25, 'e')),
-                [READ, EDIT, f'{EDIT} 2 keys refused.', '', EDIT],
-            ),
-        ):
-            with t.subTest(label):
-                app = todo_app(t, t.source)
-
-                async with app.run_test(size=(80, 24)) as pilot:
-                    await pilot.press('j', 'enter')
-                    ret = await t.lines(pilot, '#message', keys)
-                    # Each refused `e` starts its 2 seconds again.
-                    await t.press(pilot, keys[-1][0] + 2, 'e')
-                    count = forms(app)
-
-                t.assertEqual(ret, expected)
-                t.assertEqual(count, 1)
-
-    async def test_edit_after_enter(t) -> None:
-        app = todo_app(t, t.source)
-
-        async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j')
-            await t.press(pilot, 0, 'enter')
-            ret = await t.lines(
-                pilot, '#message', ((0.25, 'e'), (2.1875, 'e'))
-            )
-            early = forms(app)
-            await t.press(pilot, 4.1875, 'e')
-            late = forms(app)
-
-        t.assertEqual(ret, [EDIT, f'{EDIT} 2 keys refused.'])
-        t.assertEqual((early, late), (0, 1))
 
     async def test_space_after_open(t) -> None:
         done = "'One' is completed"
@@ -136,29 +80,6 @@ class WaitHintTests(IsolatedAsyncioTestCase):
                 t.assertEqual(ret, expected)
                 t.assertEqual(count, 1)
 
-    async def test_add_on_list(t) -> None:
-        app = todo_app(t, t.source)
-        keys = ((0.25, 'o'), (0.75, 'o'), (1.25, 'o'), (2, 'j'), (2.25, 'o'))
-        again = f'{ADD} 2 keys refused.'
-
-        async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('enter')
-            await t.press(pilot, 0, 'j')
-            ret = await t.lines(pilot, '#message', keys)
-            await t.press(pilot, 2.5, 'o')
-            # A return to the page shows it again: the line goes away.
-            app.screen.post_message(ScreenResume())
-            await pilot.pause()
-            anew = await t.lines(pilot, '#message', ((2.75, 'o'),))
-            await t.press(pilot, 3.75, 'o')
-            count = forms(app)
-
-        # The line stays below a key that moves the cursor.
-        third = f'{ADD} 3 keys refused.'
-        t.assertEqual(ret, [ADD, again, third, third, ADD])
-        t.assertEqual(anew, [ADD])
-        t.assertEqual(count, 1)
-
     async def test_yes(t) -> None:
         app = todo_app(t, t.source)
         keys = ((0.25, 'y'), (0.75, 'y'), (1, 'j'), (1.25, 'y'))
@@ -182,26 +103,18 @@ class WaitHintTests(IsolatedAsyncioTestCase):
             (
                 'a pause',
                 ('j', 'enter'),
-                ((0, 'r'), (0.25, 'e'), (0.5, 'e')),
+                ((0, 'r'), (0.25, 'space'), (1.25, 'space')),
                 '#message',
                 'Wait 2 seconds without a key, then pr…',
-                f'{EDIT} 2 keys …',
+                f'{TEXT} 2 k…',
             ),
             (
                 'a second press',
                 ('j', 'enter'),
-                ((0, 'r'), (0.25, 'o'), (5, 'space')),
+                ((0, 'r'), (5, 'space')),
                 '#message',
                 'Press space a second time, after 1 se…',
-                f'{SECOND} …',
-            ),
-            (
-                'a list',
-                ('enter',),
-                ((0, 'j'), (0.25, 'o'), (0.5, 'o')),
-                '#message',
-                'Wait 1 second without a key, then pre…',
-                f'{ADD} 2 keys r…',
+                SECOND,
             ),
             (
                 'a question',
@@ -263,20 +176,18 @@ class WaitHintTests(IsolatedAsyncioTestCase):
         t.assertEqual((row, page), (7, 7))
 
     async def test_no_line(t) -> None:
-        # This line is no wait line: it adds nothing to a count.
-        again = f'{ADD} 2 keys refused.'
         for label, opens, keys, expected in (
             (
                 'the page of an empty list',
                 ('a', 'enter'),
-                ((0.25, 'o'), (0.5, 'o'), (0.75, 'enter'), (1, 'o')),
-                [ADD, again, NO_LINE, ADD],
+                ((0.75, 'enter'), (1, 'question_mark'), (2, 'escape')),
+                [NO_LINE, '', ''],
             ),
             (
                 'an empty home page',
                 (),
-                ((0.25, 'o'), (0.5, 'o'), (1.5, 'a'), (1.75, 'o')),
-                [NO_LINE, NO_LINE, EVERY, ADD],
+                ((0.25, 'o'), (0.5, 'question_mark'), (1, 'escape'), (2, 'a')),
+                [NO_LINE, '', '', EVERY],
             ),
         ):
             with t.subTest(label):
@@ -306,16 +217,6 @@ class WaitHintTests(IsolatedAsyncioTestCase):
                 ((0, 'a'), (1, 'enter'), (2, 'escape')),
                 [EVERY, '', ''],
             ),
-            (
-                'keys that are refused',
-                ((0, 'a'), (0.25, 'o'), (0.5, 'o'), (0.75, 'a'), (1, 'o')),
-                [EVERY, ADD, f'{ADD} 2 keys refused.', VIEW, ADD],
-            ),
-            (
-                'a refused key, then a list and back',
-                ((0, 'a'), (0.25, 'o'), (2, 'enter'), (5, 'escape')),
-                [EVERY, ADD, '', ''],
-            ),
         ):
             with t.subTest(label):
                 app = todo_app(t, home_source(t))
@@ -330,15 +231,15 @@ class WaitHintTests(IsolatedAsyncioTestCase):
             (
                 'a space that the page takes',
                 'enter',
-                ((5, 'space'), (6, 'j'), (8.5, 'space'), (8.75, 'o')),
-                [NO_SUBTASK, '', NO_SUBTASK, ADD],
+                ((5, 'space'), (6, 'j'), (8.5, 'space')),
+                [NO_SUBTASK, '', NO_SUBTASK],
             ),
-            # The user holds the second one. No `space` counts as refused.
+            # The user holds the second one.
             (
                 'a space that the guard keeps',
                 'l',
-                ((5, 'r'), (5.25, 'space'), (5.5, 'space'), (5.75, 'o')),
-                [READ, NO_SUBTASK, NO_SUBTASK, ADD],
+                ((5, 'r'), (5.25, 'space'), (5.5, 'space')),
+                [READ, NO_SUBTASK, NO_SUBTASK],
             ),
         ):
             with t.subTest(label):

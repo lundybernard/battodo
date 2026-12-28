@@ -419,7 +419,7 @@ class TaskTextTests(IsolatedAsyncioTestCase):
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press('j', 'enter', 'j')
             page = shown(app, '#task')
-            await pilot.press('enter', 'l', 'o', 'a')
+            await pilot.press('enter', 'l', 'b', 'a')
             await unchanged(pilot)
             same = (len(app.screen_stack), shown(app, '#task') == page)
             line = under_cursor(app)

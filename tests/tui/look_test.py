@@ -40,7 +40,7 @@ HOME = """\
 
 
  k Up  g First  G Last  l Open  r Read again  o New  a All  ? Help  ^q Quit
- Wait 1 second without a key, then press o again.\
+ Press ctrl+q to quit.\
 """
 LIST = """\
                               battodo — /a/source
@@ -116,7 +116,7 @@ TASK = """\
 
 
  space Tick  e/E Edit  o New  d Done  x Scratch  i Info  h Back  ? Help
- Wait 1 second without a key, then press o again.\
+ The source is read again.\
 """
 HISTORY = """\
                               battodo — /a/source
@@ -238,7 +238,7 @@ class LookTests(IsolatedAsyncioTestCase):
         async with t.app.run_test(size=(80, 24)) as pilot:
             # The refusal of a close stays in the banner of the home screen.
             await pilot.press('j', 'j', 'enter', 'd', 'escape')
-            for time, name in ((0.0, 'k'), (0.125, 'o')):
+            for time, name in ((0.0, 'k'), (0.125, 'q')):
                 t.app.post_message(key_at(start + time, name))
             await unchanged(pilot)
             ret = page(t.app)
@@ -264,7 +264,7 @@ class LookTests(IsolatedAsyncioTestCase):
 
         async with t.app.run_test(size=(80, 24)) as pilot:
             await pilot.press('j', 'enter')
-            for time, name in ((0.0, 'j'), (0.125, 'o')):
+            for time, name in ((0.0, 'j'), (0.125, 'r')):
                 t.app.post_message(key_at(start + time, name))
             await unchanged(pilot)
             ret = page(t.app)

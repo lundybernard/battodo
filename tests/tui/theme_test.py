@@ -23,7 +23,7 @@ RGB = [name for name, theme in BUILTIN_THEMES.items() if not theme.ansi]
 # The least contrast of a text of normal size, by WCAG 2.2, level AA.
 READABLE = 4.5
 REFUSAL = 'is not closed'
-HINT = 'without a key'
+HINT = 'to quit'
 OVERDUE = 'OVERDUE'
 
 
@@ -80,7 +80,7 @@ async def painted_styles(
         await pilot.press('j', 'j', 'enter', 'd', 'escape')
         # The cursor goes from the last line to the heading, so it does not
         # stand on the overdue date.
-        for time, key in ((0.0, 'j'), (0.125, 'o')):
+        for time, key in ((0.0, 'j'), (0.125, 'q')):
             app.post_message(key_at(start + time, key))
         await settled(pilot)
         return {

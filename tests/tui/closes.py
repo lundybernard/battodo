@@ -127,7 +127,7 @@ def close_source(t: IsolatedAsyncioTestCase) -> Path:
 
 
 def no_quiet_time(t: IsolatedAsyncioTestCase) -> None:
-    """Take a `y`, an `o` or an `e` right after another key, in a test."""
+    """Take a `y`, or an Enter after a save, right after another key."""
     t.enterContext(patch('battodo.tui.app.QUIET', 0.0))
 
 
@@ -137,7 +137,7 @@ def no_burst_time(t: IsolatedAsyncioTestCase) -> None:
 
 
 def no_text_pause(t: IsolatedAsyncioTestCase) -> None:
-    """Take a `space` or an `e` soon after a letter, for the rest of a test."""
+    """Take a `space` soon after a letter, for the rest of a test."""
     t.enterContext(patch('battodo.tui.keys._TEXT_PAUSE', 0.0))
 
 

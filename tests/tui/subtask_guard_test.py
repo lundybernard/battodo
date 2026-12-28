@@ -26,10 +26,7 @@ from .closes import (
 )
 from .form_fields import forms, in_field, rest, sent, typed
 from .outline_test import TASK, THREE, under_cursor
-from .subtask_form_test import GONE
 from .tick_test import SECOND, SIZES, WAIT, a_key, press_at
-
-WAIT_O = 'Wait 1 second without a key, then press o again.'
 
 
 class SubtaskGuardTests(IsolatedAsyncioTestCase):
@@ -44,18 +41,11 @@ class SubtaskGuardTests(IsolatedAsyncioTestCase):
 
     async def test_open(t) -> None:
         for label, keys, expected in (
-            ('an o too soon', [(0, 'j'), (0.4375, 'o')], (0, WAIT_O)),
-            ('an o after the time', [(0, 'j'), (0.5, 'o')], (1, '')),
+            ('an o after a cursor key', [(0, 'j'), (0.0625, 'o')], (1, '')),
             (
-                'a second o too soon',
-                [(0, 'j'), (0.25, 'o'), (1.125, 'o')],
-                (0, f'{WAIT_O} 2 keys refused.'),
-            ),
-            ('a second o', [(0, 'j'), (0.25, 'o'), (1.25, 'o')], (1, '')),
-            (
-                'another key after it',
-                [(0, 'j'), (0.25, 'o'), (1, 'k')],
-                (0, ''),
+                'a second o, after its form',
+                [(0, 'o'), (0.25, 'escape'), (0.5, 'o')],
+                (1, ''),
             ),
         ):
             with t.subTest(label):
@@ -64,24 +54,13 @@ class SubtaskGuardTests(IsolatedAsyncioTestCase):
                 async with app.run_test(size=(80, 24)) as pilot:
                     await pilot.press('j', 'enter')
                     for time, name in keys:
+                        if name == 'escape':
+                            await rest(pilot)
                         await press_at(pilot, t.start + time, name)
                     await unchanged(pilot)
                     ret = (forms(app), shown(app, '#message'))
 
                 t.assertEqual(ret, expected)
-
-        with t.subTest('an o too soon on a task that is gone'):
-            app = todo_app(t, t.source)
-
-            async with app.run_test(size=(80, 24)) as pilot:
-                await pilot.press('j', 'enter')
-                write(t.source, 'a-list')
-                await press_at(pilot, t.start, 'r')
-                await press_at(pilot, t.start + 0.25, 'o')
-                await unchanged(pilot)
-                ret = (forms(app), shown(app, '#banner'))
-
-            t.assertEqual(ret, (0, GONE))
 
     async def test_changed_parent(t) -> None:
         paint_after_write(t, t.start + 8)
@@ -135,10 +114,10 @@ class SubtaskGuardTests(IsolatedAsyncioTestCase):
             await press_at(pilot, painted_at, 'o')
             await unchanged(pilot)
             early = (forms(app), shown(app, '#message'))
-            await press_at(pilot, painted_at + 1, 'o')
+            await press_at(pilot, painted_at + 0.0625, 'o')
             late = forms(app)
 
-        t.assertEqual((early, late), ((0, WAIT_O), 1))
+        t.assertEqual((early, late), ((0, ''), 1))
 
     async def test_prose(t) -> None:
         before = file_texts(t.source)
@@ -159,7 +138,8 @@ class SubtaskGuardTests(IsolatedAsyncioTestCase):
                         await unchanged(pilot)
                         counts.append(forms(app))
 
-                    t.assertEqual(counts, [0] * 21)
+                    # The first o opens the form, and no key of the line saves.
+                    t.assertEqual(counts, [0, *[1] * 20])
                     t.assertEqual(file_texts(t.source), before)
 
     async def test_slow_prose(t) -> None:
@@ -173,16 +153,16 @@ class SubtaskGuardTests(IsolatedAsyncioTestCase):
             await unchanged(pilot)
             ret = (forms(app), typed(app)[0], in_field(app))
 
-        # A known limit: each pause is long enough for an o to open the form.
-        # The Enter of the line only ends the edit.
+        # A known limit: the first o opens the form. The Enter of the line only
+        # ends the edit.
         t.assertEqual(ret, (1, ' to oslo', False))
         t.assertEqual(written(t.source), [])
 
     async def test_paste(t) -> None:
         before = file_texts(t.source)
         for text, count in (
-            ('go to oslo\n', 0),
             # The first o opens the form.
+            ('go to oslo\n', 1),
             ('oslo or rome\n', 1),
             ('o\no\no\n', 1),
         ):

@@ -85,7 +85,7 @@ class CursorTests(IsolatedAsyncioTestCase):
 
 
 class HintTests(IsolatedAsyncioTestCase):
-    """End-to-end tests for the cursor below the hint of an early `o`."""
+    """End-to-end tests for the cursor below the line of a key."""
 
     async def test_cursor(t) -> None:
         start = after_real_keys()
@@ -93,13 +93,13 @@ class HintTests(IsolatedAsyncioTestCase):
 
         async with app.run_test() as pilot:
             app.post_message(key_at(start, 'G'))
-            app.post_message(key_at(start + 0.125, 'o'))
+            app.post_message(key_at(start + 0.125, 'q'))
             await settled(pilot)
             await pilot.pause()
             hint = shown(app, '#message')
             ret = painted(app, 'LineList')
 
-        t.assertEqual(hint, 'Wait 1 second without a key, then press o again.')
+        t.assertEqual(hint, 'Press ctrl+q to quit.')
         t.assertIn('Task 49', ret)
 
     async def test_late_layout(t) -> None:

@@ -23,8 +23,8 @@ class Case(NamedTuple):
     """The key that gives a line, and the key that takes the line away.
 
     `opens` are the keys before it, and `cursor` is a text of the page that
-    stays in view. The line of a wait stays on a question and on a list, so
-    `clears` is empty there.
+    stays in view. The line of a wait stays on a question, so `clears` is empty
+    there.
     """
 
     opens: tuple[str, ...]
@@ -56,20 +56,6 @@ CASES = {
         'Task 49',
         'space',
         'This task has no subtask to tick.',
-        'G',
-    ),
-    'a list': Case(
-        ('enter', 'G'),
-        'Task 49',
-        'o',
-        'Wait 1 second without a key, then press o again.',
-        '',
-    ),
-    'a task': Case(
-        ('j', 'enter', 'G'),
-        'Step 49',
-        'e',
-        'Wait 2 seconds without a key, then press e again.',
         'G',
     ),
     'a tick': Case(
@@ -173,21 +159,20 @@ class MessageLineTests(IsolatedAsyncioTestCase):
         t.assertEqual(count, 0)
 
     async def test_down_after_line(t) -> None:
+        tick = CASES['a tick']
         # The line moved no text, so the next keys act as they do without it.
         text = ['      A line of the description'] * 10
         tall = THREE[0].replace('One', ' '.join(['x' * 47] * 12))
-        for label, lines, name, keys, expected in (
+        for label, lines, keys, expected in (
             (
                 'a long description',
                 (*text, *THREE),
-                'a task',
                 ('g', 'j', 'space', 'space'),
                 ['task/st01ab'],
             ),
             (
                 'the first subtask is as tall as the page',
                 (tall, *THREE[1:]),
-                'a list',
                 ('j', 'space', 'space'),
                 ['task/st02ab'],
             ),
@@ -201,13 +186,13 @@ class MessageLineTests(IsolatedAsyncioTestCase):
                 async with app.run_test(size=(60, 15)) as pilot:
                     for time, key in ((0, 'j'), (3, 'enter'), (6, 'r')):
                         await press_at(pilot, start + time, key)
-                    await press_at(pilot, start + 6.125, CASES[name].key)
+                    await press_at(pilot, start + 6.125, tick.key)
                     line = painted(app, '#message').strip()
                     for time, key in enumerate(keys, 3):
                         await press_at(pilot, start + time * 3, key)
                     ret = [task for _, task, *_ in written(source)]
 
-                t.assertEqual(line, CASES[name].line)
+                t.assertEqual(line, tick.line)
                 t.assertEqual(ret, expected)
 
 
