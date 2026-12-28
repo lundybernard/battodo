@@ -123,10 +123,12 @@ class ClosingTests(TestCase):
 
         for count, expected in ((2, True), (3, False)):
             with t.subTest('the count of a task that repeats', count=count):
-                repeats = shown | {'repeats': True}
-                asked = replace(t.closing, last=LastSubtaskError(**repeats))
+                repeating = LastSubtaskError(
+                    'A task', 'ab12cd', repeats=True, subtask_count=2
+                )
+                asked = replace(t.closing, last=repeating)
                 refusal = LastSubtaskError(
-                    **(repeats | {'subtask_count': count})
+                    'A task', 'ab12cd', repeats=True, subtask_count=count
                 )
 
                 ret = asked.confirms(t.closing, refusal)
