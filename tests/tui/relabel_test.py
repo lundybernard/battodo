@@ -12,7 +12,7 @@ from battodo.tui.labels import HEADINGS, HEADLINES, LABELS
 from tests.sources import source_dir, write
 
 from .apps import todo_app
-from .closes import no_burst_time, no_quiet_time
+from .closes import no_burst_time, no_quiet_time, settled
 from .history_test import ADD, CLOSE, NOTE, write_events
 from .look_test import page
 
@@ -128,7 +128,7 @@ class RelabelTests(IsolatedAsyncioTestCase):
 
                 async with app.run_test(size=(80, 60)) as pilot:
                     await pilot.press(*keys)
-                    await pilot.pause()
+                    await settled(pilot)
                     ret = labels_of(app)
 
                 t.assertEqual(ret, expected)
@@ -173,7 +173,7 @@ class RelabelTests(IsolatedAsyncioTestCase):
 
                 async with app.run_test(size=(80, 60)) as pilot:
                     await pilot.press(*keys)
-                    await pilot.pause()
+                    await settled(pilot)
                     ret = findall(r'heading-(\w+)', page(app))
 
                 t.assertEqual(ret, expected)
