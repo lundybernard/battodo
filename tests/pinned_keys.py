@@ -26,6 +26,7 @@ PINNED = {
     'edit': ('e',),
     'edit_subtask': ('E',),
     'note': ('n',),
+    'note_subtask': ('N',),
     'history': ('i',),
     'banner_down': ('J',),
     'banner_up': ('K',),

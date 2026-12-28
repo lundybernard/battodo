@@ -32,12 +32,14 @@ class SessionAnnotateTests(TestCase):
             spec=[
                 'task_id',
                 'text',
+                'is_subtask',
                 'after_failure',
                 'after_refusal',
                 'after_write',
             ],
             task_id='ab12cd',
             text='A note',
+            is_subtask=sentinel.is_subtask,
         )
         # The note on the task of a new read is the same one.
         t.Annotation.of_task.return_value = t.annotation
@@ -55,7 +57,10 @@ class SessionAnnotateTests(TestCase):
                 sentinel.conf, sentinel.now, selector='ab12cd', exact_id=True
             )
             t.Annotation.of_task.assert_called_once_with(
-                'a-list', sentinel.node, 'A note'
+                'a-list',
+                sentinel.node,
+                'A note',
+                is_subtask=sentinel.is_subtask,
             )
             t.annotate_item.assert_called_once_with(
                 sentinel.conf,

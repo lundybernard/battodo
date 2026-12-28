@@ -32,16 +32,24 @@ class Annotation:
         What names the task. `task_id` is empty for a task without an id.
     text : str
         The raw text of the note.
+    is_subtask : bool
+        Whether the form is that of a note on a subtask.
     """
 
     list_name: str
     task_id: str
     title: str
     text: str = ''
+    is_subtask: bool = False
 
     @classmethod
     def of_task(
-        cls, list_name: str, task: TaskNode, text: str = ''
+        cls,
+        list_name: str,
+        task: TaskNode,
+        text: str = '',
+        *,
+        is_subtask: bool = False,
     ) -> 'Annotation':
         """The note on a task as one read of its list holds the task."""
         return cls(list_name, task.task_id or '', task.title, text)
@@ -50,6 +58,11 @@ class Annotation:
     def kind(self) -> str:
         """What the user adds, as one word."""
         return 'note'
+
+    @property
+    def holder(self) -> str:
+        """What gets the note, as one word."""
+        raise NotImplementedError
 
     @property
     def refusal(self) -> str:

@@ -36,6 +36,7 @@ SWAPPED = {
     'scratch': ('d',),
     'edit': ('m',),
     'edit_subtask': ('e',),
+    'note_subtask': ('w',),
     'add': ('c',),
     'tick': ('t',),
     'yes': ('o',),
@@ -184,6 +185,14 @@ class RebindTests(IsolatedAsyncioTestCase):
                 'm',
                 '#banner',
                 ('Wait two seconds, then press m again.', 0, 1),
+            ),
+            (
+                'note_subtask',
+                'j',
+                0.125,
+                'w',
+                '#banner',
+                ('Wait a moment, then press w again.', 0, 1),
             ),
             (
                 'tick',

@@ -367,6 +367,16 @@ class OutlineLine:
         return self.edit.refusal
 
     @property
+    def note_refusal(self) -> str:
+        """Why the line takes no note, as raw text, or nothing if it does."""
+        raise NotImplementedError
+
+    @property
+    def annotation(self) -> Annotation:
+        """A new note on the subtask of the line."""
+        raise NotImplementedError
+
+    @property
     def _name(self) -> str:
         """The title in quotes, cut to a length."""
         return quoted(self.closing.title)

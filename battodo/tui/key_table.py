@@ -80,6 +80,11 @@ TABLE = {
     'note': Act(
         ('n',), 'Note', 'on a task: open the form that adds a note to it'
     ),
+    'note_subtask': Act(
+        ('N',),
+        'Note subtask',
+        'on a task: open the form of a note on the subtask under the cursor',
+    ),
     'history': Act(
         ('i',), 'Info', 'on a task: open its history, the newest event first'
     ),

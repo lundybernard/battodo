@@ -406,6 +406,32 @@ class OutlineLineTests(TestCase):
                 ret = line.edit_refusal
                 t.assertEqual(ret, expected)
 
+    @patch(f'{SRC}.Annotation', autospec=True)
+    def test_note_refusal(t, Annotation: MagicMock) -> None:
+        Annotation.return_value.refusal = 'why'
+        ticked = "'A step' is ticked already: this page adds no note to it"
+        for label, is_open, expected in (
+            ('an open line', True, 'why'),
+            ('a ticked line', False, ticked),
+        ):
+            with t.subTest(label):
+                line = OutlineLine(
+                    None, 'A step', 0, is_open, STEP, EDIT, None
+                )
+                ret = line.note_refusal
+                t.assertEqual(ret, expected)
+
+    @patch(f'{SRC}.Annotation', autospec=True)
+    def test_annotation(t, Annotation: MagicMock) -> None:
+        line = OutlineLine(None, 'A step', 0, True, STEP, EDIT, None)
+
+        ret = line.annotation
+
+        t.assertIs(ret, Annotation.return_value)
+        Annotation.assert_called_once_with(
+            'a-list', 'st01ab', 'A step', is_subtask=True
+        )
+
 
 class CursorPositionTests(TestCase):
     """Unit tests for battodo.tui.task_page.cursor_position."""

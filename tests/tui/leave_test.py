@@ -208,6 +208,7 @@ class QuitTests(IsolatedAsyncioTestCase):
             ('an edit of a task', ['j', 'enter', 'e']),
             ('an edit of a subtask', ['j', 'enter', 'j', 'E']),
             ('a note', ['j', 'enter', 'n']),
+            ('a note on a subtask', ['j', 'enter', 'j', 'N']),
         ):
             for key, hint in (('ctrl+q', QUIT), ('ctrl+c', QUIT_C)):
                 with t.subTest(label, key=key):

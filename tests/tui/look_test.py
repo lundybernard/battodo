@@ -155,6 +155,7 @@ HELP = """\
  e        on a task: open the form that changes it
  E        on a task: open the form that changes the subtask under the cursor
  n        on a task: open the form that adds a note to it
+ N        on a task: open the form of a note on the subtask under the cursor
  o        open the form of a new task, or on a task that of a new subtask
  d        on a task: complete it, after a question
  x        on a task: scratch it, after a question
@@ -162,7 +163,6 @@ HELP = """\
  h/←/esc  go back
  ?        show the keys of the page, or go back from them
  q/^c/^q  quit. While text is selected, ctrl+c copies it
-
 
 
  j Down  k Up  g First  G Last  h Back  q Quit"""

@@ -345,6 +345,7 @@ class PageTests(TestCase):
             *note.after_failure(ValueError(message)).messages,
             edit.refusal,
             ticked.edit_refusal,
+            ticked.note_refusal,
             edit.progress,
             *edit.after_write(edited).notices,
             *edit.after_refusal(refusal).messages,

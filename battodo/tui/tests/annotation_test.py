@@ -12,6 +12,9 @@ class AnnotationTests(TestCase):
 
     def setUp(t) -> None:
         t.annotation = Annotation('a-list', 'ab12cd', 'A task', 'A note')
+        t.below = Annotation(
+            'a-list', 'st01ab', 'A step', 'A note', is_subtask=True
+        )
 
     def test_of_task(t) -> None:
         task = Mock(
@@ -26,9 +29,23 @@ class AnnotationTests(TestCase):
             ret = Annotation.of_task('b-list', task, 'A note')
             t.assertEqual(ret, Annotation('b-list', '', 'A chore', 'A note'))
 
+        with t.subTest('a subtask'):
+            ret = Annotation.of_task('b-list', task, is_subtask=True)
+            expected = Annotation('b-list', '', 'A chore', is_subtask=True)
+            t.assertEqual(ret, expected)
+
     def test_kind(t) -> None:
         ret = t.annotation.kind
         t.assertEqual(ret, 'note')
+
+    def test_holder(t) -> None:
+        for annotation, expected in (
+            (t.annotation, 'task'),
+            (t.below, 'subtask'),
+        ):
+            with t.subTest(expected):
+                ret = annotation.holder
+                t.assertEqual(ret, expected)
 
     def test_refusal(t) -> None:
         with t.subTest('a task with an id'):
@@ -77,27 +94,35 @@ class AnnotationTests(TestCase):
         refused_field.assert_called_once_with(error)
 
     def test_after_change(t) -> None:
-        message = (
-            'the note is not added: the title or the list of its task '
-            "changed. Press enter again to add it to the task 'A task' of "
-            "the list 'a-list'"
-        )
-        expected = Outcome(False, 'a-list', (message,), asks=t.annotation)
+        for annotation, holder, name in (
+            (t.annotation, 'task', "task 'A task'"),
+            (t.below, 'subtask', "subtask 'A step'"),
+        ):
+            with t.subTest(holder):
+                ret = annotation.after_change()
 
-        ret = t.annotation.after_change()
-
-        t.assertEqual(ret, expected)
+                message = (
+                    'the note is not added: the title or the list of its '
+                    f'{holder} changed. Press enter again to add it to the '
+                    f"{name} of the list 'a-list'"
+                )
+                expected = Outcome(
+                    False, 'a-list', (message,), asks=annotation
+                )
+                t.assertEqual(ret, expected)
 
     def test_after_failure(t) -> None:
-        for error, reason in (
-            (OSError('why'), 'why'),
-            (KeyError(), 'KeyError'),
+        history = 'the history of the subtask on the command line'
+        for annotation, title, error, reason, place in (
+            (t.annotation, 'A task', OSError('why'), 'why', 'the task'),
+            (t.annotation, 'A task', KeyError(), 'KeyError', 'the task'),
+            (t.below, 'A step', OSError('why'), 'why', history),
         ):
-            with t.subTest(error=error):
-                ret = t.annotation.after_failure(error)
+            with t.subTest(title, error=error):
+                ret = annotation.after_failure(error)
                 message = (
-                    "the note on 'A task' can be in the journal or not: "
-                    f'{reason}; look at the task before you send the form '
+                    f"the note on '{title}' can be in the journal or not: "
+                    f'{reason}; look at {place} before you send the form '
                     'again'
                 )
                 t.assertEqual(ret, Outcome(False, 'a-list', (message,)))

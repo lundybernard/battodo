@@ -44,6 +44,7 @@ PAGES = {
             'edit',
             'edit_subtask',
             'note',
+            'note_subtask',
             'history',
         ),
     ),

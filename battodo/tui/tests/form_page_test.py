@@ -397,12 +397,20 @@ class AnnotationPageTests(TestCase):
         t.assertEqual(ret, (Field('text', 'Note', 'needed', ' A\x1b'),))
 
     def test_target(t) -> None:
-        ret = t.page.target
-        entries = (
-            Entry('Task         ', 'A\ufffdtask', is_cut=True),
-            Entry('List         ', 'a\ufffdlist'),
-        )
-        t.assertEqual(ret, Block('New note', entries))
+        for is_subtask, mark in (
+            (False, 'Task         '),
+            (True, 'Subtask      '),
+        ):
+            with t.subTest(is_subtask=is_subtask):
+                t.page.change = replace(t.page.change, is_subtask=is_subtask)
+
+                ret = t.page.target
+
+                entries = (
+                    Entry(mark, 'A\ufffdtask', is_cut=True),
+                    Entry('List         ', 'a\ufffdlist'),
+                )
+                t.assertEqual(ret, Block('New note', entries))
 
     def test_save_again(t) -> None:
         ret = t.page.save_again('a key')
