@@ -319,6 +319,7 @@ This table names the place of each kind of change in `battodo/tui/`:
 | the order inside a page of lines | `LinePane.compose` in `screens.py` |
 | the order inside the page of a task | `compose` in `task_text.py` |
 | the order inside a form | `compose` in `forms.py` |
+| the order of a label and its field | `FormRow.compose` in `form_field.py` |
 | the order inside a question | `compose` in `question_screen.py` |
 | the order inside the history of a task | `compose` in `history_screen.py` |
 | the place of the line of keys | a `Footer` rule with `dock` in `tui.tcss` |

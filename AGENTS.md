@@ -18,9 +18,9 @@ project template, so its design rules are stricter than its size suggests.
 - `battodo/present/`: the presenters, one text form and one JSON form per
   domain object. A presenter imports no UI module.
 - `battodo/tui/`: the terminal UI. Only `app.py`, `form_box.py`,
-  `forms.py`, `help_screen.py`, `history_screen.py`, `page_screen.py`,
-  `question_screen.py`, `screens.py`, `task_screen.py` and `task_text.py`
-  import Textual.
+  `form_field.py`, `forms.py`, `help_screen.py`, `history_screen.py`,
+  `page_screen.py`, `question_screen.py`, `screens.py`, `task_screen.py` and
+  `task_text.py` import Textual.
   `tui.tcss` holds the colours and the boxes of the widgets, and `COLUMNS` in
   `models.py` the columns of a list. In `labels.py`, `LABELS` holds the label
   of each field, `HEADINGS` the questions and the headings of a task, a form
@@ -302,9 +302,9 @@ neither reason can go stale, and nothing reports it.
   | Every screen, its colours | `theme` |
 
   The modules of a form also test the key that opens it. The forms
-  share `forms.py`. Every screen depends on `app.py`, `key_table.py`,
-  `keys.py`, `labels.py`, `page_screen.py` and `tui.tcss`, so the task `tui`
-  tests a change of one of these.
+  share `form_field.py` and `forms.py`. Every screen depends on `app.py`,
+  `key_table.py`, `keys.py`, `labels.py`, `page_screen.py` and `tui.tcss`,
+  so the task `tui` tests a change of one of these.
 - A driven test presses literal keys: `todo_app` gives the program the keys
   of `tests/pinned_keys.py`, so a change of a key in `TABLE` fails none of
   these tests, but for a `quit` key that types no character: a form then
