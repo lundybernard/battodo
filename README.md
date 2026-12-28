@@ -42,6 +42,12 @@ and the front end that the record gives. On each of the four, `?` shows the
 keys of that page, with those that the line of keys at the bottom has no room
 for.
 
+The last row of each page is the message row, below the line of the keys. It
+holds one line about the last key, such as a wait or a hint, and it is empty
+without one. A line that is wider than the screen ends in an ellipsis. A
+refusal, a warning, and each message that can need more than one row stand at
+the top of the page.
+
 At the first start, the home screen names the next step. If the directory is
 no source, the top of the screen names `btodo init`. If the source has no list,
 the screen shows `btodo list <list> create`, because the UI makes no list.
@@ -241,9 +247,9 @@ as `- [ ] a step`, is refused.
 An `E` opens the same form for the subtask under the cursor, without the
 priority, because a subtask takes none. The write changes that subtask alone,
 by its id, and the cursor then stands on it. A ticked subtask, a subtask
-without an id and a task without a subtask open no form, and the top of the
-screen says why. If a new read moved the cursor to another subtask, the first
-`E` only tells you so.
+without an id and a task without a subtask open no form, and the screen says
+why. If a new read moved the cursor to another subtask, the first `E` only
+tells you so.
 
 An `e` or an `E` opens this form after half a second without a key. In the
 last two seconds, only a key that moves the cursor, a `space`, or the `enter`
@@ -285,16 +291,16 @@ too, as it can add a subtask after an `o`.
 An `N` opens the same form for the subtask under the cursor, after the same
 time without a key. After the save, the cursor stands on that subtask. The page
 shows no note of a subtask: its history does. A ticked subtask, a subtask
-without an id and a task without a subtask open no form, and the top of the
-screen says why. If a new read moved the cursor to another subtask, the first
-`N` only tells you so.
+without an id and a task without a subtask open no form, and the screen says
+why. If a new read moved the cursor to another subtask, the first `N` only
+tells you so.
 
 An `I` opens the history of the subtask under the cursor, open or ticked, with
 its notes and its changes. The history of the task does not show them. The key
 needs no wait, because it writes nothing. `h` or `escape` goes back to the same
 subtask. A subtask without an id and a task without a subtask open no history,
-and the top of the screen says why. If a new read moved the cursor to another
-subtask, the first `I` only tells you so.
+and the screen says why. If a new read moved the cursor to another subtask, the
+first `I` only tells you so.
 
 A field shows one `�` for each character that a screen cannot show, and the
 form tells you so. The stored text keeps the character itself. The form
@@ -349,6 +355,7 @@ This table names the place of each kind of change in `battodo/tui/`:
 | the order inside a question | `compose` in `question_screen.py` |
 | the order inside the history of a task | `compose` in `history_screen.py` |
 | the place of the line of keys | a `Footer` rule with `dock` in `tui.tcss` |
+| the style of the message row | the `MessageRow` rule in `tui.tcss` |
 | the description below a subtask | `SubtaskRow.show` in `task_text.py` |
 | a block or a field of a task | `task_page.py` |
 | a field of a form | `form_page.py` |
@@ -409,7 +416,7 @@ No test holds a colour, so look at the page. `tests/tui/theme_test.py` holds
 only that you can read a refusal, a hint and an overdue date in each theme of
 Textual. It fails if one of them has too little contrast. The terminal picks
 the colours of an ANSI theme, so the test fails there if a text has the colour
-of its background, or if a refusal or a hint is not the reverse of the page.
+of its background, or if a refusal is not the reverse of the page.
 `TEXTUAL_THEME` names the theme, as in `TEXTUAL_THEME=textual-light btodo-tui`.
 The default is `textual-dark`, and a wrong name gives the default without a
 message.

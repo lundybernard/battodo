@@ -306,6 +306,7 @@ neither reason can go stale, and nothing reports it.
   | Every form, its methods without an application | `form_screen` |
   | Every screen, its keys | `rebind`, `shipped_keys`, `go_up` |
   | Every screen, the line of a key that came too soon | `wait_hint` |
+  | Every screen, its last row | `message_row`, `message_line`, `message_text` |
   | Every screen, its colours | `theme` |
 
   The modules of a form also test the key that opens it. The forms
