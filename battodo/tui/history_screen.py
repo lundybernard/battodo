@@ -43,6 +43,10 @@ class HistoryScreen(PageScreen):
         self._task_id = task_id
         self._is_subtask = is_subtask
 
+    def on_key(self) -> None:
+        """Take each key: no key of the page has a guard."""
+        self.accept()
+
     def show(self) -> None:
         """Show the history of a new read of the journal."""
         self._pane.show(self._page, self._session.notices)

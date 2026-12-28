@@ -26,7 +26,8 @@ from .annotation import Annotation
 from .closing import Closing
 from .edit import Edit
 from .history_page import INDENT
-from .key_table import TABLE
+from .key_table import TABLE, said
+from .labels import HEADINGS
 from .outcome import Outcome
 from .reopening import Reopening
 from .session import Session
@@ -139,6 +140,8 @@ class PageScreen(FreshScreen[None]):
     # What the help calls the page: a name in `help_page.py`.
     kind: ClassVar[str]
     _pane: Widget
+    # The last line of `_answer`. The message row can show another one.
+    _answered = ''
 
     BINDINGS: ClassVar[list[BindingType]] = [
         bound('read_again', 'read_again'),
@@ -228,6 +231,18 @@ class PageScreen(FreshScreen[None]):
         """
         self._session.read_again()
         self.show()
+        self._answer('read_again')
+
+    def _answer(self, row: str) -> None:
+        """Say a row of `HEADINGS`, until the page takes another key."""
+        self._answered = said(HEADINGS[row])
+        self._message_row.say(self._answered)
+
+    def accept(self) -> None:
+        """Take the line of `_answer` away: the page took a key."""
+        super().accept()
+        if self._message_row.line == self._answered:
+            self._message_row.clear()
 
     def show(self) -> None:
         """Show the page in the pane. Each screen has its own page."""

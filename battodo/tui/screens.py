@@ -162,25 +162,19 @@ class HomeScreen(LineScreen):
         self._message_row.clear()
         self._pane.show(page, self._session.notices)
 
-    def accept(self) -> None:
-        """Take the line of `action_how_to_quit` away: the page took a key."""
-        super().accept()
-        if self._message_row.line == self._quit_line:
-            self._message_row.clear()
-
-    @property
-    def _quit_line(self) -> str:
-        """What the page says of a key that goes back."""
-        return said(HEADINGS['how_to_quit'])
-
     def action_every_list(self) -> None:
-        """Show each list that the view leaves out too, or hide it again."""
+        """Show each list that the view leaves out too, or hide it again.
+
+        A refused read has no list to show. The top of the page says why.
+        """
         self._every_list = not self._every_list
         self.show()
+        if self._session.view.value is not None:
+            self._answer('every_list' if self._every_list else 'lists_of_view')
 
     def action_how_to_quit(self) -> None:
         """Name the key that ends the program: no page is above this one."""
-        self._message_row.say(self._quit_line)
+        self._answer('how_to_quit')
 
 
 class ListScreen(LineScreen):

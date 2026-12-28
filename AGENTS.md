@@ -305,7 +305,7 @@ neither reason can go stale, and nothing reports it.
   | Task form and edit form, a text wider than its field | `shown_field` |
   | Every form, its methods without an application | `form_screen` |
   | Every screen, its keys | `rebind`, `shipped_keys`, `go_up` |
-  | Every screen, the line of a key that came too soon | `wait_hint` |
+  | Every screen, the line of a key: too soon, or what it did | `wait_hint` |
   | Every screen, its last row | `message_row`, `message_line`, `message_text` |
   | Every screen, its colours | `theme` |
 

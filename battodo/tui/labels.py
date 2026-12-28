@@ -86,6 +86,13 @@ HEADINGS = {
     ),
     'no_line': 'No list or task is under the cursor.',
     'how_to_quit': 'Press {quit} to quit.',
+    # The lines of the message row for a key without another sign: after a new
+    # read, after a key that shows every list or hides some again, and for a
+    # tick in a task without a subtask.
+    'read_again': 'The source is read again.',
+    'every_list': 'Every list shows.',
+    'lists_of_view': 'The usual lists show again.',
+    'no_subtask': 'This task has no subtask to tick.',
     'no_source': (
         "'{path}' is not a btodo source: run btodo init, or correct source_dir"
     ),
