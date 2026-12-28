@@ -19,6 +19,7 @@ from .closes import (
     after_real_keys,
     close_source,
     ended,
+    exact_paint_time,
     key_at,
     no_quiet_time,
     questions,
@@ -87,15 +88,16 @@ class ConfirmTests(IsolatedAsyncioTestCase):
         no_quiet_time(t)
 
     async def test_early_key(t) -> None:
+        start = after_real_keys()
+        exact_paint_time(t, start)
         for key in ('y', 'n'):
             with t.subTest(key):
                 app = todo_app(t, t.source)
 
                 async with app.run_test() as pilot:
-                    await pilot.press('j', 'enter')
-                    early = Key(key, key)
-                    await pilot.press('d')
-                    app.post_message(early)
+                    await pilot.press('j', 'enter', 'd')
+                    # A `y` from before the `d` is also a hurried key.
+                    app.post_message(key_at(start - 1, key))
                     await unchanged(pilot)
                     ret = questions(app)
 
