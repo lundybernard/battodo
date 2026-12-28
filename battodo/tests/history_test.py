@@ -606,10 +606,12 @@ class HistoryEntryTests(TestCase):
                 'reopen',
                 'closes',
                 'delta',
+                'first_description',
             ]
         )
         t.event.day = None
         t.event.occurred_at = datetime(2026, 10, 2, 8, 30, tzinfo=UTC)
+        t.event.first_description = None
         t.he = HistoryEntry(t.event, ZONE)
 
     def test_kind(t) -> None:
@@ -671,6 +673,15 @@ class HistoryEntryTests(TestCase):
 
             changes = [('P', ('3', '4')), ('DUE', (None, '2026-10-02'))]
             t.assertEqual([*ret.items()], changes)
+
+        with t.subTest('the first description, after each recorded change'):
+            t.event.delta = {'P': [None, '3']}
+            t.event.first_description = 'A first description'
+
+            ret = t.he.changes
+
+            first = ('description', (None, 'A first description'))
+            t.assertEqual([*ret.items()], [('P', (None, '3')), first])
 
         # `done` is no field, and its record can be damaged too.
         for name, values in (

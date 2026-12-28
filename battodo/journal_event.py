@@ -120,6 +120,14 @@ class JournalEvent:
         return self._payload['snapshot']
 
     @property
+    def first_description(self) -> str | None:
+        """The description an add gives the task, or None.
+
+        The delta of an add does not name it.
+        """
+        return None
+
+    @property
     def transition(self) -> bool:
         """Whether the event closes or reopens the task."""
         return self.closes or self.reopen

@@ -124,6 +124,25 @@ class HistoryScreenTests(IsolatedAsyncioTestCase):
                     '              five',
                 ],
             ),
+            (
+                'an add with a description, below its other values',
+                (
+                    'TaskAdded',
+                    {
+                        'delta': {'TAGS': [None, 'a-tag']},
+                        'snapshot': {
+                            **SNAPSHOT,
+                            'description': 'One\x1b[2J\ntwo',
+                        },
+                    },
+                ),
+                [
+                    '2026-10-02  Added',
+                    '            Tags  a-tag',
+                    '            Description  One\ufffd[2J',
+                    '              two',
+                ],
+            ),
         ):
             with t.subTest(label):
                 write_events(t.source, event)
@@ -134,6 +153,29 @@ class HistoryScreenTests(IsolatedAsyncioTestCase):
                     ret = event_lines(app)
 
                 t.assertEqual(ret, expected)
+
+    async def test_first_description(t) -> None:
+        kind, values = ADD
+        described = {**SNAPSHOT, 'description': 'First'}
+        change = {'delta': {'description': ['First', 'Second']}}
+        add = (kind, {**values, 'snapshot': described})
+        write_events(t.source, add, ('TaskUpdated', change))
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await open_history(pilot)
+            ret = event_lines(app)
+
+        t.assertEqual(
+            ret,
+            [
+                '2026-10-02  Changed',
+                '            Description  First → Second',
+                '2026-10-02  Added',
+                '            Priority  3',
+                '            Description  First',
+            ],
+        )
 
     async def test_narrow_screen(t) -> None:
         write_events(t.source, ADD)
@@ -498,12 +540,12 @@ def write_events(
 ) -> None:
     """The journal of a source: `events` of one task.
 
-    No record names its writer.
+    No record names its writer. An event can bring a snapshot of its own.
     """
     snapshot = {**SNAPSHOT, 'title': title}
     records = [
         ENVELOPE
-        | a_record(kind, task_id, snapshot=snapshot, **payload)
+        | a_record(kind, task_id, **{'snapshot': snapshot, **payload})
         | {'seq': seq, 'stream_seq': seq, 'event_id': f'event-{seq}'}
         | {'metadata': {}}
         for seq, (kind, payload) in enumerate(events, 1)

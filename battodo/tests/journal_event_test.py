@@ -204,6 +204,31 @@ class JournalEventTests(TestCase):
         ret = t.je.snapshot
         t.assertIs(ret, sentinel.snapshot)
 
+    def test_first_description(t) -> None:
+        described = {'snapshot': {'description': 'A first\ndescription'}}
+        cases: dict[str, tuple[str, dict[str, Any], str | None]] = {
+            'the description of an add': (
+                'TaskAdded',
+                described,
+                'A first\ndescription',
+            ),
+            'None for an add without a description': (
+                'TaskAdded',
+                {'snapshot': {}},
+                None,
+            ),
+            'None for an add without a snapshot': ('TaskAdded', {}, None),
+            'None for any other event': ('TaskUpdated', described, None),
+        }
+        for name, (kind, payload, expected) in cases.items():
+            with t.subTest(name):
+                t.raw['type'] = kind
+                t.raw['payload'] = payload
+
+                ret = t.je.first_description
+
+                t.assertEqual(ret, expected)
+
     @patch.object(JournalEvent, 'reopen', new_callable=PropertyMock)
     @patch.object(JournalEvent, 'closes', new_callable=PropertyMock)
     def test_transition(t, closes: PropertyMock, reopen: PropertyMock) -> None:

@@ -254,6 +254,11 @@ class EventBlockTests(TestCase):
                 [('Description  ', 'One'), ('  ', 'Due  \ufffd[2J')],
             ),
             (
+                'a first description of white space alone',
+                an_event('TaskAdded', changes={'description': (None, ' \n')}),
+                [],
+            ),
+            (
                 'an old text on several lines',
                 updated({'description': ('One\ntwo', 'Three')}),
                 [
