@@ -25,6 +25,19 @@ class OutlineLineTests(TestCase):
                 ret = line.entry
                 t.assertEqual(ret, Entry(mark, 'A step'))
 
+    def test_description(t) -> None:
+        for label, stored, expected in (
+            ('no description', '', ''),
+            ('two lines', 'One\nAnother \x1bline', 'One\nAnother \ufffdline'),
+        ):
+            with t.subTest(label):
+                edit = Mock(spec=['description'], description=stored)
+                line = OutlineLine(None, 'A step', 0, True, STEP, edit, None)
+
+                ret = line.description
+
+                t.assertEqual(ret, expected)
+
     def test_refusal(t) -> None:
         for label, subtasks, expected in (
             ('no open subtask', 0, ''),

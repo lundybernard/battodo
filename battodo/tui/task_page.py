@@ -241,6 +241,11 @@ class OutlineLine:
         return Entry(f'{_INDENT * self.depth}{box} ', self.text)
 
     @property
+    def description(self) -> str:
+        """The lines of the stored description, or nothing without one."""
+        raise NotImplementedError
+
+    @property
     def refusal(self) -> str:
         """Why an open line takes no tick, as raw text, or nothing."""
         if self.closing.subtasks == 1:
