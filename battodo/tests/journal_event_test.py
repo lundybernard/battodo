@@ -218,6 +218,16 @@ class JournalEventTests(TestCase):
                 None,
             ),
             'None for an add without a snapshot': ('TaskAdded', {}, None),
+            'None for an add with a null snapshot': (
+                'TaskAdded',
+                {'snapshot': None},
+                None,
+            ),
+            'None for an add whose snapshot is a list': (
+                'TaskAdded',
+                {'snapshot': ['description']},
+                None,
+            ),
             'None for any other event': ('TaskUpdated', described, None),
         }
         for name, (kind, payload, expected) in cases.items():

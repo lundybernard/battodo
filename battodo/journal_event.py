@@ -4,7 +4,7 @@ from datetime import date, datetime
 from typing import Any
 
 from .author import known_actor, known_front_end
-from .journal import COMPLETED_EVENT, SCRATCHED_EVENT
+from .journal import ADDED_EVENT, COMPLETED_EVENT, SCRATCHED_EVENT
 from .parser import ANCESTRY_SEPARATOR
 
 
@@ -123,9 +123,14 @@ class JournalEvent:
     def first_description(self) -> str | None:
         """The description an add gives the task, or None.
 
-        The delta of an add does not name it.
+        The delta of an add does not name it. A damaged snapshot reads as
+        one without a description.
         """
-        return None
+        if self.kind != ADDED_EVENT:
+            return None
+        if not isinstance(self._payload.get('snapshot'), dict):
+            return None
+        return self.snapshot.get('description')
 
     @property
     def transition(self) -> bool:

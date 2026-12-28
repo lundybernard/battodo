@@ -457,8 +457,9 @@ class HistoryEntry:
     def changes(self) -> dict[str, tuple[Any, Any]]:
         """The old and the new value of each field, in recorded order.
 
-        `done` and `removed` are no fields of a task: the kind, `reopen` and
-        `closes` say what they do.
+        The description that an add gives the task comes last. `done` and
+        `removed` are no fields of a task: the kind, `reopen` and `closes`
+        say what they do.
 
         Raises
         ------
@@ -476,7 +477,17 @@ class HistoryEntry:
         """The two values of each recorded change, in recorded order."""
         return {
             name: _step(name, values)
-            for name, values in self._event.delta.items()
+            for name, values in self._recorded.items()
+        }
+
+    @property
+    def _recorded(self) -> dict[str, Any]:
+        """The record of each change, then that of the first description."""
+        if self._event.first_description is None:
+            return self._event.delta
+        return {
+            **self._event.delta,
+            'description': [None, self._event.first_description],
         }
 
 

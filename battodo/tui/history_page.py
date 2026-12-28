@@ -169,6 +169,8 @@ class _Event:
             and new == self._event.day
         ):
             return False
+        if name == 'description' and old is None and new is not None:
+            return bool(new.strip())
         return bool(old) or name not in _FIRST_LEFT_OUT
 
     @property
