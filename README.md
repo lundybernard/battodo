@@ -305,6 +305,10 @@ This table names the place of each kind of change in `battodo/tui/`:
 | --- | --- |
 | a key, or the word beside it | its line in `TABLE` in `key_table.py` |
 | the label of a field | its line in `LABELS` in `labels.py` |
+| the heading `Description` or `Subtasks` | the same line in `LABELS` |
+| another heading of a task or of a form | `HEADINGS` in `labels.py` |
+| a question, or the heading of a history | `HEADINGS` in `labels.py` |
+| the headline of an event in a history | `HEADLINES` in `labels.py` |
 | the width of the labels | `LABEL_WIDTH` in `labels.py` |
 | a colour, a border or another size | the rule in `tui.tcss` |
 | bold or dim text inside a widget | `TONES` in `page_screen.py` |
@@ -320,7 +324,7 @@ This table names the place of each kind of change in `battodo/tui/`:
 | the place of the line of keys | a `Footer` rule with `dock` in `tui.tcss` |
 | a block or a field of a task | `task_page.py` |
 | a field of a form | `form_page.py` |
-| a text of the history of a task | `history_page.py` |
+| another text of the history of a task | `history_page.py` |
 | a heading or the columns of the help | `help_page.py` |
 
 A line of `TABLE` starts with the keys of an action. To complete a task with
@@ -367,10 +371,11 @@ Column('TAGS', 12, lambda row: ', '.join(row.task.tags)),
 
 `tests/tui/look_test.py` holds a page of each kind of screen as painted text.
 A change of the text or of its place fails there. Compare the two pages in
-the message, and put the new page in the file. After a change of a label,
-`battodo/tui/tests/labels_test.py` fails: put the new label there. Of the
-forms, `look_test.py` holds only that of a new task. A change of a column also
-fails the tests that hold a row of a list.
+the message, and put the new page in the file. After a change of a line of
+`LABELS`, `HEADINGS` or `HEADLINES`, only `battodo/tui/tests/labels_test.py`
+fails: put the new text there. Keep `{count}` in a line whose name ends with
+`_many`. Of the forms, `look_test.py` holds only that of a new task. A change
+of a column also fails the tests that hold a row of a list.
 
 No test holds a colour, so look at the page. `tests/tui/theme_test.py` holds
 only that you can read a refusal, a hint and an overdue date in each theme of
