@@ -14,20 +14,30 @@ from .history_screen import HistoryScreen
 from .key_table import names, said
 from .models import TaskKey
 from .outcome import Outcome
-from .page_screen import BACK, HELP, WAIT_TO_ADD, PageScreen, bound
+from .page_screen import (
+    BACK,
+    HELP,
+    WAIT_TO_ADD,
+    PageScreen,
+    bound,
+    wait_hint,
+)
 from .session import Session
 from .task_page import OutlineLine, TaskPage
 from .task_text import TaskPane, TaskText
 
-_WAIT = 'Wait a moment, then press {tick} again.'
+# What the page says of a key that came too soon to tick: soon after a text,
+# and at any other time.
+_WAIT = wait_hint('{tick}', '2 seconds')
+_SECOND = 'Press {tick} a second time, after 1 second without a key.'
 # What the page says of a key that came too soon to open its form, by the
 # action of the key.
 _WAIT_HINTS = {
     'add': WAIT_TO_ADD,
-    'edit': 'Wait two seconds, then press {edit} again.',
-    'edit_subtask': 'Wait two seconds, then press {edit_subtask} again.',
-    'note': 'Wait a moment, then press {note} again.',
-    'note_subtask': 'Wait a moment, then press {note_subtask} again.',
+    'edit': wait_hint('{edit}', '2 seconds'),
+    'edit_subtask': wait_hint('{edit_subtask}', '2 seconds'),
+    'note': wait_hint('{note}'),
+    'note_subtask': wait_hint('{note_subtask}'),
 }
 # What the page says of a key for the subtask under the cursor, by the action
 # of the key: in a task without a subtask, and after a read moved the cursor.
@@ -91,10 +101,13 @@ class TaskScreen(PageScreen):
         self._key = key
         # What the page says of the last key, if anything.
         self._hints: tuple[str, ...] = ()
+        # The same of a key that came too soon.
+        self._wait = ''
 
     def show(self) -> None:
         """Show the page of the task, with its hint above the notices."""
-        self._pane.show(self._page, (*self._hints, *self._session.notices))
+        notices = (*self._hints, *self._session.notices)
+        self._pane.show(self._page, notices, self._wait)
 
     @property
     def _page(self) -> TaskPage:
@@ -160,19 +173,30 @@ class TaskScreen(PageScreen):
 
     def _tell(self, hint: str) -> None:
         """Show a hint in the banner, until the user presses another key."""
-        self._hints = (hint,)
+        self._hints, self._wait = (hint,), ''
         self.show()
 
-    def drop_hint(self) -> None:
-        """Take the hint away, if there is one."""
-        if self._hints:
-            self._hints = ()
+    def accept(self) -> None:
+        """Take the hint away, if there is one: the page took a key."""
+        super().accept()
+        if self._hints or self._wait:
+            self._hints, self._wait = (), ''
             self.show()
 
-    def refuse_tick(self) -> None:
-        """Say that a key came too soon to tick."""
+    def refuse_tick(self, *, after_text: bool) -> None:
+        """Say how the key ticks, after a press that did not.
+
+        A longer pause before the first press may not help, so the line asks
+        for a second one, but soon after a text it asks for the pause first.
+        """
         if self._text.subtask:
-            self._tell(said(_WAIT))
+            hint = said(_WAIT if after_text else _SECOND)
+            self._refuse(hint)
+
+    def _refuse(self, hint: str) -> None:
+        """Show the line of a refused key in place of the last hint."""
+        self._hints, self._wait = (), self._counted(hint)
+        self.show()
 
     def takes(self, key: Key, *, hurried: bool) -> bool:
         """Whether the screen takes `key`. A tick has a guard of its own.
@@ -187,9 +211,9 @@ class TaskScreen(PageScreen):
     def refuse(self, key: Key) -> None:
         """Say how a key that the screen did not take can open its form."""
         if self._page.addition:
-            for row, hint in _WAIT_HINTS.items():
+            for row, text in _WAIT_HINTS.items():
                 if key.key in names(row):
-                    self._tell(said(hint))
+                    self._refuse(said(text))
 
     def action_add(self) -> None:
         """Ask the program for the form of a new subtask, or say why not."""

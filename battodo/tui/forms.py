@@ -27,6 +27,7 @@ from .page_screen import (
     PageScreen,
     ScrollArea,
     bound,
+    wait_hint,
 )
 from .session import Session
 
@@ -35,9 +36,8 @@ _TEXT_ROLES = (Role.PASS_AFTER_BREAK, Role.BREAK, Role.LINE)
 # A paste stands in the row of the keys under this name.
 _PASTE = 'paste'
 _AGAIN = 'press {leave} again to drop what you typed'
-# These two name the key that the user pressed.
+# It names the key that the user pressed.
 _QUIT_AGAIN = 'a change is not saved: press {key} again to quit without it'
-_WAIT = 'wait a moment, then press {key} again'
 _REDUCED = (
     'The list keeps no blank line, no indent and no tab of a description.'
 )
@@ -53,6 +53,8 @@ class FormScreen(FreshScreen[None]):
     ]
     # What the form says of the last key, below the notices of a write.
     _hint = ''
+    # The same of a key that came too soon.
+    _wait = ''
     # The save that waits for the text of a paste.
     _held: TimerHandle | None = None
     # Whether the last key can be a line break: a key of `save` is none.
@@ -123,7 +125,8 @@ class FormScreen(FreshScreen[None]):
 
     def show(self) -> None:
         """Show what a write says, and the hint of the form."""
-        self._banner.show(with_notices(self._session.notices, self._hint))
+        notices = with_notices(self._session.notices, '')
+        self._banner.show(self._hint, wait=self._wait, above=notices)
 
     def on_key(self, event: Key) -> None:
         """Give the focus back to a field: without it, a letter could quit.
@@ -180,7 +183,8 @@ class FormScreen(FreshScreen[None]):
             return quits
         if role is Role.DROP:
             if self._asked:
-                self._say(_WAIT.format(key=pressed))
+                wait = self._counted(wait_hint(pressed))
+                self._say('', wait)
             return False
         self._ends = name not in names('save')
         self._end_line(field, event, role)
@@ -234,10 +238,10 @@ class FormScreen(FreshScreen[None]):
             is_break = role is Role.BREAK and self._ends
             self._broken = here if is_break else None
 
-    def _say(self, hint: str) -> None:
-        """Show `hint`, or none if it is empty, in place of the last one."""
-        if hint != self._hint:
-            self._hint = hint
+    def _say(self, hint: str, wait: str = '') -> None:
+        """Show `hint` or `wait`, or none, in place of the last one."""
+        if (hint, wait) != (self._hint, self._wait):
+            self._hint, self._wait = hint, wait
             self.show()
 
     def action_leave(self) -> None:
@@ -253,6 +257,7 @@ class FormScreen(FreshScreen[None]):
         if self._asked == action or not self._filled.is_touched:
             return True
         self._asked = action
+        self.accept()
         self._say(hint)
         return False
 

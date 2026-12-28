@@ -9,7 +9,14 @@ from textual.events import Key
 from textual.widgets import Static
 
 from .key_table import names, said, shown_key
-from .page_screen import BlockText, FreshScreen, KeyFooter, TextScroll, bound
+from .page_screen import (
+    BlockText,
+    FreshScreen,
+    KeyFooter,
+    TextScroll,
+    bound,
+    wait_hint,
+)
 from .question_page import QuestionPage
 from .reopen_page import ReopenPage
 from .task_page import Block
@@ -52,5 +59,5 @@ class QuestionScreen(FreshScreen[bool]):
         """Say how a key that the question did not take can confirm."""
         if key.key in names('yes'):
             pressed = shown_key(key.key)
-            hint = f'Wait a moment, then press {pressed} again.'
+            hint = self._counted(wait_hint(pressed))
             self._keys.update(Content(hint))

@@ -123,6 +123,8 @@ class TodoApp(App[None]):
             event.prevent_default()
         elif isinstance(self._top, TaskScreen):
             self._guard_tick(event, self._top)
+        elif isinstance(self._top, QuestionScreen | LineScreen):
+            self._top.accept()
 
     def _note(self, key: Key) -> bool:
         """Keep `key` as the last one, and say whether it came too soon.
@@ -161,11 +163,11 @@ class TodoApp(App[None]):
         # The user can press the key before the page shows its lines.
         early = key.key in names('tick') and not screen.is_fresh(key)
         if press is Press.PASS and not early:
-            screen.drop_hint()
+            screen.accept()
             return
         key.prevent_default()
         if press is not Press.DROP:
-            screen.refuse_tick()
+            screen.refuse_tick(after_text=self._tick_keys.follows_text)
 
     def on_paste(self, event: Paste) -> None:
         """Keep a paste as a text: no key ticks right after it."""

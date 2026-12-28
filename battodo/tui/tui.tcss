@@ -42,6 +42,12 @@ Banner {
     padding: 0 1;
 }
 
+/* The line of a refused key never takes a second row from the page. */
+Banner #wait {
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+}
+
 /* The home page and the page of a list. */
 
 LinePane > Static {

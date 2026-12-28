@@ -10,7 +10,7 @@ from typing import ClassVar, NamedTuple, TypeVar
 
 from textual.app import ComposeResult
 from textual.binding import Binding, BindingType
-from textual.containers import VerticalScroll
+from textual.containers import VerticalGroup, VerticalScroll
 from textual.content import Content
 from textual.events import Event
 from textual.geometry import Offset, Size
@@ -46,11 +46,19 @@ def bound(row: str, action: str, *, show: bool = True) -> Binding:
     return Binding(keys, action, act.label, show=show, id=row)
 
 
+def wait_hint(key: str, pause: str = '1 second') -> str:
+    """What a screen says of a key that came too soon.
+
+    The refused key is the last one, so the whole `pause` counts from it.
+    """
+    return f'Wait {pause} without a key, then press {key} again.'
+
+
 # The home screen has no such key, because no screen is below it.
 BACK = bound('back', 'app.pop_screen')
 # Each page names it last, so that it has the same place in every footer.
 HELP = bound('help', 'help')
-WAIT_TO_ADD = 'Wait a moment, then press {add} again.'
+WAIT_TO_ADD = wait_hint('{add}')
 # The style of each kind of text inside a widget: the heading of a list or a
 # task, the count of the rest of a list, the mark before an entry, the title
 # of a block, the day, the headline and the writer of an event, and a due date
@@ -73,6 +81,8 @@ class FreshScreen(Screen[T]):
     """A screen that knows the keys from before it showed."""
 
     _shown_at = inf
+    # How many keys in a row came too soon.
+    _refusals = 0
 
     def on_mount(self) -> None:
         """Take keys from the time at which the screen stands painted."""
@@ -84,6 +94,17 @@ class FreshScreen(Screen[T]):
     def is_fresh(self, event: Event) -> bool:
         """Whether the user saw the screen before the event."""
         return event.time > self._shown_at
+
+    def accept(self) -> None:
+        """Start the count of the refused keys again."""
+        self._refusals = 0
+
+    def _counted(self, hint: str) -> str:
+        """The line of one more refused key, with the count from the second."""
+        self._refusals += 1
+        if self._refusals == 1:
+            return hint
+        return f'{hint} {self._refusals} keys refused.'
 
 
 class PageScreen(FreshScreen[None]):
@@ -275,16 +296,31 @@ class Banner(ScrollArea, can_focus=False):
 
     def __init__(self) -> None:
         super().__init__()
-        self._text = Static(id='banner')
+        self._above = Static()
+        self._wait = Static(id='wait')
+        self._below = Static()
+        self._parts = VerticalGroup(
+            self._above, self._wait, self._below, id='banner'
+        )
 
     def compose(self) -> ComposeResult:
         """The widgets of the banner."""
-        yield self._text
+        yield self._parts
 
-    def show(self, text: str) -> None:
-        """Show `text`, or take no room without one."""
-        self._text.update(Content(text))
-        self._text.display = bool(text)
+    def show(self, text: str, *, wait: str = '', above: str = '') -> None:
+        """Show each text, or take no room without one.
+
+        `wait` is the line of a refused key. It stands between the two
+        others, and takes one row at every width.
+        """
+        for part, shown in (
+            (self._above, above),
+            (self._wait, wait),
+            (self._below, text),
+        ):
+            part.update(Content(shown))
+            part.display = bool(shown)
+        self._parts.display = bool(above or wait or text)
 
 
 class IndentedText(Widget):

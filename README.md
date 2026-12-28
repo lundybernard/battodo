@@ -94,10 +94,12 @@ subtask that repeats is then open again, with its next due date. If the tick
 would also complete the task of the page, the UI asks first. A `space` ticks
 right after a key that moves the cursor, after another `space`, or after the
 `enter` that opened the page, and only if you pressed no other key in the last
-two seconds. Else the UI asks you to wait a moment and press `space` again, so
-text that you type or paste by accident ticks almost nothing. A `space` that
-you hold ticks one subtask, and a click never ticks. A `space` during a write
-ticks nothing, so press it again after the write.
+two seconds. Else the UI asks you to press `space` a second time, after one
+second without a key. If you pressed any other key in the last two seconds, it
+asks for two seconds without a key. So text that you type or paste by accident
+ticks almost nothing. The line that asks takes one row, and a narrow screen cuts
+its end. A `space` that you hold ticks one subtask, and a click never ticks. A
+`space` during a write ticks nothing, so press it again after the write.
 
 A `space` on a ticked subtask asks whether to open it again, with each ticked
 task above it. A `y` opens it, and any other key writes nothing. A `space`
@@ -121,7 +123,7 @@ count of open subtasks of the task, and the name that the record gets: see
 `n` or `escape` goes back. The question takes no key that you pressed before
 it showed. A `y` confirms after half a second without a key, or after a full
 second if the last key was a `y` too. If yours comes sooner, the question asks
-you to wait a moment and press `y` again.
+you to wait one second without a key, and then to press `y` again.
 
 A close needs the id of the task, because two tasks can have the same title.
 For a task without an id, the UI shows the command that gives it one. After
@@ -142,9 +144,10 @@ The form of a new task shows the list that gets the task, and the name that
 the record gets. On the home screen, this is the list under the cursor. An `o`
 opens the form after half a second without a key, or after a full second if
 the last key was an `o` too. If yours comes sooner, the screen asks you to
-wait a moment and press `o` again. The form has five fields: the title, the
-due date, the priority, the tags and the description. Only the title is
-needed. You can reach every field on a screen of 20 columns or more.
+wait one second without a key, and then to press `o` again. The form has five
+fields: the title, the due date, the priority, the tags and the description.
+Only the title is needed. You can reach every field on a screen of 20 columns
+or more.
 
 | Key in the form | Action |
 | --- | --- |
@@ -188,8 +191,9 @@ because a subtask takes none. The new subtask becomes the last one directly
 below the task of the page, wherever the cursor stands. A task without an id
 opens no form, and the UI shows the command that gives it one. After the
 write, the page stays open with the cursor on the new subtask. The first
-`space` there only asks you to wait a moment. When you send the form, the UI
-reads the task again. If the task is not open any more, the UI writes nothing.
+`space` there ticks nothing, and the page asks you for a second one. When you
+send the form, the UI reads the task again. If the task is not open any more,
+the UI writes nothing.
 If its title or its list changed before this read, the UI writes nothing
 either: the form shows the new ones, and an `enter` a second or more later
 adds the subtask there. If they change between this read and the write, the
@@ -238,7 +242,8 @@ screen says why. If a new read moved the cursor to another subtask, the first
 An `e` or an `E` opens this form after half a second without a key. In the
 last two seconds, only a key that moves the cursor, a `space`, or the `enter`
 that opened the page can come before it. If your key comes sooner, the screen
-asks you to wait.
+asks you to wait two seconds without a key. A refused `e` or `E` starts these
+two seconds again.
 
 Text that you type into the wrong window can change a title, at any typing
 speed. If a line starts with `e` or `E` and comes two seconds or more after the

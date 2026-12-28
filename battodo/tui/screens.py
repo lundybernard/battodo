@@ -74,8 +74,11 @@ class LineScreen(PageScreen):
         """Say how a key that the screen did not take can open the form."""
         if self._target is None:
             self._refuse_no_line()
-        else:
-            self._pane.show_hint(said(WAIT_TO_ADD))
+            return
+        if not self._pane.shows_hint:
+            self.accept()
+        hint = self._counted(said(WAIT_TO_ADD))
+        self._pane.show_hint(hint)
 
     def _refuse_no_line(self) -> None:
         """Say that a key has no line to act on."""
@@ -202,6 +205,11 @@ class LinePane(Vertical):
         self._note.update(Content(page.note))
         self._note.display = bool(page.note)
         self._lines.show(page.lines)
+
+    @property
+    def shows_hint(self) -> bool:
+        """Whether a hint stands above the lines."""
+        return self._hint.display
 
     def show_hint(self, text: str) -> None:
         """Show why a key did nothing, until the pane shows a page again."""
