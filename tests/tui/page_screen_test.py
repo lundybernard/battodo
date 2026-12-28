@@ -4,9 +4,11 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from textual.binding import Binding
+from textual.content import Content
+from textual.geometry import Offset
 
 from battodo.tui.key_table import Act
-from battodo.tui.page_screen import bound
+from battodo.tui.page_screen import IndentedText, Line, bound
 
 ROWS = {
     'a_row': Act(
@@ -44,3 +46,15 @@ class BoundTests(TestCase):
         with t.subTest('a row without a key that can change'):
             ret = bound('a_fixed_row', 'an_action')
             t.assertEqual(ret.key, 'fixed,other_fixed')
+
+
+class IndentedTextTests(TestCase):
+    """Contract test for battodo.tui.page_screen.IndentedText."""
+
+    def test__unwrapped(t) -> None:
+        # No copy can show a line number that is too high: Textual reads it as
+        # the end of the text.
+        with t.subTest('a place below the last row'):
+            text = IndentedText([Line(Content('One')), Line(Content('last'))])
+            ret = text._unwrapped(Offset(0, 2), rows=[])
+            t.assertEqual(ret, Offset(4, 1))
