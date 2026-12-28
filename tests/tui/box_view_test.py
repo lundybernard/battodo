@@ -225,6 +225,58 @@ class BoxViewTests(IsolatedAsyncioTestCase):
         t.assertEqual(ret[6:], [(6, 7), (0, 0), (6, 7), (5, 7)])
 
 
+class TerminalCursorTests(IsolatedAsyncioTestCase):
+    """End-to-end tests of the terminal cursor after the form scrolls."""
+
+    def setUp(t) -> None:
+        t.source = source_dir(t)
+        write(t.source, 'a-list', TASK)
+        no_quiet_time(t)
+        no_burst(t)
+
+    async def test_typed_lines(t) -> None:
+        for label, keys, size, count, place in (
+            ('a new task', 'o', (40, 10), 3, (14, 8)),
+            ('an edit of a task', 'j enter e', (80, 15), 5, (14, 13)),
+        ):
+            with t.subTest(label):
+                app = todo_app(t, t.source)
+
+                async with app.run_test(size=size) as pilot:
+                    await pilot.press(*keys.split(), 'shift+tab')
+                    await pilot.press(*['x', 'enter'] * count)
+                    ret = cursors(app)
+
+                t.assertEqual(ret, (place, place))
+
+    async def test_paste(t) -> None:
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(40, 10)) as pilot:
+            await pilot.press('o', 'shift+tab')
+            await pasted(pilot, 'a\nb\nc\nd')
+            ret = cursors(app)
+
+        t.assertEqual(ret, ((15, 8), (15, 8)))
+
+    async def test_fewer_rows(t) -> None:
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await opened(pilot, '')
+            await pilot.resize_terminal(80, 7)
+            await unchanged(pilot)
+            ret = cursors(app)
+
+        t.assertEqual(ret, ((14, 5), (14, 5)))
+
+
+def cursors(app: App[None]) -> tuple[tuple[int, int], tuple[int, int]]:
+    """The place of the terminal cursor, and that of the painted one."""
+    box = app.screen.query_one(FormBox)
+    return app.cursor_position, box.cursor_screen_offset
+
+
 async def pasted(pilot: Pilot[None], text: str) -> str | None:
     """What `line_at_cursor` gives after a paste of `text`."""
     pilot.app.post_message(Paste(text))
