@@ -252,11 +252,17 @@ class IndentedText(Widget):
     """
 
     def __init__(
-        self, lines: Iterable[Content], classes: str | None = None
+        self,
+        lines: Iterable['Line'],
+        id: str | None = None,
+        classes: str | None = None,
     ) -> None:
-        super().__init__(classes=classes)
-        # `wrap` puts spaces for a tab, so a place on the screen counts them.
-        self._lines = tuple(line.expand_tabs() for line in lines)
+        super().__init__(id=id, classes=classes)
+        self._set_lines(lines)
+
+    def _set_lines(self, lines: Iterable['Line']) -> None:
+        """Take the lines. Their tabs expand here, and not at each read."""
+        self._lines = tuple(line.expanded for line in lines)
 
     def get_content_height(
         self, container: Size, viewport: Size, width: int
@@ -274,34 +280,28 @@ class IndentedText(Widget):
 
     def _rows(self, width: int) -> Iterator['_Row']:
         """The parts of each line at this width."""
-        # A character can take two cells.
-        room = max(width - len(INDENT), 2)
         for y, line in enumerate(self._lines):
-            end = 0
-            for part in line.wrap(room):
-                # The wrap leaves out the spaces before a part.
-                text = part.plain.rstrip()
-                start = line.plain.index(text, end)
-                end = start + len(text)
-                yield _Row(part, Offset(start, y))
+            yield from line.rows(y, width)
 
     def get_selection(self, selection: Selection) -> tuple[str, str]:
         """The selected part of the lines, as they are before the wrap."""
+        # Each read of the rows wraps every line again.
+        rows = self._shown_rows
         start, end = (
-            None if place is None else self._unwrapped(place)
+            None if place is None else self._unwrapped(place, rows)
             for place in selection
         )
         return Selection(start, end).extract(self._unwrapped_text), '\n'
 
-    def _unwrapped(self, place: Offset) -> Offset:
+    def _unwrapped(self, place: Offset, rows: list['_Row']) -> Offset:
         """Where a place on the screen stands in the lines.
 
         A selection stays when the screen gets wider, so its place can stand
         below the last row. It is then the end of the lines.
         """
-        if place.y < len(self._shown_rows):
-            return self._shown_rows[place.y].unwrapped(place.x)
-        return Offset(len(self._lines[-1]), len(self._lines) - 1)
+        if place.y < len(rows):
+            return rows[place.y].unwrapped(place.x)
+        return Offset(len(self._unwrapped_lines[-1]), len(self._lines) - 1)
 
     @property
     def _shown_rows(self) -> list['_Row']:
@@ -311,24 +311,76 @@ class IndentedText(Widget):
     @property
     def _unwrapped_text(self) -> str:
         """The lines as they are before the wrap."""
-        return '\n'.join(line.plain for line in self._lines)
+        return '\n'.join(self._unwrapped_lines)
+
+    @property
+    def _unwrapped_lines(self) -> list[str]:
+        """The text of each line at the width of the widget."""
+        return [
+            line.whole(self.content_size.width).plain for line in self._lines
+        ]
+
+
+class Line(NamedTuple):
+    """A line of a page: a mark, then a text. The mark never wraps.
+
+    Each later part of the text stands behind `indent`. A line that `is_cut`
+    has no later part: it loses the end of a long text.
+    """
+
+    text: Content
+    mark: Content = Content('')
+    indent: Content = Content(INDENT)
+    is_cut: bool = False
+
+    @property
+    def expanded(self) -> 'Line':
+        """The line with spaces for each tab of its text, as `wrap` puts them.
+
+        A place on the screen counts these spaces.
+        """
+        return self._replace(text=self.text.expand_tabs())
+
+    def whole(self, width: int) -> Content:
+        """The line on a screen of this width, before the wrap."""
+        return self.mark + self._text(width)
+
+    def rows(self, y: int, width: int) -> Iterator['_Row']:
+        """The parts of the line at this width. `y` is its place on the page."""
+        text = self._text(width)
+        first, *later = text.wrap(self._room(width))
+        yield _Row(self.mark + first, Offset(0, y), Content(''))
+        end = len(first.plain.rstrip())
+        for part in later:
+            # The wrap leaves out the spaces before a part.
+            shown = part.plain.rstrip()
+            start = text.plain.index(shown, end)
+            end = start + len(shown)
+            place = Offset(len(self.mark) + start, y)
+            yield _Row(part, place, self.indent)
+
+    def _text(self, width: int) -> Content:
+        """The text that a screen of this width has room for."""
+        if self.is_cut:
+            return self.text.truncate(self._room(width), ellipsis=True)
+        return self.text
+
+    def _room(self, width: int) -> int:
+        """The cells for the text: a character can take two of them."""
+        return max(width - len(self.indent), 2)
 
 
 class _Row(NamedTuple):
-    """A part of a line, and where it starts in the lines."""
+    """A part of a line, where it starts in the lines, and its indent."""
 
     part: Content
     start: Offset
+    indent: Content
 
     @property
     def shown(self) -> Content:
-        """The part, behind the indent where it does not start its line."""
-        return self.part.pad_left(self._indent)
-
-    @property
-    def _indent(self) -> int:
-        """The size of the indent: the first part of a line has none."""
-        return len(INDENT) if self.start.x else 0
+        """The part, behind the indent."""
+        return self.indent + self.part
 
     def unwrapped(self, x: int) -> Offset:
         """Where the character `x` of the row stands in the lines.
@@ -336,5 +388,6 @@ class _Row(NamedTuple):
         A selection stays when the screen gets narrower, so `x` can stand
         behind the row. It is then the end of the row.
         """
-        place = min(max(x - self._indent, 0), len(self.part))
+        column = max(x - len(self.indent), 0)
+        place = min(column, len(self.part))
         return self.start + (place, 0)

@@ -1,7 +1,7 @@
 """The form of the terminal UI: a widget module, as `screens.py` is."""
 
 from asyncio import TimerHandle, get_running_loop
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from itertools import accumulate
 from math import inf
 from typing import Any, ClassVar
@@ -13,9 +13,7 @@ from textual.binding import Binding, BindingType
 from textual.containers import Horizontal, VerticalScroll
 from textual.content import Content
 from textual.events import Key, Paste
-from textual.geometry import Size
 from textual.message import Message
-from textual.widget import Widget
 from textual.widgets import Footer, Input, Static
 
 from .form_box import FormBox
@@ -25,14 +23,17 @@ from .keys import FormKeys, Role
 from .models import with_notices
 from .outcome import Outcome
 from .page_screen import (
+    TONES,
     Banner,
     FreshScreen,
+    IndentedText,
+    Line,
     PageScreen,
     bound,
     titled_lines,
 )
 from .session import Session
-from .task_page import Block, Entry
+from .task_page import Block
 from .text import in_place
 
 # The role of a key shows that the save before it was a part of a paste.
@@ -478,7 +479,7 @@ class ShownText(Highlighter):
         text.plain = in_place(self._field.value)
 
 
-class BlockText(Widget):
+class BlockText(IndentedText):
     """The title of a block, and its entries.
 
     A long text goes on below its own start, so no part of it can read as a
@@ -487,45 +488,23 @@ class BlockText(Widget):
     """
 
     def __init__(self, block: Block, id: str) -> None:
-        super().__init__(id=id)
-        self._block = block
+        super().__init__(_block_lines(block), id=id)
 
     def show(self, block: Block) -> None:
         """Show another block, which can take another count of lines."""
-        self._block = block
+        self._set_lines(_block_lines(block))
         self.refresh(layout=True)
 
-    def get_content_height(
-        self, container: Size, viewport: Size, width: int
-    ) -> int:
-        """The count of the lines on a screen of this width."""
-        return self._text(width).get_height({}, max(width, 1))
 
-    def render(self) -> Content:
-        """The lines at the width of the widget."""
-        return self._text(self.content_size.width)
-
-    def _text(self, width: int) -> Content:
-        """The title, then each entry on lines of at most `width` cells."""
-        return titled_lines(self._block.title, self._entries(width))
-
-    def _entries(self, width: int) -> list[Entry]:
-        """An entry for each line below the title."""
-        return [
-            line
-            for entry in self._block.entries
-            for line in _wrapped(entry, width)
-        ]
-
-
-def _wrapped(entry: Entry, width: int) -> list[Entry]:
-    """An entry as one entry per line, with an indent for its later lines."""
-    size = len(entry.mark)
-    # A character can take two cells.
-    room = max(width - size, 2)
-    text = Content(entry.text)
-    if entry.is_cut:
-        return [Entry(entry.mark, text.truncate(room, ellipsis=True).plain)]
-    first, *later = text.wrap(room)
-    indented = (Entry(' ' * size, line.plain) for line in later)
-    return [Entry(entry.mark, first.plain), *indented]
+def _block_lines(block: Block) -> Iterator[Line]:
+    """Each line of the title, then a line for each entry."""
+    for title in titled_lines(block.title, ()).split():
+        yield Line(title, indent=Content(''))
+    for entry in block.entries:
+        indent = Content.styled(' ' * len(entry.mark), TONES['mark'])
+        yield Line(
+            Content(entry.text),
+            mark=Content.styled(entry.mark, TONES['mark']),
+            indent=indent,
+            is_cut=entry.is_cut,
+        )

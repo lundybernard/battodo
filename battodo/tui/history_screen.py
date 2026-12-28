@@ -18,6 +18,7 @@ from .page_screen import (
     TONES,
     Banner,
     IndentedText,
+    Line,
     PageScreen,
     TextScroll,
     bound,
@@ -104,7 +105,7 @@ def _widgets(blocks: Iterable[EventBlock]) -> Iterator['IndentedText']:
         day = Content.styled(f'{block.day:<{DAY_WIDTH}}', TONES['event day'])
         headline = Content.styled(block.headline, TONES['event headline'])
         writer = Content.styled(block.writer, TONES['event writer'])
-        yield IndentedText([day + headline + writer])
+        yield IndentedText([Line(day + headline + writer)])
         if block.details:
-            lines = [marked_line(entry) for entry in block.details]
+            lines = [Line(marked_line(entry)) for entry in block.details]
             yield IndentedText(lines, classes='details')

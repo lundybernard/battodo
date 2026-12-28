@@ -179,6 +179,23 @@ class ConfirmTests(IsolatedAsyncioTestCase):
         t.assertEqual(written(t.source), [])
 
 
+class LineTests(IsolatedAsyncioTestCase):
+    """End-to-end tests for the lines of a question."""
+
+    async def test_blank_start(t) -> None:
+        # The blanks fill two rows before the name.
+        source = source_dir(t)
+        write(source, f'{" " * 60}name', '- [ ] A task [ID:ab12cd]')
+        app = todo_app(t, source)
+
+        async with app.run_test(size=(40, 24)) as pilot:
+            await pilot.press('j', 'enter', 'd')
+            await pilot.pause()
+            ret = shown(app, '#question').splitlines()[1:4]
+
+        t.assertEqual(ret, ['List', f'{" " * 23}name', 'ID           ab12cd'])
+
+
 class CopyTests(IsolatedAsyncioTestCase):
     """End-to-end tests for a copy of the text of a question."""
 
