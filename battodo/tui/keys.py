@@ -13,6 +13,9 @@ from .key_table import names
 # the late one: a common delay is 0.66 seconds. `FormKeys.ask` gives the user
 # the same time to read.
 REPEAT = 1.0
+# A key confirms a question, or opens a form, after this time without another
+# key, in seconds.
+QUIET = 0.5
 # A terminal that does not mark a paste sends it as keys, and each of them
 # comes within this time after the one before it.
 _BURST = 0.05

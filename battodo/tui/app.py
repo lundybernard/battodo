@@ -17,7 +17,7 @@ from .forms import FormScreen
 from .help_page import HelpPage
 from .help_screen import HelpScreen
 from .key_table import TABLE, names
-from .keys import REPEAT, Press, TickKeys
+from .keys import QUIET, REPEAT, Press, TickKeys
 from .labels import DAY_WIDTH, LABEL_WIDTH
 from .outcome import Change, Outcome
 from .page_screen import PageScreen, bound
@@ -32,9 +32,6 @@ from .text import one_line
 
 # A change that a key can start without a form.
 C = TypeVar('C', Closing, Reopening)
-# A key confirms a question, or opens a form, after this time without another
-# key, in seconds.
-_QUIET = 0.5
 # The entries of the footer that name a second action too: what stands between
 # the two keys, and the row of the second one.
 _PAIRS = {
@@ -157,7 +154,7 @@ class TodoApp(App[None]):
             return True
         last = self._last_key
         return last is not None and key.time - last.time < (
-            REPEAT if last.key == key.key else _QUIET
+            REPEAT if last.key == key.key else QUIET
         )
 
     def _guard_tick(self, key: Key, screen: TaskScreen) -> None:
