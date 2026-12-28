@@ -15,7 +15,7 @@ from tests.sources import source_dir, write
 from .apps import todo_app
 from .closes import no_quiet_time, no_text_pause, unchanged, until
 from .description_test import OPEN
-from .form_fields import no_burst, send
+from .form_fields import edit, no_burst, send
 from .tick_test import events
 
 TASK = '- [ ] A task [ID:ab12cd]'
@@ -51,6 +51,8 @@ class BoxUndoTests(IsolatedAsyncioTestCase):
 
                 async with app.run_test(size=SIZE) as pilot:
                     await pilot.press(*keys, 'shift+tab')
+                    if keys == OPEN:
+                        await edit(pilot)
                     box = app.screen.query_one(FormBox)
                     app.post_message(Paste(pasted))
                     await unchanged(pilot)
@@ -124,6 +126,7 @@ class BoxUndoTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=SIZE) as pilot:
             await pilot.press(*OPEN, 'shift+tab')
+            await edit(pilot)
             box = app.screen.query_one(FormBox)
             # The first key selects the whole text.
             await pilot.press('f7')
@@ -155,7 +158,9 @@ class BoxUndoTests(IsolatedAsyncioTestCase):
             ret = held(box)
             await send(pilot, 'ctrl+s')
             # The cursor stands on the new task.
-            await pilot.press('enter', 'e', 'shift+tab', 'x')
+            await pilot.press('enter', 'e', 'shift+tab')
+            await edit(pilot)
+            await pilot.press('x')
             after = app.screen.query_one(FormBox).raw_text
 
         t.assertEqual((ret, after), (('One', (0, 3)), 'Onex'))

@@ -164,6 +164,11 @@ class FormPage(ABC, Generic[C]):
         self._write: Callable[[C], Outcome] = write
 
     @property
+    def starts_in_edit(self) -> bool:
+        """Whether the form opens in its first field, to type at once."""
+        return True
+
+    @property
     def fields(self) -> tuple[Field, ...]:
         """The fields, from the top down."""
         return tuple(
@@ -289,6 +294,11 @@ class EditPage(FormPage[Edit]):
     """The page of the form for the fields of a stored task."""
 
     _verb = 'save'
+
+    @property
+    def starts_in_edit(self) -> bool:
+        """No: the user goes to the line to change first."""
+        return False
 
     @property
     def _names(self) -> set[str]:

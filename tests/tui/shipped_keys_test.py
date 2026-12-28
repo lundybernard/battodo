@@ -21,12 +21,18 @@ from tests.sources import source_dir, write
 
 from .apps import footer, table_app
 from .closes import no_quiet_time, no_text_pause
-from .form_fields import typed
+from .form_fields import no_burst, typed
 from .outline_test import TASK, THREE
 
 LINES = ('down', 'up', 'first', 'last')
 PAGE = (*LINES, 'banner_down', 'banner_up', 'read_again', 'help', 'quit')
-FORM = ('leave', 'form_banner_down', 'form_banner_up')
+FORM = (
+    'leave',
+    'form_banner_down',
+    'form_banner_up',
+    'next_field',
+    'previous_field',
+)
 MODIFIERS = {'alt', 'ctrl', 'hyper', 'meta', 'shift', 'super'}
 # Each page: the actions, or the fixed keys, that open it, and the actions
 # that it has.
@@ -59,9 +65,13 @@ PAGES = {
         ('down', 'enter', 'done'),
         (*LINES, 'yes', 'no', 'quit'),
     ),
+    'line of a form': (
+        ('down', 'enter', 'edit'),
+        (*FORM, *LINES, 'edit_line_key', 'save'),
+    ),
     'form': (('add',), FORM),
     'description': (
-        ('down', 'enter', 'edit', 'shift+tab'),
+        ('down', 'enter', 'edit', 'previous_field', 'edit_line'),
         (*FORM, 'save'),
     ),
 }
@@ -71,8 +81,9 @@ class PagesTests(TestCase):
     """Contract test for the actions of `PAGES`."""
 
     def test_rows(t) -> None:
-        # Enter saves from a field of one line, and it never changes.
+        # The Enter of these rows never changes.
         ret = {
+            'edit_line',
             'save_line',
             *(row for _, rows in PAGES.values() for row in rows),
         }
@@ -98,6 +109,7 @@ class ShippedKeysTests(IsolatedAsyncioTestCase):
         write(t.source, 'a-list', TASK, *THREE)
         no_quiet_time(t)
         no_text_pause(t)
+        no_burst(t)
 
     async def test_pages(t) -> None:
         for page, (steps, rows) in PAGES.items():
@@ -203,7 +215,7 @@ class ShippedKeysTests(IsolatedAsyncioTestCase):
 
     def test_letters(t) -> None:
         # A form reads these keys before its field types them.
-        for key in names('save', 'leave'):
+        for key in names('save', 'leave', 'next_field', 'previous_field'):
             with t.subTest('a field can type each letter', key=key):
                 ret = character(key) or '\x00'
                 t.assertFalse(ret.isprintable())

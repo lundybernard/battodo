@@ -33,7 +33,7 @@ def typed(app: TodoApp) -> list[str]:
 
 
 def focused(app: TodoApp) -> int:
-    """The position of the field that has the focus, or -1."""
+    """The position of the row that has the focus, or -1."""
     rows = [row.has_focus_within for row in app.screen.query(FormRow)]
     return rows.index(True) if any(rows) else -1
 

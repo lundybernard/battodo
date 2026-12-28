@@ -16,7 +16,7 @@ from .apps import todo_app
 from .closes import no_quiet_time, until
 from .description_test import OPEN
 from .form_box_test import opened
-from .form_fields import no_burst
+from .form_fields import edit, no_burst
 from .quiet import quiet
 
 TASK = '- [ ] A task [ID:ab12cd]'
@@ -40,6 +40,7 @@ class BoxHeightTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(60, 20)) as pilot:
             await pilot.press(*OPEN, 'shift+tab')
+            await edit(pilot)
             box = app.screen.query_one(FormBox)
             for part in (HALF, ' ', HALF, '\n') * 2:
                 app.post_message(Paste(part))

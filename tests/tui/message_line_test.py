@@ -13,6 +13,7 @@ from tests.sources import source_dir, write
 
 from .apps import painted, todo_app
 from .closes import after_real_keys, written
+from .form_fields import no_burst
 from .message_row_test import SIZES
 from .outline_test import TASK, THREE
 from .tick_test import press_at
@@ -86,14 +87,14 @@ CASES = {
         '',
     ),
     'a leave of a form': Case(
-        ('j', 'enter', 'e', 'a'),
+        ('j', 'enter', 'e', 'enter', 'a'),
         'Title',
         'escape',
         'press escape again to drop what you typed',
         'end',
     ),
     'a quit in a form': Case(
-        ('j', 'enter', 'e', 'a'),
+        ('j', 'enter', 'e', 'enter', 'a'),
         'Title',
         'ctrl+q',
         'a change is not saved: press ctrl+q again to quit without it',
@@ -108,6 +109,8 @@ class MessageLineTests(IsolatedAsyncioTestCase):
     maxDiff = None
 
     async def test_page_stays(t) -> None:
+        # The Enter that starts an edit does it at once.
+        no_burst(t)
         source = source_dir(t)
         write(
             source,

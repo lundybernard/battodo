@@ -18,8 +18,10 @@ REPEAT = 1.0
 _BURST = 0.05
 # The actions that send a form.
 _SAVE = ('save_line', 'save')
-# The actions whose keys do nothing on a repeat.
-_ONCE = (*_SAVE, 'leave')
+# The actions that start the edit of a line.
+_START = ('edit_line', 'edit_line_key')
+# The actions that wait for the text of a paste.
+_WAITING = (*_SAVE, *_START)
 # The name that Textual gives a line feed.
 _LINE_FEED = 'ctrl+j'
 # The actions that can come right before a tick: those that move the cursor,
@@ -39,7 +41,9 @@ class Role(Enum):
     # A key that saves sends the form, but for a BREAK or a PASS_AFTER_BREAK
     # within the wait.
     SEND = auto()
-    # The key is a line break of a paste, or a key that saves and can be a
+    # The key starts the edit of a line, under the same condition.
+    START = auto()
+    # The key is a line break of a paste, or a key that waits and can be a
     # part of one.
     BREAK = auto()
     # A repeat of a held key does nothing, and so does a key that would send
@@ -57,6 +61,9 @@ class FormKeys:
     # Whether the last key was a repeat. The first repeat of a held key comes
     # late, and the later ones can come as fast as the keys of a paste.
     _repeats = False
+    # Whether the last key started an edit, or repeats the key that did. An
+    # Enter that the user holds would start lines in a description.
+    _starts = False
     # No key sends the form before this time.
     _send_from = -inf
 
@@ -70,13 +77,14 @@ class FormKeys:
         name: str,
         time: float,
         *,
+        edits: bool = True,
         lines: bool = False,
         once: bool = False,
     ) -> Role:
         """What the next key does.
 
-        No user presses a key within the wait of a save, so every key there
-        belongs to a paste.
+        No user presses a key within the wait of a save or of a start, so
+        every key there belongs to a paste.
 
         Parameters
         ----------
@@ -84,32 +92,39 @@ class FormKeys:
             The name that Textual gives the key.
         time : float
             The time of the key press.
+        edits : bool
+            Whether the focus is in a field, and not on the line of one.
         lines : bool
             Whether the field of the key holds several lines.
         once : bool
             Whether a repeat of this key does nothing, as for each key that
-            saves or goes back.
+            saves, starts an edit or goes back.
         """
         last_name, pause = self._last_name, time - self._last_time
         self._last_name, self._last_time = name, time
-        if lines and name in ('enter', _LINE_FEED):
-            return Role.LINE
-        saves, once = name in names(*_SAVE), once or name in names(*_ONCE)
-        repeats = name == last_name and once and pause < REPEAT
+        again = name == last_name and pause < REPEAT
+        self._starts = self._starts and again
+        asked = _asked(name, edits=edits, lines=lines)
+        if asked is Role.LINE:
+            return Role.DROP if self._starts else Role.LINE
+        waits = asked is not Role.PASS
+        repeats = again and (once or waits or name in names('leave'))
         holds, self._repeats = repeats and self._repeats, repeats
         if holds:
             return Role.DROP
-        if name == _LINE_FEED or (saves and pause < _BURST):
+        if name == _LINE_FEED or (waits and pause < _BURST):
             # The Enter that sends the form can follow at once: it is no
             # repeat of a line break.
             self._last_name = _LINE_FEED
             return Role.BREAK
-        if repeats or (saves and time < self._send_from):
+        if repeats or (asked is Role.SEND and time < self._send_from):
             return Role.DROP
-        if saves:
-            return Role.SEND
-        breaks = last_name in (*names(*_SAVE), _LINE_FEED) and pause < _BURST
-        return Role.PASS_AFTER_BREAK if breaks else Role.PASS
+        if waits:
+            self._starts = asked is Role.START
+            return asked
+        breaks = last_name in (*names(*_WAITING), _LINE_FEED)
+        after_break = breaks and pause < _BURST
+        return Role.PASS_AFTER_BREAK if after_break else Role.PASS
 
     def ask(self, time: float) -> None:
         """Give the user the time to read what another save does.
@@ -120,6 +135,17 @@ class FormKeys:
             The time at which the form shows it.
         """
         self._send_from = time + REPEAT
+
+
+def _asked(name: str, *, edits: bool, lines: bool) -> Role:
+    """What a key asks for, without the keys around it."""
+    if edits and lines and name in ('enter', _LINE_FEED):
+        return Role.LINE
+    if name in names(*(_SAVE if edits else ('save',))):
+        return Role.SEND
+    if not edits and name in names(*_START):
+        return Role.START
+    return Role.PASS
 
 
 class Press(Enum):

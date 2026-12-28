@@ -32,7 +32,7 @@ class FormRow(Horizontal):
     ) -> None:
         super().__init__()
         self.field = field
-        self._label = Static(Content(field.label))
+        self._label = LineLabel(field.label, self.takes)
         kind = FormBox if field.has_lines else FormField
         self._input: FormBox | FormField = kind(field, self.takes)
         self._receive = receive
@@ -87,7 +87,21 @@ class FormRow(Horizontal):
     @property
     def selected_text(self) -> str:
         """What a copy takes, while the focus is in the row."""
-        return self._input.selected_text if self.has_focus_within else ''
+        return self._input.selected_text if self.is_edited else ''
+
+    @property
+    def is_edited(self) -> bool:
+        """Whether the focus is in the field, and not on the label."""
+        return self.screen.focused is self._input
+
+    # `focus` of a widget waits in a queue, and a key could come before it.
+    def edit(self) -> None:
+        """Put the focus in the field."""
+        self.screen.set_focus(self._input)
+
+    def rest(self) -> None:
+        """Put the focus on the label."""
+        self.screen.set_focus(self._label)
 
     def put(self, text: str) -> None:
         """Put `text` at the cursor, in place of what is selected."""
@@ -109,14 +123,45 @@ class FormRow(Horizontal):
             self._input.focus()
 
 
+class LineLabel(Static, can_focus=True):
+    """The label of a field. With the focus, it is the line of the keys.
+
+    It gives each key and each paste to `receive`.
+    """
+
+    BINDINGS: ClassVar[list[BindingType]] = [
+        bound('edit_line', 'screen.edit_line'),
+        bound('save', 'screen.send'),
+        bound('edit_line_key', 'screen.edit_line', show=False),
+        bound('down', 'screen.next_field', show=False),
+        bound('up', 'screen.previous_field', show=False),
+        bound('first', 'screen.first_line', show=False),
+        bound('last', 'screen.last_line', show=False),
+    ]
+
+    def __init__(
+        self, label: str, receive: Callable[[Key | Paste], bool]
+    ) -> None:
+        super().__init__(Content(label))
+        self._receive = receive
+
+    def on_key(self, event: Key) -> None:
+        """Give the key to the form."""
+        self._receive(event)
+
+    def on_paste(self, event: Paste) -> None:
+        """Give the paste to the form."""
+        self._receive(event)
+
+
 class FormField(Input):
     """One line of text. It gives each key to `receive` before it types."""
 
     BINDINGS: ClassVar[list[BindingType]] = [
         # The form takes each key of `save` too.
         bound('save_line', 'screen.send'),
-        Binding('up', 'app.focus_previous', show=False),
-        Binding('down', 'app.focus_next', show=False),
+        Binding('up', 'screen.previous_field', show=False),
+        Binding('down', 'screen.next_field', show=False),
     ]
 
     def __init__(

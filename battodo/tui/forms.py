@@ -12,11 +12,12 @@ from textual.events import Key, Paste
 from textual.message import Message
 from textual.widgets import Static
 
-from .form_box import FormBox
-from .form_field import FormRow
+from .form_box import FIELDS, FormBox
+from .form_field import FormRow, LineLabel
 from .form_page import FormPage
 from .key_table import names, said, shown_key
 from .keys import FormKeys, Role
+from .labels import HEADINGS
 from .models import short_banner_text
 from .outcome import Outcome
 from .page_screen import (
@@ -44,10 +45,16 @@ _REDUCED = (
 
 
 class FormScreen(FreshScreen[None]):
-    """The form of `page`, for a change to what the screen `below` shows."""
+    """The form of `page`, for a change to what the screen `below` shows.
+
+    The focus on a line is navigation mode, and the focus in its field is edit
+    mode.
+    """
 
     BINDINGS: ClassVar[list[BindingType]] = [
         bound('leave', 'leave'),
+        bound('next_field', 'next_field', show=False),
+        bound('previous_field', 'previous_field', show=False),
         bound('form_banner_down', 'scroll_banner(1)', show=False),
         bound('form_banner_up', 'scroll_banner(-1)', show=False),
     ]
@@ -109,6 +116,11 @@ class FormScreen(FreshScreen[None]):
         yield KeyFooter()
         yield self._message_row
 
+    def on_mount(self) -> None:
+        """Edit the first field at once, if the page asks for it."""
+        if self._page.starts_in_edit:
+            self._rows[0].edit()
+
     def on_input_changed(self) -> None:
         """Say how a field, or its list, differs from what the user typed."""
         self._replaced.display = any(row.is_replaced for row in self._rows)
@@ -123,7 +135,7 @@ class FormScreen(FreshScreen[None]):
         self._banner.show(short_banner_text(self._session.notices))
 
     def on_key(self, event: Key) -> None:
-        """Give the focus back to a field: without it, a letter could quit.
+        """Give the focus back to a line: without it, a letter could quit.
 
         The key only does that, and takes the question back. After a focus
         report of the terminal, Textual gives the focus back itself, and the
@@ -137,7 +149,7 @@ class FormScreen(FreshScreen[None]):
             event.stop()
             if self.is_fresh(event):
                 self._take_back()
-                self.focus_next()
+                self.action_next_field()
 
     def on_text_area_changed(self) -> None:
         """Say the same of a field with several lines."""
@@ -163,6 +175,7 @@ class FormScreen(FreshScreen[None]):
         role = self._keys.role(
             name,
             event.time,
+            edits=self._edits,
             lines=row.has_lines,
             once=quits and self._asked == 'quit',
         )
@@ -176,7 +189,17 @@ class FormScreen(FreshScreen[None]):
         if quits:
             self._broken = None
             return self._gives_up('quit', _QUIT_AGAIN.format(key=pressed))
-        return self._edit(row, event, role) and not copied
+        # The key that waited can start or end an edit, so this asks again.
+        if self._edits:
+            goes_on = self._edit(row, event, role)
+        else:
+            goes_on = self._navigate(event, role)
+        return goes_on and not copied
+
+    @property
+    def _edits(self) -> bool:
+        """Whether the focus is in a field, and not on the line of one."""
+        return any(row.is_edited for row in self._rows)
 
     def _edit(self, row: FormRow, event: Key | Paste, role: Role) -> bool:
         """Do what a key or a paste does in the field of `row`.
@@ -200,6 +223,85 @@ class FormScreen(FreshScreen[None]):
         if role is Role.LINE:
             row.put('\n')
         return role not in (Role.BREAK, Role.LINE)
+
+    def _navigate(self, event: Key | Paste, role: Role) -> bool:
+        """Do what a key or a paste does on a line: it changes no field.
+
+        The answer says whether the program goes on with a key, such as one
+        that scrolls the form.
+        """
+        name = _name(event)
+        self._broken = None
+        self._say(self._line_hint(event, role))
+        if role is Role.SEND:
+            self.action_send()
+        elif role is Role.START:
+            self.action_edit_line()
+        for action, move in self._moves.items():
+            if name in names(action):
+                move()
+        return not (self._is_used(name, role) or _is_text(event))
+
+    def _line_hint(self, event: Key | Paste, role: Role) -> str:
+        """What the form says of a key or a paste that does nothing."""
+        name = _name(event)
+        if isinstance(event, Paste):
+            return said(HEADINGS['paste_refused'])
+        if role is Role.BREAK and name in names('save'):
+            return self._page.save_again(said('{save}'))
+        types = _is_text(event) and not self._is_used(name, role)
+        if types or role is Role.BREAK:
+            return said(HEADINGS['edit_first'])
+        return ''
+
+    def _is_used(self, name: str, role: Role) -> bool:
+        """Whether a key does something on a line, or waits to do so."""
+        waits = role in (Role.SEND, Role.START, Role.BREAK)
+        return waits or name in names(*self._moves)
+
+    @property
+    def _moves(self) -> dict[str, Callable[[], object]]:
+        """What the keys of a row do on a line, but for a key that waits."""
+        return {
+            'down': self.action_next_field,
+            'up': self.action_previous_field,
+            'next_field': self.action_next_field,
+            'previous_field': self.action_previous_field,
+            'first': self.action_first_line,
+            'last': self.action_last_line,
+            'leave': self.action_leave,
+        }
+
+    def action_next_field(self) -> None:
+        """Go to the next line, or from a field to the next field."""
+        self.focus_next(self._kind)
+
+    def action_previous_field(self) -> None:
+        """Go to the line before, or from a field to the field before."""
+        self.focus_previous(self._kind)
+
+    @property
+    def _kind(self) -> str | type[LineLabel]:
+        """The widgets that a move goes to: a move changes no mode."""
+        return FIELDS if self._edits else LineLabel
+
+    def action_first_line(self) -> None:
+        """Go to the first line."""
+        self._rows[0].rest()
+
+    def action_last_line(self) -> None:
+        """Go to the last line."""
+        self._rows[-1].rest()
+
+    def action_edit_line(self) -> None:
+        """Edit the line, unless the next key shows that this one was text."""
+        self._hold(self._start)
+
+    def _start(self) -> None:
+        """Go into the field of the line that has the focus."""
+        for row in self._rows:
+            if row.has_focus_within:
+                row.edit()
 
     def _copy(self, name: str, row: FormRow) -> bool:
         """Copy the selected text, if the key `name` does so before it quits.
@@ -237,8 +339,7 @@ class FormScreen(FreshScreen[None]):
         lines, a line break never waits.
         """
         here = (row, row.selection)
-        is_text = isinstance(event, Paste) or event.is_printable
-        if is_text and self._broken == here and not row.has_lines:
+        if _is_text(event) and self._broken == here and not row.has_lines:
             row.put(' ')
         if not (isinstance(event, Key) and event.key == 'tab'):
             is_break = role is Role.BREAK and self._ends
@@ -358,8 +459,13 @@ def _quits(event: Key | Paste) -> bool:
     )
 
 
+def _is_text(event: Key | Paste) -> bool:
+    """Whether a field puts `event` in its text."""
+    return isinstance(event, Paste) or event.is_printable
+
+
 class FormScroll(ScrollArea, can_focus=False):
-    """The part of a form that scrolls. The focus stays on the fields."""
+    """The part of a form that scrolls. The focus stays on its lines."""
 
     def on_resize(self) -> None:
         """Keep the cursor of a box on the screen: a note can take lines."""

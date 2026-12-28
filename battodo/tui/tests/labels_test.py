@@ -112,6 +112,10 @@ class HeadingsTests(TestCase):
             ),
             'no_line': 'No list or task is under the cursor.',
             'how_to_quit': 'Press {quit} to quit.',
+            'edit_first': 'Press {edit_line} to edit this line.',
+            'paste_refused': (
+                'Nothing is pasted. Press {edit_line} to edit this line first.'
+            ),
             'read_again': 'The source is read again.',
             'every_list': 'Every list shows.',
             'lists_of_view': 'The usual lists show again.',

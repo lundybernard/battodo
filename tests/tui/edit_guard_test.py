@@ -20,7 +20,7 @@ from .closes import (
     written,
 )
 from .edit_subtask_test import WAIT as WAIT_SUBTASK
-from .form_fields import forms, sent
+from .form_fields import edit, forms, sent, typed
 from .outline_test import TASK, THREE
 from .subtask_form_test import GONE
 from .tick_test import WAIT, a_key, press_at
@@ -160,16 +160,15 @@ class EditGuardTests(IsolatedAsyncioTestCase):
             await pilot.press('j', 'enter')
             for place, name in enumerate('we ate eggs'):
                 await press_at(pilot, t.start + place, name)
-            form = app.screen
-            app.post_message(key_at(t.start + 12, 'enter'))
-            await pilot.pause()
-            await sent(pilot, form)
-            ret = shown(app, '#banner')
+            await press_at(pilot, t.start + 12, 'enter')
+            await unchanged(pilot)
+            ret = (forms(app), typed(app)[0])
 
         # A known limit: at one second per key, the e after a space comes two
-        # seconds after the last letter. The banner names both titles.
-        t.assertEqual(ret, "'A task' is changed: title 'A taskggs'")
-        t.assertEqual(len(written(t.source)), 1)
+        # seconds after the last letter, and opens the form. The letters after
+        # it come to a line, so they reach no field.
+        t.assertEqual(ret, (1, 'A task'))
+        t.assertEqual(written(t.source), [])
 
     async def test_paste(t) -> None:
         before = file_texts(t.source)
@@ -205,6 +204,7 @@ class EditGuardTests(IsolatedAsyncioTestCase):
             await pilot.press('j', 'enter')
             await press_at(pilot, t.start, 'e')
             form = app.screen
+            await edit(pilot)
             # The form is painted by the real clock, before these times.
             for time, name in ((1.0, 'a'), (4.0, 'enter')):
                 app.post_message(key_at(t.start + time, name))

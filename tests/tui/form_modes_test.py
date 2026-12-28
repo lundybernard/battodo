@@ -8,7 +8,7 @@ from tests.sources import source_dir, write
 
 from .apps import shown, todo_app
 from .closes import after_real_keys, key_at, no_quiet_time, unchanged
-from .form_fields import focused, no_burst, typed
+from .form_fields import edit, focused, no_burst, typed
 from .outline_test import TASK, THREE
 
 FORMS = {
@@ -94,6 +94,45 @@ class LineTests(IsolatedAsyncioTestCase):
                     ret = (focused(app), typed(app))
 
                 t.assertEqual(ret, (expected, before))
+
+    async def test_scroll(t) -> None:
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 10)) as pilot:
+            await pilot.press(*FORMS['the form of a task'], 'G')
+            form = app.screen.query_one('FormScroll')
+            low = form.scroll_offset.y
+            await pilot.press('pageup')
+            await unchanged(pilot)
+            ret = (form.scroll_offset.y, focused(app), shown(app, '#message'))
+
+        t.assertGreater(low, 0)
+        t.assertEqual(ret, (0, 6, ''))
+
+    async def test_click(t) -> None:
+        for widget, added in (('LineLabel', ''), ('FormField', 'x')):
+            with t.subTest(widget):
+                app = todo_app(t, t.source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press(*FORMS['the form of a task'])
+                    await pilot.click(app.screen.query(widget)[1])
+                    await pilot.press('x')
+                    ret = (focused(app), typed(app)[1])
+
+                t.assertEqual(ret, (1, added))
+
+    async def test_moves_in_field(t) -> None:
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press(*FORMS['the form of a task'])
+            await edit(pilot)
+            await pilot.press('down', 'a', 'tab', 'b', 'shift+tab', 'c')
+            await pilot.press('up', 'up', 'd', 'up', 'e')
+            ret = typed(app)
+
+        t.assertEqual(ret, ['A task', 'ac', 'b', '', '', 'e', 'd'])
 
     async def test_starts(t) -> None:
         for key in ('enter', 'e', 'i'):

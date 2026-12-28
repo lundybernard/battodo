@@ -15,7 +15,7 @@ from tests.sources import source_dir, write
 from .apps import footer, painted, todo_app, use_wait
 from .closes import no_quiet_time, unchanged
 from .form_box_test import opened
-from .form_fields import fill, focused, forms, no_burst, send
+from .form_fields import edit, fill, focused, forms, no_burst, send
 from .quiet import quiet
 
 TASK = '- [ ] A task [ID:ab12cd]'
@@ -48,6 +48,8 @@ class BoxViewTests(IsolatedAsyncioTestCase):
 
                 async with app.run_test(size=size) as pilot:
                     await pilot.press(*keys.split(), 'shift+tab')
+                    if label.startswith('an edit'):
+                        await edit(pilot)
                     for letter in 'abcdefgh':
                         await pilot.press(letter)
                         typed_line = line_at_cursor(app)
@@ -63,6 +65,8 @@ class BoxViewTests(IsolatedAsyncioTestCase):
 
                 async with app.run_test(size=size) as pilot:
                     await pilot.press(*keys.split(), 'shift+tab')
+                    if label.startswith('an edit'):
+                        await edit(pilot)
                     ret = [await pasted(pilot, LONG)]
                     for moves in (
                         ['pageup'] * 10,
@@ -218,6 +222,7 @@ class BoxViewTests(IsolatedAsyncioTestCase):
         async with app.run_test(size=(40, 11)) as pilot:
             await pilot.press('j', 'enter', 'e')
             await fill(pilot, 'A task', *[''] * 5, LONG)
+            await edit(pilot)
             # The cursor of the box moves while another field has the focus.
             app.screen.query_one(FormBox).move_cursor((29, 0))
             await unchanged(pilot)
@@ -249,6 +254,8 @@ class TerminalCursorTests(IsolatedAsyncioTestCase):
 
                 async with app.run_test(size=size) as pilot:
                     await pilot.press(*keys.split(), 'shift+tab')
+                    if label.startswith('an edit'):
+                        await edit(pilot)
                     await pilot.press(*['x', 'enter'] * count)
                     ret = cursors(app)
 

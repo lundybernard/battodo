@@ -118,6 +118,21 @@ TABLE = {
     'yes': Act(('y',), 'Yes', 'in a question: confirm it'),
     'no': Act(('n', 'escape', 'q'), 'No', 'in a question: go back'),
     # An Enter is also a line break of a paste, so it never changes.
+    'edit_line': Act(
+        (), 'Edit', 'on a line of a form: edit its field', ('enter',)
+    ),
+    # A row of its own: the footer shows the Enter of the row above.
+    'edit_line_key': Act(
+        ('e', 'i'), 'Edit', 'on a line of a form: edit its field too'
+    ),
+    'next_field': Act(
+        ('tab',), 'Next field', 'in a form: go to the next line or field'
+    ),
+    'previous_field': Act(
+        ('shift+tab',),
+        'Previous field',
+        'in a form: go to the line or the field before',
+    ),
     'save_line': Act(
         (),
         'Save',

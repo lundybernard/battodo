@@ -21,7 +21,7 @@ from .closes import (
     unchanged,
     until,
 )
-from .form_fields import added, focused, forms, typed
+from .form_fields import added, edit, focused, forms, typed
 
 WRITER = """\
 Writer
@@ -432,7 +432,9 @@ class EarlyKeyTests(IsolatedAsyncioTestCase):
         async with app.run_test() as pilot:
             await pilot.press('o')
             app.screen.set_focus(None)
-            await pilot.press('q', 'a')
+            await pilot.press('q')
+            await edit(pilot)
+            await pilot.press('a')
             await unchanged(pilot)
             ret = (typed(app), app.return_code)
 

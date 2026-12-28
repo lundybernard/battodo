@@ -18,7 +18,7 @@ from .closes import (
     written,
 )
 from .edit_form_test import LABELS, LINE, NO_CHANGE, OPEN, STORED, TASK
-from .form_fields import fill, forms, labels, no_burst, send, sent, typed
+from .form_fields import edit, fill, forms, labels, no_burst, send, sent, typed
 from .outline_test import THREE
 from .tick_test import events, press_at
 
@@ -191,6 +191,7 @@ class EditChangeTests(IsolatedAsyncioTestCase):
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press('j', 'enter')
             await press_at(pilot, start, 'e')
+            await edit(pilot)
             await press_at(pilot, start + 1, 'a')
             write(source, 'a-list', TASK.replace('[P:3]', '[P:4]'), *THREE)
             form = app.screen

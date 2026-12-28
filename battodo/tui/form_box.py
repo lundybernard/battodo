@@ -18,6 +18,9 @@ from .form_page import Field, written_lines
 from .page_screen import bound, keep_target
 from .text import in_place_lines
 
+# The two widgets that hold the text of a field, for a move among them.
+FIELDS = 'FormField, FormBox'
+
 
 class FormBox(TextArea):
     """A text of several lines. It gives each key to `receive` first."""
@@ -174,7 +177,7 @@ class FormBox(TextArea):
     def action_cursor_up(self, select: bool = False) -> None:
         """Go up, and from the first line to the field above."""
         if self._is_at_top and not select:
-            self.app.action_focus_previous()
+            self.screen.focus_previous(FIELDS)
         else:
             super().action_cursor_up(select)
 

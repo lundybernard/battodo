@@ -142,6 +142,13 @@ FormRow > Static {
     width: $label-width;
 }
 
+/* The line of a form that has the focus: the cursor of navigation mode. */
+LineLabel:focus {
+    color: $block-cursor-foreground;
+    background: $block-cursor-background;
+    text-style: $block-cursor-text-style;
+}
+
 FormRow > FormField {
     width: 1fr;
 }

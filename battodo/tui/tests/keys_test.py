@@ -15,6 +15,8 @@ KEYS = {
     'save_line': ('enter', 'f6'),
     'save': ('ctrl+s', 'f7'),
     'leave': ('escape', 'f8'),
+    'edit_line': ('enter', 'f9'),
+    'edit_line_key': ('e', 'f10'),
 }
 
 
@@ -92,6 +94,47 @@ class FormKeysTests(TestCase):
                 t.keys._last_name, t.keys._last_time = last, 0.0
                 ret = t.keys.role(name, time, lines=True)
                 t.assertIs(ret, expected)
+
+        for label, last, name, time, expected in (
+            ('an Enter', 'a', 'enter', 0.05, Role.START),
+            ('an Enter right after a letter', 'a', 'enter', 0.04, Role.BREAK),
+            ('a held Enter', 'enter', 'enter', 0.9, Role.DROP),
+            ('a second Enter', 'enter', 'enter', 1.0, Role.START),
+            ('a line feed', 'a', 'ctrl+j', 9.0, Role.BREAK),
+            ('a letter after an Enter', 'enter', 'a', 0.04, AFTER_BREAK),
+            ('another key of edit_line', 'a', 'f9', 0.05, Role.START),
+            ('a letter that starts', 'a', 'e', 0.05, Role.START),
+            ('the same in a text', 'a', 'e', 0.04, Role.BREAK),
+            ('a letter after it', 'e', 'a', 0.04, AFTER_BREAK),
+            ('another key that starts', 'a', 'f10', 0.05, Role.START),
+            ('another letter', 'a', 'b', 0.05, Role.PASS),
+            ('a ctrl+s', 'a', 'ctrl+s', 0.05, Role.SEND),
+            ('a held Escape', 'escape', 'escape', 0.9, Role.DROP),
+        ):
+            for lines in (False, True):
+                with t.subTest('on a line', key=label, lines=lines):
+                    t.keys._last_name, t.keys._last_time = last, 0.0
+                    t.keys._repeats = False
+
+                    ret = t.keys.role(name, time, edits=False, lines=lines)
+
+                    t.assertIs(ret, expected)
+
+        with t.subTest('no repeat of the Enter that starts an edit is a line'):
+            start = t.keys.role('enter', 10.0, edits=False)
+            roles = [
+                t.keys.role('enter', time, lines=True)
+                for time in (10.7, 10.73, 11.73, 11.8)
+            ]
+            t.assertEqual(
+                [start, *roles],
+                [Role.START, *[Role.DROP] * 2, *[Role.LINE] * 2],
+            )
+
+        with t.subTest('a letter that starts an edit is a text after it'):
+            start = t.keys.role('e', 15.0, edits=False)
+            ret = t.keys.role('e', 15.2)
+            t.assertEqual((start, ret), (Role.START, Role.PASS))
 
         for label, last, time, expected in (
             ('the first press', 'a', 0.0, Role.PASS),

@@ -14,7 +14,16 @@ from tests.sources import file_texts, source_dir, write
 
 from .apps import footer, rendered, shown, todo_app
 from .closes import after_real_keys, key_at, no_quiet_time, unchanged, written
-from .form_fields import fill, focused, forms, labels, no_burst, send, typed
+from .form_fields import (
+    edit,
+    fill,
+    focused,
+    forms,
+    labels,
+    no_burst,
+    send,
+    typed,
+)
 from .tick_test import SIZES, events
 
 TASK = ('- [ ] A task [ID:ab12cd]', '      One [b]line', '      Two')
@@ -41,9 +50,17 @@ class DescriptionTests(IsolatedAsyncioTestCase):
 
     async def test_save_key(t) -> None:
         no_burst(t)
-        for label, keys in (
-            ('a new task', ['o']),
-            *((f'edit, field {n}', [*OPEN, *['tab'] * n]) for n in range(7)),
+        moves = [[*OPEN, *['tab'] * n] for n in range(7)]
+        for label, keys, edits in (
+            ('a new task', ['o'], False),
+            *(
+                (f'edit, line {n}', keys, False)
+                for n, keys in enumerate(moves)
+            ),
+            *(
+                (f'edit, field {n}', keys, True)
+                for n, keys in enumerate(moves)
+            ),
         ):
             with t.subTest(label):
                 source = source_dir(t)
@@ -52,6 +69,8 @@ class DescriptionTests(IsolatedAsyncioTestCase):
 
                 async with app.run_test(size=(80, 24)) as pilot:
                     await pilot.press(*keys)
+                    if edits:
+                        await edit(pilot)
                     await fill(pilot, 'A title')
                     await send(pilot, 'ctrl+s')
 
@@ -62,6 +81,7 @@ class DescriptionTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press(*OPEN, 'shift+tab')
+            await edit(pilot)
             box = app.screen.query_one(FormBox)
             lines = [line.rstrip() for line in rendered(box)]
             place, keys = box.cursor_location, await footer(pilot)
@@ -89,7 +109,9 @@ class DescriptionTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press(*OPEN, 'shift+tab', *START)
+            await pilot.press(*OPEN, 'shift+tab')
+            await edit(pilot)
+            await pilot.press(*START)
             app.post_message(Paste(f'- One [DUE:x]\r\n{words}# * `two`\n'))
             await unchanged(pilot)
             pasted = (typed(app)[-1], len(written(t.source)))
@@ -118,8 +140,10 @@ class DescriptionTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press(*OPEN, 'shift+tab', 'x', 'tab')
-            await send(pilot, 'enter')
+            await pilot.press(*OPEN, 'shift+tab')
+            await edit(pilot)
+            await pilot.press('x', 'tab')
+            await send(pilot)
 
         t.assertEqual(len(written(t.source)), 1)
         text = file_texts(t.source)['a-list.md']
@@ -140,7 +164,9 @@ class DescriptionTests(IsolatedAsyncioTestCase):
                     async with app.run_test(size=size) as pilot:
                         await pilot.press(*OPEN)
                         await fill(pilot, 'A task', *[''] * 5, text)
-                        await pilot.press('shift+tab', 'down', 'right', *leave)
+                        await pilot.press('shift+tab')
+                        await edit(pilot)
+                        await pilot.press('down', 'right', *leave)
                         await send(pilot, 'ctrl+s')
                         await unchanged(pilot)
                         ret = (typed(app)[-1], focused(app), labels(app)[-1])
@@ -174,6 +200,7 @@ class DescriptionTests(IsolatedAsyncioTestCase):
                     await pilot.press(*OPEN)
                     await fill(pilot, 'A task', *[''] * 6)
                     await pilot.press(*keys)
+                    await edit(pilot)
                     for place, each in enumerate(sent):
                         name = NAMES.get(each, each)
                         app.post_message(key_at(start + place / 32, name))
@@ -194,7 +221,9 @@ class DescriptionTests(IsolatedAsyncioTestCase):
                 ret = []
 
                 async with app.run_test(size=size) as pilot:
-                    await pilot.press(*OPEN, 'shift+tab', *START)
+                    await pilot.press(*OPEN, 'shift+tab')
+                    await edit(pilot)
+                    await pilot.press(*START)
                     for key in ('down', 'up', 'up', 'down', 'tab'):
                         await pilot.press(key)
                         await unchanged(pilot)
@@ -236,7 +265,9 @@ class DescriptionTests(IsolatedAsyncioTestCase):
                     app = todo_app(t, source)
 
                     async with app.run_test(size=size) as pilot:
-                        await pilot.press(*OPEN, 'z', 'shift+tab', *START, key)
+                        await pilot.press(*OPEN)
+                        await edit(pilot)
+                        await pilot.press('z', 'shift+tab', *START, key)
                         box = app.screen.query_one(FormBox)
                         place = box.cursor_location
                         write(source, 'a-list', *task)
@@ -272,6 +303,7 @@ class DescriptionTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press(*OPEN, 'shift+tab')
+            await edit(pilot)
             box = app.screen.query_one(FormBox)
             lines = [line.rstrip() for line in rendered(box)]
             note = app.screen.query_one('#replaced').display
@@ -310,6 +342,7 @@ class DescriptionTests(IsolatedAsyncioTestCase):
 
                 async with app.run_test(size=(80, 24)) as pilot:
                     await pilot.press(*OPEN, 'shift+tab')
+                    await edit(pilot)
                     note = app.screen.query_one('#replaced').display
                     await pilot.press('x')
                     after = typed(app)[-1]
@@ -361,6 +394,7 @@ class DescriptionTests(IsolatedAsyncioTestCase):
             await pilot.press(*OPEN)
             await fill(pilot, 'A task', *[''] * 6)
             await pilot.press('shift+tab')
+            await edit(pilot)
             app.post_message(Paste('One\r\n\tb\tc\r\nab\t\td'))
             await pilot.pause()
             box = app.screen.query_one(FormBox)
@@ -382,7 +416,9 @@ class DescriptionTests(IsolatedAsyncioTestCase):
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press(*OPEN)
             await fill(pilot, 'A task', *[''] * 5, 'abcd')
-            await pilot.press('shift+tab', 'right', 'right')
+            await pilot.press('shift+tab')
+            await edit(pilot)
+            await pilot.press('right', 'right')
             app.post_message(Paste('pq\x0c'))
             await unchanged(pilot)
             await send(pilot, 'ctrl+s')

@@ -34,8 +34,9 @@ LABELS = {
 # task page also reads `description` and `subtasks` of `LABELS`. A question
 # before the last tick joins several rows. `counted` puts a number in `{count}`.
 # The last rows are the next step on an empty home page, the text for a key
-# without a line, the one for a key that goes back from the home page, and the
-# one for a missing source. `said` puts a key in a name such as `{add}`.
+# without a line, the one for a key that goes back from the home page, the two
+# for a key and a paste on a line of a form, and the one for a missing source.
+# `said` puts a key in a name such as `{add}`.
 HEADINGS = {
     'fields': 'Fields',
     'notes': 'Notes',
@@ -86,6 +87,10 @@ HEADINGS = {
     ),
     'no_line': 'No list or task is under the cursor.',
     'how_to_quit': 'Press {quit} to quit.',
+    'edit_first': 'Press {edit_line} to edit this line.',
+    'paste_refused': (
+        'Nothing is pasted. Press {edit_line} to edit this line first.'
+    ),
     # The lines of the message row for a key without another sign: after a new
     # read, after a key that shows every list or hides some again, and for a
     # tick in a task without a subtask.

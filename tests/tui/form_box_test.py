@@ -13,7 +13,7 @@ from tests.sources import file_texts, source_dir, write
 from .apps import rendered, todo_app
 from .closes import no_quiet_time, unchanged
 from .description_test import OPEN, TASK, shows_cursor
-from .form_fields import fill, focused, no_burst, send, typed
+from .form_fields import edit, fill, focused, no_burst, send, typed
 from .tick_test import SIZES
 
 WIDE = 'word ' * 40
@@ -48,7 +48,9 @@ class FormBoxTests(IsolatedAsyncioTestCase):
                     app = todo_app(t, source)
 
                     async with app.run_test(size=(80, 24)) as pilot:
-                        await pilot.press('j', 'enter', key, 'shift+tab', 'x')
+                        await pilot.press('j', 'enter', key, 'shift+tab')
+                        await edit(pilot)
+                        await pilot.press('x')
                         ret = typed(app)[-1]
                         await send(pilot, 'ctrl+s')
 
@@ -70,6 +72,7 @@ class FormBoxTests(IsolatedAsyncioTestCase):
 
                     async with app.run_test(size=size) as pilot:
                         await pilot.press(*OPEN, 'shift+tab')
+                        await edit(pilot)
                         box = app.screen.query_one(FormBox)
                         ret, sees = rendered(box)[-1], shows_cursor(app)
                         place = box.cursor_screen_offset
@@ -97,7 +100,9 @@ class FormBoxTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press(*OPEN, 'shift+tab', 'up', 'left')
+            await pilot.press(*OPEN, 'shift+tab')
+            await edit(pilot)
+            await pilot.press('up', 'left')
             await pilot.press('tab', 'shift+tab')
             await unchanged(pilot)
             ret = (focused(app), app.screen.query_one(FormBox).cursor_location)
@@ -201,7 +206,9 @@ class FormBoxTests(IsolatedAsyncioTestCase):
         notes = []
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press(*OPEN, 'z')
+            await pilot.press(*OPEN)
+            await edit(pilot)
+            await pilot.press('z')
             await unchanged(pilot)
             notes.append(app.screen.query_one('#reduced').display)
             write(t.source, 'a-list', TASK[0], '      a\tc')
@@ -342,4 +349,5 @@ async def opened(
     await pilot.press(*OPEN)
     await fill(pilot, title, *[''] * 5, text)
     await pilot.press('shift+tab')
+    await edit(pilot)
     return pilot.app.screen.query_one(FormBox)

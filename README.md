@@ -163,7 +163,11 @@ screen of 20 columns or more.
 
 | Key in the form | Action |
 | --- | --- |
-| `tab` or `↓`, `shift+tab` or `↑` | go to the next field, or the one before |
+| `↓`, `↑` | in a field of one line: go to the next field, or the one before |
+| `enter` | on a line of a form: edit its field |
+| `e` or `i` | on a line of a form: edit its field too |
+| `tab` | in a form: go to the next line or field |
+| `shift+tab` | in a form: go to the line or the field before |
 | `enter` | save, from a field of one line. Start a line in a description |
 | `ctrl+s` | save, from any field |
 | `escape` | go back. If you changed a field, press it again after a second |

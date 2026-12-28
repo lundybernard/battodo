@@ -24,7 +24,16 @@ from .closes import (
     until,
     written,
 )
-from .form_fields import fill, focused, forms, labels, no_burst, send, typed
+from .form_fields import (
+    edit,
+    fill,
+    focused,
+    forms,
+    labels,
+    no_burst,
+    send,
+    typed,
+)
 from .outline_test import THREE, long_source, under_cursor
 from .subtask_form_test import GONE
 from .task_test import scroll
@@ -87,7 +96,7 @@ class EditFormTests(IsolatedAsyncioTestCase):
                 t.assertEqual(target, TARGET)
                 t.assertEqual(rows, [list(row) for row in zip(LABELS, STORED)])
                 t.assertEqual((texts, focus), (STORED, 0))
-                t.assertEqual(keys, ['⏎ ^s Save', 'esc Back'])
+                t.assertEqual(keys, ['⏎ Edit', '^s Save', 'esc Back'])
                 t.assertIn('Repeat       7d', screen)
 
     async def test_long_title(t) -> None:
@@ -174,7 +183,9 @@ class EditFormTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press(*OPEN, 'a', 'enter')
+            await pilot.press(*OPEN)
+            await edit(pilot)
+            await pilot.press('a', 'enter')
             ret = shown(app, '#message')
 
         t.assertEqual(ret, 'press enter again to save the task')
@@ -553,9 +564,10 @@ class EditWriteTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(200, 24)) as pilot:
             await pilot.press(*OPEN)
+            await edit(pilot)
             await fill(pilot, 'A title')
             with SourceLock(t.source):
-                await pilot.press('enter')
+                await pilot.press('ctrl+s')
                 await until(lambda: app._session.writes)
                 await pilot.press('x', 'escape', 'enter', 'ctrl+c')
                 ret = (typed(app)[0], app.return_code)

@@ -11,7 +11,7 @@ from tests.sources import source_dir, write
 
 from .apps import painted, rendered, shown, todo_app
 from .closes import close_source, no_quiet_time, settled, unchanged
-from .form_fields import added, fill, forms, no_burst, send
+from .form_fields import added, edit, fill, forms, no_burst, send
 
 TITLE = 'A\u202e[b]\u200bé文 task'
 SHOWN = 'A\ufffd[b]\ufffdé文 task'
@@ -174,6 +174,7 @@ class FieldViewTests(IsolatedAsyncioTestCase):
 
                 async with app.run_test(size=size) as pilot:
                     await pilot.press('j', 'enter', 'e')
+                    await edit(pilot)
                     ret = [view(app)]
                     await pilot.press('x')
                     ret.append(view(app))
@@ -196,6 +197,7 @@ class FieldViewTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press('j', 'enter', 'e')
+            await edit(pilot)
             await unchanged(pilot)
             before = (view(app), tags(app))
             await pilot.press('tab', 'tab', 'tab')
@@ -228,7 +230,9 @@ class FieldViewTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, t.source)
 
                 async with app.run_test(size=(80, 24)) as pilot:
-                    await pilot.press('j', 'enter', 'e', 'home', 'end', *keys)
+                    await pilot.press('j', 'enter', 'e')
+                    await edit(pilot)
+                    await pilot.press('home', 'end', *keys)
                     await pilot.resize_terminal(70, 24)
                     await unchanged(pilot)
                     ret = (view(app), tags(app))
@@ -240,7 +244,9 @@ class FieldViewTests(IsolatedAsyncioTestCase):
         lefts = ('left',) * 5
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter', 'e', 'home')
+            await pilot.press('j', 'enter', 'e')
+            await edit(pilot)
+            await pilot.press('home')
             await unchanged(pilot)
             start = app.cursor_position
             await pilot.press('end', *lefts)

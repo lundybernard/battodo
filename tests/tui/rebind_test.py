@@ -25,7 +25,7 @@ from .closes import (
     until,
     written,
 )
-from .form_fields import fill, forms, no_burst, send, typed
+from .form_fields import edit, fill, forms, no_burst, send, typed
 from .outline_test import TASK, THREE
 from .tick_test import click_key, press_at
 
@@ -387,7 +387,9 @@ class RebindTests(IsolatedAsyncioTestCase):
             async with app.run_test() as pilot:
                 await pilot.press('o')
                 app.screen.set_focus(None)
-                await pilot.press('q', 'q')
+                await pilot.press('q')
+                await edit(pilot)
+                await pilot.press('q')
                 await unchanged(pilot)
                 before = (typed(app)[0], app.return_code)
                 await fill(pilot, '')

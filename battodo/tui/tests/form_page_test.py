@@ -215,6 +215,12 @@ class AdditionPageTests(TestCase):
         t.page = task_page()
         t.subtask_page = subtask_page()
 
+    def test_starts_in_edit(t) -> None:
+        for name, page in (('task', t.page), ('subtask', t.subtask_page)):
+            with t.subTest(name):
+                ret = page.starts_in_edit
+                t.assertIs(ret, True)
+
     def test_fields(t) -> None:
         texts = {
             'title': 'A\x1b',
@@ -374,6 +380,10 @@ class EditPageTests(TestCase):
                 )
                 t.assertEqual(ret, Block(f'Edit {kind}', entries))
 
+    def test_starts_in_edit(t) -> None:
+        ret = t.page.starts_in_edit
+        t.assertIs(ret, False)
+
     def test_save_again(t) -> None:
         ret = t.page.save_again('a key')
         t.assertEqual(ret, 'press a key again to save the task')
@@ -409,6 +419,10 @@ class AnnotationPageTests(TestCase):
         pin_labels(t)
         annotation = Annotation('a\tlist', 'ab12cd', 'A\x1btask')
         t.page = AnnotationPage(annotation, 'agent', sentinel.write)
+
+    def test_starts_in_edit(t) -> None:
+        ret = t.page.starts_in_edit
+        t.assertIs(ret, True)
 
     def test_fields(t) -> None:
         ret = t.page.filled({'text': ' A\x1b'}).fields

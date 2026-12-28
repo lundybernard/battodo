@@ -22,7 +22,7 @@ from tests.sources import source_dir, write
 from .apps import todo_app, use_wait
 from .closes import no_quiet_time, no_text_pause, until
 from .cursor_test import long_source
-from .form_fields import no_burst, send
+from .form_fields import edit, no_burst, send
 from .outline_test import TASK, THREE, under_cursor
 from .quiet import quiet
 from .task_test import scroll, write_notes
@@ -149,6 +149,7 @@ class FormTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(80, 30)) as pilot:
             await pilot.press('j', 'enter', 'e', 'shift+tab')
+            await edit(pilot)
             box = app.screen.query_one(FormBox)
             box.replace('', (20, 0), box.document.end)
             await pilot.pause()
@@ -163,7 +164,9 @@ class FormTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(60, 24)) as pilot:
-            await pilot.press('j', 'enter', 'e', 'home', 'end')
+            await pilot.press('j', 'enter', 'e')
+            await edit(pilot)
+            await pilot.press('home', 'end')
             field = app.screen.query('FormField').first()
             await pilot.resize_terminal(76, 24)
             start = field.scroll_offset.x
@@ -182,7 +185,7 @@ class FooterTests(IsolatedAsyncioTestCase):
         write(source, 'a-list', TASK)
         for label, keys, widths, places in (
             ('page', (), (40, 60), (16, 12, 8)),
-            ('form', ('j', 'enter', 'e'), (12, 16), (5, 1, 0)),
+            ('form', ('j', 'enter', 'e'), (12, 16), (11, 7, 3)),
             ('question', ('j', 'enter', 'd'), (24, 32), (5, 1, 0)),
         ):
             with t.subTest(label):

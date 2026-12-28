@@ -11,7 +11,7 @@ from tests.sources import empty_dir, file_texts, source_dir, write
 from .apps import shown, todo_app
 from .closes import close_source, no_quiet_time, no_text_pause, unchanged
 from .edit_form_test import OPEN
-from .form_fields import fill, focused, labels, no_burst, send, typed
+from .form_fields import edit, fill, focused, labels, no_burst, send, typed
 from .shown_field_test import NOTE
 
 STORED = 'An old\x1b title'
@@ -47,6 +47,8 @@ class ControlCharacterTests(IsolatedAsyncioTestCase):
 
                 async with app.run_test(size=(120, 24)) as pilot:
                     await pilot.press(*keys)
+                    if keys == OPEN:
+                        await edit(pilot)
                     await fill(pilot, '')
                     app.post_message(Paste('A\x1b title'))
                     await pilot.pause()
@@ -73,6 +75,7 @@ class ControlCharacterTests(IsolatedAsyncioTestCase):
 
                 async with app.run_test(size=(120, 40)) as pilot:
                     await pilot.press(*OPEN, 'shift+tab')
+                    await edit(pilot)
                     app.post_message(Paste(f'One\n{line}'))
                     await pilot.pause()
                     note = shown(app, '#replaced')
@@ -97,6 +100,7 @@ class ControlCharacterTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(120, 40)) as pilot:
             await pilot.press(*OPEN)
+            await edit(pilot)
             for _ in ('the title', 'the description'):
                 for name, character in (
                     ('ctrl+g', '\x07'),

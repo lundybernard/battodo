@@ -488,7 +488,8 @@ class QuitTests(IsolatedAsyncioTestCase):
 
             t.assertEqual((copied, ret), ('Writer', (1, '')))
 
-        with t.subTest('a copy after a key that gives the focus back'):
+        # The key gives the focus to a line, so the field copies nothing.
+        with t.subTest('no copy after a key that gives the focus back'):
             app = todo_app(t, t.source)
 
             async with app.run_test() as pilot:
@@ -502,7 +503,10 @@ class QuitTests(IsolatedAsyncioTestCase):
                 copied = app.clipboard
                 ret = said_by(app)
 
-            t.assertEqual((copied, ret), ('A title', (1, '')))
+            hint = (
+                'a change is not saved: press ctrl+c again to quit without it'
+            )
+            t.assertEqual((copied, ret), ('', (1, hint)))
 
 
 def said_by(app: TodoApp) -> object:

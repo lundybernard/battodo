@@ -16,6 +16,7 @@ from unittest.mock import (
 from textual.events import Key, Paste
 
 from battodo.tui.forms import FormKeys, FormPage, FormScreen, Role, Session
+from battodo.tui.tests.pinned_labels import pin_labels
 from tests.pinned_keys import pin_keys
 
 
@@ -31,11 +32,12 @@ def form_screen() -> FormScreen:
 
 
 def form_field() -> Mock:
-    """A field of one line, with the cursor behind three characters."""
+    """The edited row of one line, with the cursor behind three characters."""
     return Mock(
-        spec=['has_lines', 'selection', 'put'],
+        spec=['has_lines', 'selection', 'put', 'is_edited'],
         has_lines=False,
         selection=(3, 3),
+        is_edited=True,
     )
 
 
@@ -122,6 +124,7 @@ def receiving_form(role: Role = Role.PASS) -> Any:
     form: Any = form_screen()
     # The form shows before every key.
     form._shown_at = -inf
+    form._rows = [form_field()]
     form._message_row.say('the last hint')
     form._note = Mock(spec=['__call__'])
     form._page = Mock(spec=FormPage)
@@ -193,7 +196,7 @@ class ReceiveTests(TestCase):
                 form._receive(field, event)
 
                 form._keys.role.assert_called_once_with(
-                    name, event.time, lines=lines, once=False
+                    name, event.time, edits=True, lines=lines, once=False
                 )
 
         # Only the answer to a question counts once.
@@ -212,8 +215,42 @@ class ReceiveTests(TestCase):
                 form._receive(form_field(), event)
 
                 form._keys.role.assert_called_once_with(
-                    event.key, event.time, lines=False, once=once
+                    event.key, event.time, edits=True, lines=False, once=once
                 )
+
+        # The place of the focus is the mode.
+        for name, is_edited, used, unused in (
+            ('in a field', True, '_edit', '_navigate'),
+            ('on a line', False, '_navigate', '_edit'),
+        ):
+            for goes_on in (True, False):
+                with t.subTest(name, goes_on=goes_on):
+                    form = receiving_form()
+                    form._rows[0].is_edited = is_edited
+                    for method in (used, unused):
+                        mode = create_autospec(getattr(form, method))
+                        mode.return_value = goes_on
+                        setattr(form, method, mode)
+
+                    ret = form._receive(form_field(), letter)
+
+                    t.assertIs(ret, goes_on)
+                    t.assertEqual(getattr(form, used).call_count, 1)
+                    getattr(form, unused).assert_not_called()
+
+        with t.subTest('a letter that a line gets after its edit started'):
+            form, field = receiving_form(), form_field()
+            (line,) = form._rows
+            line.is_edited = False
+            start = Mock(spec=[], side_effect=lambda: started(line))
+            form._held = Mock(spec=TimerHandle), start
+
+            ret = form._receive(field, letter)
+
+            t.assertIs(ret, True)
+            t.assertEqual(form._message_row.line, '')
+            # A line types nothing, so the letter is dropped.
+            field.put.assert_not_called()
 
         # Only a key that quits can copy.
         with t.subTest('a key that does not quit copies nothing'):
@@ -449,3 +486,106 @@ class ReceiveTests(TestCase):
                 t.assertIs(form._received, letter)
                 form._keys.role.assert_not_called()
         t.is_active.return_value = True
+
+
+def started(line: Mock) -> None:
+    """Put the focus in the field of `line`."""
+    line.is_edited = True
+
+
+EDIT_FIRST = 'Press enter to edit this line.'
+# What a key can do on a line.
+ACTIONS = (
+    'action_next_field',
+    'action_previous_field',
+    'action_first_line',
+    'action_last_line',
+    'action_leave',
+    'action_edit_line',
+    'action_send',
+)
+
+
+class LineTests(TestCase):
+    """Unit tests for battodo.tui.forms.FormScreen, for a key on a line."""
+
+    def setUp(t) -> None:
+        pin_keys(t)
+        pin_labels(t)
+
+    def test__navigate(t) -> None:
+        for name, character, role, action in (
+            ('j', 'j', Role.PASS, 'action_next_field'),
+            ('down', None, Role.PASS, 'action_next_field'),
+            ('tab', '\t', Role.PASS, 'action_next_field'),
+            ('k', 'k', Role.PASS, 'action_previous_field'),
+            ('up', None, Role.PASS, 'action_previous_field'),
+            ('shift+tab', None, Role.PASS, 'action_previous_field'),
+            ('g', 'g', Role.PASS, 'action_first_line'),
+            ('home', None, Role.PASS, 'action_first_line'),
+            ('G', 'G', Role.PASS, 'action_last_line'),
+            ('end', None, Role.PASS, 'action_last_line'),
+            ('escape', '\x1b', Role.PASS, 'action_leave'),
+            ('enter', '\r', Role.START, 'action_edit_line'),
+            ('e', 'e', Role.START, 'action_edit_line'),
+            ('ctrl+s', '\x13', Role.SEND, 'action_send'),
+        ):
+            with t.subTest('a key with an action', key=name):
+                form = line_form()
+
+                ret = form._navigate(Key(name, character), role)
+
+                t.assertIs(ret, False)
+                t.assertEqual(used(form), [action])
+                t.assertIsNone(form._broken)
+
+        for label, event, role, goes_on in (
+            ('a letter', a_letter(), Role.PASS, False),
+            ('a paste', Paste('text'), Role.PASS, False),
+            ('an Enter in a paste', Key('enter', '\r'), Role.BREAK, False),
+            ('a key that scrolls', Key('pageup', None), Role.PASS, True),
+            ('a control key', Key('ctrl+up', None), Role.PASS, True),
+        ):
+            with t.subTest('no action', event=label):
+                form = line_form()
+
+                ret = form._navigate(event, role)
+
+                t.assertIs(ret, goes_on)
+                t.assertEqual(used(form), [])
+
+    def test__line_hint(t) -> None:
+        enter, save = Key('enter', '\r'), Key('ctrl+s', '\x13')
+        refused = 'Nothing is pasted. Press enter to edit this line first.'
+        for label, event, role, expected in (
+            ('a letter', a_letter(), Role.PASS, EDIT_FIRST),
+            ('a letter in a paste', Key('e', 'e'), Role.BREAK, EDIT_FIRST),
+            ('an Enter in a paste', enter, Role.BREAK, EDIT_FIRST),
+            ('a marked paste', Paste('text'), Role.PASS, refused),
+            ('a save in a paste', save, Role.BREAK, 'save again: ctrl+s'),
+            ('a key that scrolls', Key('pageup', None), Role.PASS, ''),
+            ('a move', Key('j', 'j'), Role.PASS, ''),
+            ('a letter that starts an edit', Key('e', 'e'), Role.START, ''),
+            ('a save', save, Role.SEND, ''),
+        ):
+            with t.subTest(label):
+                form = line_form()
+
+                ret = form._line_hint(event, role)
+
+                t.assertEqual(ret, expected)
+
+
+def line_form() -> Any:
+    """A form on a line, with mocks for what a key can do there."""
+    form: Any = form_screen()
+    form._broken = (form_field(), (3, 3))
+    form._page.save_again.side_effect = 'save again: {}'.format
+    for name in ACTIONS:
+        setattr(form, name, create_autospec(getattr(form, name)))
+    return form
+
+
+def used(form: Any) -> list[str]:
+    """The name of each action that a key started."""
+    return [name for name in ACTIONS if getattr(form, name).mock_calls]
