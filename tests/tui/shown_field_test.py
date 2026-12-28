@@ -2,11 +2,15 @@
 
 from unittest import IsolatedAsyncioTestCase
 
+from textual.app import App
+from textual.events import Paste
 from textual.widgets import Input
 from textual.widgets.input import Selection
 
-from .apps import rendered, shown, todo_app
-from .closes import close_source, settled, unchanged
+from tests.sources import source_dir, write
+
+from .apps import painted, rendered, shown, todo_app
+from .closes import close_source, no_quiet_time, settled, unchanged
 from .form_fields import added, fill, forms, no_burst, send
 
 TITLE = 'A\u202e[b]\u200bé文 task'
@@ -16,6 +20,24 @@ NOTE = (
     'The text of the task keeps the character itself, unless btodo refuses '
     'it: then delete the \ufffd.'
 )
+LONG = (
+    'word00 word01 word02 word03 word04 word05 word06 word07 word08 word09 '
+    'word10 word11 word12 word13 word14 word15 word16'
+)
+# The end of `LONG` in a field of 65 columns. The cursor takes the last one.
+END = '7 word08 word09 word10 word11 word12 word13 word14 word15 word16 '
+TAGS = (
+    'tag00-tag01-tag02-tag03-tag04-tag05-tag06-tag07-'
+    'tag08-tag09-tag10-tag11-tag12-tag13-tag14-tag15'
+)
+# The position of the tags in a form, after the title, the date and the
+# priority.
+TAGS_PLACE = 3
+# The start of `TAGS` in a field of 65 columns, and in one of 55.
+TAGS_START = (
+    'tag00-tag01-tag02-tag03-tag04-tag05-tag06-tag07-tag08-tag09-tag10'
+)
+TAGS_NARROW = 'tag00-tag01-tag02-tag03-tag04-tag05-tag06-tag07-tag08-t'
 
 
 class ShownFieldTests(IsolatedAsyncioTestCase):
@@ -123,3 +145,126 @@ class ShownFieldTests(IsolatedAsyncioTestCase):
         t.assertEqual(cut, ('\ufffdb\ufffd', 'a'))
         t.assertEqual(ret, (1, 'a\ud800b', None))
         t.assertEqual(added(t.source), [])
+
+
+class FieldViewTests(IsolatedAsyncioTestCase):
+    """End-to-end tests of the part of a text that a FormField shows."""
+
+    maxDiff = None
+
+    def setUp(t) -> None:
+        t.source = source_dir(t)
+        write(t.source, 'a-list', f'- [ ] {LONG} [TAGS:{TAGS}] [ID:ab12cd]')
+        no_quiet_time(t)
+
+    async def test_first_view(t) -> None:
+        typed = ' word08 word09 word10 word11 word12 word13 word14 word15 '
+        for size, expected in (
+            ((80, 24), [(END, 78), (f'{typed}word16x ', 78)]),
+            (
+                (40, 10),
+                [
+                    ('3 word14 word15 word16 ', 36),
+                    (' word14 word15 word16x ', 36),
+                ],
+            ),
+        ):
+            with t.subTest(size=size):
+                app = todo_app(t, t.source)
+
+                async with app.run_test(size=size) as pilot:
+                    await pilot.press('j', 'enter', 'e')
+                    ret = [view(app)]
+                    await pilot.press('x')
+                    ret.append(view(app))
+
+                t.assertEqual(ret, expected)
+
+    async def test_first_paste(t) -> None:
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press('o')
+            app.post_message(Paste(LONG))
+            await unchanged(pilot)
+            ret = view(app)
+
+        t.assertEqual(ret, (END, 78))
+
+    async def test_focus(t) -> None:
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press('j', 'enter', 'e')
+            await unchanged(pilot)
+            before = (view(app), tags(app))
+            await pilot.press('tab', 'tab', 'tab')
+            await unchanged(pilot)
+            after = (view(app), tags(app), cursor(app, TAGS_PLACE))
+
+        end = (
+            'ag05-tag06-tag07-tag08-tag09-tag10-tag11-tag12-tag13-tag14-tag15 '
+        )
+        t.assertEqual(before, ((END, 78), TAGS_START))
+        t.assertEqual(after, ((END, 78), end, 78))
+
+    async def test_click(t) -> None:
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press('j', 'enter', 'e')
+            field = app.screen.query(Input)[TAGS_PLACE]
+            await pilot.click(field, offset=(3, 0))
+            await unchanged(pilot)
+            ret = (tags(app), cursor(app, TAGS_PLACE))
+
+        t.assertEqual(ret, (TAGS_START, 17))
+
+    async def test_narrower_terminal(t) -> None:
+        end = 'ord09 word10 word11 word12 word13 word14 word15 word16 '
+        inside = 'd08 word09 word10 word11 word12 word13 word14 word15 wo'
+        for keys, expected in (((), end), (('left',) * 5, inside)):
+            with t.subTest(keys=keys):
+                app = todo_app(t, t.source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press('j', 'enter', 'e', 'home', 'end', *keys)
+                    await pilot.resize_terminal(70, 24)
+                    await unchanged(pilot)
+                    ret = (view(app), tags(app))
+
+                t.assertEqual(ret, ((expected, 68), TAGS_NARROW))
+
+    async def test_terminal_cursor(t) -> None:
+        app = todo_app(t, t.source)
+        lefts = ('left',) * 5
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press('j', 'enter', 'e', 'home')
+            await unchanged(pilot)
+            start = app.cursor_position
+            await pilot.press('end', *lefts)
+            await pilot.resize_terminal(70, 24)
+            await unchanged(pilot)
+            narrower = app.cursor_position
+
+        t.assertEqual((start, narrower), ((14, 3), (68, 3)))
+
+
+def view(app: App[None]) -> tuple[str, int]:
+    """What the screen shows of the title, and the column of its cursor."""
+    return painted(app, 'FormField'), cursor(app, 0)
+
+
+def tags(app: App[None]) -> str:
+    """What the field of the tags shows."""
+    field = app.screen.query(Input)[TAGS_PLACE]
+    # Textual renders one column more than the field has.
+    return rendered(field)[0][: field.size.width]
+
+
+def cursor(app: App[None], place: int) -> int:
+    """The column of the cursor of the field at `place`."""
+    field = app.screen.query(Input)[place]
+    # At the end of a text, Textual counts the cell of the cursor twice.
+    return field.cursor_screen_offset.x - field.cursor_at_end
