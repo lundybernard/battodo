@@ -159,3 +159,27 @@ class TickHintTests(IsolatedAsyncioTestCase):
         t.assertEqual(ret[:3], [('', 0), (WAIT_40, 0), ('', 1)])
         t.assertEqual(ret[3][1], 1)
         t.assertTrue(line[0].startswith('[x] x'), line)
+
+    async def test_line_below_the_keys(t) -> None:
+        # A subtask that the line of the keys covers gets no tick.
+        for label, opened, height in (('opened', 2, 2), ('shrunk', 24, 3)):
+            with t.subTest(label):
+                source = source_dir(t)
+                write(source, 'a-list', TASK, *THREE)
+                app = todo_app(t, source)
+
+                async with app.run_test(size=(60, opened)) as pilot:
+                    await pilot.press('j', 'enter')
+                    await pilot.resize_terminal(60, height)
+                    await pilot.pause()
+                    strips = app.screen._compositor.render_strips()
+                    rows = [strip.text.strip() for strip in strips]
+                    await press_at(pilot, t.start, ' ')
+                    covered = len(written(source))
+                    await pilot.resize_terminal(60, 24)
+                    await pilot.pause()
+                    await press_at(pilot, t.start + 3, ' ')
+                    seen = len(written(source))
+
+                t.assertNotIn('[ ] One', rows)
+                t.assertEqual((covered, seen), (0, 1))
