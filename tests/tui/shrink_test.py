@@ -117,7 +117,7 @@ class BannerTests(IsolatedAsyncioTestCase):
 
 
 class FormTests(IsolatedAsyncioTestCase):
-    """End-to-end tests for FormScroll and FormBox of battodo.tui."""
+    """End-to-end tests for FormScroll, FormBox and FormField."""
 
     def setUp(t) -> None:
         t.source = source_dir(t)
@@ -153,6 +153,52 @@ class FormTests(IsolatedAsyncioTestCase):
             ret = box.scroll_offset.y
 
         t.assertEqual((start, ret), (9, 7))
+
+    async def test_form_field(t) -> None:
+        write(t.source, 'a-list', f'- [ ] {"x" * 200} [ID:ab12cd]')
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(60, 24)) as pilot:
+            await pilot.press('j', 'enter', 'e', 'home', 'end')
+            field = app.screen.query('FormField').first()
+            await pilot.resize_terminal(76, 24)
+            start = field.scroll_offset.x
+            await wheel_up(pilot, field, shift=True)
+            ret = field.scroll_offset.x
+
+        t.assertEqual((start, ret), (140, 136))
+
+
+class FooterTests(IsolatedAsyncioTestCase):
+    """End-to-end tests for battodo.tui.page_screen.KeyFooter."""
+
+    async def test_wider_terminal(t) -> None:
+        no_quiet_time(t)
+        source = source_dir(t)
+        write(source, 'a-list', TASK)
+        for label, keys, widths, places in (
+            ('page', (), (40, 60), (15, 11, 7)),
+            ('form', ('j', 'enter', 'e'), (12, 16), (5, 1, 0)),
+            ('question', ('j', 'enter', 'd'), (30, 40), (5, 1, 0)),
+        ):
+            with t.subTest(label):
+                narrow, wide = widths
+                app = todo_app(t, source)
+
+                async with app.run_test(size=(narrow, 24)) as pilot:
+                    await pilot.press(*keys)
+                    await pilot.pause()
+                    footer = app.screen.query_one('Footer')
+                    footer.scroll_to(x=100, animate=False)
+                    await pilot.pause()
+                    await pilot.resize_terminal(wide, 24)
+                    start = footer.scroll_offset.x
+                    await wheel_up(pilot, footer)
+                    ret = footer.scroll_offset.x
+                    await wheel_up(pilot, footer)
+                    again = footer.scroll_offset.x
+
+                t.assertEqual((start, ret, again), places)
 
 
 class LineListTests(IsolatedAsyncioTestCase):
@@ -274,11 +320,17 @@ async def place_after_key(t: TextScrollTests, count: int) -> int:
         return text.scroll_offset.y
 
 
-async def wheel_up(pilot: Pilot[None], area: Widget) -> None:
-    """Turn the mouse wheel up by one step over `area`: two lines."""
+async def wheel_up(
+    pilot: Pilot[None], area: Widget, *, shift: bool = False
+) -> None:
+    """Turn the mouse wheel up by one step over `area`.
+
+    That is two lines up. In a footer, and in a field with `shift`, it is four
+    columns to the left.
+    """
     x, y = area.region.offset
     pilot.app.post_message(
-        MouseScrollUp(None, x, y, 0, -1, 0, False, False, False, x, y)
+        MouseScrollUp(None, x, y, 0, -1, 0, shift, False, False, x, y)
     )
     await pilot.pause()
 
