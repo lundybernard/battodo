@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 from functools import partial
-from typing import Any, ClassVar
+from typing import Any, ClassVar, TypeVar
 from weakref import WeakSet
 
 from textual.app import App
@@ -23,12 +23,15 @@ from .outcome import Change, Outcome
 from .page_screen import PageScreen, bound
 from .question_screen import QuestionScreen
 from .reopen_page import ReopenPage
+from .reopening import Reopening
 from .screens import HomeScreen, LineScreen
 from .session import Session
 from .task_page import QuestionPage
 from .task_screen import TaskScreen
 from .text import one_line
 
+# A change that a key can start without a form.
+C = TypeVar('C', Closing, Reopening)
 # A key confirms a question, or opens a form, after this time without another
 # key, in seconds.
 _QUIET = 0.5
@@ -228,26 +231,53 @@ class TodoApp(App[None]):
             screen.show()
 
     def on_page_screen_asked(self, event: PageScreen.Asked) -> None:
-        """Show the question before a close, or the reason for none.
+        """Show the question before a close, or the reason for none."""
+        self._ask(
+            event.screen, event.closing, QuestionPage, self._session.close
+        )
 
-        A second key press can arrive below the first question, and it asks
-        nothing.
+    def _ask(
+        self,
+        screen: PageScreen,
+        change: C,
+        new_page: Callable[[C, str], QuestionPage | ReopenPage],
+        write: Callable[[C], Outcome],
+    ) -> None:
+        """Show the question before a change, or the reason for none.
+
+        `new_page` takes the change and the name of the writer. A yes starts
+        `write`. A second key press can arrive below the first question, and
+        it asks nothing.
         """
-        if not event.screen.is_active:
+        if not screen.is_active:
             return
-        if self._session.accepts(event.closing):
-            page = QuestionPage(event.closing, self._session.actor)
-            self.push_screen(QuestionScreen(page), partial(self._write, event))
+        if self._session.accepts(change):
+            page = new_page(change, self._session.actor)
+            answer = partial(self._answer, screen, change, write)
+            self.push_screen(QuestionScreen(page), answer)
         else:
-            event.screen.show()
+            screen.show()
 
-    def _write(self, asked: PageScreen.Asked, confirmed: bool | None) -> None:
-        """Write a close that the user confirmed.
+    def _answer(
+        self,
+        screen: PageScreen,
+        change: C,
+        write: Callable[[C], Outcome],
+        confirmed: bool | None,
+    ) -> None:
+        """Write a change that the user confirmed.
 
         No question opens while a write runs, so no second write starts.
         """
         if confirmed:
-            self._close(asked.screen, asked.closing)
+            self._write(screen, change, write)
+
+    def _write(
+        self, screen: PageScreen, change: C, write: Callable[[C], Outcome]
+    ) -> None:
+        """Write a change, in a thread of its own."""
+        self._session.begin(change)
+        self._start(screen, partial(write, change))
 
     def on_page_screen_ticked(self, event: PageScreen.Ticked) -> None:
         """Write a tick, or show the reason for none.
@@ -258,40 +288,17 @@ class TodoApp(App[None]):
         if not event.screen.is_active:
             return
         if self._session.accepts(event.closing):
-            self._close(event.screen, event.closing)
+            self._write(event.screen, event.closing, self._session.close)
         else:
             event.screen.show()
-
-    def _close(self, screen: PageScreen, closing: Closing) -> None:
-        """Write a close, in a thread of its own."""
-        self._session.begin(closing)
-        self._start(screen, partial(self._session.close, closing))
 
     def on_page_screen_reopen_asked(
         self, event: PageScreen.ReopenAsked
     ) -> None:
-        """Show the question before a reopen, or the reason for none.
-
-        As before a close, a second key press asks nothing.
-        """
-        if not event.screen.is_active:
-            return
-        if self._session.accepts(event.reopening):
-            page = ReopenPage(event.reopening, self._session.actor)
-            self.push_screen(
-                QuestionScreen(page), partial(self._reopen, event)
-            )
-        else:
-            event.screen.show()
-
-    def _reopen(
-        self, asked: PageScreen.ReopenAsked, confirmed: bool | None
-    ) -> None:
-        """Write a reopen that the user confirmed, in a thread of its own."""
-        if confirmed:
-            self._session.begin(asked.reopening)
-            work = partial(self._session.reopen, asked.reopening)
-            self._start(asked.screen, work)
+        """Show the question before a reopen, or the reason for none."""
+        self._ask(
+            event.screen, event.reopening, ReopenPage, self._session.reopen
+        )
 
     def on_form_screen_sent(self, event: FormScreen.Sent) -> None:
         """Write the change of a form, in a thread of its own.
