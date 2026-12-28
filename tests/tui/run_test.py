@@ -1,11 +1,15 @@
 """End-to-end tests of the command, with no terminal behind it."""
 
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
 from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
 from battodo.tui.app import TodoApp
 from battodo.tui.run import main
+from battodo.tui.tests.run_test import HELP, TERMINAL
 from tests.environment import SOURCE_VAR, isolate_environ
+from tests.pinned_keys import PINNED, pin_keys
 from tests.sources import empty_dir
 
 RENAME = (
@@ -22,6 +26,7 @@ class MainTests(TestCase):
     def setUp(t) -> None:
         t.directory = empty_dir(t)
         t.config_home = {'XDG_CONFIG_HOME': str(t.directory)}
+        t.enterContext(patch('sys.argv', ['btodo-tui']))
 
     def test_start(t, run: MagicMock) -> None:
         values = t.config_home | {SOURCE_VAR: '/the/lists'}
@@ -99,3 +104,40 @@ class MainTests(TestCase):
             'sys.modules; start it from a clone (README.md, "Terminal UI"): '
             'pixi run --locked --environment tui btodo-tui',
         )
+
+    def test_help(t, run: MagicMock) -> None:
+        pin_keys(t, {**PINNED, 'help': ('slash',)})
+        # A start refuses this variable, so the help resolves no source.
+        refused = {'BATTODO_VIEW_SOURCE_DIR': '/the/lists'}
+        t.enterContext(isolate_environ(t.config_home | TERMINAL | refused))
+        for option in ('--help', '-h'):
+            out = StringIO()
+            with t.subTest(option), patch('sys.argv', ['btodo-tui', option]):
+                with redirect_stdout(out), t.assertRaises(SystemExit) as code:
+                    main()
+
+                t.assertEqual(code.exception.code, 0)
+                t.assertEqual(out.getvalue(), HELP)
+
+        run.assert_not_called()
+
+    def test_usage_error(t, run: MagicMock) -> None:
+        t.enterContext(isolate_environ(t.config_home | TERMINAL))
+        for label, argument, shown in (
+            ('an unknown option', '--nope', '--nope'),
+            ('a positional argument', 'chores', 'chores'),
+            ('a control character', 'a\x1b[2J\nb', 'a\ufffd[2J\ufffdb'),
+        ):
+            err = StringIO()
+            with t.subTest(label), patch('sys.argv', ['btodo-tui', argument]):
+                with redirect_stderr(err), t.assertRaises(SystemExit) as code:
+                    main()
+
+                t.assertEqual(code.exception.code, 2)
+                t.assertEqual(
+                    err.getvalue(),
+                    'usage: btodo-tui [-h]\n'
+                    f'btodo-tui: error: unrecognized arguments: {shown}\n',
+                )
+
+        run.assert_not_called()
