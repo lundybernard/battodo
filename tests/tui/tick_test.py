@@ -1,6 +1,5 @@
 """End-to-end tests of the tick on the subtasks of the task screen."""
 
-from asyncio import sleep
 from itertools import product
 from pathlib import Path
 from unittest import IsolatedAsyncioTestCase
@@ -10,6 +9,7 @@ from textual.events import Key, Paste
 from textual.pilot import Pilot
 
 from battodo.lock import SourceLock
+from battodo.tui.task_text import TaskText
 from tests.behavioral.mutate.last_subtask_test import log_text, recorded
 from tests.cli.cli_runner import run_cli
 from tests.environment import SOURCE_VAR
@@ -312,28 +312,34 @@ class TickGuardTests(IsolatedAsyncioTestCase):
                 t.assertEqual(len(written(source)), 1)
 
     async def test_early_space(t) -> None:
-        # A space can arrive before the screen shows the line of a key.
-        for turns in range(6):
-            with t.subTest('turns of the event loop per key', turns=turns):
+        for label, before, keys, place in (
+            ('a line on the screen', 'jjjjjjj', 'k', 'painted'),
+            ('a line below the screen', '', 'jjjjjj', 'cut'),
+        ):
+            with t.subTest(label):
                 source = source_dir(t)
                 long_source(source)
                 app = todo_app(t, source)
 
                 async with app.run_test(size=(40, 10)) as pilot:
-                    await pilot.press('j', 'enter')
-                    for name in 'jjjjjj ':
-                        app.post_message(a_key(t.start, name))
-                        for _ in range(turns):
-                            await sleep(0)
-                    await unchanged(pilot)
-                    line = under_cursor(app)
+                    await pilot.press('j', 'enter', *before)
+                    # The space arrives before the jump to the line.
+                    with patch.object(TaskText, '_reveal', autospec=True):
+                        for name in (*keys, ' '):
+                            app.post_message(a_key(t.start, name))
+                        await unchanged(pilot)
+                        early = (under_cursor(app), ticked(source))
 
-                # An early space shows the line, and ticks nothing.
-                expected = {
-                    ('[ ] Step 6', 'painted'): [],
-                    ('[x] Step 6', 'painted'): ['task/st06ab'],
-                }
-                t.assertEqual(ticked(source), expected[line])
+                    # After a wrong tick, the next space opens a question.
+                    t.assertEqual(early, (('[ ] Step 6', place), []))
+
+                    # The patch drops the jump, so only another early space
+                    # shows that such a space jumps to the line.
+                    await press_at(pilot, t.start + 2, ' ')
+                    await unchanged(pilot)
+                    late = (under_cursor(app), ticked(source))
+
+                t.assertEqual(late, (('[ ] Step 6', 'painted'), []))
 
     async def test_unseen_line(t) -> None:
         long_source(t.source)
