@@ -88,6 +88,11 @@ TABLE = {
     'history': Act(
         ('i',), 'Info', 'on a task: open its history, the newest event first'
     ),
+    'history_subtask': Act(
+        ('I',),
+        'Info subtask',
+        'on a task: open the history of the subtask under the cursor',
+    ),
     'banner_down': Act(
         ('J',), 'Banner down', 'scroll a long message at the top down'
     ),

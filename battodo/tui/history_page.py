@@ -57,10 +57,15 @@ class HistoryPage:
     ----------
     history : Answer[History]
         The history of the task, or the refusal of its read.
+    is_subtask : bool
+        Whether the page names the task as a subtask.
     """
 
-    def __init__(self, history: Answer[History]) -> None:
+    def __init__(
+        self, history: Answer[History], *, is_subtask: bool = False
+    ) -> None:
         self._history = history
+        self._is_subtask = is_subtask
 
     @property
     def banner(self) -> str:

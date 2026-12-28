@@ -160,10 +160,10 @@ HELP = """\
  d        on a task: complete it, after a question
  x        on a task: scratch it, after a question
  i        on a task: open its history, the newest event first
+ I        on a task: open the history of the subtask under the cursor
  h/←/esc  go back
  ?        show the keys of the page, or go back from them
  q/^c/^q  quit. While text is selected, ctrl+c copies it
-
 
  j Down  k Up  g First  G Last  h Back  q Quit"""
 FORM = """\

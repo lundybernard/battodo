@@ -16,7 +16,8 @@ from tests.sources import source_dir, write
 from .apps import footer, painted, rendered, shown, styles, todo_app
 from .closes import unchanged
 
-SNAPSHOT = {'title': 'A \x1b[b]task', 'done': False, 'fields': {}}
+TITLE = 'A \x1b[b]task'
+SNAPSHOT = {'title': TITLE, 'done': False, 'fields': {}}
 ADD = ('TaskAdded', {'delta': {'P': [None, '3'], 'ID': [None, 'ab12cd']}})
 CLOSE = (
     'TaskCompleted',
@@ -467,14 +468,20 @@ async def select(
     await pilot.mouse_up(details, offset=end)
 
 
-def write_events(source: Path, *events: tuple[str, dict[str, Any]]) -> None:
-    """The journal of a source: `events` of the task `ab12cd`.
+def write_events(
+    source: Path,
+    *events: tuple[str, dict[str, Any]],
+    task_id: str = 'ab12cd',
+    title: str = TITLE,
+) -> None:
+    """The journal of a source: `events` of one task.
 
     No record names its writer.
     """
+    snapshot = {**SNAPSHOT, 'title': title}
     records = [
         ENVELOPE
-        | a_record(kind, 'ab12cd', snapshot=SNAPSHOT, **payload)
+        | a_record(kind, task_id, snapshot=snapshot, **payload)
         | {'seq': seq, 'stream_seq': seq, 'event_id': f'event-{seq}'}
         | {'metadata': {}}
         for seq, (kind, payload) in enumerate(events, 1)

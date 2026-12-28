@@ -46,6 +46,7 @@ PAGES = {
             'note',
             'note_subtask',
             'history',
+            'history_subtask',
         ),
     ),
     'history': (('down', 'enter', 'history'), (*PAGE, 'back')),

@@ -57,6 +57,7 @@ that the line of keys at the bottom has no room for.
 | `n` | on a task: open the form that adds a note to it |
 | `N` | on a task: open the form of a note on the subtask under the cursor |
 | `i` | on a task: open its history, the newest event first |
+| `I` | on a task: open the history of the subtask under the cursor |
 | `J` | scroll a long message at the top down |
 | `K` | scroll a long message at the top up |
 | `r` | read the source again |

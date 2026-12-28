@@ -20,6 +20,7 @@ class HistoryPageTests(TestCase):
 
     def setUp(t) -> None:
         t.page = HistoryPage(a_read())
+        t.subtask_page = HistoryPage(a_read(), is_subtask=True)
 
     def test_banner(t) -> None:
         for label, answer, expected in (
@@ -48,19 +49,34 @@ class HistoryPageTests(TestCase):
                 t.assertEqual(ret, expected)
 
     def test_heading(t) -> None:
-        for label, answer, expected in (
+        for label, answer, of_task, of_subtask in (
             (
                 'the title',
                 Answer(History('A \x1b[2Jtask', ())),
                 'History: A \ufffd[2Jtask',
+                'History of the subtask: A \ufffd[2Jtask',
             ),
-            ('no title', Answer(History('', ())), 'History'),
-            ('a refusal', Answer[History](None, (), 'why'), 'History'),
+            (
+                'no title',
+                Answer(History('', ())),
+                'History',
+                'History of the subtask',
+            ),
+            (
+                'a refusal',
+                Answer[History](None, (), 'why'),
+                'History',
+                'History of the subtask',
+            ),
         ):
-            with t.subTest(label):
-                t.page._history = answer
-                ret = t.page.heading
-                t.assertEqual(ret, expected)
+            for page, expected in (
+                (t.page, of_task),
+                (t.subtask_page, of_subtask),
+            ):
+                with t.subTest(label, expected=expected):
+                    page._history = answer
+                    ret = page.heading
+                    t.assertEqual(ret, expected)
 
     def test_note(t) -> None:
         nothing = 'The journal holds no history of this task.'
@@ -74,6 +90,10 @@ class HistoryPageTests(TestCase):
                 t.page._history = answer
                 ret = t.page.note
                 t.assertEqual(ret, expected)
+
+        with t.subTest('no event of a subtask'):
+            ret = t.subtask_page.note
+            t.assertEqual(ret, 'The journal holds no history of this subtask.')
 
     def test_blocks(t) -> None:
         with t.subTest('a refusal'):

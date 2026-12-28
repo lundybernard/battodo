@@ -112,7 +112,7 @@ class AnnotationTests(TestCase):
                 t.assertEqual(ret, expected)
 
     def test_after_failure(t) -> None:
-        history = 'the history of the subtask on the command line'
+        history = 'the history of the subtask'
         for annotation, title, error, reason, place in (
             (t.annotation, 'A task', OSError('why'), 'why', 'the task'),
             (t.annotation, 'A task', KeyError(), 'KeyError', 'the task'),
