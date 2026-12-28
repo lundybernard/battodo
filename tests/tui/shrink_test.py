@@ -8,7 +8,7 @@ from textual.containers import VerticalScroll
 from textual.events import MouseScrollUp
 from textual.pilot import Pilot
 from textual.widget import Widget
-from textual.widgets import Static
+from textual.widgets import OptionList, Static
 
 from battodo.tui.app import TodoApp
 from battodo.tui.form_box import FormBox
@@ -186,9 +186,9 @@ class LineListTests(IsolatedAsyncioTestCase):
         t.assertEqual((start, ret), (15, 13))
 
 
-# Workaround for a fault of Textual, in `TextScroll.watch_scroll_y`.
+# Workaround for two faults of Textual, in `keep_target` of `page_screen.py`.
 class PlainScrollTests(IsolatedAsyncioTestCase):
-    """End-to-end tests for the keys of textual.containers.VerticalScroll."""
+    """End-to-end tests for the scroll areas of textual, without a page."""
 
     async def test_shorter_text(t) -> None:
         app = PlainApp(VerticalScroll)
@@ -207,8 +207,30 @@ class PlainScrollTests(IsolatedAsyncioTestCase):
         t.assertEqual(
             (start, ret),
             (27, 27),
-            'Textual holds the fix: remove `TextScroll.watch_scroll_y` and '
-            'this test',
+            'Textual clamps the target: remove the clamp of `keep_target`, '
+            '`watch_scroll_y` of `ScrollArea` and of `FormBox`, and this test',
+        )
+
+    async def test_options_again(t) -> None:
+        app = PlainListApp()
+        app.animation_level = 'none'
+        use_wait(t, partial(quiet, app))
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            options = app.query_one(OptionList)
+            options.scroll_end(animate=False)
+            await pilot.pause()
+            options.set_options(LINES)
+            await pilot.pause()
+            start = options.scroll_offset.y
+            await wheel_up(pilot, options)
+            ret = options.scroll_offset.y
+
+        t.assertEqual(
+            (start, ret),
+            (0, 76),
+            'Textual resets the target of a list: let `keep_target` clamp '
+            'the target in each case, and remove this test',
         )
 
 
@@ -223,6 +245,17 @@ class PlainApp(App[None]):
         """Give the text: its container takes the focus."""
         with self._kind():
             yield Static('A line\n' * 100)
+
+
+LINES = ('A line',) * 100
+
+
+class PlainListApp(App[None]):
+    """A program with a list of Textual, and no page."""
+
+    def compose(self) -> ComposeResult:
+        """Give the list."""
+        yield OptionList(*LINES)
 
 
 async def place_after_key(t: TextScrollTests, count: int) -> int:

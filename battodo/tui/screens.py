@@ -43,6 +43,7 @@ from .page_screen import (
     Banner,
     PageScreen,
     bound,
+    keep_target,
 )
 from .session import Session
 from .task_screen import TaskScreen
@@ -226,6 +227,11 @@ class LineList(OptionList):
     def on_resize(self) -> None:
         """Keep the cursor on the screen: a scroll can run before a layout."""
         self.reveal()
+
+    def watch_scroll_y(self, old_value: float, new_value: float) -> None:
+        """Keep the target of the scroll with the view."""
+        super().watch_scroll_y(old_value, new_value)
+        keep_target(self)
 
     def _position_in(self, lines: Sequence[Line]) -> int:
         """Where the cursor stands in `lines`: on the first one at the start."""

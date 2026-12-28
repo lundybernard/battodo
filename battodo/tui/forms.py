@@ -7,7 +7,6 @@ from typing import Any, ClassVar
 
 from textual.app import ComposeResult
 from textual.binding import BindingType
-from textual.containers import VerticalScroll
 from textual.content import Content
 from textual.events import Key, Paste
 from textual.message import Message
@@ -20,7 +19,14 @@ from .key_table import names, said, shown_key
 from .keys import FormKeys, Role
 from .models import with_notices
 from .outcome import Outcome
-from .page_screen import Banner, BlockText, FreshScreen, PageScreen, bound
+from .page_screen import (
+    Banner,
+    BlockText,
+    FreshScreen,
+    PageScreen,
+    ScrollArea,
+    bound,
+)
 from .session import Session
 
 # The role of a key shows that the save before it was a part of a paste.
@@ -319,7 +325,7 @@ def _quits(event: Key | Paste) -> bool:
     )
 
 
-class FormScroll(VerticalScroll, can_focus=False):
+class FormScroll(ScrollArea, can_focus=False):
     """The part of a form that scrolls. The focus stays on the fields."""
 
     def on_resize(self) -> None:

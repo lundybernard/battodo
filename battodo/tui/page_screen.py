@@ -217,7 +217,34 @@ def marked_line(entry: Entry) -> Content:
     return Content.styled(entry.mark, TONES['mark']) + Content(entry.text)
 
 
-class TextScroll(VerticalScroll):
+class ScrollArea(VerticalScroll):
+    """A part of a screen that scrolls."""
+
+    def watch_scroll_y(self, old_value: float, new_value: float) -> None:
+        """Keep the target of the scroll with the view."""
+        super().watch_scroll_y(old_value, new_value)
+        keep_target(self)
+
+
+# Workaround for a fault of Textual:
+# The next step of a scroll counts from its target, and Textual moves the view
+# without the target in two cases. `PlainScrollTests` holds its guard tests.
+# - A content gets shorter, or its view gets higher. When Textual clamps the
+#   target, only `LineList` needs this function, without the clamp.
+# - A list takes its options again. When Textual resets the target, the clamp
+#   alone is enough, with and without a running scroll.
+# When Textual does both, remove the function and each `watch_scroll_y` that
+# calls it. A known limit: when a content gets shorter and longer again in one
+# running scroll, the next step counts from the lowest clamp.
+def keep_target(area: Widget) -> None:
+    """Put the target of a scroll where the view stands, or will stand."""
+    if area.app.animator.is_being_animated(area, 'scroll_y'):
+        area.scroll_target_y = min(area.scroll_target_y, area.max_scroll_y)
+    else:
+        area.scroll_target_y = area.scroll_y
+
+
+class TextScroll(ScrollArea):
     """A text that the keys scroll."""
 
     BINDINGS: ClassVar[list[BindingType]] = [
@@ -227,17 +254,8 @@ class TextScroll(VerticalScroll):
         bound('last', 'scroll_end'),
     ]
 
-    # Workaround for a fault of Textual:
-    # When a text gets shorter, Textual keeps the old target of the scroll. The
-    # next key counts from that target. Remove this override, and its guard
-    # test, when the locked Textual holds the fix.
-    def watch_scroll_y(self, old_value: float, new_value: float) -> None:
-        """Keep the target of the scroll inside the text."""
-        super().watch_scroll_y(old_value, new_value)
-        self.scroll_target_y = min(self.scroll_target_y, self.max_scroll_y)
 
-
-class Banner(VerticalScroll, can_focus=False):
+class Banner(ScrollArea, can_focus=False):
     """The warnings and the refusal of a page. It is empty without one."""
 
     def __init__(self) -> None:

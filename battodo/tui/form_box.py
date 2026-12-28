@@ -15,7 +15,7 @@ from textual.widgets.text_area import (
 )
 
 from .form_page import Field, written_lines
-from .page_screen import bound
+from .page_screen import bound, keep_target
 from .text import in_place_lines
 
 
@@ -98,6 +98,11 @@ class FormBox(TextArea):
     def _cursor_y(self) -> int:
         """The count of the lines that the box shows above the cursor."""
         return self.cursor_screen_offset.y - self.region.y
+
+    def watch_scroll_y(self, old_value: float, new_value: float) -> None:
+        """Keep the target of the scroll with the view."""
+        super().watch_scroll_y(old_value, new_value)
+        keep_target(self)
 
     @property
     def raw_text(self) -> str:
