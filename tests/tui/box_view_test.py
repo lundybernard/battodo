@@ -1,18 +1,22 @@
 """End-to-end tests of the scroll of a form to the cursor of its box."""
 
+from functools import partial
 from unittest import IsolatedAsyncioTestCase
 
-from textual.app import App
+from textual.app import App, ComposeResult
+from textual.containers import VerticalScroll
 from textual.events import Paste
 from textual.pilot import Pilot
+from textual.widgets import Static, TextArea
 
 from battodo.tui.form_box import FormBox
 from tests.sources import source_dir, write
 
-from .apps import footer, painted, todo_app
+from .apps import footer, painted, todo_app, use_wait
 from .closes import no_quiet_time, unchanged
 from .form_box_test import opened
 from .form_fields import fill, focused, forms, no_burst, send
+from .quiet import quiet
 
 TASK = '- [ ] A task [ID:ab12cd]'
 LONG = '\n'.join(f'Line {n}' for n in range(30))
@@ -269,6 +273,43 @@ class TerminalCursorTests(IsolatedAsyncioTestCase):
             ret = cursors(app)
 
         t.assertEqual(ret, ((14, 5), (14, 5)))
+
+
+# Workaround for a fault of Textual, in `_cursor_place` of `form_box.py`.
+class PlainBoxTests(IsolatedAsyncioTestCase):
+    """End-to-end tests for the box of textual, without a form."""
+
+    async def test_scroll_around_box(t) -> None:
+        app = PlainBoxApp()
+        app.animation_level = 'none'
+        use_wait(t, partial(quiet, app))
+
+        async with app.run_test(size=(80, 10)) as pilot:
+            box = app.query_one(TextArea)
+            box.focus()
+            await pilot.pause()
+            app.query_one(VerticalScroll).scroll_to(y=1, animate=False)
+            await pilot.pause()
+            ret = (app.cursor_position, box.cursor_screen_offset)
+
+        t.assertEqual(
+            ret,
+            ((1, 2), (1, 1)),
+            'Textual moves the terminal cursor with the box: remove '
+            '`_cursor_place` of `FormBox`, its undriven tests, its use, and '
+            'this test',
+        )
+
+
+class PlainBoxApp(App[None]):
+    """A program with a box in a scroll area, and no form."""
+
+    def compose(self) -> ComposeResult:
+        """Give a text above the box, and one below it."""
+        with VerticalScroll():
+            yield Static('A line\nA line')
+            yield TextArea(compact=True)
+            yield Static('A line\n' * 10)
 
 
 def cursors(app: App[None]) -> tuple[tuple[int, int], tuple[int, int]]:

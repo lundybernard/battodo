@@ -6,7 +6,7 @@ from typing import Any, ClassVar
 from textual.binding import BindingType
 from textual.containers import Horizontal, VerticalScroll
 from textual.events import Key, Paste
-from textual.geometry import Region, Size
+from textual.geometry import Offset, Region, Size
 from textual.widgets import TextArea
 from textual.widgets.text_area import (
     Document,
@@ -78,6 +78,7 @@ class FormBox(TextArea):
             self._form.scroll_to_region(
                 self._cursor_line, animate=False, immediate=True
             )
+            self.app.cursor_position = self._cursor_place
 
     @property
     def _form(self) -> VerticalScroll:
@@ -98,6 +99,24 @@ class FormBox(TextArea):
     def _cursor_y(self) -> int:
         """The count of the lines that the box shows above the cursor."""
         return self.cursor_screen_offset.y - self.region.y
+
+    # Workaround for a fault of Textual:
+    # A box puts the terminal cursor on its own cursor, but not again when a
+    # widget around the box scrolls. When the locked Textual does so, remove
+    # this property and its undriven tests, its use in `_show_cursor`, and the
+    # guard test.
+    @property
+    def _cursor_place(self) -> Offset:
+        """The place of the cursor on the screen, after a scroll of the form.
+
+        The box has its new place on the screen only at the next layout.
+        """
+        return Offset(
+            self.cursor_screen_offset.x,
+            self._cursor_line.y
+            - self._form.scroll_offset.y
+            + self._form.content_region.y,
+        )
 
     def watch_scroll_y(self, old_value: float, new_value: float) -> None:
         """Keep the target of the scroll with the view."""
