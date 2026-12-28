@@ -9,6 +9,7 @@ from textual.pilot import Pilot
 
 from battodo.tui.forms import FormScreen
 from battodo.tui.page_screen import bound
+from tests.behavioral.mutate.last_subtask_test import recorded
 from tests.pinned_keys import PINNED, pin_keys
 from tests.sources import file_texts, source_dir, write
 
@@ -21,6 +22,7 @@ from .form_fields import (
     forms,
     in_field,
     no_burst,
+    rest,
     send,
     typed,
 )
@@ -43,6 +45,42 @@ FIELDS = {
 DESCRIPTIONS = {
     'a new description': ('o', 'shift+tab'),
     'a description': ('j', 'enter', 'e', 'G'),
+}
+TITLE_DUE = ('A title', '2026-08-31')
+TAGS_TO_DESCRIPTION = ('home,garden', '5', '1w', 'First\n\n\tsecond')
+TASK_TEXTS = (*TITLE_DUE, '2', *TAGS_TO_DESCRIPTION)
+SUBTASK_TEXTS = (*TITLE_DUE, *TAGS_TO_DESCRIPTION)
+SAVED = {
+    'title': 'A title',
+    'DUE': '2026-08-31',
+    'TAGS': 'home,garden',
+    'LOE': '5',
+    'REPEAT': '1w',
+    'description': 'First\nsecond',
+}
+# The texts for the fields of each form, and the record of their save.
+SAVES: dict[str, tuple[tuple[str, ...], tuple[str, str, dict[str, str]]]] = {
+    'a new task': (
+        TASK_TEXTS,
+        ('TaskAdded', 'task/nw01ab', SAVED | {'P': '2'}),
+    ),
+    'a new subtask': (SUBTASK_TEXTS, ('TaskAdded', 'task/nw01ab', SAVED)),
+    'an edit of a task': (
+        TASK_TEXTS,
+        ('TaskUpdated', 'task/ab12cd', SAVED | {'P': '2'}),
+    ),
+    'an edit of a subtask': (
+        SUBTASK_TEXTS,
+        ('TaskUpdated', 'task/st01ab', SAVED),
+    ),
+    'a note': (
+        ('A note',),
+        (
+            'TaskAnnotated',
+            'task/ab12cd',
+            {'title': 'A task', 'note': 'A note'},
+        ),
+    ),
 }
 LEAVE_AGAIN = 'press escape again to drop what you typed'
 LEAVE_WAIT = 'Wait 1 second without a key, then press escape again.'
@@ -377,6 +415,56 @@ class EndTests(IsolatedAsyncioTestCase):
                     ret = await footer(pilot)
 
                 t.assertEqual(ret, expected)
+
+
+class SaveTests(IsolatedAsyncioTestCase):
+    """End-to-end tests for the record of a save, from a line and a field."""
+
+    maxDiff = None
+
+    def setUp(t) -> None:
+        no_quiet_time(t)
+        no_burst(t)
+        # The id of a new task is random.
+        new_task_id = patch('battodo.lists.new_task_id', autospec=True)
+        t.enterContext(new_task_id).return_value = 'nw01ab'
+
+    async def test_record(t) -> None:
+        for form, (texts, expected) in SAVES.items():
+            for on_line in (False, True):
+                with t.subTest(form=form, on_line=on_line):
+                    source = source_dir(t)
+                    write(source, 'a-list', TASK, *THREE)
+                    app = todo_app(t, source)
+
+                    async with app.run_test(size=(80, 24)) as pilot:
+                        await edit_field(pilot, *FIELDS[form])
+                        await fill(pilot, *texts)
+                        if on_line:
+                            await rest(pilot)
+                        place = in_field(app)
+                        await send(pilot)
+                    ret = [saved(event) for event in recorded(source)]
+
+                    t.assertEqual(place, not on_line)
+                    t.assertEqual(ret, [expected])
+
+
+def saved(event: dict[str, Any]) -> tuple[str, str, dict[str, str]]:
+    """The type, the task and the texts of a record, but its id and its day."""
+    payload = event['payload']
+    texts = {
+        name: payload['snapshot'][name]
+        for name in ('title', 'description')
+            if name in payload['snapshot']
+    }  # fmt: skip
+    changes = {
+        name: new
+        for name, (_, new) in payload.get('delta', {}).items()
+            if name not in ('ID', 'ADDED')
+    }  # fmt: skip
+    texts |= payload.get('attrs', {}) | changes
+    return event['type'], event['stream_id'], texts
 
 
 class RefusedTests(IsolatedAsyncioTestCase):

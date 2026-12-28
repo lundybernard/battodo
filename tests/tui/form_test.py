@@ -410,9 +410,9 @@ class EarlyKeyTests(IsolatedAsyncioTestCase):
         async with app.run_test() as pilot:
             await pilot.press('o', 'a', 'q', 'escape')
             await unchanged(pilot)
-            ret = (forms(app), typed(app), app.return_code)
+            ret = (forms(app), in_field(app), typed(app), app.return_code)
 
-        t.assertEqual(ret, (1, [''] * 7, None))
+        t.assertEqual(ret, (1, True, [''] * 7, None))
 
     async def test_burst(t) -> None:
         start = after_real_keys()
@@ -427,9 +427,9 @@ class EarlyKeyTests(IsolatedAsyncioTestCase):
             for key in 'quit':
                 app.post_message(Key(key, key))
             await unchanged(pilot)
-            ret = (forms(app), typed(app), app.return_code)
+            ret = (forms(app), in_field(app), typed(app), app.return_code)
 
-        t.assertEqual(ret, (1, [''] * 7, None))
+        t.assertEqual(ret, (1, True, [''] * 7, None))
 
     async def test_no_focus(t) -> None:
         app = todo_app(t, t.source)

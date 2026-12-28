@@ -9,7 +9,16 @@ from battodo.lock import SourceLock
 
 from .apps import todo_app
 from .closes import close_source, unchanged, until
-from .form_fields import added, fill, focused, forms, no_burst, send, typed
+from .form_fields import (
+    added,
+    fill,
+    focused,
+    forms,
+    in_field,
+    no_burst,
+    send,
+    typed,
+)
 
 LINES = 'a [b]\nb\r\n\nc\n'
 
@@ -69,9 +78,9 @@ class PasteTests(IsolatedAsyncioTestCase):
             await pilot.press('o')
             app.post_message(early)
             await unchanged(pilot)
-            ret = typed(app)
+            ret = (in_field(app), typed(app))
 
-        t.assertEqual(ret, [''] * 7)
+        t.assertEqual(ret, (True, [''] * 7))
 
     async def test_no_focus(t) -> None:
         app = todo_app(t, t.source)
@@ -99,10 +108,10 @@ class PasteTests(IsolatedAsyncioTestCase):
                 app.post_message(Paste('a'))
                 await pilot.pause()
                 await pilot.pause()
-                ret = typed(app)[0]
+                ret = (in_field(app), typed(app)[0])
             await unchanged(pilot)
 
-        t.assertEqual(ret, 'A new task')
+        t.assertEqual(ret, (True, 'A new task'))
         t.assertEqual(len(added(t.source)), 1)
 
     async def test_after_enter(t) -> None:

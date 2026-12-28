@@ -6,11 +6,13 @@ Each key has a time of its own, so no test waits for one.
 from asyncio import sleep
 from time import monotonic
 from unittest import IsolatedAsyncioTestCase
+from unittest.mock import patch
 
 from textual.events import Paste
 
 from tests.sources import file_texts, source_dir, write
 
+from .add_test import ENTER_AGAIN, LOOP
 from .apps import shown, todo_app
 from .closes import (
     after_real_keys,
@@ -178,7 +180,12 @@ class SubtaskGuardTests(IsolatedAsyncioTestCase):
 
     async def test_paste(t) -> None:
         before = file_texts(t.source)
-        for text in ('go to oslo\n', 'oslo or rome\n', 'o\no\no\n'):
+        for text, count in (
+            ('go to oslo\n', 0),
+            # The first o opens the form.
+            ('oslo or rome\n', 1),
+            ('o\no\no\n', 1),
+        ):
             for waits in (0, 1, 9):
                 with t.subTest(text, waits=waits):
                     app = todo_app(t, t.source)
@@ -198,9 +205,35 @@ class SubtaskGuardTests(IsolatedAsyncioTestCase):
                         # No Enter waits any more.
                         await sent(pilot, app.screen)
                         await unchanged(pilot)
+                        opened = forms(app)
 
-                    t.assertEqual(marked, 0)
+                    t.assertEqual((marked, opened), (0, count))
                     t.assertEqual(file_texts(t.source), before)
+
+    async def test_paste_in_field(t) -> None:
+        before = file_texts(t.source)
+        for text, title in (
+            ('slo or rome\n', 'slo or rome'),
+            ('\no\no\n', ' o o'),
+        ):
+            with t.subTest(text):
+                app = todo_app(t, t.source)
+
+                async with app.run_test(size=(40, 10)) as pilot:
+                    await pilot.press('j', 'enter')
+                    await press_at(pilot, t.start, 'o')
+                    # Only a key ends the wait of an Enter here.
+                    with patch(LOOP, autospec=True):
+                        for place, name in enumerate(text, 1):
+                            key = 'enter' if name == '\n' else name
+                            time = t.start + place / 128
+                            app.post_message(a_key(time, key))
+                        await unchanged(pilot)
+                    ret = (typed(app)[0], in_field(app))
+                    line = ' '.join(shown(app, '#message').split())
+
+                t.assertEqual((*ret, line), (title, True, ENTER_AGAIN))
+                t.assertEqual(file_texts(t.source), before)
 
     async def test_space_after_add(t) -> None:
         app = todo_app(t, t.source)

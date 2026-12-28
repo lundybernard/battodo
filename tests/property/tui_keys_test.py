@@ -6,7 +6,7 @@ from unittest import TestCase
 from hypothesis import given
 from hypothesis import strategies as st
 
-from battodo.tui.keys import Press, TickKeys
+from battodo.tui.keys import FormKeys, Press, Role, TickKeys
 from tests.pinned_keys import pin_keys
 
 CURSOR_KEYS = ('j', 'k', 'g', 'G', 'up', 'down', 'home', 'end')
@@ -18,6 +18,55 @@ PRESSES = st.lists(
         st.sampled_from(('a list', 'a task')),
     )
 )
+START_KEYS = ('enter', 'e', 'i')
+OTHER_KEYS = ('ctrl+s', 'ctrl+j', 'escape', 'tab', 'a', 'space', 'paste')
+# Each key with the pause before it, in sixty-fourths of a second, whether it
+# comes to a field, and whether this field holds several lines.
+FORM_PRESSES = st.lists(
+    st.tuples(
+        st.sampled_from((*START_KEYS, *OTHER_KEYS, *CURSOR_KEYS)),
+        st.integers(0, 80),
+        st.booleans(),
+        st.booleans(),
+    )
+)
+# The roles that the time of a key can give it, whatever its name is.
+ANY_KEY = (Role.PASS, Role.PASS_AFTER_BREAK, Role.BREAK, Role.DROP)
+
+
+class FormKeysTests(TestCase):
+    """Property tests for battodo.tui.keys.FormKeys."""
+
+    def setUp(t) -> None:
+        pin_keys(t)
+
+    @given(FORM_PRESSES)
+    def test_role(t, presses: list[tuple[str, int, bool, bool]]) -> None:
+        form_keys = FormKeys()
+        time = 0
+        for name, pause, edits, lines in presses:
+            time += pause
+
+            # A sixty-fourth of a second is exact as a float.
+            ret = form_keys.role(name, time / 64, edits=edits, lines=lines)
+
+            roles = field_roles(name) if edits else line_roles(name)
+            t.assertIn(ret, {*ANY_KEY, *roles})
+
+
+def field_roles(name: str) -> tuple[Role, ...]:
+    """What else a key can do in a field: only the key of a save sends."""
+    if name == 'enter':
+        return (Role.END, Role.LINE)
+    others = {'ctrl+j': (Role.LINE,), 'ctrl+s': (Role.SEND,)}
+    return others.get(name, ())
+
+
+def line_roles(name: str) -> tuple[Role, ...]:
+    """What else a key can do on a line: no LINE, which changes a field."""
+    if name in START_KEYS:
+        return (Role.START,)
+    return (Role.SEND,) if name == 'ctrl+s' else ()
 
 
 class TickKeysTests(TestCase):

@@ -5,11 +5,13 @@ Each key has a time of its own, so no test waits for one.
 
 from time import monotonic
 from unittest import IsolatedAsyncioTestCase
+from unittest.mock import patch
 
 from textual.events import Paste
 
 from tests.sources import file_texts, source_dir, write
 
+from .add_test import ENTER_AGAIN, LOOP
 from .apps import shown, todo_app
 from .closes import (
     after_real_keys,
@@ -20,7 +22,7 @@ from .closes import (
     written,
 )
 from .edit_subtask_test import WAIT as WAIT_SUBTASK
-from .form_fields import edit, forms, rest, sent, typed
+from .form_fields import edit, forms, in_field, rest, sent, typed
 from .outline_test import TASK, THREE
 from .subtask_form_test import GONE
 from .tick_test import WAIT, a_key, press_at
@@ -174,7 +176,12 @@ class EditGuardTests(IsolatedAsyncioTestCase):
 
     async def test_paste(t) -> None:
         before = file_texts(t.source)
-        for text in ('we were at a cafe\n', 'eat a pea\n', 'e\ne\ne\n'):
+        for text, expected in (
+            ('we were at a cafe\n', []),
+            # The first e opens the form, and the rest comes to a line.
+            ('eat a pea\n', ['A task']),
+            ('e\ne\ne\n', ['A task']),
+        ):
             for shows_form in (False, True):
                 with t.subTest(text, shows_form=shows_form):
                     app = todo_app(t, t.source)
@@ -194,9 +201,37 @@ class EditGuardTests(IsolatedAsyncioTestCase):
                         # No Enter waits any more.
                         await sent(pilot, app.screen)
                         await unchanged(pilot)
+                        title = typed(app)[:1]
 
                     t.assertEqual(marked, 0)
+                    t.assertEqual(title, expected)
                     t.assertEqual(file_texts(t.source), before)
+
+    async def test_paste_in_field(t) -> None:
+        before = file_texts(t.source)
+        for text, title in (
+            ('at a pea\n', 'A taskat a pea'),
+            ('\ne\ne\n', 'A task e e'),
+        ):
+            with t.subTest(text):
+                app = todo_app(t, t.source)
+
+                async with app.run_test(size=(40, 10)) as pilot:
+                    await pilot.press('j', 'enter')
+                    await press_at(pilot, t.start, 'e')
+                    await edit(pilot)
+                    # Only a key ends the wait of an Enter here.
+                    with patch(LOOP, autospec=True):
+                        for place, name in enumerate(text, 1):
+                            key = 'enter' if name == '\n' else name
+                            time = t.start + place / 128
+                            app.post_message(a_key(time, key))
+                        await unchanged(pilot)
+                    ret = (typed(app)[0], in_field(app))
+                    line = ' '.join(shown(app, '#message').split())
+
+                t.assertEqual((*ret, line), (title, True, ENTER_AGAIN))
+                t.assertEqual(file_texts(t.source), before)
 
     async def test_space_after_edit(t) -> None:
         app = todo_app(t, t.source)
