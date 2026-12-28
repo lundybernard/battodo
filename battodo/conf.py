@@ -1,9 +1,8 @@
 from dataclasses import dataclass
-from datetime import UTC, datetime, tzinfo
+from datetime import datetime, tzinfo
 from functools import cached_property
 from os import environ
 from pathlib import Path
-from typing import cast
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from batconf import (
@@ -173,6 +172,8 @@ def get_config(
 def current_time(conf: Configuration) -> datetime:
     """The time now, in the configured zone.
 
+    With no zone configured, it is the naive local time of the host.
+
     Raises
     ------
     RefusalError
@@ -181,10 +182,12 @@ def current_time(conf: Configuration) -> datetime:
     return datetime.now(time_zone(conf))
 
 
-def time_zone(conf: Configuration) -> tzinfo:
-    """The zone the clock of a run reads: the configured one, or local.
+def time_zone(conf: Configuration) -> tzinfo | None:
+    """The configured zone, or None for the zone of the host.
 
-    The lookup raises AttributeError for a zone that is absent or empty.
+    With None, `datetime` converts each instant by the rules of the host at
+    that instant. The lookup raises AttributeError for a zone that is absent
+    or empty.
 
     Raises
     ------
@@ -194,9 +197,7 @@ def time_zone(conf: Configuration) -> tzinfo:
     try:
         name = conf.view.time_zone
     except AttributeError:
-        local = datetime.now(UTC).astimezone()
-        # The type argument of cast() has no run-time effect.
-        return cast('tzinfo', local.tzinfo)  # pragma: no mutate
+        return None
     try:
         return ZoneInfo(name)
     except (ZoneInfoNotFoundError, ValueError) as exp:
