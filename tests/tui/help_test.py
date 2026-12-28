@@ -48,32 +48,34 @@ class HelpScreenTests(IsolatedAsyncioTestCase):
                 'home',
                 (
                     'Help: home screen',
-                    'j/↓      move down',
-                    'l/→/⏎    open the list or the task',
-                    'J        scroll a long message at the top down',
+                    'j/↓     move down',
+                    'l/→/⏎   open the list or the task',
+                    'J       scroll a long message at the top down',
+                    'q       on the home screen: say how to quit',
+                    '^q/^c   quit. While text is selected, ctrl+c copies it',
                 ),
             ),
             (
                 'list',
                 (
                     'Help: list',
-                    'l/→/⏎    open the list or the task',
-                    'h/←/esc  go back',
+                    'l/→/⏎      open the list or the task',
+                    'h/←/esc/q  go back',
                 ),
             ),
             (
                 'task',
                 (
                     'Help: task',
-                    'e        on a task: open the form that changes it',
+                    'e          on a task: open the form that changes it',
                 ),
             ),
             (
                 'history',
                 (
                     'Help: task history',
-                    'G/end    go to the last line',
-                    'q/^c/^q  quit. While text is selected, ctrl+c copies it',
+                    'G/end      go to the last line',
+                    'h/←/esc/q  go back',
                 ),
             ),
         ):
@@ -119,9 +121,9 @@ class HelpScreenTests(IsolatedAsyncioTestCase):
             ret = shown(app, '#help').splitlines()
 
         for line in (
-            'x        on a task: complete it, after a question',
-            'd        on a task: scratch it, after a question',
-            'r/f5     read the source again',
+            'x          on a task: complete it, after a question',
+            'd          on a task: scratch it, after a question',
+            'r/f5       read the source again',
         ):
             t.assertIn(line, ret)
 
@@ -225,12 +227,9 @@ class HelpScreenTests(IsolatedAsyncioTestCase):
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press('?')
             keys = await footer(pilot)
-            await pilot.press('q')
+            await pilot.press('ctrl+q')
 
-        t.assertEqual(
-            keys,
-            ['j Down', 'k Up', 'g First', 'G Last', 'h Back', 'q Quit'],
-        )
+        t.assertEqual(keys, ['j Down', 'k Up', 'g First', 'G Last', 'h Back'])
         t.assertEqual(app.return_code, 0)
 
     async def test_narrow_screen(t) -> None:
@@ -254,52 +253,52 @@ class HelpScreenTests(IsolatedAsyncioTestCase):
         t.assertEqual(
             end[-2:],
             [
-                'q/^c/^q  quit. While text is',
-                '         selected, ctrl+c copies it',
+                '^q/^c   quit. While text is',
+                '        selected, ctrl+c copies it',
             ],
         )
 
     async def test_copy(t) -> None:
-        # A text starts at x=9.
+        # A text starts at x=8.
         for label, drag, widths, expected in (
             (
                 'a whole line that wraps',
                 ((0, 11), (37, 13)),
                 [40],
                 (
-                    'o        open the form of a new task, or on a task that '
+                    'o       open the form of a new task, or on a task that '
                     'of a new subtask'
                 ),
             ),
-            ('a part of one row', ((9, 15), (13, 15)), [40], 'every'),
+            ('a part of one row', ((8, 15), (11, 15)), [40], 'list'),
             (
                 'across a wrap',
-                ((16, 7), (11, 8)),
+                ((15, 7), (10, 8)),
                 [40],
                 'a long message at the top',
             ),
             (
                 'across two lines of the text',
-                ((9, 8), (14, 9)),
+                ((8, 8), (13, 9)),
                 [40],
-                'top down\nK        scroll',
+                'top down\nK       scroll',
             ),
-            ('the last row', ((0, 20), (37, 20)), [40], 'ctrl+c copies it'),
+            ('the last row', ((0, 21), (37, 21)), [40], 'ctrl+c copies it'),
             (
                 'to a place behind the end of a row',
-                ((9, 17), (37, 18)),
+                ((8, 16), (37, 17)),
                 [40],
                 'show the keys of the page, or go back from them',
             ),
             (
                 'rows that are gone from a wider screen',
-                ((9, 13), (37, 14)),
+                ((8, 14), (37, 15)),
                 [40, 80],
                 '',
             ),
             (
                 'from a place behind the end of a narrower row',
-                ((60, 9), (11, 10)),
+                ((60, 9), (10, 10)),
                 [80, 40],
                 ' top',
             ),
@@ -323,7 +322,7 @@ class HelpScreenTests(IsolatedAsyncioTestCase):
             await unchanged(pilot)
             ret = help_lines(app)[:2]
 
-        t.assertEqual(ret, ['Help: task', 'j/↓      move down'])
+        t.assertEqual(ret, ['Help: task', 'j/↓        move down'])
 
     async def test_no_help(t) -> None:
         with t.subTest('a form'):

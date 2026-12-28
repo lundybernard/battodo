@@ -26,7 +26,7 @@ class TodoAppTests(IsolatedAsyncioTestCase):
                 t.assertEqual(ret.text.strip(), f'battodo — {shown}')
 
     async def test_quit(t) -> None:
-        for key in ('q', 'ctrl+c'):
+        for key in ('ctrl+q', 'ctrl+c'):
             with t.subTest(key):
                 app = todo_app(t, '/the/lists')
 

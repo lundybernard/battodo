@@ -152,7 +152,7 @@ class ShownTextTests(IsolatedAsyncioTestCase):
         source = source_dir(t)
         write(source, 'a-list', '- [ ] One')
         for keys in ([], ['enter'], ['enter', 'enter']):
-            for key in ('q', 'ctrl+c'):
+            for key in ('ctrl+q', 'ctrl+c'):
                 with t.subTest(key, keys=keys):
                     app = todo_app(t, source)
 

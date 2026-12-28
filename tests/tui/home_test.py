@@ -115,7 +115,7 @@ class HomeScreenTests(IsolatedAsyncioTestCase):
                 'o New',
                 'a All',
                 '? Help',
-                'q Quit',
+                '^q Quit',
             ],
         )
         t.assertLessEqual(end, 80)
@@ -377,7 +377,9 @@ class RefusalTests(IsolatedAsyncioTestCase):
                 async with app.run_test(size=(200, 24)) as pilot:
                     banner = shown(app, '#banner')
                     lines = shown(app, 'LineList')
-                    await pilot.press('j', 'enter', 'escape', 'a', 'r', 'q')
+                    await pilot.press(
+                        'j', 'enter', 'escape', 'a', 'r', 'ctrl+q'
+                    )
 
                 t.assertIn(text, banner)
                 t.assertEqual(lines, '')

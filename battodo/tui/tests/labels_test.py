@@ -111,6 +111,7 @@ class HeadingsTests(TestCase):
                 ' the cursor.'
             ),
             'no_line': 'No list or task is under the cursor.',
+            'how_to_quit': 'Press {quit} to quit.',
             'no_source': (
                 "'{path}' is not a btodo source: run btodo init, or correct"
                 ' source_dir'

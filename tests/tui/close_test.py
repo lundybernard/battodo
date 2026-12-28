@@ -91,7 +91,6 @@ class QuestionScreenTests(IsolatedAsyncioTestCase):
                         'g First',
                         'G Last',
                         'n No',
-                        'q Quit',
                     ],
                 )
                 t.assertEqual(title, ['bold underline'])

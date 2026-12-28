@@ -93,7 +93,7 @@ class TextScrollTests(IsolatedAsyncioTestCase):
             await pilot.press('k')
             ret = text.scroll_offset.y
 
-        t.assertEqual((start, ret), (1, 0))
+        t.assertEqual((start, ret), (2, 1))
 
     async def test_running_scroll(t) -> None:
         for label, count, place in (('shorter', 50, 26), ('same', 100, 76)):
@@ -181,9 +181,9 @@ class FooterTests(IsolatedAsyncioTestCase):
         source = source_dir(t)
         write(source, 'a-list', TASK)
         for label, keys, widths, places in (
-            ('page', (), (40, 60), (15, 11, 7)),
+            ('page', (), (40, 60), (16, 12, 8)),
             ('form', ('j', 'enter', 'e'), (12, 16), (5, 1, 0)),
-            ('question', ('j', 'enter', 'd'), (30, 40), (5, 1, 0)),
+            ('question', ('j', 'enter', 'd'), (24, 32), (5, 1, 0)),
         ):
             with t.subTest(label):
                 narrow, wide = widths

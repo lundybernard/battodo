@@ -292,7 +292,7 @@ class QuitTests(IsolatedAsyncioTestCase):
         no_quiet_time(t)
 
     async def test_queued(t) -> None:
-        for name in ('q', 'ctrl+c', 'ctrl+q'):
+        for name in ('ctrl+c', 'ctrl+q'):
             with t.subTest(name):
                 source = close_source(t)
                 app = todo_app(t, source)
@@ -307,7 +307,7 @@ class QuitTests(IsolatedAsyncioTestCase):
                 t.assertEqual(len(written(source)), 1)
 
     async def test_written(t) -> None:
-        for key in ('q', 'ctrl+c', 'ctrl+q'):
+        for key in ('ctrl+c', 'ctrl+q'):
             with t.subTest(key):
                 source = close_source(t)
                 app = todo_app(t, source)
@@ -336,7 +336,7 @@ class QuitTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(200, 24)) as pilot:
             with SourceLock(t.source):
-                await pilot.press('j', 'enter', 'd', 'y', 'q')
+                await pilot.press('j', 'enter', 'd', 'y', 'ctrl+q')
                 quit_pressed.set()
                 await settled(pilot)
             await unchanged(pilot)
@@ -346,7 +346,7 @@ class QuitTests(IsolatedAsyncioTestCase):
             await pilot.press('d', 'y')
             await unchanged(pilot)
             after = app.return_code
-            await pilot.press('q')
+            await pilot.press('ctrl+q')
 
         t.assertIn("'A [b]task[/b]' is not closed: ", banner)
         t.assertEqual((ret, after, app.return_code), (None, None, 0))

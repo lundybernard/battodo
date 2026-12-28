@@ -168,7 +168,7 @@ class ListScreenTests(IsolatedAsyncioTestCase):
                     await pilot.press(key)
                     ret = cursor_title(app)
                     t.assertEqual(ret, line)
-            await pilot.press('q')
+            await pilot.press('ctrl+q')
 
         t.assertEqual(
             keys,
@@ -181,7 +181,6 @@ class ListScreenTests(IsolatedAsyncioTestCase):
                 'o New',
                 'h Back',
                 '? Help',
-                'q Quit',
             ],
         )
         t.assertEqual(app.return_code, 0)

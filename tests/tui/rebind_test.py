@@ -107,7 +107,6 @@ class RebindTests(IsolatedAsyncioTestCase):
                     'i Info',
                     'h Back',
                     '? Help',
-                    'q Quit',
                 ],
             )
             t.assertEqual(count, 0)

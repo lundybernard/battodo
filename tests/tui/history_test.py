@@ -80,7 +80,6 @@ class HistoryScreenTests(IsolatedAsyncioTestCase):
                 'r Read again',
                 'h Back',
                 '? Help',
-                'q Quit',
             ],
         )
 

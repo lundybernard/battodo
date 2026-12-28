@@ -40,7 +40,7 @@ HOME = """\
 
 
 
- k Up  g First  G Last  l Open  r Read again  o New  a All  ? Help  q Quit"""
+ k Up  g First  G Last  l Open  r Read again  o New  a All  ? Help  ^q Quit"""
 LIST = """\
                               battodo — /a/source
  A list — a-list
@@ -65,7 +65,7 @@ LIST = """\
 
 
 
- k Up  g First  G Last  l Open  r Read again  o New  h Back  ? Help  q Quit"""
+ k Up  g First  G Last  l Open  r Read again  o New  h Back  ? Help"""
 EMPTY_LIST = """\
                               battodo — /a/source
  Empty list — empty-list
@@ -90,7 +90,7 @@ EMPTY_LIST = """\
 
 
 
- k Up  g First  G Last  l Open  r Read again  o New  h Back  ? Help  q Quit"""
+ k Up  g First  G Last  l Open  r Read again  o New  h Back  ? Help"""
 TASK = """\
                               battodo — /a/source
  Wait 1 second without a key, then press o again.
@@ -115,7 +115,7 @@ TASK = """\
  2026-10-02  A note
 
 
- space Tick  e/E Edit  o New  d Done  x Scratch  i Info  h Back  ? Help  q Quit"""
+ space Tick  e/E Edit  o New  d Done  x Scratch  i Info  h Back  ? Help"""
 HISTORY = """\
                               battodo — /a/source
  History: A task
@@ -140,32 +140,32 @@ HISTORY = """\
 
 
 
- k Up  g First  G Last  r Read again  h Back  ? Help  q Quit"""
+ k Up  g First  G Last  r Read again  h Back  ? Help"""
 HELP = """\
                               battodo — /a/source
  Help: task
- j/↓      move down
- k/↑      move up
- g/home   go to the first line
- G/end    go to the last line
- r        read the source again
- J        scroll a long message at the top down
- K        scroll a long message at the top up
- space    on a task: tick the subtask under the cursor, or open it again
- e        on a task: open the form that changes it
- E        on a task: open the form that changes the subtask under the cursor
- n        on a task: open the form that adds a note to it
- N        on a task: open the form of a note on the subtask under the cursor
- o        open the form of a new task, or on a task that of a new subtask
- d        on a task: complete it, after a question
- x        on a task: scratch it, after a question
- i        on a task: open its history, the newest event first
- I        on a task: open the history of the subtask under the cursor
- h/←/esc  go back
- ?        show the keys of the page, or go back from them
- q/^c/^q  quit. While text is selected, ctrl+c copies it
+ j/↓        move down
+ k/↑        move up
+ g/home     go to the first line
+ G/end      go to the last line
+ r          read the source again
+ J          scroll a long message at the top down
+ K          scroll a long message at the top up
+ space      on a task: tick the subtask under the cursor, or open it again
+ e          on a task: open the form that changes it
+ E          on a task: open the form that changes the subtask under the cursor
+ n          on a task: open the form that adds a note to it
+ N          on a task: open the form of a note on the subtask under the cursor
+ o          open the form of a new task, or on a task that of a new subtask
+ d          on a task: complete it, after a question
+ x          on a task: scratch it, after a question
+ i          on a task: open its history, the newest event first
+ I          on a task: open the history of the subtask under the cursor
+ h/←/esc/q  go back
+ ?          show the keys of the page, or go back from them
+ ^q/^c      quit. While text is selected, ctrl+c copies it
 
- j Down  k Up  g First  G Last  h Back  q Quit"""
+ j Down  k Up  g First  G Last  h Back"""
 FORM = """\
  a title is needed: type one, then press enter
  New task
@@ -215,7 +215,7 @@ QUESTION = """\
 
 
  Press y to confirm, or n to go back.
- j Down  k Up  g First  G Last  n No  q Quit"""
+ j Down  k Up  g First  G Last  n No"""
 
 
 class LookTests(IsolatedAsyncioTestCase):

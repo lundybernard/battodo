@@ -156,7 +156,7 @@ class TaskScreenTests(IsolatedAsyncioTestCase):
                 await pilot.press(key)
                 await pilot.pause()
                 ret[key] = scroll(app)
-            await pilot.press('enter', 'l', 'q')
+            await pilot.press('enter', 'l', 'ctrl+q')
 
         end = ret['end']
         t.assertGreater(end, 2)
@@ -184,7 +184,6 @@ class TaskScreenTests(IsolatedAsyncioTestCase):
                 'i Info',
                 'h Back',
                 '? Help',
-                'q Quit',
             ],
         )
         t.assertEqual(app.return_code, 0)
