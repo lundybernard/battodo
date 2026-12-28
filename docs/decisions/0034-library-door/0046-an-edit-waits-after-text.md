@@ -72,3 +72,24 @@ wants.
   changed, and the journal keeps the old title.
 - The keys `o` and `e` have two rules, and the page names the wait of each.
 - The model ran on the keys alone. It gives an order of size, not a promise.
+
+## Amendment — 2026-12-28
+
+An Enter no longer saves a form. The form of an edit opens on a line, and a
+key there changes no text. An Enter, an `e` or an `i` starts the edit of the
+line. An Enter in a field of one line ends the edit. Only the key of a save
+writes.
+
+The context and the consequences above describe the state before this change.
+In that state, a typed line can change a title: "the Enter at its end saves
+it", and "its Enter saves the longer title". The options and the table stay as
+the record of the decision.
+
+A line that a user types into the wrong window can still open a form. In the
+form of an edit, it changes no text unless one of its keys starts an edit. The
+field then takes the text that follows. The form of a new task, of a new
+subtask and of a note opens in its first field, so this field takes the rest
+of the line. In no form can the line write.
+
+The waits before a key opens a form from a page stay as they are, because a
+form that opens by accident still hides the page.
