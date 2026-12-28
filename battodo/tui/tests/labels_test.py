@@ -1,8 +1,8 @@
 from unittest import TestCase
 from unittest.mock import patch
 
-from ..labels import LABEL_WIDTH, LABELS, mark
-from .pinned_labels import PINNED
+from ..labels import HEADINGS, LABEL_WIDTH, LABELS, counted, mark
+from .pinned_labels import PINNED, PINNED_HEADINGS
 
 
 class LabelsTests(TestCase):
@@ -47,6 +47,64 @@ class LabelsTests(TestCase):
         t.assertEqual(LABELS.keys(), PINNED.keys())
 
 
+class HeadingsTests(TestCase):
+    """Unit tests for battodo.tui.labels.HEADINGS."""
+
+    maxDiff = None
+
+    def test_text(t) -> None:
+        # The one test that a change of a heading changes too.
+        expected = {
+            'fields': 'Fields',
+            'notes': 'Notes',
+            'writer': 'Writer',
+            'new_task': 'New task',
+            'new_subtask': 'New subtask',
+            'new_note': 'New note',
+            'edit_task': 'Edit task',
+            'edit_subtask': 'Edit subtask',
+            'history': 'History',
+            'subtask_history': 'History of the subtask',
+            'complete': 'Complete this task?',
+            'scratch': (
+                'Scratch this task? It then closes without a completion.'
+            ),
+            'changed': 'The task changed: read this question again.',
+            'last': (
+                'This is the last open subtask. Tick it and complete the'
+                ' parent task?'
+            ),
+            'last_with_others': (
+                'Tick this subtask and complete the parent task?'
+            ),
+            'removed_one': '1 open subtask below a ticked one is removed too.',
+            'removed_many': (
+                '{count} open subtasks below ticked ones are removed too.'
+            ),
+            'repeats_one': (
+                'The parent task opens again with its next due date, and its 1'
+                ' subtask is removed.'
+            ),
+            'repeats_many': (
+                'The parent task opens again with its next due date, and its'
+                ' {count} subtasks are removed.'
+            ),
+            'reopen': 'Open this subtask again?',
+            'reopen_one': (
+                'Open this subtask again, and the ticked task above it?'
+            ),
+            'reopen_many': (
+                'Open this subtask again, and the {count} ticked tasks above'
+                ' it?'
+            ),
+        }
+        t.assertEqual(HEADINGS, expected)
+
+    def test_pinned(t) -> None:
+        # Without its pin, a new heading fails tests of another behaviour later.
+        t.assertEqual(HEADINGS.keys(), PINNED_HEADINGS.keys())
+
+
 class MarkTests(TestCase):
     """Unit tests for battodo.tui.labels.mark."""
 
@@ -54,3 +112,27 @@ class MarkTests(TestCase):
     def test_width(t) -> None:
         ret = mark('a_field')
         t.assertEqual(ret, 'A label      ')
+
+
+class CountedTests(TestCase):
+    """Unit tests for battodo.tui.labels.counted."""
+
+    @patch.dict(HEADINGS, {'a_one': 'One task', 'a_many': '{count} tasks'})
+    def test_count(t) -> None:
+        for count, expected in ((1, 'One task'), (2, '2 tasks')):
+            with t.subTest(count=count):
+                ret = counted('a', count)
+                t.assertEqual(ret, expected)
+
+    def test_shipped_rows(t) -> None:
+        # A question formats its row when it opens, so a slip in `{count}`
+        # stops the program there.
+        names = [
+            row.removesuffix('_many')
+            for row in HEADINGS
+                if row.endswith('_many')
+        ]  # fmt: skip
+        for name in names:
+            with t.subTest(name):
+                ret = counted(name, 7)
+                t.assertIn('7', ret)

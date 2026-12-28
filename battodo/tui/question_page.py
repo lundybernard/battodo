@@ -5,7 +5,7 @@ This module imports no Textual.
 
 from ..lib import LastSubtaskError
 from .closing import Closing
-from .labels import LABEL_WIDTH, mark
+from .labels import HEADINGS, LABEL_WIDTH, counted, mark
 from .task_page import Entry
 from .text import one_line
 
@@ -14,8 +14,6 @@ _LABEL = (
     'The name is a label that the writing program supplied.',
     'It does not prove who wrote the record.',
 )
-# What a question says first if it comes back after a yes.
-_CHANGED = 'The task changed: read this question again.'
 
 
 class QuestionPage:
@@ -41,13 +39,13 @@ class QuestionPage:
                 self._closing.last, self._closing.others
             )
         if self._closing.scratch:
-            return 'Scratch this task? It then closes without a completion.'
-        return 'Complete this task?'
+            return HEADINGS['scratch']
+        return HEADINGS['complete']
 
     @property
     def _change(self) -> str:
         """The first line of a question that comes back, or nothing."""
-        return f'{_CHANGED}\n' if self._closing.again else ''
+        return f'{HEADINGS["changed"]}\n' if self._closing.again else ''
 
     @property
     def entries(self) -> tuple['Entry', ...]:
@@ -84,29 +82,14 @@ def _last_question(last: LastSubtaskError, others: int) -> str:
     question = _question_with(others)
     if not last.repeats:
         return question
-    one = last.subtask_count == 1
-    subtasks = '1 subtask is' if one else f'{last.subtask_count} subtasks are'
-    return (
-        f'{question} The parent task opens again with its next due date, and '
-        f'its {subtasks} removed.'
-    )
+    return f'{question} {counted("repeats", last.subtask_count)}'
 
 
 def _question_with(others: int) -> str:
     """The question alone, or with what goes besides the last subtask."""
     if not others:
-        return (
-            'This is the last open subtask. Tick it and complete the parent '
-            'task?'
-        )
-    lost = (
-        '1 open subtask below a ticked one is'
-        if others == 1
-        else f'{others} open subtasks below ticked ones are'
-    )
-    return (
-        f'Tick this subtask and complete the parent task? {lost} removed too.'
-    )
+        return HEADINGS['last']
+    return f'{HEADINGS["last_with_others"]} {counted("removed", others)}'
 
 
 def writer_entries(actor: str) -> tuple['Entry', ...]:

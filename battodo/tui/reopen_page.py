@@ -1,6 +1,6 @@
 """The question before a reopen. This module imports no Textual."""
 
-from .labels import mark
+from .labels import HEADINGS, counted, mark
 from .question_page import writer_entries
 from .reopening import Reopening
 from .task_page import Entry
@@ -26,10 +26,7 @@ class ReopenPage:
     def heading(self) -> str:
         """What a yes does, without a title: one can read as other words."""
         count = len(self._reopening.groups)
-        if not count:
-            return 'Open this subtask again?'
-        groups = 'ticked task' if count == 1 else f'{count} ticked tasks'
-        return f'Open this subtask again, and the {groups} above it?'
+        return counted('reopen', count) if count else HEADINGS['reopen']
 
     @property
     def entries(self) -> tuple[Entry, ...]:

@@ -1,7 +1,27 @@
 from unittest import TestCase
+from unittest.mock import patch
 
-from ..question_page import Closing, Entry, LastSubtaskError, QuestionPage
+from ..question_page import (
+    HEADINGS,
+    Closing,
+    Entry,
+    LastSubtaskError,
+    QuestionPage,
+)
 from .pinned_labels import pin_labels
+
+# A word for each row that a question reads.
+ROWS = {
+    'complete': 'a-complete',
+    'scratch': 'a-scratch',
+    'changed': 'a-change',
+    'last': 'a-last',
+    'last_with_others': 'a-last-with-others',
+    'removed_one': 'one-removed',
+    'removed_many': '{count}-removed',
+    'repeats_one': 'one-repeats',
+    'repeats_many': '{count}-repeats',
+}
 
 
 class QuestionPageTests(TestCase):
@@ -12,31 +32,21 @@ class QuestionPageTests(TestCase):
         closing = Closing('a\tlist', 'ab\x1b', 'A \ntask', scratch=False)
         t.page = QuestionPage(closing, 'agent')
 
+    @patch.dict(HEADINGS, ROWS)
     def test_heading(t) -> None:
-        for scratch, expected in (
-            (False, 'Complete this task?'),
-            (True, 'Scratch this task? It then closes without a completion.'),
-        ):
+        for scratch, expected in ((False, 'a-complete'), (True, 'a-scratch')):
             with t.subTest(scratch=scratch):
                 closing = Closing('a-list', 'ab12cd', 'A task', scratch)
                 t.page._closing = closing
                 ret = t.page.heading
                 t.assertEqual(ret, expected)
 
-        last = (
-            'This is the last open subtask. Tick it and complete the parent '
-            'task?'
-        )
-        also = 'Tick this subtask and complete the parent task?'
-        one = f'{also} 1 open subtask below a ticked one is removed too.'
-        two = f'{also} 2 open subtasks below ticked ones are removed too.'
-        again = 'The parent task opens again with its next due date, and its'
         for others, repeats, count, expected in (
-            (0, False, 3, last),
-            (0, True, 1, f'{last} {again} 1 subtask is removed.'),
-            (0, True, 2, f'{last} {again} 2 subtasks are removed.'),
-            (1, False, 3, one),
-            (2, True, 4, f'{two} {again} 4 subtasks are removed.'),
+            (0, False, 3, 'a-last'),
+            (0, True, 1, 'a-last one-repeats'),
+            (0, True, 2, 'a-last 2-repeats'),
+            (1, False, 3, 'a-last-with-others one-removed'),
+            (2, True, 4, 'a-last-with-others 2-removed 4-repeats'),
         ):
             with t.subTest(others=others, repeats=repeats, count=count):
                 t.page._closing = a_last_closing(
@@ -47,11 +57,8 @@ class QuestionPageTests(TestCase):
 
         with t.subTest('a question that comes back'):
             t.page._closing = a_last_closing('A task', again=True)
-
             ret = t.page.heading
-
-            changed = 'The task changed: read this question again.'
-            t.assertEqual(ret, f'{changed}\n{last}')
+            t.assertEqual(ret, 'a-change\na-last')
 
     def test_entries(t) -> None:
         label = 'The name is a label that the writing program supplied.'

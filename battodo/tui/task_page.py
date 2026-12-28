@@ -13,7 +13,7 @@ from .addition import Addition
 from .annotation import Annotation
 from .closing import Closing
 from .edit import Edit
-from .labels import DAY_WIDTH, LABELS
+from .labels import DAY_WIDTH, HEADINGS, LABELS
 from .models import TaskKey, banner_text, messages
 from .outcome import quoted
 from .reopening import Reopening
@@ -77,7 +77,7 @@ class TaskPage:
         fields = _Fields(self._row, self._key.list_name)
         description = _described(self._row.task.description)
         return [
-            Block('Fields', fields.entries),
+            Block(HEADINGS['fields'], fields.entries),
             Block(LABELS['description'], description),
         ]
 

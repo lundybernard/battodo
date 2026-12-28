@@ -12,6 +12,7 @@ from textual.events import Click
 from textual.geometry import Region
 from textual.widgets import Static
 
+from .labels import HEADINGS, LABELS
 from .models import with_notices
 from .page_screen import (
     TONES,
@@ -95,7 +96,8 @@ class TaskText(TextScroll):
         ):
             self.reveal_cursor()
         self._above.update(_above_outline(page))
-        self._notes.update(Content('\n') + titled_lines('Notes', page.notes))
+        notes = titled_lines(HEADINGS['notes'], page.notes)
+        self._notes.update(Content('\n') + notes)
         self._notes.display = bool(page.notes)
         before, self._outline = self._outline, page.outline
         # A move of the task to another list changes each line, and no row.
@@ -277,5 +279,5 @@ def _above_outline(page: TaskPage) -> Content:
     for block in page.blocks:
         parts.append(titled_lines(block.title, block.entries))
     if page.outline:
-        parts.append(titled_lines('Subtasks', ()))
+        parts.append(titled_lines(LABELS['subtasks'], ()))
     return Content('\n\n').join(parts)

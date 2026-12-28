@@ -1,8 +1,9 @@
-"""The labels of the fields of the terminal UI, one row per field.
+"""The labels of the fields of the terminal UI, and the headings of its pages.
 
-A change of a label is a change of its row. The forms, the questions, the page
-of a task, its history and the refusals read the rows. This module imports no
-Textual, and no module of battodo.
+A change of a label or of a heading is a change of its row. The forms, the
+questions, the page of a task and its history read both tables, and the
+refusals read the labels. This module imports no Textual, and no module of
+battodo.
 """
 
 # The row of a field of a task has the name that the library gives the field,
@@ -29,6 +30,45 @@ LABELS = {
     'also_opens': 'Also opens',
     'writer': 'Recorded as',
 }
+# The headings of the task page, the forms, the questions and the history. The
+# task page also reads `description` and `subtasks` of `LABELS`. A question
+# before the last tick joins several rows. `counted` puts a number in `{count}`.
+HEADINGS = {
+    'fields': 'Fields',
+    'notes': 'Notes',
+    'writer': 'Writer',
+    'new_task': 'New task',
+    'new_subtask': 'New subtask',
+    'new_note': 'New note',
+    'edit_task': 'Edit task',
+    'edit_subtask': 'Edit subtask',
+    'history': 'History',
+    'subtask_history': 'History of the subtask',
+    'complete': 'Complete this task?',
+    'scratch': 'Scratch this task? It then closes without a completion.',
+    'changed': 'The task changed: read this question again.',
+    'last': (
+        'This is the last open subtask. Tick it and complete the parent task?'
+    ),
+    'last_with_others': 'Tick this subtask and complete the parent task?',
+    'removed_one': '1 open subtask below a ticked one is removed too.',
+    'removed_many': (
+        '{count} open subtasks below ticked ones are removed too.'
+    ),
+    'repeats_one': (
+        'The parent task opens again with its next due date, and its 1 subtask'
+        ' is removed.'
+    ),
+    'repeats_many': (
+        'The parent task opens again with its next due date, and its {count}'
+        ' subtasks are removed.'
+    ),
+    'reopen': 'Open this subtask again?',
+    'reopen_one': 'Open this subtask again, and the ticked task above it?',
+    'reopen_many': (
+        'Open this subtask again, and the {count} ticked tasks above it?'
+    ),
+}
 # The columns of a label in a form and in a question: the longest one, and the
 # ` !` of a refused field.
 LABEL_WIDTH = 13
@@ -45,3 +85,17 @@ def mark(name: str) -> str:
         The name of the row in `LABELS`.
     """
     return f'{LABELS[name]:<{LABEL_WIDTH}}'
+
+
+def counted(name: str, count: int) -> str:
+    """The heading for one thing, or the heading for several with their count.
+
+    Parameters
+    ----------
+    name : str
+        The name of the two rows in `HEADINGS`, without `_one` or `_many`.
+    count : int
+        How many things the heading names.
+    """
+    row = f'{name}_one' if count == 1 else f'{name}_many'
+    return HEADINGS[row].format(count=count)

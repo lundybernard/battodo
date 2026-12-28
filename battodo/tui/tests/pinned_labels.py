@@ -1,13 +1,13 @@
-"""The labels that the tests of the terminal UI expect.
+"""The labels and the headings that the tests of the terminal UI expect.
 
-A test runs with these, so a change of a shipped label fails no test of
+A test runs with these, so a change of a shipped text fails no test of
 another behaviour.
 """
 
 from unittest import TestCase
 from unittest.mock import patch
 
-from ..labels import LABELS
+from ..labels import HEADINGS, LABELS
 
 PINNED = {
     'list_name': 'List',
@@ -31,8 +31,45 @@ PINNED = {
     'also_opens': 'Also opens',
     'writer': 'Recorded as',
 }
+PINNED_HEADINGS = {
+    'fields': 'Fields',
+    'notes': 'Notes',
+    'writer': 'Writer',
+    'new_task': 'New task',
+    'new_subtask': 'New subtask',
+    'new_note': 'New note',
+    'edit_task': 'Edit task',
+    'edit_subtask': 'Edit subtask',
+    'history': 'History',
+    'subtask_history': 'History of the subtask',
+    'complete': 'Complete this task?',
+    'scratch': 'Scratch this task? It then closes without a completion.',
+    'changed': 'The task changed: read this question again.',
+    'last': (
+        'This is the last open subtask. Tick it and complete the parent task?'
+    ),
+    'last_with_others': 'Tick this subtask and complete the parent task?',
+    'removed_one': '1 open subtask below a ticked one is removed too.',
+    'removed_many': (
+        '{count} open subtasks below ticked ones are removed too.'
+    ),
+    'repeats_one': (
+        'The parent task opens again with its next due date, and its 1 subtask'
+        ' is removed.'
+    ),
+    'repeats_many': (
+        'The parent task opens again with its next due date, and its {count}'
+        ' subtasks are removed.'
+    ),
+    'reopen': 'Open this subtask again?',
+    'reopen_one': 'Open this subtask again, and the ticked task above it?',
+    'reopen_many': (
+        'Open this subtask again, and the {count} ticked tasks above it?'
+    ),
+}
 
 
 def pin_labels(t: TestCase) -> None:
-    """Give each field its label in `PINNED`, for a test."""
+    """Give each label and each heading its pinned text, for a test."""
     t.enterContext(patch.dict(LABELS, PINNED))
+    t.enterContext(patch.dict(HEADINGS, PINNED_HEADINGS))

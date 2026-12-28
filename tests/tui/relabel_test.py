@@ -1,13 +1,14 @@
-"""End-to-end tests of a change of the labels of the fields.
+"""End-to-end tests of a change of the texts of `battodo/tui/labels.py`.
 
-The test changes rows of the table, as a user of the repository does.
+A test changes rows of a table, as a user of the repository does.
 """
 
+from re import findall
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import patch
 
 from battodo.tui.app import TodoApp
-from battodo.tui.labels import LABELS
+from battodo.tui.labels import HEADINGS, LABELS
 from tests.sources import source_dir, write
 
 from .apps import todo_app
@@ -54,7 +55,7 @@ OPEN = ('j', 'enter')
 
 
 class RelabelTests(IsolatedAsyncioTestCase):
-    """End-to-end tests for battodo.tui.labels.LABELS with other labels."""
+    """End-to-end tests for the tables of battodo.tui.labels, changed."""
 
     maxDiff = None
 
@@ -72,7 +73,8 @@ class RelabelTests(IsolatedAsyncioTestCase):
             '  - [x] A closed step [ID:st02ab]',
             '    - [x] A step below [ID:st03ab]',
         )
-        write_events(t.source, ('TaskUpdated', {'delta': CHANGES}))
+        note = ('TaskAnnotated', {'attrs': {'note': 'A note'}})
+        write_events(t.source, ('TaskUpdated', {'delta': CHANGES}), note)
 
     async def test_change(t) -> None:
         for label, keys, expected in (
@@ -81,7 +83,7 @@ class RelabelTests(IsolatedAsyncioTestCase):
                 OPEN,
                 (
                     'Area Code Order Weight Hours Until PieceUntil Every'
-                    ' Topics Since Details'
+                    ' Topics Since Details Pieces'
                 ),
             ),
             (
@@ -128,6 +130,51 @@ class RelabelTests(IsolatedAsyncioTestCase):
                     await pilot.press(*keys)
                     await pilot.pause()
                     ret = labels_of(app)
+
+                t.assertEqual(ret, expected)
+
+    async def test_heading(t) -> None:
+        changed = {name: f'heading-{name}' for name in HEADINGS}
+        for label, keys, expected in (
+            ('the page of a task', OPEN, ['fields', 'notes']),
+            ('the form of a new task', ('o',), ['new_task', 'writer']),
+            (
+                'the form of a new subtask',
+                (*OPEN, 'o'),
+                ['new_subtask', 'writer'],
+            ),
+            ('the form of a task', (*OPEN, 'e'), ['edit_task', 'writer']),
+            (
+                'the form of a subtask',
+                (*OPEN, 'E'),
+                ['edit_subtask', 'writer'],
+            ),
+            ('the form of a note', (*OPEN, 'n'), ['new_note', 'writer']),
+            ('the question before a completion', (*OPEN, 'd'), ['complete']),
+            ('the question before a scratch', (*OPEN, 'x'), ['scratch']),
+            (
+                'the question before the last tick',
+                (*OPEN, 'space'),
+                ['last', 'repeats_many'],
+            ),
+            (
+                'the question before a reopen',
+                (*OPEN, 'j', 'space'),
+                ['reopen'],
+            ),
+            ('the history of a task', (*OPEN, 'i'), ['history']),
+            ('the history of a subtask', (*OPEN, 'I'), ['subtask_history']),
+        ):
+            with t.subTest(label):
+                app = todo_app(t, t.source)
+                # The path of the source can hold the word `heading-` too.
+                app.sub_title = '/a/source'
+                t.enterContext(patch.dict(HEADINGS, changed))
+
+                async with app.run_test(size=(80, 60)) as pilot:
+                    await pilot.press(*keys)
+                    await pilot.pause()
+                    ret = findall(r'heading-(\w+)', page(app))
 
                 t.assertEqual(ret, expected)
 

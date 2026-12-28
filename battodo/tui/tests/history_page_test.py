@@ -19,6 +19,7 @@ class HistoryPageTests(TestCase):
     """Unit tests for battodo.tui.history_page.HistoryPage."""
 
     def setUp(t) -> None:
+        pin_labels(t)
         t.page = HistoryPage(a_read())
         t.subtask_page = HistoryPage(a_read(), is_subtask=True)
 

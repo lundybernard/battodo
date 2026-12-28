@@ -12,7 +12,7 @@ from .addition import Addition
 from .annotation import Annotation
 from .edit import Edit
 from .key_table import said
-from .labels import LABELS, mark
+from .labels import HEADINGS, LABELS, mark
 from .outcome import Outcome
 from .question_page import writer_entries
 from .task_page import Block, Entry
@@ -179,7 +179,7 @@ class FormPage(ABC, Generic[C]):
     @property
     def writer(self) -> Block:
         """The name that the record gets, and what the name is worth."""
-        return Block('Writer', writer_entries(self._actor))
+        return Block(HEADINGS['writer'], writer_entries(self._actor))
 
     def save_again(self, key: str) -> str:
         """What the form says of a save that can be a part of a paste."""
@@ -244,7 +244,9 @@ class AdditionPage(FormPage[Addition]):
     @property
     def target(self) -> Block:
         """The heading of the form, and what gets the new task."""
-        return Block(f'New {self.change.kind}', (*self._parent, self._list))
+        return Block(
+            HEADINGS[f'new_{self.change.kind}'], (*self._parent, self._list)
+        )
 
     @property
     def _parent(self) -> tuple[Entry, ...]:
@@ -306,7 +308,7 @@ class EditPage(FormPage[Edit]):
     @property
     def target(self) -> Block:
         """The heading of the form, and the task as btodo holds it."""
-        return Block(f'Edit {self.change.kind}', self._stored)
+        return Block(HEADINGS[f'edit_{self.change.kind}'], self._stored)
 
     @property
     def _stored(self) -> tuple[Entry, ...]:
@@ -346,7 +348,7 @@ class AnnotationPage(FormPage[Annotation]):
     @property
     def target(self) -> Block:
         """The heading of the form, and the task that gets the note."""
-        return Block(f'New {self.change.kind}', self._holder)
+        return Block(HEADINGS['new_note'], self._holder)
 
     @property
     def _holder(self) -> tuple[Entry, ...]:

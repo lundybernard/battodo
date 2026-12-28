@@ -1,7 +1,15 @@
 from unittest import TestCase
+from unittest.mock import patch
 
-from ..reopen_page import Entry, Reopening, ReopenPage
+from ..reopen_page import HEADINGS, Entry, Reopening, ReopenPage
 from .pinned_labels import pin_labels
+
+# A word for each row that the question reads.
+ROWS = {
+    'reopen': 'a-reopen',
+    'reopen_one': 'one-above',
+    'reopen_many': '{count}-above',
+}
 
 
 class ReopenPageTests(TestCase):
@@ -12,17 +20,12 @@ class ReopenPageTests(TestCase):
         reopening = Reopening('a\tlist', 'st\x1b', 'A \nstep')
         t.page = ReopenPage(reopening, 'an\x1bagent')
 
+    @patch.dict(HEADINGS, ROWS)
     def test_heading(t) -> None:
         for groups, expected in (
-            ((), 'Open this subtask again?'),
-            (
-                ('A group',),
-                'Open this subtask again, and the ticked task above it?',
-            ),
-            (
-                ('A group', 'Another'),
-                'Open this subtask again, and the 2 ticked tasks above it?',
-            ),
+            ((), 'a-reopen'),
+            (('A group',), 'one-above'),
+            (('A group', 'Another'), '2-above'),
         ):
             with t.subTest(groups=groups):
                 t.page._reopening = Reopening('a-list', '', 'A step', groups)

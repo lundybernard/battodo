@@ -15,7 +15,7 @@ from ..journal import (
     UPDATED_EVENT,
 )
 from .history_event import HistoryEvent
-from .labels import LABELS
+from .labels import HEADINGS, LABELS
 from .models import messages, short_banner_text
 from .session import Answer, History
 from .task_page import Entry
@@ -82,7 +82,7 @@ class HistoryPage:
     @property
     def _name(self) -> str:
         """What the page is."""
-        return 'History of the subtask' if self._is_subtask else 'History'
+        return HEADINGS['subtask_history' if self._is_subtask else 'history']
 
     @property
     def note(self) -> str:
