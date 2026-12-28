@@ -11,6 +11,7 @@ from textual.binding import Binding, BindingType
 from textual.containers import Horizontal
 from textual.content import Content
 from textual.events import Key, Paste
+from textual.geometry import Region
 from textual.widgets import Input, Static
 
 from .form_box import FormBox
@@ -120,6 +121,39 @@ class FormField(Input):
         """What a copy or a cut takes: the text that the field shows."""
         start, end = sorted(self.selection)
         return in_place(self.value)[start:end]
+
+    # Workaround for a fault of Textual:
+    # Textual shows the cursor after a move, but not after a new size of the
+    # field, nor when the first text of the field moves the cursor, nor when
+    # the field gets the focus.
+    # Each guard test in `PlainFieldTests` names what goes when it fails.
+    # `on_resize` and `watch_selection` also place the cursor of the terminal,
+    # so they stay until `test_terminal_cursor` fails too. `_show_cursor` and
+    # `_cursor_cell` go with the last one.
+    def on_resize(self) -> None:
+        """Show the cursor after each new size, the first one too."""
+        self._show_cursor()
+
+    def _show_cursor(self) -> None:
+        """Scroll no further than the cursor, in the field with the focus."""
+        if self.has_focus:
+            self.scroll_to_region(self._cursor_cell, force=True, animate=False)
+            # Textual places the cursor of the terminal before a scroll.
+            self.app.cursor_position = self.cursor_screen_offset
+
+    @property
+    def _cursor_cell(self) -> Region:
+        """The place of the cursor in the text."""
+        cells = self._position_to_cell(self.cursor_position)
+        return Region(cells, 0, width=1, height=1)
+
+    def watch_selection(self) -> None:
+        """Show the cursor, which has moved."""
+        self._show_cursor()
+
+    def on_focus(self) -> None:
+        """Show the cursor, once a click has put it in its new place."""
+        self.call_after_refresh(self._show_cursor)
 
     def watch_scroll_x(self, old_value: float, new_value: float) -> None:
         """Keep the target of the scroll with the view."""

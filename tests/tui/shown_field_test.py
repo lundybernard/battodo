@@ -2,7 +2,7 @@
 
 from unittest import IsolatedAsyncioTestCase
 
-from textual.app import App
+from textual.app import App, ComposeResult
 from textual.events import Paste
 from textual.widgets import Input
 from textual.widgets.input import Selection
@@ -249,6 +249,92 @@ class FieldViewTests(IsolatedAsyncioTestCase):
             narrower = app.cursor_position
 
         t.assertEqual((start, narrower), ((14, 3), (68, 3)))
+
+
+# Workaround for a fault of Textual, in `_show_cursor` of `form_field.py`.
+class PlainFieldTests(IsolatedAsyncioTestCase):
+    """End-to-end tests for textual.widgets.Input, without a form."""
+
+    async def test_first_text(t) -> None:
+        app = PlainApp('')
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.pause()
+            app.query_one(Input).insert_text_at_cursor(LONG)
+            await pilot.pause()
+            ret = app.query_one(Input).scroll_offset.x
+
+        t.assertEqual(
+            ret,
+            0,
+            'Textual shows the cursor after a first text: remove this test, '
+            'and `watch_selection` of `FormField` once '
+            '`test_terminal_cursor` of `PlainFieldTests` fails too',
+        )
+
+    async def test_size(t) -> None:
+        app = PlainApp(LONG)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press('home', 'end')
+            await pilot.resize_terminal(70, 24)
+            await pilot.pause()
+            ret = app.query_one(Input).scroll_offset.x
+
+        t.assertEqual(
+            ret,
+            39,
+            'Textual shows the cursor after a new size of a field: remove '
+            'this test, and `on_resize` of `FormField` once '
+            '`test_terminal_cursor` of `PlainFieldTests` fails too',
+        )
+
+    async def test_focus(t) -> None:
+        app = PlainApp(LONG)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            field = app.query_one(Input)
+            app.screen.set_focus(None)
+            field.scroll_to(0, animate=False, force=True)
+            await pilot.pause()
+            field.focus()
+            await pilot.pause()
+            ret = (field.has_focus, field.scroll_offset.x)
+
+        t.assertEqual(
+            ret,
+            (True, 0),
+            'Textual shows the cursor of a field that gets the focus: remove '
+            '`on_focus` of `FormField`, and this test',
+        )
+
+    async def test_terminal_cursor(t) -> None:
+        app = PlainApp(LONG)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press('home', 'end')
+            await pilot.pause()
+            ret = app.cursor_position.x
+
+        t.assertEqual(
+            ret,
+            119,
+            'Textual places the cursor of the terminal after a scroll: remove '
+            'the last statement of `_show_cursor` of `FormField`, and this '
+            'test',
+        )
+
+
+class PlainApp(App[None]):
+    """A program with one field, and no form."""
+
+    def __init__(self, text: str) -> None:
+        super().__init__()
+        self._text = text
+
+    def compose(self) -> ComposeResult:
+        """Give the field."""
+        yield Input(self._text, compact=True, select_on_focus=False)
 
 
 def view(app: App[None]) -> tuple[str, int]:
