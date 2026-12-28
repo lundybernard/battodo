@@ -25,7 +25,7 @@ from .outline_test import TASK, THREE
 from .subtask_form_test import GONE
 from .tick_test import WAIT, a_key, press_at
 
-WAIT_E = 'Wait two seconds, then press e again.'
+WAIT_E = 'Wait 2 seconds without a key, then press e again.'
 
 
 class EditGuardTests(IsolatedAsyncioTestCase):
@@ -51,7 +51,7 @@ class EditGuardTests(IsolatedAsyncioTestCase):
             (
                 'too soon after a refused e',
                 ((0, 'j'), (0.25, 'e'), (2.1875, 'e')),
-                (0, WAIT_E),
+                (0, f'{WAIT_E} 2 keys refused.'),
             ),
             (
                 '2 seconds after a refused e',

@@ -25,9 +25,9 @@ from .closes import (
 from .form_fields import forms, sent, typed
 from .outline_test import TASK, THREE, under_cursor
 from .subtask_form_test import GONE
-from .tick_test import SIZES, WAIT, a_key, press_at
+from .tick_test import SECOND, SIZES, WAIT, a_key, press_at
 
-WAIT_O = 'Wait a moment, then press o again.'
+WAIT_O = 'Wait 1 second without a key, then press o again.'
 
 
 class SubtaskGuardTests(IsolatedAsyncioTestCase):
@@ -47,7 +47,7 @@ class SubtaskGuardTests(IsolatedAsyncioTestCase):
             (
                 'a second o too soon',
                 [(0, 'j'), (0.25, 'o'), (1.125, 'o')],
-                (0, WAIT_O),
+                (0, f'{WAIT_O} 2 keys refused.'),
             ),
             ('a second o', [(0, 'j'), (0.25, 'o'), (1.25, 'o')], (1, '')),
             (
@@ -234,7 +234,7 @@ class SubtaskGuardTests(IsolatedAsyncioTestCase):
             await unchanged(pilot)
             ret = (forms(app), shown(app, '#banner'))
 
-        t.assertEqual(ret, (0, WAIT))
+        t.assertEqual(ret, (0, SECOND))
         t.assertEqual(written(t.source), [])
 
     async def test_paste_in_form(t) -> None:

@@ -354,7 +354,8 @@ class QuietTimeTests(IsolatedAsyncioTestCase):
                     await pilot.press('escape')
                     after = app.screen.query_one('#hint').display
 
-                t.assertEqual(ret, 'Wait a moment, then press o again.')
+                hint = 'Wait 1 second without a key, then pre…'
+                t.assertEqual(ret, hint)
                 t.assertEqual((before, after), (False, False))
 
 

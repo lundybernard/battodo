@@ -245,7 +245,7 @@ class ReopenGuardTests(IsolatedAsyncioTestCase):
         before = file_texts(source)
         start = after_real_keys()
         asks = 'Press y to confirm, or n to go back.'
-        soon = 'Wait a moment, then press y again.'
+        soon = 'Wait 1 second without a key, then press y again.'
 
         with t.subTest('keys at their own times'):
             app = todo_app(t, source)

@@ -20,7 +20,7 @@ HOME = """\
                               battodo — /a/source
  'A task without an id' is not closed: it has no id. On the command line, a
  note gives it one: btodo task '<a part of its title>' note '<a note>'
- Wait a moment, then press o again.
+ Wait 1 second without a key, then press o again.
  Wednesday 2026-08-05 10:30
    RANK     P   LOE  TASK                                        DUE
  A list
@@ -93,7 +93,7 @@ EMPTY_LIST = """\
  k Up  g First  G Last  l Open  r Read again  o New  h Back  ? Keys  q Quit"""
 TASK = """\
                               battodo — /a/source
- Wait a moment, then press o again.
+ Wait 1 second without a key, then press o again.
  A task with each part
 
  Fields

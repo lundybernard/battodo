@@ -299,19 +299,20 @@ class ReceiveTests(TestCase):
                 t.assertEqual(form._hint, 'the last hint')
 
         # A dropped key does nothing, but for a hint after a question.
-        wait = 'wait a moment, then press escape again'
-        for name, asked, hint in (
-            ('a dropped key', '', 'the last hint'),
-            ('a dropped key after a question', 'leave', wait),
+        wait = 'Wait 1 second without a key, then press escape again.'
+        for name, asked, said in (
+            ('a dropped key', '', []),
+            ('a dropped key after a question', 'leave', [call('', wait)]),
         ):
             with t.subTest(name):
                 form = receiving_form(Role.DROP)
                 form._asked = asked
+                form._say = Mock(spec=form._say)
 
                 ret = form._receive(form_field(), escape)
 
                 t.assertIs(ret, False)
-                t.assertEqual(form._hint, hint)
+                t.assertEqual(form._say.mock_calls, said)
                 form._end_line.assert_not_called()
 
         # A line break waits, and its space comes before the next text.

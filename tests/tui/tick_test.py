@@ -29,7 +29,10 @@ from .outline_test import TASK, THREE, long_source, under_cursor
 from .task_test import scroll, write_notes
 
 SIZES = ((80, 24), (40, 10))
-WAIT = 'Wait a moment, then press space again.'
+WAIT = 'Wait 2 seconds without a key, then press space again.'
+# The same line on a screen of 40 columns.
+WAIT_40 = 'Wait 2 seconds without a key, then pr…'
+SECOND = 'Press space a second time, after 1 second without a key.'
 MOVED = (
     'the list changed, and the cursor stands on another subtask: look at it, '
     'then press space again.'
@@ -231,14 +234,15 @@ class TickGuardTests(IsolatedAsyncioTestCase):
         no_burst_time(t)
 
     async def test_prose(t) -> None:
-        for text, expected in (
+        for text, *expected in (
             # The first `i` opens the history, which takes the other keys.
-            ('buy milk g jk mint ', ('', 3)),
-            ('buy a jug g jk nut ', (WAIT, 2)),
+            ('buy milk g jk mint ', ('', 3), ('', 3)),
+            ('buy a jug g jk nut ', (WAIT, 2), (WAIT_40, 2)),
             # Into the history, back, and then a space.
-            ('i h j ', (WAIT, 2)),
+            ('i h j ', (WAIT, 2), (WAIT_40, 2)),
         ):
-            for size, pause in product(SIZES, (0.0, 0.125, 0.25)):
+            sizes = zip(SIZES, expected, strict=True)
+            for (size, state), pause in product(sizes, (0.0, 0.125, 0.25)):
                 with t.subTest(text, size=size, pause=pause):
                     app = todo_app(t, t.source)
 
@@ -251,7 +255,7 @@ class TickGuardTests(IsolatedAsyncioTestCase):
                         banner = shown(app, '#banner')
                         depth = len(app.screen_stack)
 
-                    t.assertEqual((banner, depth), expected)
+                    t.assertEqual((banner, depth), state)
                     t.assertEqual(written(t.source), [])
 
     async def test_no_subtask(t) -> None:
@@ -424,7 +428,7 @@ class TickGuardTests(IsolatedAsyncioTestCase):
             await unchanged(pilot)
             line = under_cursor(app)
 
-        t.assertEqual(banner, WAIT)
+        t.assertEqual(banner, SECOND)
         t.assertEqual(line, ('[ ] Three', 'painted'))
         t.assertEqual(written(t.source), [])
 

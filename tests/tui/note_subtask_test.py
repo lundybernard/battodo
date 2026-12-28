@@ -27,7 +27,7 @@ NO_ID = (
 NO_SUBTASK = (
     'this task has no subtask: press n to add a note to the task itself'
 )
-WAIT = 'Wait a moment, then press N again.'
+WAIT = 'Wait 1 second without a key, then press N again.'
 MOVED = (
     'the list changed, and the cursor stands on another subtask: look at it, '
     'then wait a moment and press N again.'

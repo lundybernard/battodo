@@ -161,7 +161,9 @@ class RebindTests(IsolatedAsyncioTestCase):
             await unchanged(pilot)
             ret = (shown(app, '#banner'), len(written(t.source)))
 
-        t.assertEqual(ret, ('Wait a moment, then press t again.', 0))
+        t.assertEqual(
+            ret, ('Press t a second time, after 1 second without a key.', 0)
+        )
 
     async def test_guard(t) -> None:
         start = after_real_keys()
@@ -176,7 +178,7 @@ class RebindTests(IsolatedAsyncioTestCase):
                 0.125,
                 'c',
                 '#banner',
-                ('Wait a moment, then press c again.', 0, 1),
+                ('Wait 1 second without a key, then press c again.', 0, 1),
             ),
             (
                 'edit',
@@ -184,7 +186,7 @@ class RebindTests(IsolatedAsyncioTestCase):
                 1,
                 'm',
                 '#banner',
-                ('Wait two seconds, then press m again.', 0, 1),
+                ('Wait 2 seconds without a key, then press m again.', 0, 1),
             ),
             (
                 'note_subtask',
@@ -192,7 +194,7 @@ class RebindTests(IsolatedAsyncioTestCase):
                 0.125,
                 'w',
                 '#banner',
-                ('Wait a moment, then press w again.', 0, 1),
+                ('Wait 1 second without a key, then press w again.', 0, 1),
             ),
             (
                 'tick',
@@ -200,7 +202,7 @@ class RebindTests(IsolatedAsyncioTestCase):
                 0.125,
                 't',
                 '#banner',
-                ('Wait a moment, then press t again.', 1, 0),
+                ('Wait 2 seconds without a key, then press t again.', 1, 0),
             ),
             (
                 'yes',
@@ -208,7 +210,7 @@ class RebindTests(IsolatedAsyncioTestCase):
                 0.125,
                 'o',
                 '#keys',
-                ('Wait a moment, then press o again.', 1, 0),
+                ('Wait 1 second without a key, then press o again.', 1, 0),
             ),
         ):
             with t.subTest(label):
@@ -232,7 +234,13 @@ class RebindTests(IsolatedAsyncioTestCase):
         start = after_real_keys()
         # A key that types no character, and one that types its own name.
         for key in ('f5', 't'):
-            hint = (f'Wait a moment, then press {key} again.', 0)
+            hint = (
+                f'Wait 2 seconds without a key, then press {key} again.',
+                0,
+            )
+            second = (
+                f'Press {key} a second time, after 1 second without a key.'
+            )
             pin_keys(t, {**PINNED, 'tick': (key,)})
 
             with t.subTest(
@@ -271,7 +279,7 @@ class RebindTests(IsolatedAsyncioTestCase):
                     await unchanged(pilot)
                     clicked = (shown(app, '#banner'), len(written(source)))
 
-                t.assertEqual(clicked, hint)
+                t.assertEqual(clicked, (second, 0))
 
             with t.subTest('two clicks that wait together', key=key):
                 source = source_dir(t)
@@ -286,7 +294,7 @@ class RebindTests(IsolatedAsyncioTestCase):
                     await unchanged(pilot)
                     clicked = (shown(app, '#banner'), len(written(source)))
 
-                t.assertEqual(clicked, hint)
+                t.assertEqual(clicked, (f'{second} 2 keys refused.', 0))
 
     async def test_character(t) -> None:
         start = after_real_keys()
@@ -308,9 +316,13 @@ class RebindTests(IsolatedAsyncioTestCase):
             question_hint = shown(app, '#keys')
 
         t.assertIn('? New', page_keys)
-        t.assertEqual(page_hint, 'Wait a moment, then press ? again.')
+        t.assertEqual(
+            page_hint, 'Wait 1 second without a key, then press ? again.'
+        )
         t.assertEqual(prompt, 'Press / to confirm, or n to go back.')
-        t.assertEqual(question_hint, 'Wait a moment, then press / again.')
+        t.assertEqual(
+            question_hint, 'Wait 1 second without a key, then press / again.'
+        )
 
     async def test_quit(t) -> None:
         start = after_real_keys()
@@ -408,7 +420,9 @@ class RebindTests(IsolatedAsyncioTestCase):
 
                 # The footer and the hint name the first key.
                 t.assertIn('o New', page_keys)
-                t.assertEqual(hint, 'Wait a moment, then press o again.')
+                t.assertEqual(
+                    hint, 'Wait 1 second without a key, then press o again.'
+                )
                 t.assertEqual(form_keys, ['⏎ ^s Save', 'esc Back'])
                 t.assertEqual(count, 1)
 

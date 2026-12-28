@@ -28,11 +28,11 @@ from .outline_test import TASK, THREE
 from .tick_test import press_at
 
 AGAIN = 'press escape again to drop what you typed'
-WAIT = 'wait a moment, then press escape again'
+WAIT = 'Wait 1 second without a key, then press escape again.'
 NO_TITLE = 'a title is needed: type one, then press enter'
 QUIT = 'a change is not saved: press ctrl+q again to quit without it'
 QUIT_C = 'a change is not saved: press ctrl+c again to quit without it'
-QUIT_WAIT = 'wait a moment, then press ctrl+q again'
+QUIT_WAIT = 'Wait 1 second without a key, then press ctrl+q again.'
 ENDED = 'the program is over'
 
 
@@ -58,7 +58,7 @@ class LeaveTests(IsolatedAsyncioTestCase):
                 'a held Escape',
                 'A',
                 [(0, 'escape'), (0.75, 'escape'), (1.5, 'escape')],
-                (1, WAIT),
+                (1, f'{WAIT} 2 keys refused.'),
             ),
             (
                 'an Escape after a held one',
@@ -71,6 +71,18 @@ class LeaveTests(IsolatedAsyncioTestCase):
                 'A',
                 [(0, 'escape'), (1, 'b'), (2, 'escape')],
                 (1, AGAIN),
+            ),
+            (
+                'a letter between two held ones',
+                'A',
+                [
+                    (0, 'escape'),
+                    (0.75, 'escape'),
+                    (1, 'b'),
+                    (2, 'escape'),
+                    (2.75, 'escape'),
+                ],
+                (1, WAIT),
             ),
             (
                 'a letter after an Escape',
@@ -174,6 +186,24 @@ class LeaveTests(IsolatedAsyncioTestCase):
             "'A' is not added: priority: P must be a whole number, not 'x'",
         )
 
+    async def test_wait_below_refusal(t) -> None:
+        start = after_real_keys()
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(100, 24)) as pilot:
+            await pilot.press('o')
+            await fill(pilot, 'A', '', 'x')
+            await send(pilot)
+            await press_at(pilot, start, 'escape')
+            await press_at(pilot, start + 0.25, 'escape')
+            ret = shown(app, '#banner')
+
+        t.assertEqual(
+            ret,
+            "'A' is not added: priority: P must be a whole number, not 'x'\n"
+            'Wait 1 second without a key, then press escape again.',
+        )
+
     async def test_long_refusal(t) -> None:
         app = todo_app(t, t.source)
 
@@ -248,7 +278,7 @@ class QuitTests(IsolatedAsyncioTestCase):
                 'a held key',
                 'A',
                 [(0, 'ctrl+q'), (0.75, 'ctrl+q'), (1.5, 'ctrl+q')],
-                (1, QUIT_WAIT),
+                (1, f'{QUIT_WAIT} 2 keys refused.'),
             ),
             (
                 'a press after a held key',
@@ -261,6 +291,17 @@ class QuitTests(IsolatedAsyncioTestCase):
                 'A',
                 [(0, 'ctrl+q'), (0.25, 'ctrl+c')],
                 ENDED,
+            ),
+            (
+                'a quit after a held Escape',
+                'A',
+                [
+                    (0, 'escape'),
+                    (0.5, 'escape'),
+                    (0.75, 'ctrl+q'),
+                    (1.25, 'ctrl+q'),
+                ],
+                (1, QUIT_WAIT),
             ),
             (
                 'a letter in between',

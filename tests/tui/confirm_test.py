@@ -74,7 +74,7 @@ class QuietTimeTests(IsolatedAsyncioTestCase):
                 await settled(pilot)
                 ret.append(shown(app, '#keys'))
 
-        again = 'Wait a moment, then press y again.'
+        again = 'Wait 1 second without a key, then'
         t.assertEqual(
             ret, ['Press y to confirm, or n to go back.', again, again]
         )

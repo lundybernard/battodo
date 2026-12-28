@@ -23,7 +23,7 @@ RGB = [name for name, theme in BUILTIN_THEMES.items() if not theme.ansi]
 # The least contrast of a text of normal size, by WCAG 2.2, level AA.
 READABLE = 4.5
 REFUSAL = 'is not closed'
-HINT = 'Wait a moment'
+HINT = 'without a key'
 OVERDUE = 'OVERDUE'
 
 

@@ -46,7 +46,7 @@ NO_NAME = (
     "the note is not added to 'A task': actor: actor must hold 1 to 64 ASCII "
     "letters, digits or ._@+-, and not start with one of .@+-: 'a writer'"
 )
-WAIT = 'Wait a moment, then press n again.'
+WAIT = 'Wait 1 second without a key, then press n again.'
 OPEN = ('j', 'enter', 'n')
 
 
@@ -389,7 +389,7 @@ class NoteGuardTests(IsolatedAsyncioTestCase):
             (
                 'a second n too soon',
                 ((0, 'j'), (0.25, 'n'), (1.125, 'n')),
-                (0, WAIT),
+                (0, f'{WAIT} 2 keys refused.'),
             ),
             ('a second n', ((0, 'j'), (0.25, 'n'), (1.25, 'n')), (1, '')),
             (

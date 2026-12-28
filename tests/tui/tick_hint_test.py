@@ -18,7 +18,7 @@ from .closes import (
     written,
 )
 from .outline_test import TASK, THREE, under_cursor
-from .tick_test import SIZES, WAIT, press_at
+from .tick_test import SECOND, SIZES, WAIT, WAIT_40, press_at
 
 TALL = (
     'the screen has no room for the whole line of this subtask, so the '
@@ -116,7 +116,7 @@ class TickHintTests(IsolatedAsyncioTestCase):
             await press_at(pilot, painted_at + 1, ' ')
             late = (shown(app, '#banner'), len(written(t.source)))
 
-        t.assertEqual(early, (WAIT, 0))
+        t.assertEqual(early, (SECOND, 0))
         t.assertEqual(late, ("'One' is completed", 1))
 
     async def test_tall_line(t) -> None:
@@ -149,10 +149,11 @@ class TickHintTests(IsolatedAsyncioTestCase):
             for time, name in ((0.0, 'a'), (0.5, ' '), (3.0, ' '), (4.0, ' ')):
                 await press_at(pilot, t.start + time, name)
                 await unchanged(pilot)
-                ret.append((shown(app, '#banner'), len(written(t.source))))
+                banner = shown(app, '#banner')
+                ret.append((banner, len(written(t.source))))
             line = under_cursor(app)
 
         # The hint takes a line of the screen, so its end shows the subtask.
-        t.assertEqual(ret[:3], [('', 0), (WAIT, 0), ('', 0)])
+        t.assertEqual(ret[:3], [('', 0), (WAIT_40, 0), ('', 0)])
         t.assertEqual(ret[3][1], 1)
         t.assertTrue(line[0].startswith('[x] x'), line)

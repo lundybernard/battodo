@@ -304,6 +304,7 @@ neither reason can go stale, and nothing reports it.
   | Task form and edit form, a text wider than its field | `shown_field` |
   | Every form, its methods without an application | `form_screen` |
   | Every screen, its keys | `rebind`, `shipped_keys` |
+  | Every screen, the line of a key that came too soon | `wait_hint` |
   | Every screen, its colours | `theme` |
 
   The modules of a form also test the key that opens it. The forms
