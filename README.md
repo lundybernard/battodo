@@ -32,6 +32,8 @@ tasks. Start it from a clone, in the environment that holds
 pixi run --locked --environment tui btodo-tui
 ```
 
+`btodo-tui --help` says where the lists come from, and does not start the UI.
+
 It has four screens. The home screen shows what `btodo view` shows. From
 there, the title of a list or its count of more tasks opens the list in full.
 A task opens its fields, its description, its subtasks, and its notes. The
