@@ -285,7 +285,7 @@ neither reason can go stale, and nothing reports it.
   | Task page, a text that gets its height late | `late_text` |
   | Task page and help, a text that gets shorter | `shrink` |
   | Task page, a ticked subtask | `reopen` |
-  | History | `history`, `history_subtask`, `look` |
+  | History | `history`, `history_subtask`, `empty_line`, `look` |
   | Help | `help`, `look` |
   | Question | `close`, `confirm`, `last_tick`, `reopen`, `look` |
   | Task form | `form`, `add`, `leave`, `paste`, `shown_field`, `look` |

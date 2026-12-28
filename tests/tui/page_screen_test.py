@@ -6,6 +6,7 @@ from unittest.mock import patch
 from textual.binding import Binding
 from textual.content import Content
 from textual.geometry import Offset
+from textual.selection import Selection
 
 from battodo.tui.key_table import Act
 from battodo.tui.page_screen import IndentedText, Line, bound
@@ -50,6 +51,12 @@ class BoundTests(TestCase):
 
 class IndentedTextTests(TestCase):
     """Contract test for battodo.tui.page_screen.IndentedText."""
+
+    def test_get_selection(t) -> None:
+        with t.subTest('a selection that goes on behind an empty last line'):
+            text = IndentedText([Line(Content('One')), Line(Content(''))])
+            ret = text.get_selection(Selection(None, None))
+            t.assertEqual(ret, ('One\n', '\n'))
 
     def test__unwrapped(t) -> None:
         # No copy can show a line number that is too high: Textual reads it as
