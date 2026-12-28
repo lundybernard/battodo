@@ -3,6 +3,7 @@
 from asyncio import sleep
 from pathlib import Path
 from unittest import IsolatedAsyncioTestCase
+from unittest.mock import patch
 
 from textual.events import Key
 
@@ -300,6 +301,9 @@ class RefusalTests(IsolatedAsyncioTestCase):
 
     async def test_early_banner_key(t) -> None:
         app = todo_app(t, home_source(t))
+        # At the period of `todo_app`, the next screen can have its banner
+        # before the key comes.
+        t.enterContext(patch('textual.screen.UPDATE_PERIOD', 1 / 60))
 
         async with app.run_test() as pilot:
             app.post_message(Key('enter', None))

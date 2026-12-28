@@ -318,6 +318,11 @@ neither reason can go stale, and nothing reports it.
   and to `PINNED`. The same two rules hold for a heading, with `HEADINGS`,
   `HeadingsTests.test_text` and `PINNED_HEADINGS`, and for a headline, with
   `HEADLINES`, `HeadlinesTests.test_text` and `PINNED_HEADLINES`.
+- A driven test repaints every millisecond, because each key press waits for
+  the next repaint. `table_app` in `tests/tui/apps.py` sets this period, so a
+  test that builds a small `App` of its own keeps the period of Textual. A
+  test that needs the period of Textual to catch its fault sets it, as
+  `ListScreenTests.test_fast_keys` does.
 - The unit suite runs without Textual. A widget module, which imports
   Textual as `battodo/tui/app.py` does, has its tests in `tests/tui/` and
   a line in the coverage `omit` list of `pyproject.toml`. The other

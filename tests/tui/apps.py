@@ -25,6 +25,11 @@ from tests.pinned_keys import pin_keys
 
 from .quiet import quiet
 
+# The time between two repaints, in seconds: `quiet` waits for the next one.
+# A test that needs the period of Textual to catch its fault sets it, as
+# `ListScreenTests.test_fast_keys` does.
+_REPAINT_PERIOD = 0.001
+
 
 def todo_app(t: TestCase, source: object, **settings: str) -> TodoApp:
     """The application of `table_app`, with the keys that the tests press."""
@@ -49,6 +54,7 @@ def table_app(t: TestCase, source: object, **settings: str) -> TodoApp:
     # refuses a clock that is patched already.
     clock = Mock(spec=['now'], now=Mock(spec=['__call__'], return_value=NOW))
     t.enterContext(patch(CLOCK, clock))
+    t.enterContext(patch('textual.screen.UPDATE_PERIOD', _REPAINT_PERIOD))
     app = TodoApp(Session(get_config()))
     # A scroll then ends within the key press that starts it.
     app.animation_level = 'none'

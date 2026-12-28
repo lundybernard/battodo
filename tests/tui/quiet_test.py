@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 from textual import app as textual_app
 from textual import pilot as textual_pilot
+from textual import screen as textual_screen
 from textual.app import App
 from textual.events import Key, Resize
 from textual.geometry import Size
@@ -18,6 +19,9 @@ from textual.message_pump import MessagePump
 from textual.screen import Screen
 from textual.widget import Widget
 
+from tests.sources import source_dir
+
+from .apps import _REPAINT_PERIOD, table_app
 from .quiet import quiet
 
 # The runner can import the module by one of two names.
@@ -36,6 +40,7 @@ class QuietTests(IsolatedAsyncioTestCase):
             names = (
                 (textual_app, 'wait_for_idle'),
                 (textual_pilot, 'wait_for_idle'),
+                (textual_screen, 'UPDATE_PERIOD'),
                 (t.app, '_resize_timer'),
                 (t.app, 'animator._complete_event'),
                 (t.app, '_message_queue.ready_event._waiters'),
@@ -142,6 +147,22 @@ class QuietTests(IsolatedAsyncioTestCase):
         t.assertEqual(
             str(caught.exception),
             f'still open after 0.05 s: a message of {t.app}',
+        )
+
+
+class TableAppTests(IsolatedAsyncioTestCase):
+    """Tests for tests.tui.apps.table_app."""
+
+    async def test_repaint_period(t) -> None:
+        app = table_app(t, source_dir(t))
+
+        async with app.run_test():
+            ret = app.screen._update_timer._interval
+
+        t.assertEqual(
+            ret,
+            _REPAINT_PERIOD,
+            'the patch in tests/tui/apps.py no longer sets the period',
         )
 
 

@@ -2,6 +2,7 @@
 
 from asyncio import sleep
 from unittest import IsolatedAsyncioTestCase
+from unittest.mock import patch
 
 from battodo.tui.screens import HomeScreen, LineList
 from tests.sources import source_dir, write
@@ -118,6 +119,9 @@ class ListScreenTests(IsolatedAsyncioTestCase):
 
     async def test_fast_keys(t) -> None:
         app = todo_app(t, t.source)
+        # At the period of `todo_app`, the keys of the burst pass before the
+        # first list opens, and the test ends on another page.
+        t.enterContext(patch('textual.screen.UPDATE_PERIOD', 1 / 60))
 
         async with app.run_test() as pilot:
             # Each key arrives before the screen of the last one is complete.
