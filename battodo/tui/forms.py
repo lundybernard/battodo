@@ -199,10 +199,13 @@ class FormScreen(FreshScreen[None]):
             hint = _QUIT_AGAIN.format(key=shown_key(name))
             return self._gives_up('quit', hint)
         # The key that waited can start or end an edit, so this asks again.
-        if self._edits:
+        if not self._edits:
+            goes_on = self._navigate(event, role)
+        elif row.is_edited:
             goes_on = self._edit(row, event, role)
         else:
-            goes_on = self._navigate(event, role)
+            # This event came to `row` before the edit of another row began.
+            return False
         return goes_on and not (copied or _is_free_tab(name))
 
     @property

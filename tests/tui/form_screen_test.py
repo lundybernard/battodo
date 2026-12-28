@@ -263,6 +263,15 @@ class ReceiveTests(TestCase):
             # A line types nothing, so the letter is dropped.
             field.put.assert_not_called()
 
+        with t.subTest('a paste of a line, behind the edit of another one'):
+            form, field = receiving_form(), form_field()
+            field.is_edited = False
+
+            ret = form._receive(field, paste)
+
+            t.assertIs(ret, False)
+            t.assertEqual(field.put.mock_calls, [])
+
         # Only a key that quits can copy.
         with t.subTest('a key that does not quit copies nothing'):
             form = receiving_form()
