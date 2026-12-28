@@ -85,6 +85,7 @@ PINNED_HEADINGS = {
     'paste_refused': (
         'Nothing is pasted. Press {edit_line} to edit this line first.'
     ),
+    'page_paste': 'Nothing is pasted: a page takes no text.',
     'end_again': 'Press {end_line} again to end the edit.',
     'field_not_saved': '{label} is changed, but not saved. {save} saves.',
     'form_not_saved': (

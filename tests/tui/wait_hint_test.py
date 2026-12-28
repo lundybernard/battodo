@@ -6,9 +6,10 @@ key has a time of its own, so no test waits for one.
 
 from unittest import IsolatedAsyncioTestCase
 
+from textual.events import Paste
 from textual.pilot import Pilot
 
-from tests.sources import source_dir, write
+from tests.sources import file_texts, source_dir, write
 
 from .apps import painted, shown, todo_app
 from .closes import after_real_keys, questions, unchanged, written
@@ -25,6 +26,7 @@ EVERY = 'Every list shows.'
 VIEW = 'The usual lists show again.'
 NO_SUBTASK = 'This task has no subtask to tick.'
 READ = 'The source is read again.'
+NO_PASTE = 'Nothing is pasted: a page takes no text.'
 NO_ID = (
     "'A task' takes no change here: it has no id. On the command line, a note "
     "gives it one: btodo task '<a part of its title>' note '<a note>'"
@@ -291,6 +293,25 @@ class WaitHintTests(IsolatedAsyncioTestCase):
                     ret = await t.lines(pilot, '#message', keys)
 
                 t.assertEqual(ret, [READ, READ, '', READ])
+
+    async def test_paste(t) -> None:
+        before = file_texts(t.source)
+        for label, opens in {**PAGES, 'help': ('question_mark',)}.items():
+            with t.subTest(label):
+                app = todo_app(t, t.source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press(*opens)
+                    page = app.screen
+                    app.post_message(Paste('eon\nyou\n'))
+                    await unchanged(pilot)
+                    line = shown(app, '#message')
+                    is_same = app.screen is page
+                    ret = await t.lines(pilot, '#message', ((0, 'j'),))
+
+                t.assertEqual((line, is_same), (NO_PASTE, True))
+                t.assertEqual(ret, [''])
+                t.assertEqual(file_texts(t.source), before)
 
     async def test_refused_source(t) -> None:
         # The refusal stays at the top, and no line says that a list shows.
