@@ -243,7 +243,7 @@ class OutlineLine:
     @property
     def description(self) -> str:
         """The lines of the stored description, or nothing without one."""
-        raise NotImplementedError
+        return many_lines(self.edit.description)
 
     @property
     def refusal(self) -> str:

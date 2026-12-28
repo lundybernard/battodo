@@ -72,7 +72,7 @@ class TaskText(TextScroll):
     def __init__(self) -> None:
         super().__init__(id='task')
         self._above = Static()
-        self._rows: list[Static] = []
+        self._rows: list[SubtaskRow] = []
         self._notes = Static()
 
     def compose(self) -> ComposeResult:
@@ -185,11 +185,17 @@ class TaskText(TextScroll):
         """
         for row in self._rows[len(lines) :]:
             row.remove()
-        new_rows = [Static() for _ in lines[len(self._rows) :]]
-        self.mount_all(new_rows, before=self._notes)
+            row.description.remove()
+        new_rows = [SubtaskRow() for _ in lines[len(self._rows) :]]
+        parts = [
+            part
+            for row in new_rows
+            for part in (row, row.description)
+        ]  # fmt: skip
+        self.mount_all(parts, before=self._notes)
         self._rows = [*self._rows[: len(lines)], *new_rows]
         for row, line in zip(self._rows, lines):
-            row.update(marked_line(line.entry))
+            row.show(line)
 
     def _point(self, position: int) -> None:
         """Put the cursor on the line at `position`, and scroll to it."""
@@ -268,9 +274,30 @@ class TaskText(TextScroll):
             super().action_scroll_end()
 
 
-def _rows(lines: Sequence[OutlineLine]) -> list[tuple[str | None, Entry]]:
+class SubtaskRow(Static):
+    """The line of a subtask, and the widget that stands below it.
+
+    `description` is a widget of its own, so the cursor colours the line
+    alone.
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.description = Static()
+
+    def show(self, line: OutlineLine) -> None:
+        """Show `line`, and its description behind the indent of its text."""
+        self.update(marked_line(line.entry))
+        self.description.update(Content(line.description))
+        self.description.display = bool(line.description)
+        self.description.styles.padding = (0, 0, 0, len(line.entry.mark))
+
+
+def _rows(
+    lines: Sequence[OutlineLine],
+) -> list[tuple[str | None, Entry, str]]:
     """What the rows of an outline show, and the subtask of each."""
-    return [(line.task_id, line.entry) for line in lines]
+    return [(line.task_id, line.entry, line.description) for line in lines]
 
 
 def _above_outline(page: TaskPage) -> Content:

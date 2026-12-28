@@ -418,9 +418,9 @@ class TickGuardTests(IsolatedAsyncioTestCase):
             await pilot.press('j', 'enter', 'j')
             await click_key(pilot, 'space')
             banner = shown(app, '#banner')
-            rows = app.screen.query('#task > Static')
-            await pilot.click(rows[3])
-            await pilot.click(rows[3])
+            rows = app.screen.query('SubtaskRow')
+            await pilot.click(rows[2])
+            await pilot.click(rows[2])
             await unchanged(pilot)
             line = under_cursor(app)
 

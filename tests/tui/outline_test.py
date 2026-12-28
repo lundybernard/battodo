@@ -415,7 +415,7 @@ class TaskTextTests(IsolatedAsyncioTestCase):
             await pilot.press('j')
             home = colors(app.screen.query_one(LineList), 1)
             await pilot.press('enter')
-            rows = app.screen.query('#task > Static')[1:4]
+            rows = app.screen.query('SubtaskRow')
             ret = [styles(row, 0) for row in rows]
             task = [colors(row, 0) for row in rows]
 
@@ -432,7 +432,8 @@ class TaskTextTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press('j', 'enter')
-            heading, _, _, three = app.screen.query('#task > Static')[:4]
+            heading = app.screen.query('#task > Static').first()
+            three = app.screen.query('SubtaskRow').last()
             await pilot.click(three)
             line = under_cursor(app)
             await pilot.click(heading)
@@ -452,7 +453,7 @@ class TaskTextTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press('j', 'enter')
-            _, one, two = app.screen.query('#task > Static')[:3]
+            one, two, _ = app.screen.query('SubtaskRow')
             await pilot.mouse_down(one, offset=(4, 0))
             await pilot.hover(two, offset=(7, 0))
             await pilot.mouse_up(two, offset=(7, 0))

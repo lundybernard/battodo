@@ -67,6 +67,10 @@ for.
 | `y` | in a question: confirm it |
 | `n` or `escape` | in a question: go back |
 
+On a task, the description of a subtask, open or ticked, stands in full below
+its line. The cursor never stands on a description. If one is longer than the
+screen, `pagedown` and `pageup` scroll through it.
+
 On a task, the cursor stands on a line of its subtasks, at the start on the
 first open one. Where no line is left to move to, the same keys scroll the
 text: `j` on the last subtask goes on to the notes, and `k` on the first one
@@ -325,6 +329,7 @@ This table names the place of each kind of change in `battodo/tui/`:
 | the order inside a question | `compose` in `question_screen.py` |
 | the order inside the history of a task | `compose` in `history_screen.py` |
 | the place of the line of keys | a `Footer` rule with `dock` in `tui.tcss` |
+| the description below a subtask | `SubtaskRow.show` in `task_text.py` |
 | a block or a field of a task | `task_page.py` |
 | a field of a form | `form_page.py` |
 | another text of the history of a task | `history_page.py` |
