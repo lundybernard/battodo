@@ -428,7 +428,7 @@ class FormScreen(FreshScreen[None]):
             self._session.begin(self._filled.change)
             self.post_message(self.Sent(self, self._filled.write))
         else:
-            self._mark(self._filled.lack.field)
+            self._refuse(self._filled.lack.field)
             self._say(self._filled.lack.hint)
 
     @property
@@ -438,8 +438,13 @@ class FormScreen(FreshScreen[None]):
             {row.field.name: row.text for row in self._rows}
         )
 
+    def _refuse(self, name: str | None) -> None:
+        """Mark the field with this name, and leave the focus in no field."""
+        self._mark(name)
+        self.action_end_edit()
+
     def _mark(self, name: str | None) -> None:
-        """Mark the field with this name alone, and put the focus on it."""
+        """Mark the field with this name alone, and go to its line."""
         for row in self._rows:
             row.mark(refused=row.field.name == name)
 
@@ -454,7 +459,7 @@ class FormScreen(FreshScreen[None]):
             row.show(field)
         self._below.follow(outcome)
         if not outcome.written:
-            self._mark(outcome.field)
+            self._refuse(outcome.field)
         if outcome.asks:
             # The user has not seen the new target yet.
             self._shown_at = inf

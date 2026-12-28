@@ -136,6 +136,8 @@ class BoxViewTests(IsolatedAsyncioTestCase):
                     # The notes on this change leave little room to the form.
                     write(source, 'a-list', TASK.replace('[ID', '[P:4] [ID'))
                     await send(pilot, 'ctrl+s')
+                    # The refusal went to the line of the box.
+                    box.focus()
                     await pilot.press(*['down'] * 5)
                     view = app.screen.query_one('FormScroll')
                     heights = (view.size.height, box.size.height)
@@ -143,7 +145,7 @@ class BoxViewTests(IsolatedAsyncioTestCase):
                     await pilot.press('tab', 'shift+tab')
                     ret.append(line_at_cursor(app))
                     await pilot.press('tab')
-                    # A refusal of the description does this.
+                    # A click in the description does this.
                     box.focus()
                     await unchanged(pilot)
                     ret.append(line_at_cursor(app))

@@ -159,7 +159,7 @@ class AddTests(IsolatedAsyncioTestCase):
                     await unchanged(pilot)
                     ret = (typed(app), focused(app), labels(app))
                     banner = shown(app, '#message')
-                    await pilot.press('a')
+                    await pilot.press('j')
                     after = shown(app, '#message')
 
                 t.assertEqual(
@@ -464,7 +464,12 @@ class EnterTests(IsolatedAsyncioTestCase):
                 'ab',
             ),
             # The title of one space is refused.
-            ('an Enter, then text', ' ', [(0.25, 'ctrl+s'), (2.0, 'b')], ' b'),
+            (
+                'a refused save and a new edit, then text',
+                ' ',
+                [(0.25, 'ctrl+s'), (2.0, 'enter'), (3.0, 'b')],
+                ' b',
+            ),
         ):
             with t.subTest(label):
                 app = todo_app(t, t.source)
@@ -569,8 +574,11 @@ class EnterTests(IsolatedAsyncioTestCase):
                 app.post_message(key_at(t.start + time, 'ctrl+s'))
             await settled(pilot)
             banner = shown(app, '#message')
-            app.post_message(key_at(t.start + 2, 'b'))
-            await settled(pilot)
+            # The refusal went to the line of the title.
+            for time, name in ((2.0, 'enter'), (3.0, 'b')):
+                app.post_message(key_at(t.start + time, name))
+                await pilot.pause()
+                await sent(pilot, app.screen)
             ret = typed(app)[0]
 
         t.assertEqual((banner, ret), (NO_TITLE, 'b'))

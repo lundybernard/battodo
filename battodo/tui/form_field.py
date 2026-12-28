@@ -117,10 +117,10 @@ class FormRow(Horizontal):
         self._input.fill(text)
 
     def mark(self, *, refused: bool) -> None:
-        """Mark a refused field and go to it, or take the mark away."""
+        """Mark a refused field and go to its line, or take the mark away."""
         self._label.update(Content(f'{self.field.label}{" !" * refused}'))
         if refused:
-            self._input.focus()
+            self.rest()
 
 
 class LineLabel(Static, can_focus=True):

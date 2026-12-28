@@ -191,7 +191,7 @@ FORM = """\
 
 
 
- ⏎ Done  ^s Save  esc Done
+ ⏎ Edit  ^s Save  esc Back
  a title is needed: type one, then press ctrl+s\
 """
 QUESTION = """\
