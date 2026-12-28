@@ -1,7 +1,7 @@
 """The form of the terminal UI: a widget module, as `screens.py` is."""
 
 from asyncio import TimerHandle, get_running_loop
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from itertools import accumulate
 from math import inf
 from typing import Any, ClassVar
@@ -22,18 +22,8 @@ from .key_table import names, said, shown_key
 from .keys import FormKeys, Role
 from .models import with_notices
 from .outcome import Outcome
-from .page_screen import (
-    TONES,
-    Banner,
-    FreshScreen,
-    IndentedText,
-    Line,
-    PageScreen,
-    bound,
-    titled_lines,
-)
+from .page_screen import Banner, BlockText, FreshScreen, PageScreen, bound
 from .session import Session
-from .task_page import Block
 from .text import in_place
 
 # The role of a key shows that the save before it was a part of a paste.
@@ -477,34 +467,3 @@ class ShownText(Highlighter):
         Rich drops some control characters, so `text` can miss them.
         """
         text.plain = in_place(self._field.value)
-
-
-class BlockText(IndentedText):
-    """The title of a block, and its entries.
-
-    A long text goes on below its own start, so no part of it can read as a
-    label. This needs a screen of 19 columns: on a smaller one, Textual wraps
-    the lines again.
-    """
-
-    def __init__(self, block: Block, id: str) -> None:
-        super().__init__(_block_lines(block), id=id)
-
-    def show(self, block: Block) -> None:
-        """Show another block, which can take another count of lines."""
-        self._set_lines(_block_lines(block))
-        self.refresh(layout=True)
-
-
-def _block_lines(block: Block) -> Iterator[Line]:
-    """Each line of the title, then a line for each entry."""
-    for title in titled_lines(block.title, ()).split():
-        yield Line(title, indent=Content(''))
-    for entry in block.entries:
-        indent = Content.styled(' ' * len(entry.mark), TONES['mark'])
-        yield Line(
-            Content(entry.text),
-            mark=Content.styled(entry.mark, TONES['mark']),
-            indent=indent,
-            is_cut=entry.is_cut,
-        )

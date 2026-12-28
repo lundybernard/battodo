@@ -30,7 +30,7 @@ from .key_table import TABLE
 from .outcome import Outcome
 from .reopening import Reopening
 from .session import Session
-from .task_page import Entry
+from .task_page import Block, Entry
 
 T = TypeVar('T')
 
@@ -404,3 +404,34 @@ class _Row(NamedTuple):
         column = max(x - len(self.indent), 0)
         place = min(column, len(self.part))
         return self.start + (place, 0)
+
+
+class BlockText(IndentedText):
+    """The title of a block, and its entries.
+
+    A long text goes on below its own start, so no part of it can read as a
+    label. This needs a screen of 19 columns: on a smaller one, Textual wraps
+    the lines again.
+    """
+
+    def __init__(self, block: Block, id: str) -> None:
+        super().__init__(_block_lines(block), id=id)
+
+    def show(self, block: Block) -> None:
+        """Show another block, which can take another count of lines."""
+        self._set_lines(_block_lines(block))
+        self.refresh(layout=True)
+
+
+def _block_lines(block: Block) -> Iterator[Line]:
+    """Each line of the title, then a line for each entry."""
+    for title in titled_lines(block.title, ()).split():
+        yield Line(title, indent=Content(''))
+    for entry in block.entries:
+        indent = Content.styled(' ' * len(entry.mark), TONES['mark'])
+        yield Line(
+            Content(entry.text),
+            mark=Content.styled(entry.mark, TONES['mark']),
+            indent=indent,
+            is_cut=entry.is_cut,
+        )

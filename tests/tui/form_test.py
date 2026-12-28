@@ -219,7 +219,8 @@ class FormScreenTests(IsolatedAsyncioTestCase):
 
     async def test_indent_style(t) -> None:
         # The dim style of a mark does not show on a space.
-        t.enterContext(patch.dict('battodo.tui.forms.TONES', mark='underline'))
+        tones = 'battodo.tui.page_screen.TONES'
+        t.enterContext(patch.dict(tones, mark='underline'))
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(40, 24)) as pilot:
