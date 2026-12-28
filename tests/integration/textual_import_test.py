@@ -24,6 +24,7 @@ WIDGET_MODULES = (
     'question_screen',
     'screens',
     'task_screen',
+    'task_text',
 )
 
 
@@ -63,6 +64,7 @@ class TextualImportTests(TestCase):
                     'battodo.tui.question_screen',
                     'battodo.tui.screens',
                     'battodo.tui.task_screen',
+                    'battodo.tui.task_text',
                 },
             ),
             ('battodo.tui.question_screen', {'battodo.tui.app'}),
@@ -71,6 +73,7 @@ class TextualImportTests(TestCase):
                 'battodo.tui.task_screen',
                 {'battodo.tui.app', 'battodo.tui.screens'},
             ),
+            ('battodo.tui.task_text', {'battodo.tui.task_screen'}),
         ):
             with t.subTest(name):
                 ret = {

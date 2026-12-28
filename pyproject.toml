@@ -345,6 +345,7 @@ omit = [
     "battodo/tui/question_screen.py",
     "battodo/tui/screens.py",
     "battodo/tui/task_screen.py",
+    "battodo/tui/task_text.py",
 ]
 
 # No fail_under here — the 100% gate lives in the `unit` task so partial

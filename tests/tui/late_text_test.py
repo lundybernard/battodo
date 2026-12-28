@@ -16,7 +16,7 @@ from .task_test import scroll, write_notes
 
 
 class LateTextTests(IsolatedAsyncioTestCase):
-    """End-to-end tests for battodo.tui.task_screen.TaskText."""
+    """End-to-end tests for battodo.tui.task_text.TaskText."""
 
     maxDiff = None
 
