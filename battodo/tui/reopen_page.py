@@ -1,8 +1,9 @@
 """The question before a reopen. This module imports no Textual."""
 
 from .labels import mark
+from .question_page import writer_entries
 from .reopening import Reopening
-from .task_page import Entry, writer_entries
+from .task_page import Entry
 from .text import one_line
 
 

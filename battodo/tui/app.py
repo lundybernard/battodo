@@ -21,12 +21,12 @@ from .keys import REPEAT, Press, TickKeys
 from .labels import DAY_WIDTH, LABEL_WIDTH
 from .outcome import Change, Outcome
 from .page_screen import PageScreen, bound
+from .question_page import QuestionPage
 from .question_screen import QuestionScreen
 from .reopen_page import ReopenPage
 from .reopening import Reopening
 from .screens import HomeScreen, LineScreen
 from .session import Session
-from .task_page import QuestionPage
 from .task_screen import TaskScreen
 from .text import one_line
 

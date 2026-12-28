@@ -29,13 +29,13 @@ from battodo.tui.models import (
     TaskLine,
     with_notices,
 )
+from battodo.tui.question_page import QuestionPage
 from battodo.tui.reopen_page import ReopenPage
 from battodo.tui.reopening import Reopening
 from battodo.tui.screens import CellRow
 from battodo.tui.session import Answer, History, Note
 from battodo.tui.task_page import (
     OutlineLine,
-    QuestionPage,
     TaskPage,
     cursor_position,
 )

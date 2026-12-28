@@ -14,7 +14,8 @@ from .edit import Edit
 from .key_table import said
 from .labels import LABELS, mark
 from .outcome import Outcome
-from .task_page import Block, Entry, writer_entries
+from .question_page import writer_entries
+from .task_page import Block, Entry
 from .text import one_line
 
 # The change of a form.

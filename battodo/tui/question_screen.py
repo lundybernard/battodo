@@ -11,8 +11,9 @@ from textual.widgets import Footer, Static
 from .forms import BlockText
 from .key_table import names, said, shown_key
 from .page_screen import FreshScreen, TextScroll, bound
+from .question_page import QuestionPage
 from .reopen_page import ReopenPage
-from .task_page import Block, QuestionPage
+from .task_page import Block
 
 _PROMPT = 'Press {yes} to confirm, or {no} to go back.'
 
