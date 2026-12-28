@@ -583,3 +583,30 @@ class FreeTabTests(IsolatedAsyncioTestCase):
                     ret = (focused(app), in_field(app))
 
                 t.assertEqual(ret, expected)
+
+
+class StallTests(IsolatedAsyncioTestCase):
+    """End-to-end tests for keys that come before the form handles one."""
+
+    def setUp(t) -> None:
+        t.source = source_dir(t)
+        write(t.source, 'a-list', TASK, *THREE)
+        no_quiet_time(t)
+
+    async def test_no_focus(t) -> None:
+        before = file_texts(t.source)
+        for keys in (('x', 'escape', 'escape'), ('x', 'ctrl+s'), ('x', 'j')):
+            with t.subTest('only the first key counts', keys=keys):
+                app, start = todo_app(t, t.source), after_real_keys()
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press(*FIELDS['an edit of a task'])
+                    await fill(pilot, 'A title')
+                    app.screen.set_focus(None)
+                    for count, name in enumerate(keys):
+                        app.post_message(key_at(start + 2 * count, name))
+                    await unchanged(pilot)
+                    ret = (forms(app), focused(app), in_field(app))
+
+                t.assertEqual(ret, (1, 0, False))
+                t.assertEqual(file_texts(t.source), before)
