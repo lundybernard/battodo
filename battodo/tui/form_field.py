@@ -1,0 +1,157 @@
+"""One field of a form, with its label: a widget module, as `screens.py` is."""
+
+from collections.abc import Callable
+from itertools import accumulate
+from typing import ClassVar
+
+from rich.highlighter import Highlighter
+from rich.text import Text
+from textual.app import ComposeResult
+from textual.binding import Binding, BindingType
+from textual.containers import Horizontal
+from textual.content import Content
+from textual.events import Key, Paste
+from textual.widgets import Input, Static
+
+from .form_box import FormBox
+from .form_page import Field
+from .page_screen import bound
+from .text import in_place
+
+
+class FormRow(Horizontal):
+    """One field of a form, after its label."""
+
+    def __init__(self, field: Field, receive: 'Receive') -> None:
+        super().__init__()
+        self.field = field
+        self._label = Static(Content(field.label))
+        kind = FormBox if field.has_lines else FormField
+        self._input: _AnyField = kind(field, receive)
+        self._receive = receive
+
+    def compose(self) -> ComposeResult:
+        """The widgets of the row."""
+        yield self._label
+        yield self._input
+
+    @property
+    def text(self) -> str:
+        """The text of the field, as the user typed it."""
+        return self._input.raw_text
+
+    @property
+    def is_replaced(self) -> bool:
+        """Whether the field shows another character than the user typed."""
+        return self._input.is_replaced
+
+    def takes(self, key: Key) -> bool:
+        """Whether a key goes on after the form gets it from this field."""
+        return self._receive(self._input, key)
+
+    def fill(self, text: str) -> None:
+        """Put a raw text in the field. The same text moves no cursor."""
+        self._input.fill(text)
+
+    def mark(self, *, refused: bool) -> None:
+        """Mark a refused field and go to it, or take the mark away."""
+        self._label.update(Content(f'{self.field.label}{" !" * refused}'))
+        if refused:
+            self._input.focus()
+
+
+class FormField(Input):
+    """One line of text. It gives each key to `receive` before it types."""
+
+    BINDINGS: ClassVar[list[BindingType]] = [
+        # The form takes each key of `save` too.
+        bound('save_line', 'screen.send'),
+        Binding('up', 'app.focus_previous', show=False),
+        Binding('down', 'app.focus_next', show=False),
+    ]
+    has_lines = False
+
+    def __init__(self, field: Field, receive: 'Receive') -> None:
+        super().__init__(
+            value=field.text,
+            placeholder=field.hint,
+            highlighter=ShownText(self),
+            compact=True,
+        )
+        # A selected text would go at the first letter that the user types.
+        self.select_on_focus = False  # pragma: no mutate
+        self._receive = receive
+
+    @property
+    def raw_text(self) -> str:
+        """The text as the user typed it."""
+        return self.value
+
+    @property
+    def is_replaced(self) -> bool:
+        """Whether the field shows another character than the text holds."""
+        return in_place(self.value) != self.value
+
+    def fill(self, text: str) -> None:
+        """Put a raw text in the field."""
+        self.value = text
+
+    def on_key(self, event: Key) -> None:
+        """Drop a key that the form does not take."""
+        if not self._receive(self, event):
+            event.stop()
+            event.prevent_default()
+
+    def on_paste(self, event: Paste) -> None:
+        """Give a paste to the form: the base would take its first line."""
+        event.prevent_default()
+        self._receive(self, event)
+
+    def put(self, text: str) -> None:
+        """Put `text` at the cursor, in place of what is selected."""
+        self.replace(text, *self.selection)
+
+    def replace(self, text: str, start: int, end: int) -> None:
+        """Put `text` in a range: what the user types or pastes passes here."""
+        super().replace(' '.join(text.splitlines()), start, end)
+
+    @property
+    def selected_text(self) -> str:
+        """What a copy or a cut takes: the text that the field shows."""
+        start, end = sorted(self.selection)
+        return in_place(self.value)[start:end]
+
+    # Textual has no public hook for this: a click and a drag of the mouse
+    # each call this method.
+    def _cell_offset_to_index(self, offset: int) -> int:
+        """The position under a click: the base measures the typed text."""
+        shown = in_place(self.value)
+        ends = accumulate(Content(each).cell_length for each in shown)
+        for position, end in enumerate(ends):
+            if offset + self.scroll_offset.x < end:
+                return position
+        return len(self.value)
+
+    # Textual has no public hook for this: the place of the cursor and the
+    # scroll of the field both come from this method.
+    def _position_to_cell(self, position: int) -> int:
+        """The cells before a position: the base counts the typed text."""
+        return Content(in_place(self.value)[:position]).cell_length
+
+
+_AnyField = FormField | FormBox
+Receive = Callable[[_AnyField, Key | Paste], bool]
+
+
+class ShownText(Highlighter):
+    """The filter for the text that `field` draws."""
+
+    def __init__(self, field: Input) -> None:
+        self._field = field
+
+    def highlight(self, text: Text) -> None:
+        """Put the filtered text in `text`.
+
+        Rich drops some control characters, so `text` can miss them.
+        """
+        text.plain = in_place(self._field.value)

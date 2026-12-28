@@ -17,6 +17,7 @@ ROOT = Path(battodo.__file__).parent
 WIDGET_MODULES = (
     'app',
     'form_box',
+    'form_field',
     'forms',
     'help_screen',
     'history_screen',
@@ -42,7 +43,11 @@ class TextualImportTests(TestCase):
             ('textual.widgets._markdown', set()),
             ('textual.widgets._markdown_viewer', set()),
             ('battodo.tui.app', {'battodo.tui.run'}),
-            ('battodo.tui.form_box', {'battodo.tui.forms'}),
+            (
+                'battodo.tui.form_box',
+                {'battodo.tui.form_field', 'battodo.tui.forms'},
+            ),
+            ('battodo.tui.form_field', {'battodo.tui.forms'}),
             ('battodo.tui.forms', {'battodo.tui.app'}),
             ('battodo.tui.help_screen', {'battodo.tui.app'}),
             ('battodo.tui.history_screen', {'battodo.tui.task_screen'}),
@@ -51,6 +56,7 @@ class TextualImportTests(TestCase):
                 {
                     'battodo.tui.app',
                     'battodo.tui.form_box',
+                    'battodo.tui.form_field',
                     'battodo.tui.forms',
                     'battodo.tui.help_screen',
                     'battodo.tui.history_screen',
@@ -85,8 +91,8 @@ class TextualImportTests(TestCase):
         t.assertEqual(
             ret,
             {
-                ('battodo.tui.forms', 'rich.highlighter.Highlighter'),
-                ('battodo.tui.forms', 'rich.text.Text'),
+                ('battodo.tui.form_field', 'rich.highlighter.Highlighter'),
+                ('battodo.tui.form_field', 'rich.text.Text'),
             },
         )
 

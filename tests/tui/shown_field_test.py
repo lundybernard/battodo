@@ -19,7 +19,7 @@ NOTE = (
 
 
 class ShownFieldTests(IsolatedAsyncioTestCase):
-    """End-to-end tests for battodo.tui.forms.FormField."""
+    """End-to-end tests for battodo.tui.form_field.FormField."""
 
     def setUp(t) -> None:
         t.source = close_source(t)

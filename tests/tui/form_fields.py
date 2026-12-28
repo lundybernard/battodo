@@ -14,7 +14,8 @@ from textual.pilot import Pilot
 from textual.screen import Screen
 
 from battodo.tui.app import TodoApp
-from battodo.tui.forms import FormRow, FormScreen
+from battodo.tui.form_field import FormRow
+from battodo.tui.forms import FormScreen
 
 from .apps import rendered
 from .closes import settled, until
