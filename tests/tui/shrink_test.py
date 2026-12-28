@@ -13,7 +13,7 @@ from battodo.tui.page_screen import TextScroll
 from tests.sources import source_dir, write
 
 from .apps import todo_app, use_wait
-from .closes import no_quiet_time, no_text_pause
+from .closes import no_quiet_time, no_text_pause, until
 from .form_fields import no_burst, send
 from .outline_test import TASK, THREE, under_cursor
 from .quiet import quiet
@@ -87,13 +87,19 @@ class TextScrollTests(IsolatedAsyncioTestCase):
 
         t.assertEqual((start, ret), (1, 0))
 
+    async def test_running_scroll(t) -> None:
+        for label, count, place in (('shorter', 50, 26), ('same', 100, 76)):
+            with t.subTest(label):
+                ret = await place_after_key(t, count)
+                t.assertEqual(ret, place)
+
 
 # Workaround for a fault of Textual, in `TextScroll.watch_scroll_y`.
 class PlainScrollTests(IsolatedAsyncioTestCase):
     """End-to-end tests for the keys of textual.containers.VerticalScroll."""
 
     async def test_shorter_text(t) -> None:
-        app = PlainApp()
+        app = PlainApp(VerticalScroll)
         app.animation_level = 'none'
         use_wait(t, partial(quiet, app))
 
@@ -115,12 +121,32 @@ class PlainScrollTests(IsolatedAsyncioTestCase):
 
 
 class PlainApp(App[None]):
-    """A program with a text of Textual alone, which the keys scroll."""
+    """A program with a text in a scroll area of `kind`, and no page."""
+
+    def __init__(self, kind: type[VerticalScroll]) -> None:
+        super().__init__()
+        self._kind = kind
 
     def compose(self) -> ComposeResult:
         """Give the text: its container takes the focus."""
-        with VerticalScroll():
+        with self._kind():
             yield Static('A line\n' * 100)
+
+
+async def place_after_key(t: TextScrollTests, count: int) -> int:
+    """Where `up` takes a text that gets `count` lines during a scroll."""
+    app = PlainApp(TextScroll)
+    app.animation_level = 'full'
+    use_wait(t, partial(quiet, app))
+
+    async with app.run_test(size=(80, 24)) as pilot:
+        text = app.query_one(TextScroll)
+        text.scroll_to(y=77, duration=0.2, immediate=True)
+        await until(lambda: text.scroll_y > 0)
+        app.query_one(Static).update('A line\n' * count)
+        await until(lambda: text.virtual_size.height == count + 1)
+        await pilot.press('up')
+        return text.scroll_offset.y
 
 
 def task_app(t: TextScrollTests, count: int, notes: int) -> TodoApp:
