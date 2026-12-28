@@ -10,7 +10,16 @@ from tests.sources import file_texts, source_dir, write
 
 from .apps import footer, shown, todo_app
 from .closes import after_real_keys, key_at, no_quiet_time, unchanged
-from .form_fields import edit, focused, forms, in_field, no_burst, typed
+from .form_fields import (
+    edit,
+    fill,
+    focused,
+    forms,
+    in_field,
+    no_burst,
+    send,
+    typed,
+)
 from .outline_test import TASK, THREE
 from .tick_test import press_at
 
@@ -364,3 +373,49 @@ class EndTests(IsolatedAsyncioTestCase):
                     ret = await footer(pilot)
 
                 t.assertEqual(ret, expected)
+
+
+class RefusedTests(IsolatedAsyncioTestCase):
+    """End-to-end tests for the place of the focus after a refused save."""
+
+    def setUp(t) -> None:
+        t.source = source_dir(t)
+        write(t.source, 'a-list', TASK, *THREE)
+        no_quiet_time(t)
+        no_burst(t)
+
+    async def test_line(t) -> None:
+        for label, keys, texts, expected in (
+            ('a field that the form needs', ('o', 'tab', 'tab'), (), 0),
+            ('a refused priority', ('o', 'tab'), ('A title', '', 'P9'), 2),
+            ('no change, so no field', ('j', 'enter', 'e', 'j'), (), 1),
+        ):
+            with t.subTest('a line has the focus', refusal=label):
+                app = todo_app(t, t.source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await edit_field(pilot, *keys)
+                    await fill(pilot, *texts)
+                    before = typed(app)
+                    await send(pilot)
+                    # The letter shows that the focus is not in the field.
+                    await pilot.press('x')
+                    ret = (focused(app), in_field(app), typed(app))
+
+                t.assertEqual(ret, (expected, False, before))
+
+    async def test_changed_parent(t) -> None:
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press('j', 'enter', 'o', 'a', 'tab', 'b')
+            before = typed(app)
+            write(t.source, 'a-list', TASK.replace('task', 'chore'), *THREE)
+            await send(pilot)
+            await pilot.press('x')
+            await unchanged(pilot)
+            ret = (focused(app), in_field(app), typed(app))
+
+        # The refusal names no field, so the line of the last edit has it.
+        t.assertEqual(before[:2], ['a', 'b'])
+        t.assertEqual(ret, (1, False, before))
