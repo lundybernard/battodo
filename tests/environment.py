@@ -4,8 +4,9 @@ The host's other variables stay. A cleared environment also hides the
 variable that tells mutmut which mutant is active, so no test under it
 runs against a mutant.
 
-The module also holds the clock value `NOW`, and `configured`, which
-builds configuration values.
+The module also holds the clock value `NOW`, `enter_mountain_time`, which
+sets the zone of the host, and `configured`, which builds configuration
+values.
 
 Not named `*_test.py`, so the discovery pattern imports it without
 collecting it.
@@ -15,6 +16,8 @@ from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from datetime import datetime
 from os import environ
+from time import tzset
+from unittest import TestCase
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
@@ -59,6 +62,18 @@ def isolate_environ(values: Mapping[str, str] | None = None) -> Iterator[None]:
         environ[ACTOR_VAR] = ACTOR
         environ.update(values or {})
         yield
+
+
+def enter_mountain_time(t: TestCase) -> None:
+    """Give the process the Mountain time zone until the end of the test.
+
+    The POSIX rule needs no time zone database: UTC-7, and UTC-6 from
+    March to November.
+    """
+    # Cleanups run last first: the variable goes back before the last tzset.
+    t.addCleanup(tzset)
+    t.enterContext(patch.dict(environ, {'TZ': 'MST7MDT,M3.2.0,M11.1.0'}))
+    tzset()
 
 
 def configured(settings: dict[str, str]) -> GlobalConfig:

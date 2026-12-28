@@ -10,14 +10,15 @@ task takes a note and the completion of a subtask with no field, and
 each of the two has a history of its own.
 """
 
-from datetime import datetime
+from datetime import UTC, datetime
+from functools import partial
 from json import loads
 from pathlib import Path
 from unittest import TestCase
 from unittest.mock import patch
 
 from battodo.journal import Journal
-from tests.environment import CLOCK, SOURCE_VAR, TZ
+from tests.environment import CLOCK, SOURCE_VAR, TZ, enter_mountain_time
 from tests.sources import source_dir
 
 from .cli_runner import run_cli
@@ -43,8 +44,17 @@ class HistoryCommandTests(TestCase):
         t.datetime.now.return_value = FROZEN
 
         patcher = patch('battodo.journal._utc_now', autospec=True)
-        patcher.start().return_value = RECORDED
+        t.utc_now = patcher.start()
+        t.utc_now.return_value = RECORDED
         t.addCleanup(patcher.stop)
+
+    def set_clock(t, instant: datetime) -> None:
+        """Set the clock of the next run, and the time of its events."""
+        # As `datetime.now` does, no zone gives the naive local time.
+        t.datetime.now.side_effect = partial(
+            datetime.fromtimestamp, instant.timestamp()
+        )
+        t.utc_now.return_value = instant.isoformat()
 
     def run_ok(t, *args: str) -> str:
         """Run `args`, require it to succeed, and return its stdout."""
@@ -143,6 +153,30 @@ class HistoryCommandTests(TestCase):
             f'Overdue task [ID:{task_id}]\n'
             '  2026-08-04  TaskUpdated\n'
             '  2026-08-03  TaskCompleted\n',
+        )
+
+    def test_clock_change(t) -> None:
+        """A clock change after a reopen moves neither its day nor its place.
+
+        No zone is configured, so the zone of the host decides each day.
+        """
+        enter_mountain_time(t)
+        # 00:30 and 00:40 on the last day before the clock goes back.
+        t.set_clock(datetime(2026, 10, 31, 6, 30, tzinfo=UTC))
+        t.run_ok('task', 'Overdue task', 'done')
+        (completed,) = Journal(t.source).events
+        task_id = completed['stream_id'].removeprefix('task/')
+        t.set_clock(datetime(2026, 10, 31, 6, 40, tzinfo=UTC))
+        t.run_ok('task', task_id, 'update')
+        t.set_clock(datetime(2026, 11, 2, 18, tzinfo=UTC))
+
+        out = t.run_ok('task', task_id, 'history')
+
+        t.assertEqual(
+            out,
+            f'Overdue task [ID:{task_id}]\n'
+            '  2026-10-31  TaskUpdated\n'
+            '  2026-10-31  TaskCompleted\n',
         )
 
     def test_imported_list(t) -> None:

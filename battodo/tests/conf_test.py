@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from datetime import UTC
 from os import environ
 from pathlib import Path
 from unittest import TestCase
@@ -295,17 +294,12 @@ class TimeZoneTests(TestCase):
         t.assertIs(ret, t.ZoneInfo.return_value)
         t.ZoneInfo.assert_called_once_with('Another/Zone')
 
-    @patch(f'{SRC}.datetime', autospec=True)
-    def test_local(t, datetime: MagicMock) -> None:
+    def test_host(t) -> None:
         # A view without a time_zone attribute stands for an absent zone
         # and for an empty one.
         t.conf.view = Mock(spec=[])
-        local = datetime.now.return_value.astimezone.return_value
-
         ret = time_zone(t.conf)
-
-        t.assertIs(ret, local.tzinfo)
-        datetime.now.assert_called_once_with(UTC)
+        t.assertIsNone(ret)
 
     def test_unknown(t) -> None:
         refusals = {

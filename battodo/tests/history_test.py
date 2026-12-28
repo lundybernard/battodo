@@ -1,4 +1,6 @@
 from datetime import UTC, date, datetime, timedelta, timezone
+from os import environ
+from time import tzset
 from typing import Any
 from unittest import TestCase
 from unittest.mock import MagicMock, Mock, PropertyMock, call, patch, sentinel
@@ -457,6 +459,17 @@ def an_entry(kind: str, day: date, attrs: dict[str, str]) -> Mock:
     return entry
 
 
+def set_host_zone(t: TestCase, rules: str) -> None:
+    """Give the process the zone of `rules` until the end of the test.
+
+    A POSIX rule needs no time zone database.
+    """
+    # Cleanups run last first: the variable goes back before the last tzset.
+    t.addCleanup(tzset)
+    t.enterContext(patch.dict(environ, {'TZ': rules}))
+    tzset()
+
+
 class HistoryEntryTests(TestCase):
     """Unit tests for battodo.history.HistoryEntry."""
 
@@ -481,6 +494,25 @@ class HistoryEntryTests(TestCase):
             t.he._zone = AHEAD
             ret = t.he.day
             t.assertEqual(ret, date(2026, 10, 2))
+
+        # UTC-7, and UTC-6 from March to November.
+        set_host_zone(t, 'MST7MDT,M3.2.0,M11.1.0')
+        t.he._zone = None
+        host_days = {
+            'summer': (
+                datetime(2026, 8, 5, 6, 30, tzinfo=UTC),
+                date(2026, 8, 5),
+            ),
+            'winter': (
+                datetime(2026, 12, 5, 6, 30, tzinfo=UTC),
+                date(2026, 12, 4),
+            ),
+        }
+        for season, (instant, expected) in host_days.items():
+            with t.subTest(f'with no zone, the day of the host in {season}'):
+                t.event.occurred_at = instant
+                ret = t.he.day
+                t.assertEqual(ret, expected)
 
         with t.subTest('the day the completion is for'):
             t.event.completed_on = date(2026, 9, 30)

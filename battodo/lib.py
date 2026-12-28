@@ -245,7 +245,8 @@ def get_history(
     conf : Configuration
         The resolved configuration. Only the source directory is read.
     now : datetime
-        The clock, whose zone decides the local day of each event.
+        The clock, whose zone decides the local day of each event. A naive
+        clock stands for the zone of the host.
     selector : str
         Names the task: its id, or a part of its current title.
     exact_id : bool
@@ -313,7 +314,8 @@ def get_closed_tasks(conf: Configuration, now: datetime) -> list[TaskStream]:
     conf : Configuration
         The resolved configuration. Only the source directory is read.
     now : datetime
-        The clock, whose zone decides the local day of each event.
+        The clock, whose zone decides the local day of each event. A naive
+        clock stands for the zone of the host.
 
     Returns
     -------
@@ -528,7 +530,8 @@ def update_item(
         actor are read.
     now : datetime
         The clock, whose local day validates a `REPEAT`, and whose zone
-        reads the days of the journal.
+        reads the days of the journal. A naive clock stands for the zone of
+        the host.
     front_end : FrontEnd
         The front end that writes.
     selector : str

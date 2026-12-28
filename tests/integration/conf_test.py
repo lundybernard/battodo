@@ -5,7 +5,7 @@ search order of ADR 0015 is asserted by the value that answers
 `source_dir`: each config file names a different one.
 """
 
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from os import chdir, environ, getcwd
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 from battodo.conf import get_config, time_zone
 from tests.config_files import enter_search_dirs, write_config
-from tests.environment import isolate_environ
+from tests.environment import enter_mountain_time, isolate_environ
 
 ENV_VAR = 'BATTODO_CONFIG_FILE'
 
@@ -129,15 +129,33 @@ class TimeZoneTests(TestCase):
             t.assertEqual(summer.date(), date(2026, 8, 5))
             t.assertEqual(winter.date(), date(2026, 12, 5))
 
-        with t.subTest('with no zone configured, the local zone answers'):
-            zone = t.zone(None)
-            ret = datetime(2026, 8, 5, tzinfo=zone).utcoffset()
-            t.assertIsNotNone(ret)
+        enter_mountain_time(t)
+        summer = datetime(2026, 8, 5, 6, 30, tzinfo=UTC)
+        winter = datetime(2026, 12, 5, 6, 30, tzinfo=UTC)
+        # The configured name, and the local days of the two instants.
+        cases = {
+            'with no zone configured, the host decides each day': (
+                None,
+                (date(2026, 8, 5), date(2026, 12, 4)),
+            ),
+            'an empty zone reads as none configured': (
+                '',
+                (date(2026, 8, 5), date(2026, 12, 4)),
+            ),
+            'a named zone outranks the zone of the host': (
+                'America/Los_Angeles',
+                (date(2026, 8, 4), date(2026, 12, 4)),
+            ),
+        }
 
-        with t.subTest('an empty zone reads as none configured'):
-            zone = t.zone('')
-            ret = datetime(2026, 8, 5, tzinfo=zone).utcoffset()
-            t.assertIsNotNone(ret)
+        for name, (value, expected) in cases.items():
+            with t.subTest(name):
+                zone = t.zone(value)
+                ret = tuple(
+                    instant.astimezone(zone).date()
+                    for instant in (summer, winter)
+                )
+                t.assertEqual(ret, expected)
 
         refusals = {
             'a name with no zone': 'Mars/Olympus',
