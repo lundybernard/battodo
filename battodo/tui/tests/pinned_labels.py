@@ -66,6 +66,23 @@ PINNED_HEADINGS = {
     'reopen_many': (
         'Open this subtask again, and the {count} ticked tasks above it?'
     ),
+    'no_list': (
+        'This source has no list. To make one:\n'
+        'btodo list <list> create\n'
+        'Then press {read_again} to read the source again.'
+    ),
+    'no_open_task': (
+        'No task is open. Press {every_list} to show every list, then {add}'
+        ' to add a task.'
+    ),
+    'no_open_task_shown': (
+        'No task is open. Press {add} to add a task to the list under the'
+        ' cursor.'
+    ),
+    'no_line': 'No list or task is under the cursor.',
+    'no_source': (
+        "'{path}' is not a btodo source: run btodo init, or correct source_dir"
+    ),
 }
 PINNED_HEADLINES = {
     'added': 'Added',

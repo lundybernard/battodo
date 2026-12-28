@@ -7,11 +7,14 @@ from unittest.mock import patch
 
 from textual.events import Key
 
+from battodo.tui.app import TodoApp
+from battodo.tui.forms import FormScreen
 from battodo.tui.screens import LineList
 from tests.journals import ENVELOPE, a_list, an_import, write_journal
 from tests.sources import empty_dir, source_dir, write
 
-from .apps import cursor, rendered, shown, style, todo_app
+from .apps import cursor, painted, rendered, shown, style, todo_app
+from .closes import no_quiet_time
 from .lines import cursor_title
 
 COLUMNS = '  RANK     P   LOE  TASK{gap}DUE'
@@ -71,18 +74,6 @@ class HomeScreenTests(IsolatedAsyncioTestCase):
 
         t.assertEqual(every, f'{PARKED}\nEmpty\n{GARDEN}\n{WORK}')
         t.assertEqual(view, f'{GARDEN}\n{WORK}')
-
-    async def test_no_items(t) -> None:
-        source = source_dir(t)
-        write(source, 'empty')
-        app = todo_app(t, source)
-
-        async with app.run_test() as pilot:
-            note = shown(app, '#note')
-            await pilot.press('j', 'k', 'g', 'G', 'enter', 'l')
-            ret = cursor(app)
-
-        t.assertEqual((note, ret), ('no items', ''))
 
     async def test_keys(t) -> None:
         app = todo_app(t, t.source, top='2')
@@ -217,6 +208,127 @@ class HomeScreenTests(IsolatedAsyncioTestCase):
         t.assertEqual(lines, 'A long name a long name a long name a…')
 
 
+class EmptyPageTests(IsolatedAsyncioTestCase):
+    """End-to-end tests for a source that shows no task."""
+
+    async def test_no_list(t) -> None:
+        for size in ((80, 24), (40, 10)):
+            with t.subTest(size):
+                app = todo_app(t, source_dir(t))
+
+                async with app.run_test(size=size):
+                    ret = painted_lines(app, '#note')
+
+                t.assertEqual(
+                    ret,
+                    [
+                        'This source has no list. To make one:',
+                        'btodo list <list> create',
+                        'Then press r to read the source again.',
+                    ],
+                )
+
+    async def test_no_open_task(t) -> None:
+        for size, expected in (
+            (
+                (80, 24),
+                [
+                    (
+                        'No task is open. Press a to show every list, then o'
+                        ' to add a task.'
+                    )
+                ],
+            ),
+            (
+                (40, 10),
+                [
+                    'No task is open. Press a to show every',
+                    'list, then o to add a task.',
+                ],
+            ),
+        ):
+            with t.subTest(size):
+                app = todo_app(t, empty_list(t))
+
+                async with app.run_test(size=size):
+                    ret = painted_lines(app, '#note')
+
+                t.assertEqual(ret, expected)
+
+    async def test_every_list(t) -> None:
+        no_quiet_time(t)
+        app = todo_app(t, empty_list(t))
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press('a')
+            note = painted_lines(app, '#note')
+            line = cursor(app)
+            home = app.screen
+            await pilot.press('o')
+            opened = isinstance(app.screen, FormScreen)
+            hint = home.query_one('#hint').display
+
+        t.assertEqual(
+            note,
+            [
+                (
+                    'No task is open. Press o to add a task to the list under'
+                    ' the cursor.'
+                )
+            ],
+        )
+        t.assertEqual(line, 'Chores')
+        t.assertEqual((opened, hint), (True, False))
+
+    async def test_no_source(t) -> None:
+        bare = empty_dir(t)
+        app = todo_app(t, bare)
+
+        async with app.run_test(size=(80, 24)):
+            lines = painted_lines(app, '#banner')
+
+        # A long path breaks at any character, so no space counts.
+        text = (
+            f"'{bare.resolve()}' is not a btodo source: run btodo init, or"
+            ' correct source_dir'
+        )
+        t.assertEqual(''.join(lines).replace(' ', ''), text.replace(' ', ''))
+
+    async def test_no_line(t) -> None:
+        opens = (['enter'], ['l'], ['right'])
+        for label, source, first, keys in (
+            ('no list', source_dir(t), [], [['o'], ['enter', 'o'], *opens]),
+            ('no open task', empty_list(t), [], [['o'], *opens]),
+            ('no source', empty_dir(t), [], [['o'], *opens]),
+            ('an empty list', empty_list(t), ['a', 'enter'], opens),
+        ):
+            for pressed in keys:
+                with t.subTest(label, keys=pressed):
+                    app = todo_app(t, source)
+
+                    async with app.run_test(size=(40, 10)) as pilot:
+                        await pilot.press(*first)
+                        before = app.screen.query_one('#hint').display
+                        await pilot.press(*pressed)
+                        ret = painted_lines(app, '#hint')
+                        await pilot.press('r')
+                        after = app.screen.query_one('#hint').display
+
+                    t.assertEqual(
+                        ret, ['No list or task is under the cursor.']
+                    )
+                    t.assertEqual((before, after), (False, False))
+
+    async def test_moves(t) -> None:
+        app = todo_app(t, empty_list(t))
+
+        async with app.run_test() as pilot:
+            await pilot.press('j', 'k', 'g', 'G')
+            ret = cursor(app)
+
+        t.assertEqual(ret, '')
+
+
 class RefusalTests(IsolatedAsyncioTestCase):
     """End-to-end tests for a read that battodo.lib refuses or warns on."""
 
@@ -243,7 +355,7 @@ class RefusalTests(IsolatedAsyncioTestCase):
         damaged = source_dir(t)
         (damaged / 'a-list.md').write_bytes(b'\xff')
         for label, path, settings, text in (
-            ('no source', bare, {}, 'is not a btodo source: initialize it'),
+            ('no source', bare, {}, 'is not a btodo source: run btodo init'),
             ('a bad count', source, {'top': '\x1b0'}, '\ufffd0'),
             ('a bad time zone', source, {'time_zone': 'no/zone'}, 'no/zone'),
             ('a bad encoding', damaged, {}, "'utf-8' codec can't decode"),
@@ -329,6 +441,18 @@ class RefusalTests(IsolatedAsyncioTestCase):
             ret = cursor(app)
 
         t.assertEqual((refused, banner, ret), (True, False, 'Garden'))
+
+
+def painted_lines(app: TodoApp, selector: str) -> list[str]:
+    """Each line that the screen shows of a widget, without its padding."""
+    return [line.strip() for line in painted(app, selector).splitlines()]
+
+
+def empty_list(t: IsolatedAsyncioTestCase) -> Path:
+    """A source with one list, which has no task."""
+    source = source_dir(t)
+    write(source, 'chores')
+    return source
 
 
 def home_source(t: IsolatedAsyncioTestCase) -> Path:

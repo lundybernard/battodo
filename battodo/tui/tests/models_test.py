@@ -68,15 +68,31 @@ class HomePageTests(TestCase):
             ret = t.page.heading
             t.assertEqual(ret, '')
 
-    def test_note(t) -> None:
-        for label, answer, empty, expected in (
-            ('a task', t.view, False, ''),
-            ('no task', t.view, True, 'no items'),
-            ('a refusal', WARNED, True, ''),
+    @patch.dict(
+        f'{SRC}.HEADINGS',
+        {
+            'no_list': 'no list, {read_again}',
+            'no_open_task': 'no task, {read_again}',
+            'no_open_task_shown': 'every list, {read_again}',
+        },
+    )
+    @patch(f'{SRC}.said', autospec=True)
+    def test_note(t, said: Mock) -> None:
+        said.side_effect = lambda text: text.format(read_again='x')
+        lists = [t.work]
+        for label, answer, empty, every, every_list, expected in (
+            ('a task', t.view, False, lists, False, ''),
+            ('no list', t.view, True, [], False, 'no list, x'),
+            ('no list, every list', t.view, True, [], True, 'no list, x'),
+            ('no task', t.view, True, lists, False, 'no task, x'),
+            ('every list', t.view, True, lists, True, 'every list, x'),
+            ('a refusal', WARNED, True, [], False, ''),
         ):
             with t.subTest(label):
                 t.page._view = answer
+                t.page._every_list = every_list
                 t.selection.empty = empty
+                t.selection.every_category = every
                 ret = t.page.note
                 t.assertEqual(ret, expected)
 
