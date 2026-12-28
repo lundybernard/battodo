@@ -14,7 +14,7 @@ from textual.message import Message
 from textual.widgets import Footer, Static
 
 from .form_box import FormBox
-from .form_field import FormRow, _AnyField
+from .form_field import AnyField, FormRow
 from .form_page import FormPage
 from .key_table import names, said, shown_key
 from .keys import FormKeys, Role
@@ -51,7 +51,7 @@ class FormScreen(FreshScreen[None]):
     # Whether the last key can be a line break: a key of `save` is none.
     _ends = False
     # The place where a line break of a paste waits for the text after it.
-    _broken: 'tuple[_AnyField, object] | None' = None
+    _broken: 'tuple[AnyField, object] | None' = None
     # Whether the last key asked to go back or to quit, and needs a second one.
     _leaving = False
     # The last key that came through a field. A key can come to the form alone,
@@ -139,7 +139,7 @@ class FormScreen(FreshScreen[None]):
         """Say the same of a field with several lines."""
         self.on_input_changed()
 
-    def _receive(self, field: '_AnyField', event: Key | Paste) -> bool:
+    def _receive(self, field: 'AnyField', event: Key | Paste) -> bool:
         """Do what a key or a paste in `field` stands for.
 
         The answer says whether the field, or the program, goes on with a
@@ -193,7 +193,7 @@ class FormScreen(FreshScreen[None]):
             field.put('\n')
         return not copied and role not in (Role.BREAK, Role.LINE)
 
-    def _copy(self, name: str, field: '_AnyField') -> bool:
+    def _copy(self, name: str, field: 'AnyField') -> bool:
         """Copy the selected text, if the key `name` does so before it quits.
 
         The binding would run after the keys that wait for the field. One of
@@ -209,7 +209,7 @@ class FormScreen(FreshScreen[None]):
         return True
 
     def _end_line(
-        self, field: '_AnyField', event: Key | Paste, role: Role
+        self, field: 'AnyField', event: Key | Paste, role: Role
     ) -> None:
         """Put a space for the last line break, if `event` is more text.
 

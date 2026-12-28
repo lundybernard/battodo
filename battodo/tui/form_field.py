@@ -27,7 +27,7 @@ class FormRow(Horizontal):
         self.field = field
         self._label = Static(Content(field.label))
         kind = FormBox if field.has_lines else FormField
-        self._input: _AnyField = kind(field, receive)
+        self._input: AnyField = kind(field, receive)
         self._receive = receive
 
     def compose(self) -> ComposeResult:
@@ -139,8 +139,8 @@ class FormField(Input):
         return Content(in_place(self.value)[:position]).cell_length
 
 
-_AnyField = FormField | FormBox
-Receive = Callable[[_AnyField, Key | Paste], bool]
+AnyField = FormField | FormBox
+Receive = Callable[[AnyField, Key | Paste], bool]
 
 
 class ShownText(Highlighter):
