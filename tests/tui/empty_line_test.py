@@ -1,6 +1,8 @@
 """End-to-end tests of a copy from an empty last line of a page."""
 
-from unittest import IsolatedAsyncioTestCase
+from unittest import IsolatedAsyncioTestCase, TestCase
+
+from textual.selection import Selection
 
 from tests.sources import source_dir, write
 
@@ -45,3 +47,19 @@ class HistoryScreenTests(IsolatedAsyncioTestCase):
                 ret = await copied(app, 'jli', '.details', drag, widths)
 
                 t.assertEqual(ret, (expected, None))
+
+
+# Workaround for a fault of Textual, in `IndentedText._unwrapped_text`.
+class PlainSelectionTests(TestCase):
+    """Guard test for textual.selection.Selection.extract."""
+
+    def test_extract(t) -> None:
+        fixed = (
+            '`extract` of Textual keeps an empty last line: remove the line '
+            'feed at the end of the text in `IndentedText._unwrapped_text`, '
+            'and this test'
+        )
+
+        ret = Selection(None, None).extract('A line\n')
+
+        t.assertEqual(ret, 'A line', msg=fixed)

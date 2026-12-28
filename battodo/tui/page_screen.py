@@ -317,10 +317,14 @@ class IndentedText(Widget):
         """The rows at the width of the widget."""
         return list(self._rows(self.content_size.width))
 
+    # Workaround for a fault of Textual:
+    # `extract` drops an empty last line, so a line feed ends the text. When
+    # `extract` of the locked Textual keeps an empty last line, join the lines
+    # without the line feed at the end, and remove the guard test.
     @property
     def _unwrapped_text(self) -> str:
-        """The lines as they are before the wrap."""
-        return '\n'.join(self._unwrapped_lines)
+        """The lines as they are before the wrap, each with its line feed."""
+        return '\n'.join(self._unwrapped_lines) + '\n'
 
     @property
     def _unwrapped_lines(self) -> list[str]:
