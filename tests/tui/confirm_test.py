@@ -12,8 +12,9 @@ from battodo.lib import complete_item
 from battodo.lock import SourceLock
 from battodo.receipt import TaskReceipt
 from battodo.tui.question_screen import QuestionScreen
+from tests.sources import source_dir, write
 
-from .apps import shown, todo_app
+from .apps import copied, shown, todo_app
 from .closes import (
     after_real_keys,
     close_source,
@@ -176,6 +177,92 @@ class ConfirmTests(IsolatedAsyncioTestCase):
 
         t.assertEqual((asked, ret), (0, 1))
         t.assertEqual(written(t.source), [])
+
+
+class CopyTests(IsolatedAsyncioTestCase):
+    """End-to-end tests for a copy of the text of a question."""
+
+    async def test_copy(t) -> None:
+        # The screen shows four of these words on a line, or eleven at 80
+        # columns. A text starts at x=13.
+        words = ' '.join(f'word{letter}' for letter in 'abcdefghijkl')
+        source = source_dir(t)
+        write(source, 'a-list', f'- [ ] {words} [ID:ab12cd]')
+        for label, drag, widths, expected in (
+            (
+                'a whole line that wraps',
+                ((0, 3), (37, 5)),
+                [40],
+                f'Title        {words}',
+            ),
+            ('a part of one row', ((19, 4), (23, 4)), [40], 'wordf'),
+            (
+                'across a wrap',
+                ((16, 3), (16, 4)),
+                [40],
+                'da wordb wordc wordd word',
+            ),
+            (
+                'from an indent to the next one',
+                ((5, 4), (5, 5)),
+                [40],
+                'worde wordf wordg wordh ',
+            ),
+            (
+                'across two lines of the text',
+                ((13, 5), (20, 6)),
+                [40],
+                'wordi wordj wordk wordl\nDue          -',
+            ),
+            (
+                'from the heading',
+                ((9, 0), (17, 4)),
+                [40],
+                (
+                    'this task?\nList         a-list\nID           ab12cd\n'
+                    'Title        worda wordb wordc wordd worde'
+                ),
+            ),
+            ('the last row', ((0, 13), (37, 13)), [40], 'wrote the record.'),
+            (
+                'to a place behind the end of a row',
+                ((19, 3), (37, 4)),
+                [40],
+                'wordb wordc wordd worde wordf wordg wordh',
+            ),
+            (
+                'rows that are gone from a wider screen',
+                ((13, 10), (20, 11)),
+                [40, 80],
+                '',
+            ),
+            (
+                'rows that hold another text on a wider screen',
+                ((13, 3), (7, 6)),
+                [40, 80],
+                f'{words}\nDue          -\nSubtasks',
+            ),
+            (
+                'from a place behind the end of a narrower row',
+                ((70, 3), (15, 4)),
+                [80, 40],
+                ' wor',
+            ),
+            (
+                'a screen that gets wider, then narrower',
+                ((16, 3), (16, 4)),
+                [40, 80, 40],
+                'da wordb wordc wordd word',
+            ),
+        ):
+            with t.subTest(label):
+                app = todo_app(t, source)
+
+                ret = await copied(
+                    app, ('j', 'enter', 'd'), '#question', drag, widths
+                )
+
+                t.assertEqual(ret, (expected, None))
 
 
 class QuitTests(IsolatedAsyncioTestCase):

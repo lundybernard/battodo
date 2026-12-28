@@ -74,6 +74,7 @@ class QuestionScreenTests(IsolatedAsyncioTestCase):
                     ret = shown(app, '#question')
                     keys = shown(app, '#keys')
                     in_footer = await footer(pilot)
+                    title = styles(app.screen.query_one('#question'), 0)
                     marks = styles(app.screen.query_one('#question'), 2)
                     await pilot.press(leave)
                     await unchanged(pilot)
@@ -93,6 +94,7 @@ class QuestionScreenTests(IsolatedAsyncioTestCase):
                         'q Quit',
                     ],
                 )
+                t.assertEqual(title, ['bold underline'])
                 t.assertEqual(marks, ['dim', ''])
                 t.assertEqual((depth, page), (2, 'A [b]task[/b]'))
         t.assertEqual(file_texts(t.source), before)

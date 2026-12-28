@@ -11,7 +11,7 @@ from battodo.tui.forms import FormScreen
 from tests.environment import ACTOR_VAR
 from tests.sources import file_texts, source_dir, write
 
-from .apps import cursor, footer, rendered, shown, todo_app
+from .apps import copied, cursor, footer, rendered, shown, todo_app
 from .closes import (
     after_real_keys,
     close_source,
@@ -130,6 +130,81 @@ class FormScreenTests(IsolatedAsyncioTestCase):
 
         t.assertEqual(ret, ['hjklgGqodxr J[', '', 'ab', '', ''])
         t.assertIsNone(code)
+
+    async def test_copy(t) -> None:
+        # A text starts at x=13.
+        for label, drag, widths, expected in (
+            (
+                'a whole line that wraps',
+                ((13, 2), (37, 4)),
+                [40],
+                'The name is a label that the writing program supplied.',
+            ),
+            ('a part of one row', ((17, 3), (23, 3)), [40], 'writing'),
+            (
+                'across a wrap',
+                ((25, 2), (15, 3)),
+                [40],
+                'a label that the',
+            ),
+            (
+                'across two lines of the text',
+                ((13, 4), (14, 5)),
+                [40],
+                'supplied.\n             It',
+            ),
+            ('the last row', ((0, 6), (37, 6)), [40], 'wrote the record.'),
+            (
+                'to a place behind the end of a row',
+                ((16, 5), (37, 6)),
+                [40],
+                'does not prove who wrote the record.',
+            ),
+            (
+                'rows that are gone from a wider screen',
+                ((13, 4), (20, 5)),
+                [40, 80],
+                '',
+            ),
+            (
+                'from a place behind the end of a narrower row',
+                ((70, 2), (15, 3)),
+                [80, 40],
+                ' the',
+            ),
+        ):
+            with t.subTest(label):
+                app = todo_app(t, t.source)
+
+                ret = await copied(app, 'o', '#writer', drag, widths)
+
+                t.assertEqual(ret, (expected, None))
+
+    async def test_cut_title(t) -> None:
+        words = ' '.join(f'word{letter}' for letter in 'abcdefghijkl')
+        write(t.source, 'a-list', f'- [ ] {words} [ID:ab12cd]')
+        for label, drag, widths, expected in (
+            (
+                'a title that the form cuts, then the next line',
+                ((13, 1), (37, 2)),
+                [40],
+                'worda wordb wordc wordd \u2026\nList         a-list',
+            ),
+            (
+                'a cut title on a wider screen',
+                ((13, 1), (37, 1)),
+                [40, 80],
+                'worda wordb wordc wordd w',
+            ),
+        ):
+            with t.subTest(label):
+                app = todo_app(t, t.source)
+
+                ret = await copied(
+                    app, ('j', 'enter', 'n'), '#target', drag, widths
+                )
+
+                t.assertEqual(ret, (expected, None))
 
     async def test_leave(t) -> None:
         before = file_texts(t.source)

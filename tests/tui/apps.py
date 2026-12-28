@@ -5,7 +5,7 @@ collecting it.
 """
 
 from asyncio import get_running_loop
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from functools import partial
 from unittest import TestCase
 from unittest.mock import Mock, patch
@@ -139,6 +139,33 @@ async def footer(pilot: Pilot[None]) -> list[str]:
         else ''
         for key in screen.query('FooterKey')
     ]
+
+
+async def copied(
+    app: App[None],
+    keys: Sequence[str],
+    selector: str,
+    drag: tuple[tuple[int, int], tuple[int, int]],
+    widths: Sequence[int] = (40,),
+) -> tuple[str, int | None]:
+    """What `ctrl+c` copies after a `drag` over the widget `selector`.
+
+    `keys` open its screen. The screen has the first of `widths` at the drag,
+    then each other one. The second value is None if the program still runs.
+    """
+    width, *later = widths
+    start, end = drag
+    async with app.run_test(size=(width, 50)) as pilot:
+        await pilot.press(*keys)
+        await pilot.pause()
+        widget = app.screen.query_one(selector)
+        await pilot.mouse_down(widget, offset=start)
+        await pilot.hover(widget, offset=end)
+        await pilot.mouse_up(widget, offset=end)
+        for each in later:
+            await pilot.resize_terminal(each, 50)
+        await pilot.press('ctrl+c')
+        return app.clipboard, app.return_code
 
 
 def cursor(app: App[None]) -> str:

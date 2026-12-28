@@ -10,7 +10,15 @@ from battodo.tui.task_screen import TaskScreen
 from tests.pinned_keys import PINNED, pin_keys
 from tests.sources import source_dir, write
 
-from .apps import cursor, footer, painted, shown, table_app, todo_app
+from .apps import (
+    copied,
+    cursor,
+    footer,
+    painted,
+    shown,
+    table_app,
+    todo_app,
+)
 from .closes import key_at, no_quiet_time, unchanged, until, written
 from .form_fields import forms, typed
 from .outline_test import TASK, THREE, under_cursor
@@ -250,6 +258,58 @@ class HelpScreenTests(IsolatedAsyncioTestCase):
                 '         selected, ctrl+c copies it',
             ],
         )
+
+    async def test_copy(t) -> None:
+        # A text starts at x=9.
+        for label, drag, widths, expected in (
+            (
+                'a whole line that wraps',
+                ((0, 11), (37, 13)),
+                [40],
+                (
+                    'o        open the form of a new task, or on a task that '
+                    'of a new subtask'
+                ),
+            ),
+            ('a part of one row', ((9, 15), (13, 15)), [40], 'every'),
+            (
+                'across a wrap',
+                ((16, 7), (11, 8)),
+                [40],
+                'a long message at the top',
+            ),
+            (
+                'across two lines of the text',
+                ((9, 8), (14, 9)),
+                [40],
+                'top down\nK        scroll',
+            ),
+            ('the last row', ((0, 20), (37, 20)), [40], 'ctrl+c copies it'),
+            (
+                'to a place behind the end of a row',
+                ((9, 17), (37, 18)),
+                [40],
+                'show the keys of the page, or go back from them',
+            ),
+            (
+                'rows that are gone from a wider screen',
+                ((9, 13), (37, 14)),
+                [40, 80],
+                '',
+            ),
+            (
+                'from a place behind the end of a narrower row',
+                ((60, 9), (11, 10)),
+                [80, 40],
+                ' top',
+            ),
+        ):
+            with t.subTest(label):
+                app = todo_app(t, t.source)
+
+                ret = await copied(app, '?', '#help', drag, widths)
+
+                t.assertEqual(ret, (expected, None))
 
     async def test_early_key(t) -> None:
         app = todo_app(t, t.source)
