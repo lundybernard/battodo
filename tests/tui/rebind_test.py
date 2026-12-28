@@ -106,7 +106,7 @@ class RebindTests(IsolatedAsyncioTestCase):
                     'd Scratch',
                     'i Info',
                     'h Back',
-                    '? Keys',
+                    '? Help',
                     'q Quit',
                 ],
             )

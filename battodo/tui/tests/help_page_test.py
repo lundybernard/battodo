@@ -58,10 +58,10 @@ class HelpPageTests(TestCase):
             t.assertEqual(ret, [('<a>  ', 'the first action')])
 
         for kind, expected in (
-            ('home', 'Keys of the home screen'),
-            ('list', 'Keys of a list'),
-            ('task', 'Keys of a task'),
-            ('history', 'Keys of the history of a task'),
+            ('home', 'Help: home screen'),
+            ('list', 'Help: list'),
+            ('task', 'Help: task'),
+            ('history', 'Help: task history'),
         ):
             with t.subTest('the heading', kind=kind):
                 t.page._kind = kind

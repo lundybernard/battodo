@@ -180,7 +180,7 @@ class ListScreenTests(IsolatedAsyncioTestCase):
                 'r Read again',
                 'o New',
                 'h Back',
-                '? Keys',
+                '? Help',
                 'q Quit',
             ],
         )

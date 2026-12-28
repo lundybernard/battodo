@@ -114,7 +114,7 @@ class HomeScreenTests(IsolatedAsyncioTestCase):
                 'r Read again',
                 'o New',
                 'a All',
-                '? Keys',
+                '? Help',
                 'q Quit',
             ],
         )

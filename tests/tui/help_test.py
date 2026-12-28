@@ -47,7 +47,7 @@ class HelpScreenTests(IsolatedAsyncioTestCase):
             (
                 'home',
                 (
-                    'Keys of the home screen',
+                    'Help: home screen',
                     'j/↓      move down',
                     'l/→/⏎    open the list or the task',
                     'J        scroll a long message at the top down',
@@ -56,7 +56,7 @@ class HelpScreenTests(IsolatedAsyncioTestCase):
             (
                 'list',
                 (
-                    'Keys of a list',
+                    'Help: list',
                     'l/→/⏎    open the list or the task',
                     'h/←/esc  go back',
                 ),
@@ -64,14 +64,14 @@ class HelpScreenTests(IsolatedAsyncioTestCase):
             (
                 'task',
                 (
-                    'Keys of a task',
+                    'Help: task',
                     'e        on a task: open the form that changes it',
                 ),
             ),
             (
                 'history',
                 (
-                    'Keys of the history of a task',
+                    'Help: task history',
                     'G/end    go to the last line',
                     'q/^c/^q  quit. While text is selected, ctrl+c copies it',
                 ),
@@ -248,7 +248,7 @@ class HelpScreenTests(IsolatedAsyncioTestCase):
             await pilot.press('g')
             down, up, last, first = *places, text.scroll_offset.y
 
-        t.assertEqual(heading, 'Keys of the home screen')
+        t.assertEqual(heading, 'Help: home screen')
         t.assertEqual((down, up, first), (1, 0, 0))
         t.assertGreater(last, 1)
         t.assertEqual(
@@ -323,7 +323,7 @@ class HelpScreenTests(IsolatedAsyncioTestCase):
             await unchanged(pilot)
             ret = help_lines(app)[:2]
 
-        t.assertEqual(ret, ['Keys of a task', 'j/↓      move down'])
+        t.assertEqual(ret, ['Help: task', 'j/↓      move down'])
 
     async def test_no_help(t) -> None:
         with t.subTest('a form'):
