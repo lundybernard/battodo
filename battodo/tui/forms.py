@@ -51,8 +51,8 @@ class FormScreen(FreshScreen[None]):
         bound('form_banner_down', 'scroll_banner(1)', show=False),
         bound('form_banner_up', 'scroll_banner(-1)', show=False),
     ]
-    # The save that waits for the text of a paste.
-    _held: TimerHandle | None = None
+    # The timer and the action of a key that waits for the text of a paste.
+    _held: tuple[TimerHandle, Callable[[], object]] | None = None
     # Whether the last key can be a line break: a key of `save` is none.
     _ends = False
     # The place where a line break of a paste waits for the text after it.
@@ -166,12 +166,7 @@ class FormScreen(FreshScreen[None]):
             lines=row.has_lines,
             once=quits and self._asked == 'quit',
         )
-        if self._held and role in _TEXT_ROLES:
-            self._held.cancel()
-            self._held = None
-            self._broken = (row, row.selection) if self._ends else None
-        elif role is not Role.DROP and self._held:
-            self._send()
+        self._settle(row, role)
         if self._session.writes:
             return quits
         if role is Role.DROP:
@@ -210,6 +205,19 @@ class FormScreen(FreshScreen[None]):
             return False
         self.app.copy_to_clipboard(text)
         return True
+
+    def _settle(self, row: FormRow, role: Role) -> None:
+        """Do what the key before asked for, or end it as a line break.
+
+        A key that does nothing leaves the timer to run.
+        """
+        if self._held and role in _TEXT_ROLES:
+            timer, _ = self._held
+            timer.cancel()
+            self._held = None
+            self._broken = (row, row.selection) if self._ends else None
+        elif role is not Role.DROP:
+            self._act()
 
     def _end_line(self, row: FormRow, event: Key | Paste, role: Role) -> None:
         """Put a space for the last line break, if `event` is more text.
@@ -265,14 +273,24 @@ class FormScreen(FreshScreen[None]):
 
     def action_send(self) -> None:
         """Send the form, unless the next key shows that this one was text."""
+        self._hold(self._send)
+
+    def _hold(self, action: Callable[[], object]) -> None:
+        """Do `action` after the wait for the text of a paste."""
         # A timer of Textual can skip its only call on a busy machine.
-        self._held = get_running_loop().call_later(self._keys.wait, self._send)
+        timer = get_running_loop().call_later(self._keys.wait, self._act)
+        self._held = (timer, action)
+
+    def _act(self) -> None:
+        """Do what waits, if anything does, and only once."""
+        if self._held:
+            timer, action = self._held
+            timer.cancel()
+            self._held = None
+            action()
 
     def _send(self) -> None:
         """Send the form, or say what it needs first."""
-        if self._held:
-            self._held.cancel()
-            self._held = None
         if self._filled.lack is None:
             self._mark(None)
             # The form takes no text from here on.

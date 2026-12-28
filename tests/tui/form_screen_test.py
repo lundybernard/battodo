@@ -142,6 +142,11 @@ def receiving_form(role: Role = Role.PASS) -> Any:
     return form
 
 
+def held() -> tuple[Mock, Mock]:
+    """The timer and the action of a key that waits."""
+    return Mock(spec=TimerHandle), Mock(spec=['__call__'])
+
+
 class ReceiveTests(TestCase):
     """Unit tests for battodo.tui.forms.FormScreen._receive."""
 
@@ -247,30 +252,36 @@ class ReceiveTests(TestCase):
             for ends in (True, False):
                 with t.subTest('a held save of a paste', role=role, ends=ends):
                     form, field = receiving_form(role), form_field()
-                    form._held = held = Mock(spec=TimerHandle)
+                    form._held = timer, action = held()
                     form._ends = ends
                     form._broken = (field, (1, 1))
 
                     form._receive(field, letter)
 
-                    held.cancel.assert_called_once_with()
+                    timer.cancel.assert_called_once_with()
                     t.assertIsNone(form._held)
                     t.assertEqual(
                         form._broken, (field, (3, 3)) if ends else None
                     )
-                    form._send.assert_not_called()
+                    action.assert_not_called()
 
-        # Another key sends a held save at once.
-        for role, count in ((Role.PASS, 1), (Role.SEND, 1), (Role.DROP, 0)):
-            with t.subTest('a held save', role=role):
+        # Another key does what waits at once, also while a write runs.
+        for role, writes, count in (
+            (Role.PASS, False, 1),
+            (Role.SEND, False, 1),
+            (Role.PASS, True, 1),
+            (Role.DROP, False, 0),
+        ):
+            with t.subTest('a held save', role=role, writes=writes):
                 form = receiving_form(role)
-                form._held = held = Mock(spec=TimerHandle)
+                form._session.writes = writes
+                form._held = pair = timer, action = held()
 
                 form._receive(form_field(), letter)
 
-                t.assertEqual(form._send.call_count, count)
-                t.assertIs(form._held, held)
-                held.cancel.assert_not_called()
+                t.assertEqual(action.call_count, count)
+                t.assertEqual(timer.cancel.call_count, count)
+                t.assertIs(form._held, None if count else pair)
 
         for role in Role:
             with t.subTest('no held save', role=role):
@@ -279,7 +290,7 @@ class ReceiveTests(TestCase):
 
                 form._receive(field, letter)
 
-                form._send.assert_not_called()
+                t.assertIsNone(form._held)
                 t.assertEqual(form._broken, (field, (1, 1)))
 
         # During a write, the form takes only a key that quits.
