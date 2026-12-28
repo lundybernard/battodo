@@ -366,10 +366,12 @@ class ReceiveTests(TestCase):
             with t.subTest('a key that quits', gives_up=gives_up):
                 form = receiving_form()
                 form._gives_up.return_value = gives_up
+                form._broken = (form_field(), (3, 3))
 
                 ret = form._receive(form_field(), ctrl_c)
 
                 t.assertIs(ret, gives_up)
+                t.assertIsNone(form._broken)
                 form._gives_up.assert_called_once_with(
                     'quit',
                     'a change is not saved: press ctrl+c again to quit '

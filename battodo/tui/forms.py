@@ -154,7 +154,7 @@ class FormScreen(FreshScreen[None]):
             self._note(event)
         if not (self.is_active and self.is_fresh(event)):
             return False
-        name = event.key if isinstance(event, Key) else _PASTE
+        name = _name(event)
         pressed = shown_key(name)
         copied = _quits(event) and self._copy(name, row)
         quits = _quits(event) and not copied
@@ -173,14 +173,23 @@ class FormScreen(FreshScreen[None]):
             if self._asked:
                 self._say(self._counted(wait_hint(pressed)))
             return False
+        if quits:
+            self._broken = None
+            return self._gives_up('quit', _QUIT_AGAIN.format(key=pressed))
+        return self._edit(row, event, role) and not copied
+
+    def _edit(self, row: FormRow, event: Key | Paste, role: Role) -> bool:
+        """Do what a key or a paste does in the field of `row`.
+
+        The answer says whether the field, or the program, goes on with a key.
+        """
+        name = _name(event)
         self._ends = name not in names('save')
         self._end_line(row, event, role)
         # The bindings would run after the keys that wait for the row.
         if name in names('leave'):
             self.action_leave()
             return False
-        if quits:
-            return self._gives_up('quit', _QUIT_AGAIN.format(key=pressed))
         key = said('{save}' if row.has_lines else '{save_line}')
         self._say(self._page.save_again(key) if role is Role.BREAK else '')
         if role is Role.SEND:
@@ -190,7 +199,7 @@ class FormScreen(FreshScreen[None]):
             row.put(event.text)
         if role is Role.LINE:
             row.put('\n')
-        return not copied and role not in (Role.BREAK, Role.LINE)
+        return role not in (Role.BREAK, Role.LINE)
 
     def _copy(self, name: str, row: FormRow) -> bool:
         """Copy the selected text, if the key `name` does so before it quits.
@@ -333,6 +342,11 @@ class FormScreen(FreshScreen[None]):
         """Take keys again, and a save only after a time to read."""
         self._take_keys()
         self._keys.ask(self._shown_at)
+
+
+def _name(event: Key | Paste) -> str:
+    """The name of a key, or the one that stands for a paste."""
+    return event.key if isinstance(event, Key) else _PASTE
 
 
 def _quits(event: Key | Paste) -> bool:
