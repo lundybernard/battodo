@@ -64,7 +64,7 @@ class SubtaskGuardTests(IsolatedAsyncioTestCase):
                     for time, name in keys:
                         await press_at(pilot, t.start + time, name)
                     await unchanged(pilot)
-                    ret = (forms(app), shown(app, '#banner'))
+                    ret = (forms(app), shown(app, '#message'))
 
                 t.assertEqual(ret, expected)
 
@@ -130,7 +130,7 @@ class SubtaskGuardTests(IsolatedAsyncioTestCase):
             painted_at = t.start
             await press_at(pilot, painted_at, 'o')
             await unchanged(pilot)
-            early = (forms(app), shown(app, '#banner'))
+            early = (forms(app), shown(app, '#message'))
             await press_at(pilot, painted_at + 1, 'o')
             late = forms(app)
 
@@ -218,11 +218,13 @@ class SubtaskGuardTests(IsolatedAsyncioTestCase):
             for time in (5.0, 5.5, 6.5):
                 await press_at(pilot, t.start + time, ' ')
                 await unchanged(pilot)
-                hint = shown(app, '#banner').splitlines()[0]
+                hint = shown(app, '#message')
                 ret.append((hint, len(written(t.source))))
+            banner = shown(app, '#banner').splitlines()[0]
 
         t.assertEqual(line, ('[ ] a', 'painted'))
-        t.assertEqual(ret, [(WAIT, 1), (WAIT, 1), ("'a' is completed", 2)])
+        t.assertEqual(ret, [(WAIT, 1), (WAIT, 1), ('', 2)])
+        t.assertEqual(banner, "'a' is completed")
 
     async def test_space_after_form(t) -> None:
         app = todo_app(t, t.source)
@@ -232,7 +234,7 @@ class SubtaskGuardTests(IsolatedAsyncioTestCase):
             for time, name in ((0.0, 'o'), (1.0, 'escape'), (4.0, ' ')):
                 await press_at(pilot, t.start + time, name)
             await unchanged(pilot)
-            ret = (forms(app), shown(app, '#banner'))
+            ret = (forms(app), shown(app, '#message'))
 
         t.assertEqual(ret, (0, SECOND))
         t.assertEqual(written(t.source), [])

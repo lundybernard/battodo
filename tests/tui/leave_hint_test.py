@@ -88,8 +88,8 @@ async def states(
 
 
 def state(app: TodoApp) -> object:
-    """The text of the banner and the title in the form, or the end.
+    """The text of the message row and the title in the form, or the end.
 
     The list of titles is empty after the form is gone.
     """
-    return ENDED if ended(app) else (shown(app, '#banner'), typed(app)[:1])
+    return ENDED if ended(app) else (shown(app, '#message'), typed(app)[:1])

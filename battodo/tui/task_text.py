@@ -38,13 +38,9 @@ class TaskPane(Vertical):
         yield self._banner
         yield self.text
 
-    def show(self, page: TaskPage, notices: Iterable[str], wait: str) -> None:
-        """Fill the widgets with `page`, below the notices of a write.
-
-        The line of a refused key, `wait`, stands above both.
-        """
-        text = with_notices(notices, page.banner)
-        self._banner.show(text, wait=wait)
+    def show(self, page: TaskPage, notices: Iterable[str]) -> None:
+        """Fill the widgets with `page`, below the notices of a write."""
+        self._banner.show(with_notices(notices, page.banner))
         self.text.show(page)
 
 

@@ -125,9 +125,11 @@ class ReopenTests(IsolatedAsyncioTestCase):
                         await unchanged(pilot)
                         left = questions(app)
                         banner = shown(app, '#banner')
+                        message = shown(app, '#message')
                         line = under_cursor(app)
 
-                    t.assertEqual((asked, still, left, banner), (1, 1, 0, ''))
+                    t.assertEqual((asked, still, left), (1, 1, 0))
+                    t.assertEqual((banner, message), ('', ''))
                     t.assertEqual(line, ('[x] Two', 'painted'))
                     t.assertEqual(file_texts(t.source), before)
 
@@ -265,9 +267,11 @@ class ReopenGuardTests(IsolatedAsyncioTestCase):
                     await press_at(pilot, start + time, name)
                     await unchanged(pilot)
                     line = '#keys' if questions(app) else '#banner'
-                    ret.append(shown(app, line))
+                    ret.append((shown(app, line), shown(app, '#message')))
 
-            t.assertEqual(ret, ['', WAIT, '', '', WAIT, asks, soon])
+            quiet, early = ('', ''), ('', WAIT)
+            question = [(asks, ''), (asks, soon)]
+            t.assertEqual(ret, [quiet, early, quiet, quiet, early, *question])
             t.assertEqual(file_texts(source), before)
 
         for text, pause in (

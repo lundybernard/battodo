@@ -20,7 +20,6 @@ HOME = """\
                               battodo — /a/source
  'A task without an id' is not closed: it has no id. On the command line, a
  note gives it one: btodo task '<a part of its title>' note '<a note>'
- Wait 1 second without a key, then press o again.
  Wednesday 2026-08-05 10:30
    RANK     P   LOE  TASK                                        DUE
  A list
@@ -39,7 +38,9 @@ HOME = """\
 
 
 
+
  k Up  g First  G Last  l Open  r Read again  o New  a All  ? Help  ^q Quit
+ Wait 1 second without a key, then press o again.\
 """
 LIST = """\
                               battodo — /a/source
@@ -93,7 +94,6 @@ EMPTY_LIST = """\
 """
 TASK = """\
                               battodo — /a/source
- Wait 1 second without a key, then press o again.
  A task with each part
 
  Fields
@@ -114,7 +114,9 @@ TASK = """\
  Notes
  2026-10-02  A note
 
+
  space Tick  e/E Edit  o New  d Done  x Scratch  i Info  h Back  ? Help
+ Wait 1 second without a key, then press o again.\
 """
 HISTORY = """\
                               battodo — /a/source
@@ -167,7 +169,6 @@ HELP = """\
  j Down  k Up  g First  G Last  h Back
 """
 FORM = """\
- a title is needed: type one, then press enter
  New task
  List         a-list
  Title !      needed
@@ -189,7 +190,9 @@ FORM = """\
 
 
 
+
  ⏎ ^s Save  esc Back
+ a title is needed: type one, then press enter\
 """
 QUESTION = """\
  Complete this task?

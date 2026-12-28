@@ -72,12 +72,11 @@ class QuietTimeTests(IsolatedAsyncioTestCase):
             for time, name in ((0.0, 'j'), (0.125, 'y'), (0.25, 'j')):
                 app.post_message(key_at(t.start + time, name))
                 await settled(pilot)
-                ret.append(shown(app, '#keys'))
+                ret.append((shown(app, '#keys'), shown(app, '#message')))
 
-        again = 'Wait 1 second without a key, then'
-        t.assertEqual(
-            ret, ['Press y to confirm, or n to go back.', again, again]
-        )
+        prompt = 'Press y to confirm, or n to go back.'
+        again = (prompt, 'Wait 1 second without a key, then pre…')
+        t.assertEqual(ret, [(prompt, ''), again, again])
 
 
 class ConfirmTests(IsolatedAsyncioTestCase):

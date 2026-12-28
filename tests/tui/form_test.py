@@ -346,19 +346,19 @@ class QuietTimeTests(IsolatedAsyncioTestCase):
 
                 async with app.run_test(size=(40, 10)) as pilot:
                     await pilot.press(*keys)
-                    before = app.screen.query_one('#hint').display
+                    before = shown(app, '#message')
                     for time, name in ((0, 'j'), (0.125, 'o')):
                         app.post_message(key_at(t.start + time, name))
                     await settled(pilot)
-                    ret = shown(app, '#hint')
+                    ret = shown(app, '#message')
                     app.post_message(key_at(t.start + 2, 'o'))
                     await settled(pilot)
                     await pilot.press('escape')
-                    after = app.screen.query_one('#hint').display
+                    after = shown(app, '#message')
 
                 hint = 'Wait 1 second without a key, then pre…'
                 t.assertEqual(ret, hint)
-                t.assertEqual((before, after), (False, False))
+                t.assertEqual((before, after), ('', ''))
 
 
 class EarlyKeyTests(IsolatedAsyncioTestCase):

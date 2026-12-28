@@ -122,7 +122,7 @@ def receiving_form(role: Role = Role.PASS) -> Any:
     form: Any = form_screen()
     # The form shows before every key.
     form._shown_at = -inf
-    form._hint = 'the last hint'
+    form._message_row.say('the last hint')
     form._note = Mock(spec=['__call__'])
     form._page = Mock(spec=FormPage)
     form._session = Mock(spec=Session, writes=False)
@@ -296,13 +296,13 @@ class ReceiveTests(TestCase):
 
                 t.assertIs(ret, expected)
                 form._end_line.assert_not_called()
-                t.assertEqual(form._hint, 'the last hint')
+                t.assertEqual(form._message_row.line, 'the last hint')
 
         # A dropped key does nothing, but for a hint after a question.
         wait = 'Wait 1 second without a key, then press escape again.'
         for name, asked, said in (
             ('a dropped key', '', []),
-            ('a dropped key after a question', 'leave', [call('', wait)]),
+            ('a dropped key after a question', 'leave', [call(wait)]),
         ):
             with t.subTest(name):
                 form = receiving_form(Role.DROP)
@@ -349,7 +349,7 @@ class ReceiveTests(TestCase):
 
             t.assertIs(ret, False)
             form.action_leave.assert_called_once_with()
-            t.assertEqual(form._hint, 'the last hint')
+            t.assertEqual(form._message_row.line, 'the last hint')
 
         for gives_up in (True, False):
             with t.subTest('a key that quits', gives_up=gives_up):
@@ -364,7 +364,7 @@ class ReceiveTests(TestCase):
                     'a change is not saved: press ctrl+c again to quit '
                     'without it',
                 )
-                t.assertEqual(form._hint, 'the last hint')
+                t.assertEqual(form._message_row.line, 'the last hint')
 
         # Every other key ends the hint, and a line break shows a new one.
         again = 'the hint of the page'
@@ -381,7 +381,7 @@ class ReceiveTests(TestCase):
 
                 form._receive(field, event)
 
-                t.assertEqual(form._hint, hint)
+                t.assertEqual(form._message_row.line, hint)
                 t.assertEqual(form._page.save_again.mock_calls, calls)
 
         # The form sends, or puts a text that the field does not type.

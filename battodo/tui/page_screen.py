@@ -10,7 +10,7 @@ from typing import ClassVar, NamedTuple, TypeVar
 
 from textual.app import ComposeResult
 from textual.binding import Binding, BindingType
-from textual.containers import VerticalGroup, VerticalScroll
+from textual.containers import VerticalScroll
 from textual.content import Content
 from textual.events import Event
 from textual.geometry import Offset, Size
@@ -117,8 +117,20 @@ class MessageRow(Static):
     The row is there without a line too, so no line moves the content.
     """
 
+    # What the row shows, or '' for nothing.
+    line = ''
+
     def __init__(self) -> None:
         super().__init__(id='message')
+
+    def say(self, line: str) -> None:
+        """Show `line` in place of the last one."""
+        self.line = line
+        self.update(Content(line), layout=False)
+
+    def clear(self) -> None:
+        """Take the line away."""
+        self.say('')
 
 
 class PageScreen(FreshScreen[None]):
@@ -311,31 +323,16 @@ class Banner(ScrollArea, can_focus=False):
 
     def __init__(self) -> None:
         super().__init__()
-        self._above = Static()
-        self._wait = Static(id='wait')
-        self._below = Static()
-        self._parts = VerticalGroup(
-            self._above, self._wait, self._below, id='banner'
-        )
+        self._text = Static(id='banner')
 
     def compose(self) -> ComposeResult:
-        """The widgets of the banner."""
-        yield self._parts
+        """The widget of the text."""
+        yield self._text
 
-    def show(self, text: str, *, wait: str = '', above: str = '') -> None:
-        """Show each text, or take no room without one.
-
-        `wait` is the line of a refused key. It stands between the two
-        others, and takes one row at every width.
-        """
-        for part, shown in (
-            (self._above, above),
-            (self._wait, wait),
-            (self._below, text),
-        ):
-            part.update(Content(shown))
-            part.display = bool(shown)
-        self._parts.display = bool(above or wait or text)
+    def show(self, text: str) -> None:
+        """Show the text, or take no room without one."""
+        self._text.update(Content(text))
+        self._text.display = bool(text)
 
 
 class IndentedText(Widget):

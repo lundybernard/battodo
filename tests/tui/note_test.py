@@ -120,7 +120,7 @@ class NoteFormTests(IsolatedAsyncioTestCase):
                     await send(pilot)
                     await unchanged(pilot)
                     ret = (typed(app), focused(app), labels(app))
-                    banner = shown(app, '#banner')
+                    banner = shown(app, '#message')
 
                 t.assertEqual(ret, ([text], 0, ['Note !']))
                 t.assertEqual(
@@ -406,7 +406,7 @@ class NoteGuardTests(IsolatedAsyncioTestCase):
                     for time, name in keys:
                         await press_at(pilot, t.start + time, name)
                     await unchanged(pilot)
-                    ret = (forms(app), shown(app, '#banner'))
+                    ret = (forms(app), shown(app, '#message'))
 
                 t.assertEqual(ret, expected)
 
@@ -422,7 +422,7 @@ class NoteGuardTests(IsolatedAsyncioTestCase):
             painted_at = t.start
             await press_at(pilot, painted_at, 'n')
             await unchanged(pilot)
-            early = (forms(app), shown(app, '#banner'))
+            early = (forms(app), shown(app, '#message'))
             await press_at(pilot, painted_at + 1, 'n')
             late = forms(app)
 

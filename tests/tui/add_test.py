@@ -157,9 +157,9 @@ class AddTests(IsolatedAsyncioTestCase):
                     await send(pilot)
                     await unchanged(pilot)
                     ret = (typed(app), focused(app), labels(app))
-                    banner = shown(app, '#banner')
+                    banner = shown(app, '#message')
                     await pilot.press('a')
-                    after = app.screen.query_one('#banner').display
+                    after = shown(app, '#message')
 
                 t.assertEqual(
                     ret,
@@ -170,7 +170,7 @@ class AddTests(IsolatedAsyncioTestCase):
                     ),
                 )
                 t.assertEqual(banner, NO_TITLE)
-                t.assertFalse(after)
+                t.assertEqual(after, '')
                 t.assertEqual(added(t.source), [])
 
     async def test_refused_fields(t) -> None:
@@ -442,7 +442,7 @@ class EnterTests(IsolatedAsyncioTestCase):
                             app.post_message(key_at(t.start + time, name))
                         await unchanged(pilot)
                     form = app.screen
-                    ret = (typed(app)[0], shown(app, '#banner'))
+                    ret = (typed(app)[0], shown(app, '#message'))
                     held = added(source)
                     app.post_message(key_at(end + 0.25, 'enter'))
                     await settled(pilot)
@@ -476,7 +476,7 @@ class EnterTests(IsolatedAsyncioTestCase):
                         await settled(pilot)
                         await sent(pilot, form)
                     await unchanged(pilot)
-                    ret = (typed(app)[0], shown(app, '#banner'))
+                    ret = (typed(app)[0], shown(app, '#message'))
 
                 t.assertEqual(ret, (text, ''))
                 t.assertEqual(added(t.source), [])
@@ -566,7 +566,7 @@ class EnterTests(IsolatedAsyncioTestCase):
             for time in (0.5, 0.53125, 0.5625):
                 app.post_message(key_at(t.start + time, 'enter'))
             await settled(pilot)
-            banner = shown(app, '#banner')
+            banner = shown(app, '#message')
             app.post_message(key_at(t.start + 2, 'b'))
             await settled(pilot)
             ret = typed(app)[0]

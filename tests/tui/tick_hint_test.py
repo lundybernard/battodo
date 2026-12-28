@@ -41,9 +41,9 @@ class TickHintTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press('j', 'enter', 'a', 'space')
-            on_page = shown(app, '#banner')
+            on_page = shown(app, '#message')
             await pilot.press('escape')
-            ret = (len(app.screen_stack), shown(app, '#banner'))
+            ret = (len(app.screen_stack), shown(app, '#message'))
 
         t.assertEqual(on_page, WAIT)
         t.assertEqual(ret, (1, ''))
@@ -63,10 +63,11 @@ class TickHintTests(IsolatedAsyncioTestCase):
                 (4.0, 'j'),
             ):
                 await press_at(pilot, t.start + time, name)
-                ret.append(shown(app, '#banner'))
+                banner = shown(app, '#banner')
+                ret.append((banner, shown(app, '#message')))
 
-        done = "'One' is completed"
-        hint = f'{WAIT}\n{done}'
+        done = ("'One' is completed", '')
+        hint = ("'One' is completed", WAIT)
         t.assertEqual(ret, [done, done, hint, hint, done])
 
     async def test_moved_subtask(t) -> None:
@@ -95,7 +96,7 @@ class TickHintTests(IsolatedAsyncioTestCase):
             app.post_message(paste)
             await press_at(pilot, t.start + 0.125, ' ')
             await unchanged(pilot)
-            ret = shown(app, '#banner')
+            ret = shown(app, '#message')
 
         t.assertEqual(ret, WAIT)
         t.assertEqual(written(t.source), [])
@@ -112,7 +113,7 @@ class TickHintTests(IsolatedAsyncioTestCase):
             painted_at = t.start
             await press_at(pilot, painted_at, ' ')
             await unchanged(pilot)
-            early = (shown(app, '#banner'), len(written(t.source)))
+            early = (shown(app, '#message'), len(written(t.source)))
             await press_at(pilot, painted_at + 1, ' ')
             late = (shown(app, '#banner'), len(written(t.source)))
 
@@ -149,11 +150,12 @@ class TickHintTests(IsolatedAsyncioTestCase):
             for time, name in ((0.0, 'a'), (0.5, ' '), (3.0, ' '), (4.0, ' ')):
                 await press_at(pilot, t.start + time, name)
                 await unchanged(pilot)
-                banner = shown(app, '#banner')
+                banner = shown(app, '#message')
                 ret.append((banner, len(written(t.source))))
             line = under_cursor(app)
 
-        # The hint takes a line of the screen, so its end shows the subtask.
-        t.assertEqual(ret[:3], [('', 0), (WAIT_40, 0), ('', 0)])
+        # The line of the first `space` hides no part of the subtask, so the
+        # second one ticks it.
+        t.assertEqual(ret[:3], [('', 0), (WAIT_40, 0), ('', 1)])
         t.assertEqual(ret[3][1], 1)
         t.assertTrue(line[0].startswith('[x] x'), line)

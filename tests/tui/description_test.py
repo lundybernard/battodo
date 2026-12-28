@@ -69,13 +69,15 @@ class DescriptionTests(IsolatedAsyncioTestCase):
             # The keys come as fast as those of a text.
             await pilot.press('x', 'enter', 'y', 'ctrl+j', 'z')
             await unchanged(pilot)
-            ret = (typed(app)[-1], forms(app), shown(app, '#banner'))
+            ret = (typed(app)[-1], forms(app))
+            messages = (shown(app, '#banner'), shown(app, '#message'))
 
         t.assertEqual(lines, ['One [b]line', 'Two', ''])
         t.assertEqual((place, keys), ((1, 3), ['^s Save', 'esc Back']))
         # The box shows each line break as one.
         t.assertEqual(note, '')
-        t.assertEqual(ret, ('One [b]line\nTwox\ny\nz', 1, ''))
+        t.assertEqual(ret, ('One [b]line\nTwox\ny\nz', 1))
+        t.assertEqual(messages, ('', ''))
         t.assertEqual(written(t.source), [])
 
     async def test_record(t) -> None:
@@ -180,7 +182,7 @@ class DescriptionTests(IsolatedAsyncioTestCase):
                             await pilot.pause()
                     await unchanged(pilot)
                     ret = (typed(app)[0], typed(app)[-1])
-                    said = shown(app, '#banner')
+                    said = shown(app, '#message')
 
                 t.assertEqual((ret, said), (texts, banner))
                 t.assertEqual(written(t.source), [])

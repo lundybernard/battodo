@@ -21,6 +21,7 @@ from .closes import (
 )
 from .edit_form_test import NO_CHANGE
 from .form_fields import fill, focused, forms, labels, no_burst, send, typed
+from .message_line_test import cut
 from .outline_test import TASK, THREE, long_source, under_cursor
 from .subtask_form_test import GONE
 from .tick_test import SIZES, events, press_at
@@ -84,7 +85,7 @@ class EditSubtaskTests(IsolatedAsyncioTestCase):
                     screen = painted(app, 'FormScroll')
                     await send(pilot)
                     await unchanged(pilot)
-                    hint = shown(app, '#banner')
+                    hint = shown(app, '#message')
                     await pilot.press('escape')
                     left = (forms(app), under_cursor(app)[1])
 
@@ -92,7 +93,7 @@ class EditSubtaskTests(IsolatedAsyncioTestCase):
                 t.assertEqual(ret, (LABELS, stored, 0))
                 rows = [line.strip() for line in screen.splitlines()]
                 t.assertIn(f'{LABELS[-1]:<13}One [b]line', rows)
-                t.assertEqual(' '.join(hint.split()), NO_CHANGE)
+                t.assertEqual(' '.join(hint.split()), cut(NO_CHANGE, size[0]))
                 t.assertEqual(left, (0, 'painted'))
                 t.assertEqual(file_texts(t.source), before)
 
@@ -123,26 +124,28 @@ class EditSubtaskTests(IsolatedAsyncioTestCase):
             await fill(pilot, 'A new step')
             await pilot.press('escape')
             await unchanged(pilot)
-            ret = (forms(app), shown(app, '#banner'))
+            ret = (forms(app), shown(app, '#message'))
 
         t.assertEqual(ret, (1, 'press escape again to drop what you typed'))
 
     async def test_no_form(t) -> None:
         no_text_pause(t)
         one, two, three = THREE
-        for label, lines, message in (
+        for label, lines, message, row in (
             (
                 'a ticked subtask',
                 (TASK, one, two.replace('[ ]', '[x]'), three),
                 "'Two' is ticked already: this page does not edit it",
+                '',
             ),
             (
                 'a subtask without an id',
                 (TASK, one, '  - [ ] Two', three),
                 NO_ID,
+                '',
             ),
-            ('no subtask', (TASK,), NO_SUBTASK),
-            ('a task that is gone', (TASK.replace('[ ]', '[x]'),), GONE),
+            ('no subtask', (TASK,), '', NO_SUBTASK),
+            ('a task that is gone', (TASK.replace('[ ]', '[x]'),), GONE, ''),
         ):
             for size in SIZES:
                 with t.subTest(label, size=size):
@@ -155,9 +158,11 @@ class EditSubtaskTests(IsolatedAsyncioTestCase):
                         await pilot.press('r', 'E')
                         await unchanged(pilot)
                         ret = ' '.join(shown(app, '#banner').split())
+                        line = shown(app, '#message')
                         count = forms(app)
 
-                    t.assertEqual((ret, count), (message, 0))
+                    expected = (message, cut(row, size[0]), 0)
+                    t.assertEqual((ret, line, count), expected)
 
     async def test_record(t) -> None:
         text = 'Text\nMore'
@@ -433,7 +438,7 @@ class EditSubtaskGuardTests(IsolatedAsyncioTestCase):
             app.post_message(paste)
             await press_at(pilot, t.start + 1, 'E')
             await unchanged(pilot)
-            early = (forms(app), shown(app, '#banner'))
+            early = (forms(app), shown(app, '#message'))
             await press_at(pilot, t.start + 3, 'E')
             late = forms(app)
 

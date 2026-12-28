@@ -38,13 +38,12 @@ class QuestionScreen(FreshScreen[bool]):
     def __init__(self, page: QuestionPage | ReopenPage) -> None:
         super().__init__()
         self._block = Block(page.heading, page.entries)
-        self._keys = Static(Content(said(_PROMPT)), id='keys')
 
     def compose(self) -> ComposeResult:
         """The widgets of the screen. A long title scrolls."""
         with TextScroll():
             yield BlockText(self._block, id='question')
-        yield self._keys
+        yield Static(Content(said(_PROMPT)), id='keys')
         yield KeyFooter()
         yield self._message_row
 
@@ -61,4 +60,4 @@ class QuestionScreen(FreshScreen[bool]):
         if key.key in names('yes'):
             pressed = shown_key(key.key)
             hint = self._counted(wait_hint(pressed))
-            self._keys.update(Content(hint))
+            self._message_row.say(hint)

@@ -173,7 +173,7 @@ class EditChangeTests(IsolatedAsyncioTestCase):
             )
             for _ in range(2):
                 await send(pilot)
-            hint = shown(app, '#banner').splitlines()[-1]
+            hint = shown(app, '#message')
             await pilot.press('escape')
             await unchanged(pilot)
             count = forms(app)

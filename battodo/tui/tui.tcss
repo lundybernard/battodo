@@ -31,37 +31,28 @@ KeyFooter {
     margin-bottom: 1;
 }
 
-/* The messages above a page: a warning or a refusal, and the hint of an early
- * key. */
-
-Banner, LinePane > #hint {
-    background: $warning-muted;
-    color: $text-warning;
-}
-
-/* In a light theme, `$text-warning` can have too little contrast here. */
-Banner:light, LinePane > #hint:light {
-    color: $text;
-}
-
-/* An ANSI colour has no tint, and the terminal picks it. Only the reverse of
- * the page is sure to be readable. */
-Banner:ansi, LinePane > #hint:ansi {
-    background: $background;
-    color: $text;
-    text-style: reverse;
-}
+/* The messages above a page: a warning or a refusal, and each other message
+ * that can need more than one row. */
 
 Banner {
+    background: $warning-muted;
+    color: $text-warning;
     height: auto;
     max-height: 50%;
     padding: 0 1;
 }
 
-/* The line of a refused key never takes a second row from the page. */
-Banner #wait {
-    text-wrap: nowrap;
-    text-overflow: ellipsis;
+/* In a light theme, `$text-warning` can have too little contrast here. */
+Banner:light {
+    color: $text;
+}
+
+/* An ANSI colour has no tint, and the terminal picks it. Only the reverse of
+ * the page is sure to be readable. */
+Banner:ansi {
+    background: $background;
+    color: $text;
+    text-style: reverse;
 }
 
 /* The home page and the page of a list. */

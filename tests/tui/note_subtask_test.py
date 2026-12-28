@@ -11,6 +11,7 @@ from tests.sources import file_texts, source_dir, write
 from .apps import shown, todo_app
 from .closes import after_real_keys, no_quiet_time, unchanged, until, written
 from .form_fields import fill, focused, forms, labels, no_burst, send, typed
+from .message_line_test import cut
 from .note_test import NOTE, attributes
 from .outline_test import TASK, THREE, under_cursor
 from .subtask_form_test import GONE
@@ -61,19 +62,21 @@ class NoteSubtaskFormTests(IsolatedAsyncioTestCase):
 
     async def test_no_form(t) -> None:
         one, two, three = THREE
-        for label, lines, message in (
+        for label, lines, message, row in (
             (
                 'a ticked subtask',
                 (TASK, one, two.replace('[ ]', '[x]'), three),
                 "'Two' is ticked already: this page adds no note to it",
+                '',
             ),
             (
                 'a subtask without an id',
                 (TASK, one, '  - [ ] Two', three),
                 NO_ID,
+                '',
             ),
-            ('no subtask', (TASK,), NO_SUBTASK),
-            ('a task that is gone', (TASK.replace('[ ]', '[x]'),), GONE),
+            ('no subtask', (TASK,), '', NO_SUBTASK),
+            ('a task that is gone', (TASK.replace('[ ]', '[x]'),), GONE, ''),
         ):
             for size in SIZES:
                 with t.subTest(label, size=size):
@@ -86,9 +89,11 @@ class NoteSubtaskFormTests(IsolatedAsyncioTestCase):
                         await pilot.press('r', 'N')
                         await unchanged(pilot)
                         ret = ' '.join(shown(app, '#banner').split())
+                        line = shown(app, '#message')
                         count = forms(app)
 
-                    t.assertEqual((ret, count), (message, 0))
+                    expected = (message, cut(row, size[0]), 0)
+                    t.assertEqual((ret, line, count), expected)
 
     async def test_no_text(t) -> None:
         for text in ('', '  '):
@@ -101,7 +106,7 @@ class NoteSubtaskFormTests(IsolatedAsyncioTestCase):
                     await send(pilot)
                     await unchanged(pilot)
                     ret = (typed(app), labels(app))
-                    banner = shown(app, '#banner')
+                    banner = shown(app, '#message')
 
                 t.assertEqual(ret, ([text], ['Note !']))
                 t.assertEqual(
@@ -117,7 +122,7 @@ class NoteSubtaskFormTests(IsolatedAsyncioTestCase):
             await fill(pilot, NOTE)
             await pilot.press('escape')
             await unchanged(pilot)
-            ret = (forms(app), typed(app), shown(app, '#banner'))
+            ret = (forms(app), typed(app), shown(app, '#message'))
 
         t.assertEqual(
             ret, (1, [NOTE], 'press escape again to drop what you typed')
@@ -281,7 +286,7 @@ class NoteSubtaskGuardTests(IsolatedAsyncioTestCase):
                     await press_at(pilot, t.start, 'j')
                     await press_at(pilot, t.start + time, 'N')
                     await unchanged(pilot)
-                    ret = (forms(app), shown(app, '#banner'))
+                    ret = (forms(app), shown(app, '#message'))
 
                 t.assertEqual(ret, expected)
 

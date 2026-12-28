@@ -157,7 +157,7 @@ class RebindTests(IsolatedAsyncioTestCase):
             assert isinstance(page, TaskScreen)
             await press_at(pilot, page._shown_at, 't')
             await unchanged(pilot)
-            ret = (shown(app, '#banner'), len(written(t.source)))
+            ret = (shown(app, '#message'), len(written(t.source)))
 
         t.assertEqual(
             ret, ('Press t a second time, after 1 second without a key.', 0)
@@ -175,7 +175,7 @@ class RebindTests(IsolatedAsyncioTestCase):
                 'j',
                 0.125,
                 'c',
-                '#banner',
+                '#message',
                 ('Wait 1 second without a key, then press c again.', 0, 1),
             ),
             (
@@ -183,7 +183,7 @@ class RebindTests(IsolatedAsyncioTestCase):
                 'r',
                 1,
                 'm',
-                '#banner',
+                '#message',
                 ('Wait 2 seconds without a key, then press m again.', 0, 1),
             ),
             (
@@ -191,7 +191,7 @@ class RebindTests(IsolatedAsyncioTestCase):
                 'j',
                 0.125,
                 'w',
-                '#banner',
+                '#message',
                 ('Wait 1 second without a key, then press w again.', 0, 1),
             ),
             (
@@ -199,7 +199,7 @@ class RebindTests(IsolatedAsyncioTestCase):
                 'r',
                 0.125,
                 't',
-                '#banner',
+                '#message',
                 ('Wait 2 seconds without a key, then press t again.', 1, 0),
             ),
             (
@@ -207,7 +207,7 @@ class RebindTests(IsolatedAsyncioTestCase):
                 'x',
                 0.125,
                 'o',
-                '#keys',
+                '#message',
                 ('Wait 1 second without a key, then press o again.', 1, 0),
             ),
         ):
@@ -233,6 +233,7 @@ class RebindTests(IsolatedAsyncioTestCase):
         # A key that types no character, and one that types its own name.
         for key in ('f5', 't'):
             hint = (
+                '',
                 f'Wait 2 seconds without a key, then press {key} again.',
                 0,
             )
@@ -259,12 +260,13 @@ class RebindTests(IsolatedAsyncioTestCase):
                     ):
                         await press_at(pilot, start + time, name)
                         await unchanged(pilot)
-                        ret.append(
-                            (shown(app, '#banner'), len(written(source)))
-                        )
+                        banner = shown(app, '#banner')
+                        line = shown(app, '#message')
+                        ret.append((banner, line, len(written(source))))
 
-                ticked = ("'Two' is completed", 1)
-                t.assertEqual(ret, [('', 0), ('', 0), hint, ticked])
+                quiet = ('', '', 0)
+                ticked = ("'Two' is completed", '', 1)
+                t.assertEqual(ret, [quiet, quiet, hint, ticked])
 
             with t.subTest('a click on the footer never ticks', key=key):
                 source = source_dir(t)
@@ -275,7 +277,7 @@ class RebindTests(IsolatedAsyncioTestCase):
                     await pilot.press('j', 'enter', 'j')
                     await click_key(pilot, key)
                     await unchanged(pilot)
-                    clicked = (shown(app, '#banner'), len(written(source)))
+                    clicked = (shown(app, '#message'), len(written(source)))
 
                 t.assertEqual(clicked, (second, 0))
 
@@ -290,7 +292,7 @@ class RebindTests(IsolatedAsyncioTestCase):
                     app.simulate_key(key)
                     app.simulate_key(key)
                     await unchanged(pilot)
-                    clicked = (shown(app, '#banner'), len(written(source)))
+                    clicked = (shown(app, '#message'), len(written(source)))
 
                 t.assertEqual(clicked, (f'{second} 2 keys refused.', 0))
 
@@ -304,14 +306,14 @@ class RebindTests(IsolatedAsyncioTestCase):
             await press_at(pilot, start, 'j')
             await press_at(pilot, start + 0.125, 'question_mark')
             await unchanged(pilot)
-            page_hint = shown(app, '#hint')
+            page_hint = shown(app, '#message')
             await press_at(pilot, start + 3, 'enter')
             await press_at(pilot, start + 6, 'd')
             await unchanged(pilot)
             prompt = shown(app, '#keys')
             await press_at(pilot, start + 6.125, 'slash')
             await unchanged(pilot)
-            question_hint = shown(app, '#keys')
+            question_hint = shown(app, '#message')
 
         t.assertIn('? New', page_keys)
         t.assertEqual(
@@ -368,7 +370,7 @@ class RebindTests(IsolatedAsyncioTestCase):
                 await press_at(pilot, start, 'f10')
                 await unchanged(pilot)
                 during = app.return_code
-                hint = shown(app, '#banner')
+                hint = shown(app, '#message')
                 await press_at(pilot, start + 1, 'f10')
                 after = app.return_code
 
@@ -408,7 +410,7 @@ class RebindTests(IsolatedAsyncioTestCase):
                     await press_at(pilot, start, 'j')
                     await press_at(pilot, start + 0.125, add)
                     await unchanged(pilot)
-                    hint = shown(app, '#hint')
+                    hint = shown(app, '#message')
                     await press_at(pilot, start + 3, add)
                     form_keys = await footer(pilot)
                     await fill(pilot, 'A title')

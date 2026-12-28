@@ -203,7 +203,8 @@ class BoxViewTests(IsolatedAsyncioTestCase):
             await pilot.press('escape')
             line = line_at_cursor(app)
             screen = painted(app, 'FormScroll')
-            banner, keys = painted(app, 'Banner').strip(), await footer(pilot)
+            banner = painted(app, '#message').strip()
+            keys = await footer(pilot)
 
         t.assertEqual(line, 'Line 29')
         # The writer stands below the box, and leaves the view.

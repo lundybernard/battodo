@@ -104,7 +104,7 @@ class AddFieldsTests(IsolatedAsyncioTestCase):
                     await pilot.press('escape')
                     await unchanged(pilot)
                     ret = typed(app)
-                    banner = shown(app, '#banner')
+                    banner = shown(app, '#message')
 
                 t.assertEqual(ret, texts)
                 t.assertEqual(

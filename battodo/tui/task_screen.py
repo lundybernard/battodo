@@ -99,15 +99,13 @@ class TaskScreen(PageScreen):
         super().__init__(session)
         self._pane = TaskPane()
         self._key = key
-        # What the page says of the last key, if anything.
+        # What the page says of the last key, if it can need more than one row.
         self._hints: tuple[str, ...] = ()
-        # The same of a key that came too soon.
-        self._wait = ''
 
     def show(self) -> None:
         """Show the page of the task, with its hint above the notices."""
         notices = (*self._hints, *self._session.notices)
-        self._pane.show(self._page, notices, self._wait)
+        self._pane.show(self._page, notices)
 
     @property
     def _page(self) -> TaskPage:
@@ -173,14 +171,19 @@ class TaskScreen(PageScreen):
 
     def _tell(self, hint: str) -> None:
         """Show a hint in the banner, until the user presses another key."""
-        self._hints, self._wait = (hint,), ''
+        self._hints = (hint,)
         self.show()
 
     def accept(self) -> None:
         """Take the hint away, if there is one: the page took a key."""
         super().accept()
-        if self._hints or self._wait:
-            self._hints, self._wait = (), ''
+        self._take_hint_away()
+
+    def _take_hint_away(self) -> None:
+        """Show neither a hint in the banner nor a line of a key."""
+        self._message_row.clear()
+        if self._hints:
+            self._hints = ()
             self.show()
 
     def refuse_tick(self, *, after_text: bool) -> None:
@@ -195,8 +198,8 @@ class TaskScreen(PageScreen):
 
     def _refuse(self, hint: str) -> None:
         """Show the line of a refused key in place of the last hint."""
-        self._hints, self._wait = (), self._counted(hint)
-        self.show()
+        self._take_hint_away()
+        self._message_row.say(self._counted(hint))
 
     def takes(self, key: Key, *, hurried: bool) -> bool:
         """Whether the screen takes `key`. A tick has a guard of its own.
@@ -240,7 +243,7 @@ class TaskScreen(PageScreen):
         subtask = self._text.subtask
         if subtask is None:
             if self._page.edit:
-                self._tell(said(_NO_SUBTASK[row]))
+                self._message_row.say(said(_NO_SUBTASK[row]))
             return None
         if not self._text.is_chosen(subtask):
             self._ask_again(said(_STEPS[row]))
@@ -293,7 +296,7 @@ class TaskScreen(PageScreen):
             )
         else:
             holder = 'subtask' if is_subtask else 'task'
-            self._tell(_NO_HISTORY.format(holder=holder))
+            self._message_row.say(_NO_HISTORY.format(holder=holder))
 
     def action_history_subtask(self) -> None:
         """Open the history of the subtask under the cursor, or say why not."""

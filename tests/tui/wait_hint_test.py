@@ -63,7 +63,7 @@ class WaitHintTests(IsolatedAsyncioTestCase):
 
                 async with app.run_test(size=(80, 24)) as pilot:
                     await pilot.press('j', 'enter')
-                    ret = await t.lines(pilot, '#banner', keys)
+                    ret = await t.lines(pilot, '#message', keys)
                     # Each refused `e` starts its 2 seconds again.
                     await t.press(pilot, keys[-1][0] + 2, 'e')
                     count = forms(app)
@@ -77,7 +77,9 @@ class WaitHintTests(IsolatedAsyncioTestCase):
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press('j')
             await t.press(pilot, 0, 'enter')
-            ret = await t.lines(pilot, '#banner', ((0.25, 'e'), (2.1875, 'e')))
+            ret = await t.lines(
+                pilot, '#message', ((0.25, 'e'), (2.1875, 'e'))
+            )
             early = forms(app)
             await t.press(pilot, 4.1875, 'e')
             late = forms(app)
@@ -92,12 +94,12 @@ class WaitHintTests(IsolatedAsyncioTestCase):
             (
                 'long after the open',
                 ((5, 'space'), (5.5, 'space'), (6.5, 'space')),
-                [SECOND, SECOND, done],
+                [('', SECOND), ('', SECOND), (done, '')],
             ),
             (
                 'soon after the open',
                 ((0.75, 'space'), (2.75, 'space')),
-                [TEXT, done],
+                [('', TEXT), (done, '')],
             ),
         ):
             with t.subTest(label):
@@ -108,7 +110,10 @@ class WaitHintTests(IsolatedAsyncioTestCase):
                 async with app.run_test(size=(80, 24)) as pilot:
                     await pilot.press('j')
                     await t.press(pilot, 0, 'l')
-                    ret = await t.lines(pilot, '#banner', keys)
+                    ret = []
+                    for key in keys:
+                        (banner,) = await t.lines(pilot, '#banner', (key,))
+                        ret.append((banner, shown(app, '#message')))
                     count = len(written(source))
 
                 t.assertEqual(ret, expected)
@@ -122,11 +127,11 @@ class WaitHintTests(IsolatedAsyncioTestCase):
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press('enter')
             await t.press(pilot, 0, 'j')
-            ret = await t.lines(pilot, '#hint', keys)
+            ret = await t.lines(pilot, '#message', keys)
             await t.press(pilot, 2.5, 'o')
             # The end of a write shows the page again too: the line goes away.
             await app.run_action('screen.read_again')
-            anew = await t.lines(pilot, '#hint', ((2.75, 'o'),))
+            anew = await t.lines(pilot, '#message', ((2.75, 'o'),))
             await t.press(pilot, 3.75, 'o')
             count = forms(app)
 
@@ -144,7 +149,7 @@ class WaitHintTests(IsolatedAsyncioTestCase):
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press('j', 'enter')
             await t.press(pilot, 0, 'd')
-            ret = await t.lines(pilot, '#keys', keys)
+            ret = await t.lines(pilot, '#message', keys)
             asked = (questions(app), len(written(t.source)))
             await t.press(pilot, 2.25, 'y')
             await unchanged(pilot)
@@ -160,7 +165,7 @@ class WaitHintTests(IsolatedAsyncioTestCase):
                 'a pause',
                 ('j', 'enter'),
                 ((0, 'r'), (0.25, 'e'), (0.5, 'e')),
-                '#banner',
+                '#message',
                 'Wait 2 seconds without a key, then pr…',
                 f'{EDIT} 2 keys …',
             ),
@@ -168,7 +173,7 @@ class WaitHintTests(IsolatedAsyncioTestCase):
                 'a second press',
                 ('j', 'enter'),
                 ((0, 'r'), (0.25, 'o'), (5, 'space')),
-                '#banner',
+                '#message',
                 'Press space a second time, after 1 se…',
                 f'{SECOND} …',
             ),
@@ -176,7 +181,7 @@ class WaitHintTests(IsolatedAsyncioTestCase):
                 'a list',
                 ('enter',),
                 ((0, 'j'), (0.25, 'o'), (0.5, 'o')),
-                '#hint',
+                '#message',
                 'Wait 1 second without a key, then pre…',
                 f'{ADD} 2 keys r…',
             ),
@@ -184,9 +189,9 @@ class WaitHintTests(IsolatedAsyncioTestCase):
                 'a question',
                 ('j', 'enter', 'd'),
                 ((0, 'j'), (0.25, 'y'), (0.5, 'y')),
-                '#keys',
-                'Wait 1 second without a key, then',
-                f'{YES} 2 keys',
+                '#message',
+                'Wait 1 second without a key, then pre…',
+                f'{YES} 2 keys r…',
             ),
             (
                 'a form',
@@ -198,7 +203,7 @@ class WaitHintTests(IsolatedAsyncioTestCase):
                     (2.25, 'escape'),
                     (2.5, 'escape'),
                 ),
-                '#banner',
+                '#message',
                 'Wait 1 second without a key, then pre…',
                 f'{LEAVE} 2 k…',
             ),
@@ -218,13 +223,13 @@ class WaitHintTests(IsolatedAsyncioTestCase):
                     t.assertEqual(ret, [line])
 
     async def test_tall_subtask(t) -> None:
-        # The line of the first `space` takes the one row that is left.
+        # The line of the first `space` takes no row of the page.
         title = ' '.join(['abcdefgh'] * 24)
         long = THREE[0].replace('One', title)
         write(t.source, 'a-list', TASK, long, *THREE[1:])
         app = todo_app(t, t.source)
 
-        async with app.run_test(size=(40, 11)) as pilot:
+        async with app.run_test(size=(40, 10)) as pilot:
             await pilot.press('j')
             await t.press(pilot, 0, 'l')
             await t.press(pilot, 5, 'space')
@@ -262,7 +267,7 @@ class WaitHintTests(IsolatedAsyncioTestCase):
                 async with app.run_test(size=(80, 24)) as pilot:
                     await pilot.press(*opens)
                     await t.press(pilot, 0, 'j')
-                    ret = await t.lines(pilot, '#hint', keys)
+                    ret = await t.lines(pilot, '#message', keys)
 
                 t.assertEqual(ret, expected)
 

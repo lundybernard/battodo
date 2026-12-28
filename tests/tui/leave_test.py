@@ -112,7 +112,7 @@ class LeaveTests(IsolatedAsyncioTestCase):
                     for time, name in keys:
                         app.post_message(key_at(start + time, name))
                     await unchanged(pilot)
-                    ret = (forms(app), shown(app, '#banner'))
+                    ret = (forms(app), shown(app, '#message'))
 
                 t.assertEqual(ret, expected)
                 t.assertEqual(added(t.source), [])
@@ -130,7 +130,7 @@ class LeaveTests(IsolatedAsyncioTestCase):
             app.post_message(paste)
             app.post_message(key_at(start + 2, 'escape'))
             await unchanged(pilot)
-            ret = (forms(app), typed(app)[0], shown(app, '#banner'))
+            ret = (forms(app), typed(app)[0], shown(app, '#message'))
 
         t.assertEqual(ret, (1, 'Ab', AGAIN))
 
@@ -164,10 +164,10 @@ class LeaveTests(IsolatedAsyncioTestCase):
                     app.screen.set_focus(None)
                     await press_at(pilot, start + 1, name)
                     await unchanged(pilot)
-                    during = (forms(app), shown(app, '#banner'))
+                    during = (forms(app), shown(app, '#message'))
                     await press_at(pilot, start + 2, 'escape')
                     await unchanged(pilot)
-                    after = (forms(app), shown(app, '#banner'))
+                    after = (forms(app), shown(app, '#message'))
 
                 t.assertEqual((during, after), ((1, ''), (1, AGAIN)))
 
@@ -197,11 +197,14 @@ class LeaveTests(IsolatedAsyncioTestCase):
             await press_at(pilot, start, 'escape')
             await press_at(pilot, start + 0.25, 'escape')
             ret = shown(app, '#banner')
+            line = shown(app, '#message')
 
         t.assertEqual(
             ret,
-            "'A' is not added: priority: P must be a whole number, not 'x'\n"
-            'Wait 1 second without a key, then press escape again.',
+            "'A' is not added: priority: P must be a whole number, not 'x'",
+        )
+        t.assertEqual(
+            line, 'Wait 1 second without a key, then press escape again.'
         )
 
     async def test_long_refusal(t) -> None:
@@ -372,7 +375,7 @@ class QuitTests(IsolatedAsyncioTestCase):
                 await press_at(pilot, t.start + time, name)
             await unchanged(pilot)
             code = app.return_code
-            hint = '' if ended(app) else shown(app, '#banner').split('\n')[-1]
+            hint = '' if ended(app) else shown(app, '#message')
 
         t.assertEqual((code, hint), (None, QUIT))
 
@@ -503,5 +506,5 @@ class QuitTests(IsolatedAsyncioTestCase):
 
 
 def said_by(app: TodoApp) -> object:
-    """The count of the forms and the text of the banner, or the end."""
-    return ENDED if ended(app) else (forms(app), shown(app, '#banner'))
+    """The count of the forms and the text of the message row, or the end."""
+    return ENDED if ended(app) else (forms(app), shown(app, '#message'))

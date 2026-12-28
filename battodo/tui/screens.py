@@ -78,14 +78,14 @@ class LineScreen(PageScreen):
         if self._target is None:
             self._refuse_no_line()
             return
-        if not self._pane.shows_hint:
+        if not self._message_row.line:
             self.accept()
         hint = self._counted(said(WAIT_TO_ADD))
-        self._pane.show_hint(hint)
+        self._message_row.say(hint)
 
     def _refuse_no_line(self) -> None:
         """Say that a key has no line to act on."""
-        self._pane.show_hint(HEADINGS['no_line'])
+        self._message_row.say(HEADINGS['no_line'])
 
     def action_add(self) -> None:
         """Ask the program for the form, or say that no list gets the task."""
@@ -157,9 +157,21 @@ class HomeScreen(LineScreen):
     _every_list = False
 
     def show(self) -> None:
-        """Show the home page in the pane."""
+        """Show the home page in the pane, and take the last line away."""
         page = HomePage(self._session.view, every_list=self._every_list)
+        self._message_row.clear()
         self._pane.show(page, self._session.notices)
+
+    def accept(self) -> None:
+        """Take the line of `action_how_to_quit` away: the page took a key."""
+        super().accept()
+        if self._message_row.line == self._quit_line:
+            self._message_row.clear()
+
+    @property
+    def _quit_line(self) -> str:
+        """What the page says of a key that goes back."""
+        return said(HEADINGS['how_to_quit'])
 
     def action_every_list(self) -> None:
         """Show each list that the view leaves out too, or hide it again."""
@@ -168,7 +180,7 @@ class HomeScreen(LineScreen):
 
     def action_how_to_quit(self) -> None:
         """Name the key that ends the program: no page is above this one."""
-        self._pane.show_hint(said(HEADINGS['how_to_quit']))
+        self._message_row.say(self._quit_line)
 
 
 class ListScreen(LineScreen):
@@ -188,8 +200,9 @@ class ListScreen(LineScreen):
         return self._list_name
 
     def show(self) -> None:
-        """Show the page of the list in the pane."""
+        """Show the page of the list, and take the last line away."""
         page = ListPage(self._session.view, self._list_name)
+        self._message_row.clear()
         self._pane.show(page, self._session.notices)
 
 
@@ -199,7 +212,6 @@ class LinePane(Vertical):
     def __init__(self) -> None:
         super().__init__()
         self._banner = Banner()
-        self._hint = Static(id='hint')
         self._heading = Static(id='heading')
         self._note = Static(id='note')
         self._lines = LineList()
@@ -207,7 +219,6 @@ class LinePane(Vertical):
     def compose(self) -> ComposeResult:
         """The widgets of the pane."""
         yield self._banner
-        yield self._hint
         yield self._heading
         yield Static(CellRow(column.name for column in COLUMNS), id='columns')
         yield self._note
@@ -216,22 +227,10 @@ class LinePane(Vertical):
     def show(self, page: HomePage | ListPage, notices: Iterable[str]) -> None:
         """Fill the widgets with `page`, below the notices of a write."""
         self._banner.show(with_notices(notices, page.banner))
-        self._hint.display = False
         self._heading.update(Content(page.heading))
         self._note.update(Content(page.note))
         self._note.display = bool(page.note)
         self._lines.show(page.lines)
-
-    @property
-    def shows_hint(self) -> bool:
-        """Whether a hint stands above the lines."""
-        return self._hint.display
-
-    def show_hint(self, text: str) -> None:
-        """Show why a key did nothing, until the pane shows a page again."""
-        self._hint.update(Content(text))
-        self._hint.display = True
-        self._lines.reveal()
 
     @property
     def list_name(self) -> str | None:

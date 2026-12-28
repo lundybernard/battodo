@@ -5,7 +5,7 @@ from unittest import IsolatedAsyncioTestCase
 
 from tests.sources import write
 
-from .apps import painted, todo_app
+from .apps import painted, shown, todo_app
 from .closes import (
     after_real_keys,
     close_source,
@@ -96,10 +96,10 @@ class HintTests(IsolatedAsyncioTestCase):
             app.post_message(key_at(start + 0.125, 'o'))
             await settled(pilot)
             await pilot.pause()
-            hint = app.screen.query_one('#hint').display
+            hint = shown(app, '#message')
             ret = painted(app, 'LineList')
 
-        t.assertTrue(hint)
+        t.assertEqual(hint, 'Wait 1 second without a key, then press o again.')
         t.assertIn('Task 49', ret)
 
     async def test_late_layout(t) -> None:
@@ -108,8 +108,9 @@ class HintTests(IsolatedAsyncioTestCase):
         async with app.run_test() as pilot:
             await pilot.press('G')
             before = painted(app, 'LineList')
-            # On a busy machine, the hint takes its line after the last scroll.
-            app.screen.query_one('#hint').display = True
+            # On a busy machine, the banner takes its line after the last
+            # scroll.
+            app.screen.query_one('#banner').display = True
             await pilot.pause()
             ret = painted(app, 'LineList')
 

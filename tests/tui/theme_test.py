@@ -59,7 +59,7 @@ class ThemeTests(IsolatedAsyncioTestCase):
 
                 hidden = [text for text in styles if is_hidden(styles[text])]
                 reverse = [text for text in styles if is_reverse(styles[text])]
-                t.assertEqual((hidden, reverse), ([], [REFUSAL, HINT]))
+                t.assertEqual((hidden, reverse), ([], [REFUSAL]))
 
 
 async def painted_styles(

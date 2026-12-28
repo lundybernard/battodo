@@ -486,7 +486,7 @@ class HistoryScreenTests(IsolatedAsyncioTestCase):
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press('G', 'enter', 'i')
             await unchanged(pilot)
-            banner = shown(app, '#banner')
+            banner = shown(app, '#message')
             depth = len(app.screen_stack)
 
         hint = 'This task has no id, so the journal holds no history of it.'

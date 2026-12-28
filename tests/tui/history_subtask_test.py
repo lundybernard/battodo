@@ -85,14 +85,15 @@ class HistorySubtaskTests(IsolatedAsyncioTestCase):
 
     async def test_no_history(t) -> None:
         one, _, three = THREE
-        for label, lines, message in (
+        for label, lines, message, row in (
             (
                 'a subtask without an id',
                 (TASK, one, '  - [ ] Two', three),
+                '',
                 NO_ID,
             ),
-            ('no subtask', (TASK,), NO_SUBTASK),
-            ('a task that is gone', (TASK.replace('[ ]', '[x]'),), GONE),
+            ('no subtask', (TASK,), '', NO_SUBTASK),
+            ('a task that is gone', (TASK.replace('[ ]', '[x]'),), GONE, ''),
         ):
             with t.subTest(label):
                 write(t.source, 'a-list', TASK, *lines[1:])
@@ -104,9 +105,10 @@ class HistorySubtaskTests(IsolatedAsyncioTestCase):
                     await pilot.press('r', 'I')
                     await unchanged(pilot)
                     ret = ' '.join(shown(app, '#banner').split())
+                    line = shown(app, '#message')
                     depth = len(app.screen_stack)
 
-                t.assertEqual((ret, depth), (message, 2))
+                t.assertEqual((ret, line, depth), (message, row, 2))
 
     async def test_moved_cursor(t) -> None:
         one, _, three = THREE

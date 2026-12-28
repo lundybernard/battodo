@@ -252,7 +252,7 @@ class TickGuardTests(IsolatedAsyncioTestCase):
                             time = t.start + place * pause
                             await press_at(pilot, time, name)
                         await unchanged(pilot)
-                        banner = shown(app, '#banner')
+                        banner = shown(app, '#message')
                         depth = len(app.screen_stack)
 
                     t.assertEqual((banner, depth), state)
@@ -265,9 +265,9 @@ class TickGuardTests(IsolatedAsyncioTestCase):
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press('j', 'enter', 'a', 'space')
             await unchanged(pilot)
-            ret = shown(app, '#banner')
+            ret = (shown(app, '#banner'), shown(app, '#message'))
 
-        t.assertEqual(ret, '')
+        t.assertEqual(ret, ('', ''))
 
     async def test_after_text(t) -> None:
         app = todo_app(t, t.source)
@@ -284,11 +284,14 @@ class TickGuardTests(IsolatedAsyncioTestCase):
             ):
                 await press_at(pilot, t.start + time, name)
                 await unchanged(pilot)
-                ret.append((shown(app, '#banner'), len(written(t.source))))
+                banner = shown(app, '#banner')
+                line = shown(app, '#message')
+                ret.append((banner, line, len(written(t.source))))
 
-        hint = (WAIT, 0)
-        ticked = ("'Two' is completed", 1)
-        t.assertEqual(ret, [('', 0), hint, ('', 0), hint, ticked])
+        quiet = ('', '', 0)
+        hint = ('', WAIT, 0)
+        ticked = ("'Two' is completed", '', 1)
+        t.assertEqual(ret, [quiet, hint, quiet, hint, ticked])
 
     async def test_held_key(t) -> None:
         repeating = '  - [ ] One [DUE:2026-08-05] [REPEAT:7d] [ID:st01ab]'
@@ -380,12 +383,19 @@ class TickGuardTests(IsolatedAsyncioTestCase):
             ):
                 await press_at(pilot, t.start + time, name)
                 await unchanged(pilot)
-                ret.append((shown(app, '#banner'), len(written(t.source))))
+                banner = shown(app, '#banner')
+                row = shown(app, '#message')
+                ret.append((banner, row, len(written(t.source))))
             line = under_cursor(app)
 
         t.assertEqual(
             ret,
-            [('', 0), (WAIT, 0), (MOVED, 0), ("'Three' is completed", 1)],
+            [
+                ('', '', 0),
+                ('', WAIT, 0),
+                (MOVED, '', 0),
+                ("'Three' is completed", '', 1),
+            ],
         )
         t.assertEqual(line, ('[x] Three', 'painted'))
 
@@ -421,7 +431,7 @@ class TickGuardTests(IsolatedAsyncioTestCase):
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press('j', 'enter', 'j')
             await click_key(pilot, 'space')
-            banner = shown(app, '#banner')
+            banner = shown(app, '#message')
             rows = app.screen.query('SubtaskRow')
             await pilot.click(rows[2])
             await pilot.click(rows[2])

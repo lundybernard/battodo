@@ -17,7 +17,7 @@ from .form_field import FormRow
 from .form_page import FormPage
 from .key_table import names, said, shown_key
 from .keys import FormKeys, Role
-from .models import with_notices
+from .models import short_banner_text
 from .outcome import Outcome
 from .page_screen import (
     Banner,
@@ -51,10 +51,6 @@ class FormScreen(FreshScreen[None]):
         bound('form_banner_down', 'scroll_banner(1)', show=False),
         bound('form_banner_up', 'scroll_banner(-1)', show=False),
     ]
-    # What the form says of the last key, below the notices of a write.
-    _hint = ''
-    # The same of a key that came too soon.
-    _wait = ''
     # The save that waits for the text of a paste.
     _held: TimerHandle | None = None
     # Whether the last key can be a line break: a key of `save` is none.
@@ -123,9 +119,8 @@ class FormScreen(FreshScreen[None]):
         self.show()
 
     def show(self) -> None:
-        """Show what a write says, and the hint of the form."""
-        notices = with_notices(self._session.notices, '')
-        self._banner.show(self._hint, wait=self._wait, above=notices)
+        """Show what a write says."""
+        self._banner.show(short_banner_text(self._session.notices))
 
     def on_key(self, event: Key) -> None:
         """Give the focus back to a field: without it, a letter could quit.
@@ -181,8 +176,7 @@ class FormScreen(FreshScreen[None]):
             return quits
         if role is Role.DROP:
             if self._asked:
-                wait = self._counted(wait_hint(pressed))
-                self._say('', wait)
+                self._say(self._counted(wait_hint(pressed)))
             return False
         self._ends = name not in names('save')
         self._end_line(row, event, role)
@@ -233,11 +227,9 @@ class FormScreen(FreshScreen[None]):
             is_break = role is Role.BREAK and self._ends
             self._broken = here if is_break else None
 
-    def _say(self, hint: str, wait: str = '') -> None:
-        """Show `hint` or `wait`, or none, in place of the last one."""
-        if (hint, wait) != (self._hint, self._wait):
-            self._hint, self._wait = hint, wait
-            self.show()
+    def _say(self, hint: str) -> None:
+        """Show `hint`, or none, in place of the last one."""
+        self._message_row.say(hint)
 
     def action_leave(self) -> None:
         """Go back, or ask for a second key before a typed text goes."""

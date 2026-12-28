@@ -9,6 +9,7 @@ from textual.events import Key
 
 from battodo.tui.app import TodoApp
 from battodo.tui.forms import FormScreen
+from battodo.tui.page_screen import MessageRow
 from battodo.tui.screens import LineList
 from tests.journals import ENVELOPE, a_list, an_import, write_journal
 from tests.sources import empty_dir, source_dir, write
@@ -266,7 +267,7 @@ class EmptyPageTests(IsolatedAsyncioTestCase):
             home = app.screen
             await pilot.press('o')
             opened = isinstance(app.screen, FormScreen)
-            hint = home.query_one('#hint').display
+            hint = home.query_one(MessageRow).line
 
         t.assertEqual(
             note,
@@ -278,7 +279,7 @@ class EmptyPageTests(IsolatedAsyncioTestCase):
             ],
         )
         t.assertEqual(line, 'Chores')
-        t.assertEqual((opened, hint), (True, False))
+        t.assertEqual((opened, hint), (True, ''))
 
     async def test_no_source(t) -> None:
         bare = empty_dir(t)
@@ -308,16 +309,16 @@ class EmptyPageTests(IsolatedAsyncioTestCase):
 
                     async with app.run_test(size=(40, 10)) as pilot:
                         await pilot.press(*first)
-                        before = app.screen.query_one('#hint').display
+                        before = shown(app, '#message')
                         await pilot.press(*pressed)
-                        ret = painted_lines(app, '#hint')
+                        ret = painted_lines(app, '#message')
                         await pilot.press('r')
-                        after = app.screen.query_one('#hint').display
+                        after = shown(app, '#message')
 
                     t.assertEqual(
                         ret, ['No list or task is under the cursor.']
                     )
-                    t.assertEqual((before, after), (False, False))
+                    t.assertEqual((before, after), ('', ''))
 
     async def test_late_lines(t) -> None:
         app = todo_app(t, home_source(t))
@@ -326,9 +327,9 @@ class EmptyPageTests(IsolatedAsyncioTestCase):
             # As after an `enter`, then a key that fills the page.
             app.screen.query_one(LineList).post_message(LineList.NoLine())
             await pilot.pause()
-            ret = app.screen.query_one('#hint').display
+            ret = shown(app, '#message')
 
-        t.assertFalse(ret)
+        t.assertEqual(ret, '')
 
     async def test_moves(t) -> None:
         app = todo_app(t, empty_list(t))
@@ -392,7 +393,8 @@ class RefusalTests(IsolatedAsyncioTestCase):
             banner = app.screen.query_one('Banner').size.height
             lines = app.screen.query_one('LineList').size.height
 
-        # The title, the heading, the columns and the footer take a line each.
+        # The title, the heading, the columns, the footer and the message row
+        # take a line each.
         t.assertEqual((banner, lines), (11, 9))
 
     async def test_banner_keys(t) -> None:

@@ -97,7 +97,7 @@ class EditGuardTests(IsolatedAsyncioTestCase):
                     for time, name in keys:
                         await press_at(pilot, t.start + time, name)
                     await unchanged(pilot)
-                    ret = (forms(app), shown(app, '#banner'))
+                    ret = (forms(app), shown(app, '#message'))
 
                 t.assertEqual(ret, expected)
 
@@ -126,7 +126,7 @@ class EditGuardTests(IsolatedAsyncioTestCase):
             painted_at = t.start
             await press_at(pilot, painted_at, 'e')
             await unchanged(pilot)
-            early = (forms(app), shown(app, '#banner'))
+            early = (forms(app), shown(app, '#message'))
             await press_at(pilot, painted_at + 2, 'e')
             late = forms(app)
 
@@ -213,7 +213,9 @@ class EditGuardTests(IsolatedAsyncioTestCase):
             for time in (5.0, 5.5, 6.5):
                 await press_at(pilot, t.start + time, ' ')
                 await unchanged(pilot)
-                hint = shown(app, '#banner').splitlines()[0]
+                hint = shown(app, '#message')
                 ret.append((hint, len(written(t.source))))
+            banner = shown(app, '#banner').splitlines()[0]
 
-        t.assertEqual(ret, [(WAIT, 1), (WAIT, 1), ("'One' is completed", 2)])
+        t.assertEqual(ret, [(WAIT, 1), (WAIT, 1), ('', 2)])
+        t.assertEqual(banner, "'One' is completed")

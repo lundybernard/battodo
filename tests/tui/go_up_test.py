@@ -73,9 +73,9 @@ class GoUpTests(IsolatedAsyncioTestCase):
                     await pilot.press(key)
                     await unchanged(pilot)
                     code = app.return_code
-                    ret = shown(app, '#hint').strip()
+                    ret = shown(app, '#message').strip()
                     await pilot.press('r')
-                    after = shown(app, '#hint')
+                    after = shown(app, '#message')
 
                 t.assertEqual((code, ret, after), (None, hint, ''))
 
@@ -85,7 +85,7 @@ class GoUpTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press('q')
-            ret = shown(app, '#hint').strip()
+            ret = shown(app, '#message').strip()
 
         t.assertEqual(ret, 'Press f10 to quit.')
 
@@ -123,8 +123,8 @@ class GoUpTests(IsolatedAsyncioTestCase):
                     for n in range(8):
                         app.post_message(key_at(start + n / 64, 'q'))
                     await unchanged(pilot)
-                    # The hint is the first row below the title.
-                    hint = page(app).splitlines()[1].strip()
+                    # The hint is the last row of the screen.
+                    hint = page(app).splitlines()[-1].strip()
                     ret = (app.return_code, pages(app), hint)
 
                 t.assertEqual(ret, (None, ['HomeScreen'], HINT))
@@ -149,7 +149,8 @@ class GoUpTests(IsolatedAsyncioTestCase):
                         before = under_cursor(app)
                         await pilot.press('q')
                         await unchanged(pilot)
-                        ret = (shown(app, '#hint').strip(), under_cursor(app))
+                        line = shown(app, '#message').strip()
+                        ret = (line, under_cursor(app))
 
                     t.assertNotEqual(before, '')
                     t.assertEqual(ret, (HINT, before))

@@ -147,7 +147,7 @@ class SubtaskFormTests(IsolatedAsyncioTestCase):
             empty = (len(app.screen_stack), under_cursor(app))
             await pilot.press('o', 'a', 'escape')
             await unchanged(pilot)
-            asked = (forms(app), shown(app, '#banner'))
+            asked = (forms(app), shown(app, '#message'))
 
         t.assertEqual(empty, (2, ('[ ] Two', 'painted')))
         t.assertEqual(asked, (1, 'press escape again to drop what you typed'))
@@ -160,7 +160,7 @@ class SubtaskFormTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press(*OPEN, 'a', 'enter')
-            again = shown(app, '#banner')
+            again = shown(app, '#message')
             await fill(pilot, 'a\x1b')
             replaced = ' '.join(shown(app, '#replaced').split())
 
@@ -276,7 +276,7 @@ class SubtaskAddTests(IsolatedAsyncioTestCase):
             await send(pilot)
             await unchanged(pilot)
             ret = (typed(app), focused(app), labels(app))
-            banner = shown(app, '#banner')
+            banner = shown(app, '#message')
 
         t.assertEqual(
             ret,

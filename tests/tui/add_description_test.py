@@ -116,7 +116,7 @@ class AddDescriptionTests(IsolatedAsyncioTestCase):
             text = box.raw_text
             await pilot.press('escape')
             await unchanged(pilot)
-            left = (forms(app), shown(app, '#banner'))
+            left = (forms(app), shown(app, '#message'))
             await pilot.press('tab')
             field = focused(app)
 

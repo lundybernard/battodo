@@ -163,7 +163,7 @@ class EditFormTests(IsolatedAsyncioTestCase):
                         await fill(pilot, *STORED)
                     await pilot.press('escape')
                     await unchanged(pilot)
-                    ret = (forms(app), shown(app, '#banner'))
+                    ret = (forms(app), shown(app, '#message'))
 
                 t.assertEqual(ret, expected)
                 t.assertEqual(file_texts(t.source), before)
@@ -175,7 +175,7 @@ class EditFormTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press(*OPEN, 'a', 'enter')
-            ret = shown(app, '#banner')
+            ret = shown(app, '#message')
 
         t.assertEqual(ret, 'press enter again to save the task')
 
@@ -346,7 +346,7 @@ class EditWriteTests(IsolatedAsyncioTestCase):
             await pilot.press(*OPEN)
             await send(pilot)
             await unchanged(pilot)
-            ret = (shown(app, '#banner'), forms(app), labels(app))
+            ret = (shown(app, '#message'), forms(app), labels(app))
 
         t.assertEqual(ret, (NO_CHANGE, 1, LABELS))
         edit.assert_not_called()
@@ -362,7 +362,7 @@ class EditWriteTests(IsolatedAsyncioTestCase):
             await send(pilot)
             await unchanged(pilot)
             ret = (focused(app), labels(app))
-            banner = shown(app, '#banner')
+            banner = shown(app, '#message')
 
         t.assertEqual(ret, (0, ['Title !', *LABELS[1:]]))
         t.assertEqual(banner, 'a title is needed: type one, then press enter')
