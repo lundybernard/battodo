@@ -59,7 +59,8 @@ class TodoApp(App[None]):
     _asker: PageScreen | FormScreen
     # Whether the user quit while a write ran.
     _quits = False
-    # Whether the last key is the Enter that sent a form, or a repeat of it.
+    # Whether each key after the one that saved a form is an Enter that comes
+    # too soon after the key before it.
     _sent = False
 
     def __init__(self, session: Session) -> None:
@@ -134,7 +135,7 @@ class TodoApp(App[None]):
         A form gives its keys here too: they do not pass `on_key`.
         """
         if isinstance(self._top, FormScreen):
-            # The Enter that sends a form opens no page.
+            # An Enter in a form, such as one after its save, opens no page.
             self._tick_keys.note_text(key.time)
         else:
             self._tick_keys.note(
