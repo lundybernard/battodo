@@ -4,6 +4,7 @@ from asyncio import TimerHandle, get_running_loop
 from collections.abc import Callable
 from math import inf
 from typing import Any, ClassVar
+from weakref import WeakSet
 
 from textual.app import ComposeResult
 from textual.binding import BindingType
@@ -72,9 +73,6 @@ class FormScreen(FreshScreen[None]):
     # What the last key asked for, `leave` or `quit`: only a second key of the
     # same action confirms it.
     _asked = ''
-    # The last key that came through a row. A key can come to the form alone,
-    # also while a field has the focus: the key before it can give the focus.
-    _received: Key | None = None
 
     class Sent(Message):
         """The user sends the form on `screen`: `work` writes its change."""
@@ -107,6 +105,10 @@ class FormScreen(FreshScreen[None]):
         self._reduced = Static(Content(_REDUCED), id='reduced')
         self._reduced.display = False
         self._keys = FormKeys()
+        # The keys that came through a row. A key can come to the form alone,
+        # also while a line or a field has the focus: the key before it can
+        # give the focus.
+        self._received: WeakSet[Key] = WeakSet()
 
     def compose(self) -> ComposeResult:
         """The widgets of the screen. A form that is too high scrolls."""
@@ -144,15 +146,16 @@ class FormScreen(FreshScreen[None]):
 
         The key only does that, and takes the question back. After a focus
         report of the terminal, Textual gives the focus back itself, and the
-        first key counts. A key that quits does the same as in a field.
+        first key counts. A key that quits does the same as in a field. Every
+        other key that comes to the form alone does nothing.
         """
-        if event is self._received:
+        if event in self._received:
             return
         if _quits(event):
             self._rows[0].takes(event)
-        elif self.focused is None:
+        else:
             event.stop()
-            if self.is_fresh(event):
+            if self.focused is None and self.is_fresh(event):
                 self._take_back()
                 self.action_next_field()
 
@@ -167,7 +170,7 @@ class FormScreen(FreshScreen[None]):
         A key can still wait for the row after the form is gone.
         """
         if isinstance(event, Key):
-            self._received = event
+            self._received.add(event)
             self._note(event)
         if not (self.is_active and self.is_fresh(event)):
             return False

@@ -175,16 +175,24 @@ class ReceiveTests(TestCase):
 
         # The program notes each key.
         for name, event, received, calls in (
-            ('a key', letter, letter, [call(letter)]),
-            ('a paste is no key', paste, None, []),
+            ('a key', letter, [letter], [call(letter)]),
+            ('a paste is no key', paste, [], []),
         ):
             with t.subTest(name):
                 form = receiving_form()
 
                 form._receive(form_field(), event)
 
-                t.assertIs(form._received, received)
+                t.assertEqual(list(form._received), received)
                 t.assertEqual(form._note.mock_calls, calls)
+
+        with t.subTest('two keys that arrive together'):
+            form, second = receiving_form(), a_letter()
+
+            for event in (letter, second):
+                form._receive(form_field(), event)
+
+            t.assertEqual(set(form._received), {letter, second})
 
         # The role depends on the name, the time and the field.
         for name, event, lines in (
@@ -490,7 +498,7 @@ class ReceiveTests(TestCase):
                 ret = form._receive(form_field(), letter)
 
                 t.assertIs(ret, False)
-                t.assertIs(form._received, letter)
+                t.assertEqual(list(form._received), [letter])
                 form._keys.role.assert_not_called()
         t.is_active.return_value = True
 
