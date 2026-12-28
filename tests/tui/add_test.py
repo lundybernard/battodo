@@ -208,7 +208,7 @@ class AddTests(IsolatedAsyncioTestCase):
                     ret = (typed(app), focused(app), labels(app))
                     banner = shown(app, '#banner')
                     refused = added(source)
-                    # The next Enter counts after another key.
+                    # The next save counts after another key.
                     await fill(pilot, *FULL)
                     await pilot.press('end')
                     await send(pilot)

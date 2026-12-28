@@ -31,7 +31,7 @@ class EditChangeTests(IsolatedAsyncioTestCase):
     async def test_changed(t) -> None:
         no_burst(t)
         no_quiet_time(t)
-        # A second Enter counts at once.
+        # A second save counts at once.
         t.enterContext(patch('battodo.tui.keys.REPEAT', 0.0))
         title, due, priority, *rest = STORED
         for label, texts, task, name, filled, held in (
@@ -159,7 +159,7 @@ class EditChangeTests(IsolatedAsyncioTestCase):
     async def test_same_value(t) -> None:
         no_burst(t)
         no_quiet_time(t)
-        # A second Enter counts at once.
+        # A second save counts at once.
         t.enterContext(patch('battodo.tui.keys.REPEAT', 0.0))
         source = source_dir(t)
         write(source, 'a-list', TASK, *THREE)

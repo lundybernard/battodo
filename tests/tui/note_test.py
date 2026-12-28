@@ -214,7 +214,7 @@ class NoteAddTests(IsolatedAsyncioTestCase):
             ret = (typed(app), labels(app))
             banner = shown(app, '#banner')
             refused = written(t.source)
-            # The next Enter counts after another key.
+            # The next save counts after another key.
             await fill(pilot, 'A note')
             await pilot.press('end')
             await send(pilot)
@@ -262,7 +262,7 @@ class NoteAddTests(IsolatedAsyncioTestCase):
                 t.assertEqual(written(t.source), [])
 
     async def test_task_changed(t) -> None:
-        # A second Enter counts at once.
+        # A second save counts at once.
         t.enterContext(patch('battodo.tui.keys.REPEAT', 0.0))
         renamed = TASK.replace('A task', 'A [b]chore')
         for label, name, task, title in (
@@ -317,7 +317,7 @@ class NoteAddTests(IsolatedAsyncioTestCase):
             ret = (typed(app), labels(app))
             banner = shown(app, '#banner')
             refused = written(t.source)
-            # The next Enter counts after another key.
+            # The next save counts after another key.
             await pilot.press('end')
             await send(pilot)
 

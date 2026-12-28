@@ -199,7 +199,7 @@ class NoteSubtaskAddTests(IsolatedAsyncioTestCase):
                 t.assertEqual(written(t.source), [])
 
     async def test_subtask_changed(t) -> None:
-        # A second Enter counts at once.
+        # A second save counts at once.
         t.enterContext(patch('battodo.tui.keys.REPEAT', 0.0))
         one, two, three = THREE
         for label, name, line, title in (
