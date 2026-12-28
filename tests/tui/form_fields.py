@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 from textual.pilot import Pilot
 from textual.screen import Screen
+from textual.widgets import Input, TextArea
 
 from battodo.tui.app import TodoApp
 from battodo.tui.form_field import FormRow
@@ -55,6 +56,13 @@ async def fill(pilot: Pilot[None], *texts: str) -> None:
     for row, text in zip(pilot.app.screen.query(FormRow), texts):
         row.fill(text)
     await pilot.pause()
+
+
+async def edit(pilot: Pilot[None]) -> None:
+    """Start the edit of the line with the focus, at any speed of the test."""
+    with patch('battodo.tui.keys._BURST', 0.0):
+        await pilot.press('enter')
+        await until(lambda: isinstance(pilot.app.focused, (Input, TextArea)))
 
 
 async def send(pilot: Pilot[None], key: str = 'ctrl+s') -> None:
