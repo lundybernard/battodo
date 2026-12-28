@@ -280,6 +280,7 @@ neither reason can go stale, and nothing reports it.
   | List | `list`, `cursor`, `cell_row`, `shown_text`, `look`, `page_ask` |
   | Task page | `task`, `outline`, `tick`, `tick_hint`, `shown_text`, `look` |
   | Task page, a text that gets its height late | `late_text` |
+  | Task page and help, a text that gets shorter | `shrink` |
   | Task page, a ticked subtask | `reopen` |
   | History | `history`, `history_subtask`, `look` |
   | Help | `help`, `look` |
