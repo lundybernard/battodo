@@ -12,8 +12,9 @@ from battodo.tui.app import TodoApp
 from tests.sources import source_dir, write
 
 from .apps import painted, todo_app
-from .closes import after_real_keys
+from .closes import after_real_keys, written
 from .message_row_test import SIZES
+from .outline_test import TASK, THREE
 from .tick_test import press_at
 
 
@@ -120,6 +121,68 @@ class MessageLineTests(IsolatedAsyncioTestCase):
                     t.assertEqual(last, '' if case.clears else line)
                     t.assertEqual((during, after), (before, before))
                     t.assertIn(case.cursor, before[0])
+
+    async def test_space_out_of_view(t) -> None:
+        # The line goes away at the `g`, and the text goes to its title.
+        source = source_dir(t)
+        text = ['      A line of the description'] * 10
+        write(source, 'a-list', TASK, *text, *THREE)
+        app = todo_app(t, source)
+        start = after_real_keys()
+
+        async with app.run_test(size=(60, 15)) as pilot:
+            for time, key in ((0, 'j'), (3, 'enter'), (6, 'r')):
+                await press_at(pilot, start + time, key)
+            await press_at(pilot, start + 6.125, 'space')
+            line = painted(app, '#message').strip()
+            await press_at(pilot, start + 9, 'g')
+            title, _ = content(app)
+            await press_at(pilot, start + 12, 'space')
+            ret, _ = content(app)
+            count = len(written(source))
+
+        t.assertEqual(line, CASES['a tick'].line)
+        t.assertNotIn('[ ] One', title)
+        t.assertIn('[ ] One', ret)
+        t.assertEqual(count, 0)
+
+    async def test_down_after_line(t) -> None:
+        # The line moved no text, so the next keys act as they do without it.
+        text = ['      A line of the description'] * 10
+        tall = THREE[0].replace('One', ' '.join(['x' * 47] * 12))
+        for label, lines, name, keys, expected in (
+            (
+                'a long description',
+                (*text, *THREE),
+                'a task',
+                ('g', 'j', 'space', 'space'),
+                ['task/st01ab'],
+            ),
+            (
+                'the first subtask is as tall as the page',
+                (tall, *THREE[1:]),
+                'a list',
+                ('j', 'space', 'space'),
+                ['task/st02ab'],
+            ),
+        ):
+            with t.subTest(label):
+                source = source_dir(t)
+                write(source, 'a-list', TASK, *lines)
+                app = todo_app(t, source)
+                start = after_real_keys()
+
+                async with app.run_test(size=(60, 15)) as pilot:
+                    for time, key in ((0, 'j'), (3, 'enter'), (6, 'r')):
+                        await press_at(pilot, start + time, key)
+                    await press_at(pilot, start + 6.125, CASES[name].key)
+                    line = painted(app, '#message').strip()
+                    for time, key in enumerate(keys, 3):
+                        await press_at(pilot, start + time * 3, key)
+                    ret = [task for _, task, *_ in written(source)]
+
+                t.assertEqual(line, CASES[name].line)
+                t.assertEqual(ret, expected)
 
 
 def content(app: TodoApp) -> tuple[str, list[tuple[Region, Offset]]]:
