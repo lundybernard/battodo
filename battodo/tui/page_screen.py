@@ -227,6 +227,15 @@ class TextScroll(VerticalScroll):
         bound('last', 'scroll_end'),
     ]
 
+    # Workaround for a fault of Textual:
+    # When a text gets shorter, Textual keeps the old target of the scroll. The
+    # next key counts from that target. Remove this override, and its guard
+    # test, when the locked Textual holds the fix.
+    def watch_scroll_y(self, old_value: float, new_value: float) -> None:
+        """Keep the target of the scroll inside the text."""
+        super().watch_scroll_y(old_value, new_value)
+        self.scroll_target_y = min(self.scroll_target_y, self.max_scroll_y)
+
 
 class Banner(VerticalScroll, can_focus=False):
     """The warnings and the refusal of a page. It is empty without one."""
