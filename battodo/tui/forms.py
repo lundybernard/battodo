@@ -36,6 +36,15 @@ from .session import Session
 _TEXT_ROLES = (Role.PASS_AFTER_BREAK, Role.BREAK, Role.LINE)
 # A paste stands in the row of the keys under this name.
 _PASTE = 'paste'
+# Textual moves the focus by these keys on every screen.
+_TABS = ('tab', 'shift+tab')
+# The action of each row of the key table that `FormScreen` binds.
+_ACTIONS = {
+    'next_field': 'next_field',
+    'previous_field': 'previous_field',
+    'form_banner_down': 'scroll_banner(1)',
+    'form_banner_up': 'scroll_banner(-1)',
+}
 _AGAIN = 'press {leave} again to drop what you typed'
 # It names the key that the user pressed.
 _QUIT_AGAIN = 'a change is not saved: press {key} again to quit without it'
@@ -52,10 +61,7 @@ class FormScreen(FreshScreen[None]):
     """
 
     BINDINGS: ClassVar[list[BindingType]] = [
-        bound('next_field', 'next_field', show=False),
-        bound('previous_field', 'previous_field', show=False),
-        bound('form_banner_down', 'scroll_banner(1)', show=False),
-        bound('form_banner_up', 'scroll_banner(-1)', show=False),
+        bound(row, action, show=False) for row, action in _ACTIONS.items()
     ]
     # The timer and the action of a key that waits for the text of a paste.
     _held: tuple[TimerHandle, Callable[[], object]] | None = None
@@ -194,7 +200,7 @@ class FormScreen(FreshScreen[None]):
             goes_on = self._edit(row, event, role)
         else:
             goes_on = self._navigate(event, role)
-        return goes_on and not copied
+        return goes_on and not (copied or _is_free_tab(name))
 
     @property
     def _edits(self) -> bool:
@@ -474,6 +480,11 @@ class FormScreen(FreshScreen[None]):
 def _name(event: Key | Paste) -> str:
     """The name of a key, or the one that stands for a paste."""
     return event.key if isinstance(event, Key) else _PASTE
+
+
+def _is_free_tab(name: str) -> bool:
+    """Whether only Textual would move the focus by the key `name`."""
+    return name in _TABS and name not in names(*_ACTIONS)
 
 
 def _quits(event: Key | Paste) -> bool:
