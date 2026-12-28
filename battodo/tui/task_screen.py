@@ -1,6 +1,7 @@
 """The screen of one task: a widget module, as `screens.py` is."""
 
 from collections.abc import Callable, Iterable, Sequence
+from math import inf
 from typing import Any, ClassVar
 
 from textual.app import ComposeResult
@@ -308,6 +309,10 @@ class TaskText(TextScroll):
         it, only another outline or another size of the terminal brings it
         back.
         """
+        if self._is_away:
+            # No place counts as that of the last jump: the user can scroll back
+            # to it.
+            self._revealed_y = inf
         if self._shows_cursor and not self.app.animator.is_being_animated(
             self, 'scroll_y'
         ):
@@ -319,6 +324,14 @@ class TaskText(TextScroll):
         # A move of the task to another list changes each line, and no row.
         if _rows(before) != _rows(self._outline):
             self._show_outline(before)
+
+    @property
+    def _is_away(self) -> bool:
+        """Whether the user has scrolled the cursor off the screen."""
+        return not self._shows_cursor and self._revealed_y not in (
+            None,
+            self.scroll_target_y,
+        )
 
     @property
     def _shows_cursor(self) -> bool:
@@ -346,6 +359,13 @@ class TaskText(TextScroll):
         """Keep the cursor on the screen: a scroll can run before a layout."""
         if self.scroll_target_y == self._revealed_y:
             self.reveal_cursor()
+
+    def watch_virtual_size(self) -> None:
+        """Keep the cursor on the screen after a change of the text height.
+
+        Textual sends no resize.
+        """
+        self.on_resize()
 
     def _show_outline(self, before: Sequence[OutlineLine]) -> None:
         """Show a row for each line, and keep the cursor on that of `before`."""

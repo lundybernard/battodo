@@ -32,6 +32,8 @@ class LateTextTests(IsolatedAsyncioTestCase):
             ('longer, small screen', (60, 20), ['G'], (1, 30), (0, 26), three),
             ('shorter, first line', (80, 24), ['jk'], (60, 1), (51, 12), one),
             ('shorter, last line', (80, 24), ['G'], (60, 1), (52, 14), three),
+            ('stays in view', (80, 24), ['G'], (30, 20), (22, 22), three),
+            ('scrolled away', (80, 24), [page], (1, 5), (22, 22), cut),
             # The user scrolls back to where the first jump took the text.
             ('scrolled back', (80, 24), [page, 'g'], (1, 40, 45), (0, 0), cut),
         ):
