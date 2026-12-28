@@ -23,6 +23,19 @@ Banner, LinePane > #hint {
     color: $text-warning;
 }
 
+/* In a light theme, `$text-warning` can have too little contrast here. */
+Banner:light, LinePane > #hint:light {
+    color: $text;
+}
+
+/* An ANSI colour has no tint, and the terminal picks it. Only the reverse of
+ * the page is sure to be readable. */
+Banner:ansi, LinePane > #hint:ansi {
+    background: $background;
+    color: $text;
+    text-style: reverse;
+}
+
 Banner {
     height: auto;
     max-height: 50%;
