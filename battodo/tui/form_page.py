@@ -351,7 +351,11 @@ class AnnotationPage(FormPage[Annotation]):
     def _holder(self) -> tuple[Entry, ...]:
         """What names the task."""
         return (
-            Entry(mark('task'), one_line(self.change.title), is_cut=True),
+            Entry(
+                mark(self.change.holder),
+                one_line(self.change.title),
+                is_cut=True,
+            ),
             self._list,
         )
 

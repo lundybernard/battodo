@@ -366,7 +366,12 @@ class Session:
         item = get_item(
             self._conf, self._now, selector=annotation.task_id, exact_id=True
         )
-        return Annotation.of_task(item.category, item.node, annotation.text)
+        return Annotation.of_task(
+            item.category,
+            item.node,
+            annotation.text,
+            is_subtask=annotation.is_subtask,
+        )
 
     def _write_annotation(self, annotation: Annotation) -> TaskReceipt:
         """Write the note on the exact task."""

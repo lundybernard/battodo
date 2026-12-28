@@ -43,11 +43,24 @@ _WAIT_HINTS = {
     'edit': 'Wait two seconds, then press {edit} again.',
     'edit_subtask': 'Wait two seconds, then press {edit_subtask} again.',
     'note': 'Wait a moment, then press {note} again.',
+    'note_subtask': 'Wait a moment, then press {note_subtask} again.',
 }
-_NO_SUBTASK = (
-    'this task has no subtask to change: press {edit} to change the task '
-    'itself'
-)
+# What the page says of a key for the subtask under the cursor, by the action
+# of the key: in a task without a subtask, and after a read moved the cursor.
+_NO_SUBTASK = {
+    'edit_subtask': (
+        'this task has no subtask to change: press {edit} to change the task '
+        'itself'
+    ),
+    'note_subtask': (
+        'this task has no subtask: press {note} to add a note to the task '
+        'itself'
+    ),
+}
+_STEPS = {
+    'edit_subtask': 'wait two seconds and press {edit_subtask}',
+    'note_subtask': 'wait a moment and press {note_subtask}',
+}
 _MOVED = (
     'the list changed, and the cursor stands on another subtask: look at it, '
     'then {step} again.'
@@ -69,6 +82,7 @@ class TaskScreen(PageScreen):
         bound('edit', 'edit'),
         bound('edit_subtask', 'edit_subtask', show=False),
         bound('note', 'note', show=False),
+        bound('note_subtask', 'note_subtask', show=False),
         bound('add', 'add'),
         bound('done', 'close(False)'),
         bound('scratch', 'close(True)'),
@@ -196,20 +210,46 @@ class TaskScreen(PageScreen):
 
     def action_edit_subtask(self) -> None:
         """Ask for the form of the subtask under the cursor, or say why not."""
+        subtask = self._chosen_subtask('edit_subtask')
+        if subtask:
+            self._post(
+                self.EditAsked(self, subtask.edit), subtask.edit_refusal
+            )
+
+    def _chosen_subtask(self, row: str) -> OutlineLine | None:
+        """The subtask under the cursor, or None if the user did not choose it.
+
+        The page says why it gives None, but for a task that is not open.
+        `row` is the action of the key.
+        """
         subtask = self._text.subtask
         if subtask is None:
             if self._page.edit:
-                self._tell(said(_NO_SUBTASK))
-        elif not self._text.is_chosen(subtask):
-            self._ask_again(said('wait two seconds and press {edit_subtask}'))
-        elif subtask.edit_refusal:
-            self._tell(subtask.edit_refusal)
+                self._tell(said(_NO_SUBTASK[row]))
+            return None
+        if not self._text.is_chosen(subtask):
+            self._ask_again(said(_STEPS[row]))
+            return None
+        return subtask
+
+    def _post(self, asked: Message, refusal: str) -> None:
+        """Ask the program for a form, or say why there is none."""
+        if refusal:
+            self._tell(refusal)
         else:
-            self.post_message(self.EditAsked(self, subtask.edit))
+            self.post_message(asked)
 
     def action_note(self) -> None:
         """Ask the program for the form of a new note, or say why not."""
         self._ask(self._page.annotation, self.NoteAsked)
+
+    def action_note_subtask(self) -> None:
+        """Ask for the form of a note on the subtask, or say why not."""
+        subtask = self._chosen_subtask('note_subtask')
+        if subtask:
+            self._post(
+                self.NoteAsked(self, subtask.annotation), subtask.note_refusal
+            )
 
     def _ask(
         self,
@@ -217,12 +257,8 @@ class TaskScreen(PageScreen):
         asked: Callable[['TaskScreen', Any], Message],
     ) -> None:
         """Ask for the form of `change`, if the task is open and has an id."""
-        if change is None:
-            return
-        if change.refusal:
-            self._tell(change.refusal)
-        else:
-            self.post_message(asked(self, change))
+        if change:
+            self._post(asked(self, change), change.refusal)
 
     def action_history(self) -> None:
         """Open the history of the task, or say why there is none.

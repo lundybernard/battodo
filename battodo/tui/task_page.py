@@ -369,12 +369,21 @@ class OutlineLine:
     @property
     def note_refusal(self) -> str:
         """Why the line takes no note, as raw text, or nothing if it does."""
-        raise NotImplementedError
+        if not self.is_open:
+            return (
+                f'{self._name} is ticked already: this page adds no note to it'
+            )
+        return self.annotation.refusal
 
     @property
     def annotation(self) -> Annotation:
         """A new note on the subtask of the line."""
-        raise NotImplementedError
+        return Annotation(
+            self.closing.list_name,
+            self.closing.task_id,
+            self.closing.title,
+            is_subtask=True,
+        )
 
     @property
     def _name(self) -> str:

@@ -52,7 +52,13 @@ class Annotation:
         is_subtask: bool = False,
     ) -> 'Annotation':
         """The note on a task as one read of its list holds the task."""
-        return cls(list_name, task.task_id or '', task.title, text)
+        return cls(
+            list_name,
+            task.task_id or '',
+            task.title,
+            text,
+            is_subtask=is_subtask,
+        )
 
     @property
     def kind(self) -> str:
@@ -62,7 +68,7 @@ class Annotation:
     @property
     def holder(self) -> str:
         """What gets the note, as one word."""
-        raise NotImplementedError
+        return 'subtask' if self.is_subtask else 'task'
 
     @property
     def refusal(self) -> str:
@@ -97,9 +103,9 @@ class Annotation:
         it.
         """
         message = (
-            'the note is not added: the title or the list of its task '
-            f'changed. {said(AGAIN)} to add it to the task {self._name} of '
-            f'the list {quoted(self.list_name)}'
+            'the note is not added: the title or the list of its '
+            f'{self.holder} changed. {said(AGAIN)} to add it to the '
+            f'{self.holder} {self._name} of the list {quoted(self.list_name)}'
         )
         return Outcome(False, self.list_name, (message,), asks=self)
 
@@ -107,10 +113,17 @@ class Annotation:
         """The outcome of any other error, which can follow the write."""
         message = (
             f'the note on {self._name} can be in the journal or not: '
-            f'{error_text(error)}; look at the task before you send the form '
-            'again'
+            f'{error_text(error)}; look at {self._record_place} before you '
+            'send the form again'
         )
         return Outcome(False, self.list_name, (message,))
+
+    @property
+    def _record_place(self) -> str:
+        """What shows the note. No page shows the notes of a subtask."""
+        if self.is_subtask:
+            return 'the history of the subtask on the command line'
+        return 'the task'
 
     def after_write(self, receipt: TaskReceipt) -> Outcome:
         """The outcome of a write that is done, with each of its warnings."""
