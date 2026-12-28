@@ -4,11 +4,12 @@ Not named `*_test.py`, so the discovery pattern imports it without
 collecting it.
 """
 
-from asyncio import sleep, timeout
+from asyncio import TimerHandle, get_running_loop, sleep, timeout
 from collections.abc import Callable
 from json import loads
 from pathlib import Path
 from time import monotonic
+from typing import Any
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import patch
 
@@ -23,6 +24,8 @@ from tests.sources import source_dir, write
 
 # Only a failure takes this time, in seconds.
 _LIMIT = 10.0
+# The modules whose callbacks end a sleep and a time limit of asyncio.
+_SLEEPS = ('asyncio.futures', 'asyncio.timeouts')
 
 
 async def settled(pilot: Pilot[None]) -> None:
@@ -54,12 +57,38 @@ def _writes(pilot: Pilot[None]) -> bool:
 async def unchanged(pilot: Pilot[None]) -> None:
     """Wait for what a key can still start, before a test of an absence.
 
-    `settled` does not see a timer. The 0.1 s is longer than the one timer
-    of the program: an Enter in a form waits 0.05 s.
+    `settled` does not see a timer, such as the one that holds an Enter in a
+    form. `tests/integration/timer_test.py` pins each delay of the program.
+
+    Raises
+    ------
+    TimeoutError
+        If a timer is still open at the limit.
     """
-    await settled(pilot)
-    await sleep(0.1)
-    await settled(pilot)
+    end = monotonic() + _LIMIT
+    busy = True
+    # A timer that is due can still have to run, and can start a write or
+    # another timer.
+    while busy or _timers():
+        timers = _timers()
+        if timers and monotonic() > end:
+            raise TimeoutError(f'still open after {_LIMIT} s: {timers}')
+        busy = bool(timers)
+        await settled(pilot)
+
+
+def _timers() -> list[TimerHandle]:
+    """Each open timer of the loop, but for the sleeps and the time limits.
+
+    Textual sleeps by asyncio, so no timer of Textual counts.
+    """
+    loop: Any = get_running_loop()
+    return [
+        each
+        for each in loop._scheduled
+            if not each.cancelled()
+            and each._callback.__module__ not in _SLEEPS
+    ]  # fmt: skip
 
 
 async def until(holds: Callable[[], bool]) -> None:

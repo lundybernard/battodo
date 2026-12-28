@@ -330,6 +330,15 @@ neither reason can go stale, and nothing reports it.
   test that builds a small `App` of its own keeps the period of Textual. A
   test that needs the period of Textual to catch its fault sets it, as
   `ListScreenTests.test_fast_keys` does.
+- A driven test of an absence waits with `unchanged` of
+  `tests/tui/closes.py`. It waits for each write, and for each timer that the
+  program starts by `call_later` or `call_at` of the event loop. It does not
+  wait for another delay, such as `set_timer` of Textual or a task. So
+  `tests/integration/timer_test.py` fails for a new use in `battodo/tui/` of
+  a name in its list `NAMES`: teach `unchanged` the delay, or state in that
+  test why the screen cannot change through it. Neither sees a late effect
+  that starts outside `battodo/tui/`, or inside a dependency, without one of
+  these names.
 - The unit suite runs without Textual. A widget module, which imports
   Textual as `battodo/tui/app.py` does, has its tests in `tests/tui/` and
   a line in the coverage `omit` list of `pyproject.toml`. The other
