@@ -1,9 +1,10 @@
-"""End-to-end tests of the lines and the cursor of a description box."""
+"""Tests of the lines and the cursor of a description box."""
 
-from unittest import IsolatedAsyncioTestCase
-from unittest.mock import call, patch
+from unittest import IsolatedAsyncioTestCase, TestCase
+from unittest.mock import Mock, PropertyMock, call, patch, sentinel
 
 from textual.events import Paste
+from textual.geometry import Offset, Region
 from textual.pilot import Pilot
 
 from battodo.tui.form_box import FormBox
@@ -260,6 +261,78 @@ class FormBoxTests(IsolatedAsyncioTestCase):
 
         t.assertEqual((ret, calls), ('shown', [call('b')]))
         t.assertEqual(some, ['b', 'c'])
+
+
+class CursorTests(TestCase):
+    """Contract tests for the cursor of battodo.tui.form_box.FormBox."""
+
+    def setUp(t) -> None:
+        field = Mock(spec=['text', 'hint'], text='', hint='')
+        t.box = FormBox(field, sentinel.receive)
+        t.app = Mock(spec=['focused', 'animator', 'cursor_position'])
+        t.app.animator = Mock(spec=['force_stop_animation'])
+        t.form = Mock(
+            spec=['scroll_to_region', 'scroll_offset', 'content_region']
+        )
+        t.set('app', t.app)
+        t.set('_form', t.form)
+
+    def set(t, name: str, value: object) -> None:
+        """Give the box a value that it reads from its place in a program."""
+        t.enterContext(patch.object(FormBox, name, value))
+
+    def test__show_cursor(t) -> None:
+        steps = Mock(spec=['show', 'stop', 'scroll', 'place'])
+        steps.place = PropertyMock(return_value=sentinel.place)
+        show = patch.object(FormBox, 'scroll_cursor_visible', autospec=True)
+        # The function of `autospec` has no `reset_mock` that `steps` can call.
+        steps.attach_mock(t.enterContext(show).mock, 'show')
+        t.app.animator.force_stop_animation = steps.stop
+        t.form.scroll_to_region = steps.scroll
+        t.set('_cursor_line', sentinel.line)
+        t.set('_cursor_place', steps.place)
+
+        with t.subTest('the box has the focus'):
+            t.app.focused = t.box
+
+            t.box._show_cursor()
+
+            # The place counts the scroll of the form, so the box reads it last.
+            t.assertEqual(
+                steps.mock_calls,
+                [
+                    call.show(t.box),
+                    call.stop(t.form, 'scroll_y'),
+                    call.scroll(sentinel.line, animate=False, immediate=True),
+                    call.place(),
+                ],
+            )
+            t.assertEqual(t.app.cursor_position, sentinel.place)
+
+        for label, focused_field in (
+            ('another field has the focus', sentinel.other_field),
+            ('no field has the focus', None),
+        ):
+            with t.subTest(label):
+                steps.reset_mock()
+                t.app.focused = focused_field
+                t.app.cursor_position = sentinel.kept_place
+
+                t.box._show_cursor()
+
+                t.assertEqual(steps.mock_calls, [])
+                t.assertEqual(t.app.cursor_position, sentinel.kept_place)
+
+    def test__cursor_place(t) -> None:
+        t.form.scroll_offset = Offset(0, 3)
+        t.form.content_region = Region(1, 2, 38, 7)
+        t.set('_cursor_line', Region(1, 9, 38, 1))
+        # The row is that of the last layout, before the scroll.
+        t.set('cursor_screen_offset', Offset(14, 11))
+
+        ret = t.box._cursor_place
+
+        t.assertEqual(ret, (14, 8))
 
 
 async def opened(
