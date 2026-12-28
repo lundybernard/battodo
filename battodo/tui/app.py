@@ -125,7 +125,7 @@ class TodoApp(App[None]):
             event.prevent_default()
         elif isinstance(self._top, TaskScreen):
             self._guard_tick(event, self._top)
-        elif isinstance(self._top, QuestionScreen | LineScreen):
+        elif isinstance(self._top, QuestionScreen | LineScreen | HelpScreen):
             self._top.accept()
 
     def _note(self, key: Key) -> bool:
@@ -165,8 +165,10 @@ class TodoApp(App[None]):
             screen.refuse_tick(after_text=self._tick_keys.follows_text)
 
     def on_paste(self, event: Paste) -> None:
-        """Keep a paste as a text: no key ticks right after it."""
+        """Keep a paste as a text, so no key ticks right after it."""
         self._tick_keys.note_text(event.time)
+        if isinstance(self._top, PageScreen):
+            self._top.refuse_paste()
 
     @property
     def _top(self) -> Screen[Any] | None:

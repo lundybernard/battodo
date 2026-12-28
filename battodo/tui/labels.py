@@ -35,10 +35,10 @@ LABELS = {
 # before the last tick joins several rows. `counted` puts a number in `{count}`.
 # The last rows are the next step on an empty home page, the text for a key
 # without a line, the one for a key that goes back from the home page, the two
-# for a key and a paste on a line of a form, the one for a key that can be a
-# part of a paste in a field, the one for a key that leaves a changed field,
-# the one for a key that leaves only an unchanged form, and the one for a
-# missing source.
+# for a key and a paste on a line of a form, the one for a paste on a page, the
+# one for a key that can be a part of a paste in a field, the one for a key that
+# leaves a changed field, the one for a key that leaves only an unchanged form,
+# and the one for a missing source.
 # `said` puts a key in a name such as `{add}`. A form puts the label of a field
 # in `{label}`.
 HEADINGS = {
@@ -95,6 +95,7 @@ HEADINGS = {
     'paste_refused': (
         'Nothing is pasted. Press {edit_line} to edit this line first.'
     ),
+    'page_paste': 'Nothing is pasted: a page takes no text.',
     'end_again': 'Press {end_line} again to end the edit.',
     'field_not_saved': '{label} is changed, but not saved. {save} saves.',
     'form_not_saved': (

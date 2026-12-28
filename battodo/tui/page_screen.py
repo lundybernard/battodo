@@ -232,6 +232,10 @@ class PageScreen(FreshScreen[None]):
         self.show()
         self._answer('read_again')
 
+    def refuse_paste(self) -> None:
+        """Say that a paste changes nothing."""
+        self._answer('page_paste')
+
     def _answer(self, row: str) -> None:
         """Say a row of `HEADINGS`, until the page takes another key."""
         self._answered = said(HEADINGS[row])
