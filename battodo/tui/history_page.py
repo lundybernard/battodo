@@ -15,7 +15,7 @@ from ..journal import (
     UPDATED_EVENT,
 )
 from .history_event import HistoryEvent
-from .labels import HEADINGS, LABELS
+from .labels import HEADINGS, HEADLINES, LABELS
 from .models import messages, short_banner_text
 from .session import Answer, History
 from .task_page import Entry
@@ -24,12 +24,13 @@ from .text import many_lines, one_line, shortened
 # What starts each line that goes on with a stored text: a later line of the
 # text, or the rest of a line that is wider than the screen.
 INDENT = '  '
-_HEADLINES = {
-    ADDED_EVENT: 'Added',
-    ANNOTATED_EVENT: 'Note',
-    COMPLETED_EVENT: 'Completed',
-    SCRATCHED_EVENT: 'Scratched',
-    UPDATED_EVENT: 'Changed',
+# The row of `HEADLINES` for each type of an event.
+_KINDS = {
+    ADDED_EVENT: 'added',
+    ANNOTATED_EVENT: 'note',
+    COMPLETED_EVENT: 'completed',
+    SCRATCHED_EVENT: 'scratched',
+    UPDATED_EVENT: 'changed',
 }
 # The row of `LABELS` for each name of a record.
 _FIELDS = {
@@ -198,14 +199,14 @@ class _Event:
     def _headline(self) -> str:
         """What the event did to the task, in a word or two."""
         if self._event.reopen:
-            return 'Opened again'
+            return HEADLINES['reopened']
         if self._event.kind == COMPLETED_EVENT and not self._event.closes:
-            return 'Completed, and open again'
-        if self._event.kind in _HEADLINES:
-            return _HEADLINES[self._event.kind]
+            return HEADLINES['completed_open']
+        if self._event.kind in _KINDS:
+            return HEADLINES[_KINDS[self._event.kind]]
         # A quote inside the type cannot end the `repr` of it. The cut comes
         # before the `repr`, because a later cut could part an escape.
-        return one_line(f'Unknown event {self._short_kind!r}')
+        return one_line(f'{HEADLINES["unknown"]} {self._short_kind!r}')
 
     @property
     def _short_kind(self) -> str:

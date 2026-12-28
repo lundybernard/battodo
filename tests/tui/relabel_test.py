@@ -8,12 +8,12 @@ from unittest import IsolatedAsyncioTestCase
 from unittest.mock import patch
 
 from battodo.tui.app import TodoApp
-from battodo.tui.labels import HEADINGS, LABELS
+from battodo.tui.labels import HEADINGS, HEADLINES, LABELS
 from tests.sources import source_dir, write
 
 from .apps import todo_app
 from .closes import no_burst_time, no_quiet_time
-from .history_test import write_events
+from .history_test import ADD, CLOSE, NOTE, write_events
 from .look_test import page
 
 # One word for each label. No other text on a page holds one of them.
@@ -177,6 +177,42 @@ class RelabelTests(IsolatedAsyncioTestCase):
                     ret = findall(r'heading-(\w+)', page(app))
 
                 t.assertEqual(ret, expected)
+
+    async def test_headline(t) -> None:
+        closed = {'done': [False, True]}
+        write_events(
+            t.source,
+            ADD,
+            NOTE,
+            ('TaskUpdated', {'delta': CHANGES}),
+            CLOSE,
+            ('TaskCompleted', {'delta': closed}),
+            ('TaskUpdated', {'delta': {'done': [True, False]}}),
+            ('TaskScratched', {'delta': closed}),
+            ('TaskBumped', {}),
+        )
+        app = todo_app(t, t.source)
+        app.sub_title = '/a/source'
+        changed = {name: f'headline-{name}' for name in HEADLINES}
+        t.enterContext(patch.dict(HEADLINES, changed))
+
+        async with app.run_test(size=(80, 60)) as pilot:
+            await pilot.press(*OPEN, 'i')
+            await pilot.pause()
+            ret = findall(r'headline-(\w+)', page(app))
+
+        # `CLOSE` has a later day than the other events.
+        expected = [
+            'completed_open',
+            'unknown',
+            'scratched',
+            'reopened',
+            'completed',
+            'changed',
+            'note',
+            'added',
+        ]
+        t.assertEqual(ret, expected)
 
 
 def labels_of(app: TodoApp) -> str:

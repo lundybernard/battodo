@@ -1,8 +1,8 @@
 from unittest import TestCase
 from unittest.mock import patch
 
-from ..labels import HEADINGS, LABEL_WIDTH, LABELS, counted, mark
-from .pinned_labels import PINNED, PINNED_HEADINGS
+from ..labels import HEADINGS, HEADLINES, LABEL_WIDTH, LABELS, counted, mark
+from .pinned_labels import PINNED, PINNED_HEADINGS, PINNED_HEADLINES
 
 
 class LabelsTests(TestCase):
@@ -103,6 +103,31 @@ class HeadingsTests(TestCase):
     def test_pinned(t) -> None:
         # Without its pin, a new heading fails tests of another behaviour later.
         t.assertEqual(HEADINGS.keys(), PINNED_HEADINGS.keys())
+
+
+class HeadlinesTests(TestCase):
+    """Unit tests for battodo.tui.labels.HEADLINES."""
+
+    maxDiff = None
+
+    def test_text(t) -> None:
+        # The one test that a change of a headline changes too.
+        expected = {
+            'added': 'Added',
+            'note': 'Note',
+            'changed': 'Changed',
+            'reopened': 'Opened again',
+            'completed': 'Completed',
+            'completed_open': 'Completed, and open again',
+            'scratched': 'Scratched',
+            'unknown': 'Unknown event',
+        }
+        t.assertEqual(HEADLINES, expected)
+
+    def test_pinned(t) -> None:
+        # Without its pin, a new headline fails tests of another behaviour
+        # later.
+        t.assertEqual(HEADLINES.keys(), PINNED_HEADLINES.keys())
 
 
 class MarkTests(TestCase):

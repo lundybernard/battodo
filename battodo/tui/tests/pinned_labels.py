@@ -1,4 +1,4 @@
-"""The labels and the headings that the tests of the terminal UI expect.
+"""The labels, headings and headlines that tests of the terminal UI expect.
 
 A test runs with these, so a change of a shipped text fails no test of
 another behaviour.
@@ -7,7 +7,7 @@ another behaviour.
 from unittest import TestCase
 from unittest.mock import patch
 
-from ..labels import HEADINGS, LABELS
+from ..labels import HEADINGS, HEADLINES, LABELS
 
 PINNED = {
     'list_name': 'List',
@@ -67,9 +67,20 @@ PINNED_HEADINGS = {
         'Open this subtask again, and the {count} ticked tasks above it?'
     ),
 }
+PINNED_HEADLINES = {
+    'added': 'Added',
+    'note': 'Note',
+    'changed': 'Changed',
+    'reopened': 'Opened again',
+    'completed': 'Completed',
+    'completed_open': 'Completed, and open again',
+    'scratched': 'Scratched',
+    'unknown': 'Unknown event',
+}
 
 
 def pin_labels(t: TestCase) -> None:
-    """Give each label and each heading its pinned text, for a test."""
+    """Give each label, heading and headline its pinned text, for a test."""
     t.enterContext(patch.dict(LABELS, PINNED))
     t.enterContext(patch.dict(HEADINGS, PINNED_HEADINGS))
+    t.enterContext(patch.dict(HEADLINES, PINNED_HEADLINES))

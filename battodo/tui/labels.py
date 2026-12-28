@@ -1,9 +1,9 @@
-"""The labels of the fields of the terminal UI, and the headings of its pages.
+"""The labels of the fields, the headings and the headlines of the terminal UI.
 
-A change of a label or of a heading is a change of its row. The forms, the
-questions, the page of a task and its history read both tables, and the
-refusals read the labels. This module imports no Textual, and no module of
-battodo.
+A change of one of these texts is a change of its row. The forms, the
+questions, the page of a task and its history read the labels and the headings.
+The history also reads the headlines, and the refusals read the labels. This
+module imports no Textual, and no module of battodo.
 """
 
 # The row of a field of a task has the name that the library gives the field,
@@ -68,6 +68,18 @@ HEADINGS = {
     'reopen_many': (
         'Open this subtask again, and the {count} ticked tasks above it?'
     ),
+}
+# What each event of a history did to the task. The type of the event stands
+# after `unknown`.
+HEADLINES = {
+    'added': 'Added',
+    'note': 'Note',
+    'changed': 'Changed',
+    'reopened': 'Opened again',
+    'completed': 'Completed',
+    'completed_open': 'Completed, and open again',
+    'scratched': 'Scratched',
+    'unknown': 'Unknown event',
 }
 # The columns of a label in a form and in a question: the longest one, and the
 # ` !` of a refused field.
