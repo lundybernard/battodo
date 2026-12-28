@@ -1,12 +1,22 @@
 """Tests of the methods of a form, without a running application."""
 
+from asyncio import TimerHandle
+from math import inf
 from typing import Any
 from unittest import TestCase
-from unittest.mock import Mock, call, patch, sentinel
+from unittest.mock import (
+    Mock,
+    PropertyMock,
+    call,
+    create_autospec,
+    patch,
+    sentinel,
+)
 
 from textual.events import Key, Paste
 
-from battodo.tui.forms import FormPage, FormScreen, Role
+from battodo.tui.forms import FormKeys, FormPage, FormScreen, Role, Session
+from tests.pinned_keys import pin_keys
 
 
 def form_screen() -> FormScreen:
@@ -101,3 +111,325 @@ class TakeBackTests(TestCase):
 
                 t.assertIs(form._leaving, False)
                 t.assertEqual(say.mock_calls, calls)
+
+
+def receiving_form(role: Role = Role.PASS) -> Any:
+    """A form that shows a hint, and whose next key has this role.
+
+    Mocks stand for the methods that need an application, and for
+    `_end_line`.
+    """
+    form: Any = form_screen()
+    # The form shows before every key.
+    form._shown_at = -inf
+    form._hint = 'the last hint'
+    form._note = Mock(spec=['__call__'])
+    form._page = Mock(spec=FormPage)
+    form._session = Mock(spec=Session, writes=False)
+    form._keys = Mock(spec=FormKeys)
+    form._keys.role.return_value = role
+    for name in (
+        'show',
+        '_copy',
+        '_send',
+        '_end_line',
+        '_gives_up',
+        'action_leave',
+        'action_send',
+    ):
+        setattr(form, name, create_autospec(getattr(form, name)))
+    form._copy.return_value = False
+    return form
+
+
+class ReceiveTests(TestCase):
+    """Unit tests for battodo.tui.forms.FormScreen._receive."""
+
+    def setUp(t) -> None:
+        pin_keys(t)
+        t.is_active = t.enterContext(
+            patch.object(
+                FormScreen,
+                'is_active',
+                new_callable=PropertyMock,
+                return_value=True,
+            )
+        )
+
+    def test__receive(t) -> None:
+        letter, paste = a_letter(), Paste('text')
+        enter, escape = Key('enter', '\r'), Key('escape', '\x1b')
+        # This key quits, and copies a selected text first.
+        ctrl_c = Key('ctrl+c', '\x03')
+
+        # The program notes each key.
+        for name, event, received, calls in (
+            ('a key', letter, letter, [call(letter)]),
+            ('a paste is no key', paste, None, []),
+        ):
+            with t.subTest(name):
+                form = receiving_form()
+
+                form._receive(form_field(), event)
+
+                t.assertIs(form._received, received)
+                t.assertEqual(form._note.mock_calls, calls)
+
+        # The role depends on the name, the time and the field.
+        for name, event, lines in (
+            ('a', letter, False),
+            ('a', letter, True),
+            ('paste', paste, False),
+        ):
+            with t.subTest('role', name=name, lines=lines):
+                form, field = receiving_form(), form_field()
+                field.has_lines = lines
+
+                form._receive(field, event)
+
+                form._keys.role.assert_called_once_with(
+                    name, event.time, lines=lines, once=False
+                )
+
+        # Only the answer to a question counts once.
+        for name, event, leaving, copied, once in (
+            ('a second key that quits', ctrl_c, True, False, True),
+            ('a first key that quits', ctrl_c, False, False, False),
+            ('a second key that copies', ctrl_c, True, True, False),
+            ('a letter after a question', letter, True, False, False),
+        ):
+            with t.subTest(name):
+                form = receiving_form()
+                form._leaving = leaving
+                form._copy.return_value = copied
+
+                form._receive(form_field(), event)
+
+                form._keys.role.assert_called_once_with(
+                    event.key, event.time, lines=False, once=once
+                )
+
+        # Only a key that quits can copy.
+        with t.subTest('a key that does not quit copies nothing'):
+            form = receiving_form()
+
+            form._receive(form_field(), letter)
+
+            form._copy.assert_not_called()
+
+        with t.subTest('a key that can copy'):
+            form, field = receiving_form(), form_field()
+
+            form._receive(field, ctrl_c)
+
+            form._copy.assert_called_once_with('ctrl+c', field)
+
+        # A key that is no answer takes the question back.
+        for name, event, copied, leaving in (
+            ('a letter is no answer', letter, False, False),
+            ('a paste is no answer', paste, False, False),
+            ('a key that copies is no answer', ctrl_c, True, False),
+            ('a key that quits is an answer', ctrl_c, False, True),
+            ('a key that goes back is an answer', escape, False, True),
+        ):
+            with t.subTest(name):
+                form = receiving_form()
+                form._leaving = True
+                form._copy.return_value = copied
+
+                form._receive(form_field(), event)
+
+                t.assertIs(form._leaving, leaving)
+
+        # More text shows that the key of a held save was a line break.
+        for role in (Role.PASS_AFTER_BREAK, Role.BREAK, Role.LINE):
+            for ends in (True, False):
+                with t.subTest('a held save of a paste', role=role, ends=ends):
+                    form, field = receiving_form(role), form_field()
+                    form._held = held = Mock(spec=TimerHandle)
+                    form._ends = ends
+                    form._broken = (field, (1, 1))
+
+                    form._receive(field, letter)
+
+                    held.cancel.assert_called_once_with()
+                    t.assertIsNone(form._held)
+                    t.assertEqual(
+                        form._broken, (field, (3, 3)) if ends else None
+                    )
+                    form._send.assert_not_called()
+
+        # Another key sends a held save at once.
+        for role, count in ((Role.PASS, 1), (Role.SEND, 1), (Role.DROP, 0)):
+            with t.subTest('a held save', role=role):
+                form = receiving_form(role)
+                form._held = held = Mock(spec=TimerHandle)
+
+                form._receive(form_field(), letter)
+
+                t.assertEqual(form._send.call_count, count)
+                t.assertIs(form._held, held)
+                held.cancel.assert_not_called()
+
+        for role in Role:
+            with t.subTest('no held save', role=role):
+                form, field = receiving_form(role), form_field()
+                form._broken = (field, (1, 1))
+
+                form._receive(field, letter)
+
+                form._send.assert_not_called()
+                t.assertEqual(form._broken, (field, (1, 1)))
+
+        # During a write, the form takes only a key that quits.
+        for name, event, role, expected in (
+            ('a letter during a write', letter, Role.PASS, False),
+            ('a key that quits during a write', ctrl_c, Role.PASS, True),
+            ('its repeat during a write', ctrl_c, Role.DROP, True),
+        ):
+            with t.subTest(name):
+                form = receiving_form(role)
+                form._session.writes = True
+
+                ret = form._receive(form_field(), event)
+
+                t.assertIs(ret, expected)
+                form._end_line.assert_not_called()
+                t.assertEqual(form._hint, 'the last hint')
+
+        # A dropped key does nothing, but for a hint after a question.
+        wait = 'wait a moment, then press escape again'
+        for name, leaving, hint in (
+            ('a dropped key', False, 'the last hint'),
+            ('a dropped key after a question', True, wait),
+        ):
+            with t.subTest(name):
+                form = receiving_form(Role.DROP)
+                form._leaving = leaving
+
+                ret = form._receive(form_field(), escape)
+
+                t.assertIs(ret, False)
+                t.assertEqual(form._hint, hint)
+                form._end_line.assert_not_called()
+
+        # A line break waits, and its space comes before the next text.
+        for name, event, ends in (
+            ('a key that can be a line break', enter, True),
+            ('a key of `save`', Key('ctrl+s', '\x13'), False),
+        ):
+            with t.subTest(name):
+                form, field = receiving_form(Role.BREAK), form_field()
+                # The method of the class stands behind the mock.
+                del form._end_line
+                form._ends = not ends
+
+                form._receive(field, event)
+
+                t.assertIs(form._ends, ends)
+                t.assertEqual(form._broken, (field, (3, 3)) if ends else None)
+
+        with t.subTest('a paste behind a line break'):
+            form, field = receiving_form(), form_field()
+            del form._end_line
+            form._broken = (field, (3, 3))
+
+            form._receive(field, paste)
+
+            t.assertIsNone(form._broken)
+            t.assertEqual(field.put.mock_calls, [call(' '), call('text')])
+
+        # A key that goes back or quits keeps the hint.
+        with t.subTest('a key that goes back'):
+            form = receiving_form()
+
+            ret = form._receive(form_field(), escape)
+
+            t.assertIs(ret, False)
+            form.action_leave.assert_called_once_with()
+            t.assertEqual(form._hint, 'the last hint')
+
+        for gives_up in (True, False):
+            with t.subTest('a key that quits', gives_up=gives_up):
+                form = receiving_form()
+                form._gives_up.return_value = gives_up
+
+                ret = form._receive(form_field(), ctrl_c)
+
+                t.assertIs(ret, gives_up)
+                form._gives_up.assert_called_once_with(
+                    'a change is not saved: press ctrl+c again to quit '
+                    'without it'
+                )
+                t.assertEqual(form._hint, 'the last hint')
+
+        # Every other key ends the hint, and a line break shows a new one.
+        again = 'the hint of the page'
+        one, more = [call('enter')], [call('ctrl+s')]
+        for name, event, role, lines, hint, calls in (
+            ('a letter', letter, Role.PASS, False, '', []),
+            ('enter in one line', enter, Role.BREAK, False, again, one),
+            ('enter in several lines', enter, Role.BREAK, True, again, more),
+        ):
+            with t.subTest('hint', key=name):
+                form, field = receiving_form(role), form_field()
+                field.has_lines = lines
+                form._page.save_again.return_value = again
+
+                form._receive(field, event)
+
+                t.assertEqual(form._hint, hint)
+                t.assertEqual(form._page.save_again.mock_calls, calls)
+
+        # The form sends, or puts a text that the field does not type.
+        pasted, new_line = [call('text')], [call('\n')]
+        for name, event, role, count, calls in (
+            ('a key that sends', enter, Role.SEND, 1, []),
+            ('a letter', letter, Role.PASS, 0, []),
+            ('a paste', paste, Role.PASS, 0, pasted),
+            ('a new line', enter, Role.LINE, 0, new_line),
+        ):
+            with t.subTest(name):
+                form, field = receiving_form(role), form_field()
+
+                form._receive(field, event)
+
+                t.assertEqual(form.action_send.call_count, count)
+                t.assertEqual(field.put.mock_calls, calls)
+
+        # The field goes on with a key that the form did not use up.
+        after_break = Role.PASS_AFTER_BREAK
+        for name, event, role, copied, expected in (
+            ('a letter', letter, Role.PASS, False, True),
+            ('a letter of `quit`', Key('q', 'q'), Role.PASS, False, True),
+            ('a letter after a break', letter, after_break, False, True),
+            ('a line break', letter, Role.BREAK, False, False),
+            ('a new line', letter, Role.LINE, False, False),
+            ('a key that sends', enter, Role.SEND, False, False),
+            ('a key that copies', ctrl_c, Role.PASS, True, False),
+        ):
+            with t.subTest('answer', key=name):
+                form = receiving_form(role)
+                form._copy.return_value = copied
+
+                ret = form._receive(form_field(), event)
+
+                t.assertIs(ret, expected)
+                form._gives_up.assert_not_called()
+
+        # A key for another screen, or older than the form, does nothing.
+        for name, is_active, shown_at in (
+            ('another screen is active', False, -inf),
+            ('the key is older than the screen', True, inf),
+        ):
+            with t.subTest(name):
+                t.is_active.return_value = is_active
+                form = receiving_form()
+                form._shown_at = shown_at
+
+                ret = form._receive(form_field(), letter)
+
+                t.assertIs(ret, False)
+                t.assertIs(form._received, letter)
+                form._keys.role.assert_not_called()
+        t.is_active.return_value = True
