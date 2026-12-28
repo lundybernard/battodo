@@ -1,5 +1,6 @@
 """End-to-end tests of the form that adds a note to a task."""
 
+from os import environ
 from pathlib import Path
 from time import monotonic
 from typing import Any
@@ -12,7 +13,7 @@ from battodo.lib import annotate_item
 from battodo.lock import SourceLock
 from tests.behavioral.mutate.last_subtask_test import recorded
 from tests.cli.cli_runner import run_cli
-from tests.environment import SOURCE_VAR
+from tests.environment import ACTOR_VAR, SOURCE_VAR
 from tests.sources import file_texts, source_dir, write
 
 from .apps import footer, shown, todo_app
@@ -40,6 +41,10 @@ List         a-list"""
 NO_ID = (
     "'A task' takes no note here: it has no id. On the command line, a note "
     "gives it one: btodo task '<a part of its title>' note '<a note>'"
+)
+NO_NAME = (
+    "the note is not added to 'A task': actor: actor must hold 1 to 64 ASCII "
+    "letters, digits or ._@+-, and not start with one of .@+-: 'a writer'"
 )
 WAIT = 'Wait a moment, then press n again.'
 OPEN = ('j', 'enter', 'n')
@@ -92,6 +97,17 @@ class NoteFormTests(IsolatedAsyncioTestCase):
                         count = forms(app)
 
                     t.assertEqual((ret, count), (message, 0))
+
+    async def test_refused_name(t) -> None:
+        app = todo_app(t, t.source)
+        environ[ACTOR_VAR] = 'a writer'
+
+        async with app.run_test(size=(200, 24)) as pilot:
+            await pilot.press(*OPEN)
+            await unchanged(pilot)
+            ret = (forms(app), shown(app, '#banner'))
+
+        t.assertEqual(ret, (0, NO_NAME))
 
     async def test_no_text(t) -> None:
         for text in ('', '  '):
