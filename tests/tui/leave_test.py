@@ -19,6 +19,7 @@ from .closes import (
     ended,
     key_at,
     no_quiet_time,
+    paint_after_write,
     unchanged,
     until,
 )
@@ -321,10 +322,7 @@ class QuitTests(IsolatedAsyncioTestCase):
                 t.assertEqual(file_texts(t.source), before)
 
     async def test_dropped_enter(t) -> None:
-        clock = t.enterContext(
-            patch('battodo.tui.page_screen.monotonic', autospec=True)
-        )
-        clock.return_value = 0.0
+        paint_after_write(t, t.start + 8)
         app = todo_app(t, t.source)
 
         async with app.run_test() as pilot:
@@ -335,7 +333,6 @@ class QuitTests(IsolatedAsyncioTestCase):
             app.post_message(key_at(t.start + 2, 'enter'))
             await until(lambda: app._session.writes)
             # The form names the new parent, and drops an early Enter.
-            clock.return_value = t.start + 8
             await unchanged(pilot)
             for time, name in (
                 (8.25, 'ctrl+q'),
