@@ -294,6 +294,7 @@ neither reason can go stale, and nothing reports it.
   | Task form and edit form, the height of the description | `box_height` |
   | Task form and edit form, a control character | `control_character` |
   | Every screen, its keys | `rebind`, `shipped_keys` |
+  | Every screen, its colours | `theme` |
 
   The modules of a form also test the key that opens it. The forms
   share `forms.py`. Every screen depends on `app.py`, `key_table.py`,

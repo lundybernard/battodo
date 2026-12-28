@@ -329,7 +329,7 @@ of 0, add the first line to `TONES`, and replace the line `P` of `COLUMNS`
 with the others:
 
 ```python
-'zero': '$foreground on $warning-muted',
+'zero': 'auto on $warning-muted',
 Column(
     'P',
     4,
@@ -354,8 +354,17 @@ A change of the text or of its place fails there. Compare the two pages in
 the message, and put the new page in the file. After a change of a label,
 `battodo/tui/tests/labels_test.py` fails: put the new label there. Of the
 forms, `look_test.py` holds only that of a new task. A change of a column also
-fails the tests that hold a row of a list. No test holds a colour, so look at
-the page.
+fails the tests that hold a row of a list.
+
+No test holds a colour, so look at the page. `tests/tui/theme_test.py` holds
+only that you can read a refusal, a hint and an overdue date in each theme of
+Textual. It fails if one of them has too little contrast. The terminal picks
+the colours of an ANSI theme, so the test fails there if a text has the colour
+of its background, or if a refusal or a hint is not the reverse of the page.
+`TEXTUAL_THEME` names the theme, as in `TEXTUAL_THEME=textual-light btodo-tui`.
+The default is `textual-dark`, and a wrong name gives the default without a
+message.
+
 `pixi run tui` runs the tests of the terminal UI.
 
 ## Usage
