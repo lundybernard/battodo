@@ -663,6 +663,32 @@ class FormHelpTests(IsolatedAsyncioTestCase):
         t.assertEqual(shows, [False, True, False])
         t.assertEqual(ret, [0, 1])
 
+    async def test_second_help(t) -> None:
+        # The first help opens in the pause of a refusal, the second after it.
+        clock = t.enterContext(
+            patch('battodo.tui.fresh_screen.monotonic', autospec=True)
+        )
+        clock.return_value = 0.0
+        update = ['task', 'ab12cd', 'update', '--due', '2026-10-01']
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press(*EDIT)
+            await fill(pilot, CHANGED)
+            run_cli(update, {SOURCE_VAR: str(t.source)})
+            before = len(written(t.source))
+            clock.return_value = t.start + 0.25
+            shows = await t.press(pilot, (0, 'ctrl+s'), (0.375, HELP))
+            clock.return_value = t.start + 1.5
+            shows += await t.press(pilot, (1.4375, 'escape'), (2.875, HELP))
+            clock.return_value = t.start + 4.1875
+            shows += await t.press(pilot, (4.125, 'escape'))
+            await t.press(pilot, (4.4375, 'ctrl+s'))
+            ret = len(written(t.source)) - before
+
+        t.assertEqual(shows, [False, True, False, True, False])
+        t.assertEqual(ret, 1)
+
     async def test_early_click(t) -> None:
         clock = t.enterContext(
             patch('battodo.tui.fresh_screen.monotonic', autospec=True)
