@@ -5,24 +5,53 @@ A test of a time gives each key a time of its own, so it does not wait.
 
 from typing import NamedTuple
 from unittest import IsolatedAsyncioTestCase
+from unittest.mock import patch
 
+from textual.events import Paste
 from textual.pilot import Pilot
 
 from battodo.tui.app import TodoApp
+from battodo.tui.key_table import COMMANDS, Command
+from tests.cli.cli_runner import run_cli
+from tests.environment import SOURCE_VAR
+from tests.pinned_keys import PINNED_COMMANDS
 from tests.sources import source_dir, write
 
 from .apps import shown, todo_app
-from .closes import after_real_keys, key_at, unchanged, written
-from .command_guard_test import FORM
+from .closes import after_real_keys, key_at, keys_of, unchanged, written
+from .command_guard_test import FORM, PASTED
 from .command_line_test import command
-from .form_command_test import CLOSE, EDIT, LINES
+from .form_command_test import CLOSE, EDIT, LINES, UP_REFUSED
 from .form_fields import fill, focused, no_burst
-from .form_help_test import CHANGED, Held, held, help_lines, panel
+from .form_help_test import (
+    CHANGED,
+    HELP,
+    TOO_SOON,
+    UNCHANGED,
+    WAITS,
+    Held,
+    held,
+    help_lines,
+    panel,
+)
 from .go_up_test import pages
 from .last_subtask_form_test import QUESTION
 from .outline_test import TASK, THREE
 from .save_command_test import CUT, banner, command_at, last_step
 from .tick_test import press_at
+
+HINT = ':  Commands: :q closes the help. escape closes the line.'
+ASKS_TO_QUIT = 'a change is not saved: press ctrl+q again to quit without it'
+# A command that does nothing in the help, and one that no form takes.
+REFUSED = (
+    *(
+        name
+        for row, names in PINNED_COMMANDS.items()
+            if row not in ('go_up', 'show_help')
+        for name in names
+    ),
+    'zz',
+)  # fmt: skip
 
 
 class Seen(NamedTuple):
@@ -150,6 +179,229 @@ class FormHelpCommandTests(IsolatedAsyncioTestCase):
         t.assertIs(opened, True)
         t.assertEqual(after, before)
         t.assertEqual(written(t.source), [])
+
+    async def test_open_line(t) -> None:
+        for name, shows, message in (
+            ('escape', True, WAITS),
+            ('click', True, WAITS),
+            ('ctrl+s', True, WAITS),
+            ('ctrl+q', False, ASKS_TO_QUIT),
+        ):
+            with t.subTest(name):
+                app = todo_app(t, t.source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press(*EDIT)
+                    await fill(pilot, CHANGED)
+                    before = held(app)
+                    await t.press(pilot, (0, HELP), (1.25, 'colon'))
+                    lines = [command(app)]
+                    await t.press(pilot, (1.5, 'x'))
+                    lines.append(command(app))
+                    await t.press(pilot, (1.75, name))
+                    ret = seen(app)
+
+                t.assertEqual(lines, [HINT, ':x'])
+                t.assertEqual((ret.form, ret.message), (before, message))
+                t.assertIs(ret.lines != [], shows)
+                t.assertEqual(written(t.source), [])
+
+    async def test_refused(t) -> None:
+        nowhere = Command(('zz',), 'do nothing', is_guarded=True)
+        t.enterContext(patch.dict(COMMANDS, nowhere=nowhere))
+        for name in REFUSED:
+            # The keys of a paste, and those that a user types.
+            for gap in (1 / 1024, 0.125):
+                for steps in (EDIT, CLOSE):
+                    with t.subTest(name, gap=gap, steps=steps):
+                        app = todo_app(t, t.source)
+                        keys = keys_of(f':{name}\n')
+
+                        async with app.run_test(size=(80, 24)) as pilot:
+                            await pilot.press(*steps)
+                            await fill(pilot, CHANGED)
+                            before = held(app)
+                            await t.press(pilot, (0, HELP))
+                            for n, key in enumerate(keys):
+                                time = t.start + 1.25 + n * gap
+                                app.post_message(key_at(time, key))
+                            await unchanged(pilot)
+                            first = seen(app)
+                            await t.press(pilot, (3, 'enter'))
+                            second = seen(app)
+
+                        line = f"On this screen, ':{name}' does nothing."
+                        t.assertEqual(first.message, line)
+                        t.assertEqual(second.message, WAITS)
+                        for each in (first, second):
+                            t.assertNotEqual(each.lines, [])
+                            t.assertEqual(each.form, before)
+                        t.assertEqual(written(t.source), [])
+
+    async def test_go_up(t) -> None:
+        no_burst(t)
+        for form, (steps, change, below) in LINES.items():
+            for label, keys, expected in (
+                ('unchanged', (), (below, '')),
+                ('changed', change, ([*below, 'FormScreen'], UP_REFUSED)),
+            ):
+                with t.subTest(form, label=label):
+                    app = todo_app(t, t.source)
+
+                    async with app.run_test(size=(80, 24)) as pilot:
+                        await pilot.press(*steps, *keys)
+                        await unchanged(pilot)
+                        before, line = held(app), app.focused
+                        await pilot.press('?', *':q', 'enter')
+                        await unchanged(pilot)
+                        first, is_same = seen(app), app.focused is line
+                        await pilot.press(*':q', 'enter')
+                        await unchanged(pilot)
+                        message = shown(app, '#message').strip()
+                        second = (pages(app), message)
+
+                    t.assertEqual(first, Seen(before, [], ''))
+                    t.assertIs(is_same, True)
+                    t.assertEqual(second, expected)
+        t.assertEqual(written(t.source), [])
+
+    async def test_go_up_no_focus(t) -> None:
+        no_burst(t)
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press(*EDIT, '?')
+            app.screen.set_focus(None)
+            await pilot.press(*':q')
+            line = command(app)
+            await pilot.press('enter')
+            ret = (line, panel(app), pages(app))
+
+        t.assertEqual(ret, (':q', None, FORM))
+
+    async def test_go_up_once(t) -> None:
+        # Each key arrives before the program handles the first one.
+        for title in ('A task', CHANGED):
+            for gap in (1 / 1024, 0.125):
+                with t.subTest('one command', title=title, gap=gap):
+                    app = todo_app(t, t.source)
+
+                    async with app.run_test(size=(80, 24)) as pilot:
+                        await pilot.press(*EDIT)
+                        await fill(pilot, title)
+                        before = held(app)
+                        for n, key in enumerate(keys_of(':h\n:q\n')):
+                            app.post_message(key_at(t.start + n * gap, key))
+                        await unchanged(pilot)
+                        ret = seen(app)
+
+                    t.assertEqual(ret, Seen(before, [], ''))
+
+            with t.subTest('an Enter that the user holds', title=title):
+                app = todo_app(t, t.source)
+                repeats = [(2 + n / 32, 'enter') for n in range(48)]
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press(*EDIT)
+                    await fill(pilot, title)
+                    before = held(app)
+                    await t.press(pilot, (0, HELP), *command_at(1.25, ':q'))
+                    closed = panel(app) is None
+                    await t.press(pilot, *repeats)
+                    after = (panel(app), held(app))
+
+                t.assertIs(closed, True)
+                t.assertEqual(after, (None, before))
+        t.assertEqual(written(t.source), [])
+
+    async def test_lost_key(t) -> None:
+        # The program stands still as the help closes, so the `i` is lost.
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press(*EDIT)
+            await t.press(pilot, (0, HELP))
+            before = held(app)
+            for time, name in (*command_at(1.25, ':q'), (1.6875, 'i')):
+                app.post_message(key_at(t.start + time, name))
+            await unchanged(pilot)
+            # A letter of the text after the `i`: it would go back.
+            await t.press(pilot, (2, 'q'))
+            ret = seen(app)
+
+        t.assertEqual(ret, Seen(before, [], TOO_SOON))
+
+    async def test_help_again(t) -> None:
+        no_burst(t)
+        for text in (':h', ':help'):
+            for title, message in (('A task', UNCHANGED), (CHANGED, WAITS)):
+                with t.subTest(text, title=title):
+                    app = todo_app(t, t.source)
+
+                    async with app.run_test(size=(80, 10)) as pilot:
+                        await pilot.press(*EDIT)
+                        await fill(pilot, title)
+                        await pilot.press('?', 'G')
+                        before, area = seen(app), app.screen.query('FormHelp')
+                        place = area[0].scroll_offset
+                        await pilot.press(*text)
+                        line = command(app)
+                        await pilot.press('enter')
+                        ret, after = seen(app), area[0].scroll_offset
+
+                    t.assertEqual(line, text)
+                    t.assertEqual(ret, before)
+                    t.assertEqual(ret.message, message)
+                    t.assertEqual(after, place)
+
+    async def test_pause(t) -> None:
+        # A second `:h` keeps the time to read a refusal.
+        clock = t.enterContext(
+            patch('battodo.tui.fresh_screen.monotonic', autospec=True)
+        )
+        clock.return_value = 0.0
+        update = ['task', 'ab12cd', 'update', '--due', '2026-10-01']
+        app = todo_app(t, t.source)
+        ret = []
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press(*EDIT)
+            await fill(pilot, CHANGED)
+            run_cli(update, {SOURCE_VAR: str(t.source)})
+            before = len(written(t.source))
+            clock.return_value = t.start + 0.25
+            await t.press(pilot, (0, 'ctrl+s'), *command_at(0.375, ':h'))
+            await t.press(pilot, (1.3125, 'colon'), (1.4375, 'h'))
+            line = command(app)
+            clock.return_value = t.start + 1.75
+            await t.press(pilot, (1.8125, 'enter'), (1.9375, 'escape'))
+            for time in (2.25, 3.25):
+                await t.press(pilot, (time, 'ctrl+s'))
+                writes = written(t.source)
+                ret.append(len(writes) - before)
+
+        t.assertEqual(line, ':h')
+        t.assertEqual(ret, [0, 1])
+
+    async def test_paste(t) -> None:
+        no_burst(t)
+        for has_focus in (True, False):
+            with t.subTest(has_focus=has_focus):
+                app = todo_app(t, t.source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press(*CLOSE, '?', *':q')
+                    if not has_focus:
+                        app.screen.set_focus(None)
+                    before = held(app)
+                    app.post_message(Paste('\n:q\nd'))
+                    await unchanged(pilot)
+                    ret = seen(app)
+
+                t.assertEqual(before.command, ':q')
+                t.assertEqual(ret.form, before._replace(command=''))
+                t.assertNotEqual(ret.lines, [])
+                t.assertEqual(ret.message, PASTED)
 
 
 def seen(app: TodoApp) -> Seen:

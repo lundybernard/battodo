@@ -260,7 +260,7 @@ class FormHelpTests(IsolatedAsyncioTestCase):
                     keys = [
                         key
                         for row in TABLE
-                            if row != 'quit'
+                            if row not in ('quit', 'command')
                         for key in TABLE[row].names
                             if key not in CLOSES
                     ]  # fmt: skip
@@ -273,7 +273,7 @@ class FormHelpTests(IsolatedAsyncioTestCase):
                             app.screen.set_focus(None)
                         before = held(app)
                         await pilot.press(*dict.fromkeys((*keys, 'x', 'z')))
-                        for name in ('ctrl+s', 'enter', 'colon', 'u'):
+                        for name in ('ctrl+s', 'enter', 'u'):
                             app.simulate_key(name)
                         app.post_message(Paste('text'))
                         await unchanged(pilot)
@@ -333,7 +333,7 @@ class FormHelpTests(IsolatedAsyncioTestCase):
 
             async with app.run_test(size=size) as pilot:
                 await pilot.press(*EDIT, *change)
-                for key in ('?', 'x', 'j', 'ctrl+s', ':'):
+                for key in ('?', 'x', 'j', 'ctrl+s'):
                     await pilot.press(key)
                     lines.append(shown(app, '#message').strip())
                 await pilot.press('escape')

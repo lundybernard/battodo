@@ -199,7 +199,7 @@ class ReceiveTests(TestCase):
         # The program notes each key.
         for name, event, received, calls in (
             ('a key', letter, [letter], [call(letter)]),
-            ('a paste is no key', paste, [], []),
+            ('a paste is no key', paste, [paste], []),
         ):
             with t.subTest(name):
                 form = receiving_form()
