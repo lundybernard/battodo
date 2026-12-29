@@ -96,9 +96,9 @@ class FreshScreen(Screen[T]):
     def _take_keys(self) -> None:
         self._shown_at = monotonic()
 
-    def is_fresh(self, event: Event) -> bool:
-        """Whether the user saw the screen before the event."""
-        return event.time > self._shown_at
+    def is_fresh(self, event: Event, after: float = 0.0) -> bool:
+        """Whether the user saw the screen `after` seconds before the event."""
+        return event.time > self._shown_at + after
 
     def accept(self) -> None:
         """Start the count of the refused keys again."""

@@ -149,6 +149,10 @@ class FormScreen(FreshScreen[None]):
         """Show what a write says."""
         self._banner.show(short_banner_text(self._session.notices))
 
+    def refuse_click(self) -> None:
+        """Say that a click on the save key came too soon."""
+        self._say(said(HEADINGS['early_click']))
+
     def on_key(self, event: Key) -> None:
         """Give the focus back to a line: without it, a letter could quit.
 

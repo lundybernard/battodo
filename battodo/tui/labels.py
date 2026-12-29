@@ -113,6 +113,8 @@ HEADINGS = {
     'choose': (
         'Press {next_choice} or {previous_choice} to choose. {save} saves.'
     ),
+    # For a click on the save key of a form that just opened.
+    'early_click': 'This form just opened. Wait, then press {save} again.',
     # The lines of the message row for a key without another sign: after a new
     # read, after a key that shows every list or hides some again, and for a
     # tick in a task without a subtask.

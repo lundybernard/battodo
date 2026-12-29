@@ -103,8 +103,19 @@ class TodoApp(App[None]):
         return HomeScreen(self._session)
 
     def simulate_key(self, key: str) -> None:
-        """Send a key for a click on the footer, and keep it as a click."""
+        """Send a key for a click on the footer, and keep it as a click.
+
+        A form can open below the pointer, so a click saves only after the
+        time to see the form.
+        """
         event = Key(key, None)
+        if (
+            key in names('save')
+            and isinstance(self._top, FormScreen)
+            and not self._top.is_fresh(event, after=QUIET)
+        ):
+            self._top.refuse_click()
+            return
         self._clicks.add(event)
         self.post_message(event)
 
