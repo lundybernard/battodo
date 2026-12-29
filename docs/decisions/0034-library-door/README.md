@@ -11,7 +11,8 @@ that a front end adds to a journal record. Two more extend `update` for an
 edit form, two say which task an id names, and one lets a front end ask
 before a last subtask completes its task. Five decide when the terminal UI
 writes a tick, when it asks first, when it opens an edit or another form, and
-how it opens a ticked subtask again. One more closes a task by a form.
+how it opens a ticked subtask again. One more closes a task by a form, and two
+hold for the commands that a user types.
 
 Branch: `library-door-adr` — Refs: #203 (the prototype of the terminal UI)
 
@@ -41,3 +42,5 @@ Branch: `library-door-adr` — Refs: #203 (the prototype of the terminal UI)
 | [0049](0049-a-space-on-a-ticked-line-asks.md) | A space on a ticked line asks | Accepted |
 | [0051](0051-a-key-that-opens-a-form-does-not-wait.md) | A key that opens a form does not wait | Accepted |
 | [0052](0052-a-task-closes-by-a-form.md) | A task closes by a form | Accepted |
+| [0053](0053-the-command-line-never-has-the-focus.md) | The command line never has the focus | Accepted |
+| [0054](0054-the-enter-of-a-quit-command-has-a-guard.md) | The Enter of a quit command has a guard | Accepted |

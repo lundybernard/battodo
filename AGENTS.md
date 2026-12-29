@@ -30,8 +30,10 @@ project template, so its design rules are stricter than its size suggests.
   outcomes of a task.
   `TABLE` in `key_table.py` holds the keys of each action. No other module
   names a key that can change: a binding takes its row by `bound`, a guard by
-  `names`, and a hint by `said`. `tests/tui/look_test.py` pins the text of the
-  screens: see `README.md`, "Change the display".
+  `names`, and a hint by `said`. A new command is one row of `COMMANDS` in
+  `key_table.py`, one entry in `_commands` of each page that takes it, and one
+  row of `PINNED_COMMANDS` in `tests/pinned_keys.py`. `tests/tui/look_test.py`
+  pins the text of the screens: see `README.md`, "Change the display".
 - `battodo/logconf.py`: the logging wiring that `cli/main.py` applies at
   import.
 - `battodo/conf.py`: the batconf configuration dataclasses and `get_config`.
@@ -322,6 +324,7 @@ neither reason can go stale, and nothing reports it.
   | Every screen, its parts without an application | `fresh_screen` |
   | Every screen, the line of a key: too soon, or what it did | `wait_hint` |
   | Every screen, its last row | `message_row`, `message_line`, `message_text` |
+  | Every page, its command line | `command_line`, `command_guard` |
   | Every screen, its colours | `theme` |
 
   The modules of a form also test the key that opens it. The forms

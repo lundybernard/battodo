@@ -404,6 +404,39 @@ the review does not cover. The installs above do not include Textual, and
 `btodo` does not need it. There, `btodo-tui` prints one line that gives the
 command above, and exits 1.
 
+#### The command line
+
+A `:` on a page opens the command line over the message row. Type a command and
+press `enter`:
+
+| Command | What it does |
+| --- | --- |
+| `:q` | go up one page. On the home screen, say how to quit |
+| `:qa` | quit |
+| `:h` or `:help` | show the keys of the page |
+
+While the line is open, it takes every key but `ctrl+q` and `ctrl+c`, so no
+letter acts on the page. An `escape` closes the line and runs nothing, and so
+does a `backspace` where no letter is left, an `enter` without a command, a
+click, or a paste that the terminal marks. The next click acts on the page
+again.
+
+A command needs its exact name. For another text, the message row says
+`Unknown command ':foo'. Press : to see the commands.` A form and a question
+have no command line.
+
+A `:qa` waits for the end of a write, as `ctrl+q` does. It does not run if its
+`enter` comes within 0.05 seconds of another key, or if all its letters come
+that fast, because a paste can look so. The command then stays, and the line
+asks you to press `enter` again. If a write closes the page while you type a
+command, the text goes on in the page below, and the line asks for a second
+`enter` there too. If the end of a write opens a question, the question closes
+the line.
+
+A save within 2 seconds after the `enter` of a command asks for the save key
+once more. To change the name of a command, or to give it a second one, change
+its line in `COMMANDS` in `battodo/tui/key_table.py`.
+
 #### Change the display
 
 This table names the place of each kind of change in `battodo/tui/`:
@@ -411,6 +444,7 @@ This table names the place of each kind of change in `battodo/tui/`:
 | Change | Place |
 | --- | --- |
 | a key, or the word beside it | its line in `TABLE` in `key_table.py` |
+| the name of a command | its line in `COMMANDS` in `key_table.py` |
 | the label of a field | its line in `LABELS` in `labels.py` |
 | the heading `Description` or `Subtasks` | the same line in `LABELS` |
 | another heading of a task or of a form | `HEADINGS` in `labels.py` |
