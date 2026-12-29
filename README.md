@@ -46,7 +46,8 @@ The last row of each page is the message row, below the line of the keys. It
 holds one line about the last key, such as a wait or a hint, and it is empty
 without one. A line that is wider than the screen ends in an ellipsis. A
 refusal, a warning, and each message that can need more than one row stand at
-the top of the page.
+the top of the page. A paste that the terminal marks changes nothing on a page,
+and the message row says so.
 
 At the first start, the home screen names the next step. If the directory is
 no source, the top of the screen names `btodo init`. If the source has no list,
@@ -152,14 +153,12 @@ the end of the write. If the write has a warning, an error, or the next date
 of a repeating task for you, the UI shows it and stays open. A write that
 never returns leaves no key that ends the program.
 
-The form of a new task shows the list that gets the task, and the name that
-the record gets. On the home screen, this is the list under the cursor. An `o`
-opens the form after half a second without a key, or after a full second if
-the last key was an `o` too. If yours comes sooner, the screen asks you to
-wait one second without a key, and then to press `o` again. The form has a
-field for the title, the due date, the priority, the tags, the effort, the
-repeat and the description. Only the title is needed. You can reach every field
-on a screen of 20 columns or more.
+The form of a new task shows the list that gets the task, and the name that the
+record gets. On the home screen, this is the list under the cursor. An `o`
+opens the form at once, whatever key came before it, and so does each other key
+that opens a form. The form has a field for the title, the due date, the
+priority, the tags, the effort, the repeat and the description. Only the title
+is needed. You can reach every field on a screen of 20 columns or more.
 
 Every form has two modes. On a line, the label of a field has the focus, and no
 key changes a text. There, `↓` or `j` goes to the next line, `↑` or `k` to the
@@ -216,26 +215,23 @@ its id. After a refusal, the form stays open with your text, and a `!` marks
 the field. If an error leaves open whether the task is in the list, the UI
 says so and does not add the task again by itself.
 
-On a task, `o` opens the same form for a new subtask, after the same time
-without a key. The form names the task and its list, and it has no priority,
-because a subtask takes none. The new subtask becomes the last one directly
-below the task of the page, wherever the cursor stands. A task without an id
-opens no form, and the UI shows the command that gives it one. After the
-write, the page stays open with the cursor on the new subtask. The first
-`space` there ticks nothing, and the page asks you for a second one. When you
-send the form, the UI reads the task again. If the task is not open any more,
-the UI writes nothing.
-If its title or its list changed before this read, the UI writes nothing
-either: the form shows the new ones, and a `ctrl+s` a second or more later
-adds the subtask there. If they change between this read and the write, the
-task still gets the subtask, by its id, and the message names the task as the
-UI read it.
+On a task, `o` opens the same form for a new subtask. The form names the task
+and its list, and it has no priority, because a subtask takes none. The new
+subtask becomes the last one directly below the task of the page, wherever the
+cursor stands. A task without an id opens no form, and the UI shows the command
+that gives it one. After the write, the page stays open with the cursor on the
+new subtask. The first `space` there ticks nothing, and the page asks you for a
+second one. When you send the form, the UI reads the task again. If the task is
+not open any more, the UI writes nothing. If its title or its list changed
+before this read, the UI writes nothing either: the form shows the new ones,
+and a `ctrl+s` a second or more later adds the subtask there. If they change
+between this read and the write, the task still gets the subtask, by its id,
+and the message names the task as the UI read it.
 
-An `o` that you type by accident can open this form, also inside a text. If
-the `o` comes half a second or more after another key, the form opens and
-its title takes the rest of the line. The `enter` of the line only ends the
-edit, so the line adds no subtask. The list screens do the same with a new
-task.
+An `o` that you type by accident opens this form, also inside a text, and its
+title takes the rest of the line. The `enter` of the line only ends the edit,
+so the line adds no subtask. The list screens do the same with a new task. To
+drop the text, leave the form: see `escape` in the table above.
 
 On a task, `e` opens a form with the title, the due date, the priority, the
 tags, the effort, the repeat and the description of the task of the page. The
@@ -268,19 +264,10 @@ without an id and a task without a subtask open no form, and the screen says
 why. If a new read moved the cursor to another subtask, the first `E` only
 tells you so.
 
-An `e` or an `E` opens this form after half a second without a key. In the
-last two seconds, only a key that moves the cursor, a `space`, or the `enter`
-that opened the page can come before it. If your key comes sooner, the screen
-asks you to wait two seconds without a key. A refused `e` or `E` starts these
-two seconds again.
-
-Text that you type into the wrong window can open this form, at any typing
-speed. If a line starts with `e` or `E` and comes two seconds or more after the
-last key of a text, the form opens. At a second or more per key, an `e` or an
-`E` inside a line can do the same. The form opens on a line, so the text
-changes nothing there, unless an `e`, an `i` or an `enter` in it starts an
-edit. The field then takes the text that follows. No typed line saves the
-form.
+Text that you type into the wrong window can open this form. The form opens on
+a line, so the text changes nothing there, unless an `e`, an `i` or an `enter`
+in it starts an edit. The field then takes the text that follows. No typed line
+saves the form.
 
 When you send this form, the UI reads the task again. If the title, the list,
 the due date, the priority, the tags, the effort, the repeat or the description
@@ -294,30 +281,27 @@ the source, and the write can wait some seconds for the lock. The UI does not
 see a change by another writer in that time, and your text replaces it if both
 changed the same field. The journal keeps it.
 
-On a task, `n` opens a form for a new note, after the same time without a key
-as `o`. The form names the task and its list, and it has one field of one
-line, because a note holds no line break. A note without a text is not saved.
-The save writes the note to the journal and changes no field of the task, as
-[`note` on the command line](#notes-on-a-task) does. The page of the task and
-its history then show the note. A saved note stays, because no command takes a
-note back. A task without an id opens no form. If the task is closed, or if
-its title or its list changed, the UI does what it does for a new subtask, and
-your text stays in the form. A line that you type by accident can open this
-form too, and it adds no note.
+On a task, `n` opens a form for a new note. The form names the task and its
+list, and it has one field of one line, because a note holds no line break. A
+note without a text is not saved. The save writes the note to the journal and
+changes no field of the task, as [`note` on the command line](#notes-on-a-task)
+does. The page of the task and its history then show the note. A saved note
+stays, because no command takes a note back. A task without an id opens no
+form. If the task is closed, or if its title or its list changed, the UI does
+what it does for a new subtask, and your text stays in the form. A line that
+you type by accident can open this form too, and it adds no note.
 
-An `N` opens the same form for the subtask under the cursor, after the same
-time without a key. After the save, the cursor stands on that subtask. The page
-shows no note of a subtask: its history does. A ticked subtask, a subtask
-without an id and a task without a subtask open no form, and the screen says
-why. If a new read moved the cursor to another subtask, the first `N` only
-tells you so.
+An `N` opens the same form for the subtask under the cursor. After the save,
+the cursor stands on that subtask. The page shows no note of a subtask: its
+history does. A ticked subtask, a subtask without an id and a task without a
+subtask open no form, and the screen says why. If a new read moved the cursor
+to another subtask, the first `N` only tells you so.
 
 An `I` opens the history of the subtask under the cursor, open or ticked, with
-its notes and its changes. The history of the task does not show them. The key
-needs no wait, because it writes nothing. `h` or `escape` goes back to the same
-subtask. A subtask without an id and a task without a subtask open no history,
-and the screen says why. If a new read moved the cursor to another subtask, the
-first `I` only tells you so.
+its notes and its changes. The history of the task does not show them. `h` or
+`escape` goes back to the same subtask. A subtask without an id and a task
+without a subtask open no history, and the screen says why. If a new read moved
+the cursor to another subtask, the first `I` only tells you so.
 
 A field shows one `�` for each character that a screen cannot show, and the
 form tells you so. The stored text keeps the character itself. The form
