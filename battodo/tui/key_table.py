@@ -220,25 +220,26 @@ TABLE = {
 # every key without this table.
 BOTTOM_ROWS = {
     'home': (
+        'help',
         'open',
         'add',
         'done',
         'scratch',
         'every_list',
         'read_again',
-        'help',
         'quit',
     ),
     'list': (
+        'help',
         'open',
         'add',
         'done',
         'scratch',
         'read_again',
         'back',
-        'help',
     ),
     'task': (
+        'help',
         'tick',
         'edit',
         'add',
@@ -246,9 +247,8 @@ BOTTOM_ROWS = {
         'scratch',
         'history',
         'back',
-        'help',
     ),
-    'history': ('back', 'read_again', 'help'),
+    'history': ('help', 'back', 'read_again'),
     'help': ('back',),
     # A form with the focus on a line, and then with the focus in a field.
     'form': (
