@@ -3,7 +3,7 @@
 This is a widget module, as `screens.py` is.
 """
 
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from typing import Any, ClassVar, NamedTuple
 
 from textual.app import ComposeResult
@@ -21,8 +21,9 @@ from textual.widgets import Footer, Static
 from .addition import Addition
 from .annotation import Annotation
 from .closing import Closing
+from .command_line import CommandScreen
 from .edit import Edit
-from .fresh_screen import FreshScreen, bound
+from .fresh_screen import bound
 from .history_page import INDENT
 from .key_table import names, said
 from .labels import HEADINGS
@@ -54,7 +55,7 @@ TONES: dict[str, Style | str] = {
 }
 
 
-class PageScreen(FreshScreen[None]):
+class PageScreen(CommandScreen):
     """One page of the last read of a session, in the pane of a subclass."""
 
     # What the help calls the page: a name in `help_page.py`.
@@ -62,8 +63,10 @@ class PageScreen(FreshScreen[None]):
     _pane: Widget
     # The actions that open a form for a task that the page shows.
     _forms: ClassVar[tuple[str, ...]] = ()
-    # The last line of `_answer`. The message row can show another one.
-    _answered = ''
+    _commands: ClassVar[Mapping[str, str]] = {
+        'go_up': 'app.pop_screen',
+        'show_help': 'help',
+    }
     # What the page says of the last key, if it can need more than one row.
     _hints: tuple[str, ...] = ()
 
@@ -145,6 +148,7 @@ class PageScreen(FreshScreen[None]):
         yield self._pane
         yield KeyFooter()
         yield self._message_row
+        yield self._command_line
 
     @property
     def _title_line(self) -> Content:
@@ -171,13 +175,12 @@ class PageScreen(FreshScreen[None]):
 
     def _answer(self, row: str) -> None:
         """Say a row of `HEADINGS`, until the page takes another key."""
-        self._answered = said(HEADINGS[row])
-        self._message_row.say(self._answered)
+        self._remark(said(HEADINGS[row]))
 
     def accept(self) -> None:
-        """Take the line of `_answer` away: the page took a key."""
+        """Take the line of `_remark` away: the page took a key."""
         super().accept()
-        if self._message_row.line == self._answered:
+        if self._message_row.line == self._remarked:
             self._message_row.clear()
         self._drop_hints()
 

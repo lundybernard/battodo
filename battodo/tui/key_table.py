@@ -262,7 +262,9 @@ def command_row(typed: str) -> str:
     typed : str
         The whole text that the user typed, without the `:`.
     """
-    return ''
+    return next(
+        (row for row, each in COMMANDS.items() if typed in each.names), ''
+    )
 
 
 def said(text: str) -> str:
@@ -280,7 +282,8 @@ def said(text: str) -> str:
 def _shown_names() -> dict[str, str]:
     """What a text shows for each row that it can name."""
     keys = {row: shown_key(act.names[0]) for row, act in TABLE.items()}
-    return keys | dict.fromkeys(COMMANDS, '')
+    commands = {row: f':{each.names[0]}' for row, each in COMMANDS.items()}
+    return keys | commands
 
 
 def shown_key(name: str) -> str:

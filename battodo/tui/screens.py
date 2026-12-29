@@ -4,7 +4,7 @@ A widget takes text as `Content`, which reads no markup. A page has passed
 each text through the filter.
 """
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from itertools import zip_longest
 from typing import ClassVar
 
@@ -155,6 +155,11 @@ class HomeScreen(LineScreen):
     ]
 
     kind = 'home'
+    # No page is above this one.
+    _commands: ClassVar[Mapping[str, str]] = {
+        **LineScreen._commands,
+        'go_up': 'how_to_quit',
+    }
     _every_list = False
 
     def show(self) -> None:

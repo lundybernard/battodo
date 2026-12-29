@@ -16,9 +16,10 @@ PageScreen > #title {
 }
 
 /* Every screen: its last row holds one line about a key, and the line of the
- * keys stands above it. Both keep their place without a text. */
+ * keys stands above it. Both keep their place without a text. An open command
+ * line covers the last row. */
 
-MessageRow {
+MessageRow, CommandLine {
     dock: bottom;
     height: 1;
     padding: 0 1;

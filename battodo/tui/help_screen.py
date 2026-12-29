@@ -1,5 +1,6 @@
 """The screen of the keys of a page: a widget module, as `screens.py` is."""
 
+from collections.abc import Mapping
 from typing import ClassVar
 
 from textual.binding import BindingType
@@ -19,6 +20,10 @@ class HelpScreen(PageScreen):
         bound('back', 'leave'),
         bound('help', 'leave', show=False),
     ]
+    _commands: ClassVar[Mapping[str, str]] = {
+        'go_up': 'leave',
+        'show_help': 'say_help',
+    }
 
     def __init__(self, session: Session, page: HelpPage) -> None:
         super().__init__(session)
@@ -34,6 +39,10 @@ class HelpScreen(PageScreen):
         """Go back, unless the page below shows already."""
         if self.is_active:
             self.app.pop_screen()
+
+    def action_say_help(self) -> None:
+        """Say that the page is the help already."""
+        self._answer('help_shows')
 
     def check_action(
         self, action: str, parameters: tuple[object, ...]

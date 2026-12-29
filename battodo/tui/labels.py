@@ -130,6 +130,17 @@ HEADINGS = {
     'read_again': 'The source is read again.',
     'every_list': 'Every list shows.',
     'lists_of_view': 'The usual lists show again.',
+    # The command line: the hint behind an empty `:`, the text for a command
+    # that no row of `COMMANDS` has, and the one for `:h` on the help itself.
+    # `said` puts a command in a name such as `{go_up}`.
+    'page_commands': (
+        'Commands: {go_up} goes up, {show_help} shows the help. {end_edit}'
+        ' closes this line.'
+    ),
+    'unknown_command': (
+        'Unknown command {typed}. Press {command} to see the commands.'
+    ),
+    'help_shows': 'This page is the help. {go_up} goes back.',
     'no_source': (
         "'{path}' is not a btodo source: run btodo init, or correct source_dir"
     ),

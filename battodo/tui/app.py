@@ -12,6 +12,7 @@ from textual.screen import Screen
 from textual.worker import Worker, WorkerState
 
 from .closing import Closing
+from .form_event import is_quit
 from .form_page import AdditionPage, AnnotationPage, EditPage, FormPage
 from .forms import FormScreen
 from .fresh_screen import bound
@@ -128,6 +129,9 @@ class TodoApp(App[None]):
         hurried = self._note(event)
         if self._top is None or self._sent:
             event.prevent_default()
+        elif self._command_page and not is_quit(event):
+            event.prevent_default()
+            await self._type_command(event, self._command_page)
         elif isinstance(self._top, QuestionScreen) and not self._top.takes(
             event, hurried=hurried
         ):
@@ -147,9 +151,10 @@ class TodoApp(App[None]):
     def _keep_stray(self, key: Key) -> None:
         """Keep a letter that does nothing on a page.
 
-        It can come to the page after a form opened on it.
+        It can come to the page after a form opened on it. A letter of a
+        command does something.
         """
-        if not key.is_printable:
+        if not key.is_printable or self._command_page:
             return
         if isinstance(self._top, FormScreen):
             self._top.note_stray(key.time)
@@ -159,16 +164,29 @@ class TodoApp(App[None]):
         ):
             self._stray_key = key
 
+    @property
+    def _command_page(self) -> PageScreen | None:
+        """The highest screen, if it is a page with an open command line."""
+        if isinstance(self._top, PageScreen) and self._top.is_commanding:
+            return self._top
+        return None
+
     def _note(self, key: Key) -> bool:
         """Keep `key` as the last one, and say whether it came too soon.
 
         A form gives its keys here too: they do not pass `on_key`.
         """
-        # An Enter in a form, such as one after its save, opens no page. The key
-        # of a tick manages the task of a line, so no tick follows it at once.
+        # An Enter in a form, such as one after its save, opens no page. A
+        # command is a text, with the Enter that ends it. The key of a tick
+        # manages the task of a line, so no tick follows it at once.
         ticks = key.key in names('tick')
         manages = ticks and isinstance(self._top, LineScreen)
-        if manages or isinstance(self._top, FormScreen):
+        is_text = (
+            manages
+            or isinstance(self._top, FormScreen)
+            or self._command_page is not None
+        )
+        if is_text:
             self._tick_keys.note_text(key.time)
         else:
             self._tick_keys.note(
@@ -185,6 +203,21 @@ class TodoApp(App[None]):
         return last is not None and key.time - last.time < (
             REPEAT if last.key == key.key else QUIET
         )
+
+    async def _type_command(self, key: Key, page: PageScreen) -> None:
+        """Give a key to the command line, and run the command that it ends.
+
+        The next key waits for the action, so after `:q` it acts on the page
+        below.
+        """
+        if key.key in names('end_line'):
+            # A text for another window can start with a `:` and hold an Enter.
+            # So a save soon after one asks again, as after a letter that did
+            # nothing.
+            self._stray_key = key
+        action = page.take_command(key)
+        if action:
+            await self.run_action(action, page)
 
     def _guard_tick(self, key: Key, screen: TaskScreen) -> None:
         """Keep a key from the page of a task, if it can be no tick.

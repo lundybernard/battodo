@@ -17,11 +17,11 @@ project template, so its design rules are stricter than its size suggests.
 - `battodo/lib.py`: the boundary layer that every UI imports.
 - `battodo/present/`: the presenters, one text form and one JSON form per
   domain object. A presenter imports no UI module.
-- `battodo/tui/`: the terminal UI. Only `app.py`, `form_box.py`,
-  `form_event.py`, `form_field.py`, `form_rows.py`, `forms.py`,
-  `fresh_screen.py`, `help_screen.py`, `history_screen.py`, `page_screen.py`,
-  `question_screen.py`, `screens.py`, `task_screen.py` and `task_text.py`
-  import Textual.
+- `battodo/tui/`: the terminal UI. Only `app.py`, `command_line.py`,
+  `form_box.py`, `form_event.py`, `form_field.py`, `form_rows.py`,
+  `forms.py`, `fresh_screen.py`, `help_screen.py`, `history_screen.py`,
+  `page_screen.py`, `question_screen.py`, `screens.py`, `task_screen.py` and
+  `task_text.py` import Textual.
   `tui.tcss` holds the colours and the boxes of the widgets, and `COLUMNS` in
   `models.py` the columns of a list. In `labels.py`, `LABELS` holds the label
   of each field, `HEADINGS` the questions, the headings of a task, a form and a
