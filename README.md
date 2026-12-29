@@ -233,6 +233,16 @@ form names `enter`. `ctrl+s` saves from a line and from a field. An `enter`
 never saves a form. If a key takes you out of a field with a change that is not
 saved, the last row of the screen names the field and `ctrl+s`.
 
+On a line, `?` shows the help of the form over its rows: the keys of the line,
+those of a field, and the commands. `escape`, `q` or `?` takes it away, and the
+keys that move or page scroll it. Every other key, a paste and a click on the
+rows do nothing meanwhile. The message row names the way back, and says so if a
+change waits. `ctrl+c` and `ctrl+q` work as on a line. After the help, the form
+is as before, but a save asks its question again. A key that comes before the
+rows show again does nothing. A key right after such a key does nothing too,
+until a short pause, and the message row says so. In a field, `?` is a character
+of your text: press `escape` first, then `?`.
+
 On a line, `u` or `ctrl+z` undoes the last edit of the form, and `ctrl+r` or
 `ctrl+y` redoes the edit that you undid. One step is all that you change in a
 field before you leave it. The cursor goes to the line of the field, and the
@@ -273,9 +283,9 @@ seconds of another key is a line break of the paste. A carriage return that
 arrives alone counts as `enter`, and a line feed never does. If your own
 `enter` comes that soon after a letter, the edit goes on, and the form asks
 you to press `enter` again. The same time holds for `ctrl+s`, on every line
-and in every field. A `ctrl+s` that you hold saves once. A click on the save
-key in the line of the keys saves nothing in the first half second of a form,
-and the last row of the screen then says to wait.
+and in every field. A `ctrl+s` that you hold saves once. A click on the line of
+the keys does nothing in the first half second of a form, and in the first half
+second after its help. The last row of the screen then says to wait.
 
 If you changed a field, the first `ctrl+c` or `ctrl+q` does not quit. The form
 says that a change is not saved, and a second press quits without it. A key
@@ -528,6 +538,9 @@ This table names the place of each kind of change in `battodo/tui/`:
 | the lines of a form, or the outcomes of a task | `form_table.py` |
 | another text of the history of a task | `history_page.py` |
 | a heading or the columns of the help | `help_page.py` |
+| the message row in the help of a form | `HEADINGS` in `labels.py` |
+| the keys that close or scroll the help of a form | `form_help.py` |
+| the rows that lead the help of a form | `_FIRST` in `help_page.py` |
 
 A line of `TABLE` starts with the keys of an action. To complete a task with
 `c`, change `('d',)` to `('c',)` in the line `done`. To save with a second key,
@@ -541,25 +554,25 @@ no letter needs the name that Textual gives it, such as `question_mark`. Some
 keys always work, such as `pagedown`. To page down with `ctrl+f` too, write
 `('ctrl+f',)` in place of `()` in the line `page_down`.
 
-The help lists the commands of the page below its keys. Each line comes from
-`COMMANDS` in `key_table.py`: the names of a command, and the words that say
-what it does. To type `:quit` for `:qa` too, change `('qa',)` to
-`('qa', 'quit')` in the row `quit_all`. The command line and the help then
-follow. Commands that do the same on a page share one line, with the words of
-the first one in `COMMANDS`. A command that does nothing there has no line.
-After a change of the words, `test_help` in `tests/tui/look_test.py` and
-`test_commands` in `tests/tui/help_test.py` need the new ones. After a change of
-a name or of the words, change the table of commands above too: no test reads
-it.
+The help lists the commands of the page below its keys, and the help of a form
+those of the form. Each line comes from `COMMANDS` in `key_table.py`: the names
+of a command, and the words that say what it does. To type `:quit` for `:qa`
+too, change `('qa',)` to `('qa', 'quit')` in the row `quit_all`. The command
+line and the help then follow. Commands that do the same on a page share one
+line, with the words of the first one in `COMMANDS`. A command that does nothing
+there has no line. After a change of the words, `test_help` in
+`tests/tui/look_test.py` and `test_commands` in `tests/tui/help_test.py` need
+the new ones. After a change of a name or of the words, change the table of
+commands above too: no test reads it.
 
-`BOTTOM_ROWS` has one row for each screen, and a form has two: `form` for a
-line, and `field` for the edit of a field. A row holds names of lines of
-`TABLE`, from left to right, and no key, so a new key shows without a change of
-the row. To see `k Up` on the home screen, add `'up'` to the row `home`. A row
-has room for 80 columns, so another entry can have to go. To move `? Help` to
-the right, move `'help'` to the end of each row. An action that has no key at
-the moment shows nothing. `_PAIRS` names each entry with the key of a second
-action, as `e/E Edit`.
+`BOTTOM_ROWS` has one row for each screen, and a form has three: `form` for a
+line, `field` for the edit of a field, and `form_help` for its help. A row holds
+names of lines of `TABLE`, from left to right, and no key, so a new key shows
+without a change of the row. To see `k Up` on the home screen, add `'up'` to the
+row `home`. A row has room for 80 columns, so another entry can have to go. To
+move `? Help` to the right, move `'help'` to the end of each row. An action that
+has no key at the moment shows nothing. `_PAIRS` names each entry with the key
+of a second action, as `e/E Edit`.
 
 After a change of a row, put the new entries in `tests/tui/bottom_row_test.py`
 and the new page in `tests/tui/look_test.py`: no other test holds them.

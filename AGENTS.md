@@ -18,10 +18,10 @@ project template, so its design rules are stricter than its size suggests.
 - `battodo/present/`: the presenters, one text form and one JSON form per
   domain object. A presenter imports no UI module.
 - `battodo/tui/`: the terminal UI. Only `app.py`, `command_line.py`,
-  `form_box.py`, `form_event.py`, `form_field.py`, `form_rows.py`,
-  `forms.py`, `fresh_screen.py`, `help_screen.py`, `history_screen.py`,
-  `page_screen.py`, `question_screen.py`, `screens.py`, `task_screen.py` and
-  `task_text.py` import Textual.
+  `form_box.py`, `form_event.py`, `form_field.py`, `form_help.py`,
+  `form_rows.py`, `forms.py`, `fresh_screen.py`, `help_screen.py`,
+  `history_screen.py`, `page_screen.py`, `question_screen.py`, `screens.py`,
+  `task_screen.py` and `task_text.py` import Textual.
   `tui.tcss` holds the colours and the boxes of the widgets, and `COLUMNS` in
   `models.py` the columns of a list. In `labels.py`, `LABELS` holds the label
   of each field, `HEADINGS` the questions, the headings of a task, a form and a
@@ -326,10 +326,11 @@ neither reason can go stale, and nothing reports it.
   | Every form, the time of the key that opens it | `open_key` |
   | Every form, the focus on a line or in a field | `form_modes` |
   | Every form, a key that leaves a field or the form | `form_leave` |
-  | Every form, a click on the save key | `form_click` |
+  | Every form, a click on the bottom row | `form_click` |
   | Every form, a line with a choice | `form_choice` |
   | Every form, an undo and a redo on a line | `form_undo` |
   | Every form, its command line | `form_command` |
+  | Every form, its help | `form_help` |
   | Every form, a command that saves or drops, also on a page | `save_command` |
   | Every form, a command that saves and keeps it open | `write_command` |
   | Every form, its methods without an application | `form_screen` |
@@ -343,10 +344,10 @@ neither reason can go stale, and nothing reports it.
 
   The modules of a form also test the key that opens it. The forms
   share `command_line.py`, `form_box.py`, `form_event.py`, `form_field.py`,
-  `form_rows.py`, `form_steps.py`, `forms.py` and `held_key.py`. Every
-  screen depends on `app.py`, `fresh_screen.py`, `key_table.py`, `keys.py`,
-  `labels.py`, `page_screen.py` and `tui.tcss`, so the task `tui` tests a
-  change of one of these.
+  `form_help.py`, `form_rows.py`, `form_steps.py`, `forms.py`, `held_key.py`
+  and `help_page.py`. Every screen depends on `app.py`, `fresh_screen.py`,
+  `key_table.py`, `keys.py`, `labels.py`, `page_screen.py` and `tui.tcss`, so
+  the task `tui` tests a change of one of these.
 - A driven test presses literal keys: `todo_app` gives the program the keys
   of `tests/pinned_keys.py`, so a change of a key in `TABLE` fails none of
   these tests. The keys in `fixed` have no pin. A test outside
