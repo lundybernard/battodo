@@ -129,6 +129,22 @@ class ManagingFormTests(IsolatedAsyncioTestCase):
         )
         t.assertEqual(entries, [('TaskScratched', TODAY, {})])
 
+    async def test_next_day(t) -> None:
+        app = todo_app(t, t.source)
+        clock = patch(f'{SESSION}.current_time', autospec=True)
+
+        async with app.run_test(size=(200, 24)) as pilot:
+            await open_form(pilot)
+            # The day changes while the form is open.
+            with clock as current_time:
+                current_time.return_value = NOW.replace(day=6)
+                await send(pilot)
+                banner = shown(app, '#banner').strip()
+            entries = recorded(app)
+
+        t.assertEqual(banner, f"'A task' is completed for {TODAY}")
+        t.assertEqual(entries, [('TaskCompleted', TODAY, {})])
+
     async def test_refusals(t) -> None:
         only_open = ' changes only a task that stays open'
         for label, texts, marked, hint in (

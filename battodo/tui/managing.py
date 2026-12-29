@@ -255,7 +255,7 @@ class Managing:
         """The note alone, for a task that stays open without a change."""
         return Annotation(self.list_name, self.task_id, self.title)
 
-    def after_write(self, receipt: TaskReceipt) -> Outcome:
+    def after_write(self, receipt: TaskReceipt, today: str = '') -> Outcome:
         """The outcome of a write that is done, with each of its warnings."""
         if self.end.closes:
             return self.closing.after_write(receipt)

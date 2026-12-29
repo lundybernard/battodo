@@ -59,6 +59,7 @@ class SessionManageTests(TestCase):
         t.change.edit.given.side_effect = lambda name, empty='a word': name
         # The same change over a new read is an equal one.
         t.change.over.return_value = t.change
+        t.enterContext(patch.object(Session, 'today', sentinel.today))
         t.session = Session(sentinel.conf)
 
     def test_manage(t) -> None:
@@ -101,7 +102,9 @@ class SessionManageTests(TestCase):
 
                 t.assertIs(ret, t.change.after_write.return_value)
                 receipt = getattr(t, call).return_value
-                t.change.after_write.assert_called_once_with(receipt)
+                t.change.after_write.assert_called_once_with(
+                    receipt, today=sentinel.today
+                )
                 t.get_item.assert_called_once_with(
                     sentinel.conf,
                     sentinel.now,

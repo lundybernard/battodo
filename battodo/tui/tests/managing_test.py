@@ -268,10 +268,25 @@ class ManagingTests(TestCase):
                 ),
             ),
             (
-                t.open,
+                replace(t.open, note='A note'),
                 (
                     "the note on 'A task' can be in the journal or not: why; "
                     'look at the task before you send the form again'
+                ),
+            ),
+            (
+                replace(t.open, attrs='a=1'),
+                (
+                    "the details on 'A task' can be in the journal or not: "
+                    'why; look at the task before you send the form again'
+                ),
+            ),
+            (
+                replace(t.open, note='A note', attrs='a=1'),
+                (
+                    "the note and the details on 'A task' can be in the "
+                    'journal or not: why; look at the task before you send '
+                    'the form again'
                 ),
             ),
         ):
@@ -281,13 +296,78 @@ class ManagingTests(TestCase):
 
     def test_after_write(t) -> None:
         noted = replace(t.open, note='A note')
+        detailed = replace(t.open, attrs='a=1')
         for label, change, summary in (
             ('done', t.done, "'A task' is completed"),
             ('scratched', t.scratched, "'A task' is scratched"),
-            ('a new due', noted.filled({'due': 'x'}), "'A task' is changed"),
+            (
+                'today, in another form',
+                replace(t.done, date='20260805'),
+                "'A task' is completed",
+            ),
+            (
+                'the day before, on which the form opened',
+                replace(t.done, date='2026-08-04', today='2026-08-04'),
+                "'A task' is completed for 2026-08-04",
+            ),
+            (
+                'today, in a form that opened the day before',
+                replace(t.done, today='2026-08-04'),
+                "'A task' is completed",
+            ),
+            (
+                'an earlier day',
+                replace(t.scratched, date='2026-08-02'),
+                "'A task' is scratched for 2026-08-02",
+            ),
+            (
+                'a later day, as a week date',
+                replace(t.done, date='2026-W51-5'),
+                (
+                    "'A task' is completed for 2026-12-18, a day that lies "
+                    'ahead'
+                ),
+            ),
+            (
+                'a new due date',
+                t.open.filled({'due': 'x'}),
+                "'A task' is changed",
+            ),
+            (
+                'a new due date and a note',
+                noted.filled({'due': 'x'}),
+                "'A task' is changed, and a note is added",
+            ),
+            (
+                'a new due date and details',
+                detailed.filled({'due': 'x'}),
+                "'A task' is changed, and details are added",
+            ),
             ('a note alone', noted, "a note is added to 'A task'"),
+            ('details alone', detailed, "details are added to 'A task'"),
+            (
+                'a note and details',
+                replace(noted, attrs='a=1'),
+                "a note and details are added to 'A task'",
+            ),
         ):
             with t.subTest(label):
-                ret = change.after_write(t.receipt)
+                ret = change.after_write(t.receipt, TODAY)
                 expected = Outcome(True, 'a-list', ('why',), summary)
                 t.assertEqual(ret, expected)
+
+        t.receipt.task = Mock(spec=['due'], due='2026-08-12')
+        for label, fields, old in (
+            ('an old due date', {'DUE': '2026-08-01'}, '2026-08-01'),
+            ('no old due date', {}, ''),
+        ):
+            with t.subTest('a repeating task', label=label):
+                edit = Edit.of_task('a-list', task(fields=fields))
+                ret = replace(t.done, edit=edit).after_write(t.receipt, TODAY)
+
+                was = f' (it was due {old})' if old else ''
+                again = (
+                    "'A task' repeats: it is open again, and due "
+                    f'2026-08-12{was}'
+                )
+                t.assertEqual(ret.messages, ('why', again))

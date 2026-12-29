@@ -30,6 +30,7 @@ from .closes import (
 from .form_fields import forms, manage, no_burst, send, typed
 from .go_up_test import pages
 from .lines import cursor_title
+from .managing_test import put
 from .tick_test import press_at
 
 SESSION = 'battodo.tui.session'
@@ -256,6 +257,120 @@ class ManageKeyTests(IsolatedAsyncioTestCase):
                         ret.append(forms(app))
 
                 t.assertEqual(ret, [0, 1])
+
+
+class ManageWordsTests(IsolatedAsyncioTestCase):
+    """End-to-end tests for the words at the top after a save."""
+
+    maxDiff = None
+
+    def setUp(t) -> None:
+        no_burst(t)
+
+    async def test_close(t) -> None:
+        for label, line, texts, below, expected in (
+            (
+                'a repeating task',
+                REPEATS,
+                {},
+                [HOME, TASK],
+                (
+                    "'A task' is completed\n"
+                    "'A task' repeats: it is open again, and due 2026-08-12 "
+                    '(it was due 2026-08-05)'
+                ),
+            ),
+            (
+                'a repeating task, on a later day',
+                REPEATS,
+                {'date': '2062-12-28'},
+                [HOME, TASK],
+                (
+                    "'A task' is completed for 2062-12-28, a day that lies "
+                    "ahead\n'A task' repeats: it is open again, and due "
+                    '2063-01-04 (it was due 2026-08-05)'
+                ),
+            ),
+            (
+                'a week date',
+                '- [ ] A task [ID:ab12cd]',
+                {'date': '2026-W51-5'},
+                [HOME],
+                "'A task' is completed for 2026-12-18, a day that lies ahead",
+            ),
+            (
+                'an earlier day',
+                '- [ ] A task [ID:ab12cd]',
+                {'outcome': 'scratched', 'date': '2026-08-02'},
+                [HOME],
+                "'A task' is scratched for 2026-08-02",
+            ),
+        ):
+            with t.subTest(label):
+                ret = await t._after_save(line, texts)
+                t.assertEqual(ret, (below, expected))
+
+    async def test_open(t) -> None:
+        for label, texts, expected in (
+            (
+                'a new schedule and a note',
+                {'due': '2026-08-20', 'note': 'Later'},
+                "'A task' is changed: due '2026-08-20', and a note is added",
+            ),
+            (
+                'details alone',
+                {'attrs': 'cost=4.50'},
+                "details are added to 'A task'",
+            ),
+        ):
+            with t.subTest(label):
+                line = '- [ ] A task [ID:ab12cd]'
+                ret = await t._after_save(line, {'outcome': 'open', **texts})
+                t.assertEqual(ret, ([HOME, TASK], expected))
+
+    async def test_control_character(t) -> None:
+        day = {'date': '2026-08-20'}
+        name = "'A \ufffdtask'"
+        for label, fields, texts, expected in (
+            (
+                'a close',
+                '',
+                day,
+                f'{name} is completed for 2026-08-20, a day that lies ahead',
+            ),
+            (
+                'a repeating task',
+                '[DUE:2026-08-05] [REPEAT:7d] ',
+                {},
+                (
+                    f'{name} is completed\n{name} repeats: it is open again, '
+                    'and due 2026-08-12 (it was due 2026-08-05)'
+                ),
+            ),
+            (
+                'details',
+                '',
+                {'outcome': 'open', 'attrs': 'cost=4.50'},
+                f'details are added to {name}',
+            ),
+        ):
+            with t.subTest(label):
+                line = f'- [ ] A \u202etask {fields}[ID:ab12cd]'
+                _, ret = await t._after_save(line, texts)
+                t.assertEqual(ret, expected)
+
+    async def _after_save(
+        t, line: str, texts: dict[str, str]
+    ) -> tuple[list[str], str]:
+        """The pages and the top after a save of `texts` for the task."""
+        source = source_dir(t)
+        write(source, 'a-list', line)
+        app = todo_app(t, source)
+        async with app.run_test(size=(200, 24)) as pilot:
+            await manage(t, pilot, 'j', 'enter', 'd')
+            await put(pilot, **texts)
+            await send(pilot)
+            return pages(app), shown(app, '#banner')
 
 
 class ManageGuardTests(IsolatedAsyncioTestCase):
