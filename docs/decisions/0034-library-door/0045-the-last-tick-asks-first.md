@@ -3,6 +3,14 @@
 Status: Accepted
 Date: 2026-12-26
 
+> **Changed in part**, 2026-12-28. The words "a tick always asks" and "a `y`
+> ticks the subtask" below hold for the quick tick
+> ([ADR 0044](0044-a-tick-needs-a-cursor-key-before-it.md)). The form of a
+> subtask ([ADR 0052](0052-a-task-closes-by-a-form.md)) asks the library too,
+> but it shows the question in the form, and a second save confirms it. The
+> question of the quick tick also comes back if a task between the subtask and
+> the parent changes.
+
 ## Context
 
 The close of the last open subtask also completes the top-level task

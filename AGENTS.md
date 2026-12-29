@@ -300,6 +300,9 @@ neither reason can go stale, and nothing reports it.
   | Form that closes a task or keeps it open | `manage`, `managing` |
   | The same form, from a line or by a `space` | `manage_line` |
   | The same form, a save soon after a letter that did nothing | `stray_save` |
+  | Form that closes a subtask | `manage_subtask`, `stray_subtask` |
+  | The same form, for the last open subtask | `last_subtask_form` |
+  | The same form by a `space`, and the quick tick | `tick_form` |
   | Edit form | `edit_form`, `edit_change`, `edit_guard`, `edit_subtask` |
   | Edit form, a leave and a quit | `leave` |
   | Edit form, description | `description`, `form_box`, `box_view` |
@@ -336,7 +339,12 @@ neither reason can go stale, and nothing reports it.
   in `LABELS` and in `LabelsTests.test_text`. A new label adds a row to both
   and to `PINNED`. The same two rules hold for a heading, with `HEADINGS`,
   `HeadingsTests.test_text` and `PINNED_HEADINGS`, and for a headline, with
-  `HEADLINES`, `HeadlinesTests.test_text` and `PINNED_HEADLINES`.
+  `HEADLINES`, `HeadlinesTests.test_text` and `PINNED_HEADLINES`. The words of
+  `form_table.py` have no pin: `ManagingPageTests.test_fields`,
+  `ManagingTests.test_end`, and the driven `managing_test` and
+  `manage_line_test` hold them. With the pinned keys, a `space` on an open
+  subtask opens its form, so a test that needs the quick tick calls
+  `quick_tick` of `tests/pinned_keys.py` first.
 - A driven test repaints every millisecond, because each key press waits for
   the next repaint. `table_app` in `tests/tui/apps.py` sets this period, so a
   test that builds a small `App` of its own keeps the period of Textual. A

@@ -103,17 +103,46 @@ keys `d`, `x`, `e`, `n` and `i` act on the task of the page, not on the subtask
 under the cursor. After a new read, the cursor stands on the same subtask, or
 on the nearest one that is left.
 
-A `space` completes the subtask under the cursor, and the page stays open. A
-subtask that repeats is then open again, with its next due date. If the tick
-would also complete the task of the page, the UI asks first. A `space` ticks
-right after a key that moves the cursor, after another `space`, or after the
-`enter` that opened the page, and only if you pressed no other key in the last
-two seconds. A `space` on the line of a task counts as such a key. If a `space`
-does not tick, the UI asks you to press it a second time, after one second
-without a key. If you pressed any other key in the last two seconds, it asks for
-two seconds without a key. So text that you type or paste by accident ticks
-almost nothing. The line that asks takes one row, and a narrow screen cuts its
-end. A `space` that you hold ticks one subtask, and a click never ticks. A
+On an open subtask, `space` opens the form that closes it, with the outcome
+`done`, and so does `D`. The form has the lines of the form of a task, and it
+names the subtask and the task above it. To complete the subtask and change
+nothing else, press `space` and then `ctrl+s`. The form then closes, the page
+stays, and the top names what was done to the subtask. No key opens a
+scratched subtask again. A subtask that is ticked or has no id opens no form
+by `D`, and the top of the screen says why. The rules of the form of a task,
+below, hold for this form too.
+
+The form does not complete a subtask that has open subtasks of its own, so tick
+those first. A scratch removes them too, and the form shows how many there are.
+
+If a save would also complete the task of the page, the first `ctrl+s` writes
+nothing. The top of the form names that task and each subtask between the two,
+open or ticked, because the save records each of them. It counts the subtasks
+that are removed, and says so if the task opens again. The next `ctrl+s`
+completes them all, one second or more later. It writes nothing and asks again
+if you changed a line after the question, if a save was refused or failed, or if
+another program changed what the save would complete or remove. If another
+program adds an open subtask, so that yours is not the last one, the save
+completes yours alone and does not ask. A scratch completes no other task, so it
+asks nothing.
+
+To tick a subtask by one `space`, change `at_once=False` to `at_once=True` in
+the row `'tick'` of `TABLE` in `battodo/tui/key_table.py`. A `D` still opens the
+form. The rules of a tick below, up to the form of a task, are the rules of this
+quick tick. The wait before a `space` counts also holds for a `space` on a
+ticked subtask, for each value of `at_once`.
+
+The quick tick completes the subtask under the cursor, and the page stays
+open. A subtask that repeats is then open again, with its next due date. If the
+tick would also complete the task of the page, the UI asks first. A `space`
+ticks right after a key that moves the cursor, after another `space`, or after
+the `enter` that opened the page, and only if you pressed no other key in the
+last two seconds. A `space` on the line of a task counts as such a key. If a
+`space` does not tick, the UI asks you to press it a second time, after one
+second without a key. If you pressed any other key in the last two seconds, it
+asks for two seconds without a key. So text that you type or paste by accident
+ticks almost nothing. The line that asks takes one row, and a narrow screen cuts
+its end. A `space` that you hold ticks one subtask, and a click never ticks. A
 `space` during a write ticks nothing, so press it again after the write.
 
 A `space` on a ticked subtask asks whether to open it again, with each ticked
@@ -127,10 +156,10 @@ the cursor to another subtask, the first `space` only tells you so.
 The question before the last tick also names the parent task. It counts the
 subtasks that are removed, if the task repeats or if an open subtask stands
 below a ticked one. If the subtask has another parent at the time of your `y`,
-or if the title, the repeat or a count of the parent is not what the question
-showed, the UI writes nothing. It then asks again, and the first line says that
-the task changed. If the subtask is not the last open one any more, your `y`
-ticks it alone.
+if a task between the two changed, or if the title, the repeat or a count of the
+parent is not what the question showed, the UI writes nothing. It then asks
+again, and the first line says that the task changed. If the subtask is not the
+last open one any more, your `y` ticks it alone.
 
 The question shows the list, the id, the full title, the due date and the
 count of open subtasks of the subtask, and the name that the record gets: see
@@ -264,13 +293,13 @@ and its list, and it has no priority, because a subtask takes none. The new
 subtask becomes the last one directly below the task of the page, wherever the
 cursor stands. A task without an id opens no form, and the UI shows the command
 that gives it one. After the write, the page stays open with the cursor on the
-new subtask. The first `space` there ticks nothing, and the page asks you for a
-second one. When you send the form, the UI reads the task again. If the task is
-not open any more, the UI writes nothing. If its title or its list changed
-before this read, the UI writes nothing either: the form shows the new ones,
-and a `ctrl+s` a second or more later adds the subtask there. If they change
-between this read and the write, the task still gets the subtask, by its id,
-and the message names the task as the UI read it.
+new subtask. The first `space` of a quick tick there ticks nothing, and the
+page asks you for a second one. When you send the form, the UI reads the task
+again. If the task is not open any more, the UI writes nothing. If its title or
+its list changed before this read, the UI writes nothing either: the form shows
+the new ones, and a `ctrl+s` a second or more later adds the subtask there. If
+they change between this read and the write, the task still gets the subtask, by
+its id, and the message names the task as the UI read it.
 
 An `o` that you type by accident opens this form, also inside a text, and its
 title takes the rest of the line. The `enter` of the line only ends the edit,

@@ -9,6 +9,12 @@ Date: 2026-12-28
 > and one letter of the text opens the form. The key that opens the form is no
 > such letter, so the common close still takes two keys. The words "with no
 > wait of its own" below no longer hold.
+>
+> **Changed in part**, 2026-12-28. A subtask closes by this form too. A `D` on
+> its line opens the form, and so does a `space`, unless the key table switches
+> the quick tick on. The sentence "The tick of a last subtask and the reopen
+> of a ticked one keep their questions" holds for the quick tick and for the
+> reopen. In the form, a second save confirms the close of a last subtask.
 
 ## Context
 

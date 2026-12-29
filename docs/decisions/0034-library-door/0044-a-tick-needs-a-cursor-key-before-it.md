@@ -3,6 +3,13 @@
 Status: Accepted
 Date: 2026-12-26
 
+> **Changed in part**, 2026-12-28. On an open subtask, a `space` opens the form
+> that closes it ([ADR 0052](0052-a-task-closes-by-a-form.md)), unless the key
+> table switches the quick tick on. The decision below holds for the quick tick,
+> and for a `space` on a ticked subtask
+> ([ADR 0049](0049-a-space-on-a-ticked-line-asks.md)). The sentence "the guard
+> stays as it is" of the amendment below holds for the same two.
+
 ## Context
 
 On the page of a task, `space` completes the subtask under the cursor. A user
