@@ -1103,9 +1103,12 @@ pixi run typecheck    # mypy
 pixi run lint         # ruff check + ruff format --check
 ```
 
-Three tasks name a phase of a PR: `test-module <module>` runs one test
-module, `check` runs the same tasks as `tests` at each commit, and
-`final-check` runs the heavy gates one time, in the final review.
+Two tasks name a phase of a PR: `test-module <module>` runs one test
+module, and `check` runs the same tasks as `tests` at each commit. The
+final review runs `matrix`, the property tests with the `ci` profile, the
+mutants of the changed modules, and `scripts/check-install.sh`.
+`final-check` runs the heavy gates with a full mutation run, when a
+maintainer asks for one.
 
 Tests are stdlib `unittest`. Unit tests live beside the code they cover,
 under `battodo/**/tests/`.

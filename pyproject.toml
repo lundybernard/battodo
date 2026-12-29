@@ -165,8 +165,8 @@ mutate = { depends-on = [{ task = "_mutate", environment = "mutation" }] }
 # count of that profile. See tests/property/__init__.py. The suite covers
 # the widget modules too, so it runs in the environment with Textual.
 fuz = { depends-on = [{ task = "_property", environment = "tui" }] }
-# test-module runs while a test is written, check at each commit, and
-# final-check one time, in the final review of a PR.
+# test-module runs while a test is written, and check at each commit.
+# final-check runs when a maintainer asks for a full mutation run.
 # final-check leaves out scripts/check-install.sh, because a task activates
 # the project environment, and a user's install does not have one.
 test-module = { args = ["module"], depends-on = [

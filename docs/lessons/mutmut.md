@@ -47,10 +47,12 @@ read 2026-10-19 at mutmut 3.8.0 (`HISTORY.rst`). battodo locks 3.8.0
   run off. In a share, the script skips it after a full stats run, because
   mutmut stops when a test of that run fails (#367). A share that reuses
   saved stats keeps it.
-  - A run without a share always keeps the clean run, because the full run
-    is the gate of the final review. A clean run after a stats run reports a
-    test that fails on its second run in one process. Such a test counts
-    each mutant that it covers as caught, and a share does not report it.
+  - A run without a share always keeps the clean run, because the gate of
+    the final review, the run on the changed modules, has no share. The full
+    run of `final-check` has none either, and the nightly run has shares. A
+    clean run after a stats run reports a test that fails on its second run
+    in one process. Such a test counts each mutant that it covers as caught,
+    and a share does not report it.
   - With saved stats, the clean run is the first run of each test, so it
     does not report such a test. Remove or move aside `mutants/` before the
     run of the final review.

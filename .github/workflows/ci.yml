@@ -92,30 +92,9 @@ jobs:
           environments: tui
       - run: HYPOTHESIS_PROFILE=ci pixi run --locked fuz
 
-  # Each leg runs one equal share of the mutants. A survivor does not fail a
-  # leg: mutmut exits 0 with survivors, and the end of the log names them.
-  mutate:
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        share: [1/6, 2/6, 3/6, 4/6, 5/6, 6/6]
-
-    steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4
-      - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94  # v0.11.2
-        with:
-          pixi-version: v0.85.0
-          locked: true
-          environments: mutation
-      - run: pixi run --locked mutate
-        env:
-          MUTATION_SHARE: ${{ matrix.share }}
-
   all-checks:
     if: always()
-    needs: [test, tui, typecheck, lint, fuz, mutate]
+    needs: [test, tui, typecheck, lint, fuz]
     runs-on: ubuntu-latest
     steps:
       - name: All checks passed
@@ -124,7 +103,6 @@ jobs:
                 "${{ needs.tui.result }}" != "success" || \
                 "${{ needs.typecheck.result }}" != "success" || \
                 "${{ needs.lint.result }}" != "success" || \
-                "${{ needs.fuz.result }}" != "success" || \
-                "${{ needs.mutate.result }}" != "success" ]]; then
+                "${{ needs.fuz.result }}" != "success" ]]; then
             exit 1
           fi

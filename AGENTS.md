@@ -147,7 +147,8 @@ neither reason can go stale, and nothing reports it.
 - Work on a feature branch, never on `main`. A maintainer reviews each
   branch before merge.
 - Run every task as `pixi run <task>`. A PR passes `tests`, `lint`,
-  `typecheck`, `fuz`, `mutate`, and `matrix`.
+  `typecheck`, `fuz`, and `matrix`, and a mutation run on the modules that
+  it changes.
 - `unit`, `integration`, `behavioral`, `cli`, and `tui` each run one
   suite, so that a developer runs one suite alone in the fast loop.
   `tests` runs lint, then typecheck, then the unit, integration,
@@ -159,7 +160,7 @@ neither reason can go stale, and nothing reports it.
   unit, integration, behavioral, and cli tests against that install. It
   runs outside `pixi run`, because a task activates the project
   environment, and a user's install does not have one.
-- Each phase of a PR has its own task:
+- Each phase of a PR has its own gates:
   - Dev loop, at each commit: `check` runs the fast gate, the same tasks
     as `tests`.
   - Dev loop, while you write a test: `test-module <module>` runs one test
@@ -168,38 +169,43 @@ neither reason can go stale, and nothing reports it.
     `tests.tui.home_test`. The command
     `pixi run -e mutation _mutate 'battodo.rank.*'` runs the mutants of
     one module and prints their results.
-  - Final review: `final-check` runs the heavy gates one time per PR:
-    `matrix`, then `fuz` with the `ci` profile, then `mutate` and the list
-    of its survivors. It stops at the first failure, and the last
-    `Pixi task` line of the output names the gate. After it passes, run
+  - Final review, one time per PR: run `matrix`, then
+    `HYPOTHESIS_PROFILE=ci pixi run fuz`, then the mutants of each module
+    that the PR changes, with that `_mutate` command. Then run
     `scripts/check-install.sh`. A finding goes back to the dev loop as a
     fixup. Then run again the gate that gave the finding and each gate
-    that did not start. For the property gate, that is
-    `HYPOTHESIS_PROFILE=ci pixi run fuz`. A fixup that changes production
-    code outside the finding gets a full `final-check`. The heavy gates
-    take many minutes, so they stay out of the dev loop.
+    that did not start. A fixup that changes production code outside the
+    finding gets all of them again. The heavy gates take many minutes, so
+    they stay out of the dev loop.
+  - `final-check` runs `matrix`, then `fuz` with the `ci` profile, then the
+    full `mutate` and the list of its survivors. It stops at the first
+    failure, and the last `Pixi task` line of the output names the gate.
+    Run it only when a maintainer asks for a full mutation run, because
+    the nightly workflow runs every mutant.
 - Lint before you push. `pixi run lint` runs `ruff check` and
   `ruff format --check` with the repo settings: single quotes, 79-column
   lines. The CI lint job runs the same task.
 - The mutation target is zero surviving mutants; list each survivor in
-  the PR notes. `final-check` starts its mutation run cold. Before any
-  other full mutation run, remove or move aside `mutants/`, because
-  mutmut keeps an old result when only a test changed, and after a rename
-  it still maps the tests to the old name. After a full run, read
+  the PR notes. `final-check` starts its mutation run cold. Before the
+  mutation run of the final review, and before any other full mutation
+  run, remove or move aside `mutants/`, because mutmut keeps an old result
+  when only a test changed, and after a rename it still maps the tests to
+  the old name. After a full run, read
   `pixi run -e mutation mutmut results`, because exit code 0 does not
   prove that no mutant survives. `final-check` prints that list as its
   last step.
 - The local `mutate` task runs every mutant. With
   `MUTATION_SHARE=<number>/<count>`, it runs one of `<count>` equal shares
-  and ends with a report on the mutants of that share. The CI `mutate` job
-  runs every share on a leg of its own, and the workflow file sets the count
-  of the shares. A survivor does not fail a leg, so read the report in the
-  log of each leg.
-- For the final review, run `final-check` without a share. Its mutation run
-  starts with two runs of the whole suite, and the second one reports a
-  test that fails on its second run in one process. Such a test counts
-  mutants as caught falsely. After a fresh first run that passed, a share
-  skips the second run. A run that reuses `mutants/` skips the first run.
+  and ends with a report on the mutants of that share.
+- The PR CI does not run mutation. The workflow `nightly.yml` runs every
+  share on the default branch and lists the survivors in its run summary.
+  A survivor does not fail the run, so read the summary. To start the
+  workflow by hand, run `gh workflow run nightly.yml`.
+- Run `final-check` without a share. Its mutation run starts with two runs
+  of the whole suite, and the second one reports a test that fails on its
+  second run in one process. Such a test counts mutants as caught falsely.
+  After a fresh first run that passed, a share skips the second run. A run
+  that reuses `mutants/` skips the first run.
 - The `mutate` task runs mutmut through `scripts/mutmut_properties.py`,
   so the gate covers the body of a `@property` and of a
   `@cached_property`. Start each run through the task, and remove a
