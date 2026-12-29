@@ -1,11 +1,12 @@
 """Tests of what every screen has, without a running application."""
 
 from unittest import TestCase
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from textual.binding import Binding
+from textual.content import Content
 
-from battodo.tui.fresh_screen import bound
+from battodo.tui.fresh_screen import MessageRow, bound
 from battodo.tui.key_table import Act
 
 ROWS = {
@@ -44,3 +45,16 @@ class BoundTests(TestCase):
         with t.subTest('a row without a key that can change'):
             ret = bound('a_fixed_row', 'an_action')
             t.assertEqual(ret.key, 'fixed,other_fixed')
+
+
+class MessageRowTests(TestCase):
+    """Unit tests for battodo.tui.fresh_screen.MessageRow."""
+
+    @patch('battodo.tui.fresh_screen.Static.update', autospec=True)
+    def test_say(t, update: Mock) -> None:
+        row = MessageRow()
+
+        row.say('a line')
+
+        t.assertEqual(row.line, 'a line')
+        update.assert_called_once_with(row, Content('a line'), layout=False)
