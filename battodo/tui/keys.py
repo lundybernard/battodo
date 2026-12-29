@@ -205,11 +205,12 @@ class FormKeys:
         name : str
             The name that Textual gives the key.
         """
+        self._last_name = name
 
     @property
     def last_time(self) -> float:
         """The time of the last key."""
-        return -inf
+        return self._last_time
 
     def ask(self, time: float) -> None:
         """Give the user the time to read what another save does.

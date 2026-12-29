@@ -12,6 +12,7 @@ from textual.screen import Screen
 from textual.worker import Worker, WorkerState
 
 from .closing import Closing
+from .command_line import CommandScreen
 from .form_event import is_quit
 from .form_page import AdditionPage, AnnotationPage, EditPage, FormPage
 from .forms import FormScreen
@@ -201,12 +202,26 @@ class TodoApp(App[None]):
             self._tick_keys.note(
                 key.key, key.time, self._top, typed=key not in self._clicks
             )
+        self._note_command(key)
         if self._command_page is None:
             self._command_keys.start_command(key.time)
         hurried = self._hurries(key)
         self._last_key = key
         self._sent = self._sent and hurried and key.key == 'enter'
         return hurried
+
+    def _note_command(self, key: Key) -> None:
+        """Keep an Enter that ends a command as a letter that did nothing.
+
+        A text for another window can start with a `:` and hold an Enter. So a
+        save soon after one asks again, also in the next form.
+        """
+        if (
+            isinstance(self._top, CommandScreen)
+            and self._top.is_commanding
+            and key.key in names('end_line')
+        ):
+            self._stray_key = key
 
     def _hurries(self, key: Key) -> bool:
         """Whether `key` follows the last one too soon to start a change."""
@@ -221,11 +236,6 @@ class TodoApp(App[None]):
         The next key waits for the action, so after `:q` it acts on the page
         below.
         """
-        if key.key in names('end_line'):
-            # A text for another window can start with a `:` and hold an Enter.
-            # So a save soon after one asks again, as after a letter that did
-            # nothing.
-            self._stray_key = key
         runs = self._command_keys.note_command(
             key.key, key.time, types=key.is_printable
         )

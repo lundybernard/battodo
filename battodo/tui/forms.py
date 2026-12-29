@@ -12,12 +12,13 @@ from textual.events import Key, Paste
 from textual.message import Message
 from textual.widgets import Static
 
+from .command_line import CommandScreen
 from .form_box import FIELDS, FormScroll
 from .form_event import is_free_tab, is_quit, is_text, key_name
 from .form_field import FormRow, LineLabel
 from .form_page import FormPage
 from .form_rows import FormRows
-from .fresh_screen import FreshScreen, bound, wait_hint
+from .fresh_screen import bound, wait_hint
 from .held_key import HeldKey
 from .key_table import names, said, shown_key
 from .keys import FormKeys, Role
@@ -44,7 +45,7 @@ _REDUCED = (
 )
 
 
-class FormScreen(FreshScreen[None]):
+class FormScreen(CommandScreen):
     """The form of `page`, for a change to what the screen `below` shows.
 
     The focus on a line is navigation mode, and the focus in its field is edit
@@ -54,7 +55,8 @@ class FormScreen(FreshScreen[None]):
     BINDINGS: ClassVar[list[BindingType]] = [
         bound(row, action, show=False) for row, action in _ACTIONS.items()
     ]
-    _commands: ClassVar[Mapping[str, str]] = {}
+    _commands: ClassVar[Mapping[str, str]] = {'go_up': 'leave_unchanged'}
+    _commands_hint = 'form_commands'
     # The key that waits for the text of a paste.
     _held: HeldKey | None = None
     # Whether the last key can be a line break: a key of `save` is none.
@@ -115,6 +117,7 @@ class FormScreen(FreshScreen[None]):
         yield self._reduced
         yield KeyFooter()
         yield self._message_row
+        yield self._command_line
 
     def on_mount(self) -> None:
         """Edit the first field at once, if the page asks for it."""
@@ -157,12 +160,13 @@ class FormScreen(FreshScreen[None]):
 
         The key only does that, and takes the question back. After a focus
         report of the terminal, Textual gives the focus back itself, and the
-        first key counts. A key that quits does the same as in a field. Every
-        other key that comes to the form alone does nothing.
+        first key counts. A key that quits does the same as in a field, and
+        the command line takes its keys. Every other key that comes to the
+        form alone does nothing.
         """
         if event in self._received:
             return
-        if is_quit(event):
+        if is_quit(event) or self._takes_command(event):
             self._rows[0].takes(event)
         else:
             event.stop()
@@ -170,6 +174,19 @@ class FormScreen(FreshScreen[None]):
             if self.focused is None and self.is_fresh(event):
                 self._take_back()
                 self.action_next_field()
+
+    def on_paste(self, event: Paste) -> None:
+        """Give an open command line a paste that no line got.
+
+        A paste of a line comes here too, and the command line is closed then.
+        """
+        if self.is_commanding:
+            self._rows[0].takes(event)
+
+    def _takes_command(self, key: Key) -> bool:
+        """Whether a key that came to the form alone belongs to a command."""
+        opens = key.key in names('command') and not self._edits
+        return self.is_commanding or opens
 
     def _keep_stray(self, event: Key | Paste) -> None:
         """Keep an event that did nothing, if it is a text."""
@@ -202,6 +219,11 @@ class FormScreen(FreshScreen[None]):
             self._keep_stray(event)
             return False
         name = key_name(event)
+        if self.is_commanding:
+            if not is_quit(event) and name not in names('save'):
+                self._type_command(event)
+                return False
+            self._drop_command()
         copied = is_quit(event) and self._copy(name, row)
         quits = is_quit(event) and not copied
         leaves = name in names('leave') and not self._edits
@@ -240,6 +262,39 @@ class FormScreen(FreshScreen[None]):
             # This event came to `row` before the edit of another row began.
             return False
         return goes_on and not (copied or is_free_tab(name, _ACTIONS))
+
+    def _type_command(self, event: Key | Paste) -> None:
+        """Give a key to the command line, and run the command that it ends.
+
+        The action runs in this call, so the next key comes after it. A paste
+        closes the line, and runs nothing.
+        """
+        name = key_name(event)
+        runs = self._keys.note_command(name, event.time, types=is_text(event))
+        if isinstance(event, Paste):
+            self.close_command()
+            self._keep_stray(event)
+            self._say(said(HEADINGS['command_paste']))
+            return
+        last_text = self.typed
+        action = self.take_command(event, runs=runs)
+        ends = name in names('end_line')
+        # The key can close the line, and the letters then did nothing.
+        if ends or last_text or self.typed:
+            self.note_stray(event.time)
+        if ends and not self.is_commanding:
+            self._keys.end_command(name)
+        if action:
+            getattr(self, f'action_{action}')()
+
+    def _drop_command(self) -> None:
+        """Close the command line for a key that saves or quits.
+
+        The keys of the command did nothing then, so a save soon after them
+        asks again.
+        """
+        self.close_command()
+        self.note_stray(self._keys.last_time)
 
     @property
     def _edits(self) -> bool:
@@ -286,6 +341,8 @@ class FormScreen(FreshScreen[None]):
         that scrolls the form.
         """
         name = key_name(event)
+        # One of the moves opens the command line.
+        self._keys.start_command(event.time)
         self._broken = None
         self._say(self._line_hint(event, role))
         if self._is_idle(event, role):
@@ -352,6 +409,7 @@ class FormScreen(FreshScreen[None]):
             'leave_unchanged': self.action_leave_unchanged,
             'undo': self.action_undo,
             'redo': self.action_redo,
+            'command': self.action_command,
             **self._choice_moves,
         }
 

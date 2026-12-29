@@ -1,4 +1,4 @@
-"""The command line of a page: a widget module, as `screens.py` is."""
+"""The command line of a screen: a widget module, as `screens.py` is."""
 
 from collections.abc import Mapping
 from typing import ClassVar
@@ -7,6 +7,7 @@ from textual.binding import BindingType
 from textual.content import Content
 from textual.events import Key
 from textual.style import Style
+from textual.widget import Widget
 from textual.widgets import Static
 
 from .fresh_screen import FreshScreen, bound
@@ -14,6 +15,9 @@ from .key_table import COMMANDS, command_row, names, said
 from .labels import HEADINGS
 from .outcome import quoted
 from .text import one_line
+
+# The key that a click on an open command line sends.
+_CLICK = 'click'
 
 
 class CommandScreen(FreshScreen[None]):
@@ -25,6 +29,8 @@ class CommandScreen(FreshScreen[None]):
     # The action of each row of `COMMANDS`. A command and the key for the same
     # thing name the same action. Only an action of these ever runs.
     _commands: ClassVar[Mapping[str, str]]
+    # The row of `HEADINGS` that names the commands of the screen.
+    _commands_hint: ClassVar[str] = 'page_commands'
     # Whether the text comes from another page.
     _is_moved = False
     # The last line of `_remark`. The message row can show another one.
@@ -32,7 +38,7 @@ class CommandScreen(FreshScreen[None]):
 
     def __init__(self) -> None:
         super().__init__()
-        self._command_line = CommandLine()
+        self._command_line = CommandLine(self._commands_hint)
 
     def action_command(self) -> None:
         """Open the command line, with no text."""
@@ -66,6 +72,15 @@ class CommandScreen(FreshScreen[None]):
     def is_commanding(self) -> bool:
         """Whether the command line is open, so that it takes each key."""
         return self._command_line.is_open
+
+    def get_focusable_widget_at(self, x: int, y: int) -> Widget | None:
+        """The widget that a click gives the focus, or None in a command.
+
+        Textual moves the focus before the open command line gets the click.
+        """
+        if self.is_commanding:
+            return None
+        return super().get_focusable_widget_at(x, y)
 
     def take_command(self, key: Key, *, runs: bool) -> str:
         """Give a key to the command line.
@@ -115,7 +130,8 @@ class CommandLine(Static):
 
     It never has the focus: the program gives it each key, so no key takes
     another way and passes an earlier one. While it is open, it takes each
-    click, so none of them acts on the page.
+    click, so none of them acts on the screen. `hint` is the row of `HEADINGS`
+    that shows behind an empty command.
     """
 
     # The text behind the `:`. It stays after a close, until the next `open`.
@@ -123,8 +139,9 @@ class CommandLine(Static):
     # Whether the line asks for one more Enter, behind the text.
     _asks = False
 
-    def __init__(self) -> None:
+    def __init__(self, hint: str) -> None:
         super().__init__(id='command')
+        self._commands_hint = hint
         self.display = False
 
     @property
@@ -154,7 +171,7 @@ class CommandLine(Static):
 
     def on_click(self) -> None:
         """Send a key that closes the line, behind the keys that wait."""
-        self.app.simulate_key('click')
+        self.app.simulate_key(_CLICK)
 
     def ask_again(self) -> None:
         """Say that one more Enter runs the command."""
@@ -164,7 +181,8 @@ class CommandLine(Static):
     def take(self, key: Key) -> None:
         """Type a character, delete the last one, or close the line."""
         deletes = key.key == 'backspace'
-        if key.key in names('end_edit') or (deletes and not self.typed):
+        closes = key.key in (*names('end_edit'), _CLICK)
+        if closes or (deletes and not self.typed):
             self.close()
         elif deletes:
             self._type(self.typed[:-1])
@@ -202,7 +220,7 @@ class CommandLine(Static):
         """The commands that the user can type, or how to run the typed one."""
         if self.typed and not self._asks:
             return ''
-        row = 'command_again' if self._asks else 'page_commands'
+        row = 'command_again' if self._asks else self._commands_hint
         return said(f' {HEADINGS[row]}')
 
 
