@@ -343,6 +343,20 @@ class HelpScreenTests(IsolatedAsyncioTestCase):
             ],
         )
 
+    async def test_paging(t) -> None:
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 12)) as pilot:
+            await pilot.press('j', 'enter', '?')
+            text = app.screen.query_one('TextScroll')
+            page = text.size.height
+            ret = []
+            for key in ('pagedown', 'pagedown', 'pageup', 'pageup'):
+                await pilot.press(key)
+                ret.append(text.scroll_offset.y)
+
+        t.assertEqual(ret, [page, 2 * page, page, 0])
+
     async def test_copy(t) -> None:
         # A text starts at x=8.
         for label, drag, widths, expected in (
