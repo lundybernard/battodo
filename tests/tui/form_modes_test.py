@@ -22,6 +22,7 @@ from .form_fields import (
     forms,
     in_field,
     no_burst,
+    not_saved,
     rest,
     send,
     typed,
@@ -46,6 +47,8 @@ DESCRIPTIONS = {
     'a new description': ('o', 'shift+tab'),
     'a description': ('j', 'enter', 'e', 'G'),
 }
+# The label of the field that each form opens in, or that the keys reach.
+OPENED = {'a note': 'Note'} | dict.fromkeys(DESCRIPTIONS, 'Description')
 TITLE_DUE = ('A title', '2026-08-31')
 TAGS_TO_DESCRIPTION = ('home,garden', '5', '1w', 'First\n\n\tsecond')
 TASK_TEXTS = (*TITLE_DUE, '2', *TAGS_TO_DESCRIPTION)
@@ -279,9 +282,9 @@ class EndTests(IsolatedAsyncioTestCase):
                     count = forms(app)
 
                 t.assertEqual(texts[place][-1:], 'x')
-                t.assertEqual(
-                    ret, [(True, False, ''), (True, False, LEAVE_AGAIN)]
-                )
+                first = not_saved(OPENED.get(form, 'Title'))
+                lines = [(True, False, each) for each in (first, LEAVE_AGAIN)]
+                t.assertEqual(ret, lines)
                 t.assertEqual(count, 0)
                 t.assertEqual(file_texts(t.source), before)
 
@@ -345,7 +348,7 @@ class EndTests(IsolatedAsyncioTestCase):
             await unchanged(pilot)
             ret = (forms(app), in_field(app), shown(app, '#message').strip())
 
-        t.assertEqual(ret, (1, False, ''))
+        t.assertEqual(ret, (1, False, not_saved('Title')))
 
     async def test_queued(t) -> None:
         for name in ('enter', 'escape'):

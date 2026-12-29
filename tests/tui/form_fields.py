@@ -47,6 +47,11 @@ def labels(app: TodoApp) -> list[str]:
     ]
 
 
+def not_saved(label: str) -> str:
+    """What the form says of a changed field with this label."""
+    return f'{label} is changed, but not saved. ctrl+s saves.'
+
+
 def no_burst(t: IsolatedAsyncioTestCase) -> None:
     """Let a key that waits act at once, for the rest of a test."""
     t.enterContext(patch('battodo.tui.keys._BURST', 0.0))

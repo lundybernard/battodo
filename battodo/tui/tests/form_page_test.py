@@ -85,9 +85,14 @@ class FieldTests(TestCase):
     def test_is_changed(t) -> None:
         for name, stored, text, expected in (
             ('title', '', '', False),
-            ('title', '', ' ', True),
+            ('title', '', ' ', False),
+            ('title', 'A task', ' A task ', False),
+            ('title', 'A task', 'A task\xa0', False),
             ('title', 'A task', 'A task', False),
+            ('title', 'A task', 'A  task', True),
             ('title', 'A task', '', True),
+            # Only a title loses its outer spaces.
+            ('tags', 'home', 'home ', True),
             ('description', '', '\n ', False),
             ('description', 'a', 'a\n', False),
             ('description', 'a\tb', 'a\tb', False),
