@@ -648,6 +648,25 @@ class LineTests(TestCase):
                 t.assertIs(ret, goes_on)
                 t.assertEqual(used(form), [])
 
+        # The form shows the hint of the key, and notes a text that did nothing.
+        save, again = Key('ctrl+s', '\x13'), 'save again: ctrl+s'
+        for label, event, role, hint, is_noted in (
+            ('a letter', a_letter(), Role.PASS, EDIT_FIRST, True),
+            ('undo in a text', Key('u', 'u'), Role.BREAK, EDIT_FIRST, True),
+            ('a save in a text', save, Role.BREAK, again, False),
+            ('a move', Key('j', 'j'), Role.PASS, '', False),
+        ):
+            with t.subTest('hint', event=label):
+                form = line_form()
+                form._message_row.say('the last hint')
+                form.note_stray = create_autospec(form.note_stray)
+
+                form._navigate(event, role)
+
+                t.assertEqual(form._message_row.line, hint)
+                noted = [call(event.time)] if is_noted else []
+                t.assertEqual(form.note_stray.mock_calls, noted)
+
     def test__line_hint(t) -> None:
         enter, save = Key('enter', '\r'), Key('ctrl+s', '\x13')
         refused = 'Nothing is pasted. Press enter to edit this line first.'
