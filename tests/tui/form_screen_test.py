@@ -702,6 +702,21 @@ class DismissTests(TestCase):
                 t.assertEqual(form._session.drop_messages.mock_calls, dropped)
 
 
+class WaitForPaintTests(TestCase):
+    """Unit tests for battodo.tui.forms.FormScreen._wait_for_paint."""
+
+    def test__wait_for_paint(t) -> None:
+        # Only the wait for the rows below the help counts a key as missed.
+        form = receiving_form()
+        form.call_after_refresh = create_autospec(form.call_after_refresh)
+        form._uncovers = True
+
+        form._wait_for_paint()
+
+        t.assertIs(form._uncovers, False)
+        form.call_after_refresh.assert_called_once()
+
+
 def started(line: Mock) -> None:
     """Put the focus in the field of `line`."""
     line.is_edited = True

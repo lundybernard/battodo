@@ -57,6 +57,7 @@ CHANGED = 'A taskx'
 EARLY = 'This form just opened. Wait, then press ctrl+s again.'
 WAITS = 'Your change waits. escape goes back.'
 UNCHANGED = 'Press escape to go back to the form.'
+TOO_SOON = 'A key came too soon. Wait a moment, then type the last keys again.'
 # What the help shows for each key, and the row of its text.
 SAVES = (('^s', 'save'), ('esc', 'leave'))
 MOVES = (
@@ -661,6 +662,31 @@ class FormHelpTests(IsolatedAsyncioTestCase):
 
             t.assertEqual(stays, (None, 'FormScreen'))
             t.assertEqual(written(t.source), [])
+
+    async def test_lost_key(t) -> None:
+        # The program stands still as the help closes, so the `i` is lost.
+        for label, first in (
+            ('a form', ()),
+            ('a form that stays after a write', ('colon', 'w', 'enter')),
+        ):
+            with t.subTest(label):
+                app = todo_app(t, t.source)
+                keys = [(n / 4 - 9, name) for n, name in enumerate(first)]
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press(*EDIT)
+                    if first:
+                        await fill(pilot, CHANGED)
+                    await t.press(pilot, *keys, (0, HELP))
+                    before = held(app)
+                    for time, name in ((1.25, 'escape'), (1.4375, 'i')):
+                        app.post_message(key_at(t.start + time, name))
+                    await unchanged(pilot)
+                    # A letter of the text after the `i`: it would go back.
+                    await t.press(pilot, (1.75, 'q'))
+                    ret = (held(app), shown(app, '#message').strip())
+
+                t.assertEqual(ret, (before, TOO_SOON))
 
     async def test_action_below(t) -> None:
         # No key gets here: what a write says must show in any case.

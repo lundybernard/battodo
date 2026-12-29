@@ -129,6 +129,9 @@ PINNED_HEADINGS = {
     'help_shows': 'This page is the help. {go_up} goes back.',
     'command_again': 'Press {end_line} again to run it.',
     'save_question': '{outcome}? {end_line} saves. {kind}: {task}',
+    'key_too_soon': (
+        'A key came too soon. Wait a moment, then type the last keys again.'
+    ),
     'key_in_write': (
         'A key came during a write. Wait a moment, then type the last keys'
         ' again.'
