@@ -124,7 +124,7 @@ def receiving_form(role: Role = Role.PASS) -> Any:
     form: Any = form_screen()
     # The form shows before every key.
     form._shown_at = -inf
-    form._rows = [form_field()]
+    form._rows._rows = [form_field()]
     form._message_row.say('the last hint')
     form._note = Mock(spec=['__call__'])
     form._page = Mock(spec=FormPage)
@@ -635,7 +635,7 @@ class SettleTests(TestCase):
         after_break = Role.PASS_AFTER_BREAK
         for action, event, role, is_edited in (
             ('action_end_edit', enter, Role.END, True),
-            ('_start', enter, Role.START, False),
+            ('edit', enter, Role.START, False),
             ('_send', save, Role.SEND, True),
             ('_send', save, Role.SEND, False),
         ):
@@ -655,8 +655,9 @@ class SettleTests(TestCase):
                     if action == '_send':
                         del form._send
                     form._rows[0].is_edited = is_edited
-                    waits = create_autospec(getattr(form, action))
-                    setattr(form, action, waits)
+                    owner = form._rows if action == 'edit' else form
+                    waits = create_autospec(getattr(owner, action))
+                    setattr(owner, action, waits)
                     # This key waits, and the next one settles it.
                     form._receive(field, event)
                     before, is_held = waits.call_count, bool(form._held)

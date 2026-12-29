@@ -16,6 +16,7 @@ from textual.widgets import Static
 from .form_box import FIELDS, FormBox
 from .form_field import FormRow, LineLabel
 from .form_page import FormPage
+from .form_rows import FormRows
 from .key_table import names, said, shown_key
 from .keys import FormKeys, Role
 from .labels import HEADINGS
@@ -99,7 +100,7 @@ class FormScreen(FreshScreen[None]):
         self._note = note
         self._banner = Banner()
         self._target = BlockText(page.target, id='target')
-        self._rows = [FormRow(field, self._receive) for field in page.fields]
+        self._rows = FormRows(page.fields, self._receive)
         self._replaced = Static(Content(page.replaced), id='replaced')
         self._replaced.display = False
         self._reduced = Static(Content(_REDUCED), id='reduced')
@@ -130,8 +131,8 @@ class FormScreen(FreshScreen[None]):
 
     def on_input_changed(self) -> None:
         """Say how a field, or its list, differs from what the user typed."""
-        self._replaced.display = any(row.is_replaced for row in self._rows)
-        self._reduced.display = any(row.is_reduced for row in self._rows)
+        self._replaced.display = self._rows.is_replaced
+        self._reduced.display = self._rows.is_reduced
 
     def on_screen_resume(self) -> None:
         """Show the banner, which has no text at first."""
@@ -211,7 +212,7 @@ class FormScreen(FreshScreen[None]):
     @property
     def _edits(self) -> bool:
         """Whether the focus is in a field, and not on the line of one."""
-        return any(row.is_edited for row in self._rows)
+        return self._rows.edited is not None
 
     def _edit(self, row: FormRow, event: Key | Paste, role: Role) -> bool:
         """Do what a key or a paste does in the field of `row`.
@@ -305,11 +306,10 @@ class FormScreen(FreshScreen[None]):
 
     def _leave_field(self, move: Callable[[], object]) -> None:
         """Do `move`, and name the changed field that loses the focus by it."""
-        left = [row for row in self._rows if row.is_edited]
+        left = self._rows.edited
         move()
-        for row in left:
-            if not row.is_edited and row.is_changed:
-                self._say(self._not_saved(row))
+        if left and not left.is_edited and left.is_changed:
+            self._say(self._not_saved(left))
 
     def _not_saved(self, row: FormRow) -> str:
         """What the form says of a changed field that a key leaves."""
@@ -332,13 +332,7 @@ class FormScreen(FreshScreen[None]):
 
     def action_edit_line(self) -> None:
         """Edit the line, unless the next key shows that this one was text."""
-        self._hold(self._start)
-
-    def _start(self) -> None:
-        """Go into the field of the line that has the focus."""
-        for row in self._rows:
-            if row.has_focus_within:
-                row.edit()
+        self._hold(self._rows.edit)
 
     def action_end_after_wait(self) -> None:
         """End the edit, unless the next key shows that this one was text."""
@@ -351,9 +345,7 @@ class FormScreen(FreshScreen[None]):
     def _rest(self) -> None:
         """Put the focus on the line of the field that has it."""
         self.accept()
-        for row in self._rows:
-            if row.is_edited:
-                row.rest()
+        self._rows.rest()
 
     def _copy(self, name: str, row: FormRow) -> bool:
         """Copy the selected text, if the key `name` does so before it quits.
@@ -411,21 +403,16 @@ class FormScreen(FreshScreen[None]):
 
         It can go only while the hint of the same `action` stands.
         """
-        if self._asked == action or not self._is_changed:
+        if self._asked == action or not self._rows.is_changed:
             return True
         self._asked = action
         self.accept()
         self._say(hint)
         return False
 
-    @property
-    def _is_changed(self) -> bool:
-        """Whether the user would lose a text with the form."""
-        return any(row.is_changed for row in self._rows)
-
     def action_leave_unchanged(self) -> None:
         """Go back, but only without a change: the key asks no question."""
-        if self._is_changed:
+        if self._rows.is_changed:
             self._say(said(HEADINGS['form_not_saved']))
         else:
             self.dismiss()
@@ -461,7 +448,7 @@ class FormScreen(FreshScreen[None]):
     def _send(self) -> None:
         """Send the form, or say what it needs first."""
         if self._filled.lack is None:
-            self._mark(None)
+            self._rows.mark(None)
             # The form takes no text from here on.
             self._session.begin(self._filled.change)
             self.post_message(self.Sent(self, self._filled.write))
@@ -472,22 +459,15 @@ class FormScreen(FreshScreen[None]):
     @property
     def _filled(self) -> FormPage[Any]:
         """The page with the texts of the fields."""
-        return self._page.filled(
-            {row.field.name: row.text for row in self._rows}
-        )
+        return self._page.filled(self._rows.texts)
 
     def _refuse(self, name: str | None) -> None:
         """Mark the field with this name, and leave the focus in no field."""
-        self._mark(name)
+        self._rows.mark(name)
         self._rest()
         if self.focused is None:
             # The terminal would give the focus back to the field.
             self.action_first_line()
-
-    def _mark(self, name: str | None) -> None:
-        """Mark the field with this name alone, and go to its line."""
-        for row in self._rows:
-            row.mark(refused=row.field.name == name)
 
     def follow(self, outcome: Outcome) -> None:
         """Show the change of the next send, and mark the field of a refusal.
@@ -496,8 +476,7 @@ class FormScreen(FreshScreen[None]):
         """
         self._page = self._filled.after(outcome)
         self._target.show(self._page.target)
-        for row, field in zip(self._rows, self._page.fields):
-            row.show(field)
+        self._rows.show(self._page.fields)
         self._below.follow(outcome)
         if not outcome.written:
             self._refuse(outcome.field)
