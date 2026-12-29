@@ -273,7 +273,12 @@ class FormScreen(CommandScreen):
                 self._quit()
             return False
         if role is Role.DROP:
-            silent = name in names('save') and not self._message_row.line
+            # An empty row says nothing of the key, and neither does the line
+            # of an undo.
+            silent = name in names('save') and self._message_row.line in (
+                '',
+                self._step_line,
+            )
             if self._asked or leaves or silent:
                 self._say(self._counted(wait_hint(shown_key(name))))
             return False
