@@ -116,6 +116,10 @@ PINNED_HEADINGS = {
         'Commands: {go_up} goes up, {quit_all} quits, {show_help} shows the'
         ' help. {end_edit} closes the line.'
     ),
+    'form_commands': (
+        'Commands: {go_up} goes up, {quit_all} quits. {end_edit} closes the'
+        ' line.'
+    ),
     'unknown_command': (
         'Unknown command {typed}. Press {command} to see the commands.'
     ),

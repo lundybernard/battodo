@@ -195,6 +195,22 @@ class FormKeys:
         self._last_name, self._is_typed = _LINE_FEED, True
         return runs
 
+    def end_command(self, name: str) -> None:
+        """Keep the key that closed the command line.
+
+        A repeat of a held key then does nothing on the line of a form.
+
+        Parameters
+        ----------
+        name : str
+            The name that Textual gives the key.
+        """
+
+    @property
+    def last_time(self) -> float:
+        """The time of the last key."""
+        return -inf
+
     def ask(self, time: float) -> None:
         """Give the user the time to read what another save does.
 

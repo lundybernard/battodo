@@ -47,7 +47,14 @@ class TextualImportTests(TestCase):
             ('textual.widgets._markdown', set()),
             ('textual.widgets._markdown_viewer', set()),
             ('battodo.tui.app', {'battodo.tui.run'}),
-            ('battodo.tui.command_line', {'battodo.tui.page_screen'}),
+            (
+                'battodo.tui.command_line',
+                {
+                    'battodo.tui.app',
+                    'battodo.tui.forms',
+                    'battodo.tui.page_screen',
+                },
+            ),
             (
                 'battodo.tui.form_box',
                 {'battodo.tui.form_field', 'battodo.tui.forms'},

@@ -324,6 +324,20 @@ class FormKeysTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+    def test_end_command(t) -> None:
+        # The line feed is what `note_command` keeps for an Enter.
+        t.keys._last_name, t.keys._last_time = 'ctrl+j', 1.0
+
+        t.keys.end_command('enter')
+        ret = t.keys.role('enter', 1.5, edits=False)
+
+        t.assertIs(ret, Role.DROP)
+
+    def test_last_time(t) -> None:
+        t.keys._last_time = 5.0
+        ret = t.keys.last_time
+        t.assertEqual(ret, 5.0)
+
     def test_ask(t) -> None:
         t.keys.ask(5.0)
         t.assertEqual(t.keys._send_from, 6.0)

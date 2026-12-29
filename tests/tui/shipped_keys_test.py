@@ -102,6 +102,7 @@ PAGES = {
         (
             *FORM,
             *LINES,
+            'command',
             'edit_line_key',
             'leave',
             'leave_unchanged',
@@ -114,6 +115,7 @@ PAGES = {
         (
             *FORM,
             *LINES,
+            'command',
             'next_choice',
             'previous_choice',
             'leave',

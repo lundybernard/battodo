@@ -1,6 +1,6 @@
 """The form of the terminal UI: a widget module, as `screens.py` is."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from math import inf
 from typing import Any, ClassVar
 from weakref import WeakSet
@@ -54,6 +54,7 @@ class FormScreen(FreshScreen[None]):
     BINDINGS: ClassVar[list[BindingType]] = [
         bound(row, action, show=False) for row, action in _ACTIONS.items()
     ]
+    _commands: ClassVar[Mapping[str, str]] = {}
     # The key that waits for the text of a paste.
     _held: HeldKey | None = None
     # Whether the last key can be a line break: a key of `save` is none.
