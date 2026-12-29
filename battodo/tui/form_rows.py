@@ -7,6 +7,8 @@ from textual.events import Key, Paste
 from .form_field import FormRow
 from .form_page import Field
 from .form_steps import Step, Steps
+from .key_table import said
+from .labels import HEADINGS
 
 
 class FormRows:
@@ -14,6 +16,9 @@ class FormRows:
 
     Each row gives its keys and its pastes to `receive`.
     """
+
+    # What the form says of the last undo or redo.
+    step_line = ''
 
     def __init__(
         self,
@@ -140,18 +145,29 @@ class FormRows:
         """The name of the field that has the focus, or None on a line."""
         return self.edited.field.name if self.edited else None
 
-    def undo(self) -> FormRow | None:
-        """Take the last edit back, and give its row, or None without one."""
+    def undo(self) -> None:
+        """Take the last edit back, if there is one."""
         step = self._steps.undo()
-        return self._restore(step, step.before) if step else None
+        if step:
+            self._restore(step, step.before, 'undone')
+        else:
+            self.step_line = HEADINGS['no_undo']
 
-    def redo(self) -> FormRow | None:
-        """Repeat the last undone edit, and give its row, or None."""
+    def redo(self) -> None:
+        """Repeat the last undone edit, if there is one."""
         step = self._steps.redo()
-        return self._restore(step, step.after) if step else None
+        if step:
+            self._restore(step, step.after, 'redone')
+        else:
+            self.step_line = HEADINGS['no_redo']
 
-    def _restore(self, step: Step, text: str) -> FormRow:
-        """Put `text` in the field of `step`, and go to its line."""
+    def _restore(self, step: Step, text: str, done: str) -> None:
+        """Put `text` in the field of `step`, and go to its line.
+
+        The row `done` of `HEADINGS` then names the field.
+        """
         row = {row.field.name: row for row in self}[step.name]
         row.restore(text)
-        return row
+        self.step_line = HEADINGS[done].format(
+            label=row.field.label, undo=said('{undo}'), redo=said('{redo}')
+        )

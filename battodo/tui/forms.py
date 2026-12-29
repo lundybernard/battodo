@@ -92,8 +92,6 @@ class FormScreen(CommandScreen):
     _asked = ''
     # Whether the help opened in the pause after a question.
     _pauses = False
-    # What the form said of the last undo or redo.
-    _step_line = ''
     # Whether a key that the form does not take counts as one during a `:w`.
     # A refused write clears `stays` and leaves this mark, because the user
     # goes on in the form.
@@ -323,7 +321,7 @@ class FormScreen(CommandScreen):
             # of an undo.
             silent = name in names('save') and self._message_row.line in (
                 '',
-                self._step_line,
+                self._rows.step_line,
             )
             if self._asked or leaves or silent:
                 self._say(self._counted(wait_hint(shown_key(name))))
@@ -556,7 +554,7 @@ class FormScreen(CommandScreen):
         can read it.
         """
         if self._message_row.line in (
-            self._step_line,
+            self._rows.step_line,
             said(HEADINGS['command_cut']),
         ):
             return self._message_row.line
@@ -832,35 +830,21 @@ class FormScreen(CommandScreen):
 
     def action_undo(self) -> None:
         """Take the last edit of a line back."""
-        self._step(self._rows.undo, 'undone', 'no_undo')
+        self._step(self._rows.undo)
 
     def action_redo(self) -> None:
         """Repeat the edit that the last undo took back."""
-        self._step(self._rows.redo, 'redone', 'no_redo')
+        self._step(self._rows.redo)
 
-    def _step(
-        self, change: Callable[[], FormRow | None], done: str, none: str
-    ) -> None:
-        """Do `change`, and name the field that it changed, or say `none`.
+    def _step(self, change: Callable[[], object]) -> None:
+        """Do `change`, and show the line that the rows keep of it.
 
         A key that the user typed in a field can come after the terminal lost
         the focus. No widget has the focus then, and the key does nothing.
         """
-        if self.focused is None:
-            return
-        row = change()
-        self._step_line = (
-            HEADINGS[none] if row is None else self._step_hint(row, done)
-        )
-        self._say(self._step_line)
-
-    def _step_hint(self, row: FormRow, done: str) -> str:
-        """What the form says of a text that came back."""
-        return HEADINGS[done].format(
-            label=row.field.label,
-            undo=said('{undo}'),
-            redo=said('{redo}'),
-        )
+        if self.focused is not None:
+            change()
+            self._say(self._rows.step_line)
 
     def _take_back(self) -> None:
         """Take the question back: the last key was no answer to it."""

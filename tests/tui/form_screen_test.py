@@ -432,7 +432,7 @@ class LineTests(TestCase):
         ):
             with t.subTest('a line that shows', event=label):
                 form = line_form(has_choice=True)
-                form._step_line = 'undone'
+                form._rows.step_line = 'undone'
                 form._message_row.say(shown)
 
                 ret = form._line_hint(event, role)

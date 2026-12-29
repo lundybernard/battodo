@@ -264,7 +264,7 @@ class ReceiveTests(TestCase):
         ):
             with t.subTest('a dropped save', over=name):
                 form = receiving_form(Role.DROP)
-                form._step_line = 'undone'
+                form._rows.step_line = 'undone'
                 form._message_row.say(line)
 
                 form._receive(form_field(), save)
