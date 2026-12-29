@@ -55,7 +55,10 @@ class FormScreen(CommandScreen):
     BINDINGS: ClassVar[list[BindingType]] = [
         bound(row, action, show=False) for row, action in _ACTIONS.items()
     ]
-    _commands: ClassVar[Mapping[str, str]] = {'go_up': 'leave_unchanged'}
+    _commands: ClassVar[Mapping[str, str]] = {
+        'go_up': 'leave_unchanged',
+        'quit_all': 'quit_unchanged',
+    }
     _commands_hint = 'form_commands'
     # The key that waits for the text of a paste.
     _held: HeldKey | None = None
@@ -549,10 +552,26 @@ class FormScreen(CommandScreen):
 
     def action_leave_unchanged(self) -> None:
         """Go back, but only without a change: the key asks no question."""
+        self._go_unchanged(self.dismiss)
+
+    def action_quit_unchanged(self) -> None:
+        """Quit as the key does, but only without a change.
+
+        A command is no answer to the question of that key.
+        """
+        self._go_unchanged(self._quit)
+
+    def _quit(self) -> None:
+        """End the program. The keys that still wait do nothing."""
+        self._shown_at = inf
+        self.app.call_next(self.app.action_quit)
+
+    def _go_unchanged(self, go: Callable[[], object]) -> None:
+        """Do `go`, or say that a change is not saved."""
         if self._rows.is_changed:
             self._say(said(HEADINGS['form_not_saved']))
         else:
-            self.dismiss()
+            go()
 
     def action_undo(self) -> None:
         """Take the last edit of a line back."""
