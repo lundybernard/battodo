@@ -214,7 +214,8 @@ def after_real_keys() -> float:
 
 def key_at(time: float, name: str) -> Key:
     """The press of a key at `time`, on the clock of `monotonic`."""
-    character = {'space': ' ', 'colon': ':'}.get(name, name)
+    names = {'space': ' ', 'colon': ':', 'question_mark': '?'}
+    character = names.get(name, name)
     key = Key(name, character if len(character) == 1 else None)
     key.time = time
     return key
