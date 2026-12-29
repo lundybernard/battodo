@@ -85,6 +85,8 @@ class HelpScreenTests(IsolatedAsyncioTestCase):
                     'Help: task history',
                     'G/end      go to the last line',
                     'h/←/esc/q  go back',
+                    'pgdn       move down by a page',
+                    'pgup       move up by a page',
                 ),
             ),
         ):
@@ -357,6 +359,36 @@ class HelpScreenTests(IsolatedAsyncioTestCase):
 
         t.assertEqual(ret, [page, 2 * page, page, 0])
 
+    async def test_changed_paging(t) -> None:
+        pin_keys(t, {**PINNED, 'page_down': ('ctrl+f',)})
+
+        with t.subTest('the text of the help'):
+            app = table_app(t, t.source)
+
+            async with app.run_test(size=(80, 12)) as pilot:
+                await pilot.press('j', 'enter', '?')
+                text = app.screen.query_one('TextScroll')
+                page, lines = text.size.height, shown(app, '#help')
+                ret = []
+                for _ in range(2):
+                    await pilot.press('ctrl+f')
+                    ret.append(text.scroll_offset.y)
+
+            t.assertIn('^f/pgdn    move down by a page', lines.splitlines())
+            t.assertEqual(ret, [page, 2 * page])
+
+        with t.subTest('the lines of a page'):
+            app = table_app(t, t.source)
+
+            async with app.run_test(size=(80, 24)) as pilot:
+                await pilot.press('ctrl+f')
+                last = cursor(app)
+                await pilot.press('pageup')
+                first = cursor(app)
+
+            t.assertIn('Another task', last)
+            t.assertEqual(first, 'A list')
+
     async def test_copy(t) -> None:
         # A text starts at x=8.
         for label, drag, widths, expected in (
@@ -382,7 +414,7 @@ class HelpScreenTests(IsolatedAsyncioTestCase):
                 [40],
                 'top down\nK       scroll',
             ),
-            ('the last row', ((0, 30), (37, 30)), [40], 'ctrl+c copies it'),
+            ('the last row', ((0, 32), (37, 32)), [40], 'ctrl+c copies it'),
             (
                 'to a place behind the end of a row',
                 ((8, 25), (37, 26)),

@@ -16,6 +16,8 @@ PINNED = {
     'up': ('k',),
     'first': ('g',),
     'last': ('G',),
+    'page_down': (),
+    'page_up': (),
     'open': ('l',),
     'back': ('h', 'left', 'escape', 'q'),
     'how_to_quit': ('q',),

@@ -24,8 +24,9 @@ from .form_fields import no_burst, typed
 from .outline_test import TASK, THREE
 
 LINES = ('down', 'up', 'first', 'last')
+TEXT = (*LINES, 'page_down', 'page_up')
 PAGE = (
-    *LINES,
+    *TEXT,
     'banner_down',
     'banner_up',
     'read_again',
@@ -83,7 +84,7 @@ PAGES = {
     'help': (
         ('help',),
         (
-            *LINES,
+            *TEXT,
             'banner_down',
             'banner_up',
             'command',
@@ -94,7 +95,7 @@ PAGES = {
     ),
     'question': (
         ('down', 'enter', 'last', 'tick'),
-        (*LINES, 'yes', 'no', 'quit'),
+        (*TEXT, 'yes', 'no', 'quit'),
     ),
     'line of a form': (
         ('down', 'enter', 'edit'),

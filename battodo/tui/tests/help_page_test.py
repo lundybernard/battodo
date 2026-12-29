@@ -7,15 +7,22 @@ from ..key_table import COMMANDS
 SRC = 'battodo.tui.help_page'
 
 
-def row(does: str, *names: str) -> Mock:
+def row(does: str, *keys: str, fixed: tuple[str, ...] = ()) -> Mock:
     """A row of a key table."""
-    return Mock(spec=['names', 'help_text'], names=names, help_text=does)
+    return Mock(
+        spec=['keys', 'names', 'help_text'],
+        keys=keys,
+        names=(*keys, *fixed),
+        help_text=does,
+    )
 
 
 ROWS = {
     'one': row('the first action', 'a'),
     'two': row('the second action', 'b', 'long', 'c'),
     'unbound': row('an action of another page', 'd'),
+    'fixed': row('the third action', fixed=('e',)),
+    'also fixed': row('the fourth action', fixed=('f',)),
 }
 
 
@@ -62,6 +69,20 @@ class HelpPageTests(TestCase):
                 [
                     ('<a>             ', 'the first action'),
                     ('<b>/<long>/<c>  ', 'the second action'),
+                ],
+            )
+
+        with t.subTest('last, those without a key that can change'):
+            t.page._bindings = ('also fixed', 'fixed', 'one')
+
+            ret = [(each.mark, each.text) for each in t.page.block.entries]
+
+            t.assertEqual(
+                ret,
+                [
+                    ('<a>  ', 'the first action'),
+                    ('<e>  ', 'the third action'),
+                    ('<f>  ', 'the fourth action'),
                 ],
             )
 

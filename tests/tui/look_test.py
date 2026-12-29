@@ -174,6 +174,8 @@ HELP = """\
  I          on a task: open the history of the subtask under the cursor
  h/←/esc/q  go back
  ?          show the keys of the page, or go back from them
+ pgdn       move down by a page
+ pgup       move up by a page
  ^q/^c      quit. While text is selected, ctrl+c copies it
 
  Commands
@@ -298,7 +300,7 @@ class LookTests(IsolatedAsyncioTestCase):
         t.assertEqual(ret, HISTORY)
 
     async def test_help(t) -> None:
-        async with t.app.run_test(size=(80, 31)) as pilot:
+        async with t.app.run_test(size=(80, 33)) as pilot:
             await pilot.press('j', 'enter', '?')
             ret = page(t.app)
 

@@ -63,6 +63,8 @@ a task under the cursor says so where there is none.
 | `k` or `↑` | move up |
 | `g` or `home` | go to the first line |
 | `G` or `end` | go to the last line |
+| `pagedown` | move down by a page |
+| `pageup` | move up by a page |
 | `l` or `→` or `enter` | open the list or the task |
 | `h` or `←` or `escape` or `q` | go back |
 | `q` | on the home screen: say how to quit |

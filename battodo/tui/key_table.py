@@ -64,6 +64,8 @@ TABLE = {
     'up': Act(('k',), 'Up', 'move up', ('up',)),
     'first': Act(('g',), 'First', 'go to the first line', ('home',)),
     'last': Act(('G',), 'Last', 'go to the last line', ('end',)),
+    'page_down': Act((), 'Page down', 'move down by a page', ('pagedown',)),
+    'page_up': Act((), 'Page up', 'move up by a page', ('pageup',)),
     'open': Act(
         ('l',),
         'Open',
