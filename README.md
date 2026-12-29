@@ -169,7 +169,8 @@ a note opens in its first field, and the form of an edit opens on its first
 line. On a line, `enter`, `e` or `i` starts the edit, and so does a click in
 the field. If you type a letter that has no action there, or paste a text, the
 form names `enter`. `ctrl+s` saves from a line and from a field. An `enter`
-never saves a form.
+never saves a form. If a key takes you out of a field with a change that is not
+saved, the last row of the screen names the field and `ctrl+s`.
 
 | Key in the form | Action |
 | --- | --- |
@@ -187,17 +188,18 @@ never saves a form.
 | `ctrl+↑` | scroll a long message at the top up |
 | `ctrl+c` or `ctrl+q` | quit. While text is selected, `ctrl+c` copies it |
 
-Every letter is text in a field, so `q` does not go back. The form takes no
-key that you pressed before it showed. In a field, a paste that the terminal
-marks goes into this field alone and never adds the task. In a field of one
-line, each line break inside it becomes a space. The next rules hold for a
-field of one line. A terminal without bracketed paste sends a paste as single
-keys. There, an `enter` within 0.05 seconds of another key is a line break of
-the paste. A carriage return that arrives alone counts as `enter`, and a line
-feed never does. If your own `enter` comes that soon after a letter, the edit
-goes on, and the form asks you to press `enter` again. The same time holds for
-`ctrl+s`, on every line and in every field. A `ctrl+s` that you hold saves
-once.
+Every letter is text in a field, so `q` goes back only from a line. If a change
+is not saved, `q` keeps the form open, and the last row of the screen names
+`ctrl+s` and `escape`. The form takes no key that you pressed before it showed.
+In a field, a paste that the terminal marks goes into this field alone and
+never adds the task. In a field of one line, each line break inside it becomes
+a space. The next rules hold for a field of one line. A terminal without
+bracketed paste sends a paste as single keys. There, an `enter` within 0.05
+seconds of another key is a line break of the paste. A carriage return that
+arrives alone counts as `enter`, and a line feed never does. If your own
+`enter` comes that soon after a letter, the edit goes on, and the form asks
+you to press `enter` again. The same time holds for `ctrl+s`, on every line
+and in every field. A `ctrl+s` that you hold saves once.
 
 If you changed a field, the first `ctrl+c` or `ctrl+q` does not quit. The form
 says that a change is not saved, and a second press quits without it. A key

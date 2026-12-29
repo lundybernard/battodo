@@ -304,6 +304,7 @@ neither reason can go stale, and nothing reports it.
   | Task form and edit form, an `escape` and a quit in turn | `leave_hint` |
   | Task form and edit form, a text wider than its field | `shown_field` |
   | Every form, the focus on a line or in a field | `form_modes` |
+  | Every form, a key that leaves a field or the form | `form_leave` |
   | Every form, its methods without an application | `form_screen` |
   | Every screen, its keys | `rebind`, `shipped_keys`, `go_up` |
   | Every screen, the line of a key: too soon, or what it did | `wait_hint` |
