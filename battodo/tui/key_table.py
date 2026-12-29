@@ -65,9 +65,13 @@ TABLE = {
     'first': Act(('g',), 'First', 'go to the first line', ('home',)),
     'last': Act(('G',), 'Last', 'go to the last line', ('end',)),
     'open': Act(
-        ('l',), 'Open', 'open the list or the task', ('right', 'enter')
+        ('l',),
+        'Open',
+        'open the list or the task',
+        ('right', 'enter'),
+        shown=2,
     ),
-    'back': Act(('h', 'left', 'escape', 'q'), 'Back', 'go back'),
+    'back': Act(('h', 'left', 'escape', 'q'), 'Back', 'go back', shown=2),
     # The home page has no page above it, so there `q` has an action of its own.
     'how_to_quit': Act(
         ('q',), 'How to quit', 'on the home screen: say how to quit'
@@ -339,7 +343,7 @@ def entry_keys(row: str) -> tuple[str, ...]:
     row : str
         The name of the row of the action in `TABLE`.
     """
-    shown = TABLE[row].names[:1]
+    shown = TABLE[row].names[: TABLE[row].shown]
     if row in _PAIRS:
         return (*shown, TABLE[_PAIRS[row]].names[0])
     return shown
