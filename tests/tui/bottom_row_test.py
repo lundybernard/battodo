@@ -63,6 +63,7 @@ SCREENS = {
     'a line of a form': (
         'j enter e',
         [
+            '? Help',
             '⏎ Edit',
             '^s Save',
             'esc Back',
@@ -74,8 +75,22 @@ SCREENS = {
     'a line with a choice': (
         'j enter d',
         [
+            '? Help',
             '→ Next',
             '← Previous',
+            '^s Save',
+            'esc Back',
+            'u Undo',
+            '^r Redo',
+            ': Command',
+        ],
+    ),
+    'the help of a form': ('j enter e ?', ['esc Back']),
+    'a line of a form, after its help': (
+        'j enter e ? escape',
+        [
+            '? Help',
+            '⏎ Edit',
             '^s Save',
             'esc Back',
             'u Undo',
@@ -118,7 +133,14 @@ class BottomRowTests(IsolatedAsyncioTestCase):
                 t.assertEqual(ret, expected)
 
     async def test_narrow_screen(t) -> None:
-        for label in ('the home screen', 'a list', 'a task', 'a history'):
+        for label in (
+            'the home screen',
+            'a list',
+            'a task',
+            'a history',
+            'a line of a form',
+            'a line with a choice',
+        ):
             with t.subTest('the help shows', label=label):
                 keys, _ = SCREENS[label]
                 app = todo_app(t, t.source)

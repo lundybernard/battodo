@@ -148,8 +148,11 @@ class PagesTests(TestCase):
 
     def test_bottom_rows(t) -> None:
         # The two parts of a form have more than one page here.
+        lines = ('line of a form', 'line with a choice')
         parts = {
-            'form': ('line of a form', 'line with a choice'),
+            'form': lines,
+            # The line below the help keeps the focus, and so its keys.
+            'form_help': lines,
             'field': ('form', 'description'),
         }
         fixed = {'form': {'edit_line'}, 'field': {'end_line'}}

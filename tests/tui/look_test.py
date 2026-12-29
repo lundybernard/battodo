@@ -207,7 +207,7 @@ FORM = """\
 
 
 
- ⏎ Edit  ^s Save  esc Back  u Undo  ^r Redo  : Command
+ ? Help  ⏎ Edit  ^s Save  esc Back  u Undo  ^r Redo  : Command
  a title is needed: type one, then press ctrl+s\
 """
 QUESTION = """\

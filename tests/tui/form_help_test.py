@@ -10,18 +10,32 @@ from unittest import IsolatedAsyncioTestCase
 from unittest.mock import patch
 
 from textual.app import App
-from textual.events import AppBlur, AppFocus, Paste
+from textual.events import (
+    AppBlur,
+    AppFocus,
+    MouseDown,
+    MouseScrollDown,
+    MouseUp,
+    Paste,
+)
 from textual.geometry import Region
 from textual.pilot import Pilot
 
 from battodo.lock import SourceLock
 from battodo.tui.app import TodoApp
 from battodo.tui.key_table import COMMANDS, TABLE
-from tests.pinned_keys import PINNED, pin_keys
+from tests.pinned_keys import PINNED, pin_keys, show_entries
 from tests.sources import source_dir, write
 
 from .apps import painted, shown, table_app, todo_app
-from .closes import after_real_keys, key_at, unchanged, written
+from .closes import (
+    after_real_keys,
+    key_at,
+    no_quiet_time,
+    unchanged,
+    until,
+    written,
+)
 from .command_line_test import command
 from .form_command_test import CLOSE, EDIT, LINES, TEXT
 from .form_fields import fill, focused, in_field, no_burst, typed
@@ -30,12 +44,14 @@ from .go_up_test import pages
 from .last_subtask_form_test import CLOSED, QUESTION, TWO
 from .outline_test import TASK, THREE
 from .save_command_test import CUT
-from .tick_test import press_at
+from .tick_test import click_key, press_at
 
 SIZES = ((80, 24), (40, 10), (20, 5), (12, 3), (100, 30), (80, 24))
 HELP = 'question_mark'
 CLOSES = (HELP, 'q', 'escape')
 CHANGED = 'A taskx'
+WAITS = 'Your change waits. escape goes back.'
+UNCHANGED = 'Press escape to go back to the form.'
 # What the help shows for each key, and the row of its text.
 SAVES = (('^s', 'save'), ('esc', 'leave'))
 MOVES = (
@@ -295,6 +311,98 @@ class FormHelpTests(IsolatedAsyncioTestCase):
         t.assertEqual(start, 0)
         # The help has nothing to scroll here.
         t.assertEqual(wide, (0, before))
+
+    async def test_message(t) -> None:
+        no_burst(t)
+        for size, change, expected in (
+            ((80, 24), TEXT, WAITS),
+            ((40, 10), TEXT, WAITS),
+            ((20, 5), TEXT, 'Your change waits'),
+            ((80, 24), (), UNCHANGED),
+            ((40, 10), (), UNCHANGED),
+        ):
+            app = todo_app(t, t.source)
+            lines = []
+
+            async with app.run_test(size=size) as pilot:
+                await pilot.press(*EDIT, *change)
+                for key in ('?', 'x', 'j', 'ctrl+s', ':'):
+                    await pilot.press(key)
+                    lines.append(shown(app, '#message').strip())
+                await pilot.press('escape')
+                after = shown(app, '#message')
+
+            for line in lines:
+                with t.subTest(expected, size=size):
+                    t.assertEqual(line[: len(expected)], expected)
+            with t.subTest('after it', line=expected, size=size):
+                t.assertEqual(after, '')
+
+    async def test_click(t) -> None:
+        show_entries(t, 'help', 'leave', 'save')
+        no_burst(t)
+        no_quiet_time(t)
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press(*EDIT, *TEXT)
+            before = held(app)
+            await click_key(pilot, HELP)
+            opened = panel(app) is not None
+            for offset in ((14, 3), (5, 10)):
+                await pilot.click(offset=offset, times=2)
+            await click_key(pilot, 'ctrl+s')
+            during = (panel(app) is not None, held(app))
+            await click_key(pilot, 'escape')
+            after = (panel(app), held(app))
+
+        t.assertIs(opened, True)
+        t.assertEqual(during, (True, before))
+        t.assertEqual(after, (None, before))
+        t.assertEqual(written(t.source), [])
+
+    async def test_click_before_paint(t) -> None:
+        # The click comes before the screen has painted the help.
+        no_burst(t)
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press(*EDIT, *TEXT)
+            before = held(app)
+            place = app.screen.query('FormField')[1].region.offset
+            app.post_message(key_at(t.start, HELP))
+            await until(lambda: panel(app) is not None)
+            for event in (MouseDown, MouseUp):
+                app.post_message(
+                    event(None, *place, 0, 0, 1, False, False, False)
+                )
+            await unchanged(pilot)
+            during = (panel(app) is not None, held(app))
+            await pilot.press('escape')
+            after = held(app)
+
+        t.assertEqual(during, (True, before))
+        t.assertEqual(after, before)
+
+    async def test_wheel(t) -> None:
+        no_burst(t)
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(40, 10)) as pilot:
+            await pilot.press(*EDIT, '?')
+            before = held(app)
+            form = app.screen.query_one('FormScroll')
+            area = app.screen.query_one('FormHelp')
+            top = form.scroll_offset
+            for _ in range(60):
+                app.post_message(
+                    MouseScrollDown(None, 5, 3, 0, 0, 0, False, False, False)
+                )
+            await unchanged(pilot)
+            ret = (area.scroll_offset.y, form.scroll_offset, held(app))
+            end = area.max_scroll_y
+
+        t.assertEqual(ret, (end, top, before))
 
     async def test_held_key(t) -> None:
         # A held key repeats after a delay, and then 16 times a second.
