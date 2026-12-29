@@ -17,6 +17,7 @@ from textual.app import App
 from textual.events import Key, Paste
 from textual.geometry import Region
 
+from battodo.tui.form_box import FormBox, FormScroll
 from battodo.tui.form_field import Field, FormField
 from battodo.tui.forms import (
     FormKeys,
@@ -761,3 +762,22 @@ class FormFieldTests(TestCase):
                 ret = field._cursor_cell
 
                 t.assertEqual(ret, Region(cells, 0, width=1, height=1))
+
+
+class FormScrollTests(TestCase):
+    """Unit tests for battodo.tui.form_box.FormScroll."""
+
+    @patch.object(FormScroll, 'scroll_to_widget', autospec=True)
+    @patch.object(FormScroll, 'query', autospec=True)
+    def test_on_resize(t, query: Mock, scroll_to_widget: Mock) -> None:
+        box = Mock(spec=['reveal_cursor'])
+        shown = {FormBox: [box], 'LineLabel:focus': [sentinel.line]}
+        query.side_effect = lambda _, selector: shown[selector]
+        scroll = FormScroll()
+
+        scroll.on_resize()
+
+        box.reveal_cursor.assert_called_once_with()
+        scroll_to_widget.assert_called_once_with(
+            scroll, sentinel.line, animate=False
+        )
