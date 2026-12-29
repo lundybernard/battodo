@@ -17,9 +17,9 @@ from textual.widget import Widget
 from textual.widgets import Static
 
 from .command_line import CommandScreen
-from .form_box import FIELDS, FormScroll
+from .form_box import FormScroll
 from .form_event import is_free_tab, is_quit, is_text, key_name
-from .form_field import FormRow, LineLabel
+from .form_field import FormRow
 from .form_help import FormHelp
 from .form_page import FormPage
 from .form_rows import FormRows
@@ -637,29 +637,18 @@ class FormScreen(CommandScreen):
 
     def action_next_field(self) -> None:
         """Go to the next line, or from a field to the next field."""
-        self._leave_field(lambda: self.focus_next(self._kind))
+        self._leave_field(lambda: self.focus_next(self._rows.stops))
 
     def action_previous_field(self) -> None:
         """Go to the line before, or from a field to the field before."""
-        self._leave_field(lambda: self.focus_previous(self._kind))
+        self._leave_field(lambda: self.focus_previous(self._rows.stops))
 
     def _leave_field(self, move: Callable[[], object]) -> None:
         """Do `move`, and name the changed field that loses the focus by it."""
         left = self._rows.edited
         move()
         if left and not left.is_edited and left.is_changed:
-            self._say(self._not_saved(left))
-
-    def _not_saved(self, row: FormRow) -> str:
-        """What the form says of a changed field that a key leaves."""
-        return HEADINGS['field_not_saved'].format(
-            label=row.field.label, save=said('{save}')
-        )
-
-    @property
-    def _kind(self) -> str | type[LineLabel]:
-        """The widgets that a move goes to: a move changes no mode."""
-        return FIELDS if self._edits else LineLabel
+            self._say(left.not_saved)
 
     def action_first_line(self) -> None:
         """Go to the first line."""

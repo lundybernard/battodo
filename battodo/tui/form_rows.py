@@ -4,7 +4,8 @@ from collections.abc import Callable, Iterable, Iterator
 
 from textual.events import Key, Paste
 
-from .form_field import FormRow
+from .form_box import FIELDS
+from .form_field import FormRow, LineLabel
 from .form_page import Field
 from .form_steps import Step, Steps
 from .key_table import said
@@ -40,6 +41,11 @@ class FormRows:
     def edited(self) -> FormRow | None:
         """The row with the focus in its field, or None."""
         return next((row for row in self if row.is_edited), None)
+
+    @property
+    def stops(self) -> str | type[LineLabel]:
+        """The widgets that a move stops at: a move changes no mode."""
+        return LineLabel if self.edited is None else FIELDS
 
     @property
     def is_changed(self) -> bool:

@@ -18,6 +18,8 @@ from textual.widgets import Input, Static
 from .form_box import FormBox
 from .form_page import Field
 from .fresh_screen import bound
+from .key_table import said
+from .labels import HEADINGS
 from .page_screen import keep_target
 from .text import in_place
 
@@ -70,6 +72,13 @@ class FormRow(Horizontal):
     def is_changed(self) -> bool:
         """Whether the user would lose a text of this row with the form."""
         return self.field.is_changed(self.text)
+
+    @property
+    def not_saved(self) -> str:
+        """What the form says of a changed field that a key leaves."""
+        return HEADINGS['field_not_saved'].format(
+            label=self.field.label, save=said('{save}')
+        )
 
     @property
     def is_reduced(self) -> bool:

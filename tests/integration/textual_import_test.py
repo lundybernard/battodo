@@ -58,7 +58,11 @@ class TextualImportTests(TestCase):
             ),
             (
                 'battodo.tui.form_box',
-                {'battodo.tui.form_field', 'battodo.tui.forms'},
+                {
+                    'battodo.tui.form_field',
+                    'battodo.tui.form_rows',
+                    'battodo.tui.forms',
+                },
             ),
             (
                 'battodo.tui.form_event',
