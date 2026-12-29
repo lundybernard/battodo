@@ -26,7 +26,8 @@ project template, so its design rules are stricter than its size suggests.
   `models.py` the columns of a list. In `labels.py`, `LABELS` holds the label
   of each field, `HEADINGS` the questions, the headings of a task, a form and a
   history, and the texts of an empty page, and `HEADLINES` the headline of each
-  event of a history.
+  event of a history. `form_table.py` holds the lines of each form and the
+  outcomes of a task.
   `TABLE` in `key_table.py` holds the keys of each action. No other module
   names a key that can change: a binding takes its row by `bound`, a guard by
   `names`, and a hint by `said`. `tests/tui/look_test.py` pins the text of the
@@ -296,6 +297,7 @@ neither reason can go stale, and nothing reports it.
   | Task form and sub-task form, description | `add_description`, `box_view` |
   | Task form and sub-task form, effort and repeat | `add_fields` |
   | Note form | `note`, `note_subtask`, `leave` |
+  | Form that closes a task or keeps it open | `manage`, `managing` |
   | Edit form | `edit_form`, `edit_change`, `edit_guard`, `edit_subtask` |
   | Edit form, a leave and a quit | `leave` |
   | Edit form, description | `description`, `form_box`, `box_view` |
@@ -307,6 +309,8 @@ neither reason can go stale, and nothing reports it.
   | Every form, the time of the key that opens it | `open_key` |
   | Every form, the focus on a line or in a field | `form_modes` |
   | Every form, a key that leaves a field or the form | `form_leave` |
+  | Every form, a click on the save key | `form_click` |
+  | Every form, a line with a choice | `form_choice` |
   | Every form, an undo and a redo on a line | `form_undo` |
   | Every form, its methods without an application | `form_screen` |
   | Every screen, its keys | `rebind`, `shipped_keys`, `go_up` |

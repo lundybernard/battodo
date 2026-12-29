@@ -131,27 +131,47 @@ the task changed. If the subtask is not the last open one any more, your `y`
 ticks it alone.
 
 The question shows the list, the id, the full title, the due date and the
-count of open subtasks of the task, and the name that the record gets: see
-[The writer of a record](#the-writer-of-a-record). `y` closes the task, and
+count of open subtasks of the subtask, and the name that the record gets: see
+[The writer of a record](#the-writer-of-a-record). `y` ticks the subtask, and
 `n`, `escape` or `q` goes back. The question takes no key pressed before
 it showed. A `y` confirms after half a second without a key, or after a full
 second if the last key was a `y` too. If yours comes sooner, the question asks
 you to wait one second without a key, and then to press `y` again.
 
+A `d` on a task opens the form that closes it, with the outcome `done`, and an
+`x` opens the same form with `scratched`. To complete a task and change nothing
+else, press `d` and then `ctrl+s`. On the line of the outcome, `→` or `l` and
+`←` or `h` choose, and `enter` does not. A close counts for the day in the
+field of the date. A note and details go into the record of the close.
+
+The third outcome, `stays open`, closes nothing. It saves a new due date, a new
+repeat, a note or details. The form refuses a new due date or repeat together
+with a close, because these are two records. Save the change first, and then
+close the task.
+
+If another program changed the task after the form showed it, `ctrl+s` writes
+nothing. The top of the screen names each changed value that the form shows,
+the old one and the new one. The next `ctrl+s` counts one second or more after
+that message.
+
 A close needs the id of the task, because two tasks can have the same title.
-For a task without an id, the UI shows the command that gives it one. After
-your `y`, the UI reads the task again. It refuses the close if the title, the
+For a task without an id, the UI shows the command that gives it one. Before a
+tick, the UI reads the subtask again. It refuses the tick if the title, the
 list, the due date, the day of entry or the count of open subtasks changed.
 The write can then wait up to five seconds for another `btodo`, and the UI
 does not compare the task again after that wait. The UI does not see another
 close of a repeating task if its dates and its count of open subtasks stay the
 same, and it does not see one open subtask in place of another.
 
-After a close, a line at the top of the screen names the action and the title
-of the task. The screens stay in use while the UI writes, and a quit waits for
-the end of the write. If the write has a warning, an error, or the next date
-of a repeating task for you, the UI shows it and stays open. A write that
-never returns leaves no key that ends the program.
+After a close, a line at the top of the screen names the action and the title of
+the task. It names the day of the close if that is not the day of the save, and
+says so if the day lies ahead. The page of the closed task closes. The page of a
+repeating task stays, and the top shows the new due date and the old one. For a
+task that stays open, the top names the changed fields, and says that a note or
+details are added. The screens stay in use while the UI writes, and a quit waits
+for the end of the write. If the write has a warning, an error, or the next date
+of a repeating task for you, the UI shows it and stays open. A write that never
+returns leaves no key that ends the program.
 
 The form of a new task shows the list that gets the task, and the name that the
 record gets. On the home screen, this is the list under the cursor. An `o`
@@ -375,6 +395,7 @@ This table names the place of each kind of change in `battodo/tui/`:
 | the description below a subtask | `SubtaskRow.show` in `task_text.py` |
 | a block or a field of a task | `task_page.py` |
 | a field of a form | `form_page.py` |
+| the lines of a form, or the outcomes of a task | `form_table.py` |
 | another text of the history of a task | `history_page.py` |
 | a heading or the columns of the help | `help_page.py` |
 

@@ -11,7 +11,7 @@ that a front end adds to a journal record. Two more extend `update` for an
 edit form, two say which task an id names, and one lets a front end ask
 before a last subtask completes its task. Five decide when the terminal UI
 writes a tick, when it asks first, when it opens an edit or another form, and
-how it opens a ticked subtask again.
+how it opens a ticked subtask again. One more closes a task by a form.
 
 Branch: `library-door-adr` — Refs: #203 (the prototype of the terminal UI)
 
@@ -40,3 +40,4 @@ Branch: `library-door-adr` — Refs: #203 (the prototype of the terminal UI)
 | [0048](0048-an-update-opens-by-the-exact-id.md) | An update opens a closed task by its exact id | Accepted |
 | [0049](0049-a-space-on-a-ticked-line-asks.md) | A space on a ticked line asks | Accepted |
 | [0051](0051-a-key-that-opens-a-form-does-not-wait.md) | A key that opens a form does not wait | Accepted |
+| [0052](0052-a-task-closes-by-a-form.md) | A task closes by a form | Accepted |
