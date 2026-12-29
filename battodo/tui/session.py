@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from functools import cached_property, partial
 from pathlib import Path
-from typing import Generic, TypeVar
+from typing import Any, Generic, TypeVar
 
 from batconf import Configuration
 
@@ -50,7 +50,9 @@ from .text import error_text
 
 T = TypeVar('T')
 # A change that a new read of the source must find again.
-C = TypeVar('C', Addition, Annotation, Edit, Reopening)
+C = TypeVar('C', Addition, Annotation, Edit, Managing, Reopening)
+# A change that holds the fields of a stored task.
+E = TypeVar('E', Edit, Managing)
 # What each record of this program names as its front end.
 _FRONT_END: FrontEnd = 'tui'
 
@@ -327,15 +329,18 @@ class Session:
         """
         return self._send(edit, self._found_edit, self._write_edit)
 
-    def _found_edit(self, edit: Edit) -> Edit:
+    def _found_edit(self, edit: E) -> E:
         """The same change to the task as a new read holds it."""
         item = get_item(
             self._conf, self._now, selector=edit.task_id, exact_id=True
         )
         return edit.over(item.category, item.node)
 
-    def _write_edit(self, edit: Edit) -> TaskReceipt:
+    def _write_edit(self, edit: Edit, **given: Any) -> TaskReceipt:
         """Write the changed fields of the exact task, if it is open.
+
+        `given` holds the note and the attributes of the record, if the
+        change has them.
 
         The library has no word that clears a title or a priority, so it
         refuses an empty one.
@@ -353,11 +358,40 @@ class Session:
             repeat=edit.given('repeat'),
             description=edit.given('description'),
             reopen=False,
+            **given,
         )
 
     def manage(self, managing: Managing) -> Outcome:
-        """Close a task, or change it and keep it open, by one call."""
-        return managing.after_change()
+        """Close a task, or change it and keep it open, by one call.
+
+        It can run in a thread beside the screens, as `close` can. A task that
+        another writer changed after the last read of the UI stays as it is.
+        The comparison and the write are two steps, as in `edit`.
+        """
+        return self._send(managing, self._found_edit, self._write_managing)
+
+    def _write_managing(self, managing: Managing) -> TaskReceipt:
+        """Write the outcome of the exact task, if it is open."""
+        note, attrs = managing.given_note, managing.given_attrs
+        if managing.end.closes:
+            return self._complete(
+                managing.closing,
+                managing.closing,
+                date=managing.date,
+                note=note,
+                attrs=attrs,
+            )
+        if managing.edit.is_changed:
+            return self._write_edit(managing.edit, note=note, attrs=attrs)
+        return annotate_item(
+            self._conf,
+            self._now,
+            front_end=_FRONT_END,
+            selector=managing.task_id,
+            text=note,
+            attrs=attrs,
+            exact_id=True,
+        )
 
     def annotate(self, annotation: Annotation) -> Outcome:
         """Write a new note on a task, if the task is open and unchanged.
@@ -493,8 +527,13 @@ class Session:
             [],
         )  # fmt: skip
 
-    def _complete(self, closing: Closing, asked: Closing) -> TaskReceipt:
+    def _complete(
+        self, closing: Closing, asked: Closing, **given: Any
+    ) -> TaskReceipt:
         """Write a close, and finish a top-level task only as `asked` says.
+
+        `given` holds the day, the note and the attributes of the record, if
+        the close has them.
 
         The first call refuses the last subtask, also after the answer of the
         user: another writer can change the source while the question shows
@@ -508,6 +547,7 @@ class Session:
             selector=closing.task_id,
             scratch=closing.scratch,
             exact_id=True,
+            **given,
         )
         try:
             return write(last_subtask='refuse')

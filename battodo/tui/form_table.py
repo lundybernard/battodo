@@ -18,6 +18,7 @@ FORMS = {
     'edit_task': _TASK,
     'edit_subtask': _SUBTASK,
     'new_note': ('text',),
+    'manage_task': ('outcome', 'date', 'note', 'attrs', 'due', 'repeat'),
 }
 
 

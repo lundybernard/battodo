@@ -11,10 +11,10 @@ from typing import Any, Generic, Self, TypeVar
 from .addition import Addition
 from .annotation import Annotation
 from .edit import Edit
-from .form_table import FORMS
+from .form_table import FORMS, OUTCOMES
 from .key_table import said
 from .labels import HEADINGS, LABELS, mark
-from .managing import Managing
+from .managing import OWN, Managing
 from .outcome import Outcome
 from .question_page import writer_entries
 from .task_page import Block, Entry
@@ -140,6 +140,10 @@ _HINTS = {
     'description': 'enter starts a line, {save} saves',
     # btodo refuses a line break in a note, so this is a field of one line.
     'text': 'needed',
+    'outcome': '',
+    'date': 'such as 2026-08-31',
+    'note': 'none',
+    'attrs': 'such as order=12, cost=4.50',
 }
 
 
@@ -162,6 +166,8 @@ class Lack:
 _NO_TITLE = 'a title is needed: type one, then press {save}'
 _NO_NOTE = 'a note is needed: type one, then press {save}'
 _NO_CHANGE = 'nothing is changed: change a field, or press {leave} to go back'
+_ONLY_OPEN = '{label} changes only a task that stays open'
+_ONLY_CLOSED = '{label} is the day of a close, and the task stays open'
 
 
 class FormPage(ABC, Generic[C]):
@@ -169,7 +175,7 @@ class FormPage(ABC, Generic[C]):
 
     Parameters
     ----------
-    change : Addition, Annotation or Edit
+    change : Addition, Annotation, Edit or Managing
         The change that the form sends. The fields of the form give its
         texts.
     actor : str
@@ -209,9 +215,14 @@ class FormPage(ABC, Generic[C]):
             name,
             LABELS[name],
             said(_HINTS[name]),
-            text=getattr(self.change, name),
+            text=self._text(name),
             stored=self._stored_text(name),
         )
+
+    def _text(self, name: str) -> str:
+        """The text of the change for the field with this name."""
+        text: str = getattr(self.change, name)
+        return text
 
     def _stored_text(self, name: str) -> str:
         """What the task holds in the field with this name."""
@@ -394,26 +405,80 @@ class AnnotationPage(FormPage[Annotation]):
 class ManagingPage(FormPage[Managing]):
     """The page of the form that closes a task, or keeps it open."""
 
+    _verb = 'save'
+
+    @property
+    def starts_in_edit(self) -> bool:
+        """No: the first line has a choice, and no field to edit."""
+        return False
+
     @property
     def _row(self) -> str:
         """The row of the form."""
         return 'manage_task'
 
+    def _field(self, name: str) -> Field:
+        """The line with this name: the outcome has a choice."""
+        field = super()._field(name)
+        if name == 'outcome':
+            return replace(field, choices=self._choices)
+        return field
+
     @property
-    def fields(self) -> tuple[Field, ...]:
-        """The lines, from the top down."""
-        return (Field('outcome', '', '', ''),)
+    def _choices(self) -> tuple[tuple[str, str], ...]:
+        """The name and the word of each outcome."""
+        return tuple((name, end.word) for name, end in OUTCOMES.items())
+
+    def _text(self, name: str) -> str:
+        """The text of the change for the line with this name."""
+        return self.change.text(name)
+
+    def _stored_text(self, name: str) -> str:
+        """What the line with this name holds before a change."""
+        return self.change.stored_text(name)
 
     def filled(self, texts: Mapping[str, Any]) -> Self:
         """The page with `texts` in the lines that they name."""
-        return self
+        written = {
+            name: self._field(name).written(text)
+            for name, text in texts.items()
+        }
+        return self._with(self.change.filled(written))
 
     @property
     def target(self) -> Block:
         """The heading of the form, and the task as btodo holds it."""
-        return Block('', ())
+        return Block(HEADINGS[self._row], self._stored)
+
+    @property
+    def _stored(self) -> tuple[Entry, ...]:
+        """What names the task, and what a close takes with it."""
+        return (
+            Entry(mark('task'), one_line(self.change.title), is_cut=True),
+            self._list,
+            Entry(mark('subtasks'), f'{self.change.subtasks} open'),
+        )
 
     @property
     def lack(self) -> Lack | None:
-        """What the outcome needs first."""
+        """The line that the outcome does not write, or else a change."""
+        if self.change.end.closes:
+            return self._lack_of_close
+        return self._lack_of_change
+
+    @property
+    def _lack_of_close(self) -> Lack | None:
+        """The first changed line that a close would drop without a word."""
+        for field in self.fields:
+            if field.name not in OWN and field.is_changed(field.text):
+                return Lack(field.name, _ONLY_OPEN.format(label=field.label))
+        return None
+
+    @property
+    def _lack_of_change(self) -> Lack | None:
+        """What a task that stays open does not take, or needs."""
+        if self.change.date != self.change.today:
+            return Lack('date', _ONLY_CLOSED.format(label=LABELS['date']))
+        if not self.change.has_change:
+            return Lack(None, said(_NO_CHANGE))
         return None
