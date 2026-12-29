@@ -65,6 +65,10 @@ class LineScreen(PageScreen):
         super().__init__(session)
         self._pane = LinePane()
 
+    def on_screen_resume(self) -> None:
+        """Take the last line away: it is about a key from before."""
+        self._message_row.clear()
+
     def action_manage(self, outcome: str) -> None:
         """Ask for the form that closes the task of the line, or say why not.
 
@@ -154,9 +158,8 @@ class HomeScreen(LineScreen):
     _every_list = False
 
     def show(self) -> None:
-        """Show the home page in the pane, and take the last line away."""
+        """Show the home page in the pane."""
         page = HomePage(self._session.view, every_list=self._every_list)
-        self._message_row.clear()
         self._pane.show(page, self._notices)
 
     def action_every_list(self) -> None:
@@ -191,9 +194,8 @@ class ListScreen(LineScreen):
         return self._list_name
 
     def show(self) -> None:
-        """Show the page of the list, and take the last line away."""
+        """Show the page of the list."""
         page = ListPage(self._session.view, self._list_name)
-        self._message_row.clear()
         self._pane.show(page, self._notices)
 
 

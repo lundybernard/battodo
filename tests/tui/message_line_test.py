@@ -10,6 +10,7 @@ from textual.geometry import Offset, Region
 
 from battodo.lock import SourceLock
 from battodo.tui.app import TodoApp
+from battodo.tui.screens import LineList
 from tests.pinned_keys import quick_tick
 from tests.sources import source_dir, write
 
@@ -228,6 +229,20 @@ class MessageLineTests(IsolatedAsyncioTestCase):
                 t.assertEqual((before, count), (expected, 0))
                 t.assertEqual(end, 1)
                 t.assertEqual(ret, expected)
+
+    async def test_line_after_click(t) -> None:
+        source = source_dir(t)
+        write(source, 'a-list', TASK, *THREE)
+        app = todo_app(t, source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press('q')
+            await pilot.click(LineList, offset=(5, 1))
+            opened = len(app.screen_stack)
+            await pilot.press('q')
+            ret = painted(app, '#message').strip()
+
+        t.assertEqual((opened, ret), (2, ''))
 
 
 def content(app: TodoApp) -> tuple[str, list[tuple[Region, Offset]]]:
