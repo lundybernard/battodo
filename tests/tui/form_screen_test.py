@@ -16,6 +16,7 @@ from unittest.mock import (
 from textual.app import App
 from textual.events import Key, Paste
 from textual.geometry import Region
+from textual.widget import Widget
 
 from battodo.tui.form_box import FormBox, FormScroll
 from battodo.tui.form_field import Field, FormField
@@ -804,17 +805,29 @@ class FormFieldTests(TestCase):
 class FormScrollTests(TestCase):
     """Unit tests for battodo.tui.form_box.FormScroll."""
 
-    @patch.object(FormScroll, 'scroll_to_widget', autospec=True)
+    @patch.object(FormScroll, 'scrollable_content_region', Region(1, 3, 38, 5))
+    @patch.object(FormScroll, 'scroll_to_region', autospec=True)
     @patch.object(FormScroll, 'query', autospec=True)
-    def test_on_resize(t, query: Mock, scroll_to_widget: Mock) -> None:
+    def test_on_resize(t, query: Mock, scroll_to_region: Mock) -> None:
         box = Mock(spec=['reveal_cursor'])
-        shown = {FormBox: [box], 'LineLabel:focus': [sentinel.line]}
+        row = Mock(spec=['virtual_region'])
+        line = Mock(spec=Widget)
+        line.query_ancestor.return_value = row
+        shown = {FormBox: [box], 'LineLabel:focus': [line]}
         query.side_effect = lambda _, selector: shown[selector]
         scroll = FormScroll()
+        for label, height, expected in (
+            ('a row that fits', 3, 3),
+            ('a row higher than the form', 6, 5),
+        ):
+            with t.subTest(label):
+                box.reveal_cursor.reset_mock()
+                scroll_to_region.reset_mock()
+                row.virtual_region = Region(0, 9, 38, height)
 
-        scroll.on_resize()
+                scroll.on_resize()
 
-        box.reveal_cursor.assert_called_once_with()
-        scroll_to_widget.assert_called_once_with(
-            scroll, sentinel.line, animate=False
-        )
+                box.reveal_cursor.assert_called_once_with()
+                scroll_to_region.assert_called_once_with(
+                    scroll, Region(0, 9, 38, expected), animate=False
+                )

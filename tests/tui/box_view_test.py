@@ -30,7 +30,7 @@ FORMS = (
 
 
 class BoxViewTests(IsolatedAsyncioTestCase):
-    """End-to-end tests for battodo.tui.form_box.FormBox.reveal_cursor."""
+    """End-to-end tests for battodo.tui.form_box.FormScroll and FormBox."""
 
     maxDiff = None
 
@@ -180,6 +180,21 @@ class BoxViewTests(IsolatedAsyncioTestCase):
         t.assertEqual((heights, ret), ([3, 3], 'c'))
         # A slow scroll passes other places on its way.
         t.assertEqual(places, [1])
+
+    async def test_smaller_form_on_line(t) -> None:
+        # The focus stands on the line of the box, so the box does not scroll
+        # the form.
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(40, 25)) as pilot:
+            await opened(pilot, 'One\nTwo\nThree')
+            await pilot.press('down', 'down')
+            await rest(pilot)
+            await pilot.resize_terminal(40, 8)
+            await unchanged(pilot)
+            ret = line_at_cursor(app)
+
+        t.assertEqual(ret, 'Three')
 
     async def test__show_cursor(t) -> None:
         app = todo_app(t, t.source)
