@@ -87,7 +87,7 @@ a task under the cursor says so where there is none.
 | `n` or `escape` or `q` | in a question: go back |
 
 A `q` goes up one page, as `h` does, and never ends the program. On the home
-screen, it shows a line that names `ctrl+q`, the key that does.
+screen, it shows a line that names `ctrl+q` and `:qa`. Both end it.
 
 On a task, the description of a subtask, open or ticked, stands in full below
 its line. The cursor never stands on a description. If one is longer than the

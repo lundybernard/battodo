@@ -19,7 +19,7 @@ from .fresh_screen import bound
 from .help_page import HelpPage
 from .help_screen import HelpScreen
 from .key_table import TABLE, names
-from .keys import QUIET, REPEAT, Press, TickKeys
+from .keys import QUIET, REPEAT, FormKeys, Press, TickKeys
 from .labels import DAY_WIDTH, LABEL_WIDTH
 from .managing_page import ManagingPage
 from .outcome import Change, Outcome
@@ -70,6 +70,8 @@ class TodoApp(App[None]):
         # The last letter that did nothing on a page.
         self._stray_key: Key | None = None
         self._tick_keys = TickKeys()
+        # One guard for all pages: only one command line is open at a time.
+        self._command_keys = FormKeys()
         # The keys that no key press sent. Not every one of them reaches
         # `_note`, so the set keeps none alive.
         self._clicks: WeakSet[Key] = WeakSet()
@@ -199,6 +201,8 @@ class TodoApp(App[None]):
             self._tick_keys.note(
                 key.key, key.time, self._top, typed=key not in self._clicks
             )
+        if self._command_page is None:
+            self._command_keys.start_command(key.time)
         hurried = self._hurries(key)
         self._last_key = key
         self._sent = self._sent and hurried and key.key == 'enter'
@@ -222,7 +226,10 @@ class TodoApp(App[None]):
             # So a save soon after one asks again, as after a letter that did
             # nothing.
             self._stray_key = key
-        action = page.take_command(key)
+        runs = self._command_keys.note_command(
+            key.key, key.time, types=key.is_printable
+        )
+        action = page.take_command(key, runs=runs)
         if action:
             await self.run_action(action, page)
 

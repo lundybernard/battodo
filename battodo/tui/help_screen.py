@@ -21,6 +21,7 @@ class HelpScreen(PageScreen):
         bound('help', 'leave', show=False),
     ]
     _commands: ClassVar[Mapping[str, str]] = {
+        **PageScreen._commands,
         'go_up': 'leave',
         'show_help': 'say_help',
     }

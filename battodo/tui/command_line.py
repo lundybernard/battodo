@@ -10,7 +10,7 @@ from textual.style import Style
 from textual.widgets import Static
 
 from .fresh_screen import FreshScreen, bound
-from .key_table import command_row, names, said
+from .key_table import COMMANDS, command_row, names, said
 from .labels import HEADINGS
 from .outcome import quoted
 from .text import one_line
@@ -67,8 +67,15 @@ class CommandScreen(FreshScreen[None]):
         """Whether the command line is open, so that it takes each key."""
         return self._command_line.is_open
 
-    def take_command(self, key: Key) -> str:
+    def take_command(self, key: Key, *, runs: bool) -> str:
         """Give a key to the command line.
+
+        Parameters
+        ----------
+        key : Key
+            The key.
+        runs : bool
+            Whether the key can run a command that has a guard.
 
         Returns
         -------
@@ -78,7 +85,8 @@ class CommandScreen(FreshScreen[None]):
         if key.key not in names('end_line'):
             self._command_line.take(key)
             return ''
-        if self._is_moved and self.typed:
+        guarded = _is_guarded(self.typed) and not runs
+        if self.typed and (self._is_moved or guarded):
             self._is_moved = False
             self._command_line.ask_again()
             return ''
@@ -196,3 +204,9 @@ class CommandLine(Static):
             return ''
         row = 'command_again' if self._asks else 'page_commands'
         return said(f' {HEADINGS[row]}')
+
+
+def _is_guarded(typed: str) -> bool:
+    """Whether a text is a command that has a guard."""
+    row = command_row(typed)
+    return bool(row) and COMMANDS[row].is_guarded

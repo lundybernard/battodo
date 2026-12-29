@@ -166,6 +166,7 @@ class FormKeys:
         time : float
             The time of the key that opens the command line.
         """
+        self._last_time, self._is_typed = time, False
 
     def note_command(self, name: str, time: float, *, types: bool) -> bool:
         """Keep a key of a command, and say whether it can run the command.
@@ -183,7 +184,16 @@ class FormKeys:
         types : bool
             Whether the key adds a character to the command.
         """
-        return True
+        is_apart = time - self._last_time >= _BURST
+        role = self.role(name, time)
+        if name not in names('end_line'):
+            self._is_typed = self._is_typed or (types and is_apart)
+            return False
+        runs = role is Role.END and self._is_typed
+        # An Enter that runs nothing is a line break, so the next one is no
+        # repeat of it.
+        self._last_name, self._is_typed = _LINE_FEED, True
+        return runs
 
     def ask(self, time: float) -> None:
         """Give the user the time to read what another save does.
