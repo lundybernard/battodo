@@ -14,7 +14,7 @@ from battodo.tui.screens import LineList
 from tests.sources import source_dir, write
 
 from .apps import painted, rendered, shown, styles, todo_app
-from .closes import unchanged
+from .closes import after_real_keys, key_at, unchanged
 from .task_test import scroll, write_notes
 
 TASK = '- [ ] A task [ID:ab12cd]'
@@ -293,6 +293,32 @@ class TaskTextTests(IsolatedAsyncioTestCase):
 
                 t.assertEqual(start, ('[ ] Two', 'painted'))
                 t.assertEqual(ret, (expected, 'painted'))
+
+    async def test_early_read(t) -> None:
+        write(t.source, 'a-list', TASK, *THREE)
+        start, hints = after_real_keys(), []
+        # One of these counts reads again before the page has its widgets.
+        for turns in range(8):
+            with t.subTest('the page shows the task', turns=turns):
+                app = todo_app(t, t.source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press('j')
+                    app.post_message(key_at(start, 'enter'))
+                    for _ in range(turns):
+                        await sleep(0)
+                    app.post_message(key_at(start + 1, 'r'))
+                    await unchanged(pilot)
+                    title, *_ = shown(app, '#task').splitlines()
+                    ret = (app.return_code, title, under_cursor(app))
+                    hints.append(shown(app, '#message').strip())
+
+                t.assertEqual(ret, (None, 'A task', ('[ ] One', 'painted')))
+
+        # The counts span the moment that the page opens: the page that takes
+        # the key says so.
+        read = 'The source is read again.'
+        t.assertEqual((hints[0], hints[-1]), ('', read))
 
     async def test_same_outline(t) -> None:
         long_source(t.source)
