@@ -472,6 +472,21 @@ class HistoryScreenTests(IsolatedAsyncioTestCase):
         t.assertEqual(place, 2)
         t.assertEqual(changed, '2026-10-03  Completed, and open again')
 
+    async def test_keys_at_once(t) -> None:
+        write_events(t.source, ADD)
+        app = todo_app(t, t.source)
+        start = after_real_keys()
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await open_history(pilot)
+            # No action has the key `z`, so its arrival alone clears the line.
+            app.post_message(key_at(start, 'r'))
+            app.post_message(key_at(start + 1, 'z'))
+            await unchanged(pilot)
+            ret = shown(app, '#message')
+
+        t.assertEqual(ret, '')
+
     async def test_notice(t) -> None:
         write_events(t.source, ADD)
         app = todo_app(t, t.source)
