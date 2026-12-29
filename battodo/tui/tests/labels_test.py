@@ -133,6 +133,12 @@ class HeadingsTests(TestCase):
             'form_not_saved': (
                 'A change is not saved. {save} saves it, {leave} goes back.'
             ),
+            'go_up_refused': (
+                'Not saved. {drop} drops the change, {save} saves it.'
+            ),
+            'quit_refused': (
+                'A change is not saved. {quit_and_drop} quits without it.'
+            ),
             'undone': 'The edit of {label} is undone. {redo} redoes it.',
             'redone': 'The edit of {label} is redone. {undo} undoes it.',
             'choose': (
@@ -163,6 +169,10 @@ class HeadingsTests(TestCase):
             ),
             'help_shows': 'This page is the help. {go_up} goes back.',
             'command_again': 'Press {end_line} again to run it.',
+            'command_cut': (
+                'The command did not run: a key came too soon. Press {command}'
+                ' to type it again.'
+            ),
             'command_not_here': 'On this screen, {typed} does nothing.',
             'command_paste': 'Nothing is pasted: type the command.',
             'no_source': (

@@ -10,7 +10,6 @@ from textual.events import MouseDown, MouseUp, Paste
 from textual.pilot import Pilot
 
 from battodo.lock import SourceLock
-from battodo.tui.forms import FormScreen
 from tests.pinned_keys import quick_tick
 from tests.sources import source_dir, write
 
@@ -27,7 +26,6 @@ from .closes import (
 from .command_guard_test import AGAIN, FORM, PASTED, footer_key
 from .command_line_test import HOME, SEE, TASK_PAGE, State, command, state
 from .form_fields import focused, in_field, no_burst, typed
-from .form_leave_test import LEAVE_REFUSED
 from .form_modes_test import DESCRIPTIONS, FIELDS
 from .go_up_test import pages
 from .last_subtask_form_test import CLOSED, QUESTION, TWO
@@ -51,7 +49,9 @@ LINES = {
 # The name of an action is no command.
 NO_COMMANDS = ('foo', 'qfoo', 'Q', ' q', 'dismiss', 'leave_unchanged')
 # These commands do not exist yet.
-LATER = ('w', 'x', 'wq', 'q!', 'qa!')
+LATER = ('w', 'x', 'wq', 'wq!', 'x!')
+UP_REFUSED = 'Not saved. :q! drops the change, ctrl+s saves it.'
+QUIT_REFUSED = 'A change is not saved. :qa! quits without it.'
 ASKS_TO_QUIT = (
     None,
     '',
@@ -123,23 +123,15 @@ class FormCommandTests(IsolatedAsyncioTestCase):
             stays = [*below, 'FormScreen']
             for label, keys, expected in (
                 ('unchanged', (), State(None, below, '', '')),
-                ('changed', change, State(None, stays, '', LEAVE_REFUSED)),
+                ('changed', change, State(None, stays, '', UP_REFUSED)),
             ):
                 with t.subTest(form, label=label):
                     ret = await t.after(*steps, *keys, *':q', 'enter')
                     key = await t.after(*steps, *keys, 'q')
 
                     t.assertEqual(ret, expected)
-                    t.assertEqual(ret, key)
-
-    async def test_same_action(t) -> None:
-        app = todo_app(t, t.source)
-
-        async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press(*EDIT)
-            ret = app.screen.active_bindings['q'].binding.action
-
-        t.assertEqual(ret, f'screen.{FormScreen._commands.get("go_up")}')
+                    # The line of the key names keys, and this one a command.
+                    t.assertEqual(ret._replace(message=key.message), key)
 
     async def test_other_texts(t) -> None:
         no_burst(t)
@@ -559,7 +551,7 @@ class FormCommandTests(IsolatedAsyncioTestCase):
                     ret = await t.after(*steps, *change, *commands)
 
                     stays = [*below, 'FormScreen']
-                    t.assertEqual(ret, State(None, stays, '', LEAVE_REFUSED))
+                    t.assertEqual(ret, State(None, stays, '', QUIT_REFUSED))
         t.assertEqual(written(t.source), [])
 
     async def test_key_after_quit(t) -> None:
