@@ -70,7 +70,7 @@ TABLE = {
     ),
     'every_list': Act(
         ('a',),
-        # A longer word moves the last key out of a footer of 80 columns.
+        # A long word moves the last key out of a row of 80 columns.
         'All',
         'on the home screen: show every list, a parked one too, or not',
     ),
@@ -212,23 +212,21 @@ TABLE = {
 # every key without this table.
 BOTTOM_ROWS = {
     'home': (
-        'up',
-        'first',
-        'last',
         'open',
-        'read_again',
         'add',
+        'done',
+        'scratch',
         'every_list',
+        'read_again',
         'help',
         'quit',
     ),
     'list': (
-        'up',
-        'first',
-        'last',
         'open',
-        'read_again',
         'add',
+        'done',
+        'scratch',
+        'read_again',
         'back',
         'help',
     ),
@@ -242,14 +240,23 @@ BOTTOM_ROWS = {
         'back',
         'help',
     ),
-    'history': ('up', 'first', 'last', 'read_again', 'back', 'help'),
-    'help': ('down', 'up', 'first', 'last', 'back'),
+    'history': ('back', 'read_again', 'help'),
+    'help': ('back',),
     # A form with the focus on a line, and then with the focus in a field.
-    'form': ('edit_line', 'next_choice', 'previous_choice', 'save', 'leave'),
-    'field': ('end_line', 'save', 'end_edit'),
+    'form': (
+        'edit_line',
+        'next_choice',
+        'previous_choice',
+        'save',
+        'leave',
+        'undo',
+        'redo',
+        'command',
+    ),
+    'field': ('end_line', 'end_edit', 'save', 'next_field'),
     # A click on an entry presses its key. A `yes` could stand where the click
     # that opened the question was, so it has no entry.
-    'question': ('down', 'up', 'first', 'last', 'no'),
+    'question': ('no',),
 }
 # The entries that show the first key of a second action too, as `e/E Edit`.
 _PAIRS = {'edit': 'edit_subtask'}
