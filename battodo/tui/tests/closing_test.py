@@ -82,7 +82,10 @@ class ClosingTests(TestCase):
             ('two more', [], ['the step', 'a step', 'another step'], 2),
             ('below an open group', [group], ['A group', 'the step'], 0),
             ('below a ticked group', [ticked], ['the step', 'a step'], 1),
-            ('below both', [ticked, group], ['A group', 'the step'], 0),
+            (
+                'below both',
+                *([ticked, group], ['A group', 'the step'], 0),
+            ),
         ):
             with t.subTest(label):
                 task.open_subtasks = open_subtasks
@@ -92,6 +95,11 @@ class ClosingTests(TestCase):
                 above = (*(each.title for each in groups[::-1]), 'A task')
                 t.assertEqual(ret, t.closing)
                 t.assertEqual((ret.above, ret.others), (above, expected))
+
+        with t.subTest('a group with an open subtask of its own'):
+            task.open_subtasks = ['the step', 'its own step', 'a step']
+            ret = replace(t.closing, subtasks=1).below([task])
+            t.assertEqual(ret.others, 1)
 
     def test_confirms(t) -> None:
         shown: dict[str, Any] = {
@@ -130,6 +138,17 @@ class ClosingTests(TestCase):
                 )
 
                 ret = asked.confirms(t.closing, refusal)
+
+                t.assertIs(ret, expected)
+
+        for title, expected in (('A group', True), ('B', False)):
+            with t.subTest('the task between the two', title=title):
+                asked = replace(
+                    t.closing, last=last, above=('A group', 'A task')
+                )
+                found = replace(t.closing, above=(title, 'A task'))
+
+                ret = asked.confirms(found, last)
 
                 t.assertIs(ret, expected)
 

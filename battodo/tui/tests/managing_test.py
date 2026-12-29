@@ -211,8 +211,8 @@ class ManagingTests(TestCase):
             ret = t.done.after_refusal(last)
 
             message = (
-                "'A task' is not closed: the close of this subtask also "
-                "completes 'A parent'"
+                "'A task' is not closed: its close also completes the "
+                "parent task 'A parent'. Press ctrl+s again to close both"
             )
             t.assertEqual(ret.messages, (message,))
 

@@ -3,7 +3,7 @@
 Each message is raw text, as in `outcome.py`.
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -72,6 +72,12 @@ class Managing:
     # Two of them are equal by what one read holds and by what the user typed.
     before: Mapping[str, str] = field(default_factory=dict, compare=False)
     above: tuple[str, ...] = field(default=(), compare=False)
+    others: int = field(default=0, compare=False)
+    asked: Closing | None = field(default=None, compare=False)
+
+    def below(self, tasks: Sequence[TaskNode]) -> 'Managing':
+        """The same request, with what a read says of the tasks above it."""
+        return self
 
     @classmethod
     def of_task(

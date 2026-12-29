@@ -81,6 +81,10 @@ class HeadingsTests(TestCase):
             'last_with_others': (
                 'Tick this subtask and complete the parent task?'
             ),
+            'last_close': 'its close also completes the parent task {parent}',
+            'between': ', and each subtask between the two: {names}',
+            'close_both': 'Press {save} again to close both',
+            'close_all': 'Press {save} again to close them all',
             'removed_one': '1 open subtask below a ticked one is removed too.',
             'removed_many': (
                 '{count} open subtasks below ticked ones are removed too.'

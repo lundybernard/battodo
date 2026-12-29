@@ -227,6 +227,10 @@ class FormPageTests(TestCase):
             ret = t.page.after(Outcome(False, 'a-list', ()))
             t.assertIs(ret, t.page)
 
+    def test_unasked(t) -> None:
+        ret = t.page.unasked()
+        t.assertIs(ret, t.page)
+
 
 class AdditionPageTests(TestCase):
     """Unit tests for battodo.tui.form_page.AdditionPage."""

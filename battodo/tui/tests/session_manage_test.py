@@ -18,7 +18,7 @@ class SessionManageTests(TestCase):
     update_item: MagicMock
 
     def setUp(t) -> None:
-        for target in ('get_item', *CALLS):
+        for target in ('get_item', 'get_lists', *CALLS):
             patcher = patch(f'{SRC}.{target}', autospec=True)
             setattr(t, target, patcher.start())
             t.addCleanup(patcher.stop)
@@ -40,6 +40,8 @@ class SessionManageTests(TestCase):
                 'given_note',
                 'given_attrs',
                 'over',
+                'below',
+                'asked',
                 *OUTCOMES,
             ],
             task_id='ab12cd',
@@ -56,11 +58,13 @@ class SessionManageTests(TestCase):
             date='',
             given_note='A note',
             given_attrs='cost=4.50',
+            asked=None,
         )
         t.change.closing.confirms.return_value = False
         t.change.edit.given.side_effect = lambda name, empty='a word': name
         # The same change over a new read is an equal one.
         t.change.over.return_value = t.change
+        t.change.below.return_value = t.change
         t.enterContext(patch.object(Session, 'today', sentinel.today))
         t.session = Session(sentinel.conf)
 
@@ -105,7 +109,9 @@ class SessionManageTests(TestCase):
                 t.assertIs(ret, t.change.after_write.return_value)
                 receipt = getattr(t, call).return_value
                 t.change.after_write.assert_called_once_with(
-                    receipt, today=sentinel.today
+                    receipt,
+                    today=sentinel.today,
+                    reopened=t.session._reopened,
                 )
                 t.get_item.assert_called_once_with(
                     sentinel.conf,
@@ -153,7 +159,7 @@ class SessionManageTests(TestCase):
         with t.subTest('a task that changed'):
             t.reset()
             found = Mock(spec=['after_change'])
-            t.change.over.return_value = found
+            t.change.below.return_value = found
 
             ret = t.session.manage(t.change)
 

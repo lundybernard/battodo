@@ -35,8 +35,9 @@ LABELS = {
     'writer': 'Recorded as',
 }
 # The headings of the task page, the forms, the questions and the history. The
-# task page also reads `description` and `subtasks` of `LABELS`. A question
-# before the last tick joins several rows. `counted` puts a number in `{count}`.
+# task page also reads `description` and `subtasks` of `LABELS`. The question of
+# a last subtask joins several rows. `counted` puts a number in `{count}`, and
+# a form puts titles in `{parent}` and `{names}`.
 # The last rows are the next step on an empty home page, the text for a key
 # without a line, the one for a key that goes back from the home page, the two
 # for a key and a paste on a line of a form, the one for a paste on a page, the
@@ -64,6 +65,10 @@ HEADINGS = {
         'This is the last open subtask. Tick it and complete the parent task?'
     ),
     'last_with_others': 'Tick this subtask and complete the parent task?',
+    'last_close': 'its close also completes the parent task {parent}',
+    'between': ', and each subtask between the two: {names}',
+    'close_both': 'Press {save} again to close both',
+    'close_all': 'Press {save} again to close them all',
     'removed_one': '1 open subtask below a ticked one is removed too.',
     'removed_many': (
         '{count} open subtasks below ticked ones are removed too.'

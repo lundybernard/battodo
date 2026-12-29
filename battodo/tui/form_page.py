@@ -289,6 +289,10 @@ class FormPage(ABC, Generic[C]):
             return self._with(outcome.asks)
         return self
 
+    def unasked(self) -> Self:
+        """The page without a question that a save would confirm."""
+        return self
+
 
 class AdditionPage(FormPage[Addition]):
     """The page of the form for a new task."""
