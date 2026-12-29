@@ -24,6 +24,8 @@ _BURST = 0.05
 _START = ('edit_line', 'edit_line_key')
 # The actions that wait for the text of a paste.
 _WAITING = ('save', 'end_line', *_START)
+# The actions that no key of a text does on a line.
+_STEPS = ('undo', 'redo')
 # The name that Textual gives a line feed.
 _LINE_FEED = 'ctrl+j'
 # The actions that can come right before a tick: those that move the cursor,
@@ -47,8 +49,8 @@ class Role(Enum):
     START = auto()
     # The key ends the edit of a line, under the same condition.
     END = auto()
-    # The key is a line break of a paste, or a key that waits and can be a
-    # part of one.
+    # The key is a line break of a paste, or a key that waits, undoes or
+    # redoes and can be a part of one.
     BREAK = auto()
     # A repeat of a held key does nothing, and so does a key that would send
     # the form too soon after `ask`.
@@ -112,11 +114,12 @@ class FormKeys:
             return Role.DROP if self._starts else Role.LINE
         waits = asked is not Role.PASS
         leaves = not edits and name in names('leave')
+        steps = not edits and name in names(*_STEPS)
         repeats = again and (once or waits or leaves)
         holds, self._repeats = repeats and self._repeats, repeats
         if holds:
             return Role.DROP
-        if name == _LINE_FEED or (waits and pause < _BURST):
+        if name == _LINE_FEED or ((waits or steps) and pause < _BURST):
             # The Enter that ends the edit can follow at once: it is no
             # repeat of a line break.
             self._last_name = _LINE_FEED

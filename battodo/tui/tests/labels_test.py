@@ -124,6 +124,10 @@ class HeadingsTests(TestCase):
             'form_not_saved': (
                 'A change is not saved. {save} saves it, {leave} goes back.'
             ),
+            'undone': 'The edit of {label} is undone. {redo} redoes it.',
+            'redone': 'The edit of {label} is redone. {undo} undoes it.',
+            'no_undo': 'This form has no edit to undo.',
+            'no_redo': 'This form has no edit to redo.',
             'read_again': 'The source is read again.',
             'every_list': 'Every list shows.',
             'lists_of_view': 'The usual lists show again.',

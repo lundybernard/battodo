@@ -526,6 +526,8 @@ ACTIONS = (
     'action_last_line',
     'action_leave',
     'action_leave_unchanged',
+    'action_undo',
+    'action_redo',
     'action_edit_line',
     'action_send',
 )
@@ -552,6 +554,8 @@ class LineTests(TestCase):
             ('end', None, Role.PASS, 'action_last_line'),
             ('escape', '\x1b', Role.PASS, 'action_leave'),
             ('q', 'q', Role.PASS, 'action_leave_unchanged'),
+            ('u', 'u', Role.PASS, 'action_undo'),
+            ('ctrl+r', '\x12', Role.PASS, 'action_redo'),
             ('enter', '\r', Role.START, 'action_edit_line'),
             ('e', 'e', Role.START, 'action_edit_line'),
             ('ctrl+s', '\x13', Role.SEND, 'action_send'),
@@ -569,6 +573,7 @@ class LineTests(TestCase):
             ('a letter', a_letter(), Role.PASS, False),
             ('a paste', Paste('text'), Role.PASS, False),
             ('an Enter in a paste', Key('enter', '\r'), Role.BREAK, False),
+            ('a key of undo in a text', Key('u', 'u'), Role.BREAK, False),
             ('a key that scrolls', Key('pageup', None), Role.PASS, True),
             ('a control key', Key('ctrl+up', None), Role.PASS, True),
         ):

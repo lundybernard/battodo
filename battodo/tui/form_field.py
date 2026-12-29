@@ -116,6 +116,13 @@ class FormRow(Horizontal):
         """Put a raw text in the field. The same text moves no cursor."""
         self._input.fill(text)
 
+    def restore(self, text: str) -> None:
+        """Put a raw text back in the field, and show and focus the label."""
+        self._input.restore(text)
+        self.rest()
+        # Textual scrolls to no widget that has the focus already.
+        self.screen.scroll_to_widget(self._label, animate=False)
+
     def mark(self, *, refused: bool) -> None:
         """Mark a refused field and go to its line, or take the mark away."""
         self._label.update(Content(f'{self.field.label}{" !" * refused}'))
@@ -140,6 +147,8 @@ class LineLabel(Static, can_focus=True):
         bound('first', 'screen.first_line', show=False),
         bound('last', 'screen.last_line', show=False),
         bound('leave_unchanged', 'screen.leave_unchanged', show=False),
+        bound('undo', 'screen.undo', show=False),
+        bound('redo', 'screen.redo', show=False),
     ]
 
     def __init__(
@@ -195,6 +204,11 @@ class FormField(Input):
     def fill(self, text: str) -> None:
         """Put a raw text in the field."""
         self.value = text
+
+    def restore(self, text: str) -> None:
+        """Put a raw text back in the field, with the cursor at its end."""
+        self.value = text
+        self.cursor_position = len(text)
 
     def on_key(self, event: Key) -> None:
         """Give the key to the form before the field types it."""

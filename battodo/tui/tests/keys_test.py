@@ -18,6 +18,8 @@ KEYS = {
     'edit_line_key': ('e', 'f10'),
     'end_line': ('enter', 'f6'),
     'end_edit': ('escape', 'f11'),
+    'undo': ('u', 'f12'),
+    'redo': ('ctrl+r', 'f13'),
 }
 
 
@@ -71,6 +73,7 @@ class FormKeysTests(TestCase):
             ('another key of save', 'a', 'f7', 0.05, Role.SEND),
             ('another key of save, held', 'f7', 'f7', 0.9, Role.DROP),
             ('a letter after it', 'f7', 'a', 0.04, AFTER_BREAK),
+            ('a letter that undoes on a line', 'a', 'u', 0.04, Role.PASS),
         ):
             with t.subTest(label):
                 t.keys._last_name, t.keys._last_time = last, 0.0
@@ -107,6 +110,10 @@ class FormKeysTests(TestCase):
             ('a ctrl+s', 'a', 'ctrl+s', 0.05, Role.SEND),
             ('a held Escape', 'escape', 'escape', 0.9, Role.DROP),
             ('another key of leave, held', 'f8', 'f8', 0.9, Role.DROP),
+            ('a key that undoes', 'u', 'u', 0.05, Role.PASS),
+            ('the same in a text', 'a', 'u', 0.04, Role.BREAK),
+            ('another key of undo in a text', 'a', 'f12', 0.04, Role.BREAK),
+            ('a key that redoes in a text', 'a', 'f13', 0.04, Role.BREAK),
         ):
             for lines in (False, True):
                 with t.subTest('on a line', key=label, lines=lines):

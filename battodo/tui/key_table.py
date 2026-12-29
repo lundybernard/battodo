@@ -151,6 +151,10 @@ TABLE = {
     'leave_unchanged': Act(
         ('q',), 'Back', 'on a line: go back, if nothing is changed'
     ),
+    'undo': Act(('u',), 'Undo', 'on a line: undo the last edit of a field'),
+    'redo': Act(
+        ('ctrl+r',), 'Redo', 'on a line: redo the edit that you undid'
+    ),
     'form_banner_down': Act(
         ('ctrl+down',), 'Banner down', 'scroll a long message at the top down'
     ),

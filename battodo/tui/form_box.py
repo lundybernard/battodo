@@ -26,9 +26,11 @@ class FormScroll(ScrollArea, can_focus=False):
     """The part of a form that scrolls. The focus stays on its lines."""
 
     def on_resize(self) -> None:
-        """Keep the cursor of a box on the screen: a note can take lines."""
+        """Keep a box or a line on the screen: a note can take its rows."""
         for box in self.query(FormBox):
             box.reveal_cursor()
+        for line in self.query('LineLabel:focus'):
+            self.scroll_to_widget(line, animate=False)
 
 
 class FormBox(TextArea):
@@ -158,6 +160,15 @@ class FormBox(TextArea):
         if text not in (self.raw_text, written_lines(self.raw_text)):
             self._filled = text
             self.load_text(text)
+
+    def restore(self, text: str) -> None:
+        """Put a raw text back in the box, with the cursor at its end.
+
+        `fill` would keep a text that a save makes equal, such as a space more.
+        """
+        # `_filled` stays, so that `raw_text` still gives the stored text back.
+        self.load_text(text)
+        self._go_to_end()
 
     def _set_document(self, text: str, language: str | None) -> None:
         """Hold the text in a `_ShownDocument`: the base takes a plain one.

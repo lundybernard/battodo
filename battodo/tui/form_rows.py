@@ -6,6 +6,7 @@ from textual.events import Key, Paste
 
 from .form_field import FormRow
 from .form_page import Field
+from .form_steps import Step, Steps
 
 
 class FormRows:
@@ -20,6 +21,7 @@ class FormRows:
         receive: Callable[[FormRow, Key | Paste], bool],
     ) -> None:
         self._rows = [FormRow(field, receive) for field in fields]
+        self._steps = Steps()
 
     def __iter__(self) -> Iterator[FormRow]:
         """Each row, from the top down."""
@@ -75,3 +77,28 @@ class FormRows:
         """Show the texts of the next send."""
         for row, field in zip(self, fields):
             row.show(field)
+
+    def note_focus(self) -> None:
+        """Keep the edit that a move of the focus ends as one step."""
+        self._steps.move(self._edited_name, self.texts)
+
+    @property
+    def _edited_name(self) -> str | None:
+        """The name of the field that has the focus, or None on a line."""
+        return self.edited.field.name if self.edited else None
+
+    def undo(self) -> FormRow | None:
+        """Take the last edit back, and give its row, or None without one."""
+        step = self._steps.undo()
+        return self._restore(step, step.before) if step else None
+
+    def redo(self) -> FormRow | None:
+        """Repeat the last undone edit, and give its row, or None."""
+        step = self._steps.redo()
+        return self._restore(step, step.after) if step else None
+
+    def _restore(self, step: Step, text: str) -> FormRow:
+        """Put `text` in the field of `step`, and go to its line."""
+        row = {row.field.name: row for row in self}[step.name]
+        row.restore(text)
+        return row

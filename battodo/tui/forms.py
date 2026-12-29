@@ -70,6 +70,8 @@ class FormScreen(FreshScreen[None]):
     # What the last key asked for, `leave` or `quit`: only a second key of the
     # same action confirms it.
     _asked = ''
+    # What the form said of the last undo or redo.
+    _step_line = ''
 
     class Sent(Message):
         """The user sends the form on `screen`: `work` writes its change."""
@@ -124,6 +126,15 @@ class FormScreen(FreshScreen[None]):
         """Edit the first field at once, if the page asks for it."""
         if self._page.starts_in_edit:
             self._rows[0].edit()
+
+    def watch_focused(self) -> None:
+        """Tell the rows of each move of the focus: a click passes no key.
+
+        While the terminal has no focus, no widget has it, and an edit goes on
+        after that.
+        """
+        if self.focused is not None:
+            self._rows.note_focus()
 
     def on_input_changed(self) -> None:
         """Say how a field, or its list, differs from what the user typed."""
@@ -244,7 +255,7 @@ class FormScreen(FreshScreen[None]):
         return said(HEADINGS['end_again'])
 
     def _navigate(self, event: Key | Paste, role: Role) -> bool:
-        """Do what a key or a paste does on a line: it changes no field.
+        """Do what a key or a paste does on a line: it types no text.
 
         The answer says whether the program goes on with a key, such as one
         that scrolls the form.
@@ -257,7 +268,7 @@ class FormScreen(FreshScreen[None]):
         elif role is Role.START:
             self.action_edit_line()
         for action, move in self._moves.items():
-            if name in names(action):
+            if role is not Role.BREAK and name in names(action):
                 move()
         return not (self._is_used(name, role) or is_text(event))
 
@@ -270,7 +281,18 @@ class FormScreen(FreshScreen[None]):
             return self._page.save_again(said('{save}'))
         types = is_text(event) and not self._is_used(name, role)
         if types or role is Role.BREAK:
-            return said(HEADINGS['edit_first'])
+            return self._shown_step or said(HEADINGS['edit_first'])
+        return ''
+
+    @property
+    def _shown_step(self) -> str:
+        """The line of the last undo or redo, while the last row shows it.
+
+        A letter that does nothing leaves it there, so that the user can read
+        what changed.
+        """
+        if self._message_row.line == self._step_line:
+            return self._step_line
         return ''
 
     def _is_used(self, name: str, role: Role) -> bool:
@@ -290,6 +312,8 @@ class FormScreen(FreshScreen[None]):
             'last': self.action_last_line,
             'leave': self.action_leave,
             'leave_unchanged': self.action_leave_unchanged,
+            'undo': self.action_undo,
+            'redo': self.action_redo,
         }
 
     def action_next_field(self) -> None:
@@ -412,6 +436,38 @@ class FormScreen(FreshScreen[None]):
             self._say(said(HEADINGS['form_not_saved']))
         else:
             self.dismiss()
+
+    def action_undo(self) -> None:
+        """Take the last edit of a line back."""
+        self._step(self._rows.undo, 'undone', 'no_undo')
+
+    def action_redo(self) -> None:
+        """Repeat the edit that the last undo took back."""
+        self._step(self._rows.redo, 'redone', 'no_redo')
+
+    def _step(
+        self, change: Callable[[], FormRow | None], done: str, none: str
+    ) -> None:
+        """Do `change`, and name the field that it changed, or say `none`.
+
+        A key that the user typed in a field can come after the terminal lost
+        the focus. No widget has the focus then, and the key does nothing.
+        """
+        if self.focused is None:
+            return
+        row = change()
+        self._step_line = (
+            HEADINGS[none] if row is None else self._step_hint(row, done)
+        )
+        self._say(self._step_line)
+
+    def _step_hint(self, row: FormRow, done: str) -> str:
+        """What the form says of a text that came back."""
+        return HEADINGS[done].format(
+            label=row.field.label,
+            undo=said('{undo}'),
+            redo=said('{redo}'),
+        )
 
     def _take_back(self) -> None:
         """Take the question back: the last key was no answer to it."""
