@@ -106,6 +106,10 @@ HEADINGS = {
     'redone': 'The edit of {label} is redone. {undo} undoes it.',
     'no_undo': 'This form has no edit to undo.',
     'no_redo': 'This form has no edit to redo.',
+    # For a key or a paste that chooses nothing on a line with a choice.
+    'choose': (
+        'Press {next_choice} or {previous_choice} to choose. {save} saves.'
+    ),
     # The lines of the message row for a key without another sign: after a new
     # read, after a key that shows every list or hides some again, and for a
     # tick in a task without a subtask.

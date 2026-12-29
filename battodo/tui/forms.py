@@ -275,13 +275,15 @@ class FormScreen(FreshScreen[None]):
     def _line_hint(self, event: Key | Paste, role: Role) -> str:
         """What the form says of a key or a paste that does nothing."""
         name = key_name(event)
-        if isinstance(event, Paste):
-            return said(HEADINGS['paste_refused'])
         if role is Role.BREAK and name in names('save'):
             return self._page.save_again(said('{save}'))
         types = is_text(event) and not self._is_used(name, role)
-        if types or role is Role.BREAK:
-            return self._shown_step or said(HEADINGS['edit_first'])
+        starts = role is Role.START and self._rows.has_choice
+        if types or starts or role is Role.BREAK:
+            refusal = said(HEADINGS[self._refusal(event)])
+            if starts or isinstance(event, Paste):
+                return refusal
+            return self._shown_step or refusal
         return ''
 
     @property
@@ -294,6 +296,12 @@ class FormScreen(FreshScreen[None]):
         if self._message_row.line == self._step_line:
             return self._step_line
         return ''
+
+    def _refusal(self, event: Key | Paste) -> str:
+        """The row of `HEADINGS` for a key or a paste that edits no field."""
+        if self._rows.has_choice:
+            return 'choose'
+        return 'paste_refused' if isinstance(event, Paste) else 'edit_first'
 
     def _is_used(self, name: str, role: Role) -> bool:
         """Whether a key does something on a line, or waits to do so."""
@@ -314,6 +322,17 @@ class FormScreen(FreshScreen[None]):
             'leave_unchanged': self.action_leave_unchanged,
             'undo': self.action_undo,
             'redo': self.action_redo,
+            **self._choice_moves,
+        }
+
+    @property
+    def _choice_moves(self) -> dict[str, Callable[[], object]]:
+        """What the keys of a row do on a line with a choice alone."""
+        if not self._rows.has_choice:
+            return {}
+        return {
+            'next_choice': self.action_next_choice,
+            'previous_choice': self.action_previous_choice,
         }
 
     def action_next_field(self) -> None:
@@ -349,6 +368,14 @@ class FormScreen(FreshScreen[None]):
     def action_last_line(self) -> None:
         """Go to the last line."""
         self._rows[-1].rest()
+
+    def action_next_choice(self) -> None:
+        """Take the next choice, or stay at the last one."""
+        self._rows.choose(1)
+
+    def action_previous_choice(self) -> None:
+        """Take the choice before, or stay at the first one."""
+        self._rows.choose(-1)
 
     def action_edit_line(self) -> None:
         """Edit the line, unless the next key shows that this one was text."""

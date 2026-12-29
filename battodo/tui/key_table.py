@@ -125,6 +125,14 @@ TABLE = {
     'edit_line_key': Act(
         ('e', 'i'), 'Edit', 'on a line of a form: edit its field too'
     ),
+    'next_choice': Act(
+        ('right', 'l'), 'Next', 'on a line with a choice: take the next one'
+    ),
+    'previous_choice': Act(
+        ('left', 'h'),
+        'Previous',
+        'on a line with a choice: take the one before',
+    ),
     'end_line': Act(
         (),
         'Done',

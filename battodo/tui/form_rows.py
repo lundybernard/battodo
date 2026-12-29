@@ -56,6 +56,20 @@ class FormRows:
         """The text of each field, as the user typed it, by its name."""
         return {row.field.name: row.text for row in self}
 
+    @property
+    def has_choice(self) -> bool:
+        """Whether the focus is on a line with a choice."""
+        return bool(self._choice_rows)
+
+    @property
+    def _choice_rows(self) -> list[FormRow]:
+        """The row of a choice whose line has the focus, or no row."""
+        return [
+            row
+            for row in self
+                if row.has_choices and row.has_focus_within
+        ]  # fmt: skip
+
     def edit(self) -> None:
         """Go into the field of the line that has the focus."""
         for row in self:
@@ -67,6 +81,16 @@ class FormRows:
         for row in self:
             if row.is_edited:
                 row.rest()
+
+    def choose(self, count: int) -> None:
+        """Move the choice of the line that has the focus by `count` places.
+
+        No move of the focus ends this change, so it is a step of its own.
+        """
+        for row in self._choice_rows:
+            self._steps.move(row.field.name, self.texts)
+            row.choose(count)
+            self._steps.move(None, self.texts)
 
     def mark(self, name: str | None) -> None:
         """Mark the field with this name alone, and go to its line."""

@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from itertools import accumulate
+from textwrap import fill as wrapped
 from typing import ClassVar
 
 from rich.highlighter import Highlighter
@@ -32,9 +33,14 @@ class FormRow(Horizontal):
     ) -> None:
         super().__init__()
         self.field = field
-        self._label = LineLabel(field.label, self.takes)
-        kind = FormBox if field.has_lines else FormField
-        self._input: FormBox | FormField = kind(field, self.takes)
+        label = ChoiceLabel if field.choices else LineLabel
+        self._label = label(field.label, self.takes)
+        self._input: FormBox | FormField | FormChoice
+        if field.choices:
+            self._input = FormChoice(field)
+        else:
+            kind = FormBox if field.has_lines else FormField
+            self._input = kind(field, self.takes)
         self._receive = receive
 
     def compose(self) -> ComposeResult:
@@ -80,6 +86,11 @@ class FormRow(Horizontal):
         return self.field.has_lines
 
     @property
+    def has_choices(self) -> bool:
+        """Whether the row has a choice in place of a field to edit."""
+        return bool(self.field.choices)
+
+    @property
     def selection(self) -> object:
         """The place of the cursor, and of the other end of what is selected."""
         return self._input.selection
@@ -96,8 +107,13 @@ class FormRow(Horizontal):
 
     # `focus` of a widget waits in a queue, and a key could come before it.
     def edit(self) -> None:
-        """Put the focus in the field."""
-        self.screen.set_focus(self._input)
+        """Put the focus in the field. A choice never takes it."""
+        if not self.has_choices:
+            self.screen.set_focus(self._input)
+
+    def choose(self, count: int) -> None:
+        """Move the choice by `count` places."""
+        self.fill(self.field.chosen(self.text, count))
 
     def rest(self) -> None:
         """Put the focus on the label."""
@@ -134,6 +150,19 @@ class FormRow(Horizontal):
             self.rest()
 
 
+# The bindings of every line that the footer leaves out. No press runs these:
+# they let a test find a key with two actions.
+_MOVES: list[BindingType] = [
+    bound('down', 'screen.next_field', show=False),
+    bound('up', 'screen.previous_field', show=False),
+    bound('first', 'screen.first_line', show=False),
+    bound('last', 'screen.last_line', show=False),
+    bound('leave_unchanged', 'screen.leave_unchanged', show=False),
+    bound('undo', 'screen.undo', show=False),
+    bound('redo', 'screen.redo', show=False),
+]
+
+
 class LineLabel(Static, can_focus=True):
     """The label of a field. With the focus, it is the line of the keys.
 
@@ -144,15 +173,8 @@ class LineLabel(Static, can_focus=True):
         bound('edit_line', 'screen.edit_line'),
         bound('save', 'screen.send'),
         bound('leave', 'screen.leave'),
-        # No press runs these: they let a test find a key with two actions.
         bound('edit_line_key', 'screen.edit_line', show=False),
-        bound('down', 'screen.next_field', show=False),
-        bound('up', 'screen.previous_field', show=False),
-        bound('first', 'screen.first_line', show=False),
-        bound('last', 'screen.last_line', show=False),
-        bound('leave_unchanged', 'screen.leave_unchanged', show=False),
-        bound('undo', 'screen.undo', show=False),
-        bound('redo', 'screen.redo', show=False),
+        *_MOVES,
     ]
 
     def __init__(
@@ -168,6 +190,90 @@ class LineLabel(Static, can_focus=True):
     def on_paste(self, event: Paste) -> None:
         """Give the paste to the form."""
         self._receive(event)
+
+
+class ChoiceLabel(LineLabel, inherit_bindings=False):
+    """The label of a choice: its line has no field to edit."""
+
+    BINDINGS: ClassVar[list[BindingType]] = [
+        bound('next_choice', 'screen.next_choice'),
+        bound('previous_choice', 'screen.previous_choice'),
+        bound('save', 'screen.send'),
+        bound('leave', 'screen.leave'),
+        *_MOVES,
+    ]
+
+
+class FormChoice(Static):
+    """The choices of a line, with a mark at the chosen one.
+
+    It never has the focus: the line takes the keys.
+    """
+
+    is_replaced = False
+    selection = None
+    selected_text = ''
+
+    def __init__(self, field: Field) -> None:
+        super().__init__()
+        self._choices = field.choices
+        self.fill(field.text)
+
+    def fill(self, text: str) -> None:
+        """Mark the choice with this text."""
+        self.raw_text = text
+        self._draw()
+
+    def _draw(self) -> None:
+        """Show the choices, as many on each line as it has room for."""
+        self.update(Content(self._wrapped_words))
+
+    @property
+    def _wrapped_words(self) -> str:
+        """The choices, with no line break between a mark and its word.
+
+        The wrap of Textual can break a line there.
+        """
+        return wrapped(
+            self._joined_words, self._room, break_long_words=False
+        ).replace('\N{NO-BREAK SPACE}', ' ')
+
+    @property
+    def _joined_words(self) -> str:
+        """The choices on one line."""
+        return '  '.join(self._words)
+
+    @property
+    def _room(self) -> int:
+        """The width of a line. The first layout gives the real one."""
+        return self.size.width or len(self._joined_words)
+
+    @property
+    def _words(self) -> list[str]:
+        """The word of each choice, after its mark.
+
+        `textwrap` breaks no line at a no-break space.
+        """
+        return [
+            f'({"x" if text == self.raw_text else " "}) {word}'.replace(
+                ' ', '\N{NO-BREAK SPACE}'
+            )
+            for text, word in self._choices
+        ]
+
+    def on_resize(self) -> None:
+        """Show the choices in the new width."""
+        self._draw()
+
+    def restore(self, text: str) -> None:
+        """Mark the choice of before an edit, or of after it."""
+        self.fill(text)
+
+    def forget(self) -> None:
+        """Do nothing: a choice has no undo of its own."""
+
+    def put(self, text: str) -> None:
+        """Do nothing: a choice takes no text."""
 
 
 class FormField(Input):

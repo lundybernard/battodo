@@ -153,6 +153,12 @@ FormRow > FormField {
     width: 1fr;
 }
 
+/* The choices of a line: those without room go on the next row. */
+FormRow > FormChoice {
+    width: 1fr;
+    height: auto;
+}
+
 /* The box of a description: a longer text scrolls inside it. */
 FormRow > FormBox {
     width: 1fr;

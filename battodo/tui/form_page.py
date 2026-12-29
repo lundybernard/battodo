@@ -54,8 +54,17 @@ class Field:
     choices: tuple[tuple[str, str], ...] = ()
 
     def chosen(self, text: str, count: int) -> str:
-        """The text of the choice `count` places after the one of `text`."""
-        return text
+        """The text of the choice `count` places after the one of `text`.
+
+        It stops at the first choice and at the last one.
+        """
+        place = max(self._texts.index(text) + count, 0)
+        return self._texts[min(place, len(self._texts) - 1)]
+
+    @property
+    def _texts(self) -> list[str]:
+        """The text of each choice."""
+        return [text for text, _ in self.choices]
 
     def reduces(self, text: str) -> bool:
         """Whether a save changes the lines or the spaces of `text`.

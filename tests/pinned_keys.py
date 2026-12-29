@@ -38,6 +38,8 @@ PINNED = {
     'yes': ('y',),
     'no': ('n', 'escape', 'q'),
     'edit_line_key': ('e', 'i'),
+    'next_choice': ('right', 'l'),
+    'previous_choice': ('left', 'h'),
     'end_edit': ('escape',),
     'next_field': ('tab',),
     'previous_field': ('shift+tab',),
