@@ -414,6 +414,7 @@ command and press `enter`:
 | --- | --- |
 | `:q` | go up one page. On the home screen, say how to quit |
 | `:q!` | go up one page, and drop a change |
+| `:w` | save a change, and stay in the form |
 | `:x` or `:wq` | save a change, and go up one page |
 | `:qa` | quit |
 | `:qa!` | quit, and drop a change |
@@ -428,7 +429,24 @@ has no `:h`, and the message row says so.
 same questions. A form without a change goes back, and btodo writes nothing. The
 form that closes a task needs no change: `:x` closes the task with the outcome
 that shows. A page has nothing to save or to drop, so there `:x`, `:wq` and
-`:q!` do what `:q` does, and `:qa!` does what `:qa` does.
+`:q!` do what `:q` does, and `:qa!` does what `:qa` does. `:w` does nothing on a
+page, and says so.
+
+`:w` saves in the same way, and the form of an edit then stays open. The top of
+the screen names each saved field with its new text, and the message row says
+that the change is saved. From then on, the form compares with the saved texts:
+`:q` and `escape` go back without a question, and a second `:w` without a new
+change writes nothing and says so. A `u` after `:w` still takes the last edit
+back. The form is then changed again, and the next save writes that text. The
+undo steps stay, unless another writer changed a field of the task meanwhile. If
+a field shows another text after the `:w` than you typed, such as a date with
+its hyphens or a description without its blank lines, `ctrl+s` counts after 1
+second, and a command that saves asks for a second `enter` until then.
+
+Some forms close after `:w`, as after `:x`. The write of a new task, a new
+subtask or a new note makes it, so a second save would make it again. The form
+that closes a task closes too, also where the task stays open. If btodo cannot
+read the task again after the write, the form closes and the top says why.
 
 While the line is open, it takes every key but `ctrl+q` and `ctrl+c`, so no
 letter acts on the page, and none changes a line of the form. An `escape`
@@ -445,11 +463,11 @@ A `:qa` waits for the end of a write, as `ctrl+q` does. A command that quits,
 saves or drops does not run if its `enter` comes within 0.05 seconds of another
 key, or if all its letters come that fast, because a paste can look so. The
 command then stays, and the line asks you to press `enter` again. In a form, a
-key within 0.05 seconds after the `enter` of `:x`, `:wq`, `:q!` or `:qa!` stops
-the command. The message row says so, unless that key goes back, quits, or opens
-the line again. If a write closes the page while you type a command, the text
-goes on in the page below, and the line asks for a second `enter` there too. If
-the end of a write opens a question, the question closes the line.
+key within 0.05 seconds after the `enter` of `:w`, `:x`, `:wq`, `:q!` or `:qa!`
+stops the command. The message row says so, unless that key goes back, quits, or
+opens the line again. If a write closes the page while you type a command, the
+text goes on in the page below, and the line asks for a second `enter` there
+too. If the end of a write opens a question, the question closes the line.
 
 In the form that closes a task, a save within 2 seconds after the `enter` of a
 command asks for the save key once more, unless that command sent the form. So
@@ -458,8 +476,8 @@ open, because that save drops the command. The letters of a command that you
 close by an `escape`, a click or a `backspace` count too, so a save within 2
 seconds asks once more. An `escape` right after the `:` costs nothing.
 
-In the same form, `:x` and `:wq` ask for a second `enter` in two cases: a letter
-that did nothing came within 2 seconds before the `:`, or the outcome is
+In the same form, `:w`, `:x` and `:wq` ask for a second `enter` in two cases: a
+letter that did nothing came within 2 seconds before the `:`, or the outcome is
 `scratched` and you changed nothing else. The line then names the task and the
 outcome. The second `enter` counts after 1 second.
 

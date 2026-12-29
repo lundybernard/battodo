@@ -322,6 +322,7 @@ neither reason can go stale, and nothing reports it.
   | Every form, an undo and a redo on a line | `form_undo` |
   | Every form, its command line | `form_command` |
   | Every form, a command that saves or drops, also on a page | `save_command` |
+  | Every form, a command that saves and keeps it open | `write_command` |
   | Every form, its methods without an application | `form_screen` |
   | Every screen, its keys | `rebind`, `shipped_keys`, `go_up` |
   | Every screen, its parts without an application | `fresh_screen` |
