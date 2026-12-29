@@ -1,7 +1,7 @@
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
-from ..help_page import CommandList, HelpPage
+from ..help_page import CommandList, FormHelpPage, HelpPage
 from ..key_table import COMMANDS
 
 SRC = 'battodo.tui.help_page'
@@ -96,11 +96,48 @@ class HelpPageTests(TestCase):
             ('list', 'Help: list'),
             ('task', 'Help: task'),
             ('history', 'Help: task history'),
+            ('form', 'Help: a form'),
+            ('field', 'In a field'),
         ):
             with t.subTest('the heading', kind=kind):
                 t.page._kind = kind
                 title = t.page.block.title
                 t.assertEqual(title, expected)
+
+    @patch(f'{SRC}._FIRST', ('fixed', 'two', 'other'))
+    def test_leading_rows(t) -> None:
+        t.page._bindings = ('one', 'two', 'fixed')
+
+        ret = [line.text for line in t.page.block.entries]
+
+        expected = [
+            'the third action',
+            'the second action',
+            'the first action',
+        ]
+        t.assertEqual(ret, expected)
+
+
+@patch(f'{SRC}.TABLE', ROWS)
+class FormHelpPageTests(TestCase):
+    """Unit tests for battodo.tui.help_page.FormHelpPage."""
+
+    def setUp(t) -> None:
+        t.page = FormHelpPage((), (), '<{}>'.format)
+
+    def test_blocks(t) -> None:
+        t.page._line = ('one', 'fixed', None)
+        t.page._field = ('two', 'one', 'two')
+
+        ret = [
+            (each.title, [(line.mark, line.text) for line in each.entries])
+            for each in t.page.blocks
+        ]
+
+        # A key that also acts on the line has its one entry there.
+        line = [('<a>  ', 'the first action'), ('<e>  ', 'the third action')]
+        field = [('<b>/<long>/<c>  ', 'the second action')]
+        t.assertEqual(ret, [('Help: a form', line), ('In a field', field)])
 
 
 @patch.dict(COMMANDS, COMMAND_ROWS, clear=True)

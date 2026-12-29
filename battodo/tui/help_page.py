@@ -9,15 +9,27 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from .key_table import COMMANDS, TABLE, Command
 from .task_page import Block, Entry
 
-# The heading of the keys, by the `kind` of the page that they are for, and the
-# one of the commands.
+# The heading of the keys, by the `kind` of the page that they are for. The help
+# of a form has a second one, for the keys of a field. The last row is the
+# heading of the commands.
 _HEADINGS = {
     'home': 'Help: home screen',
     'list': 'Help: list',
     'task': 'Help: task',
     'history': 'Help: task history',
+    'form': 'Help: a form',
+    'field': 'In a field',
     'commands': 'Commands',
 }
+# The rows that lead a help that has them: how to edit, to save and to go back.
+_FIRST = (
+    'edit_line',
+    'edit_line_key',
+    'next_choice',
+    'previous_choice',
+    'save',
+    'leave',
+)
 
 
 class HelpPage:
@@ -88,6 +100,35 @@ class HelpPage:
             for row in TABLE
                 if row in self._bindings and not TABLE[row].keys
         ]  # fmt: skip
+
+
+class FormHelpPage:
+    """The keys of a form: those of the line, then those of a field.
+
+    Parameters
+    ----------
+    line : Iterable[str | None]
+        The id of each binding that is active on the line, as for `HelpPage`.
+    field : Iterable[str | None]
+        The id of each binding of the fields of the form.
+    key_text : Callable[[str], str]
+        What the footer shows for the name of a key.
+    """
+
+    def __init__(
+        self,
+        line: Iterable[str | None],
+        field: Iterable[str | None],
+        key_text: Callable[[str], str],
+    ) -> None:
+        self._line = tuple(line)
+        self._field = tuple(field)
+        self._key_text = key_text
+
+    @property
+    def blocks(self) -> tuple[Block, ...]:
+        """The block of each part."""
+        return ()
 
 
 class CommandList:
