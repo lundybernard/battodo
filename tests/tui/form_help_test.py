@@ -5,7 +5,7 @@ A test of a time gives each key a time of its own, so it does not wait.
 
 from collections.abc import Sequence
 from dataclasses import replace
-from typing import NamedTuple
+from typing import Any, NamedTuple
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import patch
 
@@ -24,6 +24,8 @@ from textual.pilot import Pilot
 from battodo.lock import SourceLock
 from battodo.tui.app import TodoApp
 from battodo.tui.key_table import COMMANDS, TABLE
+from tests.cli.cli_runner import run_cli
+from tests.environment import SOURCE_VAR
 from tests.pinned_keys import PINNED, pin_keys, show_entries
 from tests.sources import source_dir, write
 
@@ -37,6 +39,7 @@ from .closes import (
     written,
 )
 from .command_line_test import command
+from .form_click_test import click_at
 from .form_command_test import CLOSE, EDIT, LINES, TEXT
 from .form_fields import fill, focused, in_field, no_burst, typed
 from .form_modes_test import LEAVE_AGAIN
@@ -46,10 +49,12 @@ from .outline_test import TASK, THREE
 from .save_command_test import CUT
 from .tick_test import click_key, press_at
 
+REPORTS = {'blur': AppBlur, 'focus': AppFocus}
 SIZES = ((80, 24), (40, 10), (20, 5), (12, 3), (100, 30), (80, 24))
 HELP = 'question_mark'
 CLOSES = (HELP, 'q', 'escape')
 CHANGED = 'A taskx'
+EARLY = 'This form just opened. Wait, then press ctrl+s again.'
 WAITS = 'Your change waits. escape goes back.'
 UNCHANGED = 'Press escape to go back to the form.'
 # What the help shows for each key, and the row of its text.
@@ -544,6 +549,139 @@ class FormHelpTests(IsolatedAsyncioTestCase):
 
             t.assertEqual(shows, [False, True, False, False])
             t.assertEqual(asked, (QUESTION, 0))
+
+    async def test_save_after_text(t) -> None:
+        # The form closes a task, so a save soon after a letter asks again.
+        for label, keys, expected in (
+            ('the key that opens', '1 escape 1.5 ctrl+s', 0),
+            ('a letter', '2.5 a 3.5 escape 4.25 ctrl+s', 0),
+            ('a paste', '2.5 paste 3.5 escape 4.25 ctrl+s', 0),
+            (
+                'a paste while the terminal has no focus',
+                '2 blur 2.5 paste 2.75 focus 3.5 escape 4.25 ctrl+s',
+                0,
+            ),
+            ('a letter that closes', '2.5 q 3.25 ctrl+s', 0),
+            (
+                'a letter, then a save in the help',
+                '2.5 a 3 ctrl+s 3.5 escape 4.25 ctrl+s',
+                0,
+            ),
+            ('a command after a letter', '2.5 q 3 colon 3.5 x 4 enter', 0),
+            ('an escape is no letter', '2.5 escape 3.25 ctrl+s', 1),
+        ):
+            with t.subTest(label):
+                source = source_dir(t)
+                write(source, 'a-list', TASK, *THREE)
+                app = todo_app(t, source)
+                words = keys.split()
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press(*CLOSE)
+                    await t.press(pilot, (0, HELP))
+                    for time, name in zip(words[::2], words[1::2]):
+                        event = key_at(t.start + float(time), name)
+                        if name in REPORTS:
+                            app.post_message(REPORTS[name]())
+                        elif name == 'paste':
+                            paste = Paste('text')
+                            paste.time = event.time
+                            app.post_message(paste)
+                        else:
+                            app.post_message(event)
+                        await unchanged(pilot)
+                    ret = len(written(source))
+
+                t.assertEqual(ret, expected)
+
+    async def test_pause(t) -> None:
+        # The time to read a refusal starts again when the rows show again.
+        clock = t.enterContext(
+            patch('battodo.tui.fresh_screen.monotonic', autospec=True)
+        )
+        clock.return_value = 0.0
+        update = ['task', 'ab12cd', 'update', '--due', '2026-10-01']
+        app = todo_app(t, t.source)
+        ret = []
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press(*EDIT)
+            await fill(pilot, CHANGED)
+            run_cli(update, {SOURCE_VAR: str(t.source)})
+            before = len(written(t.source))
+            clock.return_value = t.start + 0.25
+            shows = await t.press(pilot, (0, 'ctrl+s'), (0.375, HELP))
+            clock.return_value = t.start + 1.5
+            shows += await t.press(pilot, (1.4375, 'escape'))
+            for time in (1.75, 2.875):
+                await t.press(pilot, (time, 'ctrl+s'))
+                ret.append(len(written(t.source)) - before)
+
+        t.assertEqual(shows, [False, True, False])
+        t.assertEqual(ret, [0, 1])
+
+    async def test_early_click(t) -> None:
+        clock = t.enterContext(
+            patch('battodo.tui.fresh_screen.monotonic', autospec=True)
+        )
+        for key in ('escape', 'ctrl+q'):
+            with t.subTest('a click on the save key', after=key):
+                source = source_dir(t)
+                write(source, 'a-list', TASK, *THREE)
+                clock.return_value = 0.0
+                app = todo_app(t, source)
+                ret = []
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press(*EDIT)
+                    await fill(pilot, CHANGED)
+                    await t.press(pilot, (0, HELP))
+                    clock.return_value = t.start + 1.5
+                    await t.press(pilot, (1.4375, key))
+                    for time in (1.75, 2.25):
+                        click_at(app, t.start + time, 'ctrl+s')
+                        await unchanged(pilot)
+                        line = shown(app, '#message').strip()
+                        ret.append((len(written(source)), line))
+
+                t.assertEqual(ret, [(0, EARLY), (1, '')])
+
+        with t.subTest('a click before the rows show again'):
+            clock.return_value = 0.0
+            app = todo_app(t, t.source)
+
+            async with app.run_test(size=(80, 24)) as pilot:
+                await pilot.press(*EDIT)
+                await fill(pilot, CHANGED)
+                await t.press(pilot, (0, HELP))
+                app.post_message(key_at(t.start + 1.4375, 'escape'))
+                click_at(app, t.start + 1.75, 'ctrl+s')
+                await unchanged(pilot)
+                stays = (panel(app), pages(app)[-1])
+
+            t.assertEqual(stays, (None, 'FormScreen'))
+            t.assertEqual(written(t.source), [])
+
+    async def test_action_below(t) -> None:
+        # No key gets here: what a write says must show in any case.
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press(*EDIT)
+            form: Any = app.screen
+            for label, act in (
+                ('a send', form.action_send),
+                ('the start and the end of a write', form.show),
+            ):
+                with t.subTest(label):
+                    form.action_help()
+                    opened = panel(app) is not None
+                    act()
+                    await unchanged(pilot)
+                    ret = panel(app)
+
+                    t.assertIs(opened, True)
+                    t.assertIsNone(ret)
 
     async def test_write(t) -> None:
         line = [(-2.0, 'colon'), (-1.0, 'w')]
