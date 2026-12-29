@@ -262,6 +262,40 @@ class FormHelpTests(IsolatedAsyncioTestCase):
                     t.assertEqual(after, (None, before))
                     t.assertEqual(written(t.source), [])
 
+    async def test_scroll(t) -> None:
+        no_burst(t)
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(40, 10)) as pilot:
+            await pilot.press(*EDIT, '?')
+            before, area = held(app), app.screen.query_one('FormHelp')
+            page, end = area.size.height, area.max_scroll_y
+            for keys, expected in (
+                ('j down j', 3),
+                ('j down j k up', 1),
+                ('G', end),
+                ('end', end),
+                ('G g', 0),
+                ('end home', 0),
+                ('pagedown pagedown', 2 * page),
+                ('pagedown pagedown pageup', page),
+            ):
+                with t.subTest(keys):
+                    area.scroll_home(animate=False)
+                    await pilot.press(*keys.split())
+                    ret = (area.scroll_offset.y, held(app))
+                    t.assertEqual(ret, (expected, before))
+
+            await pilot.press('G', 'escape', '?')
+            start = area.scroll_offset.y
+            await pilot.resize_terminal(100, 60)
+            await pilot.press('G', 'j', 'pagedown')
+            wide = (area.scroll_offset.y, held(app))
+
+        t.assertEqual(start, 0)
+        # The help has nothing to scroll here.
+        t.assertEqual(wide, (0, before))
+
     async def test_held_key(t) -> None:
         # A held key repeats after a delay, and then 16 times a second.
         repeats = [n / 16 for n in range(10, 32)]
