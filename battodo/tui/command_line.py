@@ -32,6 +32,8 @@ class CommandScreen(FreshScreen[None]):
     _commands_hint: ClassVar[str] = 'page_commands'
     # Whether the text comes from another page.
     _is_moved = False
+    # Whether the screen stays after its write is done.
+    stays = False
     # The last line of `_remark`. The message row can show another one.
     _remarked = ''
 

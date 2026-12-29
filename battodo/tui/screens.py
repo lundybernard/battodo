@@ -58,6 +58,8 @@ class LineScreen(PageScreen):
         bound('scratch', "manage('scratched')", show=False),
     ]
 
+    # The page shows more than one task.
+    stays = True
     _forms = ('tick', 'done', 'scratch')
     _pane: 'LinePane'
 
