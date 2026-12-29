@@ -173,8 +173,8 @@ class HeadingsTests(TestCase):
             'command_again': 'Press {end_line} again to run it.',
             'save_question': '{outcome}? {end_line} saves. {kind}: {task}',
             'key_in_write': (
-                'A key came during a write and did nothing. Type the last keys'
-                ' again.'
+                'A key came during a write. Wait a moment, then type the last'
+                ' keys again.'
             ),
             'command_cut': (
                 'The command did not run: a key came too soon. Press {command}'

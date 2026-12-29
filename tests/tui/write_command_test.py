@@ -416,7 +416,7 @@ class WriteCommandTests(IsolatedAsyncioTestCase):
             last = (state(app), focused(app), in_field(app))
 
         line = (
-            'A key came during a write and did nothing. Type the last keys'
+            'A key came during a write. Wait a moment, then type the last keys'
             ' again.'
         )
         t.assertEqual((ret, place), (State(None, FORM, '', line), (0, False)))
