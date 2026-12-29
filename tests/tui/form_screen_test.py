@@ -24,7 +24,7 @@ from battodo.tui.forms import (
     Session,
 )
 from battodo.tui.tests.pinned_labels import pin_labels
-from tests.pinned_keys import pin_keys
+from tests.pinned_keys import PINNED, pin_keys
 
 
 def form_screen() -> FormScreen:
@@ -528,6 +528,47 @@ class ReceiveTests(TestCase):
                 t.assertEqual(list(form._received), [letter])
                 form._keys.role.assert_not_called()
         t.is_active.return_value = True
+
+        with t.subTest('a save soon after a text'):
+            form, field = receiving_form(Role.AGAIN), form_field()
+
+            ret = form._receive(field, save)
+
+            t.assertIs(ret, False)
+            t.assertEqual(
+                form._message_row.line,
+                'A text came just before. Press ctrl+s again to save.',
+            )
+            form._end_line.assert_called_once_with(field, save, Role.AGAIN)
+            form._drop_question.assert_called_once_with()
+
+        # The question of a save goes when its key cannot answer it.
+        for name, event, role, count in (
+            ('a save in a paste', save, Role.BREAK, 1),
+            ('an enter in a paste', enter, Role.BREAK, 0),
+            ('a save that sends', save, Role.SEND, 0),
+        ):
+            with t.subTest('question', key=name):
+                form = receiving_form(role)
+
+                form._receive(form_field(), event)
+
+                t.assertEqual(form._drop_question.call_count, count)
+
+        # No action takes a tab, and `previous_field` keeps its shift+tab.
+        pin_keys(t, {**PINNED, 'next_field': ('ctrl+n',)})
+
+        # Textual would move the focus by a tab that starts no action.
+        for key, expected in (
+            (Key('tab', '\t'), False),
+            (Key('shift+tab', None), True),
+        ):
+            with t.subTest('tab', key=key.key):
+                form = receiving_form()
+
+                ret = form._receive(form_field(), key)
+
+                t.assertIs(ret, expected)
 
 
 def started(line: Mock) -> None:
