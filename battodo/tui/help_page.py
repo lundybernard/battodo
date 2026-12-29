@@ -72,12 +72,18 @@ class HelpPage:
     def _keys(self) -> dict[str, str]:
         """The keys of each action, side by side as the footer has a pair.
 
-        An action without a key that can change stands last.
+        The rows of `_FIRST` lead, and an action without a key that can change
+        stands last.
         """
         return {
             row: '/'.join(self._key_text(name) for name in TABLE[row].names)
-            for row in (*self._changeable, *self._fixed)
+            for row in (*self._leading, *self._changeable, *self._fixed)
         }
+
+    @property
+    def _leading(self) -> list[str]:
+        """The rows of `_FIRST` that the page binds."""
+        return [row for row in _FIRST if row in self._bindings]
 
     @property
     def _changeable(self) -> list[str]:
@@ -128,7 +134,15 @@ class FormHelpPage:
     @property
     def blocks(self) -> tuple[Block, ...]:
         """The block of each part."""
-        return ()
+        return (
+            HelpPage('form', self._line, self._key_text).block,
+            HelpPage('field', self._field_alone, self._key_text).block,
+        )
+
+    @property
+    def _field_alone(self) -> list[str | None]:
+        """What a field binds and the line does not: a line needs no copy."""
+        return [row for row in self._field if row not in self._line]
 
 
 class CommandList:
