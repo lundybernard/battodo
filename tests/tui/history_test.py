@@ -14,7 +14,7 @@ from tests.journals import ENVELOPE, a_record, write_journal
 from tests.sources import source_dir, write
 
 from .apps import footer, painted, rendered, shown, styles, todo_app
-from .closes import unchanged
+from .closes import after_real_keys, key_at, unchanged
 
 TITLE = 'A \x1b[b]task'
 SNAPSHOT = {'title': TITLE, 'done': False, 'fields': {}}
@@ -436,6 +436,19 @@ class HistoryScreenTests(IsolatedAsyncioTestCase):
                     heading, *_ = shown(app, '#task').splitlines()
 
                 t.assertEqual(heading, 'A task')
+
+    async def test_quit(t) -> None:
+        app = todo_app(t, t.source)
+        start = after_real_keys()
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press('j', 'enter')
+            # The second key opens the history while the program ends.
+            app.post_message(key_at(start, 'ctrl+q'))
+            app.post_message(key_at(start + 1, 'i'))
+            await unchanged(pilot)
+
+        t.assertEqual(app.return_code, 0)
 
     async def test_read_again(t) -> None:
         notes = [NOTE] * 5
