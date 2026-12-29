@@ -179,7 +179,7 @@ HELP = """\
  ^q/^c      quit. While text is selected, ctrl+c copies it
 
  Commands
- :q/:q!/:x/:wq  go up one page. On the home screen, say how to quit
+ :q/:q!/:x/:wq  go back. On the home screen, say how to quit
  :qa/:qa!       quit
  :h/:help       show the keys of the page
  h/← Back

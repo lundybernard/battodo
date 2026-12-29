@@ -153,8 +153,8 @@ class HelpScreenTests(IsolatedAsyncioTestCase):
                     [
                         'Commands',
                         (
-                            ':q/:q!/:x/:wq  go up one page. On the home '
-                            'screen, say how to quit'
+                            ':q/:q!/:x/:wq  go back. On the home screen, '
+                            'say how to quit'
                         ),
                         ':qa/:qa!       quit',
                         ':h/:help       show the keys of the page',
@@ -209,7 +209,7 @@ class HelpScreenTests(IsolatedAsyncioTestCase):
             ret,
             [
                 'Commands',
-                ':q  go up one page. On the home screen, say how to quit',
+                ':q  go back. On the home screen, say how to quit',
                 ':w  save a change, and stay in the form',
             ],
         )
