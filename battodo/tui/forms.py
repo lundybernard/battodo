@@ -26,7 +26,7 @@ from .form_rows import FormRows
 from .fresh_screen import bound, wait_hint
 from .held_key import HeldKey
 from .help_page import FormHelpPage
-from .key_table import BOTTOM_ROWS, names, said, shown_key
+from .key_table import BOTTOM_ROWS, command_row, names, said, shown_key
 from .keys import FormKeys, Role
 from .labels import HEADINGS
 from .models import short_banner_text
@@ -376,8 +376,11 @@ class FormScreen(CommandScreen):
         last_text = self.typed
         # The last command can be cut, and this one still runs.
         self._is_cut = False
-        # No command of the help has a guard, so none asks for one more Enter.
-        action = self.take_command(event, runs=runs or self._help.is_open)
+        # A command that the help does not take says so at its first Enter.
+        action = self.take_command(
+            event,
+            runs=runs or command_row(self.typed) not in self._active_commands,
+        )
         ends = name in names('end_line')
         # The key can close the line, and the letters then did nothing.
         if ends or last_text or self.typed:
@@ -411,6 +414,7 @@ class FormScreen(CommandScreen):
         closes = self._help.take(event)
         self._say('' if closes else self._help_line)
         if name in names('command'):
+            self._keys.start_command(event.time)
             self.action_command()
         if is_quit(event) and not self._copy(name, row):
             self._quit_or_ask(name)
@@ -832,11 +836,16 @@ class FormScreen(CommandScreen):
         self.app.call_next(self.app.action_quit)
 
     def _go_unchanged(self, go: Callable[[], object], refusal: str) -> None:
-        """Do `go`, or show the row `refusal`: a change is not saved."""
-        if self._rows.is_changed:
-            self._say(said(HEADINGS[refusal]))
-        else:
+        """Do `go`, or show the row `refusal`: a change is not saved.
+
+        The refusal of a command in the help shows with the changed rows.
+        """
+        if not self._rows.is_changed:
             go()
+            return
+        self._say(said(HEADINGS[refusal]))
+        if self._help.is_open:
+            self._show_rows()
 
     def action_undo(self) -> None:
         """Take the last edit of a line back."""

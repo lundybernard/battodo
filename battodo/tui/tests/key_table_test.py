@@ -76,13 +76,10 @@ class CommandsTests(TestCase):
         t.assertEqual(ret, [])
 
     def test_form_help(t) -> None:
-        # The help would run a command with a guard at its first Enter.
-        ret = [
-            row
-            for row in FORM_HELP_COMMANDS
-                if COMMANDS[row].is_guarded
-        ]  # fmt: skip
-        t.assertEqual(ret, [])
+        # The user would not see the change that the command saves or drops.
+        hidden = {'save_and_stay', 'save_and_leave', 'quit_and_drop'}
+        ret = hidden.intersection(FORM_HELP_COMMANDS)
+        t.assertEqual(ret, set())
 
 
 # A key table, for the functions that read `TABLE`.
