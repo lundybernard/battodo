@@ -75,6 +75,7 @@ class FormScreen(CommandScreen):
         'save_and_leave': 'save_and_leave',
         'quit_all': 'quit_unchanged',
         'quit_and_drop': 'quit_and_drop',
+        'show_help': 'help',
     }
     _commands_hint = 'form_commands'
     kind = 'form'
@@ -370,6 +371,8 @@ class FormScreen(CommandScreen):
             self._say(said(HEADINGS['command_paste']))
             return
         last_text = self.typed
+        # The last command can be cut, and this one still runs.
+        self._is_cut = False
         action = self.take_command(event, runs=runs)
         ends = name in names('end_line')
         # The key can close the line, and the letters then did nothing.

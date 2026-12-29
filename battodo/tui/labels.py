@@ -143,8 +143,9 @@ HEADINGS = {
         ' help. {end_edit} closes the line.'
     ),
     'form_commands': (
-        'Commands: {save_and_stay} {save_and_leave} {go_up} {drop} {quit_all}'
-        ' {quit_and_drop} (! drops a change). {end_edit} closes the line.'
+        'Type {save_and_stay} {save_and_leave} {go_up} {drop} {quit_all}'
+        ' {quit_and_drop} {show_help} (! drops a change). {end_edit} closes'
+        ' the line.'
     ),
     'unknown_command': (
         'Unknown command {typed}. Press {command} to see the commands.'
