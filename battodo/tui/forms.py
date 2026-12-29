@@ -267,6 +267,7 @@ class FormScreen(CommandScreen):
         if self._is_cut:
             self.note_stray(event.time)
         if self._session.writes:
+            self._keep_stray(event)
             if self._sent_to_stay:
                 self._keys.note_missed(event.time)
             return quits
@@ -285,11 +286,12 @@ class FormScreen(CommandScreen):
             if self._asked or leaves or silent:
                 self._say(self._counted(wait_hint(shown_key(name))))
             return False
-        if not quits and self._keys.follows_missed(event.time):
-            self._say(said(HEADINGS['key_in_write']))
-            return False
         if role in (Role.AGAIN, Role.BREAK) and name in names('save'):
             self._drop_question()
+        if not quits and self._keys.follows_missed(event.time):
+            self._keep_stray(event)
+            self._say(said(HEADINGS['key_in_write']))
+            return False
         if role is Role.AGAIN:
             self._end_line(row, event, role)
             self._say(said(HEADINGS['save_after_text']))
