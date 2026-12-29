@@ -160,6 +160,7 @@ class HomeScreen(LineScreen):
         **LineScreen._commands,
         'go_up': 'how_to_quit',
         'drop': 'how_to_quit',
+        'save_and_leave': 'how_to_quit',
     }
     _every_list = False
 

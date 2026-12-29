@@ -9,7 +9,7 @@ from .form_table import OUTCOMES
 from .key_table import said
 from .labels import HEADINGS, LABELS, mark
 from .managing import OWN, Managing
-from .outcome import Outcome
+from .outcome import Outcome, quoted
 from .task_page import Block, Entry
 from .text import one_line
 
@@ -31,6 +31,21 @@ class ManagingPage(FormPage[Managing]):
     def closes(self) -> bool:
         """Yes, also where the first outcome is one that btodo refuses."""
         return True
+
+    @property
+    def is_bare_scratch(self) -> bool:
+        """Whether the outcome is a scratch, and no other line is changed."""
+        return self.change.end.scratch and {*self._changed} <= {'outcome'}
+
+    @property
+    def save_question(self) -> str:
+        """The task and the outcome of a save, as raw text in one line."""
+        return HEADINGS['save_question'].format(
+            end_line=said('{end_line}'),
+            outcome=self.change.end.word,
+            kind=LABELS[self.change.kind],
+            task=one_line(quoted(self.change.title)),
+        )
 
     @property
     def _row(self) -> str:
@@ -127,10 +142,19 @@ class ManagingPage(FormPage[Managing]):
     @property
     def _lack_of_close(self) -> Lack | None:
         """The first changed line that a close would drop without a word."""
-        for field in self.fields:
-            if field.name not in OWN and field.is_changed(field.text):
-                return self._lack(field.name, _ONLY_OPEN)
+        for name in self._changed:
+            if name not in OWN:
+                return self._lack(name, _ONLY_OPEN)
         return None
+
+    @property
+    def _changed(self) -> tuple[str, ...]:
+        """The name of each line with a change."""
+        return tuple(
+            field.name
+            for field in self.fields
+                if field.is_changed(field.text)
+        )  # fmt: skip
 
     def _lack(self, name: str, hint: str) -> Lack:
         """What the form says of a line that does not fit the outcome."""

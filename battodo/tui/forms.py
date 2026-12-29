@@ -58,6 +58,7 @@ class FormScreen(CommandScreen):
     _commands: ClassVar[Mapping[str, str]] = {
         'go_up': 'go_up',
         'drop': 'drop',
+        'save_and_leave': 'save_and_leave',
         'quit_all': 'quit_unchanged',
         'quit_and_drop': 'quit_and_drop',
     }
@@ -261,7 +262,8 @@ class FormScreen(CommandScreen):
                 self._quit()
             return False
         if role is Role.DROP:
-            if self._asked or leaves:
+            silent = name in names('save') and not self._message_row.line
+            if self._asked or leaves or silent:
                 self._say(self._counted(wait_hint(shown_key(name))))
             return False
         if role in (Role.AGAIN, Role.BREAK) and name in names('save'):
@@ -310,6 +312,9 @@ class FormScreen(CommandScreen):
         if action:
             getattr(self, f'action_{action}')()
             self._held_command = self._held
+        if ends and self.is_commanding:
+            # The command asks for one more Enter.
+            self._drop_question()
 
     def _drop_command(self) -> None:
         """Close the command line for a key that saves or quits.
@@ -596,6 +601,20 @@ class FormScreen(CommandScreen):
         """Quit without a question, unless a key follows at once."""
         self._hold(self._quit)
 
+    def action_save_and_leave(self) -> None:
+        """Send the form as the save key does, or go back without a change.
+
+        A form that btodo can write without a change, such as a close, is sent.
+        A command that can belong to a text for another window asks first.
+        """
+        if not self._rows.is_changed and self._filled.lack:
+            self._hold(self.dismiss)
+        elif self._keys.saves(asks=self._filled.is_bare_scratch):
+            self.action_send()
+        else:
+            self._ask_command(self._filled.save_question)
+            self._wait_for_paint()
+
     def action_quit_unchanged(self) -> None:
         """Quit as the key does, but only without a change.
 
@@ -719,9 +738,12 @@ class FormScreen(CommandScreen):
             self._refuse(outcome.field)
         if outcome.asks:
             self._rows.forget()
-            # The user has not seen the new target yet.
-            self._shown_at = inf
-            self.call_after_refresh(self._ask_again)
+            self._wait_for_paint()
+
+    def _wait_for_paint(self) -> None:
+        """Take no key until the user sees what the next save does."""
+        self._shown_at = inf
+        self.call_after_refresh(self._ask_again)
 
     def _ask_again(self) -> None:
         """Take keys again, and a save only after a time to read."""

@@ -24,6 +24,7 @@ class HelpScreen(PageScreen):
         **PageScreen._commands,
         'go_up': 'leave',
         'drop': 'leave',
+        'save_and_leave': 'leave',
         'show_help': 'say_help',
     }
 

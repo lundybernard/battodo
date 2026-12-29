@@ -107,6 +107,11 @@ class CommandScreen(FreshScreen[None]):
         self.close_command()
         return self._action_of(self.typed)
 
+    def _ask_command(self, line: str) -> None:
+        """Open the last command again, and ask for one more Enter by `line`."""
+        self._command_line.open(self.typed)
+        self._command_line.ask_again(line)
+
     def _action_of(self, typed: str) -> str:
         """The action of a command, or an empty text after a line of why."""
         row = command_row(typed)
@@ -135,8 +140,8 @@ class CommandLine(Static):
 
     # The text behind the `:`. It stays after a close, until the next `open`.
     typed = ''
-    # Whether the line asks for one more Enter, behind the text.
-    _asks = False
+    # What asks for one more Enter behind the text, or '' for no question.
+    _question = ''
 
     def __init__(self, hint: str) -> None:
         super().__init__(id='command')
@@ -172,9 +177,13 @@ class CommandLine(Static):
         """Send a key that closes the line, behind the keys that wait."""
         self.app.simulate_key(_CLICK)
 
-    def ask_again(self) -> None:
-        """Say that one more Enter runs the command."""
-        self._asks = True
+    def ask_again(self, line: str = '') -> None:
+        """Say that one more Enter runs the command.
+
+        Without a `line`, a question that shows already stays.
+        """
+        again = said(HEADINGS['command_again'])
+        self._question = line or self._question or again
         self.refresh()
 
     def take(self, key: Key) -> None:
@@ -191,7 +200,7 @@ class CommandLine(Static):
     def _type(self, typed: str) -> None:
         """Take another text."""
         self.typed = typed
-        self._asks = False
+        self._question = ''
         self.refresh()
 
     def render(self) -> Content:
@@ -217,10 +226,9 @@ class CommandLine(Static):
     @property
     def _hint(self) -> str:
         """The commands that the user can type, or how to run the typed one."""
-        if self.typed and not self._asks:
-            return ''
-        row = 'command_again' if self._asks else self._commands_hint
-        return said(f' {HEADINGS[row]}')
+        if self.typed:
+            return f' {self._question}' if self._question else ''
+        return said(f' {HEADINGS[self._commands_hint]}')
 
 
 def _is_guarded(typed: str) -> bool:

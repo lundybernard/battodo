@@ -65,8 +65,9 @@ class PageScreen(CommandScreen):
     _forms: ClassVar[tuple[str, ...]] = ()
     _commands: ClassVar[Mapping[str, str]] = {
         'go_up': 'app.pop_screen',
-        # A page has no change to drop.
+        # A page has no change to drop or to save.
         'drop': 'app.pop_screen',
+        'save_and_leave': 'app.pop_screen',
         'quit_all': 'app.quit',
         'quit_and_drop': 'app.quit',
         'show_help': 'help',

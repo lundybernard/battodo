@@ -151,6 +151,8 @@ HEADINGS = {
     'help_shows': 'This page is the help. {go_up} goes back.',
     # Behind a command that did not run at its first Enter.
     'command_again': 'Press {end_line} again to run it.',
+    # Behind a command that saves the form of a close, at its first Enter.
+    'save_question': '{outcome}? {end_line} saves. {kind}: {task}',
     # For a key right after the Enter of a command that saves or drops.
     'command_cut': (
         'The command did not run: a key came too soon. Press {command} to type'

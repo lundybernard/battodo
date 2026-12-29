@@ -63,6 +63,9 @@ class TodoApp(App[None]):
     # Whether each key after the one that saved a form is an Enter that comes
     # too soon after the key before it.
     _sent = False
+    # The Enter that ended the last command, until the next key, unless the
+    # command saves a form first.
+    _command_enter: Key | None = None
 
     def __init__(self, session: Session) -> None:
         super().__init__()
@@ -131,8 +134,8 @@ class TodoApp(App[None]):
         then gives it to the highest screen, which can be younger than the
         key.
         """
-        self._keep_stray(event)
         hurried = self._note(event)
+        self._keep_stray(event)
         if self._top is None or self._sent:
             event.prevent_default()
         elif self._command_page and event in self._clicks:
@@ -214,14 +217,16 @@ class TodoApp(App[None]):
         """Keep an Enter that ends a command as a letter that did nothing.
 
         A text for another window can start with a `:` and hold an Enter. So a
-        save soon after one asks again, also in the next form.
+        save soon after one asks again, also in the next form. An Enter that
+        saved a form did something.
         """
-        if (
-            isinstance(self._top, CommandScreen)
-            and self._top.is_commanding
-            and key.key in names('end_line')
+        if not (
+            isinstance(self._top, CommandScreen) and self._top.is_commanding
         ):
-            self._stray_key = key
+            self._stray_key = self._command_enter or self._stray_key
+            self._command_enter = None
+        elif key.key in names('end_line'):
+            self._command_enter = key
 
     def _hurries(self, key: Key) -> bool:
         """Whether `key` follows the last one too soon to start a change."""
@@ -428,6 +433,7 @@ class TodoApp(App[None]):
         end of its own write.
         """
         self._sent = True
+        self._command_enter = None
         self._start(event.screen, event.work)
 
     def _start(

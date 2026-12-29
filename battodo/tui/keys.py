@@ -151,7 +151,7 @@ class FormKeys:
             # repeat of a line break.
             self._last_name = _LINE_FEED
             return Role.BREAK
-        if repeats or (asked is Role.SEND and time < self._send_from):
+        if repeats or (asked is Role.SEND and self._is_too_soon):
             return Role.DROP
         if asked is Role.SEND and time - self._stray_time < _STRAY:
             # The next save can follow at once: it is no repeat of this one.
@@ -173,6 +173,8 @@ class FormKeys:
             The time of the key that opens the command line.
         """
         self._last_time, self._is_typed = time, False
+        self._follows_stray = time - self._stray_time < _STRAY
+        self._held_back = -inf
 
     def note_command(self, name: str, time: float, *, types: bool) -> bool:
         """Keep a key of a command, and say whether it can run the command.
@@ -194,11 +196,17 @@ class FormKeys:
         role = self.role(name, time)
         if name not in names('end_line'):
             self._is_typed = self._is_typed or (types and is_apart)
+            # The key takes the question off the line: a save asks again.
+            self._held_back = -inf
             return False
         runs = role is Role.END and self._is_typed
         # An Enter that runs nothing is a line break, so the next one is no
         # repeat of it.
         self._last_name, self._is_typed = _LINE_FEED, True
+        if time - self._held_back < REPEAT:
+            # The Enter can come from a key that the user holds.
+            self._held_back = time
+            return False
         return runs
 
     def saves(self, *, asks: bool) -> bool:
@@ -211,7 +219,22 @@ class FormKeys:
         asks : bool
             Whether the form asks once before each save by a command.
         """
-        return False
+        asks = (asks or self._follows_stray) and not self._has_asked
+        if asks or self._is_too_soon:
+            self._held_back = self._last_time
+            return False
+        self._stray_time = -inf
+        return True
+
+    @property
+    def _has_asked(self) -> bool:
+        """Whether the open line shows the question before a save."""
+        return self._held_back > -inf
+
+    @property
+    def _is_too_soon(self) -> bool:
+        """Whether the last key came in the pause after a question."""
+        return self._last_time < self._send_from
 
     def end_command(self, name: str) -> None:
         """Keep the key that closed the command line.

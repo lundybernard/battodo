@@ -57,6 +57,7 @@ PINNED = {
 PINNED_COMMANDS = {
     'go_up': ('q',),
     'drop': ('q!',),
+    'save_and_leave': ('x', 'wq'),
     'quit_all': ('qa',),
     'quit_and_drop': ('qa!',),
     'show_help': ('h', 'help'),
