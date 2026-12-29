@@ -24,7 +24,7 @@ from .closes import (
     unchanged,
     written,
 )
-from .command_guard_test import FORM, PASTED, footer_key
+from .command_guard_test import AGAIN, FORM, PASTED, footer_key
 from .command_line_test import HOME, SEE, TASK_PAGE, State, command, state
 from .form_fields import focused, in_field, no_burst, typed
 from .form_leave_test import LEAVE_REFUSED
@@ -52,6 +52,11 @@ LINES = {
 NO_COMMANDS = ('foo', 'qfoo', 'Q', ' q', 'dismiss', 'leave_unchanged')
 # These commands do not exist yet.
 LATER = ('w', 'x', 'wq', 'q!', 'qa!')
+ASKS_TO_QUIT = (
+    None,
+    '',
+    'a change is not saved: press ctrl+q again to quit without it',
+)
 EDIT, CLOSE = ('j', 'enter', 'e'), ('j', 'enter', 'd')
 
 
@@ -527,11 +532,102 @@ class FormCommandTests(IsolatedAsyncioTestCase):
 
     async def test_quit_key(t) -> None:
         no_burst(t)
-        hint = 'a change is not saved: press ctrl+q again to quit without it'
         for label, change, expected in (
+            # The quit is a command that did not run, so this key only asks.
+            ('changed, after a quit', (*TEXT, *':qa', 'enter'), ASKS_TO_QUIT),
             ('unchanged', (), (0, '', '')),
-            ('changed', TEXT, (None, '', hint)),
+            ('changed', TEXT, ASKS_TO_QUIT),
         ):
             with t.subTest(label):
                 ret = await t.after(*EDIT, *change, *':q', 'ctrl+q')
                 t.assertEqual((ret.code, ret.command, ret.message), expected)
+
+    async def test_quit_all(t) -> None:
+        no_burst(t)
+        for form, (steps, change, below) in LINES.items():
+            with t.subTest(form, label='unchanged'):
+                ret = await t.after(*steps, *':qa', 'enter')
+                key = await t.after(*steps, 'ctrl+q')
+
+                t.assertEqual(ret.code, 0)
+                t.assertEqual(ret, key)
+
+            # A second command is no answer.
+            for count in (1, 2):
+                with t.subTest(form, label='changed', count=count):
+                    commands = [*':qa', 'enter'] * count
+                    ret = await t.after(*steps, *change, *commands)
+
+                    stays = [*below, 'FormScreen']
+                    t.assertEqual(ret, State(None, stays, '', LEAVE_REFUSED))
+        t.assertEqual(written(t.source), [])
+
+    async def test_key_after_quit(t) -> None:
+        # Each key arrives before the program handles the first one.
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press(*CLOSE)
+            # The second save ends the wait of the first one.
+            saves = ['ctrl+s'] * 2
+            for n, key in enumerate([*keys_of(':qa\nl'), *saves]):
+                app.post_message(key_at(t.start + 2 * n, key))
+            await unchanged(pilot)
+
+        t.assertEqual(app.return_code, 0)
+        t.assertEqual(written(t.source), [])
+
+    async def test_quit_all_time(t) -> None:
+        # The gap before each key, the `:` included.
+        asks = f':qa  {AGAIN}'
+        for label, gaps, code, line in (
+            ('one letter apart', (0, 0.0625, 0.01, 0.0625), 0, ''),
+            ('no letter apart', (0, 0.001, 0.001, 0.08), None, asks),
+            ('an enter at once', (0, 1, 1, 0.01), None, asks),
+            ('a second enter', (0, 0.001, 0.001, 0.08, 0.2), 0, ''),
+            ('two enters at once', (0, 1, 1, 0.01, 0.01), None, asks),
+        ):
+            with t.subTest(label):
+                app = todo_app(t, t.source)
+                time = after_real_keys()
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press(*CLOSE)
+                    for gap, key in zip(gaps, keys_of(':qa\n\n')):
+                        time += gap
+                        await press_at(pilot, time, key)
+                    await unchanged(pilot)
+                    ret = state(app)
+
+                t.assertEqual((ret.code, ret.command), (code, line))
+
+        with t.subTest('no letter apart, after another command'):
+            app = todo_app(t, t.source)
+            time = after_real_keys()
+            pauses = (0, 1, 1, 1, 0.001, 0.001, 0.08)
+
+            async with app.run_test(size=(80, 24)) as pilot:
+                await pilot.press(*CLOSE)
+                for pause, key in zip(pauses, keys_of(':h\n:qa\n')):
+                    time += pause
+                    await press_at(pilot, time, key)
+                await unchanged(pilot)
+                ret = state(app)
+
+            t.assertEqual((ret.code, ret.command), (None, asks))
+
+    async def test_paste_without_marks(t) -> None:
+        # The rest of the text goes on in the command line.
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press(*CLOSE)
+            before = typed(app)
+            for n, key in enumerate(keys_of(':qa\nl x')):
+                app.post_message(key_at(t.start + n / 1024, key))
+            await unchanged(pilot)
+            ret, after = state(app), typed(app)
+
+        t.assertEqual((ret.pages, ret.command), (FORM, ':qal x'))
+        t.assertEqual(after, before)
+        t.assertEqual(written(t.source), [])
