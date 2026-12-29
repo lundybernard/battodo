@@ -55,6 +55,11 @@ nothing. One measure then covers both.
 ## Consequences
 
 - An `enter` that ends a command counts too, also one that runs the command.
+
+  > Amended 2026-12-29 by
+  > [ADR 0056](0056-a-command-saves-by-the-path-of-the-save-key.md): the one
+  > that saved a form does not count.
+
 - The question of a last subtask stays while the user types a command. A save
   that asks once more takes it off the form, as after any other letter.
 - A command that saves needs its own answer to this measure.

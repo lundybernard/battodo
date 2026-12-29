@@ -45,3 +45,5 @@ Branch: `library-door-adr` — Refs: #203 (the prototype of the terminal UI)
 | [0053](0053-the-command-line-never-has-the-focus.md) | The command line never has the focus | Accepted |
 | [0054](0054-the-enter-of-a-quit-command-has-a-guard.md) | The Enter of a quit command has a guard | Accepted |
 | [0055](0055-a-save-drops-an-open-command.md) | A save drops an open command | Accepted |
+| [0056](0056-a-command-saves-by-the-path-of-the-save-key.md) | A command saves by the path of the save key | Accepted |
+| [0057](0057-a-command-with-a-mark-drops-without-a-question.md) | A command with a `!` drops without a question | Accepted |

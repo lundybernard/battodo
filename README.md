@@ -413,12 +413,22 @@ command and press `enter`:
 | Command | What it does |
 | --- | --- |
 | `:q` | go up one page. On the home screen, say how to quit |
+| `:q!` | go up one page, and drop a change |
+| `:x` or `:wq` | save a change, and go up one page |
 | `:qa` | quit |
+| `:qa!` | quit, and drop a change |
 | `:h` or `:help` | show the keys of the page |
 
 In a form without a change, `:q` goes back and `:qa` quits. If something is
-changed, each of them leaves the form open, and the message row says that the
-change is not saved. A form has no `:h`, and the message row says so.
+changed, each of them leaves the form open, and the message row names the
+command that drops the change: `:q!` or `:qa!`. These two ask nothing. A form
+has no `:h`, and the message row says so.
+
+`:x` and `:wq` do what `ctrl+s` does in the form, with the same refusals and the
+same questions. A form without a change goes back, and btodo writes nothing. The
+form that closes a task needs no change: `:x` closes the task with the outcome
+that shows. A page has nothing to save or to drop, so there `:x`, `:wq` and
+`:q!` do what `:q` does, and `:qa!` does what `:qa` does.
 
 While the line is open, it takes every key but `ctrl+q` and `ctrl+c`, so no
 letter acts on the page, and none changes a line of the form. An `escape`
@@ -431,20 +441,27 @@ A command needs its exact name. For another text, the message row says
 `Unknown command ':foo'. Press : to see the commands.` A question has no
 command line.
 
-A `:qa` waits for the end of a write, as `ctrl+q` does. It does not run if its
-`enter` comes within 0.05 seconds of another key, or if all its letters come
-that fast, because a paste can look so. The command then stays, and the line
-asks you to press `enter` again. If a write closes the page while you type a
-command, the text goes on in the page below, and the line asks for a second
-`enter` there too. If the end of a write opens a question, the question closes
-the line.
+A `:qa` waits for the end of a write, as `ctrl+q` does. A command that quits,
+saves or drops does not run if its `enter` comes within 0.05 seconds of another
+key, or if all its letters come that fast, because a paste can look so. The
+command then stays, and the line asks you to press `enter` again. In a form, a
+key within 0.05 seconds after the `enter` of `:x`, `:wq`, `:q!` or `:qa!` stops
+the command. The message row says so, unless that key goes back, quits, or opens
+the line again. If a write closes the page while you type a command, the text
+goes on in the page below, and the line asks for a second `enter` there too. If
+the end of a write opens a question, the question closes the line.
 
 In the form that closes a task, a save within 2 seconds after the `enter` of a
-command asks for the save key once more. So does a `ctrl+s` within 2 seconds
-after the last key of a command that is still open, because that save drops the
-command. The letters of a command that you close by an `escape`, a click or a
-`backspace` count too, so a save within 2 seconds asks once more. An `escape`
-right after the `:` costs nothing.
+command asks for the save key once more, unless that command sent the form. So
+does a `ctrl+s` within 2 seconds after the last key of a command that is still
+open, because that save drops the command. The letters of a command that you
+close by an `escape`, a click or a `backspace` count too, so a save within 2
+seconds asks once more. An `escape` right after the `:` costs nothing.
+
+In the same form, `:x` and `:wq` ask for a second `enter` in two cases: a letter
+that did nothing came within 2 seconds before the `:`, or the outcome is
+`scratched` and you changed nothing else. The line then names the task and the
+outcome. The second `enter` counts after 1 second.
 
 To change the name of a command, or to give it a second one, change its line in
 `COMMANDS` in `battodo/tui/key_table.py`.
