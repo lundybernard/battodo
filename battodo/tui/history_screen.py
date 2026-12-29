@@ -9,7 +9,6 @@ from textual.containers import Vertical
 from textual.content import Content
 from textual.widgets import Static
 
-from .fresh_screen import bound
 from .history_page import EventBlock, HistoryPage
 from .labels import DAY_WIDTH
 from .models import with_notices
@@ -83,10 +82,6 @@ class EventScroll(TextScroll):
     The details stand below the headline, also where a long one wraps.
     """
 
-    # The footers of the home screen, a list and a task leave it out too.
-    BINDINGS: ClassVar[list[BindingType]] = [
-        bound('down', 'scroll_down', show=False)
-    ]
     # What the widgets show.
     _shown: tuple[tuple[EventBlock, ...], str] = ((), '')
 

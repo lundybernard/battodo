@@ -522,9 +522,7 @@ def bind_form(t: TestCase) -> None:
     the class of the form replaced it before.
     """
     form: Any = FormScreen
-    rows = [
-        bound(each.id, each.action, show=each.show) for each in form.BINDINGS
-    ]
+    rows = [bound(each.id, each.action) for each in form.BINDINGS]
     t.enterContext(patch.object(form, 'BINDINGS', rows))
     merged = form._merge_bindings()
     t.enterContext(patch.object(form, '_merged_bindings', merged))

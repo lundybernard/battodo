@@ -75,8 +75,8 @@ class PageScreen(CommandScreen):
 
     BINDINGS: ClassVar[list[BindingType]] = [
         bound('read_again', 'read_again'),
-        bound('banner_down', 'scroll_banner(1)', show=False),
-        bound('banner_up', 'scroll_banner(-1)', show=False),
+        bound('banner_down', 'scroll_banner(1)'),
+        bound('banner_up', 'scroll_banner(-1)'),
     ]
 
     class AddAsked(Message):

@@ -2,17 +2,14 @@
 
 from collections.abc import Iterable, Sequence
 from math import inf
-from typing import ClassVar
 
 from textual.app import ComposeResult
-from textual.binding import BindingType
 from textual.containers import Vertical
 from textual.content import Content
 from textual.events import Click
 from textual.geometry import Region
 from textual.widgets import Static
 
-from .fresh_screen import bound
 from .labels import HEADINGS, LABELS
 from .models import with_notices
 from .page_screen import (
@@ -53,13 +50,6 @@ class TaskText(TextScroll):
     from the cursor, a key toward it scrolls back, one line at a time.
     """
 
-    # The footer has no room for these at 80 columns.
-    BINDINGS: ClassVar[list[BindingType]] = [
-        bound('down', 'scroll_down', show=False),
-        bound('up', 'scroll_up', show=False),
-        bound('first', 'scroll_home', show=False),
-        bound('last', 'scroll_end', show=False),
-    ]
     # The outline of the last read, and where the cursor stands in it.
     _outline: Sequence[OutlineLine] = ()
     _position = 0

@@ -52,19 +52,18 @@ class TaskScreen(PageScreen):
     """One open task: its fields, its description, its subtasks, its notes."""
 
     BINDINGS: ClassVar[list[BindingType]] = [
-        # A footer of 80 columns has no room for a key with `show=False`.
-        bound('read_again', 'read_again', show=False),
+        bound('read_again', 'read_again'),
         bound('tick', 'tick'),
         bound('edit', 'edit'),
-        bound('edit_subtask', 'edit_subtask', show=False),
-        bound('note', 'note', show=False),
-        bound('note_subtask', 'note_subtask', show=False),
+        bound('edit_subtask', 'edit_subtask'),
+        bound('note', 'note'),
+        bound('note_subtask', 'note_subtask'),
         bound('add', 'add'),
         bound('done', "manage('done')"),
         bound('scratch', "manage('scratched')"),
-        bound('manage_subtask', 'manage_subtask', show=False),
+        bound('manage_subtask', 'manage_subtask'),
         bound('history', 'history'),
-        bound('history_subtask', 'history_subtask', show=False),
+        bound('history_subtask', 'history_subtask'),
         BACK,
         HELP,
     ]

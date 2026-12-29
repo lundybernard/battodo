@@ -18,7 +18,7 @@ class HelpScreen(PageScreen):
 
     BINDINGS: ClassVar[list[BindingType]] = [
         bound('back', 'leave'),
-        bound('help', 'leave', show=False),
+        bound('help', 'leave'),
     ]
     _commands: ClassVar[Mapping[str, str]] = {
         **PageScreen._commands,

@@ -159,16 +159,16 @@ class FormRow(Horizontal):
             self.rest()
 
 
-# The bindings of every line that the footer leaves out. No press runs these:
-# they let a test find a key with two actions.
+# The bindings of every line. No press runs these: the bottom row reads them,
+# and a test finds a key with two actions by them.
 _MOVES: list[BindingType] = [
-    bound('down', 'screen.next_field', show=False),
-    bound('up', 'screen.previous_field', show=False),
-    bound('first', 'screen.first_line', show=False),
-    bound('last', 'screen.last_line', show=False),
-    bound('leave_unchanged', 'screen.leave_unchanged', show=False),
-    bound('undo', 'screen.undo', show=False),
-    bound('redo', 'screen.redo', show=False),
+    bound('down', 'screen.next_field'),
+    bound('up', 'screen.previous_field'),
+    bound('first', 'screen.first_line'),
+    bound('last', 'screen.last_line'),
+    bound('leave_unchanged', 'screen.leave_unchanged'),
+    bound('undo', 'screen.undo'),
+    bound('redo', 'screen.redo'),
 ]
 
 
@@ -182,7 +182,7 @@ class LineLabel(Static, can_focus=True):
         bound('edit_line', 'screen.edit_line'),
         bound('save', 'screen.send'),
         bound('leave', 'screen.leave'),
-        bound('edit_line_key', 'screen.edit_line', show=False),
+        bound('edit_line_key', 'screen.edit_line'),
         *_MOVES,
     ]
 
@@ -289,12 +289,11 @@ class FormField(Input):
     """One line of text. It gives each key to `receive` before it types."""
 
     BINDINGS: ClassVar[list[BindingType]] = [
-        # The footer joins two keys of one action, so each has its own.
         bound('end_line', 'screen.end_after_wait'),
         bound('save', 'screen.send'),
         bound('end_edit', 'screen.end_edit'),
-        Binding('up', 'screen.previous_field', show=False),
-        Binding('down', 'screen.next_field', show=False),
+        Binding('up', 'screen.previous_field'),
+        Binding('down', 'screen.next_field'),
     ]
 
     def __init__(

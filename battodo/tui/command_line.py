@@ -23,9 +23,7 @@ _CLICK = 'click'
 class CommandScreen(FreshScreen[None]):
     """A screen where `:` opens a command line."""
 
-    BINDINGS: ClassVar[list[BindingType]] = [
-        bound('command', 'command', show=False)
-    ]
+    BINDINGS: ClassVar[list[BindingType]] = [bound('command', 'command')]
     # The action of each row of `COMMANDS`. Only an action of these ever runs.
     _commands: ClassVar[Mapping[str, str]]
     # The row of `HEADINGS` that names the commands of the screen.

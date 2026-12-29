@@ -45,10 +45,10 @@ class TodoApp(App[None]):
     CSS_PATH = 'tui.tcss'
     ENABLE_COMMAND_PALETTE = False
     BINDINGS: ClassVar[list[BindingType]] = [
-        bound('quit', 'quit', show=False),
+        bound('quit', 'quit'),
         # The `ctrl+q` of Textual has priority: it overtakes the keys that
         # wait, and one of them can confirm a question.
-        Binding(','.join(TABLE['quit'].fixed), 'quit', show=False),
+        Binding(','.join(TABLE['quit'].fixed), 'quit'),
     ]
     # The screen that asked for the last write.
     _asker: PageScreen | FormScreen

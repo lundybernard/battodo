@@ -54,7 +54,7 @@ class FormScreen(CommandScreen):
     """
 
     BINDINGS: ClassVar[list[BindingType]] = [
-        bound(row, action, show=False) for row, action in _ACTIONS.items()
+        bound(row, action) for row, action in _ACTIONS.items()
     ]
     _commands: ClassVar[Mapping[str, str]] = {
         'go_up': 'go_up',

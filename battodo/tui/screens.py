@@ -48,11 +48,10 @@ class LineScreen(PageScreen):
     """A page of lines. The user can add a task, or manage that of a line."""
 
     BINDINGS: ClassVar[list[BindingType]] = [
-        # A footer of 80 columns has no room for `tick`, `done` and `scratch`.
-        bound('tick', "manage('done')", show=False),
+        bound('tick', "manage('done')"),
         bound('add', 'add'),
-        bound('done', "manage('done')", show=False),
-        bound('scratch', "manage('scratched')", show=False),
+        bound('done', "manage('done')"),
+        bound('scratch', "manage('scratched')"),
     ]
 
     # The page shows more than one task.
@@ -142,7 +141,7 @@ class HomeScreen(LineScreen):
     BINDINGS: ClassVar[list[BindingType]] = [
         bound('every_list', 'every_list'),
         HELP,
-        bound('how_to_quit', 'how_to_quit', show=False),
+        bound('how_to_quit', 'how_to_quit'),
     ]
 
     kind = 'home'
@@ -242,15 +241,14 @@ class LineList(OptionList):
     """The lines of a page, with a cursor on one of them."""
 
     BINDINGS: ClassVar[list[BindingType]] = [
-        # A footer of 80 columns has no room for this key.
-        bound('down', 'cursor_down', show=False),
+        bound('down', 'cursor_down'),
         bound('up', 'cursor_up'),
         bound('first', 'first'),
         bound('last', 'last'),
         bound('open', 'select'),
         # Textual binds `right` to a scroll. As a key of `bound`, it would
-        # move `Open` to the start of the footer.
-        Binding(','.join(TABLE['open'].fixed), 'select', show=False),
+        # move the line of `open` to the start of the help.
+        Binding(','.join(TABLE['open'].fixed), 'select'),
     ]
 
     class NoLine(Message):

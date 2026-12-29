@@ -15,7 +15,7 @@ from .key_table import BOTTOM_ROWS, TABLE
 T = TypeVar('T')
 
 
-def bound(row: str, action: str, *, show: bool = True) -> Binding:
+def bound(row: str, action: str) -> Binding:
     """The binding of `action` to the keys of a row of the key table.
 
     The name of the row is the id of the binding. A row without a key that can
@@ -23,7 +23,7 @@ def bound(row: str, action: str, *, show: bool = True) -> Binding:
     """
     act = TABLE[row]
     keys = ','.join(act.keys or act.fixed)
-    return Binding(keys, action, act.label, show=show, id=row)
+    return Binding(keys, action, act.label, id=row)
 
 
 def wait_hint(key: str, pause: str = '1 second') -> str:

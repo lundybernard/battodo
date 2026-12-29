@@ -25,7 +25,7 @@ class BoundTests(TestCase):
     """Contract test for battodo.tui.fresh_screen.bound."""
 
     def test_bound(t) -> None:
-        with t.subTest('default parameters'):
+        with t.subTest('the keys that can change'):
             ret = bound('a_row', 'an_action')
             t.assertEqual(
                 ret,
@@ -33,14 +33,9 @@ class BoundTests(TestCase):
                     'shown,second',
                     'an_action',
                     'Footer word',
-                    show=True,
                     id='a_row',
                 ),
             )
-
-        with t.subTest('a binding that the footer leaves out'):
-            ret = bound('a_row', 'an_action', show=False)
-            t.assertFalse(ret.show)
 
         with t.subTest('a row without a key that can change'):
             ret = bound('a_fixed_row', 'an_action')

@@ -22,7 +22,7 @@ class QuestionScreen(FreshScreen[bool]):
     """The question of a page. Its answer is True if the user confirms it."""
 
     BINDINGS: ClassVar[list[BindingType]] = [
-        bound('yes', 'dismiss(True)', show=False),
+        bound('yes', 'dismiss(True)'),
         bound('no', 'dismiss'),
     ]
 
