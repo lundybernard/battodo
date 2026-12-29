@@ -12,13 +12,7 @@ from textual.screen import Screen
 from textual.worker import Worker, WorkerState
 
 from .closing import Closing
-from .form_page import (
-    AdditionPage,
-    AnnotationPage,
-    EditPage,
-    FormPage,
-    ManagingPage,
-)
+from .form_page import AdditionPage, AnnotationPage, EditPage, FormPage
 from .forms import FormScreen
 from .fresh_screen import bound
 from .help_page import HelpPage
@@ -26,6 +20,7 @@ from .help_screen import HelpScreen
 from .key_table import TABLE, names
 from .keys import QUIET, REPEAT, Press, TickKeys
 from .labels import DAY_WIDTH, LABEL_WIDTH
+from .managing_page import ManagingPage
 from .outcome import Change, Outcome
 from .page_screen import PageScreen
 from .question_page import QuestionPage

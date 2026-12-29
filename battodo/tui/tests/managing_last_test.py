@@ -4,9 +4,9 @@ from unittest import TestCase
 from unittest.mock import MagicMock, Mock, patch, sentinel
 
 from ..closing import LastSubtaskError
-from ..form_page import ManagingPage
 from ..key_table import Act
 from ..managing import Edit, Managing, Outcome, TaskReceipt
+from ..managing_page import ManagingPage
 from ..session import Session
 from .pinned_labels import pin_labels
 
@@ -141,7 +141,7 @@ class ManagingLastTests(TestCase):
 
 
 class ManagingPageLastTests(TestCase):
-    """Unit tests for battodo.tui.form_page.ManagingPage after a question."""
+    """Unit tests for battodo.tui.managing_page.ManagingPage after a question."""
 
     def test_after(t) -> None:
         change = step()

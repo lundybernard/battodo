@@ -28,7 +28,7 @@ NO_CHANGE = 'nothing is changed: change a field, or press escape to go back'
 
 
 class ManagingFormTests(IsolatedAsyncioTestCase):
-    """End-to-end tests for battodo.tui.form_page.ManagingPage in a form."""
+    """End-to-end tests for battodo.tui.managing_page.ManagingPage in a form."""
 
     maxDiff = None
 

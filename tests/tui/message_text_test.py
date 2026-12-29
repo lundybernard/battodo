@@ -31,7 +31,7 @@ TEXTS = (
     *(page.save_again(':') for page in PAGES),
     form_page._NO_TITLE,
     form_page._NO_NOTE,
-    form_page._NO_CHANGE,
+    form_page.NO_CHANGE,
     question_screen._PROMPT,
     question_screen.wait_hint('{yes}'),
     task_screen._WAIT,

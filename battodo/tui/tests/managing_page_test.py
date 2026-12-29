@@ -1,18 +1,19 @@
 from unittest import TestCase
 from unittest.mock import Mock, sentinel
 
-from ..form_page import Block, Entry, Field, Lack, ManagingPage
+from ..managing_page import Block, Entry, Field, Lack, ManagingPage
 from .form_page_test import use_keys
 from .pinned_labels import pin_labels
 
 
 class ManagingPageTests(TestCase):
-    """Unit tests for battodo.tui.form_page.ManagingPage."""
+    """Unit tests for battodo.tui.managing_page.ManagingPage."""
 
     maxDiff = None
 
     def setUp(t) -> None:
         use_keys(t)
+        use_keys(t, 'managing_page')
         pin_labels(t)
         t.texts = {
             'outcome': 'done',

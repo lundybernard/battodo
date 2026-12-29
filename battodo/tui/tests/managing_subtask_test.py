@@ -1,9 +1,9 @@
 from unittest import TestCase
 from unittest.mock import Mock, patch, sentinel
 
-from ..form_page import Block, Entry, Lack, ManagingPage
 from ..key_table import Act
 from ..managing import Managing
+from ..managing_page import Block, Entry, Lack, ManagingPage
 from ..task_page import Closing, OutlineLine
 from .pinned_labels import pin_labels
 
@@ -61,7 +61,7 @@ class OutlineLineManagingTests(TestCase):
 
 
 class ManagingSubtaskPageTests(TestCase):
-    """Unit tests for battodo.tui.form_page.ManagingPage of a subtask."""
+    """Unit tests for battodo.tui.managing_page.ManagingPage of a subtask."""
 
     def setUp(t) -> None:
         pin_labels(t)

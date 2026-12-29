@@ -30,11 +30,11 @@ FIELDS = (
 )
 
 
-def use_keys(t: TestCase) -> None:
-    """Name these keys in the hints of a page, for a test."""
+def use_keys(t: TestCase, module: str = 'form_page') -> None:
+    """Name these keys in the hints of a page of `module`, for a test."""
     t.enterContext(
         patch(
-            'battodo.tui.form_page.said',
+            f'battodo.tui.{module}.said',
             autospec=True,
             side_effect=lambda text: text.format(
                 save='ctrl+s', leave='escape'
