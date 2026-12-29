@@ -25,6 +25,8 @@ class CommandScreen(FreshScreen[None]):
     # The action of each row of `COMMANDS`. A command and the key for the same
     # thing name the same action. Only an action of these ever runs.
     _commands: ClassVar[Mapping[str, str]]
+    # Whether the text comes from another page.
+    _is_moved = False
     # The last line of `_remark`. The message row can show another one.
     _remarked = ''
 
@@ -34,10 +36,30 @@ class CommandScreen(FreshScreen[None]):
 
     def action_command(self) -> None:
         """Open the command line, with no text."""
-        self._command_line.open()
+        self._is_moved = False
+        self._command_line.open('')
+
+    def take_over(self, page: 'CommandScreen') -> None:
+        """Go on with the command of a page that a write closed.
+
+        The user typed it for the other page, so its first Enter only asks for
+        another one.
+        """
+        page.close_command()
+        self._is_moved = True
+        self._command_line.open(page.typed)
+
+    @property
+    def typed(self) -> str:
+        """The text of the command, also after the line closed."""
+        return self._command_line.typed
 
     def on_screen_suspend(self) -> None:
         """Close the command line: another screen takes the next key."""
+        self.close_command()
+
+    def close_command(self) -> None:
+        """Close the command line, and run nothing."""
         self._command_line.close()
 
     @property
@@ -56,17 +78,21 @@ class CommandScreen(FreshScreen[None]):
         if key.key not in names('end_line'):
             self._command_line.take(key)
             return ''
-        self._command_line.close()
-        return self._action_of(self._command_line.typed)
+        if self._is_moved and self.typed:
+            self._is_moved = False
+            self._command_line.ask_again()
+            return ''
+        self.close_command()
+        return self._action_of(self.typed)
 
     def _action_of(self, typed: str) -> str:
         """The action of a command, or an empty text after a line of why."""
         row = command_row(typed)
-        if row:
-            return self._commands.get(row, '')
+        if row in self._commands:
+            return self._commands[row]
         if typed:
             name = one_line(quoted(f':{typed}'))
-            text = HEADINGS['unknown_command']
+            text = HEADINGS['command_not_here' if row else 'unknown_command']
             self._remark(text.format(typed=name, command=said('{command}')))
         return ''
 
@@ -80,29 +106,52 @@ class CommandLine(Static):
     """The command that the user types, over the message row.
 
     It never has the focus: the program gives it each key, so no key takes
-    another way and passes an earlier one.
+    another way and passes an earlier one. While it is open, it takes each
+    click, so none of them acts on the page.
     """
 
     # The text behind the `:`. It stays after a close, until the next `open`.
     typed = ''
+    # Whether the line asks for one more Enter, behind the text.
+    _asks = False
 
     def __init__(self) -> None:
         super().__init__(id='command')
-        self.close()
+        self.display = False
 
     @property
     def is_open(self) -> bool:
         """Whether the line shows."""
         return self.display
 
-    def open(self) -> None:
-        """Show the line, with no text."""
-        self._type('')
+    def open(self, typed: str) -> None:
+        """Show the line, with a text or an empty one."""
+        self._type(typed)
         self.display = True
+        self.capture_mouse()
 
     def close(self) -> None:
         """Hide the line, so that the message row shows again."""
         self.display = False
+        self.release_mouse()
+
+    def on_mouse_release(self) -> None:
+        """Take the mouse again, if the line is still open.
+
+        Textual gives the mouse back when it removes the page of a write, and
+        the line of the page below can be open by then.
+        """
+        if self.is_open:
+            self.capture_mouse()
+
+    def on_click(self) -> None:
+        """Send a key that closes the line, behind the keys that wait."""
+        self.app.simulate_key('click')
+
+    def ask_again(self) -> None:
+        """Say that one more Enter runs the command."""
+        self._asks = True
+        self.refresh()
 
     def take(self, key: Key) -> None:
         """Type a character, delete the last one, or close the line."""
@@ -117,10 +166,11 @@ class CommandLine(Static):
     def _type(self, typed: str) -> None:
         """Take another text."""
         self.typed = typed
+        self._asks = False
         self.refresh()
 
     def render(self) -> Content:
-        """The text and the cursor, and a hint where the text is empty."""
+        """The text and the cursor, and a hint behind them."""
         return Content.assemble(
             ':', self._end, (' ', Style(reverse=True)), (self._hint, 'dim')
         )
@@ -141,5 +191,8 @@ class CommandLine(Static):
 
     @property
     def _hint(self) -> str:
-        """The commands that the user can type, or nothing behind a text."""
-        return '' if self.typed else said(f' {HEADINGS["page_commands"]}')
+        """The commands that the user can type, or how to run the typed one."""
+        if self.typed and not self._asks:
+            return ''
+        row = 'command_again' if self._asks else 'page_commands'
+        return said(f' {HEADINGS[row]}')

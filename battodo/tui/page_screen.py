@@ -170,8 +170,9 @@ class PageScreen(CommandScreen):
         self._answer('read_again')
 
     def refuse_paste(self) -> None:
-        """Say that a paste changes nothing."""
-        self._answer('page_paste')
+        """Say that a paste changes nothing, and close the command line."""
+        self._answer('command_paste' if self.is_commanding else 'page_paste')
+        self.close_command()
 
     def _answer(self, row: str) -> None:
         """Say a row of `HEADINGS`, until the page takes another key."""

@@ -102,7 +102,10 @@ class TodoApp(App[None]):
         return HomeScreen(self._session)
 
     def simulate_key(self, key: str) -> None:
-        """Send a key for a click on the footer, and keep it as a click.
+        """Send a key for a click, and keep it as a click.
+
+        A click on the footer sends the key that it shows. With an open command
+        line, each click only closes the line.
 
         A form can open below the pointer, so a click saves only after the
         time to see the form.
@@ -129,6 +132,10 @@ class TodoApp(App[None]):
         hurried = self._note(event)
         if self._top is None or self._sent:
             event.prevent_default()
+        elif self._command_page and event in self._clicks:
+            # The keys before the click are in the command line by this time.
+            event.prevent_default()
+            self._command_page.close_command()
         elif self._command_page and not is_quit(event):
             event.prevent_default()
             await self._type_command(event, self._command_page)
@@ -316,11 +323,15 @@ class TodoApp(App[None]):
         """The last letter that did nothing on the page below a new form.
 
         A letter after the key that opens the form counts too, also one that
-        moves the cursor of the page. A repeat of the key does not.
+        moves the cursor of the page. A repeat of the key does not. The form
+        can also open behind the keys of an open command, and each of them
+        counts.
         """
         last = self._last_key
         opens = names('tick', 'done', 'scratch', 'manage_subtask')
-        follows = last and last.is_printable and last.key not in opens
+        follows = self._command_page or (
+            last and last.is_printable and last.key not in opens
+        )
         return last if follows else self._stray_key
 
     def on_page_screen_asked(self, event: PageScreen.Asked) -> None:
@@ -441,9 +452,12 @@ class TodoApp(App[None]):
         self._asker.follow(outcome)
         stays = outcome.stays or isinstance(self._asker, LineScreen)
         if outcome.written and not stays and self._asker.is_active:
+            page = self._command_page
             # The screen below shows itself.
             self.pop_screen()
             self._leave_gone_task()
+            if page and isinstance(self._top, PageScreen):
+                self._top.take_over(page)
         elif isinstance(self.screen, PageScreen | FormScreen):
             self.screen.show()
 
