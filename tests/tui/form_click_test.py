@@ -6,7 +6,7 @@ from unittest.mock import patch
 from battodo.tui.app import TodoApp
 from tests.pinned_keys import show_entries
 
-from .apps import shown, todo_app
+from .apps import painted, shown, todo_app
 from .closes import (
     after_real_keys,
     close_source,
@@ -19,6 +19,7 @@ from .command_line_test import command
 from .form_fields import forms, manage
 from .tick_test import click_key, press_at
 
+EARLY = 'Too soon. Wait, then click again.'
 CLOSED = [('TaskCompleted', 'task/ab12cd', 'agent', 'tui')]
 
 
@@ -31,12 +32,11 @@ class FormClickTests(IsolatedAsyncioTestCase):
     async def test_time(t) -> None:
         start = after_real_keys()
         exact_paint_time(t, start)
-        wait = 'This form just opened. Wait, then press ctrl+s again.'
         for label, name, time, clicks, expected in (
-            ('an early click', 'ctrl+s', 0.1, True, (1, wait, [])),
+            ('an early click', 'ctrl+s', 0.1, True, (1, EARLY, [])),
             ('a later click', 'ctrl+s', 0.6, True, (0, '', CLOSED)),
             ('the key itself', 'ctrl+s', 0.1, False, (0, '', CLOSED)),
-            ('an early click', 'escape', 0.1, True, (1, wait, [])),
+            ('an early click', 'escape', 0.1, True, (1, EARLY, [])),
             ('a later click', 'escape', 0.6, True, (0, '', [])),
             ('the key itself', 'escape', 0.1, False, (0, '', [])),
         ):
@@ -57,6 +57,20 @@ class FormClickTests(IsolatedAsyncioTestCase):
                     ret = (forms(app), line, written(source))
 
                 t.assertEqual(ret, expected)
+
+    async def test_narrow(t) -> None:
+        start = after_real_keys()
+        exact_paint_time(t, start)
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(40, 10)) as pilot:
+            await pilot.press('j', 'enter')
+            await press_at(pilot, start + 0.03125, 'd')
+            click_at(app, start + 0.125, 'question_mark')
+            await unchanged(pilot)
+            ret = painted(app, '#message').strip()
+
+        t.assertEqual(ret, EARLY)
 
     async def test_no_wait(t) -> None:
         start = after_real_keys()

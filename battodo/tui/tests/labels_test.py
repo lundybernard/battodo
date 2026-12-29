@@ -146,9 +146,7 @@ class HeadingsTests(TestCase):
                 'Press {next_choice} or {previous_choice} to choose. {save}'
                 ' saves.'
             ),
-            'early_click': (
-                'This form just opened. Wait, then press {save} again.'
-            ),
+            'early_click': 'Too soon. Wait, then click again.',
             'save_after_text': (
                 'A text came just before. Press {save} again to save.'
             ),
