@@ -87,6 +87,9 @@ PINNED_HEADINGS = {
     ),
     'end_again': 'Press {end_line} again to end the edit.',
     'field_not_saved': '{label} is changed, but not saved. {save} saves.',
+    'form_not_saved': (
+        'A change is not saved. {save} saves it, {leave} goes back.'
+    ),
     'read_again': 'The source is read again.',
     'every_list': 'Every list shows.',
     'lists_of_view': 'The usual lists show again.',
