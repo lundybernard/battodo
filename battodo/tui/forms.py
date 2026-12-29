@@ -1,6 +1,7 @@
 """The form of the terminal UI: a widget module, as `screens.py` is."""
 
 from collections.abc import Callable, Mapping
+from functools import partial
 from math import inf
 from typing import Any, ClassVar
 from weakref import WeakSet
@@ -58,6 +59,7 @@ class FormScreen(CommandScreen):
     _commands: ClassVar[Mapping[str, str]] = {
         'go_up': 'go_up',
         'drop': 'drop',
+        'save_and_stay': 'save_and_stay',
         'save_and_leave': 'save_and_leave',
         'quit_all': 'quit_unchanged',
         'quit_and_drop': 'quit_and_drop',
@@ -232,6 +234,8 @@ class FormScreen(CommandScreen):
             self._note(event)
         if not (self.is_active and self.is_fresh(event)):
             self._keep_stray(event)
+            if self.stays:
+                self._keys.note_missed(event.time)
             return False
         name = key_name(event)
         if self.is_commanding:
@@ -255,6 +259,8 @@ class FormScreen(CommandScreen):
         if self._is_cut:
             self.note_stray(event.time)
         if self._session.writes:
+            if self.stays:
+                self._keys.note_missed(event.time)
             return quits
         # The key that waited can also close the form, or end the program.
         if not (self.is_active and self.is_fresh(event)):
@@ -265,6 +271,9 @@ class FormScreen(CommandScreen):
             silent = name in names('save') and not self._message_row.line
             if self._asked or leaves or silent:
                 self._say(self._counted(wait_hint(shown_key(name))))
+            return False
+        if not quits and self._keys.follows_missed(event.time):
+            self._say(said(HEADINGS['key_in_write']))
             return False
         if role in (Role.AGAIN, Role.BREAK) and name in names('save'):
             self._drop_question()
@@ -605,12 +614,23 @@ class FormScreen(CommandScreen):
         """Send the form as the save key does, or go back without a change.
 
         A form that btodo can write without a change, such as a close, is sent.
-        A command that can belong to a text for another window asks first.
         """
         if not self._rows.is_changed and self._filled.lack:
             self._hold(self.dismiss)
-        elif self._keys.saves(asks=self._filled.is_bare_scratch):
-            self.action_send()
+        else:
+            self._send_by_command(stays=False)
+
+    def action_save_and_stay(self) -> None:
+        """Send the form as the save key does, and keep it open."""
+        self._send_by_command(stays=True)
+
+    def _send_by_command(self, *, stays: bool) -> None:
+        """Send the form, or ask first.
+
+        The command can belong to a text for another window.
+        """
+        if self._keys.saves(asks=self._filled.is_bare_scratch):
+            self.action_send(stays=stays)
         else:
             self._ask_command(self._filled.save_question)
             self._wait_for_paint()
@@ -676,9 +696,9 @@ class FormScreen(CommandScreen):
         """Scroll a banner that is longer than its part of the screen."""
         self._banner.scroll_relative(y=lines)
 
-    def action_send(self) -> None:
+    def action_send(self, *, stays: bool = False) -> None:
         """Send the form, unless the next key shows that this one was text."""
-        self._hold(self._send)
+        self._hold(partial(self._send, stays=stays))
 
     def _hold(self, action: Callable[[], object]) -> None:
         """Do `action` after the wait for the text of a paste."""
@@ -690,11 +710,12 @@ class FormScreen(CommandScreen):
             held, self._held = self._held, None
             held.act()
 
-    def _send(self) -> None:
+    def _send(self, *, stays: bool) -> None:
         """Send the form, or say what it needs first."""
         if self._filled.lack is None:
             self._rows.mark(None)
             if self._session.begin(self._filled.change):
+                self.stays = stays
                 # The form takes no text from here on.
                 self.post_message(self.Sent(self, self._filled.write))
             else:
@@ -731,16 +752,25 @@ class FormScreen(CommandScreen):
     def follow(self, outcome: Outcome) -> None:
         """Show the change of the next send, and mark the field of a refusal.
 
-        The screen below follows the outcome too.
+        The screen below follows the outcome too. A form can stay only if its
+        task is still open.
         """
         self._page = self._filled.after(outcome)
         self._target.show(self._page.target)
+        self.stays = self.stays and outcome.renewed is not None
+        rewrites = self.stays and self._rows.rewrites(self._page.fields)
+        # An undo can bring a text back over the one of another writer.
+        forgets = self.stays and self._rows.renews_unchanged(self._page.fields)
         self._rows.show(self._page.fields)
         self._below.follow(outcome)
+        if self.stays:
+            self._rows.show_written()
+            self._say(HEADINGS['form_saved'])
         if not outcome.written:
             self._refuse(outcome.field)
-        if outcome.asks:
+        if outcome.asks or forgets:
             self._rows.forget()
+        if outcome.asks or rewrites:
             self._wait_for_paint()
 
     def _wait_for_paint(self) -> None:

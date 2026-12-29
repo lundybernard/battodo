@@ -209,11 +209,15 @@ class Edit:
 
     def after_write(self, receipt: TaskReceipt) -> Outcome:
         """The outcome of a write that is done, with each of its warnings."""
-        summary = f'{self._name} is changed'
+        summary, renewed = f'{self._name} is changed', None
         if receipt.task:
-            texts = _Texts.of_task(receipt.task)
-            summary += f': {_values(self._changed, texts)}'
-        return Outcome(True, self.list_name, receipt.warnings, summary)
+            renewed = Edit.of_task(
+                self.list_name, receipt.task, is_subtask=self.is_subtask
+            )
+            summary += f': {_values(self._changed, renewed.stored)}'
+        return Outcome(
+            True, self.list_name, receipt.warnings, summary, renewed=renewed
+        )
 
     @property
     def _name(self) -> str:

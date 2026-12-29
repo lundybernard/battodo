@@ -33,7 +33,10 @@ from .outline_test import TASK, THREE
 from .stray_save_test import ASKS, NO_CHANGE
 from .tick_test import press_at
 
-HINT = ':  Commands: :q goes up, :qa quits. escape closes the line.'
+HINT = (
+    ':  Commands: :w :x :q :q! :qa :qa! (! drops a change). escape closes the'
+    ' line.'
+)
 TEXT, CHOICE = ('i', 'x', 'escape'), ('l',)
 # The keys that go to a line of each form, those that change it, and the pages
 # below it.

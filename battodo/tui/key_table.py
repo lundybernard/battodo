@@ -235,6 +235,9 @@ COMMANDS = {
     'drop': Command(
         ('q!',), 'go up one page, and drop a change', is_guarded=True
     ),
+    'save_and_stay': Command(
+        ('w',), 'save a change, and stay in the form', is_guarded=True
+    ),
     'save_and_leave': Command(
         ('x', 'wq'), 'save a change, and go up one page', is_guarded=True
     ),

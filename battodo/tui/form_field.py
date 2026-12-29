@@ -129,6 +129,14 @@ class FormRow(Horizontal):
         self.field = field
         self.fill(field.text)
 
+    def show_written(self) -> None:
+        """Show the text as its list keeps it.
+
+        `show` leaves the blank lines and the indents of a description.
+        """
+        if self.text != self.field.text:
+            self._input.restore(self.field.text)
+
     def fill(self, text: str) -> None:
         """Put a raw text in the field. The same text moves no cursor."""
         self._input.fill(text)

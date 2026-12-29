@@ -158,9 +158,11 @@ class FormBox(TextArea):
 
     def fill(self, text: str) -> None:
         """Put a raw text in the box, unless a save of the box gives it."""
-        if text not in (self.raw_text, written_lines(self.raw_text)):
+        before = self.raw_text
+        if text != before:
             self._filled = text
-            self.load_text(text)
+            if text != written_lines(before):
+                self.load_text(text)
 
     def restore(self, text: str) -> None:
         """Put a raw text back in the box, with the cursor at its end.

@@ -97,10 +97,28 @@ class FormRows:
         for row in self:
             row.mark(refused=row.field.name == name)
 
+    def rewrites(self, fields: Iterable[Field]) -> bool:
+        """Whether one of `fields` replaces a text that the user left."""
+        return any(
+            field.rewrites(row.text) for row, field in zip(self, fields)
+        )
+
+    def renews_unchanged(self, fields: Iterable[Field]) -> bool:
+        """Whether one of `fields` has a new text for an unchanged row."""
+        return any(
+            not row.is_changed and field.stored != row.field.stored
+            for row, field in zip(self, fields)
+        )
+
     def show(self, fields: Iterable[Field]) -> None:
         """Show the texts of the next send."""
         for row, field in zip(self, fields):
             row.show(field)
+
+    def show_written(self) -> None:
+        """Show each text as its list keeps it."""
+        for row in self:
+            row.show_written()
 
     def forget(self) -> None:
         """Drop each edit: an undo could bring a replaced text back."""

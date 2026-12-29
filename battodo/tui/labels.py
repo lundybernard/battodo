@@ -109,6 +109,7 @@ HEADINGS = {
     'page_paste': 'Nothing is pasted: a page takes no text.',
     'end_again': 'Press {end_line} again to end the edit.',
     'field_not_saved': '{label} is changed, but not saved. {save} saves.',
+    'form_saved': 'The change is saved, and the form stays open.',
     'form_not_saved': (
         'A change is not saved. {save} saves it, {leave} goes back.'
     ),
@@ -142,8 +143,8 @@ HEADINGS = {
         ' help. {end_edit} closes the line.'
     ),
     'form_commands': (
-        'Commands: {go_up} goes up, {quit_all} quits. {end_edit} closes the'
-        ' line.'
+        'Commands: {save_and_stay} {save_and_leave} {go_up} {drop} {quit_all}'
+        ' {quit_and_drop} (! drops a change). {end_edit} closes the line.'
     ),
     'unknown_command': (
         'Unknown command {typed}. Press {command} to see the commands.'
@@ -153,6 +154,10 @@ HEADINGS = {
     'command_again': 'Press {end_line} again to run it.',
     # Behind a command that saves the form of a close, at its first Enter.
     'save_question': '{outcome}? {end_line} saves. {kind}: {task}',
+    # For a key shortly after one that came during a write.
+    'key_in_write': (
+        'A key came during a write and did nothing. Type the last keys again.'
+    ),
     # For a key right after the Enter of a command that saves or drops.
     'command_cut': (
         'The command did not run: a key came too soon. Press {command} to type'

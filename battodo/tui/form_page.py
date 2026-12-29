@@ -8,6 +8,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from typing import Any, Generic, Self, TypeVar
 
+from ..parser import parse_date
 from .addition import Addition
 from .annotation import Annotation
 from .edit import Edit
@@ -98,7 +99,7 @@ class Field:
 
         The outer spaces of a title do not count.
         """
-        return False
+        return self._trimmed(text) != self.text
 
     def _trimmed(self, text: str) -> str:
         """The text without the spaces that a save drops from a title."""
@@ -109,9 +110,17 @@ class Field:
 
         The stored one stays as it is, with each tab that it holds.
         """
-        if not self.has_lines or text == self.stored:
+        if text == self.stored:
             return text
-        return written_lines(text)
+        if self.name == 'due':
+            return _iso_day(text)
+        return written_lines(text) if self.has_lines else text
+
+
+def _iso_day(text: str) -> str:
+    """A date with its hyphens, or a text that is no date as it is."""
+    day = parse_date(text)
+    return day.isoformat() if day else text
 
 
 def written_lines(text: str) -> str:
@@ -172,7 +181,7 @@ class Lack:
 
 _NO_TITLE = 'a title is needed: type one, then press {save}'
 _NO_NOTE = 'a note is needed: type one, then press {save}'
-NO_CHANGE = 'nothing is changed: change a field, or press {leave} to go back'
+NO_CHANGE = 'no change to save: change a field, or press {leave} to go back'
 
 
 class FormPage(ABC, Generic[C]):
@@ -299,9 +308,10 @@ class FormPage(ABC, Generic[C]):
         return self._write(self.change)
 
     def after(self, outcome: Outcome) -> Self:
-        """The page for the next send: a refusal can hold another change."""
-        if isinstance(outcome.asks, type(self.change)):
-            return self._with(outcome.asks)
+        """The page for the next send: an outcome can hold another change."""
+        change = outcome.asks or outcome.renewed
+        if isinstance(change, type(self.change)):
+            return self._with(change)
         return self
 
     def unasked(self) -> Self:

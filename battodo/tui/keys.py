@@ -174,6 +174,7 @@ class FormKeys:
         time : float
             The time of the key press.
         """
+        self._missed_time = time
 
     def follows_missed(self, time: float) -> bool:
         """Whether a key goes on with keys that the form did not take.
@@ -186,7 +187,10 @@ class FormKeys:
         time : float
             The time of the key press.
         """
-        return False
+        follows = time - self._missed_time < QUIET
+        if follows:
+            self._missed_time = time
+        return follows
 
     def start_command(self, time: float) -> None:
         """Forget the last command: its next key comes after this time.
