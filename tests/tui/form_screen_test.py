@@ -13,8 +13,11 @@ from unittest.mock import (
     sentinel,
 )
 
+from textual.app import App
 from textual.events import Key, Paste
+from textual.geometry import Region
 
+from battodo.tui.form_field import Field, FormField
 from battodo.tui.forms import (
     FormKeys,
     FormPage,
@@ -737,3 +740,24 @@ class SettleTests(TestCase):
 def used(form: Any) -> list[str]:
     """The name of each action that a key started."""
     return [name for name in ACTIONS if getattr(form, name).mock_calls]
+
+
+class FormFieldTests(TestCase):
+    """Unit tests for battodo.tui.form_field.FormField."""
+
+    # A field asks its application for a style and for the selected text.
+    @patch.object(FormField, 'app', Mock(spec=App))
+    def test__cursor_cell(t) -> None:
+        text = 'a\N{CJK UNIFIED IDEOGRAPH-4E00}b'
+        field = FormField(Field('a field', '', '', text), sentinel.receive)
+        for name, position, cells in (
+            ('the start', 0, 0),
+            ('behind a character of two cells', 2, 3),
+            ('the end', 3, 4),
+        ):
+            with t.subTest(name):
+                field.cursor_position = position
+
+                ret = field._cursor_cell
+
+                t.assertEqual(ret, Region(cells, 0, width=1, height=1))
