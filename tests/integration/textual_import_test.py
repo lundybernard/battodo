@@ -17,6 +17,7 @@ ROOT = Path(battodo.__file__).parent
 WIDGET_MODULES = (
     'app',
     'form_box',
+    'form_event',
     'form_field',
     'form_rows',
     'forms',
@@ -48,6 +49,7 @@ class TextualImportTests(TestCase):
                 'battodo.tui.form_box',
                 {'battodo.tui.form_field', 'battodo.tui.forms'},
             ),
+            ('battodo.tui.form_event', {'battodo.tui.forms'}),
             (
                 'battodo.tui.form_field',
                 {'battodo.tui.form_rows', 'battodo.tui.forms'},

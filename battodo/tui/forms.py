@@ -13,7 +13,8 @@ from textual.events import Key, Paste
 from textual.message import Message
 from textual.widgets import Static
 
-from .form_box import FIELDS, FormBox
+from .form_box import FIELDS, FormScroll
+from .form_event import is_free_tab, is_quit, is_text, key_name
 from .form_field import FormRow, LineLabel
 from .form_page import FormPage
 from .form_rows import FormRows
@@ -28,7 +29,6 @@ from .page_screen import (
     FreshScreen,
     KeyFooter,
     PageScreen,
-    ScrollArea,
     bound,
     wait_hint,
 )
@@ -36,10 +36,6 @@ from .session import Session
 
 # The role of a key shows that the key before it was a part of a paste.
 _TEXT_ROLES = (Role.PASS_AFTER_BREAK, Role.BREAK, Role.LINE)
-# A paste stands in the row of the keys under this name.
-_PASTE = 'paste'
-# Textual moves the focus by these keys on every screen.
-_TABS = ('tab', 'shift+tab')
 # The action of each row of the key table that `FormScreen` binds.
 _ACTIONS = {
     'next_field': 'next_field',
@@ -152,7 +148,7 @@ class FormScreen(FreshScreen[None]):
         """
         if event in self._received:
             return
-        if _quits(event):
+        if is_quit(event):
             self._rows[0].takes(event)
         else:
             event.stop()
@@ -175,9 +171,9 @@ class FormScreen(FreshScreen[None]):
             self._note(event)
         if not (self.is_active and self.is_fresh(event)):
             return False
-        name = _name(event)
-        copied = _quits(event) and self._copy(name, row)
-        quits = _quits(event) and not copied
+        name = key_name(event)
+        copied = is_quit(event) and self._copy(name, row)
+        quits = is_quit(event) and not copied
         leaves = name in names('leave') and not self._edits
         if not (quits or leaves):
             self._take_back()
@@ -207,7 +203,7 @@ class FormScreen(FreshScreen[None]):
         else:
             # This event came to `row` before the edit of another row began.
             return False
-        return goes_on and not (copied or _is_free_tab(name))
+        return goes_on and not (copied or is_free_tab(name, _ACTIONS))
 
     @property
     def _edits(self) -> bool:
@@ -219,7 +215,7 @@ class FormScreen(FreshScreen[None]):
 
         The answer says whether the field, or the program, goes on with a key.
         """
-        name = _name(event)
+        name = key_name(event)
         self._ends = name not in names('save')
         self._end_line(row, event, role)
         self._say(self._edit_hint(name, role))
@@ -253,7 +249,7 @@ class FormScreen(FreshScreen[None]):
         The answer says whether the program goes on with a key, such as one
         that scrolls the form.
         """
-        name = _name(event)
+        name = key_name(event)
         self._broken = None
         self._say(self._line_hint(event, role))
         if role is Role.SEND:
@@ -263,16 +259,16 @@ class FormScreen(FreshScreen[None]):
         for action, move in self._moves.items():
             if name in names(action):
                 move()
-        return not (self._is_used(name, role) or _is_text(event))
+        return not (self._is_used(name, role) or is_text(event))
 
     def _line_hint(self, event: Key | Paste, role: Role) -> str:
         """What the form says of a key or a paste that does nothing."""
-        name = _name(event)
+        name = key_name(event)
         if isinstance(event, Paste):
             return said(HEADINGS['paste_refused'])
         if role is Role.BREAK and name in names('save'):
             return self._page.save_again(said('{save}'))
-        types = _is_text(event) and not self._is_used(name, role)
+        types = is_text(event) and not self._is_used(name, role)
         if types or role is Role.BREAK:
             return said(HEADINGS['edit_first'])
         return ''
@@ -383,7 +379,7 @@ class FormScreen(FreshScreen[None]):
         lines, a line break never waits.
         """
         here = (row, row.selection)
-        if _is_text(event) and self._broken == here and not row.has_lines:
+        if is_text(event) and self._broken == here and not row.has_lines:
             row.put(' ')
         if not (isinstance(event, Key) and event.key == 'tab'):
             is_break = role is Role.BREAK and self._ends
@@ -489,36 +485,3 @@ class FormScreen(FreshScreen[None]):
         """Take keys again, and a save only after a time to read."""
         self._take_keys()
         self._keys.ask(self._shown_at)
-
-
-def _name(event: Key | Paste) -> str:
-    """The name of a key, or the one that stands for a paste."""
-    return event.key if isinstance(event, Key) else _PASTE
-
-
-def _is_free_tab(name: str) -> bool:
-    """Whether only Textual would move the focus by the key `name`."""
-    return name in _TABS and name not in names(*_ACTIONS)
-
-
-def _quits(event: Key | Paste) -> bool:
-    """Whether `event` is a key that quits: a field types a letter."""
-    return (
-        isinstance(event, Key)
-        and event.key in names('quit')
-        and not event.is_printable
-    )
-
-
-def _is_text(event: Key | Paste) -> bool:
-    """Whether a field puts `event` in its text."""
-    return isinstance(event, Paste) or event.is_printable
-
-
-class FormScroll(ScrollArea, can_focus=False):
-    """The part of a form that scrolls. The focus stays on its lines."""
-
-    def on_resize(self) -> None:
-        """Keep the cursor of a box on the screen: a note can take lines."""
-        for box in self.query(FormBox):
-            box.reveal_cursor()

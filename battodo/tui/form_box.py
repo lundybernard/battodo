@@ -15,11 +15,20 @@ from textual.widgets.text_area import (
 )
 
 from .form_page import Field, written_lines
-from .page_screen import bound, keep_target
+from .page_screen import ScrollArea, bound, keep_target
 from .text import in_place_lines
 
 # The two widgets that hold the text of a field, for a move among them.
 FIELDS = 'FormField, FormBox'
+
+
+class FormScroll(ScrollArea, can_focus=False):
+    """The part of a form that scrolls. The focus stays on its lines."""
+
+    def on_resize(self) -> None:
+        """Keep the cursor of a box on the screen: a note can take lines."""
+        for box in self.query(FormBox):
+            box.reveal_cursor()
 
 
 class FormBox(TextArea):
