@@ -240,7 +240,12 @@ class Session:
         return not self._messages
 
     def begin(self, change: Change) -> bool:
-        """Note that the write of a change runs."""
+        """Note that the write of a change runs, unless another one runs.
+
+        The answer says whether the caller can start the write.
+        """
+        if self._running:
+            return False
         self._running = change
         return True
 

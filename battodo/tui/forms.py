@@ -694,9 +694,12 @@ class FormScreen(CommandScreen):
         """Send the form, or say what it needs first."""
         if self._filled.lack is None:
             self._rows.mark(None)
-            # The form takes no text from here on.
-            self._session.begin(self._filled.change)
-            self.post_message(self.Sent(self, self._filled.write))
+            if self._session.begin(self._filled.change):
+                # The form takes no text from here on.
+                self.post_message(self.Sent(self, self._filled.write))
+            else:
+                # The top names the write that runs.
+                self.show()
         else:
             self._refuse(self._filled.lack.field)
             self._say(self._filled.lack.hint)

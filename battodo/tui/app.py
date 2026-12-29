@@ -401,9 +401,11 @@ class TodoApp(App[None]):
     def _write(
         self, screen: PageScreen, change: C, write: Callable[[C], Outcome]
     ) -> None:
-        """Write a change, in a thread of its own."""
-        self._session.begin(change)
-        self._start(screen, partial(write, change))
+        """Write a change, in a thread of its own, or name the one that runs."""
+        if self._session.begin(change):
+            self._start(screen, partial(write, change))
+        else:
+            screen.show()
 
     def on_page_screen_ticked(self, event: PageScreen.Ticked) -> None:
         """Write a tick, or show the reason for none.
