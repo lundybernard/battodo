@@ -130,6 +130,7 @@ class HeadingsTests(TestCase):
             'field_not_saved': (
                 '{label} is changed, but not saved. {save} saves.'
             ),
+            'form_saved': 'The change is saved, and the form stays open.',
             'form_not_saved': (
                 'A change is not saved. {save} saves it, {leave} goes back.'
             ),
@@ -161,7 +162,8 @@ class HeadingsTests(TestCase):
                 ' shows the help. {end_edit} closes the line.'
             ),
             'form_commands': (
-                'Commands: {go_up} goes up, {quit_all} quits. {end_edit}'
+                'Commands: {save_and_stay} {save_and_leave} {go_up} {drop}'
+                ' {quit_all} {quit_and_drop} (! drops a change). {end_edit}'
                 ' closes the line.'
             ),
             'unknown_command': (
@@ -170,6 +172,10 @@ class HeadingsTests(TestCase):
             'help_shows': 'This page is the help. {go_up} goes back.',
             'command_again': 'Press {end_line} again to run it.',
             'save_question': '{outcome}? {end_line} saves. {kind}: {task}',
+            'key_in_write': (
+                'A key came during a write and did nothing. Type the last keys'
+                ' again.'
+            ),
             'command_cut': (
                 'The command did not run: a key came too soon. Press {command}'
                 ' to type it again.'

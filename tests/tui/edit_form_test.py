@@ -64,7 +64,7 @@ NO_ID = (
     "'A task' takes no change here: it has no id. On the command line, a "
     "note gives it one: btodo task '<a part of its title>' note '<a note>'"
 )
-NO_CHANGE = 'nothing is changed: change a field, or press escape to go back'
+NO_CHANGE = 'no change to save: change a field, or press escape to go back'
 OPEN = ('j', 'enter', 'e')
 
 

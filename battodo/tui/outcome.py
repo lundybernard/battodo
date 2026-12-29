@@ -56,6 +56,9 @@ class Outcome:
         the task of the page is still open.
     asks : Change or None
         The change to write instead, if the user confirms it.
+    renewed : Change or None
+        The change without a new text, for the task as the write left it. Only
+        the edit of a task that is still open has one.
     """
 
     written: bool
@@ -66,6 +69,7 @@ class Outcome:
     field: str | None = None
     stays: bool = False
     asks: Change | None = None
+    renewed: Change | None = None
 
     @property
     def notices(self) -> tuple[str, ...]:

@@ -25,7 +25,7 @@ from .form_fields import in_field, typed
 from .tick_test import press_at
 
 ASKS = 'A text came just before. Press ctrl+s again to save.'
-NO_CHANGE = 'nothing is changed: change a field, or press escape to go back'
+NO_CHANGE = 'no change to save: change a field, or press escape to go back'
 
 
 class StraySaveTests(IsolatedAsyncioTestCase):

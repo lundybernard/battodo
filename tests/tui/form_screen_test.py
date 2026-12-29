@@ -164,6 +164,7 @@ def receiving_form(role: Role = Role.PASS) -> Any:
     ):
         setattr(form, name, create_autospec(getattr(form, name)))
     form._copy.return_value = False
+    form._keys.follows_missed.return_value = False
     return form
 
 
@@ -532,6 +533,23 @@ class ReceiveTests(TestCase):
                 t.assertEqual(list(form._received), [letter])
                 form._keys.role.assert_not_called()
         t.is_active.return_value = True
+
+        # Only a form that stays keeps the time of a key that it did not take.
+        noted = [call(letter.time)]
+        for name, writes, shown_at, stays, calls in (
+            ('a write, and the form stays', True, -inf, True, noted),
+            ('another write', True, -inf, False, []),
+            ('a form that stays, before it shows', False, inf, True, noted),
+            ('another form, before it shows', False, inf, False, []),
+        ):
+            with t.subTest(name):
+                form = receiving_form()
+                form._session.writes = writes
+                form._shown_at, form.stays = shown_at, stays
+
+                form._receive(form_field(), letter)
+
+                t.assertEqual(form._keys.note_missed.mock_calls, calls)
 
         with t.subTest('a save soon after a text'):
             form, field = receiving_form(Role.AGAIN), form_field()

@@ -117,11 +117,27 @@ class FieldTests(TestCase):
                 ret = field.is_changed(text)
                 t.assertIs(ret, expected)
 
+    def test_rewrites(t) -> None:
+        for name, held, text, expected in (
+            ('title', 'A task', ' A task ', False),
+            ('title', 'A task', 'A  task', True),
+            # Only a title loses its outer spaces.
+            ('tags', 'home', 'home ', True),
+            ('due', '2026-08-31', '20260831', True),
+            ('due', '2026-08-31', '2026-08-31', False),
+            ('description', 'a\nb', 'a\n\nb', True),
+        ):
+            with t.subTest(name=name, held=held, text=text):
+                ret = Field(name, '', '', held).rewrites(text)
+                t.assertIs(ret, expected)
+
     def test_written(t) -> None:
         for label, name, text, expected in (
             ('a field of one line', 'title', ' A\tb', ' A\tb'),
             ('a new description', 'description', 'e\n\n  f\n', 'e\nf'),
             ('the stored one keeps its tab', 'description', 'g\th', 'g\th'),
+            ('a day without hyphens', 'due', '20260831', '2026-08-31'),
+            ('no day', 'due', 'x', 'x'),
         ):
             with t.subTest(label):
                 ret = Field(name, '', '', '', 'g\th').written(text)
@@ -230,6 +246,11 @@ class FormPageTests(TestCase):
             )
             t.assertEqual(ret.target, Block('New subtask', entries))
             t.assertEqual(ret.writer, t.subtask_page.writer)
+
+        with t.subTest('a change as its write left it'):
+            renewed = Addition('a-list', 'A step')
+            ret = t.page.after(Outcome(True, 'a-list', (), renewed=renewed))
+            t.assertIs(ret.change, renewed)
 
         with t.subTest('no new parent'):
             ret = t.page.after(Outcome(False, 'a-list', ()))
@@ -426,7 +447,7 @@ class EditPageTests(TestCase):
         )
         no_change = Lack(
             None,
-            'nothing is changed: change a field, or press escape to go back',
+            'no change to save: change a field, or press escape to go back',
         )
         for has_title, is_changed, expected in (
             (True, True, None),

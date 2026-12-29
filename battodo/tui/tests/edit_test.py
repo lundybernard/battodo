@@ -278,9 +278,23 @@ class EditTests(TestCase):
 
                 ret = edit.after_write(a_receipt(a_task(written)))
 
-                t.assertEqual(
-                    ret, Outcome(True, 'a-list', ('a', 'b'), summary)
+                expected = Outcome(
+                    True,
+                    'a-list',
+                    ('a', 'b'),
+                    summary,
+                    renewed=an_edit(written),
                 )
+                t.assertEqual(ret, expected)
+
+        with t.subTest('a subtask'):
+            edit = replace(t.edit, due='', is_subtask=True)
+            written = replace(STORED, due='')
+
+            ret = edit.after_write(a_receipt(a_task(written)))
+
+            renewed = replace(an_edit(written), is_subtask=True)
+            t.assertEqual(ret.renewed, renewed)
 
         with t.subTest('a task that btodo cannot read again'):
             ret = t.edit.after_write(a_receipt(None))

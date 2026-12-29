@@ -93,6 +93,13 @@ class Field:
         """
         return self._trimmed(self.written(text)) != self.stored
 
+    def rewrites(self, text: str) -> bool:
+        """Whether the field holds another text than `text`.
+
+        The outer spaces of a title do not count.
+        """
+        return False
+
     def _trimmed(self, text: str) -> str:
         """The text without the spaces that a save drops from a title."""
         return text.strip() if self.name == 'title' else text

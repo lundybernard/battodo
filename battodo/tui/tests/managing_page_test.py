@@ -139,7 +139,7 @@ class ManagingPageTests(TestCase):
         only_open = '{} changes only a task that stays open'.format
         no_day = 'Date is the day of a close, and the task stays open'
         no_change = (
-            'nothing is changed: change a field, or press escape to go back'
+            'no change to save: change a field, or press escape to go back'
         )
         for label, closes, changed, has_change, expected in (
             ('a close', True, {}, False, None),

@@ -323,7 +323,9 @@ class PageTests(TestCase):
         due = {'DUE': field}
         stored = specced(title=title, task_id='', fields=due, description=None)
         edit = replace(Edit.of_task('a-list', stored), title='A task', due='')
-        changed = specced(title=message, fields=due, description=field)
+        changed = specced(
+            title=message, task_id='', fields=due, description=field
+        )
         edited = specced(task=changed, warnings=(message,))
         ticked = OutlineLine(None, title, 0, False, closing, edit, None)
         tick = replace(closing, above=(field,))

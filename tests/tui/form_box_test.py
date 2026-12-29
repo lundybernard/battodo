@@ -165,6 +165,20 @@ class FormBoxTests(IsolatedAsyncioTestCase):
         t.assertEqual(*sizes)
         t.assertLessEqual(max(map(len, rows)), sizes[0].width)
 
+    async def test_fill(t) -> None:
+        # The stored character starts a line in the box, as the line break of
+        # the saved text does.
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            box = await opened(pilot, 'a\x0cb')
+            box.restore('a\nb\n')
+            box.fill('a\nb')
+            box.restore('a\nb')
+            ret = box.raw_text
+
+        t.assertEqual(ret, 'a\nb')
+
     async def test_click_after_joiner(t) -> None:
         text = 'a\N{WOMAN}\u200d\N{GIRL}b'
         app = todo_app(t, t.source)

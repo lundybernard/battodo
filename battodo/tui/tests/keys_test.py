@@ -273,6 +273,23 @@ class FormKeysTests(TestCase):
         t.keys.note_stray(5.0)
         t.assertEqual(t.keys._stray_time, 5.0)
 
+    def test_note_missed(t) -> None:
+        t.keys.note_missed(5.0)
+        t.assertEqual(t.keys._missed_time, 5.0)
+
+    def test_follows_missed(t) -> None:
+        for label, time, expected, kept in (
+            ('a key shortly after', 5.25, True, 5.25),
+            ('a key after a pause', 5.5, False, 5.0),
+        ):
+            with t.subTest(label):
+                t.keys._missed_time = 5.0
+
+                ret = t.keys.follows_missed(time)
+
+                t.assertIs(ret, expected)
+                t.assertEqual(t.keys._missed_time, kept)
+
     def test_start_command(t) -> None:
         t.keys._is_typed = True
         t.keys.start_command(5.0)

@@ -24,7 +24,7 @@ TODAY = '2026-08-05'
 CLOSES = ('TaskCompleted', 'TaskScratched')
 LINES = ['Outcome', 'Date', 'Note', 'Details', 'Due', 'Repeat']
 START = ['done', TODAY, '', '', '2026-08-01', '']
-NO_CHANGE = 'nothing is changed: change a field, or press escape to go back'
+NO_CHANGE = 'no change to save: change a field, or press escape to go back'
 
 
 class ManagingFormTests(IsolatedAsyncioTestCase):

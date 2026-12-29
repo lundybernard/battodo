@@ -83,6 +83,8 @@ class FormKeys:
     _is_typed = False
     # When the last letter that did nothing came, until a save asks again.
     _stray_time = -inf
+    # When the last key came that the form did not take.
+    _missed_time = -inf
     # Whether such a letter came soon before the key that opened the command
     # line: the letters of a command that saves do not count.
     _follows_stray = False
@@ -163,6 +165,28 @@ class FormKeys:
         breaks = last_name in (*names(*_WAITING), _LINE_FEED)
         after_break = breaks and pause < _BURST
         return Role.PASS_AFTER_BREAK if after_break else Role.PASS
+
+    def note_missed(self, time: float) -> None:
+        """Keep the time of a key that came while the form took none.
+
+        Parameters
+        ----------
+        time : float
+            The time of the key press.
+        """
+
+    def follows_missed(self, time: float) -> bool:
+        """Whether a key goes on with keys that the form did not take.
+
+        Without the first keys, the next ones can mean something else, so
+        such a key counts as missed too.
+
+        Parameters
+        ----------
+        time : float
+            The time of the key press.
+        """
+        return False
 
     def start_command(self, time: float) -> None:
         """Forget the last command: its next key comes after this time.
