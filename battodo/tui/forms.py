@@ -480,6 +480,9 @@ class FormScreen(FreshScreen[None]):
         """Mark the field with this name, and leave the focus in no field."""
         self._mark(name)
         self._rest()
+        if self.focused is None:
+            # The terminal would give the focus back to the field.
+            self.action_first_line()
 
     def _mark(self, name: str | None) -> None:
         """Mark the field with this name alone, and go to its line."""
