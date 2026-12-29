@@ -1,6 +1,5 @@
 """The form of the terminal UI: a widget module, as `screens.py` is."""
 
-from asyncio import TimerHandle, get_running_loop
 from collections.abc import Callable
 from math import inf
 from typing import Any, ClassVar
@@ -19,6 +18,7 @@ from .form_field import FormRow, LineLabel
 from .form_page import FormPage
 from .form_rows import FormRows
 from .fresh_screen import FreshScreen, bound, wait_hint
+from .held_key import HeldKey
 from .key_table import names, said, shown_key
 from .keys import FormKeys, Role
 from .labels import HEADINGS
@@ -54,8 +54,8 @@ class FormScreen(FreshScreen[None]):
     BINDINGS: ClassVar[list[BindingType]] = [
         bound(row, action, show=False) for row, action in _ACTIONS.items()
     ]
-    # The timer and the action of a key that waits for the text of a paste.
-    _held: tuple[TimerHandle, Callable[[], object]] | None = None
+    # The key that waits for the text of a paste.
+    _held: HeldKey | None = None
     # Whether the last key can be a line break: a key of `save` is none.
     _ends = False
     # The place where a line break of a paste waits for the text after it.
@@ -445,8 +445,7 @@ class FormScreen(FreshScreen[None]):
         A key that does nothing leaves the timer to run.
         """
         if self._held and role in _TEXT_ROLES:
-            timer, _ = self._held
-            timer.cancel()
+            self._held.drop()
             self._held = None
             self._drop_question()
             self._broken = (row, row.selection) if self._ends else None
@@ -544,17 +543,13 @@ class FormScreen(FreshScreen[None]):
 
     def _hold(self, action: Callable[[], object]) -> None:
         """Do `action` after the wait for the text of a paste."""
-        # A timer of Textual can skip its only call on a busy machine.
-        timer = get_running_loop().call_later(self._keys.wait, self._act)
-        self._held = (timer, action)
+        self._held = HeldKey.start(self._keys.wait, action, self._act)
 
     def _act(self) -> None:
         """Do what waits, if anything does, and only once."""
         if self._held:
-            timer, action = self._held
-            timer.cancel()
-            self._held = None
-            action()
+            held, self._held = self._held, None
+            held.act()
 
     def _send(self) -> None:
         """Send the form, or say what it needs first."""

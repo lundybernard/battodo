@@ -59,7 +59,7 @@ class TimerTests(TestCase):
                 # wait of a driven test sees it.
                 'form_box.FormBox.on_focus: call_later',
                 # `unchanged` reads this one from the event loop.
-                'forms.FormScreen._hold: call_later',
+                'held_key.HeldKey.start: call_later',
             ],
             ADVICE,
         )

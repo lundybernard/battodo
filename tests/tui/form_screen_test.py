@@ -15,7 +15,14 @@ from unittest.mock import (
 
 from textual.events import Key, Paste
 
-from battodo.tui.forms import FormKeys, FormPage, FormScreen, Role, Session
+from battodo.tui.forms import (
+    FormKeys,
+    FormPage,
+    FormScreen,
+    HeldKey,
+    Role,
+    Session,
+)
 from battodo.tui.tests.pinned_labels import pin_labels
 from tests.pinned_keys import pin_keys
 
@@ -155,9 +162,9 @@ def receiving_form(role: Role = Role.PASS) -> Any:
     return form
 
 
-def held() -> tuple[Mock, Mock]:
+def held() -> Any:
     """The timer and the action of a key that waits."""
-    return Mock(spec=TimerHandle), Mock(spec=['__call__'])
+    return HeldKey(Mock(spec=TimerHandle), Mock(spec=['__call__']))
 
 
 class ReceiveTests(TestCase):
@@ -263,7 +270,7 @@ class ReceiveTests(TestCase):
             (line,) = form._rows
             line.is_edited = False
             start = Mock(spec=[], side_effect=lambda: started(line))
-            form._held = Mock(spec=TimerHandle), start
+            form._held = HeldKey(Mock(spec=TimerHandle), start)
 
             ret = form._receive(field, letter)
 
@@ -641,7 +648,7 @@ class SettleTests(TestCase):
             )
         )
         t.enterContext(
-            patch('battodo.tui.forms.get_running_loop', autospec=True)
+            patch('battodo.tui.held_key.get_running_loop', autospec=True)
         )
 
     def test__settle(t) -> None:

@@ -40,7 +40,7 @@ from .form_fields import (
 )
 
 SESSION = 'battodo.tui.session'
-LOOP = 'battodo.tui.forms.get_running_loop'
+LOOP = 'battodo.tui.held_key.get_running_loop'
 # `add_description_test.py` fills the last field.
 FULL = ('A new [b]task', '2026-08-31', '2', 'home,garden', '5', '1w', '')
 LABELS = [
