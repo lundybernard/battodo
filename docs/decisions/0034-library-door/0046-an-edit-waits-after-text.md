@@ -3,6 +3,12 @@
 Status: Accepted
 Date: 2026-12-26
 
+> **Superseded in part** by
+> [ADR 0051](0051-a-key-that-opens-a-form-does-not-wait.md), 2026-12-28. The
+> decision below no longer holds: an `e` and an `E` open their form at once.
+> The last paragraph of the amendment no longer holds either. The rest of the
+> amendment stands.
+
 ## Context
 
 On the page of a task, `e` opens a form that holds the texts of the task. The
