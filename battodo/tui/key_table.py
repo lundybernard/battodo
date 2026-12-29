@@ -20,7 +20,7 @@ class Act:
     ----------
     keys : tuple[str, ...]
         The keys that can change, by the names that Textual gives them, such
-        as `question_mark`. The footer and the hints show the first one.
+        as `question_mark`. The hints show the first one.
     label : str
         The word beside the key in the footer.
     does : str
@@ -34,6 +34,9 @@ class Act:
         its time. The row `tick` alone uses it.
     does_at_once : str
         What the action does while `at_once` is True.
+    shown : int
+        How many of its keys the entry in the bottom row shows, from the first
+        one. A click on the entry presses the first one.
     """
 
     keys: tuple[str, ...]
@@ -42,6 +45,7 @@ class Act:
     fixed: tuple[str, ...] = ()
     at_once: bool = False
     does_at_once: str = ''
+    shown: int = 1
 
     @property
     def help_text(self) -> str:
@@ -50,7 +54,7 @@ class Act:
 
     @property
     def names(self) -> tuple[str, ...]:
-        """Each key of the action, the shown one first."""
+        """Each key of the action, those of `keys` first."""
         return (*self.keys, *self.fixed)
 
 

@@ -46,7 +46,7 @@ HOME = """\
 
 
 
- l Open  o New  d Done  x Scratch  a All  r Read again  ? Help  ^q Quit
+ l/→ Open  o New  d Done  x Scratch  a All  r Read again  ? Help  ^q Quit
  Press ctrl+q to quit, or type :qa.\
 """
 LIST = """\
@@ -72,7 +72,7 @@ LIST = """\
 
 
 
- l Open  o New  d Done  x Scratch  r Read again  h Back  ? Help
+ l/→ Open  o New  d Done  x Scratch  r Read again  h/← Back  ? Help
 """
 EMPTY_LIST = """\
                               battodo — /a/source
@@ -97,7 +97,7 @@ EMPTY_LIST = """\
 
 
 
- l Open  o New  d Done  x Scratch  r Read again  h Back  ? Help
+ l/→ Open  o New  d Done  x Scratch  r Read again  h/← Back  ? Help
 """
 TASK = """\
                               battodo — /a/source
@@ -122,7 +122,7 @@ TASK = """\
  2026-10-02  A note
 
 
- space Tick  e/E Edit  o New  d Done  x Scratch  i Info  h Back  ? Help
+ space Tick  e/E Edit  o New  d Done  x Scratch  i Info  h/← Back  ? Help
  The source is read again.\
 """
 HISTORY = """\
@@ -148,7 +148,7 @@ HISTORY = """\
 
 
 
- h Back  r Read again  ? Help
+ h/← Back  r Read again  ? Help
 """
 HELP = """\
                               battodo — /a/source
@@ -175,7 +175,7 @@ HELP = """\
  h/←/esc/q  go back
  ?          show the keys of the page, or go back from them
  ^q/^c      quit. While text is selected, ctrl+c copies it
- h Back
+ h/← Back
 """
 FORM = """\
  New task

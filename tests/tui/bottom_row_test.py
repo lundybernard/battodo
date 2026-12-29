@@ -22,7 +22,7 @@ SCREENS = {
     'the home screen': (
         '',
         [
-            'l Open',
+            'l/→ Open',
             'o New',
             'd Done',
             'x Scratch',
@@ -35,12 +35,12 @@ SCREENS = {
     'a list': (
         'enter',
         [
-            'l Open',
+            'l/→ Open',
             'o New',
             'd Done',
             'x Scratch',
             'r Read again',
-            'h Back',
+            'h/← Back',
             '? Help',
         ],
     ),
@@ -53,12 +53,12 @@ SCREENS = {
             'd Done',
             'x Scratch',
             'i Info',
-            'h Back',
+            'h/← Back',
             '? Help',
         ],
     ),
-    'a history': ('j enter i', ['h Back', 'r Read again', '? Help']),
-    'a help': ('?', ['h Back']),
+    'a history': ('j enter i', ['h/← Back', 'r Read again', '? Help']),
+    'a help': ('?', ['h/← Back']),
     'a question': ('j enter G space', ['n No']),
     'a line of a form': (
         'j enter e',
@@ -130,6 +130,17 @@ class BottomRowTests(IsolatedAsyncioTestCase):
 
             t.assertEqual(ret, 1)
 
+        with t.subTest('an entry with two keys'):
+            app = todo_app(t, t.source)
+
+            async with app.run_test(size=(80, 24)) as pilot:
+                before = await footer(pilot)
+                t.assertIn('l/→ Open', before)
+                await click_key(pilot, 'l')
+                ret = len(app.screen_stack)
+
+            t.assertEqual(ret, 2)
+
         with t.subTest('a key of a field, and one of a line'):
             app = todo_app(t, t.source)
 
@@ -156,6 +167,7 @@ class BottomRowTests(IsolatedAsyncioTestCase):
                 'add': ('c',),
                 'edit_subtask': ('w',),
                 'save': ('f2',),
+                'back': ('b', 'left'),
             },
         )
         app = table_app(t, t.source)
@@ -169,6 +181,7 @@ class BottomRowTests(IsolatedAsyncioTestCase):
         t.assertIn('f2 Save', in_form)
         t.assertIn('c New', ret)
         t.assertIn('e/w Edit', ret)
+        t.assertIn('b/← Back', ret)
 
     @patch.dict(BOTTOM_ROWS, home=('quit', 'banner_down', 'yes', 'up'))
     async def test_other_row(t) -> None:

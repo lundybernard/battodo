@@ -75,11 +75,12 @@ class CommandsTests(TestCase):
         t.assertEqual(ret, [])
 
 
-# A key table of three rows, for the functions that read `TABLE`.
+# A key table, for the functions that read `TABLE`.
 ROWS = {
     'one': Act(('a', 'b'), 'One', 'the first action', ('c',)),
     'two': Act((), 'Two', 'the second action', ('d',)),
     'three': Act(('question_mark',), 'Three', 'the third action'),
+    'pair': Act(('e',), 'Pair', 'shows two keys', ('f', 'g'), shown=2),
 }
 # A command table of two rows, for the functions that read `COMMANDS`.
 COMMAND_ROWS = {
@@ -111,6 +112,7 @@ class EntryKeysTests(TestCase):
     def test_entry_keys(t) -> None:
         for label, row, expected in (
             ('the first of its keys', 'one', ('a',)),
+            ('as many keys as the row shows', 'pair', ('e', 'f')),
             ('a key that never changes', 'two', ('d',)),
             (
                 'the first key of a second action',
