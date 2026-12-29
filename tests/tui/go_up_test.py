@@ -1,5 +1,6 @@
 """End-to-end tests of the `q` that goes up one page, and ends no program."""
 
+from asyncio import sleep
 from collections.abc import Sequence
 from pathlib import Path
 from time import monotonic
@@ -130,6 +131,30 @@ class GoUpTests(IsolatedAsyncioTestCase):
 
                 t.assertEqual(ret, (None, ['HomeScreen'], HINT))
                 t.assertEqual(written(t.source), [])
+
+    async def test_unbuilt_page(t) -> None:
+        start, home, a_list = after_real_keys(), 'HomeScreen', 'ListScreen'
+        rets = []
+        # One of these counts closes the task before it has its widgets.
+        for turns in range(8):
+            with t.subTest('the program goes on', turns=turns):
+                app = todo_app(t, t.source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press('enter')
+                    app.post_message(key_at(start, 'enter'))
+                    for _ in range(turns):
+                        await sleep(0)
+                    app.post_message(key_at(start + 1, 'q'))
+                    await unchanged(pilot)
+                    ret = (app.return_code, pages(app))
+
+                # The second key closes the list if the task is not open yet.
+                t.assertIn(ret, ((None, [home]), (None, [home, a_list])))
+                rets.append(ret[1])
+
+        # The counts span the moment that the task opens.
+        t.assertEqual((rets[0], rets[-1]), ([home], [home, a_list]))
 
     async def test_cursor(t) -> None:
         source = long_source(t)
