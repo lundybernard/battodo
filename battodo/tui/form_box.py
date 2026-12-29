@@ -27,11 +27,15 @@ class FormScroll(ScrollArea, can_focus=False):
     """The part of a form that scrolls. The focus stays on its lines."""
 
     def on_resize(self) -> None:
-        """Keep a box or a line on the screen: a note can take its rows."""
+        """Keep a box or a row in view: a note can make the form smaller."""
         for box in self.query(FormBox):
             box.reveal_cursor()
         for line in self.query('LineLabel:focus'):
-            self.scroll_to_widget(line, animate=False)
+            row = line.query_ancestor(Horizontal).virtual_region
+            # Textual does not scroll a view that stands inside a higher row,
+            # so the line of that row can stay above the view.
+            shown = row.crop_size(self.scrollable_content_region.size)
+            self.scroll_to_region(shown, animate=False)
 
 
 class FormBox(TextArea):
