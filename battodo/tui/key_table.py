@@ -246,8 +246,10 @@ BOTTOM_ROWS = {
     ),
     'history': ('help', 'back', 'read_again'),
     'help': ('back',),
-    # A form with the focus on a line, and then with the focus in a field.
+    # A form with the focus on a line, then with the focus in a field, and then
+    # with its help over the rows.
     'form': (
+        'help',
         'edit_line',
         'next_choice',
         'previous_choice',
@@ -258,6 +260,7 @@ BOTTOM_ROWS = {
         'command',
     ),
     'field': ('end_line', 'end_edit', 'save', 'next_field'),
+    'form_help': ('leave',),
     # A click on an entry presses its key. A `yes` could stand where the click
     # that opened the question was, so it has no entry.
     'question': ('no',),

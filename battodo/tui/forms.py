@@ -11,7 +11,9 @@ from textual.await_complete import AwaitComplete
 from textual.binding import BindingType
 from textual.content import Content
 from textual.events import Key, Paste
+from textual.geometry import Region
 from textual.message import Message
+from textual.widget import Widget
 from textual.widgets import Static
 
 from .command_line import CommandScreen
@@ -366,16 +368,35 @@ class FormScreen(CommandScreen):
         """
         name = key_name(event)
         closes = self._help.take(event)
+        self._say('' if closes else self._help_line)
         if is_quit(event) and not self._copy(name, row):
             self._quit_or_ask(name)
         # The question of a quit shows with the changed rows.
         if closes or self._asked:
             self._show_rows()
 
+    @property
+    def _help_line(self) -> str:
+        """What the message row says while the help shows."""
+        if self._rows.is_changed:
+            return said(HEADINGS['form_covered'])
+        return said(HEADINGS['form_covered_unchanged'])
+
     def _show_rows(self) -> None:
         """Take the help away, and a selection that would mark the rows."""
         self.clear_selection()
         self._help.close()
+
+    def get_widget_at(self, x: int, y: int) -> tuple[Widget, Region]:
+        """The widget of a click: the help takes those on the rows below it.
+
+        A click can come before the screen has painted the help.
+        """
+        widget, region = super().get_widget_at(x, y)
+        covers = self._help.is_open and y < self.query_one(KeyFooter).region.y
+        if covers and self._help not in widget.ancestors_with_self:
+            return self._help, self._help.region
+        return widget, region
 
     def _drop_command(self) -> None:
         """Close the command line for a key that saves or quits.
@@ -388,7 +409,9 @@ class FormScreen(CommandScreen):
 
     @property
     def bottom_row(self) -> tuple[str, ...]:
-        """The actions of a line, or those of a field in edit mode."""
+        """The actions of a line, of a field in edit mode, or of the help."""
+        if self._help.is_open:
+            return BOTTOM_ROWS['form_help']
         return BOTTOM_ROWS['field'] if self._edits else super().bottom_row
 
     @property
@@ -536,6 +559,7 @@ class FormScreen(CommandScreen):
         if not self._is_cut:
             self._drop_question()
             self._help.open(self._help_blocks)
+            self._say(self._help_line)
 
     @property
     def _help_blocks(self) -> tuple[Block, ...]:

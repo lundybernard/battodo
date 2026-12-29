@@ -56,10 +56,12 @@ class FormHelp(TextScroll, can_focus=False):
             widget.show(block)
         self.scroll_home(animate=False)
         self.display = True
+        self.screen.refresh_bindings()
 
     def close(self) -> None:
         """Show the rows of the form again."""
         self.display = False
+        self.screen.refresh_bindings()
 
     def take(self, event: Key | Paste) -> bool:
         """Take a key or a paste, and say whether it closes the help.

@@ -165,6 +165,10 @@ HEADINGS = {
         'The command did not run: a key came too soon. Press {command} to type'
         ' it again.'
     ),
+    # While the help covers the rows of a form, with a change and without one.
+    # Both fit a screen of 40 columns.
+    'form_covered': 'Your change waits. {leave} goes back.',
+    'form_covered_unchanged': 'Press {leave} to go back to the form.',
     'command_not_here': 'On this screen, {typed} does nothing.',
     'command_paste': 'Nothing is pasted: type the command.',
     'no_source': (
