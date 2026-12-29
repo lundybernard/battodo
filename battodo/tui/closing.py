@@ -63,15 +63,14 @@ class Closing:
         list_name: str,
         task: TaskNode,
         *,
-        scratch: bool,
         above: tuple[str, ...] = (),
     ) -> 'Closing':
-        """The close of a task as one read of its list holds it."""
+        """The completion of a task as one read of its list holds it."""
         return cls(
             list_name,
             task.task_id or '',
             task.title,
-            scratch,
+            False,
             task.due,
             len(task.open_subtasks),
             task.added,

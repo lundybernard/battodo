@@ -507,7 +507,6 @@ class Session:
         found = Closing.of_task(
             item.category,
             item.node,
-            scratch=closing.scratch,
             above=closing.above,
         )
         return found.below(self._above(closing.task_id))
@@ -581,7 +580,7 @@ class Session:
     @property
     def today(self) -> str:
         """The day in the configured zone, as the library reads one."""
-        return ''
+        return self._now.date().isoformat()
 
     @property
     def _now(self) -> datetime:

@@ -147,7 +147,7 @@ class Managing:
     @property
     def refusal(self) -> str:
         """Why no form opens for the task, as raw text, or nothing."""
-        return ''
+        return self.edit.refusal
 
     @property
     def given_note(self) -> str | None:

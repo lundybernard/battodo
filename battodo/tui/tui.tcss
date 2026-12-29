@@ -119,7 +119,7 @@ EventScroll > .details {
     padding-left: $day-width;
 }
 
-/* The question before a close: the line that names its keys. */
+/* The question: the line that names its keys. */
 
 QuestionScreen > #keys {
     height: 1;

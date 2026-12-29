@@ -32,7 +32,7 @@ class ClosingTests(TestCase):
             with t.subTest(task_id=task_id):
                 task.task_id = task_id
 
-                ret = Closing.of_task('a-list', task, scratch=True)
+                ret = Closing.of_task('a-list', task)
 
                 t.assertEqual(
                     ret,
@@ -40,7 +40,7 @@ class ClosingTests(TestCase):
                         'a-list',
                         expected,
                         'A task',
-                        scratch=True,
+                        scratch=False,
                         due='2026-08-05',
                         subtasks=2,
                         added='2026-08-01',
@@ -48,9 +48,7 @@ class ClosingTests(TestCase):
                 )
 
         with t.subTest('a subtask'):
-            ret = Closing.of_task(
-                'a-list', task, scratch=False, above=('A group', 'A task')
-            )
+            ret = Closing.of_task('a-list', task, above=('A group', 'A task'))
             t.assertEqual(ret.above, ('A group', 'A task'))
 
     def test_require_id(t) -> None:

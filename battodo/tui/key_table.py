@@ -66,9 +66,13 @@ TABLE = {
         'Tick',
         'on a task: tick the subtask under the cursor, or open it again',
     ),
-    'done': Act(('d',), 'Done', 'on a task: complete it, after a question'),
+    'done': Act(
+        ('d',), 'Done', 'on a task: open the form that closes it, as done'
+    ),
     'scratch': Act(
-        ('x',), 'Scratch', 'on a task: scratch it, after a question'
+        ('x',),
+        'Scratch',
+        'on a task: open the form that closes it, as scratched',
     ),
     'add': Act(
         ('o',),

@@ -28,6 +28,7 @@ from .edit import Edit
 from .history_page import INDENT
 from .key_table import TABLE, said
 from .labels import HEADINGS
+from .managing import Managing
 from .outcome import Outcome
 from .reopening import Reopening
 from .session import Session
@@ -174,8 +175,16 @@ class PageScreen(FreshScreen[None]):
             self.screen = screen
             self.annotation = annotation
 
+    class ManageAsked(Message):
+        """The user asks for the form that closes a task, on `screen`."""
+
+        def __init__(self, screen: 'PageScreen', managing: Managing) -> None:
+            super().__init__()
+            self.screen = screen
+            self.managing = managing
+
     class Asked(Message):
-        """The user asks on `screen` to close a task."""
+        """A close needs an answer first: the tick of a last subtask."""
 
         def __init__(self, screen: 'PageScreen', closing: Closing) -> None:
             super().__init__()

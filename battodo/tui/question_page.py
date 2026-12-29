@@ -1,7 +1,9 @@
-"""The question before a close, and the lines that name a writer.
+"""The question before a last tick, and the lines that name a writer.
 
 This module imports no Textual.
 """
+
+from typing import cast
 
 from ..lib import LastSubtaskError
 from .closing import Closing
@@ -17,12 +19,13 @@ _LABEL = (
 
 
 class QuestionPage:
-    """What the user confirms before a close.
+    """What the user confirms before the tick of a last subtask.
 
     Parameters
     ----------
     closing : Closing
-        The close, which the answer writes.
+        The close, which the answer writes. It holds the refusal of a last
+        subtask.
     actor : str
         The name that the record gets.
     """
@@ -34,18 +37,19 @@ class QuestionPage:
     @property
     def heading(self) -> str:
         """What a yes does."""
-        if self._closing.last:
-            return self._change + _last_question(
-                self._closing.last, self._closing.others
-            )
-        if self._closing.scratch:
-            return HEADINGS['scratch']
-        return HEADINGS['complete']
+        return self._change + _last_question(self._last, self._closing.others)
 
     @property
     def _change(self) -> str:
         """The first line of a question that comes back, or nothing."""
         return f'{HEADINGS["changed"]}\n' if self._closing.again else ''
+
+    @property
+    def _last(self) -> LastSubtaskError:
+        """The refusal that names the top-level task."""
+        # The type argument of cast() has no run-time effect.
+        last = self._closing.last
+        return cast('LastSubtaskError', last)  # pragma: no mutate
 
     @property
     def entries(self) -> tuple['Entry', ...]:
@@ -63,12 +67,9 @@ class QuestionPage:
     @property
     def _parent(self) -> tuple['Entry', ...]:
         """What names the top-level task that a last subtask completes too."""
-        last = self._closing.last
-        if last is None:
-            return ()
         return (
-            Entry(mark('parent'), one_line(last.title or '-')),
-            Entry(mark('parent_id'), one_line(last.task_id or '-')),
+            Entry(mark('parent'), one_line(self._last.title or '-')),
+            Entry(mark('parent_id'), one_line(self._last.task_id or '-')),
         )
 
 

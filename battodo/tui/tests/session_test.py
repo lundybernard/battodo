@@ -347,7 +347,6 @@ class SessionWriteTests(TestCase):
                 t.Closing.of_task.assert_called_once_with(
                     'a-list',
                     sentinel.node,
-                    scratch=scratch,
                     above=('A group',),
                 )
                 t.get_lists.assert_called_once_with(

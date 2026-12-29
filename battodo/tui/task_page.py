@@ -55,15 +55,15 @@ class TaskPage:
 
     @property
     def is_gone(self) -> bool:
-        """Whether a read that succeeded holds the open task no more."""
-        return False
+        """Whether a read succeeded and does not hold the open task."""
+        return self._view.value is not None and self._row is None
 
     @property
     def _gone(self) -> list[str]:
         """A message, where the list does not hold the open task any more."""
-        if self._view.value is None or self._row:
-            return []
-        return ['this task is not open in the list any more']
+        if self.is_gone:
+            return ['this task is not open in the list any more']
+        return []
 
     @property
     def heading(self) -> str:
@@ -108,20 +108,6 @@ class TaskPage:
         """The task in the view, or None where it is not open any more."""
         return self._key.row_in(self._view)
 
-    def closing(self, *, scratch: bool) -> Closing | None:
-        """The close of the task, or None where it is not open any more.
-
-        Parameters
-        ----------
-        scratch : bool
-            Whether the close drops the task, and does not complete it.
-        """
-        if self._row is None:
-            return None
-        return Closing.of_task(
-            self._key.list_name, self._row.task, scratch=scratch
-        )
-
     def managing(self, outcome: str, today: str) -> Managing | None:
         """The form that closes the task, or None where it is not open.
 
@@ -132,7 +118,11 @@ class TaskPage:
         today : str
             The day of a close that the user does not date.
         """
-        return None
+        if self._row is None:
+            return None
+        return Managing.of_task(
+            self._key.list_name, self._row.task, outcome, today
+        )
 
     @property
     def addition(self) -> Addition | None:
@@ -341,9 +331,7 @@ class _Outline:
             f'{one_line(task.title)}{_fields(task)}',
             len(self._above),
             is_open=not task.done,
-            closing=Closing.of_task(
-                self._list_name, task, scratch=False, above=self._titles
-            ),
+            closing=Closing.of_task(self._list_name, task, above=self._titles),
             edit=Edit.of_task(self._list_name, task, is_subtask=True),
             reopening=self._reopening(task) if task.done else None,
         )

@@ -12,7 +12,13 @@ from textual.screen import Screen
 from textual.worker import Worker, WorkerState
 
 from .closing import Closing
-from .form_page import AdditionPage, AnnotationPage, EditPage, FormPage
+from .form_page import (
+    AdditionPage,
+    AnnotationPage,
+    EditPage,
+    FormPage,
+    ManagingPage,
+)
 from .forms import FormScreen
 from .help_page import HelpPage
 from .help_screen import HelpScreen
@@ -209,6 +215,15 @@ class TodoApp(App[None]):
         )
         self._open_form(event.screen, event.annotation, new_page)
 
+    def on_page_screen_manage_asked(
+        self, event: PageScreen.ManageAsked
+    ) -> None:
+        """Show the form that closes a task, or the reason for none."""
+        new_page = partial(
+            ManagingPage, event.managing, write=self._session.manage
+        )
+        self._open_form(event.screen, event.managing, new_page)
+
     def _open_form(
         self,
         screen: PageScreen,
@@ -231,7 +246,7 @@ class TodoApp(App[None]):
             screen.show()
 
     def on_page_screen_asked(self, event: PageScreen.Asked) -> None:
-        """Show the question before a close, or the reason for none."""
+        """Show the question before a last tick, or the reason for none."""
         self._ask(
             event.screen, event.closing, QuestionPage, self._session.close
         )
@@ -350,5 +365,11 @@ class TodoApp(App[None]):
         if outcome.written and not stays and self._asker.is_active:
             # The screen below shows itself.
             self.pop_screen()
+            self._leave_gone_task()
         elif isinstance(self.screen, PageScreen | FormScreen):
             self.screen.show()
+
+    def _leave_gone_task(self) -> None:
+        """Leave the page of a task that its list does not hold any more."""
+        if isinstance(self.screen, TaskScreen) and self.screen.is_gone:
+            self.pop_screen()

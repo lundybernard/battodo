@@ -12,6 +12,7 @@ from .annotation import Annotation
 from .edit import Edit
 from .history_screen import HistoryScreen
 from .key_table import names, said
+from .managing import Managing
 from .models import TaskKey
 from .outcome import Outcome
 from .page_screen import (
@@ -26,7 +27,15 @@ from .task_page import OutlineLine, TaskPage
 from .task_text import TaskPane, TaskText
 
 # The actions that open a form.
-_FORMS = ('add', 'edit', 'edit_subtask', 'note', 'note_subtask')
+_FORMS = (
+    'add',
+    'edit',
+    'edit_subtask',
+    'note',
+    'note_subtask',
+    'done',
+    'scratch',
+)
 # What the page says of a key that came too soon to tick: soon after a text,
 # and at any other time.
 _WAIT = wait_hint('{tick}', '2 seconds')
@@ -70,8 +79,8 @@ class TaskScreen(PageScreen):
         bound('note', 'note', show=False),
         bound('note_subtask', 'note_subtask', show=False),
         bound('add', 'add'),
-        bound('done', 'close(False)'),
-        bound('scratch', 'close(True)'),
+        bound('done', "manage('done')"),
+        bound('scratch', "manage('scratched')"),
         bound('history', 'history'),
         bound('history_subtask', 'history_subtask', show=False),
         BACK,
@@ -111,11 +120,10 @@ class TaskScreen(PageScreen):
         """
         self._text.reveal_cursor()
 
-    def action_close(self, scratch: bool) -> None:
-        """Ask the program for a close, if the task is open."""
-        closing = self._page.closing(scratch=scratch)
-        if closing:
-            self.post_message(self.Asked(self, closing))
+    @property
+    def is_gone(self) -> bool:
+        """Whether the last read succeeded without the open task."""
+        return self._page.is_gone
 
     def action_tick(self) -> None:
         """Ask the program to tick the subtask under the cursor.
@@ -256,9 +264,17 @@ class TaskScreen(PageScreen):
                 self.NoteAsked(self, subtask.annotation), subtask.note_refusal
             )
 
+    def action_manage(self, outcome: str) -> None:
+        """Ask the program for the form that closes the task, or say why not.
+
+        The form shows `outcome` first.
+        """
+        managing = self._page.managing(outcome, self._session.today)
+        self._ask(managing, self.ManageAsked)
+
     def _ask(
         self,
-        change: Addition | Annotation | Edit | None,
+        change: Addition | Annotation | Edit | Managing | None,
         asked: Callable[['TaskScreen', Any], Message],
     ) -> None:
         """Ask for the form of `change`, if the task is open and has an id."""
