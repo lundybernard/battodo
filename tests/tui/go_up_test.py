@@ -13,7 +13,15 @@ from tests.pinned_keys import PINNED, pin_keys
 from tests.sources import source_dir, write
 
 from .apps import footer, painted, shown, table_app, todo_app
-from .closes import after_real_keys, key_at, no_quiet_time, unchanged, written
+from .closes import (
+    after_real_keys,
+    key_at,
+    no_burst_time,
+    no_quiet_time,
+    settled,
+    unchanged,
+    written,
+)
 from .look_test import page
 from .outline_test import TASK, THREE
 
@@ -27,8 +35,11 @@ class GoUpTests(IsolatedAsyncioTestCase):
 
     async def asyncSetUp(t) -> None:
         t.source = source_dir(t)
-        write(t.source, 'a-list', TASK, *THREE, '- [ ] Another task')
+        one, two, three = THREE
+        steps = (one, two.replace('[ ]', '[x]'), three)
+        write(t.source, 'a-list', TASK, *steps, '- [ ] Another task')
         no_quiet_time(t)
+        no_burst_time(t)
 
     async def test_pages(t) -> None:
         home, a_list, task = 'HomeScreen', 'ListScreen', 'TaskScreen'
@@ -39,7 +50,8 @@ class GoUpTests(IsolatedAsyncioTestCase):
             ('a history', ['j', 'enter', 'j', 'i'], [home, task]),
             ('the help of the home page', ['j', '?'], [home]),
             ('the help of a task', ['j', 'enter', 'j', '?'], [home, task]),
-            ('a question', ['j', 'enter', 'j', 'd'], [home, task]),
+            ('a question', ['j', 'enter', 'j', 'space'], [home, task]),
+            ('the form of a close', ['j', 'enter', 'j', 'd'], [home, task]),
         ):
             with t.subTest(label):
                 ret = await t._after(*steps, 'q')
@@ -98,7 +110,7 @@ class GoUpTests(IsolatedAsyncioTestCase):
             ('a task', ['j', 'enter'], []),
             ('a history', ['j', 'enter', 'i'], []),
             ('a help', ['?'], []),
-            ('a question', ['j', 'enter', 'd'], []),
+            ('a question', ['j', 'enter', 'j', 'space'], []),
             ('a form', ['o'], []),
         ):
             with t.subTest(label):
@@ -115,7 +127,7 @@ class GoUpTests(IsolatedAsyncioTestCase):
         start = after_real_keys()
         for label, steps in (
             ('from a history', ['enter', 'j', 'enter', 'i']),
-            ('from a question', ['enter', 'enter', 'd']),
+            ('from a question', ['enter', 'enter', 'j', 'space']),
         ):
             with t.subTest(label):
                 app = todo_app(t, t.source)
@@ -185,7 +197,7 @@ class GoUpTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter', 'd')
+            await pilot.press('j', 'enter', 'j', 'space')
             app.post_message(key_at(monotonic() - 60, 'q'))
             await unchanged(pilot)
             ret = pages(app)
@@ -200,18 +212,20 @@ class GoUpTests(IsolatedAsyncioTestCase):
         ):
             with t.subTest(keys=keys):
                 source = source_dir(t)
-                write(source, 'a-list', TASK, *THREE, '- [ ] Another task')
+                write(source, 'a-list', TASK, THREE[0], '- [ ] Another task')
                 app = todo_app(t, source)
 
                 async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press('enter', 'enter', 'space')
+                    await settled(pilot)
                     with SourceLock(source):
-                        await pilot.press('enter', 'enter', 'd', 'y', *keys)
+                        await pilot.press('y', *keys)
                         during = (app.return_code, pages(app))
                     await unchanged(pilot)
                     after = (app.return_code, pages(app))
 
                 t.assertEqual((during, after), ((None, below), (None, below)))
-                t.assertEqual(len(written(source)), 1)
+                t.assertEqual(len(written(source)), 2)
 
 
 def pages(app: TodoApp) -> list[str]:

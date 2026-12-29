@@ -181,12 +181,13 @@ class FooterTests(IsolatedAsyncioTestCase):
 
     async def test_wider_terminal(t) -> None:
         no_quiet_time(t)
+        no_burst(t)
         source = source_dir(t)
-        write(source, 'a-list', TASK)
+        write(source, 'a-list', TASK, THREE[0].replace('[ ]', '[x]'))
         for label, keys, widths, places in (
             ('page', (), (40, 60), (16, 12, 8)),
             ('form', ('j', 'enter', 'e'), (12, 16), (11, 7, 3)),
-            ('question', ('j', 'enter', 'd'), (24, 32), (5, 1, 0)),
+            ('question', ('j', 'enter', 'space'), (24, 32), (5, 1, 0)),
         ):
             with t.subTest(label):
                 narrow, wide = widths

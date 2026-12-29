@@ -579,6 +579,11 @@ class Session:
         self._messages = outcome.notices
 
     @property
+    def today(self) -> str:
+        """The day in the configured zone, as the library reads one."""
+        return ''
+
+    @property
     def _now(self) -> datetime:
         """The time in the configured zone."""
         return current_time(self._conf)

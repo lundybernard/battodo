@@ -150,8 +150,11 @@ class RelabelTests(IsolatedAsyncioTestCase):
                 ['edit_subtask', 'writer'],
             ),
             ('the form of a note', (*OPEN, 'n'), ['new_note', 'writer']),
-            ('the question before a completion', (*OPEN, 'd'), ['complete']),
-            ('the question before a scratch', (*OPEN, 'x'), ['scratch']),
+            (
+                'the form that closes a task',
+                (*OPEN, 'd'),
+                ['manage_task', 'writer'],
+            ),
             (
                 'the question before the last tick',
                 (*OPEN, 'space'),

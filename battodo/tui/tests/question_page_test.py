@@ -1,3 +1,4 @@
+from dataclasses import replace
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -12,8 +13,6 @@ from .pinned_labels import pin_labels
 
 # A word for each row that a question reads.
 ROWS = {
-    'complete': 'a-complete',
-    'scratch': 'a-scratch',
     'changed': 'a-change',
     'last': 'a-last',
     'last_with_others': 'a-last-with-others',
@@ -29,18 +28,10 @@ class QuestionPageTests(TestCase):
 
     def setUp(t) -> None:
         pin_labels(t)
-        closing = Closing('a\tlist', 'ab\x1b', 'A \ntask', scratch=False)
-        t.page = QuestionPage(closing, 'agent')
+        t.page = QuestionPage(a_last_closing('A task'), 'agent')
 
     @patch.dict(HEADINGS, ROWS)
     def test_heading(t) -> None:
-        for scratch, expected in ((False, 'a-complete'), (True, 'a-scratch')):
-            with t.subTest(scratch=scratch):
-                closing = Closing('a-list', 'ab12cd', 'A task', scratch)
-                t.page._closing = closing
-                ret = t.page.heading
-                t.assertEqual(ret, expected)
-
         for others, repeats, count, expected in (
             (0, False, 3, 'a-last'),
             (0, True, 1, 'a-last one-repeats'),
@@ -68,14 +59,19 @@ class QuestionPageTests(TestCase):
             ('2026-08-\x1b05', 2, ('2026-08-\ufffd05', '2 open')),
         ):
             with t.subTest(due=due):
-                t.page._closing = Closing(
-                    'a\tlist', 'ab\x1b', 'A \ntask', False, due, subtasks
+                t.page._closing = replace(
+                    a_last_closing('A parent'),
+                    list_name='a\tlist',
+                    task_id='ab\x1b',
+                    title='A \ntask',
+                    due=due,
+                    subtasks=subtasks,
                 )
 
                 ret = t.page.entries
 
                 t.assertEqual(
-                    ret,
+                    ret[2:],
                     (
                         Entry('List         ', 'a\ufffdlist'),
                         Entry('ID           ', 'ab\ufffd'),

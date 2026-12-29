@@ -66,7 +66,7 @@ CASES = {
         'G',
     ),
     'a question': Case(
-        ('j', 'enter', 'd'),
+        ('j', 'enter', 'g', 'space'),
         'Press y to confirm, or n to go back.',
         'y',
         'Wait 1 second without a key, then press y again.',
@@ -102,6 +102,7 @@ class MessageLineTests(IsolatedAsyncioTestCase):
             source,
             'a-list',
             '- [ ] A task [P:99] [ID:ab12cd]',
+            '  - [x] A ticked step [ID:st00ab]',
             *(f'  - [ ] Step {n} [ID:st{n}ab]' for n in range(10, 50)),
             *(
                 f'- [ ] Task {n} [P:{98 - n}] [ID:ab12{n}]'

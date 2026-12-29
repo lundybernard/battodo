@@ -21,7 +21,7 @@ from .closes import (
     unchanged,
     written,
 )
-from .form_fields import fill, send
+from .form_fields import fill, manage, send
 from .lines import cursor_title
 
 STEP = '- [ ] A step [ID:st01ab]'
@@ -311,10 +311,9 @@ class TaskScreenTests(IsolatedAsyncioTestCase):
                 await fill(pilot, text)
                 await send(pilot)
             ret = page_head(app)
-            await pilot.press('d')
-            lists.append(shown(app, '#question').splitlines()[1])
-            await pilot.press('y')
-            await settled(pilot)
+            await manage(t, pilot, 'd')
+            lists.append(shown(app, '#target').splitlines()[2])
+            await send(pilot)
 
         t.assertEqual(
             ret,

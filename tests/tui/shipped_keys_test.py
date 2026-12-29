@@ -62,7 +62,7 @@ PAGES = {
         (*LINES, 'banner_down', 'banner_up', 'back', 'help', 'quit'),
     ),
     'question': (
-        ('down', 'enter', 'done'),
+        ('down', 'enter', 'last', 'tick'),
         (*LINES, 'yes', 'no', 'quit'),
     ),
     'line of a form': (
@@ -71,6 +71,19 @@ PAGES = {
             *FORM,
             *LINES,
             'edit_line_key',
+            'leave',
+            'leave_unchanged',
+            'undo',
+            'redo',
+        ),
+    ),
+    'line with a choice': (
+        ('down', 'enter', 'done'),
+        (
+            *FORM,
+            *LINES,
+            'next_choice',
+            'previous_choice',
             'leave',
             'leave_unchanged',
             'undo',
@@ -93,9 +106,6 @@ class PagesTests(TestCase):
         ret = {
             'edit_line',
             'end_line',
-            # No page of the program opens a form with a choice.
-            'next_choice',
-            'previous_choice',
             *(row for _, rows in PAGES.values() for row in rows),
         }
         t.assertEqual(ret, set(TABLE))
@@ -117,7 +127,9 @@ class ShippedKeysTests(IsolatedAsyncioTestCase):
 
     async def asyncSetUp(t) -> None:
         t.source = source_dir(t)
-        write(t.source, 'a-list', TASK, *THREE)
+        *steps, last = THREE
+        ticked = last.replace('[ ]', '[x]')
+        write(t.source, 'a-list', TASK, *steps, ticked)
         no_quiet_time(t)
         no_text_pause(t)
         no_burst(t)

@@ -400,8 +400,8 @@ class NoteGuardTests(IsolatedAsyncioTestCase):
                 (1, ''),
             ),
             (
-                'right after that of a question',
-                ((0, 'd'), (2, 'n'), (2.0625, 'n')),
+                'right after the key that leaves a form',
+                ((0, 'd'), (2, 'escape'), (2.0625, 'n')),
                 (1, ''),
             ),
         ):

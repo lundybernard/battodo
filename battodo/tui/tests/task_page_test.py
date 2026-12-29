@@ -82,6 +82,21 @@ class TaskPageTests(TestCase):
             ret = t.page.banner
             t.assertEqual(ret, 'why')
 
+    def test_is_gone(t) -> None:
+        with t.subTest('an open task'):
+            ret = t.page.is_gone
+            t.assertIs(ret, False)
+
+        with t.subTest('a closed task'):
+            t.category.rows = []
+            ret = t.page.is_gone
+            t.assertIs(ret, True)
+
+        with t.subTest('a read that is refused'):
+            t.page._view = Answer(None, (), 'why')
+            ret = t.page.is_gone
+            t.assertIs(ret, False)
+
     def test_heading(t) -> None:
         with t.subTest('the title'):
             ret = t.page.heading
@@ -312,37 +327,22 @@ class TaskPageTests(TestCase):
             ),
         )
 
-    def test_closing(t) -> None:
-        for label, task_id, expected in (
-            ('a task with an id', 'ab12cd', 'ab12cd'),
-            ('a task without an id', None, ''),
-        ):
-            with t.subTest(label):
-                t.task.task_id = task_id
-                t.task.due = '2026-08-\x1b05'
-                t.task.added = '2026-08-01'
-                t.task.open_subtasks = ['a step', 'another step']
-                title = None if task_id else 'A \x1btask'
-                t.page._key = TaskKey('a\tlist', task_id, title, 0)
+    @patch(f'{SRC}.Managing', autospec=True)
+    def test_managing(t, managing: Mock) -> None:
+        with t.subTest('an open task'):
+            ret = t.page.managing('scratched', '2026-08-05')
 
-                ret = t.page.closing(scratch=True)
-
-                t.assertEqual(
-                    ret,
-                    Closing(
-                        'a\tlist',
-                        expected,
-                        'A \x1btask',
-                        scratch=True,
-                        due='2026-08-\x1b05',
-                        subtasks=2,
-                        added='2026-08-01',
-                    ),
-                )
+            t.assertIs(ret, managing.of_task.return_value)
+            managing.of_task.assert_called_once_with(
+                'a\tlist', t.task, 'scratched', '2026-08-05'
+            )
 
         with t.subTest('a closed task'):
+            managing.reset_mock()
             t.category.rows = []
-            ret = t.page.closing(scratch=True)
+
+            ret = t.page.managing('done', '2026-08-05')
+
             t.assertIsNone(ret)
 
 

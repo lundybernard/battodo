@@ -13,7 +13,7 @@ from .closes import (
     no_quiet_time,
     settled,
 )
-from .form_fields import fill, no_burst, send
+from .form_fields import fill, manage, no_burst, send
 
 
 class CursorTests(IsolatedAsyncioTestCase):
@@ -45,8 +45,9 @@ class CursorTests(IsolatedAsyncioTestCase):
 
                 async with app.run_test() as pilot:
                     # The cursor goes from Task 40 to the task after it.
-                    await pilot.press(key, *'j' * 30, 'enter', 'd', 'y')
-                    await settled(pilot)
+                    await pilot.press(key, *'j' * 30, 'enter')
+                    await manage(t, pilot, 'd')
+                    await send(pilot)
                     await pilot.pause()
                     ret = painted(app, 'LineList')
 

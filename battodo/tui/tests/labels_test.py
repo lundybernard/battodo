@@ -70,10 +70,6 @@ class HeadingsTests(TestCase):
             'manage_task': 'Manage task',
             'history': 'History',
             'subtask_history': 'History of the subtask',
-            'complete': 'Complete this task?',
-            'scratch': (
-                'Scratch this task? It then closes without a completion.'
-            ),
             'changed': 'The task changed: read this question again.',
             'last': (
                 'This is the last open subtask. Tick it and complete the'

@@ -19,7 +19,14 @@ from .apps import (
     table_app,
     todo_app,
 )
-from .closes import key_at, no_quiet_time, unchanged, until, written
+from .closes import (
+    key_at,
+    no_burst_time,
+    no_quiet_time,
+    unchanged,
+    until,
+    written,
+)
 from .form_fields import forms, typed
 from .outline_test import TASK, THREE, under_cursor
 from .shipped_keys_test import PAGES, key_of
@@ -121,8 +128,8 @@ class HelpScreenTests(IsolatedAsyncioTestCase):
             ret = shown(app, '#help').splitlines()
 
         for line in (
-            'x          on a task: complete it, after a question',
-            'd          on a task: scratch it, after a question',
+            'x          on a task: open the form that closes it, as done',
+            'd          on a task: open the form that closes it, as scratched',
             'r/f5       read the source again',
         ):
             t.assertIn(line, ret)
@@ -205,21 +212,22 @@ class HelpScreenTests(IsolatedAsyncioTestCase):
 
     async def test_running(t) -> None:
         no_quiet_time(t)
+        no_burst_time(t)
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(120, 24)) as pilot:
             with SourceLock(t.source):
-                await pilot.press('j', 'enter', 'd', 'y', '?')
+                await pilot.press('j', 'enter', 'space', '?')
                 progress = shown(app, 'HelpScreen #banner')
             await unchanged(pilot)
             ret = shown(app, 'HelpScreen #banner')
 
         t.assertEqual(
             progress,
-            "closing 'A task': a quit waits for the end of this write, and no"
+            "closing 'One': a quit waits for the end of this write, and no"
             ' other write starts before it',
         )
-        t.assertEqual(ret, "'A task' is completed")
+        t.assertEqual(ret, "'One' is completed")
 
     async def test_quit(t) -> None:
         app = todo_app(t, t.source)
@@ -326,6 +334,8 @@ class HelpScreenTests(IsolatedAsyncioTestCase):
 
     async def test_no_help(t) -> None:
         with t.subTest('a form'):
+            no_burst_time(t)
+            write(t.source, 'a-list', TASK, THREE[0].replace('[ ]', '[x]'))
             app = todo_app(t, t.source)
 
             async with app.run_test(size=(80, 24)) as pilot:
@@ -339,14 +349,14 @@ class HelpScreenTests(IsolatedAsyncioTestCase):
             app = todo_app(t, t.source)
 
             async with app.run_test(size=(80, 24)) as pilot:
-                await pilot.press('j', 'enter', 'd')
+                await pilot.press('j', 'enter', 'space')
                 question = app.screen
                 await pilot.press('?')
                 await unchanged(pilot)
                 title = shown(app, '#question').splitlines()[0]
                 is_open = app.screen is question
 
-            t.assertEqual((title, is_open), ('Complete this task?', True))
+            t.assertEqual((title, is_open), ('Open this subtask again?', True))
 
 
 def help_lines(app: TodoApp) -> list[str]:

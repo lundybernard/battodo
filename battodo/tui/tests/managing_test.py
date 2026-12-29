@@ -117,6 +117,22 @@ class ManagingTests(TestCase):
                 expected = Closing('a-list', 'ab12cd', 'A task', scratch)
                 t.assertEqual(ret, expected)
 
+    def test_refusal(t) -> None:
+        no_id = (
+            "'A task' takes no change here: it has no id. On the command "
+            "line, a note gives it one: btodo task '<a part of its title>' "
+            "note '<a note>'"
+        )
+        for task_id, expected in (('ab12cd', ''), (None, no_id)):
+            with t.subTest(task_id=task_id):
+                change = Managing.of_task(
+                    'a-list', task(task_id=task_id), 'done', TODAY
+                )
+
+                ret = change.refusal
+
+                t.assertEqual(ret, expected)
+
     def test_given(t) -> None:
         for text, expected in (
             ('', None),

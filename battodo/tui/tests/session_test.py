@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 from unittest import TestCase
 from unittest.mock import MagicMock, Mock, PropertyMock, call, patch, sentinel
@@ -236,6 +236,12 @@ class SessionWriteTests(TestCase):
         t.Closing.of_task.return_value = Mock(spec=['below'], below=t.below)
         t.get_lists.return_value = []
         t.session = Session(sentinel.conf)
+
+    def test_today(t) -> None:
+        t.current_time.return_value = datetime(2026, 8, 5, 23, 30, tzinfo=UTC)
+        ret = t.session.today
+        t.current_time.assert_called_once_with(sentinel.conf)
+        t.assertEqual(ret, '2026-08-05')
 
     def test_actor(t) -> None:
         ret = (t.session.actor, t.session.actor)

@@ -12,7 +12,13 @@ from textual.pilot import Pilot
 from tests.sources import file_texts, source_dir, write
 
 from .apps import painted, shown, todo_app
-from .closes import after_real_keys, questions, unchanged, written
+from .closes import (
+    after_real_keys,
+    no_burst_time,
+    questions,
+    unchanged,
+    written,
+)
 from .home_test import empty_list, home_source
 from .outline_test import TASK, THREE
 from .tick_test import press_at
@@ -31,6 +37,7 @@ NO_ID = (
     "'A task' takes no change here: it has no id. On the command line, a note "
     "gives it one: btodo task '<a part of its title>' note '<a note>'"
 )
+TICKED = THREE[2].replace('[ ]', '[x]')
 # The keys that open each page that takes `r`.
 PAGES = {
     'home': (),
@@ -83,13 +90,15 @@ class WaitHintTests(IsolatedAsyncioTestCase):
                 t.assertEqual(count, 1)
 
     async def test_yes(t) -> None:
+        write(t.source, 'a-list', TASK, TICKED)
         app = todo_app(t, t.source)
         keys = ((0.25, 'y'), (0.75, 'y'), (1, 'j'), (1.25, 'y'))
         again = f'{YES} 2 keys refused.'
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter')
-            await t.press(pilot, 0, 'd')
+            await pilot.press('j')
+            await t.press(pilot, -3, 'enter')
+            await t.press(pilot, 0, 'space')
             ret = await t.lines(pilot, '#message', keys)
             asked = (questions(app), len(written(t.source)))
             await t.press(pilot, 2.25, 'y')
@@ -100,6 +109,8 @@ class WaitHintTests(IsolatedAsyncioTestCase):
         t.assertEqual((asked, closed), ((1, 0), 0))
 
     async def test_narrow_screen(t) -> None:
+        no_burst_time(t)
+        write(t.source, 'a-list', TASK, *THREE[:2], TICKED)
         # Each line takes one row, as wide as the screen, less its two edges.
         for label, opens, keys, selector, *expected in (
             (
@@ -120,7 +131,7 @@ class WaitHintTests(IsolatedAsyncioTestCase):
             ),
             (
                 'a question',
-                ('j', 'enter', 'd'),
+                ('j', 'enter', 'G', 'space'),
                 ((0, 'j'), (0.25, 'y'), (0.5, 'y')),
                 '#message',
                 'Wait 1 second without a key, then pre…',

@@ -21,12 +21,22 @@ from .closes import (
     exact_paint_time,
     key_at,
     no_quiet_time,
+    question_source,
     settled,
     unchanged,
     until,
     written,
 )
-from .form_fields import edit, fill, forms, no_burst, rest, send, typed
+from .form_fields import (
+    edit,
+    fill,
+    forms,
+    manage,
+    no_burst,
+    rest,
+    send,
+    typed,
+)
 from .outline_test import TASK, THREE
 from .tick_test import click_key, press_at
 
@@ -44,6 +54,7 @@ SWAPPED = {
     'leave': ('f3',),
 }
 SECOND = {**PINNED, 'add': ('o', 'n'), 'save': ('ctrl+s', 'f2')}
+TICKED = THREE[0].replace('[ ]', '[x]')
 
 
 class RebindTests(IsolatedAsyncioTestCase):
@@ -60,19 +71,8 @@ class RebindTests(IsolatedAsyncioTestCase):
         no_quiet_time(t)
         pin_keys(t, SWAPPED)
         for label, key, selector, expected in (
-            ('done', 'x', '#question', 'Complete this task?'),
-            (
-                'scratch',
-                'd',
-                '#question',
-                'Scratch this task? It then closes without a completion.',
-            ),
-            (
-                'the text that names a key',
-                'x',
-                '#keys',
-                'Press o to confirm, or n to go back.',
-            ),
+            ('done', 'x', '#target', 'Manage task'),
+            ('scratch', 'd', '#target', 'Manage task'),
             ('edit', 'm', '#target', 'Edit task'),
             ('edit_subtask', 'e', '#target', 'Edit subtask'),
         ):
@@ -80,8 +80,7 @@ class RebindTests(IsolatedAsyncioTestCase):
                 app = table_app(t, t.source)
 
                 async with app.run_test(size=(80, 24)) as pilot:
-                    await pilot.press('j', 'enter', key)
-                    await pilot.pause()
+                    await manage(t, pilot, 'j', 'enter', key)
                     ret = first_line(app, selector)
 
                 t.assertEqual(ret, expected)
@@ -223,14 +222,6 @@ class RebindTests(IsolatedAsyncioTestCase):
                 '#message',
                 ('Wait 2 seconds without a key, then press t again.', 0, 1, 0),
             ),
-            (
-                'yes',
-                'x',
-                0.125,
-                'o',
-                '#message',
-                ('Wait 1 second without a key, then press o again.', 0, 1, 0),
-            ),
         ):
             with t.subTest(label):
                 source = source_dir(t)
@@ -318,16 +309,41 @@ class RebindTests(IsolatedAsyncioTestCase):
 
                 t.assertEqual(clicked, (f'{second} 2 keys refused.', 0))
 
+    async def test_question(t) -> None:
+        start = after_real_keys()
+        pin_keys(t, SWAPPED)
+        source = question_source(t)
+        app = table_app(t, source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press('j')
+            await press_at(pilot, start, 'enter')
+            await press_at(pilot, start + 3, 't')
+            await unchanged(pilot)
+            prompt = shown(app, '#keys')
+            await press_at(pilot, start + 3.125, 'o')
+            await unchanged(pilot)
+            hint = shown(app, '#message')
+            counts = [len(written(source))]
+            await press_at(pilot, start + 6, 'o')
+            await unchanged(pilot)
+            counts.append(len(written(source)))
+
+        t.assertEqual(prompt, 'Press o to confirm, or n to go back.')
+        t.assertEqual(hint, 'Wait 1 second without a key, then press o again.')
+        t.assertEqual(counts, [1, 2])
+
     async def test_character(t) -> None:
         start = after_real_keys()
         pin_keys(t, {**PINNED, 'add': ('question_mark',), 'yes': ('slash',)})
+        write(t.source, 'a-list', TASK, TICKED)
         app = table_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
             page_keys = await footer(pilot)
             await press_at(pilot, start, 'j')
             await press_at(pilot, start + 3, 'enter')
-            await press_at(pilot, start + 6, 'd')
+            await press_at(pilot, start + 6, 'space')
             await unchanged(pilot)
             prompt = shown(app, '#keys')
             await press_at(pilot, start + 6.125, 'slash')

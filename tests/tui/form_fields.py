@@ -46,6 +46,15 @@ def labels(app: TodoApp) -> list[str]:
     ]
 
 
+async def manage(
+    t: IsolatedAsyncioTestCase, pilot: Pilot[None], *keys: str
+) -> None:
+    """Press `keys`, the last of which opens the form that closes a task."""
+    await pilot.press(*keys)
+    await pilot.pause()
+    t.assertEqual(type(pilot.app.screen).__name__, 'FormScreen')
+
+
 def not_saved(label: str) -> str:
     """What the form says of a changed field with this label."""
     return f'{label} is changed, but not saved. ctrl+s saves.'

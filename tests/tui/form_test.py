@@ -16,6 +16,7 @@ from .closes import (
     after_real_keys,
     close_source,
     key_at,
+    no_burst_time,
     no_quiet_time,
     unchanged,
     until,
@@ -265,17 +266,25 @@ class FormScreenTests(IsolatedAsyncioTestCase):
         t.assertEqual(ret, (0, NO_NAME))
 
     async def test_running(t) -> None:
+        no_burst_time(t)
+        write(
+            t.source,
+            'a-list',
+            '- [ ] A task [ID:ab12cd]',
+            '  - [ ] A step [ID:st01ab]',
+            '  - [ ] Another step [ID:st02ab]',
+        )
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(200, 24)) as pilot:
             with SourceLock(t.source):
-                await pilot.press('enter', 'enter', 'd', 'y', 'escape', 'o')
+                await pilot.press('enter', 'enter', 'space', 'escape', 'o')
                 banner = shown(app, '#banner')
             await unchanged(pilot)
             ret = forms(app)
 
         t.assertEqual(ret, 0)
-        t.assertIn("closing 'A [b]task[/b]': ", banner)
+        t.assertIn("closing 'A step': ", banner)
 
 
 class OpenKeyTests(IsolatedAsyncioTestCase):

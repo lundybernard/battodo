@@ -8,8 +8,8 @@ from textual.events import Paste
 from tests.sources import source_dir, write
 
 from .apps import shown, todo_app
-from .close_test import CHANGED
 from .closes import (
+    CHANGED,
     after_real_keys,
     exact_paint_time,
     key_at,

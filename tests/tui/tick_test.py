@@ -16,8 +16,8 @@ from tests.environment import SOURCE_VAR
 from tests.sources import file_texts, source_dir, write
 
 from .apps import shown, todo_app
-from .close_test import CHANGED
 from .closes import (
+    CHANGED,
     after_real_keys,
     key_at,
     no_burst_time,

@@ -16,7 +16,7 @@ from battodo.tui.app import TodoApp
 from tests.sources import source_dir, write
 
 from .apps import todo_app
-from .closes import after_real_keys, key_at, settled
+from .closes import after_real_keys, key_at, no_burst_time, settled
 
 ANSI = [name for name, theme in BUILTIN_THEMES.items() if theme.ansi]
 RGB = [name for name, theme in BUILTIN_THEMES.items() if not theme.ansi]
@@ -66,18 +66,22 @@ async def painted_styles(
     t: IsolatedAsyncioTestCase, theme: str
 ) -> dict[str, Style]:
     """The style of a refusal, of a hint and of an overdue date in `theme`."""
+    no_burst_time(t)
     source = source_dir(t)
     write(
         source,
         'a-list',
         '- [ ] A late task [P:3] [DUE:2026-08-01] [ID:ab12cd]',
         '- [ ] A task without an id [P:2]',
+        '  - [ ] A step without an id',
     )
     app = todo_app(t, source)
     app.theme = theme
     start = after_real_keys()
     async with app.run_test(size=(80, 24)) as pilot:
-        await pilot.press('j', 'j', 'enter', 'd', 'escape')
+        await pilot.press('j', 'j', 'enter', 'space')
+        await settled(pilot)
+        await pilot.press('escape')
         # The cursor goes from the last line to the heading, so it does not
         # stand on the overdue date.
         for time, key in ((0.0, 'j'), (0.125, 'q')):

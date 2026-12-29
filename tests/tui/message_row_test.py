@@ -7,7 +7,7 @@ from textual.geometry import Region
 from tests.sources import source_dir, write
 
 from .apps import todo_app
-from .closes import no_quiet_time, no_text_pause
+from .closes import no_burst_time, no_quiet_time, no_text_pause
 from .outline_test import TASK, THREE
 
 SIZES = ((80, 24), (60, 15), (40, 10))
@@ -18,7 +18,8 @@ OPENS = {
     'task': ('TaskScreen', 'j', 'enter'),
     'history': ('HistoryScreen', 'j', 'enter', 'i'),
     'help': ('HelpScreen', 'question_mark'),
-    'question': ('QuestionScreen', 'j', 'enter', 'd'),
+    'question': ('QuestionScreen', 'j', 'enter', 'G', 'space'),
+    'form of a close': ('FormScreen', 'j', 'enter', 'd'),
     'form of a task': ('FormScreen', 'o'),
     'form of a subtask': ('FormScreen', 'j', 'enter', 'o'),
     'form of an edit': ('FormScreen', 'j', 'enter', 'e'),
@@ -36,8 +37,11 @@ class MessageRowTests(IsolatedAsyncioTestCase):
     def setUp(t) -> None:
         no_quiet_time(t)
         no_text_pause(t)
+        no_burst_time(t)
         t.source = source_dir(t)
-        write(t.source, 'a-list', TASK, *THREE)
+        *steps, last = THREE
+        ticked = last.replace('[ ]', '[x]')
+        write(t.source, 'a-list', TASK, *steps, ticked)
 
     async def test_place(t) -> None:
         for name, (screen, *keys) in OPENS.items():

@@ -12,19 +12,25 @@ from battodo.tui.app import TodoApp
 from tests.sources import source_dir, write
 
 from .apps import todo_app
-from .closes import after_real_keys, key_at, unchanged
+from .closes import (
+    after_real_keys,
+    key_at,
+    no_burst_time,
+    settled,
+    unchanged,
+)
 from .form_fields import fill, no_burst, send
 from .task_test import write_notes
 
 HOME = """\
                               battodo — /a/source
- 'A task without an id' is not closed: it has no id. On the command line, a
+ 'A step without an id' is not closed: it has no id. On the command line, a
  note gives it one: btodo task '<a part of its title>' note '<a note>'
  Wednesday 2026-08-05 10:30
    RANK     P   LOE  TASK                                        DUE
  A list
     7.7   3.0     8  A task with each part (+1)                  OVERDUE
-    2.0   2.0        A task without an id
+    2.0   2.0        A task without an id (+1)
  … and 1 more
 
 
@@ -47,7 +53,7 @@ LIST = """\
  A list — a-list
    RANK     P   LOE  TASK                                        DUE
     7.7   3.0     8  A task with each part (+1)                  OVERDUE
-    2.0   2.0        A task without an id
+    2.0   2.0        A task without an id (+1)
     1.0   1.0        A task that the view holds back
 
 
@@ -159,8 +165,8 @@ HELP = """\
  n          on a task: open the form that adds a note to it
  N          on a task: open the form of a note on the subtask under the cursor
  o          open the form of a new task, or on a task that of a new subtask
- d          on a task: complete it, after a question
- x          on a task: scratch it, after a question
+ d          on a task: open the form that closes it, as done
+ x          on a task: open the form that closes it, as scratched
  i          on a task: open its history, the newest event first
  I          on a task: open the history of the subtask under the cursor
  h/←/esc/q  go back
@@ -195,17 +201,17 @@ FORM = """\
  a title is needed: type one, then press ctrl+s\
 """
 QUESTION = """\
- Complete this task?
+ This is the last open subtask. Tick it and complete the parent task?
+ Parent       A task with each part
+ Parent ID    ab12cd
  List         a-list
- ID           ab12cd
- Title        A task with each part
- Due          2026-08-01
- Subtasks     1 open
+ ID           st01ab
+ Title        An open step
+ Due          -
+ Subtasks     0 open
  Recorded as  agent
               The name is a label that the writing program supplied.
               It does not prove who wrote the record.
-
-
 
 
 
@@ -233,11 +239,14 @@ class LookTests(IsolatedAsyncioTestCase):
         t.app.sub_title = '/a/source'
 
     async def test_home(t) -> None:
+        no_burst_time(t)
         start = after_real_keys()
 
         async with t.app.run_test(size=(80, 24)) as pilot:
             # The refusal of a close stays in the banner of the home screen.
-            await pilot.press('j', 'j', 'enter', 'd', 'escape')
+            await pilot.press('j', 'j', 'enter', 'space')
+            await settled(pilot)
+            await pilot.press('escape')
             for time, name in ((0.0, 'k'), (0.125, 'q')):
                 t.app.post_message(key_at(start + time, name))
             await unchanged(pilot)
@@ -301,9 +310,10 @@ class LookTests(IsolatedAsyncioTestCase):
         t.assertEqual(ret, FORM)
 
     async def test_question(t) -> None:
+        no_burst_time(t)
         async with t.app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter', 'd')
-            await pilot.pause()
+            await pilot.press('j', 'enter', 'space')
+            await settled(pilot)
             ret = page(t.app)
 
         t.assertEqual(ret, QUESTION)
@@ -321,6 +331,7 @@ def look_source(t: IsolatedAsyncioTestCase) -> Path:
         '  - [x] A closed step',
         '  - [ ] An open step [ID:st01ab]',
         '- [ ] A task without an id [P:2]',
+        '  - [ ] A step without an id',
         '- [ ] A task that the view holds back [P:1]',
     )
     write(source, 'empty-list')

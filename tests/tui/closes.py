@@ -20,8 +20,15 @@ from battodo.tui.app import TodoApp
 from battodo.tui.forms import FormScreen
 from battodo.tui.outcome import Outcome
 from battodo.tui.question_screen import QuestionScreen
+from tests.cli.cli_runner import run_cli
+from tests.environment import SOURCE_VAR
 from tests.sources import source_dir, write
 
+# Why a tick writes nothing after another writer changed its subtask.
+CHANGED = (
+    'its title, its list, a date or the count of open subtasks changed after '
+    'the UI last read the task'
+)
 # Only a failure takes this time, in seconds.
 _LIMIT = 10.0
 # The modules whose callbacks end a sleep and a time limit of asyncio.
@@ -123,6 +130,22 @@ def close_source(t: IsolatedAsyncioTestCase) -> Path:
         '- [ ] A third task [P:2] [ID:ef56ab]',
         '- [ ] Another task',
     )
+    return source
+
+
+def question_source(t: IsolatedAsyncioTestCase) -> Path:
+    """A source whose first task has one subtask, a ticked one.
+
+    A `space` on the subtask asks whether to open it again. The journal holds
+    one record, that of the tick.
+    """
+    source = source_dir(t)
+    task = '- [ ] A [b]task[/b] [P:3] [ID:ab12cd]'
+    step = '  - [ ] A step [ID:st01ab]'
+    write(source, 'a-list', task, step, '  - [ ] Another step')
+    run_cli(['task', 'st01ab', 'done'], {SOURCE_VAR: str(source)})
+    ticked = step.replace('[ ]', '[x]')
+    write(source, 'a-list', task, ticked, '- [ ] Another task')
     return source
 
 

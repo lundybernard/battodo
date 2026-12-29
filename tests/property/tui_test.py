@@ -164,9 +164,13 @@ class PageTests(TestCase):
             t.assertEqual(''.join(marks[1:]).strip(), '')
             t.assertEqual('\n'.join(lines), replaced(text, but='\n\t'))
         # A write takes the stored values, which no filter changes.
-        closing = page.closing(scratch=True)
-        stored = Closing(list_name, field, title, True, field, 1, field)
-        t.assertEqual(closing, stored)
+        managing = page.managing('done', message)
+        assert managing
+        stored = (
+            *(managing.list_name, managing.task_id, managing.title),
+            *(managing.text('due'), managing.subtasks, managing.added),
+        )
+        t.assertEqual(stored, (list_name, field, title, field, 1, field))
         (step,) = page.outline
         ret = (step.edit.list_name, step.edit.task_id, step.edit.title)
         t.assertEqual(ret, (list_name, field, title))
@@ -209,22 +213,20 @@ class PageTests(TestCase):
     def test_question(
         t, title: str, task_id: str, list_name: str, due: str, actor: str
     ) -> None:
-        closing = Closing(list_name, task_id, title, False, due)
         last = LastSubtaskError(actor, title, repeats=True, subtask_count=1)
+        closing = Closing(list_name, task_id, title, False, due, last=last)
 
         page = QuestionPage(closing, actor)
-        last_page = QuestionPage(replace(closing, last=last), actor)
 
-        texts = [entry.text for entry in page.entries]
+        parent, parent_id, *rest = page.entries
+        texts = [entry.text for entry in rest]
         values = (list_name, task_id, title, due or '-', '0 open', actor)
         t.assertEqual(texts[:6], [replaced(text) for text in values])
         t.assertEqual(len(texts), 8)
-        parent, parent_id, *rest = last_page.entries
         names = [parent.text, parent_id.text]
         t.assertEqual(
             names, [replaced(name or '-') for name in (actor, title)]
         )
-        t.assertEqual(rest, [*page.entries])
 
     @given(TEXTS, TEXTS, TEXTS, TEXTS, TEXTS)
     def test_reopen_question(

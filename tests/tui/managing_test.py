@@ -1,21 +1,15 @@
-"""End-to-end tests of the form that closes a task or keeps it open.
+"""End-to-end tests of the form that closes a task or keeps it open."""
 
-No key of the program opens the form, so each test does.
-"""
-
-from functools import partial
-from typing import Any
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import patch
 
 from textual.pilot import Pilot
 
-from battodo.lib import get_history, get_item
+from battodo.lib import get_history
 from battodo.tui.app import TodoApp
 from battodo.tui.form_field import FormRow
-from battodo.tui.form_page import ManagingPage
 from battodo.tui.form_table import OUTCOMES, End
-from battodo.tui.managing import Managing
+from battodo.tui.forms import FormScreen
 from tests.environment import NOW
 from tests.sources import source_dir, write
 
@@ -284,14 +278,10 @@ class ManagingFormTests(IsolatedAsyncioTestCase):
 
 
 async def open_form(pilot: Pilot[None]) -> None:
-    """Show the form of the task `ab12cd`."""
-    app: Any = pilot.app
-    conf = app._session._conf
-    item = get_item(conf, NOW, selector='ab12cd', exact_id=True)
-    change = Managing.of_task(item.category, item.node, 'done', TODAY)
-    page = partial(ManagingPage, change, write=app._session.manage)
-    app._open_form(app.screen, change, page)
-    await unchanged(pilot)
+    """Show the form that closes the first task."""
+    await pilot.press('j', 'enter', 'd')
+    await pilot.pause()
+    assert isinstance(pilot.app.screen, FormScreen)
 
 
 async def put(pilot: Pilot[None], **texts: str) -> None:

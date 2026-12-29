@@ -14,6 +14,7 @@ from .annotation import Annotation
 from .closing import Closing
 from .edit import Edit
 from .labels import DAY_WIDTH, HEADINGS, LABELS
+from .managing import Managing
 from .models import TaskKey, banner_text, messages
 from .outcome import quoted
 from .reopening import Reopening
@@ -51,6 +52,11 @@ class TaskPage:
         """Why a part is missing, then each warning of both reads once."""
         reads = [*messages(self._notes), *messages(self._view)]
         return banner_text(dict.fromkeys([*self._gone, *reads]))
+
+    @property
+    def is_gone(self) -> bool:
+        """Whether a read that succeeded holds the open task no more."""
+        return False
 
     @property
     def _gone(self) -> list[str]:
@@ -115,6 +121,18 @@ class TaskPage:
         return Closing.of_task(
             self._key.list_name, self._row.task, scratch=scratch
         )
+
+    def managing(self, outcome: str, today: str) -> Managing | None:
+        """The form that closes the task, or None where it is not open.
+
+        Parameters
+        ----------
+        outcome : str
+            The name of the outcome that the form shows first.
+        today : str
+            The day of a close that the user does not date.
+        """
+        return None
 
     @property
     def addition(self) -> Addition | None:

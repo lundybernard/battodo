@@ -145,6 +145,11 @@ class Managing:
         )
 
     @property
+    def refusal(self) -> str:
+        """Why no form opens for the task, as raw text, or nothing."""
+        return ''
+
+    @property
     def given_note(self) -> str | None:
         """The note that the write gets, or None for one of white space."""
         return self.note if self.note.strip() else None

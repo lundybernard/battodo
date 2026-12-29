@@ -15,6 +15,7 @@ from tests.sources import source_dir, write
 
 from .apps import painted, rendered, shown, styles, todo_app
 from .closes import after_real_keys, key_at, unchanged
+from .form_fields import manage
 from .task_test import scroll, write_notes
 
 TASK = '- [ ] A task [ID:ab12cd]'
@@ -327,13 +328,13 @@ class TaskTextTests(IsolatedAsyncioTestCase):
         async with app.run_test(size=(40, 10)) as pilot:
             await pilot.press('j', 'enter', 'G', 'G')
             end = scroll(app)
-            await pilot.press('d', 'n')
-            question = scroll(app)
+            await pilot.press('d', 'escape')
+            form = scroll(app)
             await pilot.press('r')
             read = scroll(app)
 
         # The user reads the notes, below the cursor.
-        t.assertEqual((question, read), (end, end))
+        t.assertEqual((form, read), (end, end))
 
     async def test_banner(t) -> None:
         task, _, _ = TASK.partition(' [ID')
@@ -423,14 +424,14 @@ class TaskTextTests(IsolatedAsyncioTestCase):
             await unchanged(pilot)
             same = (len(app.screen_stack), shown(app, '#task') == page)
             line = under_cursor(app)
-            await pilot.press('d')
-            question = shown(app, '#question')
-            await pilot.press('n')
+            await manage(t, pilot, 'd')
+            target = shown(app, '#target')
+            await pilot.press('escape')
             back = under_cursor(app)
 
         t.assertEqual(same, (2, True))
         t.assertEqual(line, ('[ ] Two', 'painted'))
-        t.assertIn('Title        A task\n', question)
+        t.assertIn('Task         A task\n', target)
         t.assertEqual(back, line)
 
     async def test_mark(t) -> None:
