@@ -157,7 +157,7 @@ class FormKeys:
             # repeat of a line break.
             self._last_name = _LINE_FEED
             return Role.BREAK
-        if repeats or (asked is Role.SEND and self._is_too_soon):
+        if repeats or (asked is Role.SEND and self.is_too_soon):
             return Role.DROP
         if asked is Role.SEND and time - self._stray_time < _STRAY:
             # The next save can follow at once: it is no repeat of this one.
@@ -252,7 +252,7 @@ class FormKeys:
             Whether the form asks once before each save by a command.
         """
         asks = (asks or self._follows_stray) and not self._has_asked
-        if asks or self._is_too_soon:
+        if asks or self.is_too_soon:
             self._held_back = self._last_time
             return False
         self._stray_time = -inf
@@ -264,7 +264,7 @@ class FormKeys:
         return self._held_back > -inf
 
     @property
-    def _is_too_soon(self) -> bool:
+    def is_too_soon(self) -> bool:
         """Whether the last key came in the pause after a question."""
         return self._last_time < self._send_from
 

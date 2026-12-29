@@ -91,6 +91,8 @@ class FormScreen(CommandScreen):
     # What the last key asked for, `leave` or `quit`: only a second key of the
     # same action confirms it.
     _asked = ''
+    # Whether the help opened in the pause after a question.
+    _pauses = False
     # What the form said of the last undo or redo.
     _step_line = ''
     # Whether a key that the form does not take counts as one during a `:w`.
@@ -181,7 +183,8 @@ class FormScreen(CommandScreen):
         self.show()
 
     def show(self) -> None:
-        """Show what a write says."""
+        """Show what a write says, and never below the help."""
+        self._help.close()
         self._banner.show(short_banner_text(self._session.notices))
 
     def refuse_click(self) -> None:
@@ -367,6 +370,7 @@ class FormScreen(CommandScreen):
         A key that quits does what it does on a line, and copies first too.
         """
         name = key_name(event)
+        self._keep_stray(event)
         closes = self._help.take(event)
         self._say('' if closes else self._help_line)
         if is_quit(event) and not self._copy(name, row):
@@ -383,9 +387,13 @@ class FormScreen(CommandScreen):
         return said(HEADINGS['form_covered_unchanged'])
 
     def _show_rows(self) -> None:
-        """Take the help away, and a selection that would mark the rows."""
+        """Take the help away, and a selection that would mark the rows.
+
+        The time to read them starts when they show, as in a new form.
+        """
         self.clear_selection()
         self._help.close()
+        self._wait_for_paint(asks=self._pauses)
 
     def get_widget_at(self, x: int, y: int) -> tuple[Widget, Region]:
         """The widget of a click: the help takes those on the rows below it.
@@ -463,7 +471,8 @@ class FormScreen(CommandScreen):
         self._keys.start_command(event.time)
         self._broken = None
         self._say(self._line_hint(event, role))
-        if self._is_idle(event, role):
+        # The key of the help can be a letter of a text too.
+        if self._is_idle(event, role) or name in names('help'):
             self._keep_stray(event)
         if role is Role.SEND:
             self.action_send()
@@ -558,6 +567,7 @@ class FormScreen(CommandScreen):
         """
         if not self._is_cut:
             self._drop_question()
+            self._pauses = self._keys.is_too_soon
             self._help.open(self._help_blocks)
             self._say(self._help_line)
 
@@ -829,6 +839,7 @@ class FormScreen(CommandScreen):
     def _act(self) -> None:
         """Do what waits, if anything does, and only once."""
         if self._held:
+            self._help.close()
             held, self._held = self._held, None
             held.act()
 
@@ -896,10 +907,13 @@ class FormScreen(CommandScreen):
         if outcome.asks or rewrites:
             self._wait_for_paint()
 
-    def _wait_for_paint(self) -> None:
-        """Take no key until the user sees what the next save does."""
+    def _wait_for_paint(self, *, asks: bool = True) -> None:
+        """Take no key until the user sees what the next save does.
+
+        With `asks`, a save then waits for the time to read a question.
+        """
         self._shown_at = inf
-        self.call_after_refresh(self._ask_again)
+        self.call_after_refresh(self._ask_again if asks else self._take_keys)
 
     def _ask_again(self) -> None:
         """Take keys again, and a save only after a time to read."""

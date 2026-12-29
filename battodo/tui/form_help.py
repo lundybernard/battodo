@@ -59,9 +59,10 @@ class FormHelp(TextScroll, can_focus=False):
         self.screen.refresh_bindings()
 
     def close(self) -> None:
-        """Show the rows of the form again."""
-        self.display = False
-        self.screen.refresh_bindings()
+        """Show the rows of the form again, if the help covers them."""
+        if self.is_open:
+            self.display = False
+            self.screen.refresh_bindings()
 
     def take(self, event: Key | Paste) -> bool:
         """Take a key or a paste, and say whether it closes the help.
