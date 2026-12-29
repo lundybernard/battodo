@@ -113,8 +113,7 @@ HEADINGS = {
     'form_not_saved': (
         'A change is not saved. {save} saves it, {leave} goes back.'
     ),
-    # The same for `:q` and for `:qa`.
-    'go_up_refused': 'Not saved. {drop} drops the change, {save} saves it.',
+    # The same for the command that quits.
     'quit_refused': 'A change is not saved. {quit_and_drop} quits without it.',
     'undone': 'The edit of {label} is undone. {redo} redoes it.',
     'redone': 'The edit of {label} is redone. {undo} undoes it.',
@@ -137,23 +136,23 @@ HEADINGS = {
     # The command line: the hint behind an empty `:` on a page, in a form and
     # in its help, the text for a command that no row of `COMMANDS` has, and
     # the one for `:h` on the help of a page.
-    # `said` puts a command in a name such as `{go_up}`.
+    # `said` puts a command in a name such as `{quit_all}`.
     'page_commands': (
-        'Commands: {go_up} goes up, {quit_all} quits, {show_help} shows the'
-        ' help. {end_edit} closes the line.'
+        'Commands: {quit_all} quits, {show_help} shows the help. {end_edit}'
+        ' closes the line.'
     ),
     'form_commands': (
-        'Type {save_and_stay} {save_and_leave} {go_up} {drop} {quit_all}'
-        ' {quit_and_drop} {show_help} (! drops a change). {end_edit} closes'
-        ' the line.'
+        'Type {save_and_stay} {save_and_leave} {quit_all} {quit_and_drop}'
+        ' {show_help} (! drops a change). {end_edit} closes the line.'
     ),
     'help_commands': (
-        'Commands: {go_up} closes the help. {end_edit} closes the line.'
+        'Commands: {quit_all} quits. {end_edit} closes the line. Then {leave}'
+        ' closes the help.'
     ),
     'unknown_command': (
         'Unknown command {typed}. Press {command} to see the commands.'
     ),
-    'help_shows': 'This page is the help. {go_up} goes back.',
+    'help_shows': 'This page is the help. {back} goes back.',
     # Behind a command that did not run at its first Enter.
     'command_again': 'Press {end_line} again to run it.',
     # Behind a command that saves the form of a close, at its first Enter.

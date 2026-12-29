@@ -215,7 +215,7 @@ class TodoApp(App[None]):
     async def _type_command(self, key: Key, page: PageScreen) -> None:
         """Give a key to the command line, and run the command that it ends.
 
-        The next key waits for the action, so after `:q` it acts on the page
+        The next key waits for the action, so after `:x` it acts on the page
         below.
         """
         runs = self._command_keys.note_command(

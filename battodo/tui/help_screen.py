@@ -23,8 +23,6 @@ class HelpScreen(PageScreen):
     ]
     _commands: ClassVar[Mapping[str, str]] = {
         **PageScreen._commands,
-        'go_up': 'leave',
-        'drop': 'leave',
         'save_and_leave': 'leave',
         'show_help': 'say_help',
     }

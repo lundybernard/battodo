@@ -69,8 +69,6 @@ class FormScreen(CommandScreen):
         bound(row, action) for row, action in _ACTIONS.items()
     ]
     _commands: ClassVar[Mapping[str, str]] = {
-        'go_up': 'go_up',
-        'drop': 'drop',
         'save_and_stay': 'save_and_stay',
         'save_and_leave': 'save_and_leave',
         'quit_all': 'quit_unchanged',
@@ -776,21 +774,6 @@ class FormScreen(CommandScreen):
     def action_leave_unchanged(self) -> None:
         """Go back, but only without a change: the key asks no question."""
         self._go_unchanged(self.dismiss, 'form_not_saved')
-
-    def action_go_up(self) -> None:
-        """Do the same for a command, which names the one that drops.
-
-        While the help shows, the command takes only the help away.
-        """
-        if self._help.is_open:
-            self._say('')
-            self._show_rows()
-        else:
-            self._go_unchanged(self.dismiss, 'go_up_refused')
-
-    def action_drop(self) -> None:
-        """Go back without a question, unless a key follows at once."""
-        self._hold(self.dismiss)
 
     def action_quit_and_drop(self) -> None:
         """Quit without a question, unless a key follows at once."""

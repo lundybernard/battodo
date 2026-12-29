@@ -62,9 +62,7 @@ class PageScreen(CommandScreen):
     # The actions that open a form for a task that the page shows.
     _forms: ClassVar[tuple[str, ...]] = ()
     _commands: ClassVar[Mapping[str, str]] = {
-        'go_up': 'app.pop_screen',
-        # A page has no change to drop or to save.
-        'drop': 'app.pop_screen',
+        # A page has no change to save or to drop.
         'save_and_leave': 'app.pop_screen',
         'quit_all': 'app.quit',
         'quit_and_drop': 'app.quit',

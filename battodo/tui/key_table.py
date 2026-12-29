@@ -294,26 +294,24 @@ class Command:
 
 # No row has the name of a row of `TABLE`, because `said` reads both.
 COMMANDS = {
-    'go_up': Command(('q',), 'go back. On the home screen, say how to quit'),
-    'drop': Command(
-        ('q!',), 'go up one page, and drop a change', is_guarded=True
-    ),
     'save_and_stay': Command(
         ('w',), 'save a change, and stay in the form', is_guarded=True
     ),
     'save_and_leave': Command(
-        ('x', 'wq'), 'save a change, and go up one page', is_guarded=True
+        ('x', 'wq'),
+        'save a change, and go back. At home, say how to quit',
+        is_guarded=True,
     ),
-    'quit_all': Command(('qa',), 'quit', is_guarded=True),
+    'quit_all': Command(('q', 'qa'), 'quit', is_guarded=True),
     'quit_and_drop': Command(
-        ('qa!',), 'quit, and drop a change', is_guarded=True
+        ('q!', 'qa!'), 'quit, and drop a change', is_guarded=True
     ),
     'show_help': Command(('h', 'help'), 'show the keys of the page'),
 }
 # The rows of `COMMANDS` that act while the help covers a form: no other one
 # does. A row that saves or drops a change stays out, because the user does not
 # see the change there.
-FORM_HELP_COMMANDS = ('go_up', 'show_help')
+FORM_HELP_COMMANDS = ('quit_all', 'show_help')
 # Each punctuation character, by the name that Textual gives its key: the one
 # of Unicode, but for six of them.
 _CHARACTERS = {
