@@ -7,7 +7,14 @@ Date: 2026-12-26
 > [ADR 0051](0051-a-key-that-opens-a-form-does-not-wait.md), 2026-12-28. The
 > decision below no longer holds: an `e` and an `E` open their form at once.
 > The last paragraph of the amendment no longer holds either. The rest of the
-> amendment stands.
+> amendment stands, but for the change that the next note names.
+>
+> **Changed in part**, 2026-12-28. The sentences "a key there changes no
+> text" and "it changes no text unless one of its keys starts an edit" below
+> no longer hold: in a form with an edit to undo, a `u` undoes it, unless it
+> comes within 0.05 seconds after another key. The form names the field, and
+> nothing is written. A redo gives the text back, until a new edit changes a
+> text.
 
 ## Context
 

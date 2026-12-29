@@ -161,7 +161,7 @@ priority, the tags, the effort, the repeat and the description. Only the title
 is needed. You can reach every field on a screen of 20 columns or more.
 
 Every form has two modes. On a line, the label of a field has the focus, and no
-key changes a text. There, `↓` or `j` goes to the next line, `↑` or `k` to the
+key types a text. There, `↓` or `j` goes to the next line, `↑` or `k` to the
 line before, `g` or `home` to the first line, and `G` or `end` to the last one.
 In a field, you edit its text. The form of a new task, of a new subtask and of
 a note opens in its first field, and the form of an edit opens on its first
@@ -170,6 +170,15 @@ the field. If you type a letter that has no action there, or paste a text, the
 form names `enter`. `ctrl+s` saves from a line and from a field. An `enter`
 never saves a form. If a key takes you out of a field with a change that is not
 saved, the last row of the screen names the field and `ctrl+s`.
+
+On a line, `u` or `ctrl+z` undoes the last edit of the form, and `ctrl+r` or
+`ctrl+y` redoes the edit that you undid. One step is all that you change in a
+field before you leave it. The cursor goes to the line of the field, and the
+last row of the screen names it. A new change of a text ends the redo. An undo
+changes only the open form, never the list or the journal. If a save writes
+nothing because the task changed in the meantime, the form drops all steps, so
+no undo brings back a text that another writer replaced. After another refusal,
+the steps stay.
 
 | Key in the form | Action |
 | --- | --- |
@@ -257,7 +266,9 @@ character, the box can show another number of spaces. A stored description can
 hold a character that the box shows as a line break, such as a form feed. In
 the form of `e` or `E`, a change of the description makes a line break of it,
 and a note of the form says so before. A line that the list would read as
-something else, such as `- [ ] a step`, is refused.
+something else, such as `- [ ] a step`, is refused. In the box, `ctrl+z` and
+`ctrl+y` undo and redo a part of what you typed. On a line, an undo takes a
+whole edit of the box back.
 
 An `E` opens the same form for the subtask under the cursor, without the
 priority, because a subtask takes none. The write changes that subtask alone,
