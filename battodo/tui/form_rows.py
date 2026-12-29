@@ -78,6 +78,12 @@ class FormRows:
         for row, field in zip(self, fields):
             row.show(field)
 
+    def forget(self) -> None:
+        """Drop each edit: an undo could bring a replaced text back."""
+        self._steps = Steps()
+        for row in self:
+            row.forget()
+
     def note_focus(self) -> None:
         """Keep the edit that a move of the focus ends as one step."""
         self._steps.move(self._edited_name, self.texts)

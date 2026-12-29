@@ -533,6 +533,7 @@ class FormScreen(FreshScreen[None]):
         if not outcome.written:
             self._refuse(outcome.field)
         if outcome.asks:
+            self._rows.forget()
             # The user has not seen the new target yet.
             self._shown_at = inf
             self.call_after_refresh(self._ask_again)

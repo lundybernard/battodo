@@ -170,6 +170,10 @@ class FormBox(TextArea):
         self.load_text(text)
         self._go_to_end()
 
+    def forget(self) -> None:
+        """Drop each edit that the undo of the box would take back."""
+        self.history.clear()
+
     def _set_document(self, text: str, language: str | None) -> None:
         """Hold the text in a `_ShownDocument`: the base takes a plain one.
 

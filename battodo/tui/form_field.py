@@ -123,6 +123,10 @@ class FormRow(Horizontal):
         # Textual scrolls to no widget that has the focus already.
         self.screen.scroll_to_widget(self._label, animate=False)
 
+    def forget(self) -> None:
+        """Drop each edit that the field keeps for an undo of its own."""
+        self._input.forget()
+
     def mark(self, *, refused: bool) -> None:
         """Mark a refused field and go to its line, or take the mark away."""
         self._label.update(Content(f'{self.field.label}{" !" * refused}'))
@@ -209,6 +213,9 @@ class FormField(Input):
         """Put a raw text back in the field, with the cursor at its end."""
         self.value = text
         self.cursor_position = len(text)
+
+    def forget(self) -> None:
+        """Do nothing: a field of one line has no undo of its own."""
 
     def on_key(self, event: Key) -> None:
         """Give the key to the form before the field types it."""
