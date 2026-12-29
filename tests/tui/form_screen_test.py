@@ -410,6 +410,22 @@ class ReceiveTests(TestCase):
                 t.assertEqual(form._say.mock_calls, said)
                 form._end_line.assert_not_called()
 
+        # A save key that is too early keeps only a line about another key.
+        wait = 'Wait 1 second without a key, then press ctrl+s again.'
+        for name, line, hint in (
+            ('an empty row', '', wait),
+            ('the line of an undo', 'undone', wait),
+            ('another line', 'the last hint', 'the last hint'),
+        ):
+            with t.subTest('a dropped save', over=name):
+                form = receiving_form(Role.DROP)
+                form._step_line = 'undone'
+                form._message_row.say(line)
+
+                form._receive(form_field(), save)
+
+                t.assertEqual(form._message_row.line, hint)
+
         # A line break waits, and its space comes before the next text.
         for name, event, ends in (
             ('a key that can be a line break', enter, True),
