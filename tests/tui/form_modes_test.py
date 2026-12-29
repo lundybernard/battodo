@@ -4,7 +4,7 @@ from typing import Any
 from unittest import IsolatedAsyncioTestCase, TestCase
 from unittest.mock import patch
 
-from textual.events import Paste
+from textual.events import AppBlur, AppFocus, Paste
 from textual.pilot import Pilot
 
 from battodo.tui.forms import FormScreen
@@ -514,6 +514,23 @@ class RefusedTests(IsolatedAsyncioTestCase):
         # The refusal names no field, so the line of the last edit has it.
         t.assertEqual(before[:2], ['a', 'b'])
         t.assertEqual(ret, (1, False, before))
+
+    async def test_no_focus(t) -> None:
+        app, start = todo_app(t, t.source), after_real_keys()
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await edit_field(pilot, *FIELDS['an edit of a task'], 'j')
+            # The terminal loses the focus while the key of the save waits.
+            with patch('battodo.tui.keys._BURST', 0.25):
+                await press_at(pilot, start, 'ctrl+s')
+                app.post_message(AppBlur())
+                await unchanged(pilot)
+            ret = [(focused(app), in_field(app))]
+            app.post_message(AppFocus())
+            await unchanged(pilot)
+            ret.append((focused(app), in_field(app)))
+
+        t.assertEqual(ret, [(0, False)] * 2)
 
 
 def bind_form(t: TestCase) -> None:
