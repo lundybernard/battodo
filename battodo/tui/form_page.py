@@ -203,6 +203,16 @@ class FormPage(ABC, Generic[C]):
         return False
 
     @property
+    def is_bare_scratch(self) -> bool:
+        """Whether a save drops the task, and the user changed nothing else."""
+        return False
+
+    @property
+    def save_question(self) -> str:
+        """What a command line says before a save that closes a task."""
+        return ''
+
+    @property
     def fields(self) -> tuple[Field, ...]:
         """The fields, from the top down."""
         return tuple(self._field(name) for name in FORMS[self._row])

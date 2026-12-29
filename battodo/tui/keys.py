@@ -83,6 +83,12 @@ class FormKeys:
     _is_typed = False
     # When the last letter that did nothing came, until a save asks again.
     _stray_time = -inf
+    # Whether such a letter came soon before the key that opened the command
+    # line: the letters of a command that saves do not count.
+    _follows_stray = False
+    # When the last Enter came for which the open line asked once more before
+    # a save.
+    _held_back = -inf
 
     @property
     def wait(self) -> float:
@@ -194,6 +200,18 @@ class FormKeys:
         # repeat of it.
         self._last_name, self._is_typed = _LINE_FEED, True
         return runs
+
+    def saves(self, *, asks: bool) -> bool:
+        """Whether a command that saves does so at its last key.
+
+        If not, the line of the command asks for one more Enter.
+
+        Parameters
+        ----------
+        asks : bool
+            Whether the form asks once before each save by a command.
+        """
+        return False
 
     def end_command(self, name: str) -> None:
         """Keep the key that closed the command line.

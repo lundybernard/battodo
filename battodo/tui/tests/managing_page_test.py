@@ -41,7 +41,12 @@ class ManagingPageTests(TestCase):
             ],
             text=t.texts.__getitem__,
             stored_text=t.stored.__getitem__,
-            end=Mock(spec=['closes'], closes=True),
+            end=Mock(
+                spec=['closes', 'scratch', 'word'],
+                closes=True,
+                scratch=False,
+                word='done',
+            ),
             date='2026-08-05',
             today='2026-08-05',
             has_change=True,
@@ -105,6 +110,26 @@ class ManagingPageTests(TestCase):
     def test_closes(t) -> None:
         ret = t.page.closes
         t.assertIs(ret, True)
+
+    def test_is_bare_scratch(t) -> None:
+        for label, scratch, changed, expected in (
+            ('a scratch', True, {}, True),
+            ('a scratch by the outcome', True, {'outcome': 'scratched'}, True),
+            ('a scratch with a day', True, {'date': 'x'}, False),
+            ('another outcome', False, {}, False),
+        ):
+            with t.subTest(label):
+                texts = {**t.stored, **changed}
+                t.change.end.scratch = scratch
+                t.change.text = texts.__getitem__
+
+                ret = t.page.is_bare_scratch
+
+                t.assertIs(ret, expected)
+
+    def test_save_question(t) -> None:
+        ret = t.page.save_question
+        t.assertEqual(ret, "done? enter saves. Task: 'A\ufffdtask'")
 
     def test_save_again(t) -> None:
         ret = t.page.save_again('a key')

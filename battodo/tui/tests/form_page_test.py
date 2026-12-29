@@ -37,7 +37,7 @@ def use_keys(t: TestCase, module: str = 'form_page') -> None:
             f'battodo.tui.{module}.said',
             autospec=True,
             side_effect=lambda text: text.format(
-                save='ctrl+s', leave='escape'
+                save='ctrl+s', leave='escape', end_line='enter'
             ),
         )
     )
@@ -158,6 +158,14 @@ class FormPageTests(TestCase):
     def test_closes(t) -> None:
         ret = t.page.closes
         t.assertIs(ret, False)
+
+    def test_is_bare_scratch(t) -> None:
+        ret = t.page.is_bare_scratch
+        t.assertIs(ret, False)
+
+    def test_save_question(t) -> None:
+        ret = t.page.save_question
+        t.assertEqual(ret, '')
 
     def test_writer(t) -> None:
         ret = t.page.writer

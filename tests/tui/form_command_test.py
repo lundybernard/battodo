@@ -48,8 +48,8 @@ LINES = {
 }
 # The name of an action is no command.
 NO_COMMANDS = ('foo', 'qfoo', 'Q', ' q', 'dismiss', 'leave_unchanged')
-# These commands do not exist yet.
-LATER = ('w', 'x', 'wq', 'wq!', 'x!')
+# These commands do not exist.
+LATER = ('w', 'wq!', 'x!')
 UP_REFUSED = 'Not saved. :q! drops the change, ctrl+s saves it.'
 QUIT_REFUSED = 'A change is not saved. :qa! quits without it.'
 ASKS_TO_QUIT = (

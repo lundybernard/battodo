@@ -169,6 +169,7 @@ class HeadingsTests(TestCase):
             ),
             'help_shows': 'This page is the help. {go_up} goes back.',
             'command_again': 'Press {end_line} again to run it.',
+            'save_question': '{outcome}? {end_line} saves. {kind}: {task}',
             'command_cut': (
                 'The command did not run: a key came too soon. Press {command}'
                 ' to type it again.'

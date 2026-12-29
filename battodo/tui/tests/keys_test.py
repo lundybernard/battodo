@@ -1,3 +1,4 @@
+from math import inf
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -277,6 +278,18 @@ class FormKeysTests(TestCase):
         t.keys.start_command(5.0)
         t.assertEqual((t.keys._last_time, t.keys._is_typed), (5.0, False))
 
+        for label, stray, expected in (
+            ('a letter 2 seconds before', 3.0, False),
+            ('a letter soon before', 3.25, True),
+        ):
+            with t.subTest(label):
+                t.keys._stray_time, t.keys._held_back = stray, 4.0
+
+                t.keys.start_command(5.0)
+
+                t.assertIs(t.keys._follows_stray, expected)
+                t.assertEqual(t.keys._held_back, -inf)
+
     def test_note_command(t) -> None:
         # Each word before a time is a key, and `:` starts a command.
         for label, text, expected in (
@@ -323,6 +336,45 @@ class FormKeysTests(TestCase):
                         ret.append(runs)
 
                 t.assertEqual(ret, expected)
+
+        # An Enter runs nothing soon after one that asked before a save. An
+        # edit takes the question off the line.
+        for label, name, time, runs_it, held in (
+            ('a held Enter', 'enter', 5.75, False, 5.75),
+            ('a second Enter', 'enter', 6.0, True, 5.0),
+            ('an edit', 'backspace', 6.0, False, -inf),
+        ):
+            with t.subTest(label):
+                keys = FormKeys()
+                keys._is_typed, keys._held_back = True, 5.0
+
+                runs = keys.note_command(name, time, types=False)
+
+                t.assertEqual((runs, keys._held_back), (runs_it, held))
+
+    def test_saves(t) -> None:
+        # The last key came at the time 5.0.
+        for label, follows, held, send_from, asks, expected in (
+            ('a command alone', False, -inf, -inf, False, True),
+            ('a letter before it', True, -inf, -inf, False, False),
+            ('a form that asks', False, -inf, -inf, True, False),
+            ('a letter, and the line asked', True, 3.0, -inf, False, True),
+            ('a form that asked', False, 3.0, -inf, True, True),
+            ('soon after a question', False, -inf, 5.25, False, False),
+            ('the same, and the line asked', False, 3.0, 5.25, True, False),
+            ('a time after a question', False, -inf, 5.0, False, True),
+        ):
+            with t.subTest(label):
+                t.keys._last_time, t.keys._stray_time = 5.0, 4.0
+                t.keys._follows_stray, t.keys._held_back = follows, held
+                t.keys._send_from = send_from
+
+                ret = t.keys.saves(asks=asks)
+
+                t.assertIs(ret, expected)
+                # The letters of a command that ran did something.
+                times = (t.keys._stray_time, t.keys._held_back)
+                t.assertEqual(times, (-inf, held) if expected else (4.0, 5.0))
 
     def test_end_command(t) -> None:
         # The line feed is what `note_command` keeps for an Enter.
