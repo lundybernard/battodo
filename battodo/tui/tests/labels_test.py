@@ -131,6 +131,9 @@ class HeadingsTests(TestCase):
                 'Press {next_choice} or {previous_choice} to choose. {save}'
                 ' saves.'
             ),
+            'early_click': (
+                'This form just opened. Wait, then press {save} again.'
+            ),
             'no_undo': 'This form has no edit to undo.',
             'no_redo': 'This form has no edit to redo.',
             'read_again': 'The source is read again.',
