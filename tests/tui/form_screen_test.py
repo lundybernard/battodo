@@ -1,5 +1,6 @@
 """Tests of the methods of a form, without a running application."""
 
+from functools import partial
 from math import inf
 from typing import Any
 from unittest import TestCase
@@ -14,7 +15,7 @@ from battodo.tui.form_box import FormBox, FormScroll
 from battodo.tui.form_field import Field, FormField
 from battodo.tui.forms import FormKeys, FormPage, FormScreen, Role, Session
 from battodo.tui.tests.pinned_labels import pin_labels
-from tests.pinned_keys import pin_keys
+from tests.pinned_keys import PINNED, pin_keys
 
 
 def form_screen() -> FormScreen:
@@ -249,6 +250,10 @@ ACTIONS = (
     'action_redo',
     'action_edit_line',
     'action_send',
+    'action_command',
+    'action_help',
+    'action_next_choice',
+    'action_previous_choice',
 )
 
 
@@ -278,6 +283,8 @@ class LineTests(TestCase):
             ('enter', '\r', Role.START, 'action_edit_line'),
             ('e', 'e', Role.START, 'action_edit_line'),
             ('ctrl+s', '\x13', Role.SEND, 'action_send'),
+            ('colon', ':', Role.PASS, 'action_command'),
+            ('question_mark', '?', Role.PASS, 'action_help'),
         ):
             with t.subTest('a key with an action', key=name):
                 form = line_form()
@@ -304,6 +311,25 @@ class LineTests(TestCase):
                 t.assertIs(ret, goes_on)
                 t.assertEqual(used(form), [])
 
+        # Only a line with a choice takes the keys of a choice.
+        for name, character, action in (
+            ('right', None, 'action_next_choice'),
+            ('l', 'l', 'action_next_choice'),
+            ('left', None, 'action_previous_choice'),
+            ('h', 'h', 'action_previous_choice'),
+        ):
+            for has_choice, actions, goes_on in (
+                (True, [action], False),
+                (False, [], character is None),
+            ):
+                with t.subTest('a choice', key=name, has_choice=has_choice):
+                    form = line_form(has_choice=has_choice)
+
+                    ret = form._navigate(Key(name, character), Role.PASS)
+
+                    t.assertIs(ret, goes_on)
+                    t.assertEqual(used(form), actions)
+
         # The form shows the hint of the key, and notes a text that did nothing.
         save, again = Key('ctrl+s', '\x13'), 'save again: ctrl+s'
         for label, event, role, hint, is_noted in (
@@ -311,6 +337,7 @@ class LineTests(TestCase):
             ('undo in a text', Key('u', 'u'), Role.BREAK, EDIT_FIRST, True),
             ('a save in a text', save, Role.BREAK, again, False),
             ('a move', Key('j', 'j'), Role.PASS, '', False),
+            ('the help', Key('question_mark', '?'), Role.PASS, '', True),
         ):
             with t.subTest('hint', event=label):
                 form = line_form()
@@ -322,6 +349,29 @@ class LineTests(TestCase):
                 t.assertEqual(form._message_row.line, hint)
                 noted = [call(event.time)] if is_noted else []
                 t.assertEqual(form.note_stray.mock_calls, noted)
+
+        # A key in two rows of the table starts both actions, in this order.
+        save_and_last = ['action_send', 'action_last_line']
+        for keys, event, role, expected in (
+            (
+                {'down': ('l',)},
+                Key('l', 'l'),
+                Role.PASS,
+                ['action_next_field', 'action_next_choice'],
+            ),
+            ({'last': ('ctrl+s',)}, save, Role.SEND, save_and_last),
+        ):
+            with t.subTest('a key of two actions', keys=keys):
+                pin_keys(t, {**PINNED, **keys})
+                form = line_form(has_choice=True)
+                order: list[str] = []
+                for action in expected:
+                    started = partial(order.append, action)
+                    getattr(form, action).side_effect = started
+
+                form._navigate(event, role)
+
+                t.assertEqual(order, expected)
 
     def test__line_hint(t) -> None:
         enter, save = Key('enter', '\r'), Key('ctrl+s', '\x13')
@@ -344,10 +394,58 @@ class LineTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+        choose = 'Press right or left to choose. ctrl+s saves.'
+        for label, event, role, expected in (
+            ('a letter', a_letter(), Role.PASS, choose),
+            ('a letter in a paste', Key('u', 'u'), Role.BREAK, choose),
+            ('a key that edits a line', Key('e', 'e'), Role.START, choose),
+            ('a marked paste', Paste('text'), Role.PASS, choose),
+            ('a key that chooses', Key('l', 'l'), Role.PASS, ''),
+        ):
+            with t.subTest('a line with a choice', event=label):
+                form = line_form(has_choice=True)
 
-def line_form() -> Any:
+                ret = form._line_hint(event, role)
+
+                t.assertEqual(ret, expected)
+
+        cut = (
+            'The command did not run: a key came too soon. Press : to type it '
+            'again.'
+        )
+        with t.subTest('a key that stops a command'):
+            form = line_form()
+            form._is_cut = True
+
+            ret = form._line_hint(Key('j', 'j'), Role.PASS)
+
+            t.assertEqual(ret, cut)
+
+        # A letter that does nothing leaves two lines on the last row.
+        edits = Key('e', 'e')
+        for label, shown, event, role, expected in (
+            ('a letter, an undo', 'undone', a_letter(), Role.PASS, 'undone'),
+            ('a letter, a cut command', cut, a_letter(), Role.PASS, cut),
+            ('a letter, a hint', 'a hint', a_letter(), Role.PASS, choose),
+            ('a paste, an undo', 'undone', Paste('text'), Role.PASS, choose),
+            ('an edit, an undo', 'undone', edits, Role.START, choose),
+        ):
+            with t.subTest('a line that shows', event=label):
+                form = line_form(has_choice=True)
+                form._step_line = 'undone'
+                form._message_row.say(shown)
+
+                ret = form._line_hint(event, role)
+
+                t.assertEqual(ret, expected)
+
+
+def line_form(*, has_choice: bool = False) -> Any:
     """A form on a line, with mocks for what a key can do there."""
     form: Any = form_screen()
+    if has_choice:
+        row = Mock(spec=['has_choices', 'has_focus_within'])
+        form._rows._rows = [row]
     form._broken = (form_field(), (3, 3))
     form._page.save_again.side_effect = 'save again: {}'.format
     for name in ACTIONS:
