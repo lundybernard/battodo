@@ -1,7 +1,16 @@
 from unittest import TestCase
 from unittest.mock import patch
 
-from ..key_table import Act, names, said, shown_key
+from ..key_table import (
+    COMMANDS,
+    TABLE,
+    Act,
+    Command,
+    command_row,
+    names,
+    said,
+    shown_key,
+)
 
 SRC = 'battodo.tui.key_table'
 
@@ -41,11 +50,30 @@ class ActTests(TestCase):
             t.assertEqual(ret, ('shown', 'fixed'))
 
 
+class CommandsTests(TestCase):
+    """Unit tests for battodo.tui.key_table.COMMANDS."""
+
+    def test_rows(t) -> None:
+        ret = COMMANDS.keys() & TABLE.keys()
+        t.assertEqual(ret, set())
+
+    def test_names(t) -> None:
+        # Two rows with one name: the second one would never run.
+        every = [name for each in COMMANDS.values() for name in each.names]
+        ret = [name for name in every if every.count(name) > 1]
+        t.assertEqual(ret, [])
+
+
 # A key table of three rows, for the functions that read `TABLE`.
 ROWS = {
     'one': Act(('a', 'b'), 'One', 'the first action', ('c',)),
     'two': Act((), 'Two', 'the second action', ('d',)),
     'three': Act(('question_mark',), 'Three', 'the third action'),
+}
+# A command table of two rows, for the functions that read `COMMANDS`.
+COMMAND_ROWS = {
+    'four': Command(('wq', 'x'), 'the fourth action'),
+    'five': Command(('w',), 'the fifth action'),
 }
 
 
@@ -64,13 +92,36 @@ class NamesTests(TestCase):
                 t.assertEqual(ret, expected)
 
 
+@patch(f'{SRC}.COMMANDS', COMMAND_ROWS)
+class CommandRowTests(TestCase):
+    """Unit tests for battodo.tui.key_table.command_row."""
+
+    def test_command_row(t) -> None:
+        for typed, expected in (
+            ('wq', 'four'),
+            ('x', 'four'),
+            ('w', 'five'),
+            ('', ''),
+            ('wqa', ''),
+            ('q', ''),
+            ('W', ''),
+            (' w', ''),
+            ('five', ''),
+        ):
+            with t.subTest(typed):
+                ret = command_row(typed)
+                t.assertEqual(ret, expected)
+
+
 @patch(f'{SRC}.TABLE', ROWS)
+@patch(f'{SRC}.COMMANDS', COMMAND_ROWS)
 class SaidTests(TestCase):
     """Unit tests for battodo.tui.key_table.said."""
 
     def test_said(t) -> None:
-        ret = said('press {one} or {three}, or {two} to go back')
-        t.assertEqual(ret, 'press a or ?, or d to go back')
+        text = 'press {one} or {three}, or {two} to go back, or type {four}'
+        ret = said(text)
+        t.assertEqual(ret, 'press a or ?, or d to go back, or type :wq')
 
 
 class ShownKeyTests(TestCase):

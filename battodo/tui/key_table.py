@@ -1,8 +1,9 @@
-"""The keys of the terminal UI, one row per action.
+"""The keys and the commands of the terminal UI, one row per action.
 
-A change of a key is a change of its row. The bindings, the footer, the help,
-the hints and the time guards read the rows. This module imports no Textual,
-and no module of battodo.
+A change of a key or of the name of a command is a change of its row. The
+bindings, the footer, the help, the hints and the time guards read the rows of
+the keys, and the command line those of the commands. This module imports no
+Textual, and no module of battodo.
 """
 
 from dataclasses import dataclass
@@ -131,6 +132,9 @@ TABLE = {
         ('K',), 'Banner up', 'scroll a long message at the top up'
     ),
     'read_again': Act(('r',), 'Read again', 'read the source again'),
+    'command': Act(
+        ('colon',), 'Command', 'type a command, then press enter to run it'
+    ),
     'help': Act(
         ('question_mark',),
         'Help',
@@ -201,6 +205,30 @@ TABLE = {
         ('ctrl+up',), 'Banner up', 'scroll a long message at the top up'
     ),
 }
+
+
+@dataclass(frozen=True)
+class Command:
+    """One command of the command line, which `:` opens.
+
+    Parameters
+    ----------
+    names : tuple[str, ...]
+        The texts that the user can type for it, without the `:`. A hint shows
+        the first one.
+    does : str
+        What the command does, for a list of the commands.
+    """
+
+    names: tuple[str, ...]
+    does: str
+
+
+# No row has the name of a row of `TABLE`, because `said` reads both.
+COMMANDS = {
+    'go_up': Command(('q',), 'go up one page'),
+    'show_help': Command(('h', 'help'), 'show the keys of the page'),
+}
 # Each punctuation character, by the name that Textual gives its key: the one
 # of Unicode, but for six of them.
 _CHARACTERS = {
@@ -226,18 +254,33 @@ def names(*rows: str) -> tuple[str, ...]:
     return tuple(name for row in rows for name in TABLE[row].names)
 
 
+def command_row(typed: str) -> str:
+    """The name of the row of a command, or an empty text for no command.
+
+    Parameters
+    ----------
+    typed : str
+        The whole text that the user typed, without the `:`.
+    """
+    return ''
+
+
 def said(text: str) -> str:
-    """A text of the program, with the key of each action that it names.
+    """A text of the program, with each key and each command that it names.
 
     Parameters
     ----------
     text : str
-        A constant text, such as `'press {edit} again'`. A stored text can
-        hold a brace, so it never passes here.
+        A constant text, such as `'press {edit} again'`. A stored or a typed
+        text can hold a brace, so it never passes here.
     """
-    return text.format_map(
-        {row: shown_key(act.names[0]) for row, act in TABLE.items()}
-    )
+    return text.format_map(_shown_names())
+
+
+def _shown_names() -> dict[str, str]:
+    """What a text shows for each row that it can name."""
+    keys = {row: shown_key(act.names[0]) for row, act in TABLE.items()}
+    return keys | dict.fromkeys(COMMANDS, '')
 
 
 def shown_key(name: str) -> str:

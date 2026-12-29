@@ -157,6 +157,7 @@ HELP = """\
  k/↑        move up
  g/home     go to the first line
  G/end      go to the last line
+ :          type a command, then press enter to run it
  r          read the source again
  J          scroll a long message at the top down
  K          scroll a long message at the top up
@@ -292,7 +293,7 @@ class LookTests(IsolatedAsyncioTestCase):
         t.assertEqual(ret, HISTORY)
 
     async def test_help(t) -> None:
-        async with t.app.run_test(size=(80, 25)) as pilot:
+        async with t.app.run_test(size=(80, 26)) as pilot:
             await pilot.press('j', 'enter', '?')
             ret = page(t.app)
 

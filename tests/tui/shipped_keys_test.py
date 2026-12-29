@@ -25,7 +25,15 @@ from .form_fields import no_burst, typed
 from .outline_test import TASK, THREE
 
 LINES = ('down', 'up', 'first', 'last')
-PAGE = (*LINES, 'banner_down', 'banner_up', 'read_again', 'help', 'quit')
+PAGE = (
+    *LINES,
+    'banner_down',
+    'banner_up',
+    'read_again',
+    'command',
+    'help',
+    'quit',
+)
 FORM = (
     'form_banner_down',
     'form_banner_up',
@@ -75,7 +83,15 @@ PAGES = {
     'history': (('down', 'enter', 'history'), (*PAGE, 'back')),
     'help': (
         ('help',),
-        (*LINES, 'banner_down', 'banner_up', 'back', 'help', 'quit'),
+        (
+            *LINES,
+            'banner_down',
+            'banner_up',
+            'command',
+            'back',
+            'help',
+            'quit',
+        ),
     ),
     'question': (
         ('down', 'enter', 'last', 'tick'),

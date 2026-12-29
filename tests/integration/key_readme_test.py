@@ -14,6 +14,7 @@ SIGNS = {
     'up': '↑',
     'left': '←',
     'right': '→',
+    'colon': ':',
     'question_mark': '?',
 }
 

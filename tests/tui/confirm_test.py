@@ -128,7 +128,7 @@ class ConfirmTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
         key = Key('y', 'y')
 
-        app.on_key(key)
+        await app.on_key(key)
 
         t.assertTrue(key._no_default_action)
 

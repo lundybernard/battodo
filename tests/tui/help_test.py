@@ -273,42 +273,42 @@ class HelpScreenTests(IsolatedAsyncioTestCase):
         for label, drag, widths, expected in (
             (
                 'a whole line that wraps',
-                ((0, 14), (37, 16)),
+                ((0, 16), (37, 18)),
                 [40],
                 (
                     'o       open the form of a new task, or on a task that '
                     'of a new subtask'
                 ),
             ),
-            ('a part of one row', ((8, 22), (11, 22)), [40], 'list'),
+            ('a part of one row', ((8, 24), (11, 24)), [40], 'list'),
             (
                 'across a wrap',
-                ((15, 7), (10, 8)),
+                ((15, 9), (10, 10)),
                 [40],
                 'a long message at the top',
             ),
             (
                 'across two lines of the text',
-                ((8, 8), (13, 9)),
+                ((8, 10), (13, 11)),
                 [40],
                 'top down\nK       scroll',
             ),
-            ('the last row', ((0, 28), (37, 28)), [40], 'ctrl+c copies it'),
+            ('the last row', ((0, 30), (37, 30)), [40], 'ctrl+c copies it'),
             (
                 'to a place behind the end of a row',
-                ((8, 23), (37, 24)),
+                ((8, 25), (37, 26)),
                 [40],
                 'show the keys of the page, or go back from them',
             ),
             (
                 'rows that are gone from a wider screen',
-                ((8, 21), (37, 22)),
+                ((8, 23), (37, 24)),
                 [40, 80],
                 '',
             ),
             (
                 'from a place behind the end of a narrower row',
-                ((60, 9), (10, 10)),
+                ((60, 11), (10, 12)),
                 [80, 40],
                 ' top',
             ),

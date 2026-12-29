@@ -80,6 +80,7 @@ a task under the cursor says so where there is none.
 | `J` | scroll a long message at the top down |
 | `K` | scroll a long message at the top up |
 | `r` | read the source again |
+| `:` | type a command, then press enter to run it |
 | `?` | show the keys of the page, or go back from them |
 | `ctrl+q` or `ctrl+c` | quit. While text is selected, ctrl+c copies it |
 | `y` | in a question: confirm it |

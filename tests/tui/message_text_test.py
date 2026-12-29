@@ -8,7 +8,7 @@ from unittest import IsolatedAsyncioTestCase, TestCase
 from unittest.mock import Mock
 
 from battodo.tui import form_page, forms, question_screen, task_screen
-from battodo.tui.key_table import TABLE
+from battodo.tui.key_table import COMMANDS, TABLE
 from battodo.tui.labels import HEADINGS
 from tests.pinned_keys import quick_tick
 from tests.sources import source_dir, write
@@ -48,7 +48,8 @@ class MessageTextTests(TestCase):
 
     def test_start(t) -> None:
         # A key can be a `:`, so no message starts with the name of a key.
-        starts = (':', *(f'{{{row}}}' for row in TABLE))
+        # The name of a command starts with one.
+        starts = (':', *(f'{{{row}}}' for row in (*TABLE, *COMMANDS)))
         ret = [text for text in TEXTS if text.startswith(starts)]
         t.assertEqual(ret, [])
 

@@ -9,7 +9,7 @@ from dataclasses import replace
 from unittest import TestCase
 from unittest.mock import patch
 
-from battodo.tui.key_table import TABLE
+from battodo.tui.key_table import COMMANDS, TABLE
 
 PINNED = {
     'down': ('j',),
@@ -34,6 +34,7 @@ PINNED = {
     'banner_down': ('J',),
     'banner_up': ('K',),
     'read_again': ('r',),
+    'command': ('colon',),
     'help': ('question_mark',),
     'quit': (),
     'yes': ('y',),
@@ -52,6 +53,8 @@ PINNED = {
     'form_banner_down': ('ctrl+down',),
     'form_banner_up': ('ctrl+up',),
 }
+# The names of each command that the tests type.
+PINNED_COMMANDS = {'go_up': ('q',), 'show_help': ('h', 'help')}
 # Whether the key of the row writes without a form.
 _AT_ONCE = {'tick': False}
 
@@ -59,11 +62,19 @@ _AT_ONCE = {'tick': False}
 def pin_keys(
     t: TestCase, keys: Mapping[str, tuple[str, ...]] = PINNED
 ) -> None:
-    """Give each row of the key table in `keys` these keys, for a test."""
+    """Give each row of the key table in `keys` these keys, for a test.
+
+    Each command gets its pinned names.
+    """
     rows = {row: replace(TABLE[row], keys=each) for row, each in keys.items()}
     for row, each in _AT_ONCE.items():
         rows[row] = replace(rows.get(row, TABLE[row]), at_once=each)
     t.enterContext(patch.dict(TABLE, rows))
+    commands = {
+        row: replace(COMMANDS[row], names=each)
+        for row, each in PINNED_COMMANDS.items()
+    }
+    t.enterContext(patch.dict(COMMANDS, commands))
 
 
 def quick_tick(t: TestCase) -> None:

@@ -112,6 +112,14 @@ PINNED_HEADINGS = {
     'read_again': 'The source is read again.',
     'every_list': 'Every list shows.',
     'lists_of_view': 'The usual lists show again.',
+    'page_commands': (
+        'Commands: {go_up} goes up, {show_help} shows the help. {end_edit}'
+        ' closes this line.'
+    ),
+    'unknown_command': (
+        'Unknown command {typed}. Press {command} to see the commands.'
+    ),
+    'help_shows': 'This page is the help. {go_up} goes back.',
     'no_source': (
         "'{path}' is not a btodo source: run btodo init, or correct source_dir"
     ),

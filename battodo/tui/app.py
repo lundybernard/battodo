@@ -117,7 +117,7 @@ class TodoApp(App[None]):
         self._clicks.add(event)
         self.post_message(event)
 
-    def on_key(self, event: Key) -> None:
+    async def on_key(self, event: Key) -> None:
         """Keep a key from a screen that does not take it.
 
         Every key passes here, but for the keys that a form takes. Textual
