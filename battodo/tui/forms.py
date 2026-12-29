@@ -190,8 +190,17 @@ class FormScreen(CommandScreen):
         self._help.close()
         self._banner.show(short_banner_text(self._session.notices))
 
+    def takes_click(self, key: Key, after: float) -> bool:
+        """Whether the user saw the bottom row `after` seconds before a click.
+
+        The help has a row of its own, and a click on an open command line only
+        closes the line.
+        """
+        covers = self._help.is_open or self.is_commanding
+        return covers or self.is_fresh(key, after=after)
+
     def refuse_click(self) -> None:
-        """Say that a click on the save key came too soon."""
+        """Say that a click on the bottom row came too soon."""
         self._say(said(HEADINGS['early_click']))
 
     def on_key(self, event: Key) -> None:

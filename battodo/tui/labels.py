@@ -124,7 +124,7 @@ HEADINGS = {
     'choose': (
         'Press {next_choice} or {previous_choice} to choose. {save} saves.'
     ),
-    # For a click on the save key of a form that just opened.
+    # For a click on the bottom row of a form right after its rows show.
     'early_click': 'This form just opened. Wait, then press {save} again.',
     # For a save soon after a letter that did nothing, where the save closes a
     # task without another change.

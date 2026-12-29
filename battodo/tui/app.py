@@ -93,16 +93,13 @@ class TodoApp(App[None]):
         A click on the footer sends the key that it shows. With an open command
         line, each click only closes the line.
 
-        A form can open below the pointer, so a click saves only after the
-        time to see the form.
+        A form can open below the pointer, and its rows can show again there.
+        So a click counts only after the time to see them.
         """
         event = Key(key, None)
-        if (
-            key in names('save')
-            and isinstance(self._top, FormScreen)
-            and not self._top.is_fresh(event, after=QUIET)
-        ):
-            self._top.refuse_click()
+        top = self._top
+        if isinstance(top, FormScreen) and not top.takes_click(event, QUIET):
+            top.refuse_click()
             return
         self._clicks.add(event)
         self.post_message(event)
