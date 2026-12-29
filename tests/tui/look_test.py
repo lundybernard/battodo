@@ -159,7 +159,7 @@ HELP = """\
  r          read the source again
  J          scroll a long message at the top down
  K          scroll a long message at the top up
- space      on a task: tick the subtask under the cursor, or open it again
+ space      tick or reopen the subtask under the cursor, or manage the task
  e          on a task: open the form that changes it
  E          on a task: open the form that changes the subtask under the cursor
  n          on a task: open the form that adds a note to it

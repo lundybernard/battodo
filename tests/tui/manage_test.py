@@ -22,6 +22,7 @@ from .closes import (
     close_source,
     exact_paint_time,
     key_at,
+    keys_of,
     paint_after_write,
     settled,
     unchanged,
@@ -399,7 +400,7 @@ class ManageGuardTests(IsolatedAsyncioTestCase):
     async def test_no_save(t) -> None:
         # The line opens the form, and goes on with keys of its lines.
         text = 'send the lamp back and do the last of the taxes\n'
-        line = [{' ': 'space', '\n': 'enter'}.get(each, each) for each in text]
+        line = keys_of(text)
         for label, keys, gap in (
             ('a typed line', line, 0.125),
             ('a paste without a mark', line, 0.001),
@@ -420,7 +421,7 @@ class ManageGuardTests(IsolatedAsyncioTestCase):
                     stands = forms(app)
 
                 t.assertEqual(ret, ([], None))
-                t.assertEqual(stands, label != 'a held space')
+                t.assertEqual(stands, 1)
 
     async def test_early_save(t) -> None:
         app = todo_app(t, t.source)

@@ -215,3 +215,8 @@ def key_at(time: float, name: str) -> Key:
     key = Key(name, character if len(character) == 1 else None)
     key.time = time
     return key
+
+
+def keys_of(text: str) -> list[str]:
+    """The name of the key for each character of `text`."""
+    return [{' ': 'space', '\n': 'enter'}.get(each, each) for each in text]

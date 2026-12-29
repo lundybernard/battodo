@@ -30,13 +30,8 @@ SECOND = 'Press space a second time, after 1 second without a key.'
 NO_LINE = 'No list or task is under the cursor.'
 EVERY = 'Every list shows.'
 VIEW = 'The usual lists show again.'
-NO_SUBTASK = 'This task has no subtask to tick.'
 READ = 'The source is read again.'
 NO_PASTE = 'Nothing is pasted: a page takes no text.'
-NO_ID = (
-    "'A task' takes no change here: it has no id. On the command line, a note "
-    "gives it one: btodo task '<a part of its title>' note '<a note>'"
-)
 TICKED = THREE[2].replace('[ ]', '[x]')
 # The keys that open each page that takes `r`.
 PAGES = {
@@ -88,6 +83,18 @@ class WaitHintTests(IsolatedAsyncioTestCase):
 
                 t.assertEqual(ret, expected)
                 t.assertEqual(count, 1)
+
+    async def test_refusal_goes(t) -> None:
+        write(t.source, 'a-list', TASK, '  - [ ] One')
+        app = todo_app(t, t.source)
+        keys = ((0, 'E'), (0.25, 'space'))
+
+        async with app.run_test(size=(200, 24)) as pilot:
+            await pilot.press('j', 'enter')
+            ret = await t.lines(pilot, '#message', keys)
+            stands = app.screen.query_one('#banner').display
+
+        t.assertEqual((ret, stands), (['', TEXT], False))
 
     async def test_yes(t) -> None:
         write(t.source, 'a-list', TASK, TICKED)
@@ -239,48 +246,8 @@ class WaitHintTests(IsolatedAsyncioTestCase):
 
                 t.assertEqual(ret, expected)
 
-    async def test_no_subtask(t) -> None:
-        for label, opens, keys, expected in (
-            (
-                'a space that the page takes',
-                'enter',
-                ((5, 'space'), (6, 'j'), (8.5, 'space')),
-                [NO_SUBTASK, '', NO_SUBTASK],
-            ),
-            # The user holds the second one.
-            (
-                'a space that the guard keeps',
-                'l',
-                ((5, 'r'), (5.25, 'space'), (5.5, 'space')),
-                [READ, NO_SUBTASK, NO_SUBTASK],
-            ),
-        ):
-            with t.subTest(label):
-                source = source_dir(t)
-                write(source, 'a-list', TASK)
-                app = todo_app(t, source)
-
-                async with app.run_test(size=(80, 24)) as pilot:
-                    await pilot.press('j')
-                    await t.press(pilot, 0, opens)
-                    ret = await t.lines(pilot, '#message', keys)
-
-                t.assertEqual(ret, expected)
-
-    async def test_refusal_stays(t) -> None:
-        write(t.source, 'a-list', '- [ ] A task')
-        app = todo_app(t, t.source)
-        keys = ((0, 'e'), (0.25, 'space'))
-
-        async with app.run_test(size=(200, 24)) as pilot:
-            await pilot.press('j', 'enter')
-            ret = await t.lines(pilot, '#banner', keys)
-            line = shown(app, '#message')
-
-        t.assertEqual((ret, line), ([NO_ID, NO_ID], NO_SUBTASK))
-
     async def test_task_gone(t) -> None:
-        # The top of the page says why, for a key that the page takes or not.
+        # The top of the page says why. The key takes the last line away.
         app = todo_app(t, t.source)
         keys = ((0, 'r'), (0.25, 'space'), (3, 'j'), (6, 'space'))
 
@@ -290,7 +257,7 @@ class WaitHintTests(IsolatedAsyncioTestCase):
             ret = await t.lines(pilot, '#message', keys)
             count = len(written(t.source))
 
-        t.assertEqual(ret, [READ, READ, '', ''])
+        t.assertEqual(ret, [READ, '', '', ''])
         t.assertEqual(count, 0)
 
     async def test_read_again(t) -> None:

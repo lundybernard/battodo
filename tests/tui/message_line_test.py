@@ -51,12 +51,8 @@ CASES = {
     'a new read of a history': Case(
         ('j', 'enter', 'i'), 'History', 'r', 'The source is read again.', 'G'
     ),
-    'a task without a subtask': Case(
-        ('G', 'enter'),
-        'Task 49',
-        'space',
-        'This task has no subtask to tick.',
-        'G',
+    'a line that names no task': Case(
+        ('g',), 'A list', 'space', 'Put the cursor on a task first.', 'g'
     ),
     'a tick': Case(
         ('j', 'enter', 'G', 'r'),

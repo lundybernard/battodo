@@ -37,8 +37,23 @@ MODIFIERS = {'alt', 'ctrl', 'hyper', 'meta', 'shift', 'super'}
 # Each page: the actions, or the fixed keys, that open it, and the actions
 # that it has.
 PAGES = {
-    'home': ((), (*PAGE, 'open', 'add', 'every_list', 'how_to_quit')),
-    'list': (('enter',), (*PAGE, 'open', 'add', 'back')),
+    'home': (
+        (),
+        (
+            *PAGE,
+            'open',
+            'add',
+            'tick',
+            'done',
+            'scratch',
+            'every_list',
+            'how_to_quit',
+        ),
+    ),
+    'list': (
+        ('enter',),
+        (*PAGE, 'open', 'add', 'tick', 'done', 'scratch', 'back'),
+    ),
     'task': (
         ('down', 'enter'),
         (

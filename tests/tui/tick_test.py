@@ -128,7 +128,6 @@ class TickTests(IsolatedAsyncioTestCase):
                 "'Two' has 2 open subtasks: tick them first",
             ),
             ('no id', (one, '  - [ ] Two', three), NO_ID),
-            ('no subtask', (), ''),
         ):
             for size in SIZES:
                 with t.subTest(label, size=size):
@@ -258,17 +257,6 @@ class TickGuardTests(IsolatedAsyncioTestCase):
                     t.assertEqual((banner, depth), state)
                     t.assertEqual(written(t.source), [])
 
-    async def test_no_subtask(t) -> None:
-        write(t.source, 'a-list', TASK)
-        app = todo_app(t, t.source)
-
-        async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter', 'a', 'space')
-            await unchanged(pilot)
-            ret = (shown(app, '#banner'), shown(app, '#message'))
-
-        t.assertEqual(ret, ('', 'This task has no subtask to tick.'))
-
     async def test_text_without_lines(t) -> None:
         app = todo_app(t, t.source)
 
@@ -278,9 +266,9 @@ class TickGuardTests(IsolatedAsyncioTestCase):
             # The key arrives before the text has the lines of the page.
             vars(app.screen.query_one('#task'))['_outline'] = ()
             await press_at(pilot, t.start + 0.25, 'space')
-            ret = shown(app, '#message')
+            ret = (shown(app, '#message'), len(app.screen_stack))
 
-        t.assertEqual(ret, '')
+        t.assertEqual(ret, ('', 2))
 
     async def test_after_text(t) -> None:
         app = todo_app(t, t.source)
