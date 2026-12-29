@@ -1,8 +1,12 @@
-"""End-to-end tests of the description of a subtask on the task screen."""
+"""Tests of the description of a subtask on the task screen."""
 
-from unittest import IsolatedAsyncioTestCase
+from unittest import IsolatedAsyncioTestCase, TestCase
+from unittest.mock import Mock, patch
+
+from textual.content import Content
 
 from battodo.tui.app import TodoApp
+from battodo.tui.task_text import Entry, SubtaskRow
 from tests.pinned_keys import quick_tick
 from tests.sources import source_dir, write
 
@@ -206,6 +210,34 @@ class SubtaskRowTests(IsolatedAsyncioTestCase):
             ret = under_cursor(app)
 
         t.assertEqual(ret, ('[ ] One', 'painted'))
+
+
+class ShowTests(TestCase):
+    """Unit tests for battodo.tui.task_text.SubtaskRow.show."""
+
+    @patch('battodo.tui.task_text.marked_line', autospec=True)
+    def test_show(t, marked_line: Mock) -> None:
+        marked_line.return_value = Content('a marked line')
+        row = SubtaskRow()
+        line = Mock(spec=['entry', 'description'])
+        line.entry = Entry('  [ ] ', 'a subtask')
+        for name, text, is_shown in (
+            ('a description', 'a [red]description', True),
+            ('no description', '', False),
+        ):
+            with t.subTest(name):
+                marked_line.reset_mock()
+                line.description = text
+                row.description.display = not is_shown
+
+                row.show(line)
+
+                t.assertEqual(row.content, Content('a marked line'))
+                marked_line.assert_called_once_with(line.entry)
+                t.assertEqual(row.description.visual, Content(text))
+                t.assertIs(row.description.display, is_shown)
+                # The description starts in the column of the subtask text.
+                t.assertEqual(row.description.styles.padding, (0, 0, 0, 6))
 
 
 def subtasks(app: TodoApp) -> list[str]:
