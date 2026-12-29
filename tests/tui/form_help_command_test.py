@@ -16,7 +16,7 @@ from .closes import after_real_keys, key_at, unchanged, written
 from .command_guard_test import FORM
 from .command_line_test import command
 from .form_command_test import CLOSE, EDIT, LINES
-from .form_fields import fill, no_burst
+from .form_fields import fill, focused, no_burst
 from .form_help_test import CHANGED, Held, held, help_lines, panel
 from .go_up_test import pages
 from .last_subtask_form_test import QUESTION
@@ -73,6 +73,25 @@ class FormHelpCommandTests(IsolatedAsyncioTestCase):
                     t.assertNotEqual(ret.lines, [])
                     t.assertEqual(ret, by_key)
         t.assertEqual(written(t.source), [])
+
+    async def test_no_focus(t) -> None:
+        no_burst(t)
+        for steps in (EDIT, CLOSE):
+            with t.subTest(steps):
+                by_key = await t.after(*steps, '?')
+                app = todo_app(t, t.source)
+
+                async with app.run_test(size=(100, 50)) as pilot:
+                    await pilot.press(*steps)
+                    app.screen.set_focus(None)
+                    await pilot.press(*':h', 'enter')
+                    ret = seen(app)
+                    await pilot.press('escape', 'j')
+                    after = (panel(app), focused(app))
+
+                t.assertEqual(ret, by_key)
+                # The first key after the help moves from the first line.
+                t.assertEqual(after, (None, 1))
 
     async def test_question(t) -> None:
         # The next save of a last subtask asks again, as after the `?`.
