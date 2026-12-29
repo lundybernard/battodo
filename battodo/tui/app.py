@@ -259,7 +259,7 @@ class TodoApp(App[None]):
         return self.screen if self.screen_stack else None
 
     def on_page_screen_help_asked(self, event: PageScreen.HelpAsked) -> None:
-        """Show the keys of a page.
+        """Show the keys and the commands of a page.
 
         A second key press can arrive below the help, and it opens nothing.
         """
@@ -267,7 +267,8 @@ class TodoApp(App[None]):
             active = event.screen.active_bindings.values()
             rows = [each.binding.id for each in active]
             page = HelpPage(event.screen.kind, rows, partial(key_text, self))
-            self.push_screen(HelpScreen(self._session, page))
+            commands = event.screen.command_help
+            self.push_screen(HelpScreen(self._session, page, commands))
 
     def on_page_screen_add_asked(self, event: PageScreen.AddAsked) -> None:
         """Show the form of a new task, or the reason for none."""

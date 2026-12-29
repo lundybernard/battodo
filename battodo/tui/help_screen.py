@@ -1,4 +1,4 @@
-"""The screen of the keys of a page: a widget module, as `screens.py` is."""
+"""The screen of the help of a page: a widget module, as `screens.py` is."""
 
 from collections.abc import Mapping
 from typing import ClassVar
@@ -11,10 +11,11 @@ from .help_page import HelpPage
 from .models import short_banner_text
 from .page_screen import Banner, BlockText, PageScreen, TextScroll
 from .session import Session
+from .task_page import Block
 
 
 class HelpScreen(PageScreen):
-    """The keys of the page below."""
+    """The keys and the commands of the page below."""
 
     BINDINGS: ClassVar[list[BindingType]] = [
         bound('back', 'leave'),
@@ -30,10 +31,15 @@ class HelpScreen(PageScreen):
 
     kind = 'help'
 
-    def __init__(self, session: Session, page: HelpPage) -> None:
+    def __init__(
+        self, session: Session, page: HelpPage, commands: Block
+    ) -> None:
         super().__init__(session)
         self._banner = Banner()
-        text = TextScroll(BlockText(page.block, id='help'))
+        text = TextScroll(
+            BlockText(page.block, id='help'),
+            BlockText(commands, id='commands'),
+        )
         self._pane = Vertical(self._banner, text)
 
     def show(self) -> None:

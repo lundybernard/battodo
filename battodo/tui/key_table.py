@@ -280,7 +280,8 @@ class Command:
         The texts that the user can type for it, without the `:`. A hint shows
         the first one.
     does : str
-        What the command does, for a list of the commands.
+        What the command does, for the help. Of commands that do the same on a
+        screen, the help shows the text of the first one.
     is_guarded : bool
         Whether the Enter behind the command does not count right after another
         key, or where all letters came as fast as a paste. The user then
@@ -294,7 +295,9 @@ class Command:
 
 # No row has the name of a row of `TABLE`, because `said` reads both.
 COMMANDS = {
-    'go_up': Command(('q',), 'go up one page'),
+    'go_up': Command(
+        ('q',), 'go up one page. On the home screen, say how to quit'
+    ),
     'drop': Command(
         ('q!',), 'go up one page, and drop a change', is_guarded=True
     ),

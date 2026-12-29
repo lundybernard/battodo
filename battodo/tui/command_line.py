@@ -11,9 +11,11 @@ from textual.widget import Widget
 from textual.widgets import Static
 
 from .fresh_screen import FreshScreen, bound
+from .help_page import CommandList
 from .key_table import COMMANDS, command_row, names, said
 from .labels import HEADINGS
 from .outcome import quoted
+from .task_page import Block
 from .text import one_line
 
 # The key that a click on an open command line sends.
@@ -38,6 +40,11 @@ class CommandScreen(FreshScreen[None]):
     def __init__(self) -> None:
         super().__init__()
         self._command_line = CommandLine(self._commands_hint)
+
+    @property
+    def command_help(self) -> Block:
+        """The commands that do something on the screen, for its help."""
+        return CommandList(self._commands).block
 
     def action_command(self) -> None:
         """Open the command line, with no text."""

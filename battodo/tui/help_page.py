@@ -1,19 +1,22 @@
-"""The `HelpPage`: the keys of the page that the user came from.
+"""The help: the keys of the page that the user came from, and its commands.
 
-This module imports no Textual. The key table gives each key and its text.
+This module imports no Textual. The key table gives each key, each command and
+their texts.
 """
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 
-from .key_table import TABLE
+from .key_table import COMMANDS, TABLE, Command
 from .task_page import Block, Entry
 
-# The heading of the help, by the `kind` of the page that it is for.
+# The heading of the keys, by the `kind` of the page that they are for, and the
+# one of the commands.
 _HEADINGS = {
     'home': 'Help: home screen',
     'list': 'Help: list',
     'task': 'Help: task',
     'history': 'Help: task history',
+    'commands': 'Commands',
 }
 
 
@@ -23,7 +26,7 @@ class HelpPage:
     Parameters
     ----------
     kind : str
-        The kind of the page: a name in `_HEADINGS`.
+        The kind of the page, such as `home`: a name in `_HEADINGS`.
     bindings : Iterable[str | None]
         The id of each active binding of the page, in its order. The id is the
         name of a row of the key table. Other bindings have no line.
@@ -44,20 +47,14 @@ class HelpPage:
     @property
     def block(self) -> Block:
         """The heading, then the keys of each action and what it does."""
-        return Block(_HEADINGS[self._kind], self._entries)
+        return Block(_HEADINGS[self._kind], _Columns(self._lines).entries)
 
     @property
-    def _entries(self) -> tuple[Entry, ...]:
-        """A line for each action, its text in a column of its own."""
-        return tuple(
-            Entry(f'{keys:{self._width}}  ', TABLE[row].help_text)
-            for row, keys in self._keys.items()
-        )
-
-    @property
-    def _width(self) -> int:
-        """The width of the longest keys."""
-        return max(len(keys) for keys in self._keys.values())
+    def _lines(self) -> list[tuple[str, str]]:
+        """The keys of each action, and what it does."""
+        return [
+            (keys, TABLE[row].help_text) for row, keys in self._keys.items()
+        ]
 
     @property
     def _keys(self) -> dict[str, str]:
@@ -85,4 +82,50 @@ class CommandList:
     @property
     def block(self) -> Block:
         """The heading, then the names of each command and what it does."""
-        return Block('', ())
+        return Block(_HEADINGS['commands'], _Columns(self._lines).entries)
+
+    @property
+    def _lines(self) -> list[tuple[str, str]]:
+        """The names of the commands of an action, and the first text."""
+        return [
+            (_typed(commands), commands[0].does)
+            for commands in self._by_action.values()
+        ]
+
+    @property
+    def _by_action(self) -> dict[str, list[Command]]:
+        """The commands of each action, in the order of `COMMANDS`."""
+        found: dict[str, list[Command]] = {}
+        for row, command in COMMANDS.items():
+            if row in self._commands:
+                found.setdefault(self._commands[row], []).append(command)
+        return found
+
+
+class _Columns:
+    """Lines of some names and what they do, each text in one column."""
+
+    def __init__(self, lines: Sequence[tuple[str, str]]) -> None:
+        self._lines = lines
+
+    @property
+    def entries(self) -> tuple[Entry, ...]:
+        """An entry for each line."""
+        return tuple(
+            Entry(f'{names:{self._width}}  ', does)
+            for names, does in self._lines
+        )
+
+    @property
+    def _width(self) -> int:
+        """The width of the longest names."""
+        return max(len(names) for names, _ in self._lines)
+
+
+def _typed(commands: list[Command]) -> str:
+    """Each name of the commands, as the user types it."""
+    return '/'.join(
+        f':{name}'
+        for each in commands
+        for name in each.names
+    )  # fmt: skip

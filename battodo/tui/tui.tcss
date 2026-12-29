@@ -114,6 +114,11 @@ IndentedText {
     height: auto;
 }
 
+/* The commands stand below the keys in the help. */
+#commands {
+    margin-top: 1;
+}
+
 /* The details stand below the headline, which follows the day: `DAY_WIDTH` in
  * `labels.py`. */
 EventScroll > .details {
