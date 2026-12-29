@@ -588,9 +588,12 @@ class FormScreen(CommandScreen):
         """Show the help over the rows, and take the question of a save back.
 
         A key that stops a command opens nothing: the last row says that the
-        command did not run.
+        command did not run. The help lists the keys of the line with the
+        focus, so without a focus the first line gets it.
         """
         if not self._is_cut:
+            if self.focused is None:
+                self.action_first_line()
             self._drop_question()
             self._pauses = self._keys.is_too_soon
             self._help.open(self._help_blocks)
