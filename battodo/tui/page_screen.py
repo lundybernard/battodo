@@ -65,7 +65,10 @@ class PageScreen(CommandScreen):
     _forms: ClassVar[tuple[str, ...]] = ()
     _commands: ClassVar[Mapping[str, str]] = {
         'go_up': 'app.pop_screen',
+        # A page has no change to drop.
+        'drop': 'app.pop_screen',
         'quit_all': 'app.quit',
+        'quit_and_drop': 'app.quit',
         'show_help': 'help',
     }
     # What the page says of the last key, if it can need more than one row.

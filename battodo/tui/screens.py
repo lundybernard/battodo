@@ -159,6 +159,7 @@ class HomeScreen(LineScreen):
     _commands: ClassVar[Mapping[str, str]] = {
         **LineScreen._commands,
         'go_up': 'how_to_quit',
+        'drop': 'how_to_quit',
     }
     _every_list = False
 

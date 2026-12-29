@@ -26,8 +26,7 @@ class CommandScreen(FreshScreen[None]):
     BINDINGS: ClassVar[list[BindingType]] = [
         bound('command', 'command', show=False)
     ]
-    # The action of each row of `COMMANDS`. A command and the key for the same
-    # thing name the same action. Only an action of these ever runs.
+    # The action of each row of `COMMANDS`. Only an action of these ever runs.
     _commands: ClassVar[Mapping[str, str]]
     # The row of `HEADINGS` that names the commands of the screen.
     _commands_hint: ClassVar[str] = 'page_commands'

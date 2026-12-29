@@ -56,12 +56,18 @@ class FormScreen(CommandScreen):
         bound(row, action, show=False) for row, action in _ACTIONS.items()
     ]
     _commands: ClassVar[Mapping[str, str]] = {
-        'go_up': 'leave_unchanged',
+        'go_up': 'go_up',
+        'drop': 'drop',
         'quit_all': 'quit_unchanged',
+        'quit_and_drop': 'quit_and_drop',
     }
     _commands_hint = 'form_commands'
     # The key that waits for the text of a paste.
     _held: HeldKey | None = None
+    # The same, for the last Enter that ran a command.
+    _held_command: HeldKey | None = None
+    # Whether the last key came too soon after that Enter, so nothing ran.
+    _is_cut = False
     # Whether the last key can be a line break: a key of `save` is none.
     _ends = False
     # The place where a line break of a paste waits for the text after it.
@@ -164,8 +170,8 @@ class FormScreen(CommandScreen):
         The key only does that, and takes the question back. After a focus
         report of the terminal, Textual gives the focus back itself, and the
         first key counts. A key that quits does the same as in a field, and
-        the command line takes its keys. Every other key that comes to the
-        form alone does nothing.
+        the command line takes its keys. A key right after a command can stop
+        it. Every other key that comes to the form alone does nothing.
         """
         if event in self._received:
             return
@@ -189,7 +195,12 @@ class FormScreen(CommandScreen):
     def _takes_command(self, key: Key) -> bool:
         """Whether a key that came to the form alone belongs to a command."""
         opens = key.key in names('command') and not self._edits
-        return self.is_commanding or opens
+        return self.is_commanding or opens or self._holds_command
+
+    @property
+    def _holds_command(self) -> bool:
+        """Whether the key that waits ended a command."""
+        return self._held is not None and self._held is self._held_command
 
     def _keep_stray(self, event: Key | Paste) -> None:
         """Keep an event that did nothing, if it is a text."""
@@ -240,8 +251,15 @@ class FormScreen(CommandScreen):
             once=quits and self._asked == 'quit',
         )
         self._settle(row, role)
+        if self._is_cut:
+            self.note_stray(event.time)
         if self._session.writes:
             return quits
+        # The key that waited can also close the form, or end the program.
+        if not (self.is_active and self.is_fresh(event)):
+            if quits:
+                self._quit()
+            return False
         if role is Role.DROP:
             if self._asked or leaves:
                 self._say(self._counted(wait_hint(shown_key(name))))
@@ -291,6 +309,7 @@ class FormScreen(CommandScreen):
             self._keys.end_command(name)
         if action:
             getattr(self, f'action_{action}')()
+            self._held_command = self._held
 
     def _drop_command(self) -> None:
         """Close the command line for a key that saves or quits.
@@ -362,14 +381,19 @@ class FormScreen(CommandScreen):
         return not (self._is_used(name, role) or is_text(event))
 
     def _line_hint(self, event: Key | Paste, role: Role) -> str:
-        """What the form says of a key or a paste that does nothing."""
+        """What the form says of a key or a paste that does nothing.
+
+        A key that stops a command can do something too.
+        """
+        if self._is_cut:
+            return said(HEADINGS['command_cut'])
         if role is Role.BREAK and key_name(event) in names('save'):
             return self._page.save_again(said('{save}'))
         if self._is_idle(event, role):
             refusal = said(HEADINGS[self._refusal(event)])
             if role is Role.START or isinstance(event, Paste):
                 return refusal
-            return self._shown_step or refusal
+            return self._shown_line or refusal
         return ''
 
     def _is_idle(self, event: Key | Paste, role: Role) -> bool:
@@ -379,14 +403,17 @@ class FormScreen(CommandScreen):
         return types or starts or role is Role.BREAK
 
     @property
-    def _shown_step(self) -> str:
-        """The line of the last undo or redo, while the last row shows it.
+    def _shown_line(self) -> str:
+        """The line of an undo, a redo or a cut command, while it shows.
 
-        A letter that does nothing leaves it there, so that the user can read
-        what changed.
+        A letter that does nothing leaves it on the last row, so that the user
+        can read it.
         """
-        if self._message_row.line == self._step_line:
-            return self._step_line
+        if self._message_row.line in (
+            self._step_line,
+            said(HEADINGS['command_cut']),
+        ):
+            return self._message_row.line
         return ''
 
     def _refusal(self, event: Key | Paste) -> str:
@@ -508,6 +535,7 @@ class FormScreen(CommandScreen):
 
         A key that does nothing leaves the timer to run.
         """
+        self._is_cut = self._holds_command and role in _TEXT_ROLES
         if self._held and role in _TEXT_ROLES:
             self._held.drop()
             self._held = None
@@ -554,24 +582,36 @@ class FormScreen(CommandScreen):
 
     def action_leave_unchanged(self) -> None:
         """Go back, but only without a change: the key asks no question."""
-        self._go_unchanged(self.dismiss)
+        self._go_unchanged(self.dismiss, 'form_not_saved')
+
+    def action_go_up(self) -> None:
+        """Do the same for a command, which names the one that drops."""
+        self._go_unchanged(self.dismiss, 'go_up_refused')
+
+    def action_drop(self) -> None:
+        """Go back without a question, unless a key follows at once."""
+        self._hold(self.dismiss)
+
+    def action_quit_and_drop(self) -> None:
+        """Quit without a question, unless a key follows at once."""
+        self._hold(self._quit)
 
     def action_quit_unchanged(self) -> None:
         """Quit as the key does, but only without a change.
 
         A command is no answer to the question of that key.
         """
-        self._go_unchanged(self._quit)
+        self._go_unchanged(self._quit, 'quit_refused')
 
     def _quit(self) -> None:
         """End the program. The keys that still wait do nothing."""
         self._shown_at = inf
         self.app.call_next(self.app.action_quit)
 
-    def _go_unchanged(self, go: Callable[[], object]) -> None:
-        """Do `go`, or say that a change is not saved."""
+    def _go_unchanged(self, go: Callable[[], object], refusal: str) -> None:
+        """Do `go`, or show the row `refusal`: a change is not saved."""
         if self._rows.is_changed:
-            self._say(said(HEADINGS['form_not_saved']))
+            self._say(said(HEADINGS[refusal]))
         else:
             go()
 

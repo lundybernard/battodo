@@ -232,7 +232,13 @@ class Command:
 # No row has the name of a row of `TABLE`, because `said` reads both.
 COMMANDS = {
     'go_up': Command(('q',), 'go up one page'),
+    'drop': Command(
+        ('q!',), 'go up one page, and drop a change', is_guarded=True
+    ),
     'quit_all': Command(('qa',), 'quit', is_guarded=True),
+    'quit_and_drop': Command(
+        ('qa!',), 'quit, and drop a change', is_guarded=True
+    ),
     'show_help': Command(('h', 'help'), 'show the keys of the page'),
 }
 # Each punctuation character, by the name that Textual gives its key: the one
