@@ -294,9 +294,7 @@ class Command:
 
 # No row has the name of a row of `TABLE`, because `said` reads both.
 COMMANDS = {
-    'go_up': Command(
-        ('q',), 'go up one page. On the home screen, say how to quit'
-    ),
+    'go_up': Command(('q',), 'go back. On the home screen, say how to quit'),
     'drop': Command(
         ('q!',), 'go up one page, and drop a change', is_guarded=True
     ),

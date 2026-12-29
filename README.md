@@ -425,7 +425,7 @@ command and press `enter`:
 
 | Command | What it does |
 | --- | --- |
-| `:q` | go up one page. On the home screen, say how to quit |
+| `:q` | go back. On the home screen, say how to quit |
 | `:q!` | go up one page, and drop a change |
 | `:w` | save a change, and stay in the form |
 | `:x` or `:wq` | save a change, and go up one page |
