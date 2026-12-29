@@ -175,6 +175,11 @@ HELP = """\
  h/←/esc/q  go back
  ?          show the keys of the page, or go back from them
  ^q/^c      quit. While text is selected, ctrl+c copies it
+
+ Commands
+ :q/:q!/:x/:wq  go up one page. On the home screen, say how to quit
+ :qa/:qa!       quit
+ :h/:help       show the keys of the page
  h/← Back
 """
 FORM = """\
@@ -293,7 +298,7 @@ class LookTests(IsolatedAsyncioTestCase):
         t.assertEqual(ret, HISTORY)
 
     async def test_help(t) -> None:
-        async with t.app.run_test(size=(80, 26)) as pilot:
+        async with t.app.run_test(size=(80, 31)) as pilot:
             await pilot.press('j', 'enter', '?')
             ret = page(t.app)
 

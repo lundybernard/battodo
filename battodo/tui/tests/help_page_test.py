@@ -1,7 +1,8 @@
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
-from ..help_page import HelpPage
+from ..help_page import CommandList, HelpPage
+from ..key_table import COMMANDS
 
 SRC = 'battodo.tui.help_page'
 
@@ -15,6 +16,18 @@ ROWS = {
     'one': row('the first action', 'a'),
     'two': row('the second action', 'b', 'long', 'c'),
     'unbound': row('an action of another page', 'd'),
+}
+
+
+def command(does: str, *names: str) -> Mock:
+    """A row of a command table."""
+    return Mock(spec=['names', 'does'], names=names, does=does)
+
+
+COMMAND_ROWS = {
+    'one': command('the first text', 'a'),
+    'two': command('the second text', 'b', 'long'),
+    'three': command('the third text', 'c'),
 }
 
 
@@ -67,3 +80,43 @@ class HelpPageTests(TestCase):
                 t.page._kind = kind
                 title = t.page.block.title
                 t.assertEqual(title, expected)
+
+
+@patch.dict(COMMANDS, COMMAND_ROWS, clear=True)
+class CommandListTests(TestCase):
+    """Unit tests for battodo.tui.help_page.CommandList."""
+
+    def setUp(t) -> None:
+        t.command_list = CommandList({})
+
+    def test_block(t) -> None:
+        for label, commands, expected in (
+            (
+                'a line for each command, in the order of the table',
+                {'two': 'an action', 'one': 'another action'},
+                [
+                    (':a        ', 'the first text'),
+                    (':b/:long  ', 'the second text'),
+                ],
+            ),
+            (
+                'one line for an action, with the text of its first command',
+                {'three': 'an action', 'one': 'an action'},
+                [(':a/:c  ', 'the first text')],
+            ),
+            (
+                'no line for a command that the screen does not run',
+                {'three': 'an action'},
+                [(':c  ', 'the third text')],
+            ),
+        ):
+            with t.subTest(label):
+                t.command_list._commands = commands
+                entries = t.command_list.block.entries
+                ret = [(each.mark, each.text) for each in entries]
+                t.assertEqual(ret, expected)
+
+        with t.subTest('the heading'):
+            t.command_list._commands = {'one': 'an action'}
+            title = t.command_list.block.title
+            t.assertEqual(title, 'Commands')

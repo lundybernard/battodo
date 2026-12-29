@@ -3,7 +3,7 @@
 This module imports no Textual. The key table gives each key and its text.
 """
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 
 from .key_table import TABLE
 from .task_page import Block, Entry
@@ -67,3 +67,22 @@ class HelpPage:
             for row in self._bindings
                 if row in TABLE
         }  # fmt: skip
+
+
+class CommandList:
+    """The commands that do something on one screen, one line per action.
+
+    Parameters
+    ----------
+    commands : Mapping[str, str]
+        The action that the screen runs for each of its commands. A command is
+        the name of a row of `COMMANDS`.
+    """
+
+    def __init__(self, commands: Mapping[str, str]) -> None:
+        self._commands = commands
+
+    @property
+    def block(self) -> Block:
+        """The heading, then the names of each command and what it does."""
+        return Block('', ())

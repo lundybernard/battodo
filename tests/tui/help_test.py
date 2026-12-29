@@ -1,11 +1,14 @@
 """End-to-end tests of the help page, with no terminal behind it."""
 
+from dataclasses import replace
+from re import match
 from time import monotonic
 from unittest import IsolatedAsyncioTestCase
+from unittest.mock import patch
 
 from battodo.lock import SourceLock
 from battodo.tui.app import TodoApp
-from battodo.tui.key_table import TABLE
+from battodo.tui.key_table import COMMANDS, TABLE
 from battodo.tui.task_screen import TaskScreen
 from tests.pinned_keys import PINNED, pin_keys, quick_tick
 from tests.sources import source_dir, write
@@ -134,6 +137,81 @@ class HelpScreenTests(IsolatedAsyncioTestCase):
         ):
             t.assertIn(line, ret)
 
+    async def test_commands(t) -> None:
+        for page, steps in STEPS.items():
+            with t.subTest('the commands stand below the keys', page=page):
+                app = todo_app(t, t.source)
+
+                async with app.run_test(size=(80, 40)) as pilot:
+                    await pilot.press(*steps, '?')
+                    ret = help_lines(app)[-4:]
+
+                t.assertEqual(
+                    ret,
+                    [
+                        'Commands',
+                        (
+                            ':q/:q!/:x/:wq  go up one page. On the home '
+                            'screen, say how to quit'
+                        ),
+                        ':qa/:qa!       quit',
+                        ':h/:help       show the keys of the page',
+                    ],
+                )
+
+    async def test_shipped_commands(t) -> None:
+        # The first command of each line.
+        texts = [
+            COMMANDS[row].does for row in ('go_up', 'quit_all', 'show_help')
+        ]
+        for label, width, words in (
+            ('a screen of 80 columns has room for each line', 80, None),
+            ('a screen of 40 columns shows the first words', 40, 2),
+        ):
+            with t.subTest(label):
+                app = table_app(t, t.source)
+
+                async with app.run_test(size=(width, 60)) as pilot:
+                    await pilot.press(key_of('help'))
+                    lines = help_lines(app)
+
+                ret = [
+                    line.split()[1:][:words]
+                    for line in lines
+                        if match(r':\S', line)
+                ]  # fmt: skip
+                t.assertEqual(ret, [text.split()[:words] for text in texts])
+
+    async def test_changed_commands(t) -> None:
+        pin_keys(t)
+        row = replace(COMMANDS['go_up'], names=('up', 'u'), does='go away')
+        t.enterContext(patch.dict(COMMANDS, go_up=row))
+        app = table_app(t, t.source)
+
+        async with app.run_test(size=(80, 40)) as pilot:
+            await pilot.press('j', 'enter', '?')
+            ret = help_lines(app)
+
+        t.assertIn(':up/:u/:q!/:x/:wq  go away', ret)
+
+    async def test_own_commands(t) -> None:
+        own = {'go_up': 'app.pop_screen', 'save_and_stay': 'read_again'}
+        t.enterContext(patch.object(TaskScreen, '_commands', own))
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 40)) as pilot:
+            await pilot.press('j', 'enter', '?')
+            ret = help_lines(app)[-3:]
+
+        t.assertEqual(
+            ret,
+            [
+                'Commands',
+                ':q  go up one page. On the home screen, say how to quit',
+                ':w  save a change, and stay in the form',
+            ],
+        )
+
     async def test_leave(t) -> None:
         for key in ('escape', 'h', '?'):
             with t.subTest('a list', key=key):
@@ -260,8 +338,8 @@ class HelpScreenTests(IsolatedAsyncioTestCase):
         t.assertEqual(
             end[-2:],
             [
-                '^q/^c   quit. While text is',
-                '        selected, ctrl+c copies it',
+                ':h/:help       show the keys of the',
+                '               page',
             ],
         )
 
