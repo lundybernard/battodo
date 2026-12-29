@@ -25,7 +25,7 @@ from .closes import (
 )
 from .command_guard_test import AGAIN, FORM, PASTED, footer_key
 from .command_line_test import HOME, SEE, TASK_PAGE, State, command, state
-from .form_fields import focused, in_field, no_burst, typed
+from .form_fields import fill, focused, in_field, no_burst, typed
 from .form_modes_test import DESCRIPTIONS, FIELDS
 from .go_up_test import pages
 from .last_subtask_form_test import CLOSED, QUESTION, TWO
@@ -33,10 +33,7 @@ from .outline_test import TASK, THREE
 from .stray_save_test import ASKS, NO_CHANGE
 from .tick_test import press_at
 
-HINT = (
-    ':  Type :w :x :q :q! :qa :qa! :h (! drops a change). escape closes the'
-    ' line.'
-)
+HINT = ':  Type :w :x :q :q! :h (! drops a change). escape closes the line.'
 TEXT, CHOICE = ('i', 'x', 'escape'), ('l',)
 # The keys that go to a line of each form, those that change it, and the pages
 # below it.
@@ -53,8 +50,7 @@ LINES = {
 NO_COMMANDS = ('foo', 'qfoo', 'Q', ' q', 'dismiss', 'leave_unchanged')
 # These commands do not exist.
 LATER = ('w!', 'wq!', 'x!')
-UP_REFUSED = 'Not saved. :q! drops the change, ctrl+s saves it.'
-QUIT_REFUSED = 'A change is not saved. :qa! quits without it.'
+QUIT_REFUSED = 'A change is not saved. :q! quits without it.'
 ASKS_TO_QUIT = (
     None,
     '',
@@ -120,22 +116,6 @@ class FormCommandTests(IsolatedAsyncioTestCase):
                 t.assertEqual(ret, [HINT, ':a', ':a', ':a', ':ab', ''])
                 t.assertEqual(after, before)
 
-    async def test_go_up(t) -> None:
-        no_burst(t)
-        for form, (steps, change, below) in LINES.items():
-            stays = [*below, 'FormScreen']
-            for label, keys, expected in (
-                ('unchanged', (), State(None, below, '', '')),
-                ('changed', change, State(None, stays, '', UP_REFUSED)),
-            ):
-                with t.subTest(form, label=label):
-                    ret = await t.after(*steps, *keys, *':q', 'enter')
-                    key = await t.after(*steps, *keys, 'q')
-
-                    t.assertEqual(ret, expected)
-                    # The line of the key names keys, and this one a command.
-                    t.assertEqual(ret._replace(message=key.message), key)
-
     async def test_other_texts(t) -> None:
         no_burst(t)
         for text in (*NO_COMMANDS, *LATER):
@@ -191,12 +171,13 @@ class FormCommandTests(IsolatedAsyncioTestCase):
 
     async def test_queue(t) -> None:
         # Each key arrives before the program handles the first one.
+        asks = f':q  {AGAIN}'
         for label, focus, text, expected in (
             ('a text', True, ':qe x', (FORM, ':qe x')),
             ('a text, no focus', False, ':qe x', (FORM, ':qe x')),
             ('a move before it, no focus', False, 'j:qe x', (FORM, ':qe x')),
-            ('a command', True, ':q\n', (TASK_PAGE, '')),
-            ('a command, no focus', False, ':q\n', (TASK_PAGE, '')),
+            ('a command', True, ':q\n', (FORM, asks)),
+            ('a command, no focus', False, ':q\n', (FORM, asks)),
         ):
             for steps in (EDIT, CLOSE):
                 with t.subTest(label, steps=steps):
@@ -413,7 +394,7 @@ class FormCommandTests(IsolatedAsyncioTestCase):
 
                 async with app.run_test(size=(80, 24)) as pilot:
                     await pilot.press(*EDIT)
-                    keys = ((0, 'colon'), (0.125, 'q'), (0.25, 'enter'))
+                    keys = ((0, 'colon'), (0.125, 'x'), (0.25, 'enter'))
                     await t.press(pilot, *keys)
                     stands = pages(app)
                     await t.press(pilot, (0.25 + pause, 'space'))
@@ -427,7 +408,7 @@ class FormCommandTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press(*EDIT)
-            keys = ((0, 'colon'), (0.125, 'q'), (0.25, 'enter'), (0.375, 'd'))
+            keys = ((0, 'colon'), (0.125, 'x'), (0.25, 'enter'), (0.375, 'd'))
             await t.press(pilot, *keys)
             ret = await t.press(pilot, (0.625, 'ctrl+s'))
 
@@ -536,21 +517,50 @@ class FormCommandTests(IsolatedAsyncioTestCase):
     async def test_quit_all(t) -> None:
         no_burst(t)
         for form, (steps, change, below) in LINES.items():
-            with t.subTest(form, label='unchanged'):
-                ret = await t.after(*steps, *':qa', 'enter')
-                key = await t.after(*steps, 'ctrl+q')
+            for text in (':q', ':qa'):
+                with t.subTest(form, label='unchanged', text=text):
+                    ret = await t.after(*steps, *text, 'enter')
+                    key = await t.after(*steps, 'ctrl+q')
 
-                t.assertEqual(ret.code, 0)
-                t.assertEqual(ret, key)
+                    t.assertEqual(ret.code, 0)
+                    t.assertEqual(ret, key)
 
-            # A second command is no answer.
-            for count in (1, 2):
-                with t.subTest(form, label='changed', count=count):
-                    commands = [*':qa', 'enter'] * count
-                    ret = await t.after(*steps, *change, *commands)
+                # A second command is no answer.
+                for count in (1, 2):
+                    with t.subTest(form, text=text, count=count):
+                        commands = [*text, 'enter'] * count
+                        ret = await t.after(*steps, *change, *commands)
 
-                    stays = [*below, 'FormScreen']
-                    t.assertEqual(ret, State(None, stays, '', QUIT_REFUSED))
+                        stays = State(None, [*below, 'FormScreen'], '', '')
+                        expected = stays._replace(message=QUIT_REFUSED)
+                        t.assertEqual(ret, expected)
+        t.assertEqual(written(t.source), [])
+
+    async def test_quit_all_twice(t) -> None:
+        # Each key of a text for another window arrives before the program
+        # handles the first one.
+        unknown = f"Unknown command ':q:q'. {SEE}"
+        for gap, line in (
+            (1 / 1024, unknown),
+            (0.0625, QUIT_REFUSED),
+            (0.125, QUIT_REFUSED),
+            (1.0, QUIT_REFUSED),
+        ):
+            for steps in (EDIT, CLOSE):
+                with t.subTest(gap=gap, steps=steps):
+                    app = todo_app(t, t.source)
+
+                    async with app.run_test(size=(80, 24)) as pilot:
+                        await pilot.press(*steps)
+                        await fill(pilot, 'Another title', '2026-09-01')
+                        before = typed(app)
+                        for n, key in enumerate(keys_of(':q\n:q\n')):
+                            app.post_message(key_at(t.start + n * gap, key))
+                        await unchanged(pilot)
+                        ret, after = state(app), typed(app)
+
+                    t.assertEqual(ret, State(None, FORM, '', line))
+                    t.assertEqual(after, before)
         t.assertEqual(written(t.source), [])
 
     async def test_key_after_quit(t) -> None:
@@ -590,13 +600,15 @@ class FormCommandTests(IsolatedAsyncioTestCase):
 
     async def test_quit_all_time(t) -> None:
         # The gap before each key, the `:` included.
-        asks = f':qa  {AGAIN}'
-        for label, gaps, code, line in (
-            ('one letter apart', (0, 0.0625, 0.01, 0.0625), 0, ''),
-            ('no letter apart', (0, 0.001, 0.001, 0.08), None, asks),
-            ('an enter at once', (0, 1, 1, 0.01), None, asks),
-            ('a second enter', (0, 0.001, 0.001, 0.08, 0.2), 0, ''),
-            ('two enters at once', (0, 1, 1, 0.01, 0.01), None, asks),
+        asks, short = f':qa  {AGAIN}', f':q  {AGAIN}'
+        for label, text, gaps, code, line in (
+            ('one letter apart', ':qa', (0, 0.0625, 0.01, 0.0625), 0, ''),
+            ('no letter apart', ':qa', (0, 0.001, 0.001, 0.08), None, asks),
+            ('an enter at once', ':qa', (0, 1, 1, 0.01), None, asks),
+            ('a second enter', ':qa', (0, 0.001, 0.001, 0.08, 0.2), 0, ''),
+            ('two enters at once', ':qa', (0, 1, 1, 0.01, 0.01), None, asks),
+            ('the short name, apart', ':q', (0, 0.0625, 0.0625), 0, ''),
+            ('the short name at once', ':q', (0, 0.001, 0.08), None, short),
         ):
             with t.subTest(label):
                 app = todo_app(t, t.source)
@@ -604,7 +616,7 @@ class FormCommandTests(IsolatedAsyncioTestCase):
 
                 async with app.run_test(size=(80, 24)) as pilot:
                     await pilot.press(*CLOSE)
-                    for gap, key in zip(gaps, keys_of(':qa\n\n')):
+                    for gap, key in zip(gaps, keys_of(f'{text}\n\n')):
                         time += gap
                         await press_at(pilot, time, key)
                     await unchanged(pilot)

@@ -100,7 +100,7 @@ class HintTests(IsolatedAsyncioTestCase):
             hint = shown(app, '#message')
             ret = painted(app, 'LineList')
 
-        t.assertEqual(hint, 'Press ctrl+q to quit, or type :qa.')
+        t.assertEqual(hint, 'Press ctrl+q to quit, or type :q.')
         t.assertIn('Task 49', ret)
 
     async def test_late_layout(t) -> None:

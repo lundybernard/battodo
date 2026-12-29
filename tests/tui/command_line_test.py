@@ -37,11 +37,7 @@ STEPS = {
     'history': ('j', 'enter', 'i'),
     'help': ('j', 'enter', '?'),
 }
-HINT = (
-    ':  Commands: :q goes up, :qa quits, :h shows the help. escape closes the'
-    ' line.'
-)
-QUIT = 'Press ctrl+q to quit, or type :qa.'
+HINT = ':  Commands: :q quits, :h shows the help. escape closes the line.'
 
 
 class State(NamedTuple):
@@ -106,24 +102,8 @@ class CommandLineTests(IsolatedAsyncioTestCase):
             await unchanged(pilot)
             return state(app)
 
-    async def test_go_up(t) -> None:
-        for page, below, message in (
-            ('home', HOME, QUIT),
-            ('list', HOME, ''),
-            ('task', HOME, ''),
-            ('history', TASK_PAGE, ''),
-            ('help', TASK_PAGE, ''),
-        ):
-            with t.subTest(page):
-                steps = STEPS[page]
-                ret = await t.after(*steps, *':q', 'enter')
-                key = await t.after(*steps, 'q')
-
-                t.assertEqual(ret, State(None, below, '', message))
-                t.assertEqual(ret, key)
-
     async def test_help(t) -> None:
-        line = 'This page is the help. :q goes back.'
+        line = 'This page is the help. h goes back.'
         for name in ('h', 'help'):
             for page, steps in STEPS.items():
                 with t.subTest(page, name=name):
@@ -190,29 +170,29 @@ class CommandLineTests(IsolatedAsyncioTestCase):
     async def test_queue(t) -> None:
         # Each key arrives before the program handles the first one.
         form = [*TASK_PAGE, 'FormScreen']
-        for label, page, focus, text, expected in (
-            ('a text', 'task', True, ':qd x', (TASK_PAGE, ':qd x')),
-            ('a text, no focus', 'task', False, ':qd x', (TASK_PAGE, ':qd x')),
-            ('the next key', 'help', True, ':q\nd', (form, '')),
-            ('the next key, no focus', 'help', False, ':q\nd', (form, '')),
+        for label, page, text, gap, expected in (
+            ('a text', 'task', ':qd x', 1 / 1024, (TASK_PAGE, ':qd x')),
+            # This command goes up one page.
+            ('the next key', 'help', ':x\nd', 0.125, (form, '')),
         ):
-            with t.subTest(label):
-                app = todo_app(t, t.source)
+            for focus in (True, False):
+                with t.subTest(label, focus=focus):
+                    app = todo_app(t, t.source)
 
-                async with app.run_test(size=(80, 24)) as pilot:
-                    await pilot.press(*STEPS[page])
-                    if not focus:
-                        app.screen.set_focus(None)
-                    t.post(app, text)
-                    await unchanged(pilot)
-                    ret = (pages(app), command(app))
+                    async with app.run_test(size=(80, 24)) as pilot:
+                        await pilot.press(*STEPS[page])
+                        if not focus:
+                            app.screen.set_focus(None)
+                        t.post(app, text, gap)
+                        await unchanged(pilot)
+                        ret = (pages(app), command(app))
 
-                t.assertEqual(ret, expected)
+                    t.assertEqual(ret, expected)
 
-    def post(t, app: TodoApp, text: str) -> None:
+    def post(t, app: TodoApp, text: str, gap: float = 1 / 1024) -> None:
         """Put the key of each character in the queue, at one go."""
         for n, key in enumerate(keys_of(text)):
-            app.post_message(key_at(t.start + n / 1024, key))
+            app.post_message(key_at(t.start + n * gap, key))
 
     async def test_page_opens(t) -> None:
         # The `:` arrives before the form of the first key stands.
@@ -233,8 +213,8 @@ class CommandLineTests(IsolatedAsyncioTestCase):
     async def test_space_after_command(t) -> None:
         quick_tick(t)
         for label, page, text, pause in (
-            ('up from a history, 1 second', 'history', ':q\n', 1),
-            ('up from a history, 3 seconds', 'history', ':q\n', 3),
+            ('up from a history, 1 second', 'history', ':x\n', 1),
+            ('up from a history, 3 seconds', 'history', ':x\n', 3),
             ('an unknown command, 1 second', 'task', ':jk\n', 1),
             ('an unknown command, 3 seconds', 'task', ':jk\n', 3),
         ):
@@ -258,7 +238,7 @@ class CommandLineTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press(*STEPS['history'])
-            await t.press(pilot, 0, *':q', *['enter'] * 8)
+            await t.press(pilot, 0, *':x', *['enter'] * 8)
             ret = state(app)
 
         t.assertEqual(ret, State(None, TASK_PAGE, '', ''))

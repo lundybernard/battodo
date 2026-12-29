@@ -154,7 +154,7 @@ class CommandGuardTests(IsolatedAsyncioTestCase):
             ('letters', ':q', 'jd', (LIST_PAGE, ':qjd')),
             ('an enter', ':q', '\n', (LIST_PAGE, f':q  {AGAIN}')),
             ('an unknown one', ':', 'z\n', (LIST_PAGE, f':z  {AGAIN}')),
-            ('two enters', ':q', '\n\n', (HOME, '')),
+            ('two enters', ':x', '\n\n', (HOME, '')),
             ('no letter', ':', '\n', (LIST_PAGE, '')),
             ('an escape', ':q', '\x1b', (LIST_PAGE, '')),
             (
@@ -204,26 +204,27 @@ class CommandGuardTests(IsolatedAsyncioTestCase):
             async with app.run_test(size=(80, 24)) as pilot:
                 await pilot.press(*STEPS['task'])
                 with SourceLock(t.source):
-                    await pilot.press('space', *':q')
+                    await pilot.press('space', *':x')
                 await unchanged(pilot)
                 during = (pages(app), command(app), len(written(t.source)))
                 await pilot.press('enter')
                 await unchanged(pilot)
                 last = pages(app)
 
-            t.assertEqual(during, (TASK_PAGE, ':q', 1))
+            t.assertEqual(during, (TASK_PAGE, ':x', 1))
             t.assertEqual(last, HOME)
 
     async def test_quit_all(t) -> None:
         no_burst(t)
         for page, steps in STEPS.items():
-            with t.subTest(page):
-                app = todo_app(t, t.source)
+            for text in (':q', ':qa'):
+                with t.subTest(page, text=text):
+                    app = todo_app(t, t.source)
 
-                async with app.run_test(size=(80, 24)) as pilot:
-                    await pilot.press(*steps, *':qa', 'enter')
+                    async with app.run_test(size=(80, 24)) as pilot:
+                        await pilot.press(*steps, *text, 'enter')
 
-                t.assertEqual(app.return_code, 0)
+                    t.assertEqual(app.return_code, 0)
 
     async def test_quit_all_in_write(t) -> None:
         quick_tick(t)
@@ -242,18 +243,20 @@ class CommandGuardTests(IsolatedAsyncioTestCase):
 
     async def test_quit_all_time(t) -> None:
         # The gap before each key, the `:` included, and the last row.
-        asks = f':qa  {AGAIN}'
-        for label, gaps, code, line in (
-            ('one letter apart', (0, 0.0625, 0.01, 0.0625), 0, ''),
-            ('no letter apart', (0, 0.001, 0.001, 0.08), None, asks),
-            ('an enter at once', (0, 1, 1, 0.01), None, asks),
-            ('a second enter', (0, 0.001, 0.001, 0.08, 0.2), 0, ''),
-            ('two enters at once', (0, 1, 1, 0.01, 0.01), None, asks),
+        asks, short = f':qa  {AGAIN}', f':q  {AGAIN}'
+        for label, text, gaps, code, line in (
+            ('one letter apart', ':qa', (0, 0.0625, 0.01, 0.0625), 0, ''),
+            ('no letter apart', ':qa', (0, 0.001, 0.001, 0.08), None, asks),
+            ('an enter at once', ':qa', (0, 1, 1, 0.01), None, asks),
+            ('a second enter', ':qa', (0, 0.001, 0.001, 0.08, 0.2), 0, ''),
+            ('two enters at once', ':qa', (0, 1, 1, 0.01, 0.01), None, asks),
+            ('the short name, apart', ':q', (0, 0.0625, 0.0625), 0, ''),
+            ('the short name at once', ':q', (0, 0.001, 0.08), None, short),
         ):
             with t.subTest(label):
                 app = todo_app(t, t.source)
                 time = after_real_keys()
-                keys = ('colon', 'q', 'a', 'enter', 'enter')
+                keys = keys_of(f'{text}\n\n')
 
                 async with app.run_test(size=(80, 24)) as pilot:
                     await pilot.press(*STEPS['task'])
@@ -270,20 +273,21 @@ class CommandGuardTests(IsolatedAsyncioTestCase):
     async def test_paste_without_marks(t) -> None:
         # The rest of the text goes on in the command line.
         for page in STEPS:
-            with t.subTest(page):
-                app = todo_app(t, t.source)
-                start = after_real_keys()
+            for text in (':q', ':qa'):
+                with t.subTest(page, text=text):
+                    app = todo_app(t, t.source)
+                    start = after_real_keys()
 
-                async with app.run_test(size=(80, 24)) as pilot:
-                    await pilot.press(*STEPS[page])
-                    before = pages(app)
-                    for n, key in enumerate(keys_of(':qa\nd x')):
-                        app.post_message(key_at(start + n / 1024, key))
-                    await unchanged(pilot)
-                    ret = (state(app), len(written(t.source)))
+                    async with app.run_test(size=(80, 24)) as pilot:
+                        await pilot.press(*STEPS[page])
+                        before = pages(app)
+                        for n, key in enumerate(keys_of(f'{text}\nd x')):
+                            app.post_message(key_at(start + n / 1024, key))
+                        await unchanged(pilot)
+                        ret = (state(app), len(written(t.source)))
 
-                t.assertEqual((ret[0].code, ret[0].pages), (None, before))
-                t.assertEqual((ret[0].command, ret[1]), (':qad x', 0))
+                    t.assertEqual((ret[0].code, ret[0].pages), (None, before))
+                    t.assertEqual((ret[0].command, ret[1]), (f'{text}d x', 0))
 
     async def test_write_end_time(t) -> None:
         # The keys of one command, before and after the end of a write.

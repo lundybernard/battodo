@@ -78,15 +78,13 @@ MOVES = (
 )
 CHOICES = (('→/l', 'next_choice'), ('←/h', 'previous_choice'))
 COMMAND_NAMES = (
-    (':q', 'go_up'),
-    (':q!', 'drop'),
     (':w', 'save_and_stay'),
     (':x/:wq', 'save_and_leave'),
-    (':qa', 'quit_all'),
-    (':qa!', 'quit_and_drop'),
+    (':q/:qa', 'quit_all'),
+    (':q!/:qa!', 'quit_and_drop'),
     (':h/:help', 'show_help'),
 )
-PANEL_COMMANDS = ((':q', 'go_up'), (':h/:help', 'show_help'))
+PANEL_COMMANDS = ((':q/:qa', 'quit_all'), (':h/:help', 'show_help'))
 
 
 class Held(NamedTuple):
@@ -237,8 +235,8 @@ class FormHelpTests(IsolatedAsyncioTestCase):
         pin_keys(t, {**PINNED, 'undo': ('f2',), 'end_edit': ('f3',)})
         redo = replace(TABLE['redo'], does='a [b]new[/b] text')
         t.enterContext(patch.dict(TABLE, redo=redo))
-        drop = replace(COMMANDS['drop'], names=('zz',))
-        t.enterContext(patch.dict(COMMANDS, drop=drop))
+        drop = replace(COMMANDS['quit_and_drop'], names=('zz',))
+        t.enterContext(patch.dict(COMMANDS, quit_and_drop=drop))
         app = table_app(t, t.source)
 
         async with app.run_test(size=(100, 50)) as pilot:

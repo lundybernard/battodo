@@ -35,7 +35,7 @@ CUT = 'The command did not run: a key came too soon. Press : to type it again.'
 
 
 class DropCommandTests(IsolatedAsyncioTestCase):
-    """End-to-end tests for `:q!` and `:qa!`."""
+    """End-to-end tests for `:q!` and its second name `:qa!`."""
 
     maxDiff = None
 
@@ -52,36 +52,25 @@ class DropCommandTests(IsolatedAsyncioTestCase):
             await unchanged(pilot)
             return state(app)
 
-    async def test_drop(t) -> None:
-        no_burst(t)
-        for form, (steps, change, below) in LINES.items():
-            for label, keys in (('unchanged', ()), ('changed', change)):
-                with t.subTest(form, label=label):
-                    ret = await t.after(*steps, *keys, *':q!', 'enter')
-
-                    t.assertEqual(ret, State(None, below, '', ''))
-                    t.assertEqual(written(t.source), [])
-
     async def test_quit_and_drop(t) -> None:
         no_burst(t)
         for form, (steps, change, _) in LINES.items():
             for label, keys in (('unchanged', ()), ('changed', change)):
-                with t.subTest(form, label=label):
-                    ret = await t.after(*steps, *keys, *':qa!', 'enter')
+                for command in (':q!', ':qa!'):
+                    with t.subTest(form, label=label, command=command):
+                        ret = await t.after(*steps, *keys, *command, 'enter')
 
-                    t.assertEqual(ret.code, 0)
-                    t.assertEqual(written(t.source), [])
+                        t.assertEqual(ret.code, 0)
+                        t.assertEqual(written(t.source), [])
 
     async def test_page(t) -> None:
         # A page has no change to drop.
         no_burst(t)
         for page, steps in STEPS.items():
-            for command, like in ((':q!', ':q'), (':qa!', ':qa')):
+            for command in (':q!', ':qa!'):
                 with t.subTest(page, command=command):
                     ret = await t.after(*steps, *command, 'enter')
-                    expected = await t.after(*steps, *like, 'enter')
-
-                    t.assertEqual(ret, expected)
+                    t.assertEqual(ret.code, 0)
 
     async def test_question(t) -> None:
         # The question of a last subtask asks for a save, and this is none.
@@ -95,10 +84,9 @@ class DropCommandTests(IsolatedAsyncioTestCase):
             question = shown(app, '#banner')
             await pilot.press(*':q!', 'enter')
             await unchanged(pilot)
-            ret = state(app)
 
         t.assertEqual(question, QUESTION)
-        t.assertEqual(ret, State(None, TASK_PAGE, '', ''))
+        t.assertEqual(app.return_code, 0)
         t.assertEqual(written(t.source), [])
 
     async def test_write(t) -> None:
@@ -122,9 +110,8 @@ class DropCommandTests(IsolatedAsyncioTestCase):
 
     async def test_time(t) -> None:
         # The gap before each key, the `:` included.
-        for command, code in ((':q!', None), (':qa!', 0)):
-            done = (code, True, '')
-            asks = (None, False, f'{command}  {AGAIN}')
+        for command in (':q!', ':qa!'):
+            done, asks = (0, ''), (None, f'{command}  {AGAIN}')
             fast = (0.001,) * (len(command) - 1)
             for label, gaps, expected in (
                 ('one letter apart', (0, 0.0625, *fast[1:], 0.0625), done),
@@ -144,8 +131,7 @@ class DropCommandTests(IsolatedAsyncioTestCase):
                         await unchanged(pilot)
                         ret = state(app)
 
-                    leaves = ret.code == 0 or ret.pages != FORM
-                    t.assertEqual((ret.code, leaves, ret.command), expected)
+                    t.assertEqual((ret.code, ret.command), expected)
 
     async def test_cut(t) -> None:
         # All keys arrive in one turn of the event loop.
@@ -176,12 +162,12 @@ class DropCommandTests(IsolatedAsyncioTestCase):
 
     async def test_next_key(t) -> None:
         # Each key arrives before the program handles the first one. None of
-        # them acts on the form that the command closed.
-        for command, code in ((':q!', None), (':qa!', 0)):
-            for label, last, end in (
-                ('a save', ('ctrl+s', 'ctrl+s'), code),
-                ('a key that goes back', ('escape',), code),
-                ('a key that quits', ('ctrl+q',), 0),
+        # them saves the form.
+        for command in (':q!', ':qa!'):
+            for label, last in (
+                ('a save', ('ctrl+s', 'ctrl+s')),
+                ('a key that goes back', ('escape',)),
+                ('a key that quits', ('ctrl+q',)),
             ):
                 with t.subTest(command, label=label):
                     app = todo_app(t, t.source)
@@ -197,11 +183,8 @@ class DropCommandTests(IsolatedAsyncioTestCase):
                         ):
                             app.post_message(key_at(t.start + time, name))
                         await unchanged(pilot)
-                        ret = state(app)
 
-                    t.assertEqual(ret.code, end)
-                    if end is None:
-                        t.assertEqual(ret.pages, TASK_PAGE)
+                    t.assertEqual(app.return_code, 0)
                     t.assertEqual(written(t.source), [])
 
 
@@ -253,6 +236,25 @@ class SaveCommandTests(IsolatedAsyncioTestCase):
 
                     t.assertEqual(ret, (State(None, below, '', ''), '', []))
 
+    async def test_next_key(t) -> None:
+        # Each key arrives before the program handles the first one. None of
+        # them acts on the page below the form.
+        for command in SAVES:
+            for last in (('ctrl+s', 'ctrl+s'), ('escape',)):
+                with t.subTest(command, last=last):
+                    app = todo_app(t, t.source)
+                    keys = (*keys_of(f'{command}\n'), *last)
+
+                    async with app.run_test(size=(80, 24)) as pilot:
+                        await pilot.press(*EDIT)
+                        for n, key in enumerate(keys):
+                            app.post_message(key_at(t.start + n, key))
+                        await unchanged(pilot)
+                        ret = state(app)
+
+                    t.assertEqual(ret, State(None, TASK_PAGE, '', ''))
+                    t.assertEqual(written(t.source), [])
+
     async def test_refusal(t) -> None:
         # The form stays, and shows what the save key shows.
         no_burst(t)
@@ -274,10 +276,10 @@ class SaveCommandTests(IsolatedAsyncioTestCase):
                     t.assertEqual((ret[0].message, ret[2]), (line, []))
 
     async def test_page(t) -> None:
-        # A page has no change to save.
+        # A page has no change to save, so the command goes up as the key does.
         no_burst(t)
         for page, steps in STEPS.items():
-            expected = await t.after(*steps, *':q', 'enter')
+            expected = await t.after(*steps, 'q')
             for command in SAVES:
                 with t.subTest(page, command=command):
                     ret = await t.after(*steps, *command, 'enter')
@@ -393,7 +395,7 @@ class CloseCommandTests(IsolatedAsyncioTestCase):
             ('a letter, and a move', 'dzj:x', done),
             ('another command', 'd:foo\n:x', done),
             ('a command that is erased', 'd:w<<:x', done),
-            ('a command that goes up', 'e:q\nd:x', done),
+            ('a command that goes up', 'e:x\nd:x', done),
             ('a scratch', 'x:x', scratch),
             ('a scratch by the outcome', 'dl:x', scratch),
             ('a letter before a change of the outcome', 'dzll:x', stays),
@@ -692,7 +694,6 @@ class CloseCommandTests(IsolatedAsyncioTestCase):
         # An Enter that ended a command without a write still counts.
         for label, text, expected in (
             ('a form without a change', 'e:x\n', 0),
-            ('a dropped form', 'e:q!\n', 0),
             ('a command before the one that saved', 'eix\x1b:foo\n:x\n', 1),
         ):
             with t.subTest(label):

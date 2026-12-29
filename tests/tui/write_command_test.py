@@ -36,7 +36,7 @@ from .closes import (
 )
 from .command_guard_test import AGAIN, FORM
 from .command_line_test import HOME, STEPS, TASK_PAGE, State, command, state
-from .form_command_test import CLOSE, EDIT, LINES, TEXT, UP_REFUSED
+from .form_command_test import CLOSE, EDIT, LINES, QUIT_REFUSED, TEXT
 from .form_fields import focused, in_field, no_burst, typed
 from .last_subtask_form_test import QUESTION
 from .save_command_test import (
@@ -126,7 +126,7 @@ class WriteCommandTests(IsolatedAsyncioTestCase):
         # The form has no change after the write, so nothing asks.
         no_burst(t)
         for keys, code in (
-            ((*':q', 'enter'), None),
+            ((*':q', 'enter'), 0),
             ((*':x', 'enter'), None),
             (('q',), None),
             (('escape',), None),
@@ -164,8 +164,9 @@ class WriteCommandTests(IsolatedAsyncioTestCase):
         # The text of before the write is a change of the written one.
         no_burst(t)
         undone = "'A taskx' is changed: title 'A task'"
+        quits = (*':q', 'enter')
         for label, keys, message, top, text, count in (
-            ('a leave', (*':q', 'enter'), UP_REFUSED, CHANGED, 'A task', 1),
+            ('a quit', quits, QUIT_REFUSED, CHANGED, 'A task', 1),
             ('a write', WRITE, SAID, undone, 'A task', 2),
             ('a redo', ('ctrl+r', *WRITE), NO_CHANGE, CHANGED, 'A taskx', 1),
         ):
@@ -179,7 +180,7 @@ class WriteCommandTests(IsolatedAsyncioTestCase):
         with t.subTest('a redo of a day'):
             # The text of the redo is the written day without its hyphens.
             day = ('j', 'i', *'20260912', 'escape')
-            leave = ('u', 'ctrl+r', *':q', 'enter')
+            leave = ('u', 'ctrl+r', 'q')
 
             ret = await t.after(*EDIT, *day, *WRITE, then=leave)
 
@@ -225,7 +226,7 @@ class WriteCommandTests(IsolatedAsyncioTestCase):
         async with app.run_test(size=(200, 24)) as pilot:
             await pilot.press(*EDIT, *TEXT)
             run_cli(update, {SOURCE_VAR: str(t.source)})
-            for keys in (WRITE, WRITE, (*':q', 'enter')):
+            for keys in (WRITE, WRITE, ('q',)):
                 await pilot.press(*keys)
                 await unchanged(pilot)
             ret = (state(app).pages, banner(app))
@@ -524,7 +525,7 @@ class WriteCommandTests(IsolatedAsyncioTestCase):
             ret = command(app)
 
         expected = (
-            ':  Type :w :x :q :q! :qa :qa! :h (! d\N{HORIZONTAL ELLIPSIS}'
+            ':  Type :w :x :q :q! :h (! drops a ch\N{HORIZONTAL ELLIPSIS}'
         )
         t.assertEqual(ret, expected)
 
@@ -552,7 +553,7 @@ class WriteCloseTests(IsolatedAsyncioTestCase):
             ('a letter in the form', 'dz:', done, [0, 0, 1], HOME),
             ('a letter before a subtask', 'zD:', step, [0, 0, 1], TASK_PAGE),
             ('another command', 'd:foo\n:', done, [0, 0, 1], HOME),
-            ('a command that goes up', 'e:q\nd:', done, [0, 0, 1], HOME),
+            ('a command that goes up', 'e:x\nd:', done, [0, 0, 1], HOME),
             ('a scratch', 'x:', scratch, [0, 0, 1], HOME),
             ('a letter, and another outcome', 'dzll:', stays, [0, 0, 0], FORM),
         ):

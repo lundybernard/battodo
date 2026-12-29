@@ -153,19 +153,18 @@ class HelpScreenTests(IsolatedAsyncioTestCase):
                     [
                         'Commands',
                         (
-                            ':q/:q!/:x/:wq  go back. On the home screen, '
-                            'say how to quit'
+                            ':x/:wq           save a change, and go back. '
+                            'At home, say how to quit'
                         ),
-                        ':qa/:qa!       quit',
-                        ':h/:help       show the keys of the page',
+                        ':q/:qa/:q!/:qa!  quit',
+                        ':h/:help         show the keys of the page',
                     ],
                 )
 
     async def test_shipped_commands(t) -> None:
         # The first command of each line.
-        texts = [
-            COMMANDS[row].does for row in ('go_up', 'quit_all', 'show_help')
-        ]
+        rows = ('save_and_leave', 'quit_all', 'show_help')
+        texts = [COMMANDS[row].does for row in rows]
         for label, width, words in (
             ('a screen of 80 columns has room for each line', 80, None),
             ('a screen of 40 columns shows the first words', 40, 2),
@@ -186,18 +185,18 @@ class HelpScreenTests(IsolatedAsyncioTestCase):
 
     async def test_changed_commands(t) -> None:
         pin_keys(t)
-        row = replace(COMMANDS['go_up'], names=('up', 'u'), does='go away')
-        t.enterContext(patch.dict(COMMANDS, go_up=row))
+        row = replace(COMMANDS['quit_all'], names=('up', 'u'), does='go away')
+        t.enterContext(patch.dict(COMMANDS, quit_all=row))
         app = table_app(t, t.source)
 
         async with app.run_test(size=(80, 40)) as pilot:
             await pilot.press('j', 'enter', '?')
             ret = help_lines(app)
 
-        t.assertIn(':up/:u/:q!/:x/:wq  go away', ret)
+        t.assertIn(':up/:u/:q!/:qa!  go away', ret)
 
     async def test_own_commands(t) -> None:
-        own = {'go_up': 'app.pop_screen', 'save_and_stay': 'read_again'}
+        own = {'quit_all': 'app.quit', 'save_and_stay': 'read_again'}
         t.enterContext(patch.object(TaskScreen, '_commands', own))
         app = todo_app(t, t.source)
 
@@ -209,8 +208,8 @@ class HelpScreenTests(IsolatedAsyncioTestCase):
             ret,
             [
                 'Commands',
-                ':q  go back. On the home screen, say how to quit',
-                ':w  save a change, and stay in the form',
+                ':w      save a change, and stay in the form',
+                ':q/:qa  quit',
             ],
         )
 
@@ -340,8 +339,8 @@ class HelpScreenTests(IsolatedAsyncioTestCase):
         t.assertEqual(
             end[-2:],
             [
-                ':h/:help       show the keys of the',
-                '               page',
+                ':h/:help         show the keys of',
+                '                 the page',
             ],
         )
 

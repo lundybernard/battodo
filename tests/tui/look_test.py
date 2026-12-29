@@ -47,7 +47,7 @@ HOME = """\
 
 
  ? Help  l/→ Open  o New  d Done  x Scratch  a All  r Read again  ^q Quit
- Press ctrl+q to quit, or type :qa.\
+ Press ctrl+q to quit, or type :q.\
 """
 LIST = """\
                               battodo — /a/source
@@ -179,9 +179,9 @@ HELP = """\
  ^q/^c      quit. While text is selected, ctrl+c copies it
 
  Commands
- :q/:q!/:x/:wq  go back. On the home screen, say how to quit
- :qa/:qa!       quit
- :h/:help       show the keys of the page
+ :x/:wq           save a change, and go back. At home, say how to quit
+ :q/:qa/:q!/:qa!  quit
+ :h/:help         show the keys of the page
  h/← Back
 """
 FORM = """\

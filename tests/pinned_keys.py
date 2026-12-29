@@ -57,12 +57,10 @@ PINNED = {
 }
 # The names of each command that the tests type.
 PINNED_COMMANDS = {
-    'go_up': ('q',),
-    'drop': ('q!',),
     'save_and_stay': ('w',),
     'save_and_leave': ('x', 'wq'),
-    'quit_all': ('qa',),
-    'quit_and_drop': ('qa!',),
+    'quit_all': ('q', 'qa'),
+    'quit_and_drop': ('q!', 'qa!'),
     'show_help': ('h', 'help'),
 }
 # Whether the key of the row writes without a form.

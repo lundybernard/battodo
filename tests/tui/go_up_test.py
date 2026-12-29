@@ -25,7 +25,7 @@ from .closes import (
 from .look_test import page
 from .outline_test import TASK, THREE
 
-HINT = 'Press ctrl+q to quit, or type :qa.'
+HINT = 'Press ctrl+q to quit, or type :q.'
 
 
 class GoUpTests(IsolatedAsyncioTestCase):
@@ -101,7 +101,7 @@ class GoUpTests(IsolatedAsyncioTestCase):
             await pilot.press('q')
             ret = shown(app, '#message').strip()
 
-        t.assertEqual(ret, 'Press f10 to quit, or type :qa.')
+        t.assertEqual(ret, 'Press f10 to quit, or type :q.')
 
     async def test_fast_keys(t) -> None:
         start = after_real_keys()

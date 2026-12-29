@@ -218,11 +218,11 @@ class LastSubtaskFormTests(IsolatedAsyncioTestCase):
             "'Two' is not closed: date: completion date must be an ISO date, "
             "not 'no day'"
         )
-        drop = (*':q!', 'enter')
+        # A second `escape` counts at once.
+        t.enterContext(patch('battodo.tui.keys.REPEAT', 0.0))
+        drop = ('escape', 'escape')
         for label, change, texts, keys, asked, expected in (
             ('escape', [], {}, ('escape',), QUESTION, ''),
-            (':q', [], {}, (*':q', 'enter'), QUESTION, ''),
-            (':q!', [], {}, drop, QUESTION, ''),
             (
                 'a question taken back',
                 [],
