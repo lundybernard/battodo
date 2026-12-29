@@ -50,5 +50,14 @@ the table is the one place to improve it.
 
 - A binding needs the name of its row as its id to have a line in the help.
 - A key that the toolkit binds by itself, such as `pagedown`, has no line.
+
+  > Amended 2026-12-29: `pagedown` and `pageup` each have a row of the key
+  > table, and so a line. A key of the toolkit without a row still has none.
+
 - A row needs a help text that reads well on each page that binds it.
 - A new page needs a heading for its help.
+
+  > Amended 2026-12-29: the help also lists the commands of the page, by the
+  > same rule. It reads what the page runs, and the table of commands of
+  > [ADR 0053](0034-library-door/0053-the-command-line-never-has-the-focus.md).
+  > Commands with one action share a line, with the text of the first one.

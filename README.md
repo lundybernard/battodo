@@ -533,7 +533,20 @@ shows every key, and the words of the line that say what the action does. The
 line of keys and the hints name the first key. With `shown=2`, as in the lines
 `open` and `back`, the line of keys names the first two. Only the hint after an
 answer that comes too soon names the key that you pressed. A character that is
-no letter needs the name that Textual gives it, such as `question_mark`.
+no letter needs the name that Textual gives it, such as `question_mark`. Some
+keys always work, such as `pagedown`. To page down with `ctrl+f` too, write
+`('ctrl+f',)` in place of `()` in the line `page_down`.
+
+The help lists the commands of the page below its keys. Each line comes from
+`COMMANDS` in `key_table.py`: the names of a command, and the words that say
+what it does. To type `:quit` for `:qa` too, change `('qa',)` to
+`('qa', 'quit')` in the row `quit_all`. The command line and the help then
+follow. Commands that do the same on a page share one line, with the words of
+the first one in `COMMANDS`. A command that does nothing there has no line.
+After a change of the words, `test_help` in `tests/tui/look_test.py` and
+`test_commands` in `tests/tui/help_test.py` need the new ones. After a change of
+a name or of the words, change the table of commands above too: no test reads
+it.
 
 `BOTTOM_ROWS` has one row for each screen, and a form has two: `form` for a
 line, and `field` for the edit of a field. A row holds names of lines of

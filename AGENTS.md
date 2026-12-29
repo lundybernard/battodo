@@ -33,8 +33,11 @@ project template, so its design rules are stricter than its size suggests.
   `names`, and a hint by `said`. A new command is one row of `COMMANDS` in
   `key_table.py`, one entry in `_commands` of each page that takes it, and of
   `FormScreen` if the forms take it, and one row of `PINNED_COMMANDS` in
-  `tests/pinned_keys.py`. `tests/tui/look_test.py` pins the text of the
-  screens: see `README.md`, "Change the display".
+  `tests/pinned_keys.py`. A command with a line of its own in the help also
+  has that line in `test_commands` and its row in `test_shipped_commands` of
+  `tests/tui/help_test.py`, and the line in `HELP` of `tests/tui/look_test.py`.
+  `tests/tui/look_test.py` pins the text of the screens: see `README.md`,
+  "Change the display".
 - `battodo/logconf.py`: the logging wiring that `cli/main.py` applies at
   import.
 - `battodo/conf.py`: the batconf configuration dataclasses and `get_config`.
