@@ -76,6 +76,9 @@ class FormKeys:
     # Whether the last key started an edit, or repeats the key that did. An
     # Enter that the user holds would start lines in a description.
     _starts = False
+    # Whether the last key closed the help, or repeats the key that did. The
+    # user can still hold it, and a line has a use for it too.
+    _closes = False
     # No key sends the form before this time.
     _send_from = -inf
     # Whether the next Enter can run a command: one of its letters came apart
@@ -138,13 +141,14 @@ class FormKeys:
         self._last_name, self._last_time = name, time
         again = name == last_name and pause < REPEAT
         self._starts = self._starts and again
+        self._closes = self._closes and again
         asked = _asked(name, edits=edits, lines=lines)
         if asked is Role.LINE:
             return Role.DROP if self._starts else Role.LINE
         waits = asked is not Role.PASS
         leaves = not edits and name in names('leave')
         steps = not edits and name in names(*_STEPS)
-        repeats = again and (once or waits or leaves)
+        repeats = again and (once or waits or leaves or self._closes)
         holds, self._repeats = repeats and self._repeats, repeats
         if holds:
             return Role.DROP
@@ -291,7 +295,12 @@ class FormKeys:
         closes : bool
             Whether the help closes by this key.
         """
-        return False
+        pause = time - self._last_time
+        again = name == self._last_name and pause < REPEAT
+        in_paste = closes and pause < _BURST and not again
+        self._last_name, self._last_time = '' if in_paste else name, time
+        self._closes = closes and not (again or in_paste)
+        return self._closes
 
     @property
     def last_time(self) -> float:
