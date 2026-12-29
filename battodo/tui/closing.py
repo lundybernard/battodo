@@ -208,9 +208,9 @@ class Closing:
         stays = len(receipt.entries) <= len(self.above)
         messages = receipt.warnings
         if receipt.task:
-            messages += (_repeats(self.title, receipt.task),)
+            messages += (repeats(self.title, receipt.task),)
         if reopened and not stays:
-            messages += (_repeats(self.above[-1], reopened),)
+            messages += (repeats(self.above[-1], reopened),)
         summary = self._summary(self.above[: len(receipt.entries) - 1])
         return Outcome(True, self.list_name, messages, summary, stays=stays)
 
@@ -218,11 +218,11 @@ class Closing:
         """What the close did, also to the tasks above with these titles."""
         if titles:
             names = ', '.join(map(quoted, titles))
-            return f'{self._did}, and with it {names}'
-        return self._did
+            return f'{self.did}, and with it {names}'
+        return self.did
 
     @property
-    def _did(self) -> str:
+    def did(self) -> str:
         """What the close did to its own task."""
         return (
             f'{self._name} is {"scratched" if self.scratch else "completed"}'
@@ -234,6 +234,19 @@ class Closing:
         return quoted(self.title)
 
 
-def _repeats(title: str, task: TaskNode) -> str:
-    """The message of a closed task that is open again."""
-    return f'{quoted(title)} repeats: it is open again, and due {task.due}'
+def repeats(title: str, task: TaskNode, was: str = '') -> str:
+    """The message of a closed task that is open again.
+
+    Parameters
+    ----------
+    title : str
+        The raw title of the task.
+    task : TaskNode
+        The task after the write.
+    was : str
+        The due date before the write, or nothing to leave it out.
+    """
+    old = f' (it was due {was})' if was else ''
+    return (
+        f'{quoted(title)} repeats: it is open again, and due {task.due}{old}'
+    )

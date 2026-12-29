@@ -16,8 +16,8 @@ from .outcome import (
     quoted,
     refusal_text,
     refused_field,
+    unsure_text,
 )
-from .text import error_text
 
 
 @dataclass(frozen=True)
@@ -111,10 +111,8 @@ class Annotation:
 
     def after_failure(self, error: Exception) -> Outcome:
         """The outcome of any other error, which can follow the write."""
-        message = (
-            f'the note on {self._name} can be in the journal or not: '
-            f'{error_text(error)}; look at {self._record_place} before you '
-            'send the form again'
+        message = unsure_text(
+            'the note', self.title, error, self._record_place
         )
         return Outcome(False, self.list_name, (message,))
 

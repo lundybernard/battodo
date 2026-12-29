@@ -7,10 +7,9 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from ..parser import TaskNode
+from ..parser import TaskNode, parse_date
 from ..receipt import TaskReceipt
-from .annotation import Annotation
-from .closing import Closing
+from .closing import Closing, repeats
 from .edit import Edit
 from .form_table import OUTCOMES, End
 from .key_table import said
@@ -21,6 +20,7 @@ from .outcome import (
     quoted,
     refusal_text,
     refused_field,
+    unsure_text,
 )
 from .text import shortened
 
@@ -30,6 +30,8 @@ OWN = ('outcome', 'date', 'note', 'attrs')
 # old and the new text of each value, it stays within the 500 characters that
 # a banner shows.
 _LIMIT = 28
+# The words for a note and for details that a write adds.
+_ADDED = {'note': 'a note', 'details': 'details'}
 
 
 @dataclass(frozen=True)
@@ -248,20 +250,59 @@ class Managing:
             return self.closing.after_failure(error)
         if self.edit.is_changed:
             return self.edit.after_failure(error)
-        return self._annotation.after_failure(error)
+        names = ' and '.join(f'the {name}' for name in self._given)
+        message = unsure_text(names, self.title, error)
+        return Outcome(False, self.list_name, (message,))
 
     @property
-    def _annotation(self) -> Annotation:
-        """The note alone, for a task that stays open without a change."""
-        return Annotation(self.list_name, self.task_id, self.title)
+    def _given(self) -> list[str]:
+        """What the write adds to the journal, as words."""
+        texts = {'note': self.given_note, 'details': self.given_attrs}
+        return [name for name, text in texts.items() if text]
 
-    def after_write(self, receipt: TaskReceipt, today: str = '') -> Outcome:
-        """The outcome of a write that is done, with each of its warnings."""
+    def after_write(self, receipt: TaskReceipt, today: str) -> Outcome:
+        """The outcome of a write that is done, with each of its warnings.
+
+        Parameters
+        ----------
+        receipt : TaskReceipt
+            The receipt of the write.
+        today : str
+            The day of the write. The form can be open since an earlier day.
+        """
+        messages = receipt.warnings
+        if self.end.closes and receipt.task:
+            was = self.edit.stored.due
+            messages += (repeats(self.title, receipt.task, was),)
+        summary = self._summary(receipt, today)
+        return Outcome(True, self.list_name, messages, summary)
+
+    def _summary(self, receipt: TaskReceipt, today: str) -> str:
+        """What the write did on the day `today`."""
         if self.end.closes:
-            return self.closing.after_write(receipt)
-        if self.edit.is_changed:
-            return self.edit.after_write(receipt)
-        return self._annotation.after_write(receipt)
+            return f'{self.closing.did}{self._other_day(today)}'
+        if not self.edit.is_changed:
+            return f'{self._added} to {quoted(self.title)}'
+        changed = self.edit.after_write(receipt).summary
+        return f'{changed}, and {self._added}' if self._given else changed
+
+    def _other_day(self, today: str) -> str:
+        """The words for the day of a close, if it is not `today`."""
+        if self._day == today:
+            return ''
+        ahead = ', a day that lies ahead' if self._day > today else ''
+        return f' for {self._day}{ahead}'
+
+    @property
+    def _day(self) -> str:
+        """The day of a close in the form that `today` has."""
+        return str(parse_date(self.date))
+
+    @property
+    def _added(self) -> str:
+        """What the write added to the journal."""
+        names = ' and '.join(_ADDED[name] for name in self._given)
+        return f'{names} {"are" if self.given_attrs else "is"} added'
 
 
 def _value(text: str) -> str:

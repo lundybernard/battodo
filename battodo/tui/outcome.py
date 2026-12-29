@@ -99,6 +99,28 @@ def refusal_text(error: Exception) -> str:
     return f'{prefix}{error_text(error)}'
 
 
+def unsure_text(
+    added: str, title: str, error: Exception, place: str = 'the task'
+) -> str:
+    """The message of an error that can follow the write of an addition.
+
+    Parameters
+    ----------
+    added : str
+        The words for what the write adds to the journal.
+    title : str
+        The raw title of the task.
+    error : Exception
+        The error.
+    place : str
+        The words for the page that shows the addition.
+    """
+    return (
+        f'{added} on {quoted(title)} can be in the journal or not: '
+        f'{error_text(error)}; look at {place} before you send the form again'
+    )
+
+
 def field_word(field: str) -> str:
     """The word of the terminal UI for a field of the library."""
     # The terminal UI selects a task by its id alone.

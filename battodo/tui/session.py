@@ -258,10 +258,12 @@ class Session:
         change: C,
         find: Callable[[C], C],
         write: Callable[[C], TaskReceipt],
+        **given: Any,
     ) -> Outcome:
         """Write a change, if a new read finds the same one.
 
-        `find` gives the change as the new read holds it.
+        `find` gives the change as the new read holds it. `given` holds what
+        the change needs beside the receipt to say what the write did.
         """
         try:
             found = find(change)
@@ -275,7 +277,7 @@ class Session:
             return change.after_refusal(error)
         except Exception as error:  # noqa: BLE001
             return change.after_failure(error)
-        return change.after_write(receipt)
+        return change.after_write(receipt, **given)
 
     def _found_addition(self, addition: Addition) -> Addition:
         """The same new task, below its parent as a new read holds it."""
@@ -368,7 +370,12 @@ class Session:
         another writer changed after the last read of the UI stays as it is.
         The comparison and the write are two steps, as in `edit`.
         """
-        return self._send(managing, self._found_edit, self._write_managing)
+        return self._send(
+            managing,
+            self._found_edit,
+            self._write_managing,
+            today=self.today,
+        )
 
     def _write_managing(self, managing: Managing) -> TaskReceipt:
         """Write the outcome of the exact task, if it is open."""
