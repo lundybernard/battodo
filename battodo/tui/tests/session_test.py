@@ -285,12 +285,22 @@ class SessionWriteTests(TestCase):
             t.assertEqual(t.session.notices, ('closing a task',))
 
     def test_begin(t) -> None:
-        t.session._messages = ('of the last write',)
+        with t.subTest('no write runs'):
+            t.session._messages = ('of the last write',)
 
-        t.session.begin(t.closing)
+            ret = t.session.begin(t.closing)
 
-        t.assertTrue(t.session.writes)
-        t.assertEqual(t.session.notices, ('closing a task',))
+            t.assertIs(ret, True)
+            t.assertTrue(t.session.writes)
+            t.assertEqual(t.session.notices, ('closing a task',))
+
+        with t.subTest('while another write runs'):
+            t.session._running = t.closing
+
+            ret = t.session.begin(sentinel.change)
+
+            t.assertIs(ret, False)
+            t.assertIs(t.session._running, t.closing)
 
     def test_end(t) -> None:
         t.session._running = t.closing

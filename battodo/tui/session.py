@@ -239,9 +239,10 @@ class Session:
             self._messages = change.after_refusal(error).messages
         return not self._messages
 
-    def begin(self, change: Change) -> None:
+    def begin(self, change: Change) -> bool:
         """Note that the write of a change runs."""
         self._running = change
+        return True
 
     def add(self, addition: Addition) -> Outcome:
         """Write a new task, with the fields that the user filled.
