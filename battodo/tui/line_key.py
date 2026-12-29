@@ -2,6 +2,7 @@
 
 from typing import NamedTuple
 
+from .key_table import names
 from .keys import Role
 
 # The action of each row of the key table whose keys do something on a line:
@@ -56,19 +57,41 @@ class LineKey(NamedTuple):
     @property
     def actions(self) -> tuple[str, ...]:
         """The actions that the key starts, in their order."""
-        raise NotImplementedError
+        if self.role is Role.BREAK:
+            return ()
+        return (*_WAITING.get(self.role, ()), *self._moves)
+
+    @property
+    def _moves(self) -> list[str]:
+        """The action of each row of the key table that names the key."""
+        return [
+            action
+            for row, action in self._rows.items()
+                if self.name in names(row)
+        ]  # fmt: skip
+
+    @property
+    def _rows(self) -> dict[str, str]:
+        """The rows of the key table that act on the line."""
+        return _MOVES | _CHOICE_MOVES if self.has_choice else _MOVES
 
     @property
     def is_idle(self) -> bool:
         """Whether a line should take the key, and it does nothing."""
-        raise NotImplementedError
+        return (
+            self.role is Role.BREAK
+            or (self.role is Role.START and self.has_choice)
+            or (self.is_text and not self.is_used)
+        )
 
     @property
     def is_used(self) -> bool:
         """Whether the key does something, or waits to do so."""
-        raise NotImplementedError
+        return self.role is Role.BREAK or bool(self.actions)
 
     @property
     def refusal(self) -> str:
         """The row of `HEADINGS` for a key or a paste that edits no field."""
-        raise NotImplementedError
+        if self.has_choice:
+            return 'choose'
+        return 'paste_refused' if self.is_paste else 'edit_first'
