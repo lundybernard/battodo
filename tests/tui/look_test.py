@@ -46,7 +46,7 @@ HOME = """\
 
 
 
- k Up  g First  G Last  l Open  r Read again  o New  a All  ? Help  ^q Quit
+ l Open  o New  d Done  x Scratch  a All  r Read again  ? Help  ^q Quit
  Press ctrl+q to quit, or type :qa.\
 """
 LIST = """\
@@ -72,7 +72,7 @@ LIST = """\
 
 
 
- k Up  g First  G Last  l Open  r Read again  o New  h Back  ? Help
+ l Open  o New  d Done  x Scratch  r Read again  h Back  ? Help
 """
 EMPTY_LIST = """\
                               battodo — /a/source
@@ -97,7 +97,7 @@ EMPTY_LIST = """\
 
 
 
- k Up  g First  G Last  l Open  r Read again  o New  h Back  ? Help
+ l Open  o New  d Done  x Scratch  r Read again  h Back  ? Help
 """
 TASK = """\
                               battodo — /a/source
@@ -148,7 +148,7 @@ HISTORY = """\
 
 
 
- k Up  g First  G Last  r Read again  h Back  ? Help
+ h Back  r Read again  ? Help
 """
 HELP = """\
                               battodo — /a/source
@@ -175,7 +175,7 @@ HELP = """\
  h/←/esc/q  go back
  ?          show the keys of the page, or go back from them
  ^q/^c      quit. While text is selected, ctrl+c copies it
- j Down  k Up  g First  G Last  h Back
+ h Back
 """
 FORM = """\
  New task
@@ -200,7 +200,7 @@ FORM = """\
 
 
 
- ⏎ Edit  ^s Save  esc Back
+ ⏎ Edit  ^s Save  esc Back  u Undo  ^r Redo  : Command
  a title is needed: type one, then press ctrl+s\
 """
 QUESTION = """\
@@ -226,7 +226,7 @@ QUESTION = """\
 
 
  Press y to confirm, or n to go back.
- j Down  k Up  g First  G Last  n No
+ n No
 """
 
 
