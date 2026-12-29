@@ -183,8 +183,8 @@ saved, the last row of the screen names the field and `ctrl+s`.
 | `ctrl+s` | save, from any line or field |
 | `escape` | on a line: go back. After a change, press it again after a second |
 | `q` | on a line: go back, if nothing is changed |
-| `u` | on a line: undo the last edit of a field |
-| `ctrl+r` | on a line: redo the edit that you undid |
+| `u` or `ctrl+z` | on a line: undo the last edit of a field |
+| `ctrl+r` or `ctrl+y` | on a line: redo the edit that you undid |
 | `ctrl+↓` | scroll a long message at the top down |
 | `ctrl+↑` | scroll a long message at the top up |
 | `ctrl+c` or `ctrl+q` | quit. While text is selected, `ctrl+c` copies it |

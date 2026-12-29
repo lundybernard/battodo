@@ -44,8 +44,8 @@ PINNED = {
     'save': ('ctrl+s',),
     'leave': ('escape',),
     'leave_unchanged': ('q',),
-    'undo': ('u',),
-    'redo': ('ctrl+r',),
+    'undo': ('u', 'ctrl+z'),
+    'redo': ('ctrl+r', 'ctrl+y'),
     'form_banner_down': ('ctrl+down',),
     'form_banner_up': ('ctrl+up',),
 }
