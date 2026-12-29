@@ -19,9 +19,9 @@ from tests.sources import source_dir, write
 
 from .apps import shown, todo_app
 from .closes import after_real_keys, key_at, keys_of, unchanged, written
-from .command_guard_test import FORM, PASTED
-from .command_line_test import command
-from .form_command_test import CLOSE, EDIT, LINES, UP_REFUSED
+from .command_guard_test import AGAIN, FORM, PASTED
+from .command_line_test import command, state
+from .form_command_test import CLOSE, EDIT, LINES, QUIT_REFUSED, UP_REFUSED
 from .form_fields import fill, focused, no_burst
 from .form_help_test import (
     CHANGED,
@@ -41,6 +41,8 @@ from .save_command_test import CUT, banner, command_at, last_step
 from .tick_test import press_at
 
 HINT = ':  Commands: :q closes the help. escape closes the line.'
+# The commands that act in the help of a form.
+LIST = 'battodo.tui.form_help.FORM_HELP_COMMANDS'
 ASKS_TO_QUIT = 'a change is not saved: press ctrl+q again to quit without it'
 # A command that does nothing in the help, and one that no form takes.
 REFUSED = (
@@ -240,11 +242,7 @@ class FormHelpCommandTests(IsolatedAsyncioTestCase):
 
     async def test_other_list(t) -> None:
         # An edit of the list in the key table is the only edit.
-        t.enterContext(
-            patch(
-                'battodo.tui.form_help.FORM_HELP_COMMANDS', new=('show_help',)
-            )
-        )
+        t.enterContext(patch(LIST, new=('show_help',)))
         no_burst(t)
         app = todo_app(t, t.source)
 
@@ -334,6 +332,73 @@ class FormHelpCommandTests(IsolatedAsyncioTestCase):
                 t.assertIs(closed, True)
                 t.assertEqual(after, (None, before))
         t.assertEqual(written(t.source), [])
+
+    async def test_quit(t) -> None:
+        t.enterContext(patch(LIST, new=('quit_all', 'show_help')))
+        no_burst(t)
+        keys = (*':qa', 'enter')
+        for form, (steps, change, _) in LINES.items():
+            with t.subTest(form, label='unchanged'):
+                app = todo_app(t, t.source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press(*steps, '?', *keys)
+
+                t.assertEqual(app.return_code, 0)
+
+            with t.subTest(form, label='changed'):
+                app = todo_app(t, t.source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press(*steps, *change)
+                    await unchanged(pilot)
+                    before, line = held(app), app.focused
+                    await pilot.press('?', *keys)
+                    await unchanged(pilot)
+                    first, is_same = seen(app), app.focused is line
+                    # A second command is no answer.
+                    await pilot.press(*keys)
+                    await unchanged(pilot)
+                    second = seen(app)
+
+                t.assertEqual(first, Seen(before, [], QUIT_REFUSED))
+                t.assertIs(is_same, True)
+                t.assertEqual(second, first)
+                t.assertIsNone(app.return_code)
+        t.assertEqual(written(t.source), [])
+
+    async def test_quit_time(t) -> None:
+        # The gap before each key, the `:` included.
+        t.enterContext(patch(LIST, new=('quit_all', 'show_help')))
+        asks = f':qa  {AGAIN}'
+        fast = (1.25, 0.001, 0.001, 0.08)
+        for label, text, gaps, code, line in (
+            ('one letter apart', ':qa\n', (1.25, 0.0625, 0.01, 0.0625), 0, ''),
+            ('no letter apart', ':qa\n', fast, None, asks),
+            ('an enter at once', ':qa\n', (1.25, 1, 1, 0.01), None, asks),
+            ('a second enter', ':qa\n\n', (*fast, 0.2), 0, ''),
+            (
+                'no letter apart, after another command',
+                ':h\n:qa\n',
+                (1.25, 1, 1, *fast),
+                None,
+                asks,
+            ),
+        ):
+            with t.subTest(label):
+                app = todo_app(t, t.source)
+                time = t.start
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press(*CLOSE)
+                    await t.press(pilot, (0, HELP))
+                    for gap, key in zip(gaps, keys_of(text)):
+                        time += gap
+                        await press_at(pilot, time, key)
+                    await unchanged(pilot)
+                    ret = state(app)
+
+                t.assertEqual((ret.code, ret.command), (code, line))
 
     async def test_lost_key(t) -> None:
         # The program stands still as the help closes, so the `i` is lost.
