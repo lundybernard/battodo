@@ -255,7 +255,9 @@ class FormScreen(CommandScreen):
         if quits:
             self._broken = None
             hint = _QUIT_AGAIN.format(key=shown_key(name))
-            return self._gives_up('quit', hint)
+            if self._gives_up('quit', hint):
+                self._quit()
+            return False
         # The key that waited can start or end an edit, so this asks again.
         if not self._edits:
             goes_on = self._navigate(event, role)
