@@ -154,7 +154,8 @@ FormHelp {
     margin-bottom: 2;
 }
 
-FormHelp > #field-keys {
+FormHelp > #field-keys,
+FormHelp > #help-commands {
     margin-top: 1;
 }
 

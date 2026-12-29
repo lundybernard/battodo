@@ -6,6 +6,7 @@ from textual.app import ComposeResult
 from textual.events import Key, Paste
 
 from .form_event import key_name
+from .help_page import CommandList
 from .key_table import FORM_HELP_COMMANDS, names
 from .keys import FormKeys
 from .page_screen import BlockText, TextScroll
@@ -38,7 +39,12 @@ class FormHelp(TextScroll, can_focus=False):
         self._form_commands = commands
         self._blocks = [
             BlockText(Block('', ()), id=part)
-            for part in ('line-keys', 'field-keys', 'commands')
+            for part in (
+                'line-keys',
+                'field-keys',
+                'commands',
+                'help-commands',
+            )
         ]
         self.display = False
 
@@ -52,12 +58,18 @@ class FormHelp(TextScroll, can_focus=False):
         return self.display
 
     def open(self, blocks: Iterable[Block]) -> None:
-        """Show the keys of the line, those of a field, and the commands."""
-        for widget, block in zip(self._blocks, blocks, strict=True):
+        """Show the blocks of the form, then the commands of the help itself."""
+        shown = (*blocks, self._own_block)
+        for widget, block in zip(self._blocks, shown, strict=True):
             widget.show(block)
         self.scroll_home(animate=False)
         self.display = True
         self.screen.refresh_bindings()
+
+    @property
+    def _own_block(self) -> Block:
+        """The commands that act while the help shows."""
+        return CommandList(self.commands, 'help_commands').block
 
     def close(self) -> None:
         """Show the rows of the form again, if the help covers them."""

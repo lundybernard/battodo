@@ -168,7 +168,7 @@ class CommandList:
     @property
     def block(self) -> Block:
         """The heading, then the names of each command and what it does."""
-        return Block(_HEADINGS['commands'], _Columns(self._lines).entries)
+        return Block(_HEADINGS[self._kind], _Columns(self._lines).entries)
 
     @property
     def _lines(self) -> list[tuple[str, str]]:
