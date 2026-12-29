@@ -182,6 +182,7 @@ never saves a form.
 | `shift+tab` | in a form: go to the line or the field before |
 | `ctrl+s` | save, from any line or field |
 | `escape` | on a line: go back. After a change, press it again after a second |
+| `q` | on a line: go back, if nothing is changed |
 | `ctrl+↓` | scroll a long message at the top down |
 | `ctrl+↑` | scroll a long message at the top up |
 | `ctrl+c` or `ctrl+q` | quit. While text is selected, `ctrl+c` copies it |

@@ -43,6 +43,7 @@ PINNED = {
     'previous_field': ('shift+tab',),
     'save': ('ctrl+s',),
     'leave': ('escape',),
+    'leave_unchanged': ('q',),
     'form_banner_down': ('ctrl+down',),
     'form_banner_up': ('ctrl+up',),
 }

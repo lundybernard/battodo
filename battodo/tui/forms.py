@@ -292,6 +292,7 @@ class FormScreen(FreshScreen[None]):
             'first': self.action_first_line,
             'last': self.action_last_line,
             'leave': self.action_leave,
+            'leave_unchanged': self.action_leave_unchanged,
         }
 
     def action_next_field(self) -> None:
@@ -421,6 +422,13 @@ class FormScreen(FreshScreen[None]):
     def _is_changed(self) -> bool:
         """Whether the user would lose a text with the form."""
         return any(row.is_changed for row in self._rows)
+
+    def action_leave_unchanged(self) -> None:
+        """Go back, but only without a change: the key asks no question."""
+        if self._is_changed:
+            self._say(said(HEADINGS['form_not_saved']))
+        else:
+            self.dismiss()
 
     def _take_back(self) -> None:
         """Take the question back: the last key was no answer to it."""

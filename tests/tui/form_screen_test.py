@@ -525,6 +525,7 @@ ACTIONS = (
     'action_first_line',
     'action_last_line',
     'action_leave',
+    'action_leave_unchanged',
     'action_edit_line',
     'action_send',
 )
@@ -550,6 +551,7 @@ class LineTests(TestCase):
             ('G', 'G', Role.PASS, 'action_last_line'),
             ('end', None, Role.PASS, 'action_last_line'),
             ('escape', '\x1b', Role.PASS, 'action_leave'),
+            ('q', 'q', Role.PASS, 'action_leave_unchanged'),
             ('enter', '\r', Role.START, 'action_edit_line'),
             ('e', 'e', Role.START, 'action_edit_line'),
             ('ctrl+s', '\x13', Role.SEND, 'action_send'),

@@ -148,6 +148,9 @@ TABLE = {
         'Back',
         'on a line: go back. After a change, press it again after a second',
     ),
+    'leave_unchanged': Act(
+        ('q',), 'Back', 'on a line: go back, if nothing is changed'
+    ),
     'form_banner_down': Act(
         ('ctrl+down',), 'Banner down', 'scroll a long message at the top down'
     ),

@@ -67,7 +67,7 @@ PAGES = {
     ),
     'line of a form': (
         ('down', 'enter', 'edit'),
-        (*FORM, *LINES, 'edit_line_key', 'leave'),
+        (*FORM, *LINES, 'edit_line_key', 'leave', 'leave_unchanged'),
     ),
     'form': (('add',), (*FORM, 'end_edit')),
     'description': (

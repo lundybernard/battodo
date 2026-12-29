@@ -139,6 +139,7 @@ class LineLabel(Static, can_focus=True):
         bound('up', 'screen.previous_field', show=False),
         bound('first', 'screen.first_line', show=False),
         bound('last', 'screen.last_line', show=False),
+        bound('leave_unchanged', 'screen.leave_unchanged', show=False),
     ]
 
     def __init__(

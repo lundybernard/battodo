@@ -37,7 +37,8 @@ LABELS = {
 # without a line, the one for a key that goes back from the home page, the two
 # for a key and a paste on a line of a form, the one for a key that can be a
 # part of a paste in a field, the one for a key that leaves a changed field,
-# and the one for a missing source.
+# the one for a key that leaves only an unchanged form, and the one for a
+# missing source.
 # `said` puts a key in a name such as `{add}`. A form puts the label of a field
 # in `{label}`.
 HEADINGS = {
@@ -96,6 +97,9 @@ HEADINGS = {
     ),
     'end_again': 'Press {end_line} again to end the edit.',
     'field_not_saved': '{label} is changed, but not saved. {save} saves.',
+    'form_not_saved': (
+        'A change is not saved. {save} saves it, {leave} goes back.'
+    ),
     # The lines of the message row for a key without another sign: after a new
     # read, after a key that shows every list or hides some again, and for a
     # tick in a task without a subtask.
