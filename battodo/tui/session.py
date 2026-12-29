@@ -381,6 +381,8 @@ class Session:
         """Write the outcome of the exact task, if it is open."""
         note, attrs = managing.given_note, managing.given_attrs
         if managing.end.closes:
+            if managing.close_refusal:
+                raise RefusalError(managing.close_refusal)
             return self._complete(
                 managing.closing,
                 managing.closing,

@@ -92,8 +92,6 @@ class FormScreen(FreshScreen[None]):
     ) -> None:
         super().__init__()
         self._page = page
-        # A refusal can give the form another page.
-        self._first_page = page
         self._session = session
         self._below = below
         # The program keeps each key by this call.
@@ -182,10 +180,10 @@ class FormScreen(FreshScreen[None]):
     def note_stray(self, time: float) -> None:
         """Keep the time of a letter that did nothing, here or on the page below.
 
-        A save soon after it asks for the key again. Only a form whose save
-        writes without a change needs this: a typed text can open that form.
+        A save soon after it asks for the key again. Only a form that can
+        close a task needs this: a typed text can open that form.
         """
-        if self._first_page.lack is None:
+        if self._page.closes:
             self._keys.note_stray(time)
 
     def on_text_area_changed(self) -> None:

@@ -166,8 +166,8 @@ class Lack:
 _NO_TITLE = 'a title is needed: type one, then press {save}'
 _NO_NOTE = 'a note is needed: type one, then press {save}'
 _NO_CHANGE = 'nothing is changed: change a field, or press {leave} to go back'
-_ONLY_OPEN = '{label} changes only a task that stays open'
-_ONLY_CLOSED = '{label} is the day of a close, and the task stays open'
+_ONLY_OPEN = '{label} changes only a {kind} that stays open'
+_ONLY_CLOSED = '{label} is the day of a close, and the {kind} stays open'
 
 
 class FormPage(ABC, Generic[C]):
@@ -418,9 +418,14 @@ class ManagingPage(FormPage[Managing]):
         return False
 
     @property
+    def closes(self) -> bool:
+        """Yes, also where the first outcome is one that btodo refuses."""
+        return True
+
+    @property
     def _row(self) -> str:
-        """The row of the form."""
-        return 'manage_task'
+        """The row of a stored task, or the one of a stored subtask."""
+        return f'manage_{self.change.kind}'
 
     def _field(self, name: str) -> Field:
         """The line with this name: the outcome has a choice."""
@@ -459,10 +464,33 @@ class ManagingPage(FormPage[Managing]):
     def _stored(self) -> tuple[Entry, ...]:
         """What names the task, and what a close takes with it."""
         return (
-            Entry(mark('task'), one_line(self.change.title), is_cut=True),
+            Entry(
+                mark(self.change.kind),
+                one_line(self.change.title),
+                is_cut=True,
+            ),
+            *self._parent,
             self._list,
-            Entry(mark('subtasks'), f'{self.change.subtasks} open'),
+            Entry(
+                mark('subtasks'), f'{self.change.subtasks} open{self._gone}'
+            ),
         )
+
+    @property
+    def _parent(self) -> tuple[Entry, ...]:
+        """What names the task directly above a subtask."""
+        return tuple(
+            Entry(mark('parent'), one_line(title), is_cut=True)
+            for title in self.change.above[:1]
+        )
+
+    @property
+    def _gone(self) -> str:
+        """The words for the open subtasks that go with a scratched subtask."""
+        if self.change.kind == 'task' or not self.change.subtasks:
+            return ''
+        them = 'it' if self.change.subtasks == 1 else 'them'
+        return f'. A scratch removes {them} too'
 
     @property
     def lack(self) -> Lack | None:
@@ -476,14 +504,19 @@ class ManagingPage(FormPage[Managing]):
         """The first changed line that a close would drop without a word."""
         for field in self.fields:
             if field.name not in OWN and field.is_changed(field.text):
-                return Lack(field.name, _ONLY_OPEN.format(label=field.label))
+                return self._lack(field.name, _ONLY_OPEN)
         return None
+
+    def _lack(self, name: str, hint: str) -> Lack:
+        """What the form says of a line that does not fit the outcome."""
+        text = hint.format(label=LABELS[name], kind=self.change.kind)
+        return Lack(name, text)
 
     @property
     def _lack_of_change(self) -> Lack | None:
         """What a task that stays open does not take, or needs."""
         if self.change.date != self.change.today:
-            return Lack('date', _ONLY_CLOSED.format(label=LABELS['date']))
+            return self._lack('date', _ONLY_CLOSED)
         if not self.change.has_change:
             return Lack(None, said(_NO_CHANGE))
         return None

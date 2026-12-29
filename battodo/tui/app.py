@@ -291,7 +291,7 @@ class TodoApp(App[None]):
         moves the cursor of the page. A repeat of the key does not.
         """
         last = self._last_key
-        opens = names('tick', 'done', 'scratch')
+        opens = names('tick', 'done', 'scratch', 'manage_subtask')
         follows = last and last.is_printable and last.key not in opens
         return last if follows else self._stray_key
 

@@ -107,6 +107,18 @@ class Closing:
         if not self.task_id:
             raise RefusalError(NO_ID)
 
+    @property
+    def refusal(self) -> str:
+        """Why no tick completes the subtask, as raw text, or nothing."""
+        if self.subtasks == 1:
+            return f'{self._name} has 1 open subtask: tick it first'
+        if self.subtasks:
+            return (
+                f'{self._name} has {self.subtasks} open subtasks: '
+                'tick them first'
+            )
+        return ''
+
     def confirms(self, found: 'Closing', error: LastSubtaskError) -> bool:
         """Whether the user confirmed the question that `error` asks.
 

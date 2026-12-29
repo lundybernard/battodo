@@ -147,7 +147,11 @@ class Managing:
     def closing(self) -> Closing:
         """The close of the task, for an outcome that closes it."""
         return Closing(
-            self.list_name, self.task_id, self.title, self.end.scratch
+            self.list_name,
+            self.task_id,
+            self.title,
+            self.end.scratch,
+            subtasks=self.subtasks,
         )
 
     @property
@@ -157,7 +161,9 @@ class Managing:
         The close of a top-level task takes its open subtasks with it, and so
         does a scratch.
         """
-        return ''
+        if self.kind == 'task' or self.end.scratch:
+            return ''
+        return self.closing.refusal
 
     @property
     def refusal(self) -> str:

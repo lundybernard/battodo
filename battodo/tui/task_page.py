@@ -13,6 +13,7 @@ from .addition import Addition
 from .annotation import Annotation
 from .closing import Closing
 from .edit import Edit
+from .key_table import said
 from .labels import DAY_WIDTH, HEADINGS, LABELS
 from .managing import Managing
 from .models import TaskKey, banner_text, messages
@@ -22,6 +23,7 @@ from .session import Answer, Note
 from .text import many_lines, one_line
 
 _INDENT = '  '
+_REOPEN = 'press {tick} to open it again'
 
 
 class TaskPage:
@@ -256,14 +258,7 @@ class OutlineLine:
     @property
     def refusal(self) -> str:
         """Why an open line takes no tick, as raw text, or nothing."""
-        if self.closing.subtasks == 1:
-            return f'{self._name} has 1 open subtask: tick it first'
-        if self.closing.subtasks:
-            return (
-                f'{self._name} has {self.closing.subtasks} open subtasks: '
-                'tick them first'
-            )
-        return ''
+        return self.closing.refusal
 
     @property
     def edit_refusal(self) -> str:
@@ -296,7 +291,10 @@ class OutlineLine:
     @property
     def manage_refusal(self) -> str:
         """Why no form closes the line, as raw text, or nothing if one does."""
-        return ''
+        if not self.is_open:
+            # The title does not pass `said`: it can hold a brace.
+            return f'{self._name} is ticked already: {said(_REOPEN)}'
+        return self.edit.refusal
 
     def managing(self, outcome: str, today: str) -> Managing:
         """The form that closes the subtask, with the outcome shown first.
@@ -308,7 +306,16 @@ class OutlineLine:
         today : str
             The day of a close that the user does not date.
         """
-        return Managing(self.edit, 0, None, '', '', '', '')
+        return Managing(
+            self.edit,
+            self.closing.subtasks,
+            self.closing.added,
+            start=outcome,
+            today=today,
+            outcome=outcome,
+            date=today,
+            above=self.closing.above,
+        )
 
     @property
     def _name(self) -> str:

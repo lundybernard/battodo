@@ -38,6 +38,9 @@ _NO_SUBTASK = {
         'this task has no subtask: press {history} to open the history of the '
         'task itself'
     ),
+    'manage_subtask': (
+        'this task has no subtask: press {done} to manage the task itself'
+    ),
 }
 _MOVED = (
     'the list changed, and the cursor stands on another subtask: look at it, '
@@ -64,6 +67,7 @@ class TaskScreen(PageScreen):
         bound('add', 'add'),
         bound('done', "manage('done')"),
         bound('scratch', "manage('scratched')"),
+        bound('manage_subtask', 'manage_subtask', show=False),
         bound('history', 'history'),
         bound('history_subtask', 'history_subtask', show=False),
         BACK,
@@ -79,6 +83,7 @@ class TaskScreen(PageScreen):
         'note_subtask',
         'done',
         'scratch',
+        'manage_subtask',
     )
     _pane: 'TaskPane'
 
@@ -233,6 +238,15 @@ class TaskScreen(PageScreen):
         """
         managing = self._page.managing(outcome, self._session.today)
         self._ask(managing, self.ManageAsked)
+
+    def action_manage_subtask(self) -> None:
+        """Ask for the form that closes the subtask, or say why not."""
+        subtask = self._chosen_subtask('manage_subtask')
+        if subtask:
+            managing = subtask.managing('done', self._session.today)
+            self._post(
+                self.ManageAsked(self, managing), subtask.manage_refusal
+            )
 
     def action_history(self) -> None:
         """Open the history of the task, or say why there is none."""
