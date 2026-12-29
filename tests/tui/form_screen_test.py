@@ -535,18 +535,19 @@ class ReceiveTests(TestCase):
                 form._keys.role.assert_not_called()
         t.is_active.return_value = True
 
-        # Only a form that stays keeps the time of a key that it did not take.
+        # Only a form that was to stay keeps the time of a key that it did not
+        # take, also after a refused write.
         noted = [call(letter.time)]
-        for name, writes, shown_at, stays, calls in (
-            ('a write, and the form stays', True, -inf, True, noted),
+        for name, writes, shown_at, to_stay, calls in (
+            ('a write, and the form is to stay', True, -inf, True, noted),
             ('another write', True, -inf, False, []),
-            ('a form that stays, before it shows', False, inf, True, noted),
+            ('a form that was to stay, not shown', False, inf, True, noted),
             ('another form, before it shows', False, inf, False, []),
         ):
             with t.subTest(name):
                 form = receiving_form()
                 form._session.writes = writes
-                form._shown_at, form.stays = shown_at, stays
+                form._shown_at, form._sent_to_stay = shown_at, to_stay
 
                 form._receive(form_field(), letter)
 
@@ -592,6 +593,52 @@ class ReceiveTests(TestCase):
                 ret = form._receive(form_field(), key)
 
                 t.assertIs(ret, expected)
+
+
+class SendTests(TestCase):
+    """Unit tests for battodo.tui.forms.FormScreen._send."""
+
+    def test__send(t) -> None:
+        # The mark follows the last send, also a save after a `:w`.
+        for name, stays in (('to stay', True), ('to leave', False)):
+            with t.subTest(name):
+                form = receiving_form()
+                form._rows._rows = []
+                form._page.filled.return_value = Mock(
+                    spec=['lack', 'change', 'write'], lack=None
+                )
+                form.post_message = create_autospec(form.post_message)
+                form._sent_to_stay = not stays
+
+                FormScreen._send(form, stays=stays)
+
+                t.assertIs(form._sent_to_stay, stays)
+                form.post_message.assert_called_once()
+
+
+class SendByCommandTests(TestCase):
+    """Unit tests for battodo.tui.forms.FormScreen._send_by_command."""
+
+    def test__send_by_command(t) -> None:
+        # The question starts no write, so the form then misses no key of one.
+        for name, saves, sent, painted, to_stay in (
+            ('a save', True, [call(stays=True)], [], True),
+            ('a question', False, [], [call()], False),
+        ):
+            with t.subTest(name):
+                form = receiving_form()
+                form._rows._rows = []
+                form._keys.saves.return_value = saves
+                for method in ('_ask_command', '_wait_for_paint'):
+                    mock = create_autospec(getattr(form, method))
+                    setattr(form, method, mock)
+                form._sent_to_stay = True
+
+                form._send_by_command(stays=True)
+
+                t.assertEqual(form.action_send.mock_calls, sent)
+                t.assertEqual(form._wait_for_paint.mock_calls, painted)
+                t.assertIs(form._sent_to_stay, to_stay)
 
 
 def started(line: Mock) -> None:

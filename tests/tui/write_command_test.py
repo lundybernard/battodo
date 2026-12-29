@@ -30,6 +30,7 @@ from .closes import (
     keys_of,
     no_burst_time,
     no_text_pause,
+    paint_after_write,
     unchanged,
     written,
 )
@@ -422,6 +423,31 @@ class WriteCommandTests(IsolatedAsyncioTestCase):
         t.assertEqual((ret, place), (State(None, FORM, '', line), (0, False)))
         t.assertEqual(texts[0], 'A taskx')
         t.assertEqual(last, (STAYS, 1, True))
+
+    async def test_key_after_refusal(t) -> None:
+        # The first `j` comes before the form shows why nothing is written.
+        no_burst(t)
+        paint_after_write(t, t.start + 1)
+        app = todo_app(t, t.source)
+        update = ['task', 'ab12cd', 'update', '--due', '2026-10-01']
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press(*EDIT, *TEXT)
+            run_cli(update, {SOURCE_VAR: str(t.source)})
+            await pilot.press(*WRITE)
+            await unchanged(pilot)
+            await press(t, pilot, (0.75, 'j'), (1.125, 'j'))
+            ret, place = state(app), focused(app)
+            await press(t, pilot, (1.75, 'j'))
+            last = (state(app), focused(app))
+
+        line = (
+            'A key came during a write. Wait a moment, then type the last keys'
+            ' again.'
+        )
+        t.assertEqual((ret, place), (State(None, FORM, '', line), 0))
+        t.assertEqual(last, (STAYS, 1))
+        t.assertEqual(len(written(t.source)), 1)
 
     async def test_other_writer_in_write(t) -> None:
         # No undo brings a text back over the one of another writer.
