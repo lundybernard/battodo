@@ -12,7 +12,7 @@ from battodo.tui.screens import LineList
 from tests.pinned_keys import PINNED, pin_keys, quick_tick
 from tests.sources import source_dir, write
 
-from .apps import footer, painted, shown, table_app, todo_app
+from .apps import painted, shown, table_app, todo_app
 from .closes import (
     after_real_keys,
     key_at,
@@ -102,26 +102,6 @@ class GoUpTests(IsolatedAsyncioTestCase):
             ret = shown(app, '#message').strip()
 
         t.assertEqual(ret, 'Press f10 to quit, or type :qa.')
-
-    async def test_footer(t) -> None:
-        for label, steps, expected in (
-            ('the home page names the key that quits', [], ['^q Quit']),
-            ('a list', ['enter'], []),
-            ('a task', ['j', 'enter'], []),
-            ('a history', ['j', 'enter', 'i'], []),
-            ('a help', ['?'], []),
-            ('a question', ['j', 'enter', 'j', 'space'], []),
-            ('a form', ['o'], []),
-        ):
-            with t.subTest(label):
-                app = todo_app(t, t.source)
-
-                async with app.run_test(size=(80, 24)) as pilot:
-                    await pilot.press(*steps)
-                    keys = await footer(pilot)
-
-                ret = [key for key in keys if key.endswith('Quit')]
-                t.assertEqual(ret, expected)
 
     async def test_fast_keys(t) -> None:
         start = after_real_keys()

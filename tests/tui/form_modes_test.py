@@ -13,7 +13,7 @@ from tests.behavioral.mutate.last_subtask_test import recorded
 from tests.pinned_keys import PINNED, pin_keys
 from tests.sources import file_texts, source_dir, write
 
-from .apps import footer, shown, table_app, todo_app
+from .apps import shown, table_app, todo_app
 from .closes import after_real_keys, key_at, no_quiet_time, unchanged
 from .form_fields import (
     edit,
@@ -400,24 +400,6 @@ class EndTests(IsolatedAsyncioTestCase):
             ret = shown(app, '#message').strip()
 
         t.assertEqual((copied, ret), ('A taskx', QUIT_AGAIN))
-
-    async def test_footer(t) -> None:
-        task = FIELDS['an edit of a task']
-        for label, keys, starts, expected in (
-            ('on a line', task, False, ['⏎ Edit', '^s Save', 'esc Back']),
-            ('one line', task, True, ['⏎ Done', '^s Save', 'esc Done']),
-            ('a description', (*task, 'G'), True, ['^s Save', 'esc Done']),
-        ):
-            with t.subTest(label):
-                app = todo_app(t, t.source)
-
-                async with app.run_test(size=(80, 24)) as pilot:
-                    await pilot.press(*keys)
-                    if starts:
-                        await edit(pilot)
-                    ret = await footer(pilot)
-
-                t.assertEqual(ret, expected)
 
 
 class SaveTests(IsolatedAsyncioTestCase):

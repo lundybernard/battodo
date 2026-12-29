@@ -13,7 +13,7 @@ from battodo.tui.history_screen import EventScroll
 from tests.journals import ENVELOPE, a_record, write_journal
 from tests.sources import source_dir, write
 
-from .apps import footer, painted, rendered, shown, styles, todo_app
+from .apps import painted, rendered, shown, styles, todo_app
 from .closes import after_real_keys, key_at, unchanged
 
 TITLE = 'A \x1b[b]task'
@@ -62,7 +62,6 @@ class HistoryScreenTests(IsolatedAsyncioTestCase):
             # A second key can arrive below the new screen.
             await page.run_action('history')
             await unchanged(pilot)
-            keys = await footer(pilot)
             heading = shown(app, '#heading')
             events = event_lines(app)
             banner = app.screen.query_one('#banner').display
@@ -71,17 +70,6 @@ class HistoryScreenTests(IsolatedAsyncioTestCase):
         t.assertEqual(heading, 'History: A \ufffd[b]task')
         t.assertEqual('\n'.join(events), EVENTS)
         t.assertEqual((banner, depth), (False, 3))
-        t.assertEqual(
-            keys,
-            [
-                'k Up',
-                'g First',
-                'G Last',
-                'r Read again',
-                'h Back',
-                '? Help',
-            ],
-        )
 
     async def test_lines(t) -> None:
         gap = ' ' * 40

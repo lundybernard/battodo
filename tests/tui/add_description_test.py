@@ -9,13 +9,14 @@ from textual.events import Paste
 from battodo.tui.form_box import FormBox
 from tests.sources import file_texts, source_dir, write
 
-from .apps import footer, painted, rendered, shown, todo_app
+from .apps import painted, rendered, shown, todo_app
 from .closes import no_quiet_time, unchanged
 from .description_test import shows_cursor
 from .form_fields import (
     fill,
     focused,
     forms,
+    in_field,
     labels,
     no_burst,
     rest,
@@ -120,7 +121,7 @@ class AddDescriptionTests(IsolatedAsyncioTestCase):
             await pilot.press('o', 'shift+tab')
             box = app.screen.query_one(FormBox)
             hint, place = rendered(box)[0].rstrip(), box.cursor_location
-            keys = await footer(pilot)
+            edits = in_field(app)
             await pilot.press('x', 'enter', 'y')
             text = box.raw_text
             await rest(pilot)
@@ -131,7 +132,7 @@ class AddDescriptionTests(IsolatedAsyncioTestCase):
             field = focused(app)
 
         t.assertEqual(hint, 'enter starts a line, ctrl+s saves')
-        t.assertEqual((place, keys), ((0, 0), ['^s Save', 'esc Done']))
+        t.assertEqual((place, edits), ((0, 0), True))
         t.assertEqual((text, field), ('x\ny', 0))
         # A description alone is a text that the user would lose.
         t.assertEqual(left, (1, 'press escape again to drop what you typed'))

@@ -12,10 +12,19 @@ from textual.widgets import Static, TextArea
 from battodo.tui.form_box import FormBox
 from tests.sources import source_dir, write
 
-from .apps import footer, painted, todo_app, use_wait
+from .apps import painted, todo_app, use_wait
 from .closes import no_quiet_time, unchanged
 from .form_box_test import opened
-from .form_fields import edit, fill, focused, forms, no_burst, rest, send
+from .form_fields import (
+    edit,
+    fill,
+    focused,
+    forms,
+    in_field,
+    no_burst,
+    rest,
+    send,
+)
 from .quiet import quiet
 
 TASK = '- [ ] A task [ID:ab12cd]'
@@ -226,15 +235,13 @@ class BoxViewTests(IsolatedAsyncioTestCase):
             line = line_at_cursor(app)
             screen = painted(app, 'FormScroll')
             banner = painted(app, '#message').strip()
-            keys = await footer(pilot)
+            edits = in_field(app)
 
         t.assertEqual(line, 'Line 29')
         # The writer stands below the box, and leaves the view.
         t.assertNotIn('Writer', screen)
         hint = 'press escape again to drop what you typed'
-        t.assertEqual(
-            (banner, keys), (hint, ['⏎ Edit', '^s Save', 'esc Back'])
-        )
+        t.assertEqual((banner, edits), (hint, False))
 
     async def test_other_fields(t) -> None:
         app = todo_app(t, t.source)

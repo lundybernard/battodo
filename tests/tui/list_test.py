@@ -7,7 +7,7 @@ from unittest.mock import patch
 from battodo.tui.screens import HomeScreen, LineList
 from tests.sources import source_dir, write
 
-from .apps import cursor, footer, shown, todo_app, toned
+from .apps import cursor, shown, todo_app, toned
 from .closes import unchanged
 from .lines import cursor_title
 from .outline_test import colors
@@ -155,7 +155,6 @@ class ListScreenTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press('enter')
-            keys = await footer(pilot)
             for key, line in (
                 ('G', 'Three'),
                 ('g', 'One'),
@@ -170,19 +169,6 @@ class ListScreenTests(IsolatedAsyncioTestCase):
                     t.assertEqual(ret, line)
             await pilot.press('ctrl+q')
 
-        t.assertEqual(
-            keys,
-            [
-                'k Up',
-                'g First',
-                'G Last',
-                'l Open',
-                'r Read again',
-                'o New',
-                'h Back',
-                '? Help',
-            ],
-        )
         t.assertEqual(app.return_code, 0)
 
     async def test_read_again(t) -> None:

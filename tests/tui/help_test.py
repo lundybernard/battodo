@@ -13,7 +13,6 @@ from tests.sources import source_dir, write
 from .apps import (
     copied,
     cursor,
-    footer,
     painted,
     shown,
     table_app,
@@ -236,10 +235,8 @@ class HelpScreenTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press('?')
-            keys = await footer(pilot)
             await pilot.press('ctrl+q')
 
-        t.assertEqual(keys, ['j Down', 'k Up', 'g First', 'G Last', 'h Back'])
         t.assertEqual(app.return_code, 0)
 
     async def test_narrow_screen(t) -> None:

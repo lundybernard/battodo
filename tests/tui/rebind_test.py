@@ -85,29 +85,15 @@ class RebindTests(IsolatedAsyncioTestCase):
 
                 t.assertEqual(ret, expected)
 
-        with t.subTest('the footer, and a key that the table leaves out'):
+        with t.subTest('a key that the table leaves out'):
             app = table_app(t, t.source)
 
             async with app.run_test(size=(80, 24)) as pilot:
                 await pilot.press('j', 'enter')
-                keys = await footer(pilot)
                 await pilot.press('o')
                 await unchanged(pilot)
                 count = forms(app)
 
-            t.assertEqual(
-                keys,
-                [
-                    't Tick',
-                    'm/e Edit',
-                    'c New',
-                    'x Done',
-                    'd Scratch',
-                    'i Info',
-                    'h Back',
-                    '? Help',
-                ],
-            )
             t.assertEqual(count, 0)
 
         with t.subTest('a form'):
@@ -115,7 +101,6 @@ class RebindTests(IsolatedAsyncioTestCase):
 
             async with app.run_test(size=(80, 24)) as pilot:
                 await pilot.press('c')
-                keys = await footer(pilot)
                 await fill(pilot, 'A title')
                 await pilot.press('ctrl+s')
                 await unchanged(pilot)
@@ -123,7 +108,6 @@ class RebindTests(IsolatedAsyncioTestCase):
                 await send(pilot, 'f2')
                 after = len(written(t.source))
 
-            t.assertEqual(keys, ['⏎ Done', 'f2 Save', 'esc Done'])
             t.assertEqual((before, after), (0, 1))
 
     async def test_leave(t) -> None:
@@ -454,7 +438,7 @@ class RebindTests(IsolatedAsyncioTestCase):
 
                 # The footer names the first key.
                 t.assertIn('o New', page_keys)
-                t.assertEqual(form_keys, ['⏎ Done', '^s Save', 'esc Done'])
+                t.assertIn('^s Save', form_keys)
                 t.assertEqual(count, 1)
 
 

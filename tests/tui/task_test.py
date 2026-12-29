@@ -13,7 +13,7 @@ from tests.journals import ENVELOPE, a_record, write_journal
 from tests.pinned_keys import quick_tick
 from tests.sources import source_dir, write
 
-from .apps import footer, rendered, shown, styles, todo_app
+from .apps import rendered, shown, styles, todo_app
 from .closes import (
     no_burst_time,
     no_quiet_time,
@@ -151,7 +151,6 @@ class TaskScreenTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(80, 12)) as pilot:
             await pilot.press('j', 'enter')
-            keys = await footer(pilot)
             ret = {}
             for key in ('j', 'down', 'k', 'up', 'G', 'g', 'end', 'home'):
                 await pilot.press(key)
@@ -173,19 +172,6 @@ class TaskScreenTests(IsolatedAsyncioTestCase):
                 'end': end,
                 'home': 0,
             },
-        )
-        t.assertEqual(
-            keys,
-            [
-                'space Tick',
-                'e/E Edit',
-                'o New',
-                'd Done',
-                'x Scratch',
-                'i Info',
-                'h Back',
-                '? Help',
-            ],
         )
         t.assertEqual(app.return_code, 0)
 

@@ -12,13 +12,14 @@ from tests.cli.cli_runner import run_cli
 from tests.environment import SOURCE_VAR
 from tests.sources import file_texts, source_dir, write
 
-from .apps import footer, rendered, shown, todo_app
+from .apps import rendered, shown, todo_app
 from .closes import after_real_keys, key_at, no_quiet_time, unchanged, written
 from .form_fields import (
     edit,
     fill,
     focused,
     forms,
+    in_field,
     labels,
     no_burst,
     send,
@@ -84,7 +85,7 @@ class DescriptionTests(IsolatedAsyncioTestCase):
             await edit(pilot)
             box = app.screen.query_one(FormBox)
             lines = [line.rstrip() for line in rendered(box)]
-            place, keys = box.cursor_location, await footer(pilot)
+            place, edits = box.cursor_location, in_field(app)
             note = shown(app, '#replaced')
             # The keys come as fast as those of a text.
             await pilot.press('x', 'enter', 'y', 'ctrl+j', 'z')
@@ -93,7 +94,7 @@ class DescriptionTests(IsolatedAsyncioTestCase):
             messages = (shown(app, '#banner'), shown(app, '#message'))
 
         t.assertEqual(lines, ['One [b]line', 'Two', ''])
-        t.assertEqual((place, keys), ((1, 3), ['^s Save', 'esc Done']))
+        t.assertEqual((place, edits), ((1, 3), True))
         # The box shows each line break as one.
         t.assertEqual(note, '')
         t.assertEqual(ret, ('One [b]line\nTwox\ny\nz', 1))

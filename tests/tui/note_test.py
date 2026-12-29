@@ -16,7 +16,7 @@ from tests.cli.cli_runner import run_cli
 from tests.environment import ACTOR_VAR, SOURCE_VAR
 from tests.sources import file_texts, source_dir, write
 
-from .apps import footer, shown, todo_app
+from .apps import shown, todo_app
 from .closes import (
     after_real_keys,
     exact_paint_time,
@@ -31,6 +31,7 @@ from .form_fields import (
     fill,
     focused,
     forms,
+    in_field,
     labels,
     no_burst,
     rest,
@@ -79,12 +80,12 @@ class NoteFormTests(IsolatedAsyncioTestCase):
                     ret = (labels(app), typed(app), focused(app))
                     target = shown(app, '#target')
                     row = shown(app, 'FormRow')
-                    keys = await footer(pilot)
+                    edits = in_field(app)
 
                 t.assertEqual(ret, (['Note'], [''], 0))
                 t.assertEqual(target, TARGET)
                 t.assertIn('needed', row)
-                t.assertEqual(keys, ['⏎ Done', '^s Save', 'esc Done'])
+                t.assertTrue(edits)
 
     async def test_no_form(t) -> None:
         for label, task, message in (

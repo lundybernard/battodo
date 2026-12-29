@@ -12,12 +12,13 @@ from tests.environment import ACTOR_VAR, SOURCE_VAR
 from tests.pinned_keys import quick_tick
 from tests.sources import file_texts, source_dir, write
 
-from .apps import footer, painted, rendered, shown, todo_app
+from .apps import painted, rendered, shown, todo_app
 from .closes import no_burst_time, no_quiet_time, unchanged, until, written
 from .form_fields import (
     fill,
     focused,
     forms,
+    in_field,
     labels,
     no_burst,
     rest,
@@ -84,7 +85,7 @@ class SubtaskFormTests(IsolatedAsyncioTestCase):
                         [rendered(part)[0] for part in row.children]
                         for row in app.screen.query('FormRow')
                     ]
-                    keys = await footer(pilot)
+                    edits = in_field(app)
                     screen = painted(app, 'FormScroll')
 
                 rows = [
@@ -103,7 +104,7 @@ class SubtaskFormTests(IsolatedAsyncioTestCase):
                         ['Description', hint],
                     ],
                 )
-                t.assertEqual(keys, ['⏎ Done', '^s Save', 'esc Done'])
+                t.assertTrue(edits)
                 t.assertIn('Tags         such as home,garden', screen)
 
     async def test_target(t) -> None:

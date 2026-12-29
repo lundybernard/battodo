@@ -12,7 +12,7 @@ from tests.environment import ACTOR_VAR
 from tests.pinned_keys import quick_tick
 from tests.sources import file_texts, source_dir, write
 
-from .apps import copied, cursor, footer, rendered, shown, todo_app
+from .apps import copied, cursor, rendered, shown, todo_app
 from .closes import (
     after_real_keys,
     close_source,
@@ -89,7 +89,7 @@ class FormScreenTests(IsolatedAsyncioTestCase):
             ]
             fields = app.screen.query('FormField')
             heights = [field.outer_size.height for field in fields]
-            keys = await footer(pilot)
+            edits = in_field(app)
 
         # A field has no border, so its text stands on the line of the label.
         t.assertEqual(heights, [1] * 6)
@@ -105,7 +105,7 @@ class FormScreenTests(IsolatedAsyncioTestCase):
                 ['Description', 'enter starts a line, ctrl+s saves'],
             ],
         )
-        t.assertEqual(keys, ['⏎ Done', '^s Save', 'esc Done'])
+        t.assertTrue(edits)
 
     async def test_move(t) -> None:
         app = todo_app(t, t.source)

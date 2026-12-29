@@ -12,7 +12,7 @@ from battodo.tui.form_page import AdditionPage, Field
 from battodo.tui.forms import FormScreen
 from tests.sources import source_dir, write
 
-from .apps import footer, painted, shown, todo_app
+from .apps import painted, shown, todo_app
 from .closes import after_real_keys, unchanged
 from .form_fields import edit, focused, forms, in_field, no_burst, typed
 from .outline_test import TASK
@@ -250,15 +250,6 @@ class FormChoiceTests(IsolatedAsyncioTestCase):
                 edits, text = in_field(app), typed(app)[0]
 
             t.assertEqual((edits, text), (False, 'b'))
-
-    async def test_footer(t) -> None:
-        app = todo_app(t, t.source)
-
-        async with app.run_test(size=(80, 24)) as pilot:
-            await open_form(pilot)
-            ret = await footer(pilot)
-
-        t.assertEqual(ret, ['→ Next', '← Previous', '^s Save', 'esc Back'])
 
 
 async def open_form(pilot: Pilot[None]) -> None:

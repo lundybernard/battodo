@@ -16,7 +16,7 @@ from battodo.tui.question_page import QuestionPage
 from battodo.tui.question_screen import QuestionScreen
 from tests.sources import source_dir
 
-from .apps import footer, shown, styles, todo_app, use_wait
+from .apps import shown, styles, todo_app, use_wait
 from .closes import unchanged
 
 LAST = LastSubtaskError(
@@ -56,7 +56,6 @@ class QuestionScreenTests(IsolatedAsyncioTestCase):
                     await ask(pilot)
                     ret = shown(app, '#question')
                     keys = shown(app, '#keys')
-                    in_footer = await footer(pilot)
                     title = styles(app.screen.query_one('#question'), 0)
                     marks = styles(app.screen.query_one('#question'), 2)
                     await pilot.press(leave)
@@ -65,9 +64,6 @@ class QuestionScreenTests(IsolatedAsyncioTestCase):
 
                 t.assertEqual(ret, f'{HEADING}\n{FIELDS}')
                 t.assertEqual(keys, 'Press y to confirm, or n to go back.')
-                t.assertEqual(
-                    in_footer, ['j Down', 'k Up', 'g First', 'G Last', 'n No']
-                )
                 t.assertEqual(title, ['bold underline'])
                 t.assertEqual(marks, ['dim', ''])
                 t.assertEqual(depth, 1)

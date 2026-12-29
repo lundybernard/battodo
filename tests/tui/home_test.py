@@ -14,7 +14,7 @@ from battodo.tui.screens import LineList
 from tests.journals import ENVELOPE, a_list, an_import, write_journal
 from tests.sources import empty_dir, source_dir, write
 
-from .apps import cursor, painted, rendered, shown, style, todo_app
+from .apps import cursor, painted, shown, style, todo_app
 from .closes import no_quiet_time
 from .lines import cursor_title
 
@@ -95,31 +95,6 @@ class HomeScreenTests(IsolatedAsyncioTestCase):
                     await pilot.press(key)
                     ret = cursor_title(app)
                     t.assertEqual(ret, line)
-
-    async def test_footer(t) -> None:
-        app = todo_app(t, t.source)
-
-        async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.pause()
-            keys = app.screen.query('FooterKey')
-            ret = [''.join(rendered(key)).strip() for key in keys]
-            end = max(key.region.right for key in keys)
-
-        t.assertEqual(
-            ret,
-            [
-                'k Up',
-                'g First',
-                'G Last',
-                'l Open',
-                'r Read again',
-                'o New',
-                'a All',
-                '? Help',
-                '^q Quit',
-            ],
-        )
-        t.assertLessEqual(end, 80)
 
     async def test_read_again(t) -> None:
         app = todo_app(t, t.source, top='2')

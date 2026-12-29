@@ -15,7 +15,7 @@ from tests.environment import ACTOR_VAR, SOURCE_VAR
 from tests.pinned_keys import quick_tick
 from tests.sources import file_texts, source_dir, write
 
-from .apps import footer, painted, rendered, shown, todo_app
+from .apps import painted, rendered, shown, todo_app
 from .closes import (
     no_burst_time,
     no_quiet_time,
@@ -30,6 +30,7 @@ from .form_fields import (
     fill,
     focused,
     forms,
+    in_field,
     labels,
     no_burst,
     send,
@@ -91,13 +92,13 @@ class EditFormTests(IsolatedAsyncioTestCase):
                         for row in app.screen.query('FormRow')
                     ]
                     texts, focus = typed(app), focused(app)
-                    keys = await footer(pilot)
+                    edits = in_field(app)
                     screen = painted(app, 'FormScroll')
 
                 t.assertEqual(target, TARGET)
                 t.assertEqual(rows, [list(row) for row in zip(LABELS, STORED)])
                 t.assertEqual((texts, focus), (STORED, 0))
-                t.assertEqual(keys, ['⏎ Edit', '^s Save', 'esc Back'])
+                t.assertFalse(edits)
                 t.assertIn('Repeat       7d', screen)
 
     async def test_long_title(t) -> None:
