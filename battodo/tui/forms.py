@@ -200,7 +200,14 @@ class FormScreen(CommandScreen):
         return covers or self.is_fresh(key, after=after)
 
     def refuse_click(self) -> None:
-        """Say that a click on the bottom row came too soon."""
+        """Say that a click on the bottom row came too soon.
+
+        The line hides a question, so the question goes too.
+        """
+        self._take_back()
+        if self._message_row.line == said(HEADINGS['save_after_text']):
+            # The next save asks this again.
+            self.note_stray(self._keys.last_time)
         self._say(said(HEADINGS['early_click']))
 
     def on_key(self, event: Key) -> None:
