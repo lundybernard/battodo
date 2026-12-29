@@ -6,6 +6,7 @@ from unittest import IsolatedAsyncioTestCase
 
 from textual.events import Key
 
+from tests.pinned_keys import quick_tick
 from tests.sources import source_dir, write
 
 from .apps import shown, todo_app
@@ -260,6 +261,7 @@ class ManageLineGuardTests(IsolatedAsyncioTestCase):
                 t.assertEqual(ret, (1, []))
 
     async def test_tick_after_space(t) -> None:
+        quick_tick(t)
         for label, task, between in (
             ('a form opens', '- [ ] A task [ID:ab12cd]', ('escape',)),
             ('no form opens', '- [ ] A task', ()),

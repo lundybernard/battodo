@@ -8,6 +8,7 @@ from textual.events import Paste
 from battodo.lock import SourceLock
 from tests.cli.cli_runner import run_cli
 from tests.environment import SOURCE_VAR
+from tests.pinned_keys import quick_tick
 from tests.sources import file_texts, source_dir, write
 
 from .apps import shown, todo_app
@@ -39,6 +40,7 @@ class ReopenTests(IsolatedAsyncioTestCase):
     maxDiff = None
 
     def setUp(t) -> None:
+        quick_tick(t)
         t.source = ticked_source(t, ONE, TWO, LAST)
         no_quiet_time(t)
         no_burst_time(t)
@@ -243,6 +245,7 @@ class ReopenGuardTests(IsolatedAsyncioTestCase):
     maxDiff = None
 
     async def test_after_text(t) -> None:
+        quick_tick(t)
         source = ticked_source(t, ONE, TWO, LAST)
         before = file_texts(source)
         start = after_real_keys()
@@ -296,6 +299,7 @@ class ReopenGuardTests(IsolatedAsyncioTestCase):
                 t.assertEqual(file_texts(source), before)
 
     async def test_moved_cursor(t) -> None:
+        quick_tick(t)
         source = ticked_source(t, ONE, TWO, LAST)
         ticked_last = LAST.replace('[ ]', '[x]')
         app = todo_app(t, source)

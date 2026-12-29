@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 from battodo.tui.app import TodoApp
 from battodo.tui.labels import HEADINGS, HEADLINES, LABELS
+from tests.pinned_keys import quick_tick
 from tests.sources import source_dir, write
 
 from .apps import todo_app
@@ -60,6 +61,7 @@ class RelabelTests(IsolatedAsyncioTestCase):
     maxDiff = None
 
     def setUp(t) -> None:
+        quick_tick(t)
         no_quiet_time(t)
         no_burst_time(t)
         t.source = source_dir(t)

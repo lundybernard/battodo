@@ -9,6 +9,7 @@ from battodo.lib import add_subtask
 from battodo.lock import SourceLock
 from tests.cli.cli_runner import run_cli
 from tests.environment import ACTOR_VAR, SOURCE_VAR
+from tests.pinned_keys import quick_tick
 from tests.sources import file_texts, source_dir, write
 
 from .apps import footer, painted, rendered, shown, todo_app
@@ -525,6 +526,7 @@ class SubtaskAddTests(IsolatedAsyncioTestCase):
         t.assertEqual(len(written(t.source)), 1)
 
     async def test_during_tick(t) -> None:
+        quick_tick(t)
         no_burst_time(t)
         app = todo_app(t, t.source)
 

@@ -10,6 +10,7 @@ from battodo.tui.app import TodoApp
 from battodo.tui.closing import Closing
 from battodo.tui.task_screen import TaskScreen
 from tests.journals import ENVELOPE, a_record, write_journal
+from tests.pinned_keys import quick_tick
 from tests.sources import source_dir, write
 
 from .apps import footer, rendered, shown, styles, todo_app
@@ -208,6 +209,7 @@ class TaskScreenTests(IsolatedAsyncioTestCase):
         t.assertEqual(home, '')
 
     async def test_comes_back(t) -> None:
+        quick_tick(t)
         no_burst_time(t)
         no_text_pause(t)
         with_id, without_id = '- [ ] A task [ID:ab12cd]', '- [ ] A task'
@@ -280,6 +282,7 @@ class TaskScreenTests(IsolatedAsyncioTestCase):
                 t.assertEqual(ret, (f'{title}\nFields\nList      {name}', ''))
 
     async def test_writes_in_another_list(t) -> None:
+        quick_tick(t)
         no_burst_time(t)
         no_text_pause(t)
         no_quiet_time(t)
@@ -336,6 +339,7 @@ class TaskScreenTests(IsolatedAsyncioTestCase):
         )
 
     async def test_same_title(t) -> None:
+        quick_tick(t)
         no_burst_time(t)
         no_text_pause(t)
         no_quiet_time(t)

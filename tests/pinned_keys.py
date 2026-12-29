@@ -52,6 +52,8 @@ PINNED = {
     'form_banner_down': ('ctrl+down',),
     'form_banner_up': ('ctrl+up',),
 }
+# Whether the key of the row writes without a form.
+_AT_ONCE = {'tick': False}
 
 
 def pin_keys(
@@ -59,4 +61,13 @@ def pin_keys(
 ) -> None:
     """Give each row of the key table in `keys` these keys, for a test."""
     rows = {row: replace(TABLE[row], keys=each) for row, each in keys.items()}
+    for row, each in _AT_ONCE.items():
+        rows[row] = replace(rows.get(row, TABLE[row]), at_once=each)
     t.enterContext(patch.dict(TABLE, rows))
+
+
+def quick_tick(t: TestCase) -> None:
+    """Let the key of a tick tick a subtask at once, for a test."""
+    t.enterContext(patch.dict(_AT_ONCE, tick=True))
+    quick = replace(TABLE['tick'], at_once=True)
+    t.enterContext(patch.dict(TABLE, tick=quick))

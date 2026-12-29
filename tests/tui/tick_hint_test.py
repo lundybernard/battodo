@@ -5,6 +5,7 @@ from unittest import IsolatedAsyncioTestCase
 
 from textual.events import Paste
 
+from tests.pinned_keys import quick_tick
 from tests.sources import source_dir, write
 
 from .apps import shown, todo_app
@@ -32,6 +33,7 @@ class TickHintTests(IsolatedAsyncioTestCase):
     maxDiff = None
 
     def setUp(t) -> None:
+        quick_tick(t)
         t.source = source_dir(t)
         write(t.source, 'a-list', TASK, *THREE)
         t.start = after_real_keys()

@@ -8,7 +8,7 @@ SRC = 'battodo.tui.help_page'
 
 def row(does: str, *names: str) -> Mock:
     """A row of a key table."""
-    return Mock(spec=['names', 'does'], names=names, does=does)
+    return Mock(spec=['names', 'help_text'], names=names, help_text=does)
 
 
 ROWS = {

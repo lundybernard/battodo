@@ -9,6 +9,7 @@ from textual.events import Paste
 from battodo.lock import SourceLock
 from tests.cli.cli_runner import run_cli
 from tests.environment import SOURCE_VAR
+from tests.pinned_keys import quick_tick
 from tests.sources import file_texts, source_dir, write
 
 from .apps import painted, shown, todo_app
@@ -371,6 +372,7 @@ class EditSubtaskTests(IsolatedAsyncioTestCase):
                 t.assertEqual(ret, ('[ ] A new step', 'painted'))
 
     async def test_during_tick(t) -> None:
+        quick_tick(t)
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(200, 24)) as pilot:

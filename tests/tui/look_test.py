@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest import IsolatedAsyncioTestCase
 
 from battodo.tui.app import TodoApp
+from tests.pinned_keys import quick_tick
 from tests.sources import source_dir, write
 
 from .apps import todo_app
@@ -159,7 +160,7 @@ HELP = """\
  r          read the source again
  J          scroll a long message at the top down
  K          scroll a long message at the top up
- space      tick or reopen the subtask under the cursor, or manage the task
+ space      open the form of the task or subtask, or reopen a ticked subtask
  e          on a task: open the form that changes it
  E          on a task: open the form that changes the subtask under the cursor
  n          on a task: open the form that adds a note to it
@@ -240,6 +241,7 @@ class LookTests(IsolatedAsyncioTestCase):
         t.app.sub_title = '/a/source'
 
     async def test_home(t) -> None:
+        quick_tick(t)
         no_burst_time(t)
         start = after_real_keys()
 
@@ -311,6 +313,7 @@ class LookTests(IsolatedAsyncioTestCase):
         t.assertEqual(ret, FORM)
 
     async def test_question(t) -> None:
+        quick_tick(t)
         no_burst_time(t)
         async with t.app.run_test(size=(80, 24)) as pilot:
             await pilot.press('j', 'enter', 'space')

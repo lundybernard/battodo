@@ -9,6 +9,7 @@ from textual.events import Key
 from battodo.lock import SourceLock
 from battodo.tui.forms import FormScreen
 from tests.environment import ACTOR_VAR
+from tests.pinned_keys import quick_tick
 from tests.sources import file_texts, source_dir, write
 
 from .apps import copied, cursor, footer, rendered, shown, todo_app
@@ -266,6 +267,7 @@ class FormScreenTests(IsolatedAsyncioTestCase):
         t.assertEqual(ret, (0, NO_NAME))
 
     async def test_running(t) -> None:
+        quick_tick(t)
         no_burst_time(t)
         write(
             t.source,

@@ -11,7 +11,7 @@ from unittest.mock import patch
 from battodo.lock import SourceLock
 from battodo.tui.app import TodoApp
 from battodo.tui.task_screen import TaskScreen
-from tests.pinned_keys import PINNED, pin_keys
+from tests.pinned_keys import PINNED, pin_keys, quick_tick
 from tests.sources import source_dir, write
 
 from .add_test import LOOP, writes
@@ -146,6 +146,7 @@ class RebindTests(IsolatedAsyncioTestCase):
         t.assertEqual((before, after), (1, 0))
 
     async def test_tick_before_the_page_shows(t) -> None:
+        quick_tick(t)
         pin_keys(t, SWAPPED)
         app = table_app(t, t.source)
 
@@ -184,6 +185,7 @@ class RebindTests(IsolatedAsyncioTestCase):
         t.assertEqual(ret, [0, 1])
 
     async def test_guard(t) -> None:
+        quick_tick(t)
         start = after_real_keys()
         pin_keys(t, SWAPPED)
         # The line of a key that comes soon after another, and the count of the
@@ -241,6 +243,7 @@ class RebindTests(IsolatedAsyncioTestCase):
                 t.assertEqual(ret, expected)
 
     async def test_tick(t) -> None:
+        quick_tick(t)
         start = after_real_keys()
         # A key that types no character, and one that types its own name.
         for key in ('f5', 't'):

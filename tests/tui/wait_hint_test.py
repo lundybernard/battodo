@@ -9,6 +9,7 @@ from unittest import IsolatedAsyncioTestCase
 from textual.events import Paste
 from textual.pilot import Pilot
 
+from tests.pinned_keys import quick_tick
 from tests.sources import file_texts, source_dir, write
 
 from .apps import painted, shown, todo_app
@@ -53,6 +54,7 @@ class WaitHintTests(IsolatedAsyncioTestCase):
         t.start = after_real_keys()
 
     async def test_space_after_open(t) -> None:
+        quick_tick(t)
         done = "'One' is completed"
         for label, keys, expected in (
             # A longer pause before the first one does not help.
@@ -85,6 +87,7 @@ class WaitHintTests(IsolatedAsyncioTestCase):
                 t.assertEqual(count, 1)
 
     async def test_refusal_goes(t) -> None:
+        quick_tick(t)
         write(t.source, 'a-list', TASK, '  - [ ] One')
         app = todo_app(t, t.source)
         keys = ((0, 'E'), (0.25, 'space'))
@@ -116,6 +119,7 @@ class WaitHintTests(IsolatedAsyncioTestCase):
         t.assertEqual((asked, closed), ((1, 0), 0))
 
     async def test_narrow_screen(t) -> None:
+        quick_tick(t)
         no_burst_time(t)
         write(t.source, 'a-list', TASK, *THREE[:2], TICKED)
         # Each line takes one row, as wide as the screen, less its two edges.
@@ -174,6 +178,7 @@ class WaitHintTests(IsolatedAsyncioTestCase):
                     t.assertEqual(ret, [line])
 
     async def test_tall_subtask(t) -> None:
+        quick_tick(t)
         # The line of the first `space` takes no row of the page.
         title = ' '.join(['abcdefgh'] * 24)
         long = THREE[0].replace('One', title)

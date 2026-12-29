@@ -9,6 +9,7 @@ from unittest import IsolatedAsyncioTestCase
 from textual.geometry import Offset, Region
 
 from battodo.tui.app import TodoApp
+from tests.pinned_keys import quick_tick
 from tests.sources import source_dir, write
 
 from .apps import painted, todo_app
@@ -91,6 +92,7 @@ class MessageLineTests(IsolatedAsyncioTestCase):
     maxDiff = None
 
     async def test_page_stays(t) -> None:
+        quick_tick(t)
         # The Enter that starts an edit does it at once.
         no_burst(t)
         source = source_dir(t)
@@ -132,6 +134,7 @@ class MessageLineTests(IsolatedAsyncioTestCase):
                     t.assertIn(case.cursor, before[0])
 
     async def test_space_out_of_view(t) -> None:
+        quick_tick(t)
         # The line goes away at the `g`, and the text goes to its title.
         source = source_dir(t)
         text = ['      A line of the description'] * 10
@@ -156,6 +159,7 @@ class MessageLineTests(IsolatedAsyncioTestCase):
         t.assertEqual(count, 0)
 
     async def test_down_after_line(t) -> None:
+        quick_tick(t)
         tick = CASES['a tick']
         # The line moved no text, so the next keys act as they do without it.
         text = ['      A line of the description'] * 10

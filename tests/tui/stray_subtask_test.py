@@ -14,7 +14,7 @@ from .stray_save_test import ASKS
 from .tick_test import press_at
 
 # The keys that open the form of a subtask, as done.
-KEYS = ('D',)
+KEYS = ('D', 'space')
 
 
 class StraySubtaskTests(IsolatedAsyncioTestCase):

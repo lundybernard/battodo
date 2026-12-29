@@ -28,12 +28,24 @@ class Act:
         The keys that start the action too. A list or the program binds them
         by itself. `open` and `quit` need at least one: an empty tuple there
         stops the program at import.
+    at_once : bool
+        Whether the key writes without a form, so that the page guards it by
+        its time. The row `tick` alone uses it.
+    does_at_once : str
+        What the action does while `at_once` is True.
     """
 
     keys: tuple[str, ...]
     label: str
     does: str
     fixed: tuple[str, ...] = ()
+    at_once: bool = False
+    does_at_once: str = ''
+
+    @property
+    def help_text(self) -> str:
+        """What the action does, as the help says it."""
+        return self.does
 
     @property
     def names(self) -> tuple[str, ...]:
@@ -65,6 +77,9 @@ TABLE = {
         ('space',),
         'Tick',
         'tick or reopen the subtask under the cursor, or manage the task',
+        # On an open subtask, False opens the form that closes it, and True
+        # ticks it at once.
+        at_once=False,
     ),
     'done': Act(
         ('d',), 'Done', 'on a task: open the form that closes it, as done'

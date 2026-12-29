@@ -12,6 +12,7 @@ from battodo.lib import update_item
 from battodo.lock import SourceLock
 from tests.cli.cli_runner import run_cli
 from tests.environment import ACTOR_VAR, SOURCE_VAR
+from tests.pinned_keys import quick_tick
 from tests.sources import file_texts, source_dir, write
 
 from .apps import footer, painted, rendered, shown, todo_app
@@ -332,6 +333,7 @@ class EditWriteTests(IsolatedAsyncioTestCase):
                 t.assertEqual(after, before)
 
     async def test_tick_after_edit(t) -> None:
+        quick_tick(t)
         # A tick names the titles above its subtask, so it needs the new one.
         no_burst_time(t)
         no_text_pause(t)
@@ -581,6 +583,7 @@ class EditWriteTests(IsolatedAsyncioTestCase):
         t.assertEqual(app.return_code, 0)
 
     async def test_during_tick(t) -> None:
+        quick_tick(t)
         no_burst_time(t)
         app = todo_app(t, t.source)
 

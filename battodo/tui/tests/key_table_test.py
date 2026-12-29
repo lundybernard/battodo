@@ -9,6 +9,26 @@ SRC = 'battodo.tui.key_table'
 class ActTests(TestCase):
     """Unit tests for battodo.tui.key_table.Act."""
 
+    def test_help_text(t) -> None:
+        with t.subTest('default parameters'):
+            act = Act(('a',), 'Label', 'opens a form')
+            ret = act.help_text
+            t.assertEqual(ret, 'opens a form')
+
+        for at_once, expected in ((False, 'opens a form'), (True, 'writes')):
+            with t.subTest(at_once=at_once):
+                act = Act(
+                    ('a',),
+                    'Label',
+                    'opens a form',
+                    at_once=at_once,
+                    does_at_once='writes',
+                )
+
+                ret = act.help_text
+
+                t.assertEqual(ret, expected)
+
     def test_names(t) -> None:
         with t.subTest('default parameters'):
             act = Act(('shown', 'second'), 'Label', 'what it does')

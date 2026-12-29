@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 from textual.events import Paste
 
+from tests.pinned_keys import quick_tick
 from tests.sources import file_texts, source_dir, write
 
 from .add_test import ENTER_AGAIN, LOOP
@@ -187,6 +188,7 @@ class EditGuardTests(IsolatedAsyncioTestCase):
                 t.assertEqual(file_texts(t.source), before)
 
     async def test_space_after_edit(t) -> None:
+        quick_tick(t)
         app = todo_app(t, t.source)
         ret = []
 

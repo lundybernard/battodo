@@ -6,6 +6,7 @@ from battodo.lock import SourceLock
 from tests.behavioral.mutate.last_subtask_test import log_text
 from tests.cli.cli_runner import run_cli
 from tests.environment import SOURCE_VAR
+from tests.pinned_keys import quick_tick
 from tests.sources import file_texts, source_dir, write
 
 from .apps import shown, todo_app
@@ -43,6 +44,7 @@ class LastTickTests(IsolatedAsyncioTestCase):
     maxDiff = None
 
     def setUp(t) -> None:
+        quick_tick(t)
         t.source = source_dir(t)
         write(t.source, 'a-list', TASK, CLOSED, TWO)
         no_quiet_time(t)

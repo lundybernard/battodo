@@ -9,7 +9,7 @@ from unittest import IsolatedAsyncioTestCase
 from battodo.lock import SourceLock
 from battodo.tui.app import TodoApp
 from battodo.tui.screens import LineList
-from tests.pinned_keys import PINNED, pin_keys
+from tests.pinned_keys import PINNED, pin_keys, quick_tick
 from tests.sources import source_dir, write
 
 from .apps import footer, painted, shown, table_app, todo_app
@@ -205,6 +205,7 @@ class GoUpTests(IsolatedAsyncioTestCase):
         t.assertEqual(ret, ['HomeScreen', 'TaskScreen', 'QuestionScreen'])
 
     async def test_write(t) -> None:
+        quick_tick(t)
         for keys, below in (
             (['q'], ['HomeScreen', 'ListScreen']),
             (['escape'], ['HomeScreen', 'ListScreen']),

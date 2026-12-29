@@ -3,6 +3,7 @@
 from unittest import IsolatedAsyncioTestCase
 
 from battodo.tui.app import TodoApp
+from tests.pinned_keys import quick_tick
 from tests.sources import source_dir, write
 
 from .apps import painted, todo_app
@@ -179,6 +180,7 @@ class SubtaskRowTests(IsolatedAsyncioTestCase):
         )
 
     async def test_tick(t) -> None:
+        quick_tick(t)
         write(t.source, 'a-list', TASK, *LINES)
         app = todo_app(t, t.source)
 

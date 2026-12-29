@@ -7,7 +7,7 @@ from battodo.lock import SourceLock
 from battodo.tui.app import TodoApp
 from battodo.tui.key_table import TABLE
 from battodo.tui.task_screen import TaskScreen
-from tests.pinned_keys import PINNED, pin_keys
+from tests.pinned_keys import PINNED, pin_keys, quick_tick
 from tests.sources import source_dir, write
 
 from .apps import (
@@ -108,7 +108,8 @@ class HelpScreenTests(IsolatedAsyncioTestCase):
                     lines = shown(app, '#help').splitlines()
 
                 ret = sorted(line.split(maxsplit=1)[1] for line in lines[1:])
-                t.assertEqual(ret, sorted(TABLE[row].does for row in rows))
+                texts = [TABLE[row].help_text for row in rows]
+                t.assertEqual(ret, sorted(texts))
 
     async def test_changed_table(t) -> None:
         pin_keys(
@@ -211,6 +212,7 @@ class HelpScreenTests(IsolatedAsyncioTestCase):
         t.assertEqual(place, ('[ ] One', 'painted'))
 
     async def test_running(t) -> None:
+        quick_tick(t)
         no_quiet_time(t)
         no_burst_time(t)
         app = todo_app(t, t.source)

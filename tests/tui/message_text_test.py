@@ -10,6 +10,7 @@ from unittest.mock import Mock
 from battodo.tui import form_page, forms, question_screen, task_screen
 from battodo.tui.key_table import TABLE
 from battodo.tui.labels import HEADINGS
+from tests.pinned_keys import quick_tick
 from tests.sources import source_dir, write
 
 from .apps import painted, shown, todo_app
@@ -56,6 +57,7 @@ class StoredTextTests(IsolatedAsyncioTestCase):
     """End-to-end tests for a message that names a stored title."""
 
     async def test_title(t) -> None:
+        quick_tick(t)
         source = source_dir(t)
         title = f':wq [b]\u202e{"x" * 100}'
         write(

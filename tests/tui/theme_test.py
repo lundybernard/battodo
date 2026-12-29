@@ -13,6 +13,7 @@ from rich.style import Style
 from textual.theme import BUILTIN_THEMES
 
 from battodo.tui.app import TodoApp
+from tests.pinned_keys import quick_tick
 from tests.sources import source_dir, write
 
 from .apps import todo_app
@@ -31,6 +32,7 @@ class ThemeTests(IsolatedAsyncioTestCase):
     """End-to-end tests for the colours of battodo.tui in each theme."""
 
     def setUp(t) -> None:
+        quick_tick(t)
         # With this variable, Textual paints no colour.
         t.enterContext(patch.dict(environ))
         environ.pop('NO_COLOR', None)

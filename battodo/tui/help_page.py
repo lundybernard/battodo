@@ -50,7 +50,7 @@ class HelpPage:
     def _entries(self) -> tuple[Entry, ...]:
         """A line for each action, its text in a column of its own."""
         return tuple(
-            Entry(f'{keys:{self._width}}  ', TABLE[row].does)
+            Entry(f'{keys:{self._width}}  ', TABLE[row].help_text)
             for row, keys in self._keys.items()
         )
 

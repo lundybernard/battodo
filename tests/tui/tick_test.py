@@ -13,6 +13,7 @@ from battodo.tui.task_text import TaskText
 from tests.behavioral.mutate.last_subtask_test import log_text, recorded
 from tests.cli.cli_runner import run_cli
 from tests.environment import SOURCE_VAR
+from tests.pinned_keys import quick_tick
 from tests.sources import file_texts, source_dir, write
 
 from .apps import shown, todo_app
@@ -49,6 +50,7 @@ class TickTests(IsolatedAsyncioTestCase):
     maxDiff = None
 
     def setUp(t) -> None:
+        quick_tick(t)
         t.source = source_dir(t)
         write(t.source, 'a-list', TASK, *THREE)
         no_burst_time(t)
@@ -227,6 +229,7 @@ class TickGuardTests(IsolatedAsyncioTestCase):
     maxDiff = None
 
     def setUp(t) -> None:
+        quick_tick(t)
         t.source = source_dir(t)
         write(t.source, 'a-list', TASK, *THREE)
         t.start = after_real_keys()
@@ -465,6 +468,7 @@ class TickPasteTests(IsolatedAsyncioTestCase):
     """End-to-end tests for a paste into the page of a task."""
 
     async def test_paste(t) -> None:
+        quick_tick(t)
         start = after_real_keys()
         for text in ('jam in milk ' * 3, 'j j j j '):
             for waits in (False, True):

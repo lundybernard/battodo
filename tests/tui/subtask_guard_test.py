@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 from textual.events import Paste
 
+from tests.pinned_keys import quick_tick
 from tests.sources import file_texts, source_dir, write
 
 from .add_test import ENTER_AGAIN, LOOP
@@ -216,6 +217,7 @@ class SubtaskGuardTests(IsolatedAsyncioTestCase):
                 t.assertEqual(file_texts(t.source), before)
 
     async def test_space_after_add(t) -> None:
+        quick_tick(t)
         app = todo_app(t, t.source)
         ret = []
 
@@ -241,6 +243,7 @@ class SubtaskGuardTests(IsolatedAsyncioTestCase):
         t.assertEqual(banner, "'a' is completed")
 
     async def test_space_after_form(t) -> None:
+        quick_tick(t)
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(200, 24)) as pilot:
