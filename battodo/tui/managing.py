@@ -3,16 +3,18 @@
 Each message is raw text, as in `outcome.py`.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 
+from ..lib import LastSubtaskError
 from ..parser import TaskNode, parse_date
 from ..receipt import TaskReceipt
-from .closing import Closing, repeats
+from .closing import Closing
 from .edit import Edit
 from .form_table import OUTCOMES, End
 from .key_table import said
+from .labels import HEADINGS, counted
 from .outcome import (
     AGAIN,
     Outcome,
@@ -58,6 +60,11 @@ class Managing:
     above : tuple[str, ...]
         The titles of the tasks above a subtask, the nearest first. It is
         empty for a top-level task.
+    others : int
+        How many other subtasks are open, as in `Closing`.
+    asked : Closing or None
+        The close of a last subtask that the form asked about: the next save
+        confirms it.
     """
 
     edit: Edit
@@ -74,10 +81,6 @@ class Managing:
     above: tuple[str, ...] = field(default=(), compare=False)
     others: int = field(default=0, compare=False)
     asked: Closing | None = field(default=None, compare=False)
-
-    def below(self, tasks: Sequence[TaskNode]) -> 'Managing':
-        """The same request, with what a read says of the tasks above it."""
-        return self
 
     @classmethod
     def of_task(
@@ -124,6 +127,18 @@ class Managing:
             'subtasks': f'{self.subtasks} open',
         }
 
+    def below(self, tasks: Sequence[TaskNode]) -> 'Managing':
+        """The same request, with what a read says of the tasks above it.
+
+        Parameters
+        ----------
+        tasks : Sequence[TaskNode]
+            The tasks above the subtask, the top-level one first. It is empty
+            for a top-level task.
+        """
+        closing = self.closing.below(tasks)
+        return replace(self, above=closing.above, others=closing.others)
+
     def text(self, name: str) -> str:
         """The text of the line with this name."""
         text: str = getattr(self if name in OWN else self.edit, name)
@@ -137,11 +152,17 @@ class Managing:
         return text
 
     def filled(self, texts: Mapping[str, str]) -> 'Managing':
-        """The same request, with `texts` in the lines that they name."""
+        """The same request, with `texts` in the lines that they name.
+
+        A text that differs drops the question in `asked`: the user confirms
+        only the form that asked it.
+        """
         own: dict[str, Any] = {}
         fields: dict[str, Any] = {}
         for name, text in texts.items():
             (own if name in OWN else fields)[name] = text
+            if self.text(name) != text:
+                own['asked'] = None
         return replace(self, edit=replace(self.edit, **fields), **own)
 
     @property
@@ -158,6 +179,8 @@ class Managing:
             self.title,
             self.end.scratch,
             subtasks=self.subtasks,
+            above=self.above,
+            others=self.others,
         )
 
     @property
@@ -221,7 +244,13 @@ class Managing:
         return self.edit.progress
 
     def after_refusal(self, error: Exception) -> Outcome:
-        """The outcome of an error before the write: nothing is written."""
+        """The outcome of an error before the write: nothing is written.
+
+        For a last subtask, `asks` holds the close that the next save
+        confirms.
+        """
+        if isinstance(error, LastSubtaskError):
+            return self._after_last(error)
         name = refused_field(error)
         return Outcome(
             False,
@@ -230,6 +259,41 @@ class Managing:
             # The call that writes a note alone names the note `text`.
             field='note' if name == 'text' else name,
         )
+
+    def _after_last(self, error: LastSubtaskError) -> Outcome:
+        """The outcome for a last subtask: a second save closes them all."""
+        changed = (HEADINGS['changed'],) if self.asked else ()
+        message = (
+            f'{self._refused}: {self._last_close(error)}. '
+            f'{self._removed(error)}{said(HEADINGS[self._confirm])}'
+        )
+        asks = replace(self, asked=replace(self.closing, last=error))
+        return Outcome(False, self.list_name, (*changed, message), asks=asks)
+
+    def _last_close(self, error: LastSubtaskError) -> str:
+        """The words for the tasks above that the close completes too."""
+        parent = quoted(str(error.title))
+        return f'{HEADINGS["last_close"].format(parent=parent)}{self._between}'
+
+    @property
+    def _between(self) -> str:
+        """The words for the tasks between a subtask and the parent."""
+        if not self.above[1:]:
+            return ''
+        names = ', '.join(map(_value, self.above[:-1]))
+        return HEADINGS['between'].format(names=names)
+
+    @property
+    def _confirm(self) -> str:
+        """The row of `HEADINGS` for the save that closes them all."""
+        return 'close_all' if self.above[1:] else 'close_both'
+
+    def _removed(self, error: LastSubtaskError) -> str:
+        """The sentences for the subtasks that go with a last subtask."""
+        removed = f'{counted("removed", self.others)} ' if self.others else ''
+        if not error.repeats:
+            return removed
+        return f'{removed}{counted("repeats", error.subtask_count)} '
 
     @property
     def _refused(self) -> str:
@@ -241,13 +305,15 @@ class Managing:
         """The outcome for a task that changed after the UI last read it.
 
         `asks` holds the task of the new read, and the next send can write
-        it.
+        it. It confirms no close of a last subtask: the form shows no question
+        any more.
         """
         message = (
             f'{self._refused}: another writer changed it{self._differences}. '
             f'{said(AGAIN)} to save this form'
         )
-        return Outcome(False, self.list_name, (message,), asks=self)
+        asks = replace(self, asked=None)
+        return Outcome(False, self.list_name, (message,), asks=asks)
 
     @property
     def _differences(self) -> str:
@@ -285,7 +351,12 @@ class Managing:
         texts = {'note': self.given_note, 'details': self.given_attrs}
         return [name for name, text in texts.items() if text]
 
-    def after_write(self, receipt: TaskReceipt, today: str) -> Outcome:
+    def after_write(
+        self,
+        receipt: TaskReceipt,
+        today: str,
+        reopened: Callable[[Closing], TaskNode | None] | None = None,
+    ) -> Outcome:
         """The outcome of a write that is done, with each of its warnings.
 
         Parameters
@@ -294,22 +365,35 @@ class Managing:
             The receipt of the write.
         today : str
             The day of the write. The form can be open since an earlier day.
+        reopened : Callable[[Closing], TaskNode or None] or None
+            The read that gives the top-level task of a last subtask, if it is
+            open after the write.
         """
-        messages = receipt.warnings
-        if self.end.closes and receipt.task:
-            was = self.edit.stored.due
-            messages += (repeats(self.title, receipt.task, was),)
-        summary = self._summary(receipt, today)
-        return Outcome(True, self.list_name, messages, summary)
+        if not self.end.closes:
+            summary = self._summary(receipt)
+            return Outcome(True, self.list_name, receipt.warnings, summary)
+        parent = reopened(self.asked) if reopened and self.asked else None
+        outcome = self.closing.after_write(
+            receipt,
+            parent,
+            was=self.edit.stored.due,
+            day=self._other_day(today),
+        )
+        # The form closes, also where the page of the task stays.
+        return replace(outcome, stays=False)
 
-    def _summary(self, receipt: TaskReceipt, today: str) -> str:
-        """What the write did on the day `today`."""
-        if self.end.closes:
-            return f'{self.closing.did}{self._other_day(today)}'
+    def _summary(self, receipt: TaskReceipt) -> str:
+        """What a write that keeps the task open did."""
         if not self.edit.is_changed:
             return f'{self._added} to {quoted(self.title)}'
         changed = self.edit.after_write(receipt).summary
         return f'{changed}, and {self._added}' if self._given else changed
+
+    @property
+    def _added(self) -> str:
+        """What the write added to the journal."""
+        names = ' and '.join(_ADDED[name] for name in self._given)
+        return f'{names} {"are" if self.given_attrs else "is"} added'
 
     def _other_day(self, today: str) -> str:
         """The words for the day of a close, if it is not `today`."""
@@ -322,12 +406,6 @@ class Managing:
     def _day(self) -> str:
         """The day of a close in the form that `today` has."""
         return str(parse_date(self.date))
-
-    @property
-    def _added(self) -> str:
-        """What the write added to the journal."""
-        names = ' and '.join(_ADDED[name] for name in self._given)
-        return f'{names} {"are" if self.given_attrs else "is"} added'
 
 
 def _value(text: str) -> str:

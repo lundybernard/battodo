@@ -271,13 +271,14 @@ class Session:
             return change.after_refusal(error)
         if found != change:
             return found.after_change()
+        # `found` is equal. A `Managing` also knows the tasks above it now.
         try:
-            receipt = write(change)
+            receipt = write(found)
         except RefusalError as error:
-            return change.after_refusal(error)
+            return found.after_refusal(error)
         except Exception as error:  # noqa: BLE001
-            return change.after_failure(error)
-        return change.after_write(receipt, **given)
+            return found.after_failure(error)
+        return found.after_write(receipt, **given)
 
     def _found_addition(self, addition: Addition) -> Addition:
         """The same new task, below its parent as a new read holds it."""
@@ -368,14 +369,21 @@ class Session:
 
         It can run in a thread beside the screens, as `close` can. A task that
         another writer changed after the last read of the UI stays as it is.
-        The comparison and the write are two steps, as in `edit`.
+        The comparison and the write are two steps, as in `edit`. The close of
+        a last subtask needs a second call, with the question in `asked`.
         """
         return self._send(
             managing,
-            self._found_edit,
+            self._found_managing,
             self._write_managing,
             today=self.today,
+            reopened=self._reopened,
         )
+
+    def _found_managing(self, managing: Managing) -> Managing:
+        """The same request, for the task and those above it in a new read."""
+        found = self._found_edit(managing)
+        return found.below(self._above(managing.task_id))
 
     def _write_managing(self, managing: Managing) -> TaskReceipt:
         """Write the outcome of the exact task, if it is open."""
@@ -385,7 +393,7 @@ class Session:
                 raise RefusalError(managing.close_refusal)
             return self._complete(
                 managing.closing,
-                managing.closing,
+                managing.asked or managing.closing,
                 date=managing.date,
                 note=note,
                 attrs=attrs,

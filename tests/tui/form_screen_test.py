@@ -127,7 +127,7 @@ def receiving_form(role: Role = Role.PASS) -> Any:
     """A form that shows a hint, and whose next key has this role.
 
     Mocks stand for the methods that need an application, and for
-    `_end_line`.
+    `_drop_question` and `_end_line`.
     """
     form: Any = form_screen()
     # The form shows before every key.
@@ -143,6 +143,7 @@ def receiving_form(role: Role = Role.PASS) -> Any:
         'show',
         '_copy',
         '_send',
+        '_drop_question',
         '_end_line',
         '_gives_up',
         'action_leave',

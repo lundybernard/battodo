@@ -35,7 +35,7 @@ class Closing:
         empty for a top-level task.
     others : int
         How many other subtasks of the top-level task are open, without the
-        groups that hold the subtask.
+        groups that hold the subtask, and without the tasks below it.
     last : LastSubtaskError or None
         The refusal that the user confirmed: the close also completes the
         top-level task.
@@ -88,12 +88,12 @@ class Closing:
         """
         if not tasks:
             return self
-        # The last tick completes each open group above the subtask too.
-        groups = [task for task in tasks[1:] if not task.done]
+        groups = sum(not task.done for task in tasks[1:])
+        own = groups + 1 + self.subtasks
         return replace(
             self,
             above=tuple(task.title for task in reversed(tasks)),
-            others=len(tasks[0].open_subtasks) - len(groups) - 1,
+            others=len(tasks[0].open_subtasks) - own,
         )
 
     def require_id(self) -> None:
@@ -133,9 +133,10 @@ class Closing:
 
     @property
     def question(self) -> tuple[object, ...] | None:
-        """What the question of a last subtask says of the top-level task.
+        """What the close of a last subtask does to the tasks above it.
 
-        It says the count of all subtasks only for a task that repeats.
+        The write also records each task between the two, open or ticked. The
+        count of all subtasks matters only for a task that repeats.
         """
         if self.last is None:
             return None
@@ -144,6 +145,7 @@ class Closing:
             self.last.title,
             self.last.repeats,
             self.last.subtask_count if self.last.repeats else None,
+            self.above[:-1],
             self.others,
         )
 
@@ -204,7 +206,12 @@ class Closing:
         return Outcome(False, self.list_name, (message,))
 
     def after_write(
-        self, receipt: TaskReceipt, reopened: TaskNode | None = None
+        self,
+        receipt: TaskReceipt,
+        reopened: TaskNode | None = None,
+        *,
+        was: str = '',
+        day: str = '',
     ) -> Outcome:
         """The outcome of a write that is done, with each of its warnings.
 
@@ -215,26 +222,24 @@ class Closing:
         reopened : TaskNode or None
             The top-level task of a last subtask, if it is open after the
             write.
+        was : str
+            The due date before the write, or nothing to leave it out.
+        day : str
+            The words for the day of the close, or nothing to leave them out.
         """
         # The receipt has an entry for each task that the write closed.
         stays = len(receipt.entries) <= len(self.above)
         messages = receipt.warnings
         if receipt.task:
-            messages += (repeats(self.title, receipt.task),)
+            messages += (repeats(self.title, receipt.task, was),)
         if reopened and not stays:
             messages += (repeats(self.above[-1], reopened),)
-        summary = self._summary(self.above[: len(receipt.entries) - 1])
+        titles = self.above[: len(receipt.entries) - 1]
+        summary = f'{self._did}{day}{_with_it(titles)}'
         return Outcome(True, self.list_name, messages, summary, stays=stays)
 
-    def _summary(self, titles: tuple[str, ...]) -> str:
-        """What the close did, also to the tasks above with these titles."""
-        if titles:
-            names = ', '.join(map(quoted, titles))
-            return f'{self.did}, and with it {names}'
-        return self.did
-
     @property
-    def did(self) -> str:
+    def _did(self) -> str:
         """What the close did to its own task."""
         return (
             f'{self._name} is {"scratched" if self.scratch else "completed"}'
@@ -244,6 +249,11 @@ class Closing:
     def _name(self) -> str:
         """The title in quotes, cut to a length."""
         return quoted(self.title)
+
+
+def _with_it(titles: tuple[str, ...]) -> str:
+    """The words for the tasks above that the close completed too."""
+    return f', and with it {", ".join(map(quoted, titles))}' if titles else ''
 
 
 def repeats(title: str, task: TaskNode, was: str = '') -> str:

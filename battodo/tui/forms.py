@@ -137,7 +137,12 @@ class FormScreen(FreshScreen[None]):
             self._rows.note_focus()
 
     def on_input_changed(self) -> None:
-        """Say how a field, or its list, differs from what the user typed."""
+        """Say how a field, or its list, differs from what the user typed.
+
+        The question of a save goes with the first change, also if the user
+        then types the old text again.
+        """
+        self._drop_question()
         self._replaced.display = self._rows.is_replaced
         self._reduced.display = self._rows.is_reduced
 
@@ -222,6 +227,8 @@ class FormScreen(FreshScreen[None]):
             if self._asked or leaves:
                 self._say(self._counted(wait_hint(shown_key(name))))
             return False
+        if role in (Role.AGAIN, Role.BREAK) and name in names('save'):
+            self._drop_question()
         if role is Role.AGAIN:
             self._end_line(row, event, role)
             self._say(said(HEADINGS['save_after_text']))
@@ -401,10 +408,12 @@ class FormScreen(FreshScreen[None]):
     def action_next_choice(self) -> None:
         """Take the next choice, or stay at the last one."""
         self._rows.choose(1)
+        self._drop_question()
 
     def action_previous_choice(self) -> None:
         """Take the choice before, or stay at the first one."""
         self._rows.choose(-1)
+        self._drop_question()
 
     def action_edit_line(self) -> None:
         """Edit the line, unless the next key shows that this one was text."""
@@ -446,6 +455,7 @@ class FormScreen(FreshScreen[None]):
             timer, _ = self._held
             timer.cancel()
             self._held = None
+            self._drop_question()
             self._broken = (row, row.selection) if self._ends else None
         elif role is not Role.DROP:
             self._act()
@@ -563,6 +573,17 @@ class FormScreen(FreshScreen[None]):
         else:
             self._refuse(self._filled.lack.field)
             self._say(self._filled.lack.hint)
+            self._drop_question()
+
+    def _drop_question(self) -> None:
+        """Take the question of a save back, and its text off the form.
+
+        The next save then asks again, because it answers no shown question.
+        """
+        before = self._page
+        self._page = before.unasked()
+        if self._page is not before:
+            self._banner.show('')
 
     @property
     def _filled(self) -> FormPage[Any]:

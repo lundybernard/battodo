@@ -7,7 +7,7 @@ it, and cuts it to a length.
 from dataclasses import dataclass
 from typing import Protocol
 
-from ..lib import LastSubtaskError, RefusalError
+from ..lib import RefusalError
 from .labels import LABELS
 from .text import error_text, shortened
 
@@ -89,12 +89,8 @@ def progress_text(action: str) -> str:
 
 
 def refusal_text(error: Exception) -> str:
-    """The text of an error, after the field that a refusal names.
-
-    The refusal of a last subtask names a field, but no field is at fault.
-    """
-    is_last = isinstance(error, LastSubtaskError)
-    field = None if is_last else refused_field(error)
+    """The text of an error, after the field that a refusal names."""
+    field = refused_field(error)
     prefix = f'{field_word(field)}: ' if field else ''
     return f'{prefix}{error_text(error)}'
 

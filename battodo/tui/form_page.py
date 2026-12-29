@@ -503,6 +503,21 @@ class ManagingPage(FormPage[Managing]):
             return self._lack_of_close
         return self._lack_of_change
 
+    def after(self, outcome: Outcome) -> Self:
+        """The page for the next send: only a shown question stays asked.
+
+        A message without a question takes the place of the last one.
+        """
+        if outcome.asks is None:
+            return self.unasked()
+        return super().after(outcome)
+
+    def unasked(self) -> Self:
+        """The page without the question of a last subtask."""
+        if self.change.asked is None:
+            return self
+        return self._with(replace(self.change, asked=None))
+
     @property
     def _lack_of_close(self) -> Lack | None:
         """The first changed line that a close would drop without a word."""
