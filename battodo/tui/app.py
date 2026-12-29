@@ -146,7 +146,7 @@ class TodoApp(App[None]):
             event.prevent_default()
         elif isinstance(self._top, TaskScreen):
             self._guard_tick(event, self._top)
-        elif isinstance(self._top, QuestionScreen | LineScreen | HelpScreen):
+        elif isinstance(self._top, QuestionScreen | PageScreen):
             self._top.accept()
 
     def _keep_stray(self, key: Key) -> None:
