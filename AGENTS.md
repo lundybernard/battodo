@@ -325,6 +325,7 @@ neither reason can go stale, and nothing reports it.
   | Every form, a command that saves and keeps it open | `write_command` |
   | Every form, its methods without an application | `form_screen` |
   | Every screen, its keys | `rebind`, `shipped_keys`, `go_up` |
+  | Every screen, its bottom row | `bottom_row`, `shipped_keys`, `look` |
   | Every screen, its parts without an application | `fresh_screen` |
   | Every screen, the line of a key: too soon, or what it did | `wait_hint` |
   | Every screen, its last row | `message_row`, `message_line`, `message_text` |
@@ -339,8 +340,11 @@ neither reason can go stale, and nothing reports it.
   change of one of these.
 - A driven test presses literal keys: `todo_app` gives the program the keys
   of `tests/pinned_keys.py`, so a change of a key in `TABLE` fails none of
-  these tests. The keys in `fixed` have no pin. A new
-  action adds a row to `TABLE`, to `PINNED`, to `PAGES` in
+  these tests. The keys in `fixed` have no pin. A test outside
+  `bottom_row_test` that clicks an entry of the bottom row calls
+  `show_entries` of `tests/pinned_keys.py` first, so a change of `BOTTOM_ROWS`
+  fails only `bottom_row_test` and `look_test`.
+  A new action adds a row to `TABLE`, to `PINNED`, to `PAGES` in
   `tests/tui/shipped_keys_test.py` and to `README.md`, and, on the task page,
   to `HELP` in `tests/tui/look_test.py`. `todo_app` also gives the program the
   labels, headings and headlines of `battodo/tui/tests/pinned_labels.py`, and

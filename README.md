@@ -38,9 +38,10 @@ It has four screens. The home screen shows what `btodo view` shows. From
 there, the title of a list or its count of more tasks opens the list in full.
 A task opens its fields, its description, its subtasks, and its notes. The
 history of a task or of a subtask shows what each event changed, and the name
-and the front end that the record gives. On each of the four, `?` shows the
-keys of that page, with those that the line of keys at the bottom has no room
-for.
+and the front end that the record gives. On each of the four, `?` shows every
+key of that page. The line of keys at the bottom names what you can do there,
+and leaves out the keys that only move the cursor. A click on an entry presses
+its first key.
 
 The last row of each page is the message row, below the line of the keys. It
 holds one line about the last key, such as a wait or a hint, and it is empty
@@ -491,6 +492,7 @@ This table names the place of each kind of change in `battodo/tui/`:
 | Change | Place |
 | --- | --- |
 | a key, or the word beside it | its line in `TABLE` in `key_table.py` |
+| what the line of keys shows, and its order | `BOTTOM_ROWS` in `key_table.py` |
 | the name of a command | its line in `COMMANDS` in `key_table.py` |
 | the label of a field | its line in `LABELS` in `labels.py` |
 | the heading `Description` or `Subtasks` | the same line in `LABELS` |
@@ -526,9 +528,24 @@ A line of `TABLE` starts with the keys of an action. To complete a task with
 change `('ctrl+s',)` to `('ctrl+s', 'f2')` in the line `save`. The line of
 keys, the help, the hints and the waits before a change then follow. The help
 shows every key, and the words of the line that say what the action does. The
-line of keys and the hints name the first key. Only the hint after an answer
-that comes too soon names the key that you pressed. A character that is no
-letter needs the name that Textual gives it, such as `question_mark`.
+line of keys and the hints name the first key. With `shown=2`, as in the lines
+`open` and `back`, the line of keys names the first two. Only the hint after an
+answer that comes too soon names the key that you pressed. A character that is
+no letter needs the name that Textual gives it, such as `question_mark`.
+
+`BOTTOM_ROWS` has one row for each screen, and a form has two: `form` for a
+line, and `field` for the edit of a field. A row holds names of lines of
+`TABLE`, from left to right, and no key, so a new key shows without a change of
+the row. To see `k Up` on the home screen, add `'up'` to the row `home`. A row
+has room for 80 columns, so another entry can have to go. To move `? Help` to
+the right, move `'help'` to the end of each row. An action that has no key at
+the moment shows nothing. `_PAIRS` names each entry with the key of a second
+action, as `e/E Edit`.
+
+After a change of a row, put the new entries in `tests/tui/bottom_row_test.py`
+and the new page in `tests/tui/look_test.py`: no other test holds them.
+`tests/tui/shipped_keys_test.py` fails if a row names an action that its screen
+does not have.
 
 After a change of a key, `tests/integration/key_readme_test.py` fails and
 prints the new row for the table of keys above. No test reads the prose, so
