@@ -238,6 +238,40 @@ class FormKeysTests(TestCase):
 
                 t.assertEqual([first, *roles], [end, *[Role.DROP] * 3])
 
+        # The stray letter came at the time 60.0.
+        again, send = Role.AGAIN, Role.SEND
+        for label, text, results in (
+            ('a save', 'ctrl+s 60.5', [again]),
+            ('the next save', 'ctrl+s 60.5 ctrl+s 60.75', [again, send]),
+            (
+                'a repeat of the next save',
+                'ctrl+s 60.5 ctrl+s 60.75 ctrl+s 61',
+                [again, send, Role.DROP],
+            ),
+            ('a save 2 seconds later', 'ctrl+s 62', [send]),
+            ('another key of save', 'f7 61.875', [again]),
+            (
+                'a save after another key',
+                'enter 60.5 b 60.75 ctrl+s 61',
+                [Role.START, Role.PASS, again],
+            ),
+        ):
+            with t.subTest('after a stray letter', key=label):
+                t.keys = FormKeys()
+                t.keys._stray_time = 60.0
+                words = text.split()
+
+                roles = [
+                    t.keys.role(name, float(time), edits=False)
+                    for name, time in zip(words[::2], words[1::2])
+                ]
+
+                t.assertEqual(roles, results)
+
+    def test_note_stray(t) -> None:
+        t.keys.note_stray(5.0)
+        t.assertEqual(t.keys._stray_time, 5.0)
+
     def test_ask(t) -> None:
         t.keys.ask(5.0)
         t.assertEqual(t.keys._send_from, 6.0)

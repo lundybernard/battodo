@@ -103,6 +103,7 @@ PINNED_HEADINGS = {
     'early_click': 'This form just opened. Wait, then press {save} again.',
     'no_undo': 'This form has no edit to undo.',
     'no_redo': 'This form has no edit to redo.',
+    'save_after_text': 'A text came just before. Press {save} again to save.',
     'read_again': 'The source is read again.',
     'every_list': 'Every list shows.',
     'lists_of_view': 'The usual lists show again.',

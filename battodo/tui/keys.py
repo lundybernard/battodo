@@ -17,6 +17,9 @@ REPEAT = 1.0
 # only after this time without another key. A key that opens a form does not
 # wait for it.
 QUIET = 0.5
+# A letter that did nothing can be a part of a text, so a save soon after it
+# asks for the key again.
+_STRAY = 2.0
 # A terminal that does not mark a paste sends it as keys, and each of them
 # comes within this time after the one before it.
 _BURST = 0.05
@@ -45,6 +48,8 @@ class Role(Enum):
     # A key that saves sends the form, but for a BREAK or a PASS_AFTER_BREAK
     # within the wait.
     SEND = auto()
+    # The key saves too soon after a stray letter: the form asks for it again.
+    AGAIN = auto()
     # The key starts the edit of a line, under the same condition.
     START = auto()
     # The key ends the edit of a line, under the same condition.
@@ -72,11 +77,22 @@ class FormKeys:
     _starts = False
     # No key sends the form before this time.
     _send_from = -inf
+    # When the last letter that did nothing came, until a save asks again.
+    _stray_time = -inf
 
     @property
     def wait(self) -> float:
         """How long a key that waits does so for the text of a paste."""
         return _BURST
+
+    def note_stray(self, time: float) -> None:
+        """Keep a letter that did nothing: the next save can ask again.
+
+        Parameters
+        ----------
+        time : float
+            The time of the letter.
+        """
 
     def role(
         self,

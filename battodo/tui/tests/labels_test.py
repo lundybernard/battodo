@@ -135,6 +135,9 @@ class HeadingsTests(TestCase):
             'early_click': (
                 'This form just opened. Wait, then press {save} again.'
             ),
+            'save_after_text': (
+                'A text came just before. Press {save} again to save.'
+            ),
             'no_undo': 'This form has no edit to undo.',
             'no_redo': 'This form has no edit to redo.',
             'read_again': 'The source is read again.',

@@ -116,6 +116,9 @@ HEADINGS = {
     ),
     # For a click on the save key of a form that just opened.
     'early_click': 'This form just opened. Wait, then press {save} again.',
+    # For a save soon after a letter that did nothing, where the save closes a
+    # task without another change.
+    'save_after_text': 'A text came just before. Press {save} again to save.',
     # The lines of the message row for a key without another sign: after a new
     # read, and after a key that shows every list or hides some again.
     'read_again': 'The source is read again.',
