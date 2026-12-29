@@ -390,7 +390,7 @@ class LineTests(TestCase):
             with t.subTest(label):
                 form = line_form()
 
-                ret = form._line_hint(event, role)
+                ret = form._line_hint(form._line_key(event, role))
 
                 t.assertEqual(ret, expected)
 
@@ -405,7 +405,7 @@ class LineTests(TestCase):
             with t.subTest('a line with a choice', event=label):
                 form = line_form(has_choice=True)
 
-                ret = form._line_hint(event, role)
+                ret = form._line_hint(form._line_key(event, role))
 
                 t.assertEqual(ret, expected)
 
@@ -416,8 +416,9 @@ class LineTests(TestCase):
         with t.subTest('a key that stops a command'):
             form = line_form()
             form._is_cut = True
+            key = form._line_key(Key('j', 'j'), Role.PASS)
 
-            ret = form._line_hint(Key('j', 'j'), Role.PASS)
+            ret = form._line_hint(key)
 
             t.assertEqual(ret, cut)
 
@@ -435,7 +436,7 @@ class LineTests(TestCase):
                 form._rows.step_line = 'undone'
                 form._message_row.say(shown)
 
-                ret = form._line_hint(event, role)
+                ret = form._line_hint(form._line_key(event, role))
 
                 t.assertEqual(ret, expected)
 

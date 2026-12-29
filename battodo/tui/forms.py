@@ -29,6 +29,7 @@ from .help_page import FormHelpPage
 from .key_table import BOTTOM_ROWS, command_row, names, said, shown_key
 from .keys import FormKeys, Role
 from .labels import HEADINGS
+from .line_key import LineKey
 from .models import short_banner_text
 from .outcome import Outcome
 from .page_screen import (
@@ -507,44 +508,43 @@ class FormScreen(CommandScreen):
         The answer says whether the program goes on with a key, such as one
         that scrolls the form.
         """
-        name = key_name(event)
-        # One of the moves opens the command line.
+        key = self._line_key(event, role)
+        # One of the actions opens the command line.
         self._keys.start_command(event.time)
         self._broken = None
-        self._say(self._line_hint(event, role))
+        self._say(self._line_hint(key))
         # The key of the help can be a letter of a text too.
-        if self._is_idle(event, role) or name in names('help'):
+        if key.is_idle or 'help' in key.actions:
             self._keep_stray(event)
-        if role is Role.SEND:
-            self.action_send()
-        elif role is Role.START:
-            self.action_edit_line()
-        for action, move in self._moves.items():
-            if role is not Role.BREAK and name in names(action):
-                move()
-        return not (self._is_used(name, role) or is_text(event))
+        for action in key.actions:
+            getattr(self, f'action_{action}')()
+        return not (key.is_used or key.is_text)
 
-    def _line_hint(self, event: Key | Paste, role: Role) -> str:
+    def _line_key(self, event: Key | Paste, role: Role) -> LineKey:
+        """A key or a paste on the line that has the focus."""
+        return LineKey(
+            key_name(event),
+            role,
+            is_text=is_text(event),
+            is_paste=isinstance(event, Paste),
+            has_choice=self._rows.has_choice,
+        )
+
+    def _line_hint(self, key: LineKey) -> str:
         """What the form says of a key or a paste that does nothing.
 
         A key that stops a command can do something too.
         """
         if self._is_cut:
             return said(HEADINGS['command_cut'])
-        if role is Role.BREAK and key_name(event) in names('save'):
+        if key.role is Role.BREAK and key.name in names('save'):
             return self._page.save_again(said('{save}'))
-        if self._is_idle(event, role):
-            refusal = said(HEADINGS[self._refusal(event)])
-            if role is Role.START or isinstance(event, Paste):
+        if key.is_idle:
+            refusal = said(HEADINGS[key.refusal])
+            if key.role is Role.START or key.is_paste:
                 return refusal
             return self._shown_line or refusal
         return ''
-
-    def _is_idle(self, event: Key | Paste, role: Role) -> bool:
-        """Whether a key or a paste that a line should take does nothing."""
-        types = is_text(event) and not self._is_used(key_name(event), role)
-        starts = role is Role.START and self._rows.has_choice
-        return types or starts or role is Role.BREAK
 
     @property
     def _shown_line(self) -> str:
@@ -559,46 +559,6 @@ class FormScreen(CommandScreen):
         ):
             return self._message_row.line
         return ''
-
-    def _refusal(self, event: Key | Paste) -> str:
-        """The row of `HEADINGS` for a key or a paste that edits no field."""
-        if self._rows.has_choice:
-            return 'choose'
-        return 'paste_refused' if isinstance(event, Paste) else 'edit_first'
-
-    def _is_used(self, name: str, role: Role) -> bool:
-        """Whether a key does something on a line, or waits to do so."""
-        waits = role in (Role.SEND, Role.START, Role.BREAK)
-        return waits or name in names(*self._moves)
-
-    @property
-    def _moves(self) -> dict[str, Callable[[], object]]:
-        """What the keys of a row do on a line, but for a key that waits."""
-        return {
-            'down': self.action_next_field,
-            'up': self.action_previous_field,
-            'next_field': self.action_next_field,
-            'previous_field': self.action_previous_field,
-            'first': self.action_first_line,
-            'last': self.action_last_line,
-            'leave': self.action_leave,
-            'leave_unchanged': self.action_leave_unchanged,
-            'undo': self.action_undo,
-            'redo': self.action_redo,
-            'command': self.action_command,
-            'help': self.action_help,
-            **self._choice_moves,
-        }
-
-    @property
-    def _choice_moves(self) -> dict[str, Callable[[], object]]:
-        """What the keys of a row do on a line with a choice alone."""
-        if not self._rows.has_choice:
-            return {}
-        return {
-            'next_choice': self.action_next_choice,
-            'previous_choice': self.action_previous_choice,
-        }
 
     def action_help(self) -> None:
         """Show the help over the rows, and take the question of a save back.
