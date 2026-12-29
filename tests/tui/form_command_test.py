@@ -34,7 +34,7 @@ from .stray_save_test import ASKS, NO_CHANGE
 from .tick_test import press_at
 
 HINT = (
-    ':  Commands: :w :x :q :q! :qa :qa! (! drops a change). escape closes the'
+    ':  Type :w :x :q :q! :qa :qa! :h (! drops a change). escape closes the'
     ' line.'
 )
 TEXT, CHOICE = ('i', 'x', 'escape'), ('l',)
@@ -138,14 +138,8 @@ class FormCommandTests(IsolatedAsyncioTestCase):
 
     async def test_other_texts(t) -> None:
         no_burst(t)
-        for text, line in (
-            ('h', "On this screen, ':h' does nothing."),
-            ('help', "On this screen, ':help' does nothing."),
-            *(
-                (each, f"Unknown command ':{each}'. {SEE}")
-                for each in (*NO_COMMANDS, *LATER)
-            ),
-        ):
+        for text in (*NO_COMMANDS, *LATER):
+            line = f"Unknown command ':{text}'. {SEE}"
             for steps in (EDIT, CLOSE):
                 with t.subTest(text, steps=steps):
                     app = todo_app(t, t.source)
@@ -240,20 +234,20 @@ class FormCommandTests(IsolatedAsyncioTestCase):
 
     async def test_save_after_text(t) -> None:
         # The letters of a command that does not run do nothing.
-        erased = (*':h', 'backspace', 'backspace')
+        erased = (*':z', 'backspace', 'backspace')
         for label, keys, pause, expected in (
-            ('an enter', (*':h', 'enter'), 0.15625, 0),
+            ('an enter', (*':z', 'enter'), 0.15625, 0),
             ('an enter without a text', (':', 'enter'), 0.15625, 0),
-            ('an enter, and a pause', (*':h', 'enter'), 2.125, 1),
-            ('an escape', (*':h', 'escape'), 0.15625, 0),
+            ('an enter, and a pause', (*':z', 'enter'), 2.125, 1),
+            ('an escape', (*':z', 'escape'), 0.15625, 0),
             ('an escape without a text', (':', 'escape'), 0.15625, 1),
-            ('an escape, and a pause', (*':h', 'escape'), 2.125, 1),
-            ('a click', (*':h', 'click'), 0.15625, 0),
+            ('an escape, and a pause', (*':z', 'escape'), 2.125, 1),
+            ('a click', (*':z', 'click'), 0.15625, 0),
             ('a click without a text', (':', 'click'), 0.15625, 1),
             ('a backspace on the emptied line', erased, 0.15625, 0),
-            ('an open line', (*':h',), 0.15625, 0),
+            ('an open line', (*':z',), 0.15625, 0),
             ('an open line without a text', (':',), 0.15625, 0),
-            ('an open line, and a pause', (*':h',), 2.125, 1),
+            ('an open line, and a pause', (*':z',), 2.125, 1),
         ):
             with t.subTest(label):
                 t.source = close_source(t)
@@ -328,9 +322,10 @@ class FormCommandTests(IsolatedAsyncioTestCase):
                 ],
             ),
             (
-                'a command that does nothing here, then saves',
+                'an unknown command, then saves',
                 (
-                    *opened,
+                    (1, 'colon'),
+                    (1.125, 'z'),
                     (1.25, 'enter'),
                     (1.5, 'ctrl+s'),
                     (1.75, 'ctrl+s'),
@@ -339,7 +334,7 @@ class FormCommandTests(IsolatedAsyncioTestCase):
                 [
                     asked,
                     asked,
-                    (0, "On this screen, ':h' does nothing.", QUESTION),
+                    (0, f"Unknown command ':z'. {SEE}", QUESTION),
                     held,
                     asked,
                     done,
@@ -624,7 +619,7 @@ class FormCommandTests(IsolatedAsyncioTestCase):
 
             async with app.run_test(size=(80, 24)) as pilot:
                 await pilot.press(*CLOSE)
-                for pause, key in zip(pauses, keys_of(':h\n:qa\n')):
+                for pause, key in zip(pauses, keys_of(':z\n:qa\n')):
                     time += pause
                     await press_at(pilot, time, key)
                 await unchanged(pilot)

@@ -84,6 +84,7 @@ COMMAND_NAMES = (
     (':x/:wq', 'save_and_leave'),
     (':qa', 'quit_all'),
     (':qa!', 'quit_and_drop'),
+    (':h/:help', 'show_help'),
 )
 
 
@@ -245,7 +246,7 @@ class FormHelpTests(IsolatedAsyncioTestCase):
             ('a key of the line', f'f2         {TABLE["undo"].does}'),
             ('a key of a field', f'f3  {TABLE["end_edit"].does}'),
             ('a text, as typed', '^r/^y      a [b]new[/b] text'),
-            ('a command', f':zz     {drop.does}'),
+            ('a command', f':zz       {drop.does}'),
         ):
             with t.subTest(label):
                 t.assertIn(line, ret)

@@ -524,7 +524,7 @@ class WriteCommandTests(IsolatedAsyncioTestCase):
             ret = command(app)
 
         expected = (
-            ':  Commands: :w :x :q :q! :qa :qa! (!\N{HORIZONTAL ELLIPSIS}'
+            ':  Type :w :x :q :q! :qa :qa! :h (! d\N{HORIZONTAL ELLIPSIS}'
         )
         t.assertEqual(ret, expected)
 
