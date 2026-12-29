@@ -7,7 +7,6 @@ that has no room for the page below it.
 from dataclasses import replace
 from unittest import IsolatedAsyncioTestCase
 
-from textual._wait import wait_for_idle
 from textual.pilot import Pilot
 
 from battodo.lib import LastSubtaskError
@@ -16,7 +15,7 @@ from battodo.tui.question_page import QuestionPage
 from battodo.tui.question_screen import QuestionScreen
 from tests.sources import source_dir
 
-from .apps import shown, styles, todo_app, use_wait
+from .apps import shown, styles, todo_app
 from .closes import unchanged
 
 LAST = LastSubtaskError(
@@ -145,9 +144,6 @@ class QuestionScreenTests(IsolatedAsyncioTestCase):
         ):
             with t.subTest(label, width=width):
                 app = todo_app(t, t.source)
-                if width == 4:
-                    # The page below repeats its layout without an end.
-                    use_wait(t, wait_for_idle)
 
                 async with app.run_test(size=(start, 8)) as pilot:
                     await ask(pilot)
