@@ -118,12 +118,13 @@ class TaskScreen(PageScreen):
         """Ask the program to tick the subtask under the cursor.
 
         For a ticked one, it asks to open the subtask again. A line that the
-        user cannot see, or did not choose, takes neither.
+        user cannot see, or did not choose, takes neither. For a task without
+        a subtask, it asks for the form that closes the task.
         """
         subtask = self._text.subtask
-        if subtask is None:
-            self._refuse_no_subtask()
-        elif not self._text.is_cursor_seen:
+        if not self.has_subtask:
+            self.action_manage('done')
+        elif subtask is None or not self._text.is_cursor_seen:
             self._text.reveal_cursor()
             # The last hint is gone from the screen then, and gives its room.
             self.call_after_refresh(self._explain_tall_line)
@@ -166,17 +167,15 @@ class TaskScreen(PageScreen):
         if self._text.subtask:
             hint = said(_WAIT if after_text else _SECOND)
             self._refuse(hint)
-        else:
-            self._refuse_no_subtask()
 
-    def _refuse_no_subtask(self) -> None:
-        """Say that an open task has no subtask to tick.
+    @property
+    def has_subtask(self) -> bool:
+        """Whether the task has a subtask, open or ticked.
 
         A key can arrive before the text has its lines, so this reads the page
         and not the text.
         """
-        if self._page.edit and not self._page.outline:
-            self._answer('no_subtask')
+        return bool(self._page.outline)
 
     def _refuse(self, hint: str) -> None:
         """Show the line of a refused key in place of the last hint."""

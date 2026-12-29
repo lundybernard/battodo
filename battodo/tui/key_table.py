@@ -64,7 +64,7 @@ TABLE = {
     'tick': Act(
         ('space',),
         'Tick',
-        'on a task: tick the subtask under the cursor, or open it again',
+        'tick or reopen the subtask under the cursor, or manage the task',
     ),
     'done': Act(
         ('d',), 'Done', 'on a task: open the form that closes it, as done'

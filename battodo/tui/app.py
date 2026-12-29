@@ -150,8 +150,11 @@ class TodoApp(App[None]):
 
         A form gives its keys here too: they do not pass `on_key`.
         """
-        if isinstance(self._top, FormScreen):
-            # An Enter in a form, such as one after its save, opens no page.
+        # An Enter in a form, such as one after its save, opens no page. The key
+        # of a tick manages the task of a line, so no tick follows it at once.
+        ticks = key.key in names('tick')
+        manages = ticks and isinstance(self._top, LineScreen)
+        if manages or isinstance(self._top, FormScreen):
             self._tick_keys.note_text(key.time)
         else:
             self._tick_keys.note(
@@ -170,11 +173,16 @@ class TodoApp(App[None]):
         )
 
     def _guard_tick(self, key: Key, screen: TaskScreen) -> None:
-        """Keep a key from the page of a task, if it can be no tick."""
+        """Keep a key from the page of a task, if it can be no tick.
+
+        Without a subtask, the key of a tick opens a form. That writes nothing,
+        so it needs no guard.
+        """
         press = self._tick_keys.press
         # The user can press the key before the page shows its lines.
         early = key.key in names('tick') and not screen.is_fresh(key)
-        if press is Press.PASS and not early:
+        passes = press is Press.PASS or not screen.has_subtask
+        if passes and not early:
             screen.accept()
             return
         key.prevent_default()

@@ -83,6 +83,7 @@ PINNED_HEADINGS = {
         ' cursor.'
     ),
     'no_line': 'No list or task is under the cursor.',
+    'task_first': 'Put the cursor on a task first.',
     'how_to_quit': 'Press {quit} to quit.',
     'edit_first': 'Press {edit_line} to edit this line.',
     'paste_refused': (
@@ -105,7 +106,6 @@ PINNED_HEADINGS = {
     'read_again': 'The source is read again.',
     'every_list': 'Every list shows.',
     'lists_of_view': 'The usual lists show again.',
-    'no_subtask': 'This task has no subtask to tick.',
     'no_source': (
         "'{path}' is not a btodo source: run btodo init, or correct source_dir"
     ),

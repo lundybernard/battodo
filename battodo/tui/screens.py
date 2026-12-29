@@ -30,6 +30,7 @@ from .models import (
     Line,
     ListLine,
     ListPage,
+    TaskLine,
     column_widths,
     position_after,
     position_of_task,
@@ -45,7 +46,8 @@ from .page_screen import (
     bound,
     keep_target,
 )
-from .session import Session
+from .session import Answer, Session
+from .task_page import TaskPage
 from .task_screen import TaskScreen
 
 # The id of the key that the home screen shows for the row `quit`.
@@ -53,15 +55,35 @@ SHOWN_QUIT = 'shown_quit'
 
 
 class LineScreen(PageScreen):
-    """A page of lines. The user can add a task to a list of the page."""
+    """A page of lines. The user can add a task, or manage that of a line."""
 
-    BINDINGS: ClassVar[list[BindingType]] = [bound('add', 'add')]
+    BINDINGS: ClassVar[list[BindingType]] = [
+        # A footer of 80 columns has no room for `tick`, `done` and `scratch`.
+        bound('tick', "manage('done')", show=False),
+        bound('add', 'add'),
+        bound('done', "manage('done')", show=False),
+        bound('scratch', "manage('scratched')", show=False),
+    ]
 
+    _forms = ('tick', 'done', 'scratch')
     _pane: 'LinePane'
 
     def __init__(self, session: Session) -> None:
         super().__init__(session)
         self._pane = LinePane()
+
+    def action_manage(self, outcome: str) -> None:
+        """Ask for the form that closes the task of the line, or say why not.
+
+        The form shows `outcome` first.
+        """
+        line = self._pane.line
+        if isinstance(line, TaskLine):
+            page = TaskPage(self._session.view, line.key, Answer(()))
+            managing = page.managing(outcome, self._session.today)
+            self._ask(managing, self.ManageAsked)
+        else:
+            self._answer('task_first')
 
     def action_add(self) -> None:
         """Ask the program for the form, or say that no list gets the task."""
@@ -101,6 +123,8 @@ class LineScreen(PageScreen):
 
     def _open(self, line: Line) -> None:
         """Open the list or the task that `line` names."""
+        # A click on a line is no key, so it leaves the hint of the last one.
+        self._drop_hints()
         if isinstance(line, ListLine):
             self.app.push_screen(ListScreen(self._session, line.list_name))
         else:
@@ -140,7 +164,7 @@ class HomeScreen(LineScreen):
         """Show the home page in the pane, and take the last line away."""
         page = HomePage(self._session.view, every_list=self._every_list)
         self._message_row.clear()
-        self._pane.show(page, self._session.notices)
+        self._pane.show(page, self._notices)
 
     def action_every_list(self) -> None:
         """Show each list that the view leaves out too, or hide it again.
@@ -177,7 +201,7 @@ class ListScreen(LineScreen):
         """Show the page of the list, and take the last line away."""
         page = ListPage(self._session.view, self._list_name)
         self._message_row.clear()
-        self._pane.show(page, self._session.notices)
+        self._pane.show(page, self._notices)
 
 
 class LinePane(Vertical):
@@ -207,9 +231,14 @@ class LinePane(Vertical):
         self._lines.show(page.lines)
 
     @property
+    def line(self) -> Line | None:
+        """The line under the cursor, or None without one."""
+        return self._lines.line
+
+    @property
     def list_name(self) -> str | None:
         """The name of the list under the cursor, or None without a line."""
-        return self._lines.line.list_name if self._lines.line else None
+        return self.line.list_name if self.line else None
 
     def point(self, task_id: str) -> None:
         """Put the cursor on the line of a task, if a line shows it."""
