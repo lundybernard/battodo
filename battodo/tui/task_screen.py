@@ -5,7 +5,7 @@ from typing import ClassVar
 from textual.binding import BindingType
 
 from .history_screen import HistoryScreen
-from .key_table import said
+from .key_table import TABLE, said
 from .models import TaskKey
 from .outcome import Outcome
 from .page_screen import (
@@ -120,15 +120,18 @@ class TaskScreen(PageScreen):
         return self._page.is_gone
 
     def action_tick(self) -> None:
-        """Ask the program to tick the subtask under the cursor.
+        """Ask the program for the form that closes the subtask, or the task.
 
-        For a ticked one, it asks to open the subtask again. A line that the
-        user cannot see, or did not choose, takes neither. For a task without
-        a subtask, it asks for the form that closes the task.
+        The task has the form where it has no subtask. With `at_once` in the
+        row of the key, the program ticks the subtask instead. For a ticked
+        one, it asks to open the subtask again. A line that the user cannot
+        see, or did not choose, takes neither.
         """
         subtask = self._text.subtask
-        if not self.has_subtask:
+        if not self._has_subtask:
             self.action_manage('done')
+        elif self.opens_form and subtask and self._text.is_chosen(subtask):
+            self.action_manage_subtask()
         elif subtask is None or not self._text.is_cursor_seen:
             self._text.reveal_cursor()
             # The last hint is gone from the screen then, and gives its room.
@@ -169,12 +172,20 @@ class TaskScreen(PageScreen):
         A longer pause before the first press may not help, so the line asks
         for a second one, but soon after a text it asks for the pause first.
         """
-        if self._text.subtask:
+        if self._text.subtask and not self.opens_form:
             hint = said(_WAIT if after_text else _SECOND)
             self._refuse(hint)
 
     @property
-    def has_subtask(self) -> bool:
+    def opens_form(self) -> bool:
+        """Whether the key of a tick opens a form, and so writes nothing."""
+        subtask = self._text.subtask
+        if subtask is None:
+            return not self._has_subtask
+        return subtask.is_open and not TABLE['tick'].at_once
+
+    @property
+    def _has_subtask(self) -> bool:
         """Whether the task has a subtask, open or ticked.
 
         A key can arrive before the text has its lines, so this reads the page

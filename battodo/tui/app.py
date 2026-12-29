@@ -193,13 +193,12 @@ class TodoApp(App[None]):
     def _guard_tick(self, key: Key, screen: TaskScreen) -> None:
         """Keep a key from the page of a task, if it can be no tick.
 
-        Without a subtask, the key of a tick opens a form. That writes nothing,
-        so it needs no guard.
+        A key that opens a form writes nothing, so it needs no guard.
         """
         press = self._tick_keys.press
         # The user can press the key before the page shows its lines.
         early = key.key in names('tick') and not screen.is_fresh(key)
-        passes = press is Press.PASS or not screen.has_subtask
+        passes = press is Press.PASS or screen.opens_form
         if passes and not early:
             screen.accept()
             return

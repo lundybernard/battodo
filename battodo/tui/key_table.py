@@ -45,7 +45,7 @@ class Act:
     @property
     def help_text(self) -> str:
         """What the action does, as the help says it."""
-        return self.does
+        return self.does_at_once if self.at_once else self.does
 
     @property
     def names(self) -> tuple[str, ...]:
@@ -76,10 +76,13 @@ TABLE = {
     'tick': Act(
         ('space',),
         'Tick',
-        'tick or reopen the subtask under the cursor, or manage the task',
+        'open the form of the task or subtask, or reopen a ticked subtask',
         # On an open subtask, False opens the form that closes it, and True
         # ticks it at once.
         at_once=False,
+        does_at_once=(
+            'tick or reopen the subtask under the cursor, or manage the task'
+        ),
     ),
     'done': Act(
         ('d',), 'Done', 'on a task: open the form that closes it, as done'

@@ -66,7 +66,7 @@ a task under the cursor says so where there is none.
 | `h` or `←` or `escape` or `q` | go back |
 | `q` | on the home screen: say how to quit |
 | `a` | on the home screen: show every list, a parked one too, or not |
-| `space` | tick or reopen the subtask under the cursor, or manage the task |
+| `space` | open the form of the task or subtask, or reopen a ticked subtask |
 | `d` | on a task: open the form that closes it, as done |
 | `x` | on a task: open the form that closes it, as scratched |
 | `D` | on a task: open the form that closes the subtask under the cursor |
