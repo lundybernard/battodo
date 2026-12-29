@@ -58,12 +58,36 @@ class HelpPage:
 
     @property
     def _keys(self) -> dict[str, str]:
-        """The keys of each action, side by side as the footer has a pair."""
+        """The keys of each action, side by side as the footer has a pair.
+
+        An action without a key that can change stands last.
+        """
         return {
             row: '/'.join(self._key_text(name) for name in TABLE[row].names)
+            for row in (*self._changeable, *self._fixed)
+        }
+
+    @property
+    def _changeable(self) -> list[str]:
+        """The rows with a key that can change, in the order of the page."""
+        return [
+            row
             for row in self._bindings
-                if row in TABLE
-        }  # fmt: skip
+                if row in TABLE and TABLE[row].keys
+        ]  # fmt: skip
+
+    @property
+    def _fixed(self) -> list[str]:
+        """The rows without such a key, in the order of `TABLE`.
+
+        The order of the page is that of Textual here: `pagedown` stands before
+        the first row, and in a text `pageup` stands before it.
+        """
+        return [
+            row
+            for row in TABLE
+                if row in self._bindings and not TABLE[row].keys
+        ]  # fmt: skip
 
 
 class CommandList:

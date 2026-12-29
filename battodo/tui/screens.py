@@ -245,6 +245,8 @@ class LineList(OptionList):
         bound('up', 'cursor_up'),
         bound('first', 'first'),
         bound('last', 'last'),
+        bound('page_down', 'page_down'),
+        bound('page_up', 'page_up'),
         bound('open', 'select'),
         # Textual binds `right` to a scroll. As a key of `bound`, it would
         # move the line of `open` to the start of the help.

@@ -349,6 +349,8 @@ class TextScroll(ScrollArea):
         bound('up', 'scroll_up'),
         bound('first', 'scroll_home'),
         bound('last', 'scroll_end'),
+        bound('page_down', 'page_down'),
+        bound('page_up', 'page_up'),
     ]
 
 
