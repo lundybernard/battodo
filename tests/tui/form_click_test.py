@@ -1,4 +1,4 @@
-"""End-to-end tests of a click on the save key in the footer of a form."""
+"""End-to-end tests of a click on the bottom row of a form."""
 
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import patch
@@ -15,6 +15,7 @@ from .closes import (
     unchanged,
     written,
 )
+from .command_line_test import command
 from .form_fields import forms, manage
 from .tick_test import click_key, press_at
 
@@ -31,12 +32,15 @@ class FormClickTests(IsolatedAsyncioTestCase):
         start = after_real_keys()
         exact_paint_time(t, start)
         wait = 'This form just opened. Wait, then press ctrl+s again.'
-        for label, time, clicks, expected in (
-            ('an early click', 0.1, True, (1, wait, [])),
-            ('a later click', 0.6, True, (0, '', CLOSED)),
-            ('the key itself', 0.1, False, (0, '', CLOSED)),
+        for label, name, time, clicks, expected in (
+            ('an early click', 'ctrl+s', 0.1, True, (1, wait, [])),
+            ('a later click', 'ctrl+s', 0.6, True, (0, '', CLOSED)),
+            ('the key itself', 'ctrl+s', 0.1, False, (0, '', CLOSED)),
+            ('an early click', 'escape', 0.1, True, (1, wait, [])),
+            ('a later click', 'escape', 0.6, True, (0, '', [])),
+            ('the key itself', 'escape', 0.1, False, (0, '', [])),
         ):
-            with t.subTest(label):
+            with t.subTest(label, key=name):
                 source = close_source(t)
                 app = todo_app(t, source)
 
@@ -45,13 +49,43 @@ class FormClickTests(IsolatedAsyncioTestCase):
                     # The form stands painted at `start` too.
                     await press_at(pilot, start + 0.03125, 'd')
                     if clicks:
-                        click_at(app, start + time, 'ctrl+s')
+                        click_at(app, start + time, name)
                     else:
-                        app.post_message(key_at(start + time, 'ctrl+s'))
+                        app.post_message(key_at(start + time, name))
                     await unchanged(pilot)
                     line = shown(app, '#message')
                     ret = (forms(app), line, written(source))
 
+                t.assertEqual(ret, expected)
+
+    async def test_no_wait(t) -> None:
+        start = after_real_keys()
+        exact_paint_time(t, start)
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press('j', 'enter')
+            click_at(app, start + 0.0625, 'd')
+            await unchanged(pilot)
+            opened = (forms(app), helps(app))
+            await press_at(pilot, start + 0.125, 'question_mark')
+            during = (forms(app), helps(app))
+            click_at(app, start + 0.25, 'escape')
+            await unchanged(pilot)
+            closed = (forms(app), helps(app))
+            await press_at(pilot, start + 0.3125, 'colon')
+            lines = [command(app) != '']
+            click_at(app, start + 0.4375, 'click')
+            await unchanged(pilot)
+            lines.append(command(app) != '')
+
+        for label, ret, expected in (
+            ('a click on a page', opened, (1, False)),
+            ('the key of the help', during, (1, True)),
+            ('a click in the help', closed, (1, False)),
+            ('a click with an open command line', lines, [True, False]),
+        ):
+            with t.subTest(label):
                 t.assertEqual(ret, expected)
 
     async def test_footer(t) -> None:
@@ -67,6 +101,11 @@ class FormClickTests(IsolatedAsyncioTestCase):
             ret = written(t.source)
 
         t.assertEqual(ret, CLOSED)
+
+
+def helps(app: TodoApp) -> bool:
+    """Whether the help of a form shows."""
+    return any(each.display for each in app.screen.query('FormHelp'))
 
 
 def click_at(app: TodoApp, time: float, name: str) -> None:

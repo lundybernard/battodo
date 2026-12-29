@@ -23,7 +23,7 @@ from textual.pilot import Pilot
 
 from battodo.lock import SourceLock
 from battodo.tui.app import TodoApp
-from battodo.tui.key_table import COMMANDS, TABLE
+from battodo.tui.key_table import BOTTOM_ROWS, COMMANDS, TABLE
 from tests.cli.cli_runner import run_cli
 from tests.environment import SOURCE_VAR
 from tests.pinned_keys import PINNED, pin_keys, show_entries
@@ -366,6 +366,46 @@ class FormHelpTests(IsolatedAsyncioTestCase):
         t.assertEqual(during, (True, before))
         t.assertEqual(after, (None, before))
         t.assertEqual(written(t.source), [])
+
+    async def test_double_click(t) -> None:
+        # The first entry of a line stands where the entry of the help was.
+        show_entries(t, 'leave')
+        t.enterContext(patch.dict(BOTTOM_ROWS, form=('undo',)))
+        no_burst(t)
+        clock = t.enterContext(
+            patch('battodo.tui.fresh_screen.monotonic', autospec=True)
+        )
+        clock.return_value = 0.0
+        new_key = t.enterContext(patch('battodo.tui.app.Key', autospec=True))
+        app = todo_app(t, t.source)
+        ret = []
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press(*EDIT)
+            first = typed(app)
+            await pilot.press(*TEXT)
+            changed = typed(app)
+            await t.press(pilot, (0, HELP))
+            place = app.screen.query('FooterKey')[0].region.offset
+            clock.return_value = t.start + 1.25
+            for time in (1.25, 1.5, 1.875):
+                new_key.side_effect = lambda name, _, at=t.start + time: (
+                    key_at(at, name)
+                )
+                await pilot.click(offset=place)
+                await unchanged(pilot)
+                is_early = shown(app, '#message').strip() == EARLY
+                ret.append((panel(app), typed(app), is_early))
+
+        t.assertNotEqual(changed, first)
+        t.assertEqual(
+            ret,
+            [
+                (None, changed, False),
+                (None, changed, True),
+                (None, first, False),
+            ],
+        )
 
     async def test_click_before_paint(t) -> None:
         # The click comes before the screen has painted the help.
