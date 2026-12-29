@@ -20,13 +20,14 @@ from .form_page import (
     ManagingPage,
 )
 from .forms import FormScreen
+from .fresh_screen import bound
 from .help_page import HelpPage
 from .help_screen import HelpScreen
 from .key_table import TABLE, names
 from .keys import QUIET, REPEAT, Press, TickKeys
 from .labels import DAY_WIDTH, LABEL_WIDTH
 from .outcome import Change, Outcome
-from .page_screen import PageScreen, bound
+from .page_screen import PageScreen
 from .question_page import QuestionPage
 from .question_screen import QuestionScreen
 from .reopen_page import ReopenPage

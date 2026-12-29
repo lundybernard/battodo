@@ -30,7 +30,7 @@ OPENS = {
 
 
 class MessageRowTests(IsolatedAsyncioTestCase):
-    """End-to-end tests for battodo.tui.page_screen.MessageRow."""
+    """End-to-end tests for battodo.tui.fresh_screen.MessageRow."""
 
     maxDiff = None
 

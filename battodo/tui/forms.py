@@ -18,20 +18,13 @@ from .form_event import is_free_tab, is_quit, is_text, key_name
 from .form_field import FormRow, LineLabel
 from .form_page import FormPage
 from .form_rows import FormRows
+from .fresh_screen import FreshScreen, bound, wait_hint
 from .key_table import names, said, shown_key
 from .keys import FormKeys, Role
 from .labels import HEADINGS
 from .models import short_banner_text
 from .outcome import Outcome
-from .page_screen import (
-    Banner,
-    BlockText,
-    FreshScreen,
-    KeyFooter,
-    PageScreen,
-    bound,
-    wait_hint,
-)
+from .page_screen import Banner, BlockText, KeyFooter, PageScreen
 from .session import Session
 
 # The role of a key shows that the key before it was a part of a paste.

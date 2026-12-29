@@ -9,6 +9,7 @@ from textual.containers import Vertical
 from textual.content import Content
 from textual.widgets import Static
 
+from .fresh_screen import bound
 from .history_page import EventBlock, HistoryPage
 from .labels import DAY_WIDTH
 from .models import with_notices
@@ -21,7 +22,6 @@ from .page_screen import (
     Line,
     PageScreen,
     TextScroll,
-    bound,
     marked_line,
 )
 from .session import Session

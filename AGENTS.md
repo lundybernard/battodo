@@ -19,7 +19,7 @@ project template, so its design rules are stricter than its size suggests.
   domain object. A presenter imports no UI module.
 - `battodo/tui/`: the terminal UI. Only `app.py`, `form_box.py`,
   `form_event.py`, `form_field.py`, `form_rows.py`, `forms.py`,
-  `help_screen.py`, `history_screen.py`, `page_screen.py`,
+  `fresh_screen.py`, `help_screen.py`, `history_screen.py`, `page_screen.py`,
   `question_screen.py`, `screens.py`, `task_screen.py` and `task_text.py`
   import Textual.
   `tui.tcss` holds the colours and the boxes of the widgets, and `COLUMNS` in
@@ -319,6 +319,7 @@ neither reason can go stale, and nothing reports it.
   | Every form, an undo and a redo on a line | `form_undo` |
   | Every form, its methods without an application | `form_screen` |
   | Every screen, its keys | `rebind`, `shipped_keys`, `go_up` |
+  | Every screen, its parts without an application | `fresh_screen` |
   | Every screen, the line of a key: too soon, or what it did | `wait_hint` |
   | Every screen, its last row | `message_row`, `message_line`, `message_text` |
   | Every screen, its colours | `theme` |
@@ -326,8 +327,8 @@ neither reason can go stale, and nothing reports it.
   The modules of a form also test the key that opens it. The forms
   share `form_box.py`, `form_event.py`, `form_field.py`, `form_rows.py`,
   `form_steps.py` and `forms.py`. Every screen depends on `app.py`,
-  `key_table.py`, `keys.py`, `labels.py`, `page_screen.py` and `tui.tcss`,
-  so the task `tui` tests a change of one of these.
+  `fresh_screen.py`, `key_table.py`, `keys.py`, `labels.py`, `page_screen.py`
+  and `tui.tcss`, so the task `tui` tests a change of one of these.
 - A driven test presses literal keys: `todo_app` gives the program the keys
   of `tests/pinned_keys.py`, so a change of a key in `TABLE` fails none of
   these tests. The keys in `fixed` have no pin. A new

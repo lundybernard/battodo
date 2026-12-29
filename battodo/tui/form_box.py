@@ -15,7 +15,8 @@ from textual.widgets.text_area import (
 )
 
 from .form_page import Field, written_lines
-from .page_screen import ScrollArea, bound, keep_target
+from .fresh_screen import bound
+from .page_screen import ScrollArea, keep_target
 from .text import in_place_lines
 
 # The two widgets that hold the text of a field, for a move among them.

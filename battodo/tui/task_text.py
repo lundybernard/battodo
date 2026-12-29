@@ -12,6 +12,7 @@ from textual.events import Click
 from textual.geometry import Region
 from textual.widgets import Static
 
+from .fresh_screen import bound
 from .labels import HEADINGS, LABELS
 from .models import with_notices
 from .page_screen import (
@@ -19,7 +20,6 @@ from .page_screen import (
     Banner,
     KeyFooter,
     TextScroll,
-    bound,
     marked_line,
     titled_lines,
 )

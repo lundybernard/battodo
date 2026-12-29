@@ -21,6 +21,7 @@ from textual.widgets import OptionList, Static
 from textual.widgets.option_list import Option
 
 from .addition import Addition
+from .fresh_screen import bound
 from .key_table import TABLE
 from .labels import HEADINGS
 from .models import (
@@ -37,15 +38,7 @@ from .models import (
     with_notices,
 )
 from .outcome import Outcome
-from .page_screen import (
-    BACK,
-    HELP,
-    TONES,
-    Banner,
-    PageScreen,
-    bound,
-    keep_target,
-)
+from .page_screen import BACK, HELP, TONES, Banner, PageScreen, keep_target
 from .session import Answer, Session
 from .task_page import TaskPage
 from .task_screen import TaskScreen

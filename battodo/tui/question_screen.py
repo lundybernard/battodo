@@ -8,15 +8,9 @@ from textual.content import Content
 from textual.events import Key
 from textual.widgets import Static
 
+from .fresh_screen import FreshScreen, bound, wait_hint
 from .key_table import names, said, shown_key
-from .page_screen import (
-    BlockText,
-    FreshScreen,
-    KeyFooter,
-    TextScroll,
-    bound,
-    wait_hint,
-)
+from .page_screen import BlockText, KeyFooter, TextScroll
 from .question_page import QuestionPage
 from .reopen_page import ReopenPage
 from .task_page import Block

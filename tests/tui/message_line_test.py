@@ -87,7 +87,7 @@ CASES = {
 
 
 class MessageLineTests(IsolatedAsyncioTestCase):
-    """End-to-end tests for the lines of battodo.tui.page_screen.MessageRow."""
+    """End-to-end tests for the lines of battodo.tui.fresh_screen.MessageRow."""
 
     maxDiff = None
 

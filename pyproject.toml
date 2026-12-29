@@ -342,6 +342,7 @@ omit = [
     "battodo/tui/form_field.py",
     "battodo/tui/form_rows.py",
     "battodo/tui/forms.py",
+    "battodo/tui/fresh_screen.py",
     "battodo/tui/help_screen.py",
     "battodo/tui/history_screen.py",
     "battodo/tui/page_screen.py",

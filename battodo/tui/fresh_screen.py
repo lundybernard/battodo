@@ -1,0 +1,90 @@
+"""What every screen has: a widget module, as `screens.py` is."""
+
+from math import inf
+from time import monotonic
+from typing import TypeVar
+
+from textual.binding import Binding
+from textual.content import Content
+from textual.events import Event
+from textual.screen import Screen
+from textual.widgets import Static
+
+from .key_table import TABLE
+
+T = TypeVar('T')
+
+
+def bound(row: str, action: str, *, show: bool = True) -> Binding:
+    """The binding of `action` to the keys of a row of the key table.
+
+    The name of the row is the id of the binding. A row without a key that can
+    change gives its fixed keys.
+    """
+    act = TABLE[row]
+    keys = ','.join(act.keys or act.fixed)
+    return Binding(keys, action, act.label, show=show, id=row)
+
+
+def wait_hint(key: str, pause: str = '1 second') -> str:
+    """What a screen says of a key that came too soon.
+
+    The refused key is the last one, so the whole `pause` counts from it.
+    """
+    return f'Wait {pause} without a key, then press {key} again.'
+
+
+class FreshScreen(Screen[T]):
+    """A screen that knows the keys from before it showed."""
+
+    _shown_at = inf
+    # How many keys in a row came too soon.
+    _refusals = 0
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._message_row = MessageRow()
+
+    def on_mount(self) -> None:
+        """Take keys from the time at which the screen stands painted."""
+        self.call_after_refresh(self._take_keys)
+
+    def _take_keys(self) -> None:
+        self._shown_at = monotonic()
+
+    def is_fresh(self, event: Event, after: float = 0.0) -> bool:
+        """Whether the user saw the screen `after` seconds before the event."""
+        return event.time > self._shown_at + after
+
+    def accept(self) -> None:
+        """Start the count of the refused keys again."""
+        self._refusals = 0
+
+    def _counted(self, hint: str) -> str:
+        """The line of one more refused key, with the count from the second."""
+        self._refusals += 1
+        if self._refusals == 1:
+            return hint
+        return f'{hint} {self._refusals} keys refused.'
+
+
+class MessageRow(Static):
+    """The last row of a screen, for one line of the program about a key.
+
+    The row is there without a line too, so no line moves the content.
+    """
+
+    # What the row shows, or '' for nothing.
+    line = ''
+
+    def __init__(self) -> None:
+        super().__init__(id='message')
+
+    def say(self, line: str) -> None:
+        """Show `line` in place of the last one."""
+        self.line = line
+        self.update(Content(line), layout=False)
+
+    def clear(self) -> None:
+        """Take the line away."""
+        self.say('')

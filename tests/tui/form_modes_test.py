@@ -8,7 +8,7 @@ from textual.events import AppBlur, AppFocus, Paste
 from textual.pilot import Pilot
 
 from battodo.tui.forms import FormScreen
-from battodo.tui.page_screen import bound
+from battodo.tui.fresh_screen import bound
 from tests.behavioral.mutate.last_subtask_test import recorded
 from tests.pinned_keys import PINNED, pin_keys
 from tests.sources import file_texts, source_dir, write

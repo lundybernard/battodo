@@ -17,7 +17,8 @@ from textual.widgets import Input, Static
 
 from .form_box import FormBox
 from .form_page import Field
-from .page_screen import bound, keep_target
+from .fresh_screen import bound
+from .page_screen import keep_target
 from .text import in_place
 
 

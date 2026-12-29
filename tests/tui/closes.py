@@ -169,7 +169,7 @@ def no_text_pause(t: IsolatedAsyncioTestCase) -> None:
 
 def exact_paint_time(t: IsolatedAsyncioTestCase, time: float) -> None:
     """Paint each page at `time`: a whole number of seconds sums exactly."""
-    clock = patch('battodo.tui.page_screen.monotonic', autospec=True)
+    clock = patch('battodo.tui.fresh_screen.monotonic', autospec=True)
     t.enterContext(clock).return_value = time
 
 
@@ -179,7 +179,7 @@ def paint_after_write(t: IsolatedAsyncioTestCase, time: float) -> None:
     The clock moves right after the form follows the write, so no paint can
     come between the two.
     """
-    patched = patch('battodo.tui.page_screen.monotonic', autospec=True)
+    patched = patch('battodo.tui.fresh_screen.monotonic', autospec=True)
     clock = t.enterContext(patched)
     clock.return_value = 0.0
     follow = FormScreen.follow

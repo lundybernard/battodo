@@ -5,9 +5,10 @@ from typing import ClassVar
 from textual.binding import BindingType
 from textual.containers import Vertical
 
+from .fresh_screen import bound
 from .help_page import HelpPage
 from .models import short_banner_text
-from .page_screen import Banner, BlockText, PageScreen, TextScroll, bound
+from .page_screen import Banner, BlockText, PageScreen, TextScroll
 from .session import Session
 
 

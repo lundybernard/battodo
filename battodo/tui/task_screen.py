@@ -4,17 +4,12 @@ from typing import ClassVar
 
 from textual.binding import BindingType
 
+from .fresh_screen import bound, wait_hint
 from .history_screen import HistoryScreen
 from .key_table import TABLE, said
 from .models import TaskKey
 from .outcome import Outcome
-from .page_screen import (
-    BACK,
-    HELP,
-    PageScreen,
-    bound,
-    wait_hint,
-)
+from .page_screen import BACK, HELP, PageScreen
 from .session import Session
 from .task_page import OutlineLine, TaskPage
 from .task_text import TaskPane, TaskText
