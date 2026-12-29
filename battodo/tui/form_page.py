@@ -14,13 +14,14 @@ from .edit import Edit
 from .form_table import FORMS
 from .key_table import said
 from .labels import HEADINGS, LABELS, mark
+from .managing import Managing
 from .outcome import Outcome
 from .question_page import writer_entries
 from .task_page import Block, Entry
 from .text import one_line
 
 # The change of a form.
-C = TypeVar('C', Addition, Annotation, Edit)
+C = TypeVar('C', Addition, Annotation, Edit, Managing)
 # A box draws a tab up to the next multiple of this column. It counts two for
 # a wide character, and this module counts one.
 _TAB_SIZE = 4
@@ -388,3 +389,31 @@ class AnnotationPage(FormPage[Annotation]):
         if self.change.has_text:
             return None
         return Lack('text', said(_NO_NOTE))
+
+
+class ManagingPage(FormPage[Managing]):
+    """The page of the form that closes a task, or keeps it open."""
+
+    @property
+    def _row(self) -> str:
+        """The row of the form."""
+        return 'manage_task'
+
+    @property
+    def fields(self) -> tuple[Field, ...]:
+        """The lines, from the top down."""
+        return (Field('outcome', '', '', ''),)
+
+    def filled(self, texts: Mapping[str, Any]) -> Self:
+        """The page with `texts` in the lines that they name."""
+        return self
+
+    @property
+    def target(self) -> Block:
+        """The heading of the form, and the task as btodo holds it."""
+        return Block('', ())
+
+    @property
+    def lack(self) -> Lack | None:
+        """What the outcome needs first."""
+        return None

@@ -1,0 +1,142 @@
+from unittest import TestCase
+from unittest.mock import Mock, sentinel
+
+from ..form_page import Block, Entry, Field, Lack, ManagingPage
+from .form_page_test import use_keys
+from .pinned_labels import pin_labels
+
+
+class ManagingPageTests(TestCase):
+    """Unit tests for battodo.tui.form_page.ManagingPage."""
+
+    maxDiff = None
+
+    def setUp(t) -> None:
+        use_keys(t)
+        pin_labels(t)
+        t.texts = {
+            'outcome': 'done',
+            'date': '2026-08-05',
+            'note': 'A\x1b',
+            'attrs': 'b',
+            'due': 'c',
+            'repeat': 'd',
+        }
+        t.stored = {**t.texts, 'note': '', 'attrs': ''}
+        t.change = Mock(
+            spec=[
+                'text',
+                'stored_text',
+                'filled',
+                'end',
+                'date',
+                'today',
+                'has_change',
+                'kind',
+                'list_name',
+                'title',
+                'subtasks',
+            ],
+            text=t.texts.__getitem__,
+            stored_text=t.stored.__getitem__,
+            end=Mock(spec=['closes'], closes=True),
+            date='2026-08-05',
+            today='2026-08-05',
+            has_change=True,
+            kind='task',
+            list_name='a\tlist',
+            title='A\x1btask',
+            subtasks=2,
+        )
+        t.page = ManagingPage(t.change, 'agent', sentinel.write)
+
+    def test_fields(t) -> None:
+        choices = (
+            ('done', 'done'),
+            ('scratched', 'scratched'),
+            ('open', 'stays open'),
+        )
+        day, details = 'such as 2026-08-31', 'such as order=12, cost=4.50'
+
+        ret = t.page.fields
+
+        t.assertEqual(
+            ret,
+            (
+                Field('outcome', 'Outcome', '', 'done', 'done', choices),
+                Field('date', 'Date', day, '2026-08-05', '2026-08-05'),
+                Field('note', 'Note', 'none', 'A\x1b'),
+                Field('attrs', 'Details', details, 'b'),
+                Field('due', 'Due', day, 'c', 'c'),
+                Field('repeat', 'Repeat', 'such as 7d or weekly:mon', *'dd'),
+            ),
+        )
+
+    def test_filled(t) -> None:
+        # No line of the form is a description, but a row of `FORMS` can add it.
+        t.stored['description'] = 'Old'
+        t.texts['description'] = 'Old'
+
+        ret = t.page.filled({'note': ' New', 'description': ' a\n\n\tb '})
+
+        t.change.filled.assert_called_once_with(
+            {'note': ' New', 'description': 'a\nb'}
+        )
+        t.assertIs(ret.change, t.change.filled.return_value)
+
+    def test_target(t) -> None:
+        entries = (
+            Entry('Task         ', 'A\ufffdtask', is_cut=True),
+            Entry('List         ', 'a\ufffdlist'),
+            Entry('Subtasks     ', '2 open'),
+        )
+
+        ret = t.page.target
+
+        t.assertEqual(ret, Block('Manage task', entries))
+
+    def test_starts_in_edit(t) -> None:
+        ret = t.page.starts_in_edit
+        t.assertIs(ret, False)
+
+    def test_save_again(t) -> None:
+        ret = t.page.save_again('a key')
+        t.assertEqual(ret, 'press a key again to save the task')
+
+    def test_lack(t) -> None:
+        only_open = '{} changes only a task that stays open'.format
+        no_day = 'Date is the day of a close, and the task stays open'
+        no_change = (
+            'nothing is changed: change a field, or press escape to go back'
+        )
+        for label, closes, changed, has_change, expected in (
+            ('a close', True, {}, False, None),
+            ('a close, by its own lines', True, {'date': 'x'}, True, None),
+            (
+                'a close with another due date',
+                True,
+                {'due': ''},
+                True,
+                Lack('due', only_open('Due')),
+            ),
+            (
+                'a close with another repeat',
+                True,
+                {'repeat': 'x'},
+                True,
+                Lack('repeat', only_open('Repeat')),
+            ),
+            ('a change', False, {'due': 'x'}, True, None),
+            ('no change', False, {}, False, Lack(None, no_change)),
+            ('a day', False, {'date': ''}, True, Lack('date', no_day)),
+        ):
+            with t.subTest(label):
+                t.change.end.closes = closes
+                t.change.has_change = has_change
+                texts = {**t.texts, **changed}
+                t.change.text = texts.__getitem__
+                t.change.date = texts['date']
+
+                ret = t.page.lack
+
+                t.assertEqual(ret, expected)

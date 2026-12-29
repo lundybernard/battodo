@@ -43,6 +43,7 @@ from .annotation import Annotation
 from .closing import Closing
 from .edit import Edit
 from .history_event import HistoryEvent
+from .managing import Managing
 from .outcome import Change, Outcome
 from .reopening import Reopening
 from .text import error_text
@@ -353,6 +354,10 @@ class Session:
             description=edit.given('description'),
             reopen=False,
         )
+
+    def manage(self, managing: Managing) -> Outcome:
+        """Close a task, or change it and keep it open, by one call."""
+        return managing.after_change()
 
     def annotate(self, annotation: Annotation) -> Outcome:
         """Write a new note on a task, if the task is open and unchanged.
