@@ -577,6 +577,26 @@ class FormCommandTests(IsolatedAsyncioTestCase):
         t.assertEqual(app.return_code, 0)
         t.assertEqual(written(t.source), [])
 
+    async def test_key_after_quit_key(t) -> None:
+        # Each key arrives before the program handles the first one.
+        for label, keys in (
+            ('a save', ('ctrl+q', 'l', 'ctrl+s', 'ctrl+s')),
+            ('a key that goes back', ('ctrl+q', 'escape')),
+        ):
+            with t.subTest(label):
+                t.source = source_dir(t)
+                write(t.source, 'a-list', TASK, *THREE)
+                app = todo_app(t, t.source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press(*CLOSE)
+                    for n, key in enumerate(keys):
+                        app.post_message(key_at(t.start + 2 * n, key))
+                    await unchanged(pilot)
+
+                t.assertEqual(app.return_code, 0)
+                t.assertEqual(written(t.source), [])
+
     async def test_quit_all_time(t) -> None:
         # The gap before each key, the `:` included.
         asks = f':qa  {AGAIN}'

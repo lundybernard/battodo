@@ -153,6 +153,7 @@ def receiving_form(role: Role = Role.PASS) -> Any:
         '_drop_question',
         '_end_line',
         '_gives_up',
+        '_quit',
         'action_leave',
         'action_send',
         'action_end_after_wait',
@@ -439,7 +440,7 @@ class ReceiveTests(TestCase):
             form.action_leave.assert_not_called()
             t.assertEqual(form._message_row.line, '')
 
-        # A key that quits keeps the hint.
+        # A key that quits keeps the hint, and the program does not get it.
         for gives_up in (True, False):
             with t.subTest('a key that quits', gives_up=gives_up):
                 form = receiving_form()
@@ -448,7 +449,8 @@ class ReceiveTests(TestCase):
 
                 ret = form._receive(form_field(), ctrl_c)
 
-                t.assertIs(ret, gives_up)
+                t.assertIs(ret, False)
+                t.assertEqual(form._quit.call_count, int(gives_up))
                 t.assertIsNone(form._broken)
                 form._gives_up.assert_called_once_with(
                     'quit',
