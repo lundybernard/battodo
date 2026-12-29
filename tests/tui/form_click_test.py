@@ -16,7 +16,8 @@ from .closes import (
     written,
 )
 from .command_line_test import command
-from .form_fields import forms, manage
+from .form_fields import fill, forms, manage, typed
+from .stray_save_test import ASKS
 from .tick_test import click_key, press_at
 
 EARLY = 'Too soon. Wait, then click again.'
@@ -56,6 +57,73 @@ class FormClickTests(IsolatedAsyncioTestCase):
                     line = shown(app, '#message')
                     ret = (forms(app), line, written(source))
 
+                t.assertEqual(ret, expected)
+
+    async def test_question(t) -> None:
+        # The line of the click hides the question, so the key asks it again.
+        start = after_real_keys()
+        exact_paint_time(t, start)
+        for name, question in (
+            ('escape', 'press escape again to drop what you typed'),
+            (
+                'ctrl+q',
+                'a change is not saved: press ctrl+q again to quit without it',
+            ),
+        ):
+            with t.subTest(name):
+                app = todo_app(t, t.source)
+                lines = []
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press('j', 'enter')
+                    await press_at(pilot, start + 0.03125, 'e')
+                    await fill(pilot, 'A new title')
+                    await press_at(pilot, start + 0.125, name)
+                    lines.append(shown(app, '#message'))
+                    click_at(app, start + 0.25, 'ctrl+s')
+                    await unchanged(pilot)
+                    lines.append(shown(app, '#message'))
+                    await press_at(pilot, start + 1.5, name)
+                    await unchanged(pilot)
+                    ret = (app.return_code, forms(app))
+                    if ret == (None, 1):
+                        lines.append(shown(app, '#message'))
+                        lines.append(typed(app)[0])
+
+                t.assertEqual(ret, (None, 1))
+                t.assertEqual(
+                    lines, [question, EARLY, question, 'A new title']
+                )
+                t.assertEqual(written(t.source), [])
+
+    async def test_save_question(t) -> None:
+        # The line of the click hides the question of a save after a text.
+        start = after_real_keys()
+        exact_paint_time(t, start)
+        for label, time, expected in (
+            ('a save shortly after', 0.75, (1, ASKS, [])),
+            ('a save after a pause', 2.5, (0, '', CLOSED)),
+        ):
+            with t.subTest(label):
+                source = close_source(t)
+                app = todo_app(t, source)
+                lines = []
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press('j', 'enter')
+                    await press_at(pilot, start + 0.03125, 'd')
+                    await press_at(pilot, start + 0.125, 't')
+                    await press_at(pilot, start + 0.25, 'ctrl+s')
+                    lines.append(shown(app, '#message'))
+                    click_at(app, start + 0.375, 'escape')
+                    await unchanged(pilot)
+                    lines.append(shown(app, '#message'))
+                    await press_at(pilot, start + time, 'ctrl+s')
+                    await unchanged(pilot)
+                    line = shown(app, '#message')
+                    ret = (forms(app), line, written(source))
+
+                t.assertEqual(lines, [ASKS, EARLY])
                 t.assertEqual(ret, expected)
 
     async def test_narrow(t) -> None:
