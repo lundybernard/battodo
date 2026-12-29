@@ -136,6 +136,28 @@ class UndoTests(IsolatedAsyncioTestCase):
 
             t.assertEqual(title, 'xA tasky')
 
+    async def test_second_keys(t) -> None:
+        for label, ends, expected in (
+            (
+                'on a line',
+                ('escape',),
+                [('A task', TITLE_UNDONE), ('A taskx', TITLE_REDONE)],
+            ),
+            ('in a field of one line', (), [('A taskx', '')] * 2),
+        ):
+            with t.subTest(label):
+                app = todo_app(t, t.source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press(*TASK_FORM)
+                    await edit(pilot)
+                    await pilot.press('x', *ends)
+                    ret = [
+                        await after(pilot, key) for key in ('ctrl+z', 'ctrl+y')
+                    ]
+
+                t.assertEqual(ret, expected)
+
     async def test_raw(t) -> None:
         with t.subTest('a control character in a title'):
             app = todo_app(t, t.source)
@@ -362,6 +384,11 @@ class UndoTests(IsolatedAsyncioTestCase):
                 'a `ctrl+r` after a pause',
                 ((0, 'u'), (0.06, 'ctrl+r')),
                 ['A taskxy', 'A taskx'],
+            ),
+            (
+                'a `ctrl+z` right after a key, and one after a pause',
+                ((0, 'm'), (0.01, 'ctrl+z'), (0.1, 'ctrl+z')),
+                ['A taskx', 'A task'],
             ),
         ):
             with t.subTest(label):
