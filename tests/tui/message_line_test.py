@@ -8,12 +8,13 @@ from unittest import IsolatedAsyncioTestCase
 
 from textual.geometry import Offset, Region
 
+from battodo.lock import SourceLock
 from battodo.tui.app import TodoApp
 from tests.pinned_keys import quick_tick
 from tests.sources import source_dir, write
 
 from .apps import painted, todo_app
-from .closes import after_real_keys, written
+from .closes import after_real_keys, unchanged, written
 from .form_fields import no_burst, rest
 from .message_row_test import SIZES
 from .outline_test import TASK, THREE
@@ -194,6 +195,38 @@ class MessageLineTests(IsolatedAsyncioTestCase):
                     ret = [task for _, task, *_ in written(source)]
 
                 t.assertEqual(line, tick.line)
+                t.assertEqual(ret, expected)
+
+    async def test_write_end(t) -> None:
+        quick_tick(t)
+        no_burst(t)
+        quit_line = CASES['the home page'].line
+        every_line = CASES['every list'].line
+        read_line = CASES['a new read of a list'].line
+        home = ('j', 'enter', 'space', 'q')
+        a_list = ('enter', 'enter', 'space', 'q')
+        for label, keys, expected in (
+            ('the key to quit', (*home, 'q'), quit_line),
+            ('every list', (*home, 'a'), every_line),
+            ('a new read of the home page', (*home, 'r'), read_line),
+            ('a new read of a list', (*a_list, 'r'), read_line),
+        ):
+            with t.subTest(label):
+                source = source_dir(t)
+                write(source, 'a-list', TASK, *THREE)
+                app = todo_app(t, source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    with SourceLock(source):
+                        await pilot.press(*keys)
+                        before = painted(app, '#message').strip()
+                        count = len(written(source))
+                    await unchanged(pilot)
+                    ret = painted(app, '#message').strip()
+                    end = len(written(source))
+
+                t.assertEqual((before, count), (expected, 0))
+                t.assertEqual(end, 1)
                 t.assertEqual(ret, expected)
 
 
