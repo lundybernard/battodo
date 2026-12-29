@@ -298,6 +298,8 @@ neither reason can go stale, and nothing reports it.
   | Task form and sub-task form, effort and repeat | `add_fields` |
   | Note form | `note`, `note_subtask`, `leave` |
   | Form that closes a task or keeps it open | `manage`, `managing` |
+  | The same form, from a line or by a `space` | `manage_line` |
+  | The same form, a save soon after a letter that did nothing | `stray_save` |
   | Edit form | `edit_form`, `edit_change`, `edit_guard`, `edit_subtask` |
   | Edit form, a leave and a quit | `leave` |
   | Edit form, description | `description`, `form_box`, `box_view` |

@@ -150,7 +150,10 @@ def question_source(t: IsolatedAsyncioTestCase) -> Path:
 
 
 def no_quiet_time(t: IsolatedAsyncioTestCase) -> None:
-    """Take a `y`, or an Enter after a save, right after another key."""
+    """Take a `y`, or an Enter after a save, right after another key.
+
+    A click on the save key of a form then counts as soon as the form shows.
+    """
     t.enterContext(patch('battodo.tui.app.QUIET', 0.0))
 
 

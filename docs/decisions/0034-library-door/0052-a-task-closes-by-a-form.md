@@ -3,6 +3,13 @@
 Status: Accepted
 Date: 2026-12-28
 
+> **Changed in part**, 2026-12-28. The guard has a wait of its own: a save
+> within 2 seconds after a letter that did nothing asks for the save key once
+> more. A user can type a text for another window and then press the save key,
+> and one letter of the text opens the form. The key that opens the form is no
+> such letter, so the common close still takes two keys. The words "with no
+> wait of its own" below no longer hold.
+
 ## Context
 
 On the page of a task, one key completes the task and another one scratches it.

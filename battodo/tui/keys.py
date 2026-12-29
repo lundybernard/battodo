@@ -14,7 +14,8 @@ from .key_table import names
 # the same time to read.
 REPEAT = 1.0
 # A key confirms a question, and an Enter counts after the save of a form,
-# only after this time without another key. A key that opens a form does not
+# only after this time without another key. A click on the save key of a form
+# counts only this long after the form shows. A key that opens a form does not
 # wait for it.
 QUIET = 0.5
 # A letter that did nothing can be a part of a text, so a save soon after it

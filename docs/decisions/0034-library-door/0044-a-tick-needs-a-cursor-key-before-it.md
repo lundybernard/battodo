@@ -74,3 +74,13 @@ names of the last keys therefore tell the two apart better than a pause does.
   like that of a user.
 - The model ran on the keys alone. It gives an order of size, not a promise.
 - A new key on this page that writes needs a rule of its own.
+
+## Amendment — 2026-12-28
+
+A `space` on the line of a task, and on the page of a task without a subtask,
+opens the form that closes the task
+([ADR 0052](0052-a-task-closes-by-a-form.md)). Only the key of a save writes a
+form, so this `space` has no guard, and no page asks for a second press.
+
+On the line of a subtask, the guard stays as it is. A `space` on the line of a
+task counts there as a part of a text, so no tick follows it within 2 seconds.

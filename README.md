@@ -107,11 +107,12 @@ subtask that repeats is then open again, with its next due date. If the tick
 would also complete the task of the page, the UI asks first. A `space` ticks
 right after a key that moves the cursor, after another `space`, or after the
 `enter` that opened the page, and only if you pressed no other key in the last
-two seconds. Else the UI asks you to press `space` a second time, after one
-second without a key. If you pressed any other key in the last two seconds, it
-asks for two seconds without a key. So text that you type or paste by accident
-ticks almost nothing. The line that asks takes one row, and a narrow screen cuts
-its end. A `space` that you hold ticks one subtask, and a click never ticks. A
+two seconds. A `space` on the line of a task counts as such a key. If a `space`
+does not tick, the UI asks you to press it a second time, after one second
+without a key. If you pressed any other key in the last two seconds, it asks for
+two seconds without a key. So text that you type or paste by accident ticks
+almost nothing. The line that asks takes one row, and a narrow screen cuts its
+end. A `space` that you hold ticks one subtask, and a click never ticks. A
 `space` during a write ticks nothing, so press it again after the write.
 
 A `space` on a ticked subtask asks whether to open it again, with each ticked
@@ -139,10 +140,15 @@ second if the last key was a `y` too. If yours comes sooner, the question asks
 you to wait one second without a key, and then to press `y` again.
 
 A `d` on a task opens the form that closes it, with the outcome `done`, and an
-`x` opens the same form with `scratched`. To complete a task and change nothing
-else, press `d` and then `ctrl+s`. On the line of the outcome, `→` or `l` and
-`←` or `h` choose, and `enter` does not. A close counts for the day in the
-field of the date. A note and details go into the record of the close.
+`x` opens the same form with `scratched`. Both keys work on the page of a task,
+and on the line of a task on the home screen and in a list. A `space` does the
+same as a `d` on such a line, and on the page of a task without a subtask. To
+complete a task and change nothing else, press `d` and then `ctrl+s`. On the
+line of the outcome, `→` or `l` and `←` or `h` choose, and `enter` does not. A
+close counts for the day in the field of the date. A note and details go into
+the record of the close. If you typed a letter that did nothing in the two
+seconds before `ctrl+s`, the form asks you to press `ctrl+s` again, because the
+letter can be a part of a text for another window.
 
 The third outcome, `stays open`, closes nothing. It saves a new due date, a new
 repeat, a note or details. The form refuses a new due date or repeat together
@@ -165,13 +171,15 @@ same, and it does not see one open subtask in place of another.
 
 After a close, a line at the top of the screen names the action and the title of
 the task. It names the day of the close if that is not the day of the save, and
-says so if the day lies ahead. The page of the closed task closes. The page of a
-repeating task stays, and the top shows the new due date and the old one. For a
-task that stays open, the top names the changed fields, and says that a note or
-details are added. The screens stay in use while the UI writes, and a quit waits
-for the end of the write. If the write has a warning, an error, or the next date
-of a repeating task for you, the UI shows it and stays open. A write that never
-returns leaves no key that ends the program.
+says so if the day lies ahead. The page of the closed task closes. After a close
+from a line, the home screen or the list stays, with the cursor on the next
+line. The page of a repeating task stays, and the top shows the new due date and
+the old one. On the home screen and in a list, the cursor stays on such a task.
+For a task that stays open, the top names the changed fields, and says that a
+note or details are added. The screens stay in use while the UI writes, and a
+quit waits for the end of the write. If the write has a warning, an error, or
+the next date of a repeating task for you, the UI shows it and stays open. A
+write that never returns leaves no key that ends the program.
 
 The form of a new task shows the list that gets the task, and the name that the
 record gets. On the home screen, this is the list under the cursor. An `o`
@@ -231,7 +239,9 @@ seconds of another key is a line break of the paste. A carriage return that
 arrives alone counts as `enter`, and a line feed never does. If your own
 `enter` comes that soon after a letter, the edit goes on, and the form asks
 you to press `enter` again. The same time holds for `ctrl+s`, on every line
-and in every field. A `ctrl+s` that you hold saves once.
+and in every field. A `ctrl+s` that you hold saves once. A click on the save
+key in the line of the keys saves nothing in the first half second of a form,
+and the last row of the screen then says to wait.
 
 If you changed a field, the first `ctrl+c` or `ctrl+q` does not quit. The form
 says that a change is not saved, and a second press quits without it. A key
