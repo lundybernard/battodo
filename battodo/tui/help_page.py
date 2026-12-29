@@ -10,8 +10,9 @@ from .key_table import COMMANDS, TABLE, Command
 from .task_page import Block, Entry
 
 # The heading of the keys, by the `kind` of the page that they are for. The help
-# of a form has a second one, for the keys of a field. The last row is the
-# heading of the commands.
+# of a form has a second one, for the keys of a field. The last two rows are the
+# headings of the commands of a screen, and of those that act in the help of a
+# form.
 _HEADINGS = {
     'home': 'Help: home screen',
     'list': 'Help: list',
@@ -20,6 +21,7 @@ _HEADINGS = {
     'form': 'Help: a form',
     'field': 'In a field',
     'commands': 'Commands',
+    'help_commands': 'Commands in this help',
 }
 # The rows that lead a help that has them: how to edit, to save and to go back.
 _FIRST = (
@@ -153,10 +155,15 @@ class CommandList:
     commands : Mapping[str, str]
         The action that the screen runs for each of its commands. A command is
         the name of a row of `COMMANDS`.
+    kind : str
+        The name of the heading in `_HEADINGS`.
     """
 
-    def __init__(self, commands: Mapping[str, str]) -> None:
+    def __init__(
+        self, commands: Mapping[str, str], kind: str = 'commands'
+    ) -> None:
         self._commands = commands
+        self._kind = kind
 
     @property
     def block(self) -> Block:

@@ -238,6 +238,27 @@ class FormHelpCommandTests(IsolatedAsyncioTestCase):
                             t.assertEqual(each.form, before)
                         t.assertEqual(written(t.source), [])
 
+    async def test_other_list(t) -> None:
+        # An edit of the list in the key table is the only edit.
+        t.enterContext(
+            patch(
+                'battodo.tui.form_help.FORM_HELP_COMMANDS', new=('show_help',)
+            )
+        )
+        no_burst(t)
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(100, 50)) as pilot:
+            await pilot.press(*EDIT, '?')
+            lines = help_lines(app)
+            await pilot.press(*':q', 'enter')
+            ret = seen(app)
+
+        line = f':h/:help  {COMMANDS["show_help"].does}'
+        t.assertEqual(lines[-2:], ['Commands in this help', line])
+        t.assertEqual(ret.lines, lines)
+        t.assertEqual(ret.message, "On this screen, ':q' does nothing.")
+
     async def test_go_up(t) -> None:
         no_burst(t)
         for form, (steps, change, below) in LINES.items():

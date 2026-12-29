@@ -86,6 +86,7 @@ COMMAND_NAMES = (
     (':qa!', 'quit_and_drop'),
     (':h/:help', 'show_help'),
 )
+PANEL_COMMANDS = ((':q', 'go_up'), (':h/:help', 'show_help'))
 
 
 class Held(NamedTuple):
@@ -222,12 +223,14 @@ class FormHelpTests(IsolatedAsyncioTestCase):
                         *key_lines('Help: a form', line),
                         *key_lines('In a field', field),
                         *key_lines('Commands', COMMAND_NAMES),
+                        *key_lines('Commands in this help', PANEL_COMMANDS),
                     ]
                     t.assertEqual(ret, expected)
-                    # An empty line stands above the second and the third part.
+                    # An empty line stands above each part but the first one.
                     second = len(line) + 2
                     third = second + len(field) + 2
-                    t.assertEqual(tops, [0, second, third])
+                    last = third + len(COMMAND_NAMES) + 2
+                    t.assertEqual(tops, [0, second, third, last])
 
     async def test_other_table(t) -> None:
         # An edit of a row of a table is the only edit.

@@ -174,7 +174,12 @@ class CommandListTests(TestCase):
                 ret = [(each.mark, each.text) for each in entries]
                 t.assertEqual(ret, expected)
 
-        with t.subTest('the heading'):
-            t.command_list._commands = {'one': 'an action'}
+        t.command_list._commands = {'one': 'an action'}
+        with t.subTest('default parameters'):
             title = t.command_list.block.title
             t.assertEqual(title, 'Commands')
+
+        with t.subTest('another heading'):
+            t.command_list._kind = 'help_commands'
+            title = t.command_list.block.title
+            t.assertEqual(title, 'Commands in this help')
