@@ -154,8 +154,12 @@ HEADINGS = {
     'command_again': 'Press {end_line} again to run it.',
     # Behind a command that saves the form of a close, at its first Enter.
     'save_question': '{outcome}? {end_line} saves. {kind}: {task}',
-    # For a key shortly after one that came during a write. Each such key starts
-    # the pause again.
+    # For a key shortly after one that came before the rows of a form showed
+    # again, and after one that came during a write. Each such key starts the
+    # pause again.
+    'key_too_soon': (
+        'A key came too soon. Wait a moment, then type the last keys again.'
+    ),
     'key_in_write': (
         'A key came during a write. Wait a moment, then type the last keys'
         ' again.'

@@ -99,6 +99,9 @@ class FormScreen(CommandScreen):
     # A refused write clears `stays` and leaves this mark, because the user
     # goes on in the form.
     _sent_to_stay = False
+    # Whether the last wait for a paint was for the rows below the help. A key
+    # that came before it is lost, so the next keys can mean something else.
+    _uncovers = False
     # Whether the last write asked for one more save.
     _asks_save = False
 
@@ -260,7 +263,7 @@ class FormScreen(CommandScreen):
             self._note(event)
         if not (self.is_active and self.is_fresh(event)):
             self._keep_stray(event)
-            if self._sent_to_stay:
+            if self._sent_to_stay or self._uncovers:
                 self._keys.note_missed(event.time)
             return False
         name = key_name(event)
@@ -311,7 +314,8 @@ class FormScreen(CommandScreen):
             self._drop_question()
         if not quits and self._keys.follows_missed(event.time):
             self._keep_stray(event)
-            self._say(said(HEADINGS['key_in_write']))
+            lost = 'key_in_write' if self._sent_to_stay else 'key_too_soon'
+            self._say(said(HEADINGS[lost]))
             return False
         if role is Role.AGAIN:
             self._end_line(row, event, role)
@@ -394,6 +398,8 @@ class FormScreen(CommandScreen):
         self.clear_selection()
         self._help.close()
         self._wait_for_paint(asks=self._pauses)
+        # A key before this paint is no key during a write.
+        self._sent_to_stay, self._uncovers = False, True
 
     def get_widget_at(self, x: int, y: int) -> tuple[Widget, Region]:
         """The widget of a click: the help takes those on the rows below it.
@@ -912,7 +918,7 @@ class FormScreen(CommandScreen):
 
         With `asks`, a save then waits for the time to read a question.
         """
-        self._shown_at = inf
+        self._shown_at, self._uncovers = inf, False
         self.call_after_refresh(self._ask_again if asks else self._take_keys)
 
     def _ask_again(self) -> None:
