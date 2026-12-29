@@ -446,6 +446,10 @@ a field shows another text after the `:w` than you typed, such as a date with
 its hyphens or a description without its blank lines, `ctrl+s` counts after 1
 second, and a command that saves asks for a second `enter` until then.
 
+A key that comes while the write of `:w` runs does nothing, unless it quits. A
+key right after such a key does nothing too, until a short pause, and the
+message row says so.
+
 Some forms close after `:w`, as after `:x`. The write of a new task, a new
 subtask or a new note makes it, so a second save would make it again. The form
 that closes a task closes too, also where the task stays open. If btodo cannot

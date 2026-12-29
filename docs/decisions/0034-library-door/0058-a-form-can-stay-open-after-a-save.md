@@ -72,5 +72,10 @@ leave, and a save names what it writes.
   first save.
 - The program refuses a second write while one runs, and the form keeps its
   texts. No path starts one today, and the refusal holds for a later one.
+
+  > Amended 2026-12-29: a key that comes while the write of `:w` runs does
+  > nothing, unless it quits. A key right after such a key does nothing too,
+  > until a short pause, and the message row says so.
+
 - A new form states whether its change can go on after a write. Without that
   statement, it closes.
