@@ -9,7 +9,7 @@ from dataclasses import replace
 from unittest import TestCase
 from unittest.mock import patch
 
-from battodo.tui.key_table import COMMANDS, TABLE
+from battodo.tui.key_table import BOTTOM_ROWS, COMMANDS, TABLE
 
 PINNED = {
     'down': ('j',),
@@ -90,3 +90,12 @@ def quick_tick(t: TestCase) -> None:
     t.enterContext(patch.dict(_AT_ONCE, tick=True))
     quick = replace(TABLE['tick'], at_once=True)
     t.enterContext(patch.dict(TABLE, tick=quick))
+
+
+def show_entries(t: TestCase, *rows: str) -> None:
+    """Give the bottom row of each screen these entries alone, for a test.
+
+    A test that clicks an entry then passes with any shipped `BOTTOM_ROWS`.
+    """
+    entries = dict.fromkeys(BOTTOM_ROWS, rows)
+    t.enterContext(patch.dict(BOTTOM_ROWS, entries))

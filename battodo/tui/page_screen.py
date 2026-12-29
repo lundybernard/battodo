@@ -4,10 +4,10 @@ This is a widget module, as `screens.py` is.
 """
 
 from collections.abc import Callable, Iterable, Iterator, Mapping
-from typing import Any, ClassVar, NamedTuple
+from typing import Any, ClassVar, NamedTuple, cast
 
-from textual.app import ComposeResult
-from textual.binding import BindingType
+from textual.app import App, ComposeResult
+from textual.binding import Binding, BindingType
 from textual.containers import VerticalScroll
 from textual.content import Content
 from textual.events import Key
@@ -17,15 +17,16 @@ from textual.selection import Selection
 from textual.style import Style
 from textual.widget import Widget
 from textual.widgets import Footer, Static
+from textual.widgets._footer import FooterKey
 
 from .addition import Addition
 from .annotation import Annotation
 from .closing import Closing
 from .command_line import CommandScreen
 from .edit import Edit
-from .fresh_screen import bound
+from .fresh_screen import FreshScreen, bound
 from .history_page import INDENT
-from .key_table import names, said
+from .key_table import TABLE, entry_keys, names, said
 from .labels import HEADINGS
 from .managing import Managing
 from .outcome import Outcome
@@ -35,7 +36,6 @@ from .task_page import Block, Entry
 
 # The home screen has no such key, because no screen is below it.
 BACK = bound('back', 'app.pop_screen')
-# Each page names it last, so that it has the same place in every footer.
 HELP = bound('help', 'help')
 # The style of each kind of text inside a widget: the heading of a list or a
 # task, the count of the rest of a list, the mark before an entry, the title
@@ -58,8 +58,6 @@ TONES: dict[str, Style | str] = {
 class PageScreen(CommandScreen):
     """One page of the last read of a session, in the pane of a subclass."""
 
-    # What the help calls the page: a name in `help_page.py`.
-    kind: ClassVar[str]
     _pane: Widget
     # The actions that open a form for a task that the page shows.
     _forms: ClassVar[tuple[str, ...]] = ()
@@ -267,12 +265,47 @@ def marked_line(entry: Entry) -> Content:
 
 
 class KeyFooter(Footer):
-    """The keys of a screen. They scroll sideways on a narrow screen."""
+    """The bottom row of a screen. It scrolls sideways on a narrow screen."""
+
+    # `FooterKey` and `_bindings_ready` are private names of Textual, so an
+    # update of Textual can break this class, and with it each screen.
+
+    def compose(self) -> ComposeResult:
+        """The entries of the row, from left to right."""
+        # Textual composes once before the screen knows its bindings.
+        if self._bindings_ready:
+            yield from self._entries(self._actions)
+
+    def _entries(self, actions: Mapping[str | None, str]) -> ComposeResult:
+        """An entry for each action of the row that has a key now."""
+        for row in cast(FreshScreen[Any], self.screen).bottom_row:
+            if row in actions:
+                yield self._entry(row, actions[row])
+
+    @property
+    def _actions(self) -> dict[str | None, str]:
+        """The action of each active binding, by the name of its row."""
+        return {
+            each.binding.id: each.binding.action
+            for each in self.screen.active_bindings.values()
+        }
+
+    def _entry(self, row: str, action: str) -> FooterKey:
+        """The keys of an action and its word. A click presses the first."""
+        keys = entry_keys(row)
+        shown = '/'.join(key_text(self.app, key) for key in keys)
+        entry = FooterKey(keys[0], shown, TABLE[row].label, action)
+        return entry.data_bind(compact=Footer.compact)
 
     def watch_scroll_x(self, old_value: float, new_value: float) -> None:
         """Keep the target of the scroll with the view."""
         super().watch_scroll_x(old_value, new_value)
         keep_target(self)
+
+
+def key_text(app: App[Any], key: str) -> str:
+    """One key as the bottom row and the help show it."""
+    return app.get_key_display(Binding(key, ''))
 
 
 class ScrollArea(VerticalScroll):
@@ -292,10 +325,10 @@ class ScrollArea(VerticalScroll):
 #   clamp.
 # - A list takes its options again. When Textual resets the target, the clamp
 #   alone is enough, with and without a running scroll.
-# When Textual does both, remove the function, `KeyFooter`, and each watcher
-# of a scroll that calls the function. A known limit: when a content gets
-# smaller and larger again in one running scroll, the next step counts from
-# the lowest clamp.
+# When Textual does both, remove the function and each watcher of a scroll
+# that calls the function. A known limit: when a content gets smaller and
+# larger again in one running scroll, the next step counts from the lowest
+# clamp.
 def keep_target(area: Widget) -> None:
     """Put the target of each axis where the view stands, or will stand."""
     for place, target in (

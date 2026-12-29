@@ -15,8 +15,7 @@ from textual.keys import (
     key_to_character,
 )
 
-from battodo.tui.key_table import TABLE, names, shown_key
-from battodo.tui.screens import SHOWN_QUIT
+from battodo.tui.key_table import BOTTOM_ROWS, TABLE, names, shown_key
 from tests.sources import source_dir, write
 
 from .apps import footer, table_app
@@ -144,6 +143,20 @@ class PagesTests(TestCase):
         }
         t.assertEqual(ret, set(TABLE))
 
+    def test_bottom_rows(t) -> None:
+        # The two parts of a form have more than one page here.
+        parts = {
+            'form': ('line of a form', 'line with a choice'),
+            'field': ('form', 'description'),
+        }
+        fixed = {'form': {'edit_line'}, 'field': {'end_line'}}
+        for name, entries in BOTTOM_ROWS.items():
+            with t.subTest('an entry without a key never shows', name=name):
+                pages = parts.get(name, (name,))
+                rows = {row for page in pages for row in PAGES[page][1]}
+                ret = set(entries) - rows - fixed.get(name, set())
+                t.assertEqual(ret, set())
+
 
 class ShownKeyTests(TestCase):
     """Contract test for battodo.tui.key_table.shown_key."""
@@ -181,12 +194,6 @@ class ShippedKeysTests(IsolatedAsyncioTestCase):
                 found = {
                     key: each.binding.id for key, each in bindings.items()
                 }
-                # The home page shows a key of `quit` under an id of its own.
-                found |= {
-                    key: 'quit'
-                    for key, row in found.items()
-                        if row == SHOWN_QUIT
-                }  # fmt: skip
                 # A widget of Textual binds `left` to a scroll, and passes it
                 # on where its text is not wide: `test_left` presses it.
                 expected = [

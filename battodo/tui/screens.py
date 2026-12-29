@@ -43,9 +43,6 @@ from .session import Answer, Session
 from .task_page import TaskPage
 from .task_screen import TaskScreen
 
-# The id of the key that the home screen shows for the row `quit`.
-SHOWN_QUIT = 'shown_quit'
-
 
 class LineScreen(PageScreen):
     """A page of lines. The user can add a task, or manage that of a line."""
@@ -146,14 +143,6 @@ class HomeScreen(LineScreen):
         bound('every_list', 'every_list'),
         HELP,
         bound('how_to_quit', 'how_to_quit', show=False),
-        # Only the first key: Textual copies a selected text with `ctrl+c`,
-        # and a binding of the screen would take that key.
-        Binding(
-            TABLE['quit'].names[0],
-            'app.quit',
-            TABLE['quit'].label,
-            id=SHOWN_QUIT,
-        ),
     ]
 
     kind = 'home'

@@ -4,7 +4,10 @@ Only this module and `look_test.py` pin the entries and their order.
 """
 
 from unittest import IsolatedAsyncioTestCase
+from unittest.mock import patch
 
+from battodo.tui.key_table import BOTTOM_ROWS
+from battodo.tui.page_screen import KeyFooter
 from tests.pinned_keys import PINNED, pin_keys
 from tests.sources import source_dir, write
 
@@ -121,3 +124,18 @@ class BottomRowTests(IsolatedAsyncioTestCase):
         t.assertIn('f2 Save', in_form)
         t.assertIn('c New', ret)
         t.assertIn('e/w Edit', ret)
+
+    @patch.dict(BOTTOM_ROWS, home=('quit', 'banner_down', 'yes', 'up'))
+    async def test_other_row(t) -> None:
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            ret = await footer(pilot)
+
+        # The home screen has no key for `yes`.
+        t.assertEqual(ret, ['^q Quit', 'J Banner down', 'k Up'])
+
+    async def test_early_compose(t) -> None:
+        row = KeyFooter()
+        ret = list(row.compose())
+        t.assertEqual(ret, [])

@@ -11,7 +11,7 @@ from unittest.mock import patch
 from battodo.lock import SourceLock
 from battodo.tui.app import TodoApp
 from battodo.tui.task_screen import TaskScreen
-from tests.pinned_keys import PINNED, pin_keys, quick_tick
+from tests.pinned_keys import PINNED, pin_keys, quick_tick, show_entries
 from tests.sources import source_dir, write
 
 from .add_test import LOOP, writes
@@ -227,6 +227,7 @@ class RebindTests(IsolatedAsyncioTestCase):
                 t.assertEqual(ret, expected)
 
     async def test_tick(t) -> None:
+        show_entries(t, 'tick')
         quick_tick(t)
         start = after_real_keys()
         # A key that types no character, and one that types its own name.
@@ -321,6 +322,7 @@ class RebindTests(IsolatedAsyncioTestCase):
         t.assertEqual(counts, [1, 2])
 
     async def test_character(t) -> None:
+        show_entries(t, 'add')
         start = after_real_keys()
         pin_keys(t, {**PINNED, 'add': ('question_mark',), 'yes': ('slash',)})
         write(t.source, 'a-list', TASK, TICKED)
@@ -418,6 +420,7 @@ class RebindTests(IsolatedAsyncioTestCase):
             t.assertEqual((before, after), (('q', None), 0))
 
     async def test_second_key(t) -> None:
+        show_entries(t, 'add', 'save')
         start = after_real_keys()
         pin_keys(t, SECOND)
         for add, save in (('o', 'ctrl+s'), ('n', 'f2')):

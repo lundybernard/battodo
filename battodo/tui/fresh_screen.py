@@ -2,7 +2,7 @@
 
 from math import inf
 from time import monotonic
-from typing import TypeVar
+from typing import ClassVar, TypeVar
 
 from textual.binding import Binding
 from textual.content import Content
@@ -10,7 +10,7 @@ from textual.events import Event
 from textual.screen import Screen
 from textual.widgets import Static
 
-from .key_table import TABLE
+from .key_table import BOTTOM_ROWS, TABLE
 
 T = TypeVar('T')
 
@@ -37,6 +37,9 @@ def wait_hint(key: str, pause: str = '1 second') -> str:
 class FreshScreen(Screen[T]):
     """A screen that knows the keys from before it showed."""
 
+    # The name of the screen: a row of `BOTTOM_ROWS`, and a heading in
+    # `help_page.py` for a page that has a help.
+    kind: ClassVar[str]
     _shown_at = inf
     # How many keys in a row came too soon.
     _refusals = 0
@@ -44,6 +47,11 @@ class FreshScreen(Screen[T]):
     def __init__(self) -> None:
         super().__init__()
         self._message_row = MessageRow()
+
+    @property
+    def bottom_row(self) -> tuple[str, ...]:
+        """The actions that the bottom row can show, from left to right."""
+        return BOTTOM_ROWS[self.kind]
 
     def on_mount(self) -> None:
         """Take keys from the time at which the screen stands painted."""

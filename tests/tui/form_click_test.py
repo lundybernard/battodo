@@ -4,6 +4,7 @@ from unittest import IsolatedAsyncioTestCase
 from unittest.mock import patch
 
 from battodo.tui.app import TodoApp
+from tests.pinned_keys import show_entries
 
 from .apps import shown, todo_app
 from .closes import (
@@ -54,6 +55,7 @@ class FormClickTests(IsolatedAsyncioTestCase):
                 t.assertEqual(ret, expected)
 
     async def test_footer(t) -> None:
+        show_entries(t, 'save')
         # Each page stands painted long before the click.
         exact_paint_time(t, 0.0)
         app = todo_app(t, t.source)

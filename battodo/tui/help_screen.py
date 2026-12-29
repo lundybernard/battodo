@@ -28,6 +28,8 @@ class HelpScreen(PageScreen):
         'show_help': 'say_help',
     }
 
+    kind = 'help'
+
     def __init__(self, session: Session, page: HelpPage) -> None:
         super().__init__(session)
         self._banner = Banner()

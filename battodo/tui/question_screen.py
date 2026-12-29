@@ -22,12 +22,11 @@ class QuestionScreen(FreshScreen[bool]):
     """The question of a page. Its answer is True if the user confirms it."""
 
     BINDINGS: ClassVar[list[BindingType]] = [
-        # A click on a key of the footer presses the key. A yes there could
-        # stand where the click that opened the question was, so the footer
-        # leaves it out.
         bound('yes', 'dismiss(True)', show=False),
         bound('no', 'dismiss'),
     ]
+
+    kind = 'question'
 
     def __init__(self, page: QuestionPage | ReopenPage) -> None:
         super().__init__()

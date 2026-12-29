@@ -2,6 +2,7 @@
 
 from functools import partial
 from unittest import IsolatedAsyncioTestCase
+from unittest.mock import patch
 
 from textual.app import App, ComposeResult
 from textual.containers import (
@@ -16,6 +17,7 @@ from textual.widgets import OptionList, Static
 
 from battodo.tui.app import TodoApp
 from battodo.tui.form_box import FormBox
+from battodo.tui.key_table import BOTTOM_ROWS
 from battodo.tui.page_screen import TextScroll
 from tests.sources import source_dir, write
 
@@ -180,33 +182,36 @@ class FooterTests(IsolatedAsyncioTestCase):
     """End-to-end tests for battodo.tui.page_screen.KeyFooter."""
 
     async def test_wider_terminal(t) -> None:
+        # Entries of 31 columns on each screen, whatever the shipped rows are.
+        row = ('down', 'up', 'first', 'last')
+        rows = dict.fromkeys(('home', 'form', 'question'), row)
+        t.enterContext(patch.dict(BOTTOM_ROWS, rows))
         no_quiet_time(t)
         no_burst(t)
         source = source_dir(t)
         write(source, 'a-list', TASK, THREE[0].replace('[ ]', '[x]'))
-        for label, keys, widths, places in (
-            ('page', (), (40, 60), (16, 12, 8)),
-            ('form', ('j', 'enter', 'e'), (12, 16), (11, 7, 3)),
-            ('question', ('j', 'enter', 'space'), (24, 32), (5, 1, 0)),
+        for label, keys in (
+            ('page', ()),
+            ('form', ('j', 'enter', 'e')),
+            ('question', ('j', 'enter', 'space')),
         ):
             with t.subTest(label):
-                narrow, wide = widths
                 app = todo_app(t, source)
 
-                async with app.run_test(size=(narrow, 24)) as pilot:
+                async with app.run_test(size=(12, 24)) as pilot:
                     await pilot.press(*keys)
                     await pilot.pause()
                     footer = app.screen.query_one('Footer')
                     footer.scroll_to(x=100, animate=False)
                     await pilot.pause()
-                    await pilot.resize_terminal(wide, 24)
+                    await pilot.resize_terminal(20, 24)
                     start = footer.scroll_offset.x
                     await wheel_up(pilot, footer)
                     ret = footer.scroll_offset.x
                     await wheel_up(pilot, footer)
                     again = footer.scroll_offset.x
 
-                t.assertEqual((start, ret, again), places)
+                t.assertEqual((start, ret, again), (11, 7, 3))
 
 
 class LineListTests(IsolatedAsyncioTestCase):
@@ -285,8 +290,8 @@ class PlainScrollTests(IsolatedAsyncioTestCase):
         t.assertEqual(
             (start, ret),
             (10, 10),
-            'Textual clamps the target sideways: remove `KeyFooter`, '
-            '`watch_scroll_x` of `FormField`, and this test. When it also '
+            'Textual clamps the target sideways: remove `watch_scroll_x` of '
+            '`KeyFooter` and of `FormField`, and this test. When it also '
             'clamps the target up and down, remove the clamp of `keep_target`',
         )
 

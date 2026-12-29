@@ -206,6 +206,54 @@ TABLE = {
     ),
 }
 
+# The bottom row of each screen: its entries from left to right, each one the
+# name of a row of `TABLE`. An action that has no key at the moment, such as
+# `next_choice` on a line without a choice, has no entry then. The help lists
+# every key without this table.
+BOTTOM_ROWS = {
+    'home': (
+        'up',
+        'first',
+        'last',
+        'open',
+        'read_again',
+        'add',
+        'every_list',
+        'help',
+        'quit',
+    ),
+    'list': (
+        'up',
+        'first',
+        'last',
+        'open',
+        'read_again',
+        'add',
+        'back',
+        'help',
+    ),
+    'task': (
+        'tick',
+        'edit',
+        'add',
+        'done',
+        'scratch',
+        'history',
+        'back',
+        'help',
+    ),
+    'history': ('up', 'first', 'last', 'read_again', 'back', 'help'),
+    'help': ('down', 'up', 'first', 'last', 'back'),
+    # A form with the focus on a line, and then with the focus in a field.
+    'form': ('edit_line', 'next_choice', 'previous_choice', 'save', 'leave'),
+    'field': ('end_line', 'save', 'end_edit'),
+    # A click on an entry presses its key. A `yes` could stand where the click
+    # that opened the question was, so it has no entry.
+    'question': ('down', 'up', 'first', 'last', 'no'),
+}
+# The entries that show the first key of a second action too, as `e/E Edit`.
+_PAIRS = {'edit': 'edit_subtask'}
+
 
 @dataclass(frozen=True)
 class Command:
@@ -270,6 +318,20 @@ def names(*rows: str) -> tuple[str, ...]:
         The name of each row in `TABLE`.
     """
     return tuple(name for row in rows for name in TABLE[row].names)
+
+
+def entry_keys(row: str) -> tuple[str, ...]:
+    """The keys that the entry of an action in the bottom row shows.
+
+    Parameters
+    ----------
+    row : str
+        The name of the row of the action in `TABLE`.
+    """
+    shown = TABLE[row].names[:1]
+    if row in _PAIRS:
+        return (*shown, TABLE[_PAIRS[row]].names[0])
+    return shown
 
 
 def command_row(typed: str) -> str:

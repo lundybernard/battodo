@@ -21,7 +21,7 @@ from .form_page import FormPage
 from .form_rows import FormRows
 from .fresh_screen import bound, wait_hint
 from .held_key import HeldKey
-from .key_table import names, said, shown_key
+from .key_table import BOTTOM_ROWS, names, said, shown_key
 from .keys import FormKeys, Role
 from .labels import HEADINGS
 from .models import short_banner_text
@@ -65,6 +65,7 @@ class FormScreen(CommandScreen):
         'quit_and_drop': 'quit_and_drop',
     }
     _commands_hint = 'form_commands'
+    kind = 'form'
     # The key that waits for the text of a paste.
     _held: HeldKey | None = None
     # The same, for the last Enter that ran a command.
@@ -333,6 +334,11 @@ class FormScreen(CommandScreen):
         """
         self.close_command()
         self.note_stray(self._keys.last_time)
+
+    @property
+    def bottom_row(self) -> tuple[str, ...]:
+        """The actions of a line, or those of a field in edit mode."""
+        return BOTTOM_ROWS['field'] if self._edits else super().bottom_row
 
     @property
     def _edits(self) -> bool:

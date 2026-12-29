@@ -24,23 +24,18 @@ from .keys import QUIET, REPEAT, FormKeys, Press, TickKeys
 from .labels import DAY_WIDTH, LABEL_WIDTH
 from .managing_page import ManagingPage
 from .outcome import Change, Outcome
-from .page_screen import PageScreen
+from .page_screen import PageScreen, key_text
 from .question_page import QuestionPage
 from .question_screen import QuestionScreen
 from .reopen_page import ReopenPage
 from .reopening import Reopening
-from .screens import SHOWN_QUIT, HomeScreen, LineScreen
+from .screens import HomeScreen, LineScreen
 from .session import Session
 from .task_screen import TaskScreen
 from .text import one_line
 
 # A change that a key can start without a form.
 C = TypeVar('C', Closing, Reopening)
-# The entries of the footer that name a second action too: what stands between
-# the two keys, and the row of the second one.
-_PAIRS = {
-    'edit': ('/', 'edit_subtask'),
-}
 
 
 class TodoApp(App[None]):
@@ -50,7 +45,6 @@ class TodoApp(App[None]):
     CSS_PATH = 'tui.tcss'
     ENABLE_COMMAND_PALETTE = False
     BINDINGS: ClassVar[list[BindingType]] = [
-        # The home screen shows the key: on another page, a user goes back.
         bound('quit', 'quit', show=False),
         # The `ctrl+q` of Textual has priority: it overtakes the keys that
         # wait, and one of them can confirm a question.
@@ -80,28 +74,14 @@ class TodoApp(App[None]):
         # `_note`, so the set keeps none alive.
         self._clicks: WeakSet[Key] = WeakSet()
         self.sub_title = one_line(str(session.source_dir))
-        # The whole table, and the key that the home screen shows for `quit`: a
-        # part of them would change the order of the footer.
+        # The whole table: a part of it would change the order of the help.
         self.set_keymap(
             {row: ','.join(act.keys) for row, act in TABLE.items() if act.keys}
-            | {SHOWN_QUIT: TABLE['quit'].names[0]}
         )
 
     def get_theme_variable_defaults(self) -> dict[str, str]:
         """The widths that `tui.tcss` shares with the texts of the pages."""
         return {'label-width': str(LABEL_WIDTH), 'day-width': str(DAY_WIDTH)}
-
-    def get_key_display(self, binding: Binding) -> str:
-        """The key as the footer shows it, or the keys of a pair."""
-        shown = super().get_key_display(binding)
-        if binding.id not in _PAIRS:
-            return shown
-        gap, row = _PAIRS[binding.id]
-        return f'{shown}{gap}{self._key_text(TABLE[row].names[0])}'
-
-    def _key_text(self, key: str) -> str:
-        """One key as the footer shows it."""
-        return super().get_key_display(Binding(key, ''))
 
     def get_default_screen(self) -> HomeScreen:
         """The screen at the bottom of the stack."""
@@ -285,9 +265,8 @@ class TodoApp(App[None]):
         """
         if event.screen.is_active:
             active = event.screen.active_bindings.values()
-            ids = [each.binding.id for each in active]
-            rows = ['quit' if each == SHOWN_QUIT else each for each in ids]
-            page = HelpPage(event.screen.kind, rows, self._key_text)
+            rows = [each.binding.id for each in active]
+            page = HelpPage(event.screen.kind, rows, partial(key_text, self))
             self.push_screen(HelpScreen(self._session, page))
 
     def on_page_screen_add_asked(self, event: PageScreen.AddAsked) -> None:

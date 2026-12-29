@@ -16,7 +16,7 @@ from battodo.lock import SourceLock
 from battodo.tui.app import TodoApp
 from battodo.tui.key_table import COMMANDS, Command
 from battodo.tui.screens import LineList
-from tests.pinned_keys import quick_tick
+from tests.pinned_keys import quick_tick, show_entries
 from tests.sources import source_dir, write
 
 from .apps import todo_app
@@ -68,6 +68,7 @@ class CommandGuardTests(IsolatedAsyncioTestCase):
                 t.assertEqual(after, State(None, before, '', ''))
 
     async def test_click(t) -> None:
+        show_entries(t, 'add')
         # The first click closes the command line, and the second one acts.
         for label, page, y, expected in (
             ('a key of the footer', 'task', None, FORM),
@@ -110,6 +111,7 @@ class CommandGuardTests(IsolatedAsyncioTestCase):
             t.assertEqual((first, second), ('[ ] One', '[ ] Three'))
 
     async def test_click_after_keys(t) -> None:
+        show_entries(t, 'add')
         # The program handles the letter after the click arrives.
         for by_mouse in (False, True):
             with t.subTest(by_mouse=by_mouse):

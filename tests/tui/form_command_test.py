@@ -10,7 +10,7 @@ from textual.events import MouseDown, MouseUp, Paste
 from textual.pilot import Pilot
 
 from battodo.lock import SourceLock
-from tests.pinned_keys import quick_tick
+from tests.pinned_keys import quick_tick, show_entries
 from tests.sources import source_dir, write
 
 from .apps import shown, todo_app
@@ -472,6 +472,7 @@ class FormCommandTests(IsolatedAsyncioTestCase):
             t.assertEqual(after, before)
 
     async def test_click(t) -> None:
+        show_entries(t, 'save')
         # The first click closes the command line, and the second one acts.
         no_burst(t)
         no_quiet_time(t)

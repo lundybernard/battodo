@@ -13,7 +13,7 @@ from battodo.tui.task_text import TaskText
 from tests.behavioral.mutate.last_subtask_test import log_text, recorded
 from tests.cli.cli_runner import run_cli
 from tests.environment import SOURCE_VAR
-from tests.pinned_keys import quick_tick
+from tests.pinned_keys import quick_tick, show_entries
 from tests.sources import file_texts, source_dir, write
 
 from .apps import shown, todo_app
@@ -430,6 +430,7 @@ class TickGuardTests(IsolatedAsyncioTestCase):
                 t.assertEqual(ret, expected)
 
     async def test_click(t) -> None:
+        show_entries(t, 'tick')
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:

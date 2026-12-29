@@ -2,11 +2,13 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from ..key_table import (
+    BOTTOM_ROWS,
     COMMANDS,
     TABLE,
     Act,
     Command,
     command_row,
+    entry_keys,
     names,
     said,
     shown_key,
@@ -50,6 +52,15 @@ class ActTests(TestCase):
             t.assertEqual(ret, ('shown', 'fixed'))
 
 
+class BottomRowsTests(TestCase):
+    """Unit tests for battodo.tui.key_table.BOTTOM_ROWS."""
+
+    def test_question(t) -> None:
+        # A click that opened the question could confirm it at that place.
+        ret = BOTTOM_ROWS['question']
+        t.assertNotIn('yes', ret)
+
+
 class CommandsTests(TestCase):
     """Unit tests for battodo.tui.key_table.COMMANDS."""
 
@@ -89,6 +100,26 @@ class NamesTests(TestCase):
         ):
             with t.subTest(rows):
                 ret = names(*rows)
+                t.assertEqual(ret, expected)
+
+
+@patch(f'{SRC}.TABLE', ROWS)
+@patch(f'{SRC}._PAIRS', {'three': 'one'})
+class EntryKeysTests(TestCase):
+    """Unit tests for battodo.tui.key_table.entry_keys."""
+
+    def test_entry_keys(t) -> None:
+        for label, row, expected in (
+            ('the first of its keys', 'one', ('a',)),
+            ('a key that never changes', 'two', ('d',)),
+            (
+                'the first key of a second action',
+                'three',
+                ('question_mark', 'a'),
+            ),
+        ):
+            with t.subTest(label):
+                ret = entry_keys(row)
                 t.assertEqual(ret, expected)
 
 
