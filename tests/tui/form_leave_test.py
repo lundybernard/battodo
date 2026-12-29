@@ -10,6 +10,7 @@ from .form_fields import (
     edit,
     fill,
     focused,
+    forms,
     in_field,
     no_burst,
     not_saved,
@@ -106,10 +107,10 @@ class LeftFieldTests(IsolatedAsyncioTestCase):
             await pilot.press(*FIELDS['a new subtask'], 'a')
             write(t.source, 'a-list', TASK.replace('task', 'chore'), *THREE)
             await send(pilot)
-            ret = shown(app, '#message').strip()
+            ret = (forms(app), shown(app, '#message').strip())
 
         # The refusal names no field, and stands in the banner.
-        t.assertEqual(ret, '')
+        t.assertEqual(ret, (1, ''))
 
     async def test_refusal(t) -> None:
         for label, keys, expected in (
@@ -126,9 +127,9 @@ class LeftFieldTests(IsolatedAsyncioTestCase):
                 async with app.run_test(size=(80, 24)) as pilot:
                     await pilot.press(*FIELDS['a new task'], *keys)
                     await send(pilot)
-                    ret = shown(app, '#message').strip()
+                    ret = (forms(app), shown(app, '#message').strip())
 
-                t.assertEqual(ret, expected)
+                t.assertEqual(ret, (1, expected))
 
 
 class LeaveUnchangedTests(IsolatedAsyncioTestCase):
