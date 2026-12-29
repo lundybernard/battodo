@@ -81,6 +81,10 @@ class FormScreen(CommandScreen):
     _asked = ''
     # What the form said of the last undo or redo.
     _step_line = ''
+    # Whether a key that the form does not take counts as one during a `:w`.
+    # A refused write clears `stays` and leaves this mark, because the user
+    # goes on in the form.
+    _sent_to_stay = False
 
     class Sent(Message):
         """The user sends the form on `screen`: `work` writes its change."""
@@ -235,7 +239,7 @@ class FormScreen(CommandScreen):
             self._note(event)
         if not (self.is_active and self.is_fresh(event)):
             self._keep_stray(event)
-            if self.stays:
+            if self._sent_to_stay:
                 self._keys.note_missed(event.time)
             return False
         name = key_name(event)
@@ -260,7 +264,7 @@ class FormScreen(CommandScreen):
         if self._is_cut:
             self.note_stray(event.time)
         if self._session.writes:
-            if self.stays:
+            if self._sent_to_stay:
                 self._keys.note_missed(event.time)
             return quits
         # The key that waited can also close the form, or end the program.
@@ -638,6 +642,8 @@ class FormScreen(CommandScreen):
         if self._keys.saves(asks=self._filled.is_bare_scratch):
             self.action_send(stays=stays)
         else:
+            # A key before this question shows is no key during a write.
+            self._sent_to_stay = False
             self._ask_command(self._filled.save_question)
             self._wait_for_paint()
 
@@ -721,7 +727,7 @@ class FormScreen(CommandScreen):
         if self._filled.lack is None:
             self._rows.mark(None)
             if self._session.begin(self._filled.change):
-                self.stays = stays
+                self.stays = self._sent_to_stay = stays
                 # The form takes no text from here on.
                 self.post_message(self.Sent(self, self._filled.write))
             else:
