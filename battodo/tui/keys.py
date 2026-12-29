@@ -93,6 +93,7 @@ class FormKeys:
         time : float
             The time of the letter.
         """
+        self._stray_time = time
 
     def role(
         self,
@@ -142,6 +143,10 @@ class FormKeys:
             return Role.BREAK
         if repeats or (asked is Role.SEND and time < self._send_from):
             return Role.DROP
+        if asked is Role.SEND and time - self._stray_time < _STRAY:
+            # The next save can follow at once: it is no repeat of this one.
+            self._last_name, self._stray_time = '', -inf
+            return Role.AGAIN
         if waits:
             self._starts = asked is Role.START
             return asked

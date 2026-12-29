@@ -92,6 +92,8 @@ class FormScreen(FreshScreen[None]):
     ) -> None:
         super().__init__()
         self._page = page
+        # A refusal can give the form another page.
+        self._first_page = page
         self._session = session
         self._below = below
         # The program keeps each key by this call.
@@ -167,9 +169,24 @@ class FormScreen(FreshScreen[None]):
             self._rows[0].takes(event)
         else:
             event.stop()
+            self._keep_stray(event)
             if self.focused is None and self.is_fresh(event):
                 self._take_back()
                 self.action_next_field()
+
+    def _keep_stray(self, event: Key | Paste) -> None:
+        """Keep an event that did nothing, if it is a text."""
+        if is_text(event):
+            self.note_stray(event.time)
+
+    def note_stray(self, time: float) -> None:
+        """Keep the time of a letter that did nothing, here or on the page below.
+
+        A save soon after it asks for the key again. Only a form whose save
+        writes without a change needs this: a typed text can open that form.
+        """
+        if self._first_page.lack is None:
+            self._keys.note_stray(time)
 
     def on_text_area_changed(self) -> None:
         """Say the same of a field with several lines."""
@@ -185,6 +202,7 @@ class FormScreen(FreshScreen[None]):
             self._received.add(event)
             self._note(event)
         if not (self.is_active and self.is_fresh(event)):
+            self._keep_stray(event)
             return False
         name = key_name(event)
         copied = is_quit(event) and self._copy(name, row)
@@ -205,6 +223,10 @@ class FormScreen(FreshScreen[None]):
         if role is Role.DROP:
             if self._asked or leaves:
                 self._say(self._counted(wait_hint(shown_key(name))))
+            return False
+        if role is Role.AGAIN:
+            self._end_line(row, event, role)
+            self._say(said(HEADINGS['save_after_text']))
             return False
         if quits:
             self._broken = None
@@ -267,6 +289,8 @@ class FormScreen(FreshScreen[None]):
         name = key_name(event)
         self._broken = None
         self._say(self._line_hint(event, role))
+        if self._is_idle(event, role):
+            self._keep_stray(event)
         if role is Role.SEND:
             self.action_send()
         elif role is Role.START:
@@ -278,17 +302,20 @@ class FormScreen(FreshScreen[None]):
 
     def _line_hint(self, event: Key | Paste, role: Role) -> str:
         """What the form says of a key or a paste that does nothing."""
-        name = key_name(event)
-        if role is Role.BREAK and name in names('save'):
+        if role is Role.BREAK and key_name(event) in names('save'):
             return self._page.save_again(said('{save}'))
-        types = is_text(event) and not self._is_used(name, role)
-        starts = role is Role.START and self._rows.has_choice
-        if types or starts or role is Role.BREAK:
+        if self._is_idle(event, role):
             refusal = said(HEADINGS[self._refusal(event)])
-            if starts or isinstance(event, Paste):
+            if role is Role.START or isinstance(event, Paste):
                 return refusal
             return self._shown_step or refusal
         return ''
+
+    def _is_idle(self, event: Key | Paste, role: Role) -> bool:
+        """Whether a key or a paste that a line should take does nothing."""
+        types = is_text(event) and not self._is_used(key_name(event), role)
+        starts = role is Role.START and self._rows.has_choice
+        return types or starts or role is Role.BREAK
 
     @property
     def _shown_step(self) -> str:

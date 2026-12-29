@@ -70,6 +70,8 @@ class TodoApp(App[None]):
         super().__init__()
         self._session = session
         self._last_key: Key | None = None
+        # The last letter that did nothing on a page.
+        self._stray_key: Key | None = None
         self._tick_keys = TickKeys()
         # The keys that no key press sent. Not every one of them reaches
         # `_note`, so the set keeps none alive.
@@ -126,6 +128,7 @@ class TodoApp(App[None]):
         then gives it to the highest screen, which can be younger than the
         key.
         """
+        self._keep_stray(event)
         hurried = self._note(event)
         if self._top is None or self._sent:
             event.prevent_default()
@@ -144,6 +147,21 @@ class TodoApp(App[None]):
             self._guard_tick(event, self._top)
         elif isinstance(self._top, QuestionScreen | LineScreen | HelpScreen):
             self._top.accept()
+
+    def _keep_stray(self, key: Key) -> None:
+        """Keep a letter that does nothing on a page.
+
+        It can come to the page after a form opened on it.
+        """
+        if not key.is_printable:
+            return
+        if isinstance(self._top, FormScreen):
+            self._top.note_stray(key.time)
+        elif (
+            isinstance(self._top, PageScreen)
+            and key.key not in self._top.active_bindings
+        ):
+            self._stray_key = key
 
     def _note(self, key: Key) -> bool:
         """Keep `key` as the last one, and say whether it came too soon.
@@ -258,11 +276,24 @@ class TodoApp(App[None]):
             return
         if self._session.accepts_form(change):
             page = new_page(self._session.actor)
-            self.push_screen(
-                FormScreen(page, self._session, screen, self._note)
-            )
+            form = FormScreen(page, self._session, screen, self._note)
+            if self._stray:
+                form.note_stray(self._stray.time)
+            self.push_screen(form)
         else:
             screen.show()
+
+    @property
+    def _stray(self) -> Key | None:
+        """The last letter that did nothing on the page below a new form.
+
+        A letter after the key that opens the form counts too, also one that
+        moves the cursor of the page. A repeat of the key does not.
+        """
+        last = self._last_key
+        opens = names('tick', 'done', 'scratch')
+        follows = last and last.is_printable and last.key not in opens
+        return last if follows else self._stray_key
 
     def on_page_screen_asked(self, event: PageScreen.Asked) -> None:
         """Show the question before a last tick, or the reason for none."""
