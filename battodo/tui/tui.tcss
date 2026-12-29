@@ -139,6 +139,25 @@ FormScroll {
     padding: 0 1;
 }
 
+/* The help of a form covers its rows, but for the last two: the line of the
+ * keys and the message row. A hidden row would lose the focus. */
+FormScreen {
+    layers: default help;
+}
+
+FormHelp {
+    layer: help;
+    /* Without the dock, the screen would scroll by the margin. */
+    dock: top;
+    width: 100%;
+    height: 100%;
+    margin-bottom: 2;
+}
+
+FormHelp > #field-keys {
+    margin-top: 1;
+}
+
 FormRow {
     height: auto;
 }

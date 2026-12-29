@@ -20,6 +20,7 @@ WIDGET_MODULES = (
     'form_box',
     'form_event',
     'form_field',
+    'form_help',
     'form_rows',
     'forms',
     'fresh_screen',
@@ -61,12 +62,17 @@ class TextualImportTests(TestCase):
             ),
             (
                 'battodo.tui.form_event',
-                {'battodo.tui.app', 'battodo.tui.forms'},
+                {
+                    'battodo.tui.app',
+                    'battodo.tui.form_help',
+                    'battodo.tui.forms',
+                },
             ),
             (
                 'battodo.tui.form_field',
                 {'battodo.tui.form_rows', 'battodo.tui.forms'},
             ),
+            ('battodo.tui.form_help', {'battodo.tui.forms'}),
             ('battodo.tui.form_rows', {'battodo.tui.forms'}),
             ('battodo.tui.forms', {'battodo.tui.app'}),
             (
@@ -92,6 +98,7 @@ class TextualImportTests(TestCase):
                     'battodo.tui.app',
                     'battodo.tui.form_box',
                     'battodo.tui.form_field',
+                    'battodo.tui.form_help',
                     'battodo.tui.forms',
                     'battodo.tui.help_screen',
                     'battodo.tui.history_screen',

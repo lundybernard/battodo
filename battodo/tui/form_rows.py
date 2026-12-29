@@ -57,6 +57,11 @@ class FormRows:
         return {row.field.name: row.text for row in self}
 
     @property
+    def field_bindings(self) -> list[str | None]:
+        """The id of each binding that a field of the form adds."""
+        return [each for row in self for each in row.field_bindings]
+
+    @property
     def has_choice(self) -> bool:
         """Whether the focus is on a line with a choice."""
         return bool(self._choice_rows)

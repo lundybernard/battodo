@@ -92,6 +92,15 @@ class FormRow(Horizontal):
         return bool(self.field.choices)
 
     @property
+    def field_bindings(self) -> list[str | None]:
+        """The id of each binding of the field. A choice has none."""
+        return [
+            each.id
+            for each in self._input.BINDINGS
+                if isinstance(each, Binding)
+        ]  # fmt: skip
+
+    @property
     def selection(self) -> object:
         """The place of the cursor, and of the other end of what is selected."""
         return self._input.selection
@@ -169,6 +178,8 @@ _MOVES: list[BindingType] = [
     bound('leave_unchanged', 'screen.leave_unchanged'),
     bound('undo', 'screen.undo'),
     bound('redo', 'screen.redo'),
+    # Not on the form itself: in a field, this key is a letter of the text.
+    bound('help', 'screen.help'),
 ]
 
 

@@ -1,0 +1,63 @@
+"""The help of a form: a widget module, as `forms.py` is."""
+
+from collections.abc import Iterable
+
+from textual.app import ComposeResult
+from textual.events import Key, Paste
+
+from .form_event import key_name
+from .key_table import names
+from .keys import FormKeys
+from .page_screen import BlockText, TextScroll
+from .task_page import Block
+
+# The rows of the key table whose keys close the help.
+_CLOSES = ('leave', 'leave_unchanged', 'help')
+
+
+class FormHelp(TextScroll, can_focus=False):
+    """The help of a form, over all its rows.
+
+    It never has the focus: the form gives it each key, so the line below it
+    keeps the focus, and no key passes the help. `keys` holds the times of the
+    keys of the form.
+    """
+
+    def __init__(self, keys: FormKeys) -> None:
+        super().__init__()
+        self._keys = keys
+        self._blocks = [
+            BlockText(Block('', ()), id=part)
+            for part in ('line-keys', 'field-keys', 'commands')
+        ]
+        self.display = False
+
+    def compose(self) -> ComposeResult:
+        """The widget of each block."""
+        yield from self._blocks
+
+    @property
+    def is_open(self) -> bool:
+        """Whether the help shows, so that it takes each key."""
+        return self.display
+
+    def open(self, blocks: Iterable[Block]) -> None:
+        """Show the keys of the line, those of a field, and the commands."""
+        for widget, block in zip(self._blocks, blocks, strict=True):
+            widget.show(block)
+        self.scroll_home(animate=False)
+        self.display = True
+
+    def close(self) -> None:
+        """Show the rows of the form again."""
+        self.display = False
+
+    def take(self, event: Key | Paste) -> bool:
+        """Take a key or a paste, and say whether it closes the help.
+
+        A key without a rule does nothing: the user does not see what it would
+        change.
+        """
+        name = key_name(event)
+        closes = name in names(*_CLOSES)
+        return self._keys.note_help(name, event.time, closes=closes)

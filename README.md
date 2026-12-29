@@ -245,14 +245,14 @@ the steps stay.
 | Key in the form | Action |
 | --- | --- |
 | `↓`, `↑` | in a field of one line: go to the next field, or the one before |
-| `enter` | on a line of a form: edit its field |
-| `e` or `i` | on a line of a form: edit its field too |
+| `enter` | on a line: edit its field |
+| `e` or `i` | on a line: edit its field too |
 | `→` or `l` | on a line with a choice: take the next one |
 | `←` or `h` | on a line with a choice: take the one before |
 | `enter` | in a field of one line: end the edit, and keep the text |
 | `escape` | in each field: end the edit, and keep the text |
-| `tab` | in a form: go to the next line or field |
-| `shift+tab` | in a form: go to the line or the field before |
+| `tab` | go to the next line or field |
+| `shift+tab` | go to the line or the field before |
 | `ctrl+s` | save, from any line or field |
 | `escape` | on a line: go back. After a change, press it again after a second |
 | `q` | on a line: go back, if nothing is changed |

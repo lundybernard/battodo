@@ -18,17 +18,26 @@ from .command_line import CommandScreen
 from .form_box import FIELDS, FormScroll
 from .form_event import is_free_tab, is_quit, is_text, key_name
 from .form_field import FormRow, LineLabel
+from .form_help import FormHelp
 from .form_page import FormPage
 from .form_rows import FormRows
 from .fresh_screen import bound, wait_hint
 from .held_key import HeldKey
+from .help_page import FormHelpPage
 from .key_table import BOTTOM_ROWS, names, said, shown_key
 from .keys import FormKeys, Role
 from .labels import HEADINGS
 from .models import short_banner_text
 from .outcome import Outcome
-from .page_screen import Banner, BlockText, KeyFooter, PageScreen
+from .page_screen import (
+    Banner,
+    BlockText,
+    KeyFooter,
+    PageScreen,
+    key_text,
+)
 from .session import Session
+from .task_page import Block
 
 # The role of a key shows that the key before it was a part of a paste.
 _TEXT_ROLES = (Role.PASS_AFTER_BREAK, Role.BREAK, Role.LINE)
@@ -120,6 +129,7 @@ class FormScreen(CommandScreen):
         self._reduced = Static(Content(_REDUCED), id='reduced')
         self._reduced.display = False
         self._keys = FormKeys()
+        self._help = FormHelp(self._keys)
         # The keys that came through a row. A key can come to the form alone,
         # also while a line or a field has the focus: the key before it can
         # give the focus.
@@ -135,6 +145,7 @@ class FormScreen(CommandScreen):
             yield BlockText(self._page.writer, id='writer')
         # A save leaves out what this line names, so it never scrolls away.
         yield self._reduced
+        yield self._help
         yield KeyFooter()
         yield self._message_row
         yield self._command_line
@@ -181,12 +192,13 @@ class FormScreen(CommandScreen):
         The key only does that, and takes the question back. After a focus
         report of the terminal, Textual gives the focus back itself, and the
         first key counts. A key that quits does the same as in a field, and
-        the command line takes its keys. A key right after a command can stop
-        it. Every other key that comes to the form alone does nothing.
+        the command line and the help take their keys. A key right after a
+        command can stop it. Every other key that comes to the form alone does
+        nothing.
         """
         if event in self._received:
             return
-        if is_quit(event) or self._takes_command(event):
+        if self._help.is_open or is_quit(event) or self._takes_command(event):
             self._rows[0].takes(event)
         else:
             event.stop()
@@ -196,11 +208,12 @@ class FormScreen(CommandScreen):
                 self.action_next_field()
 
     def on_paste(self, event: Paste) -> None:
-        """Give an open command line a paste that no line got.
+        """Give an open command line, or the help, a paste that no line got.
 
-        A paste of a line comes here too, and the command line is closed then.
+        A paste of a line comes here too. The command line is closed then, and
+        the help does nothing with it again.
         """
-        if self.is_commanding:
+        if self.is_commanding or self._help.is_open:
             self._rows[0].takes(event)
 
     def _takes_command(self, key: Key) -> bool:
@@ -251,6 +264,9 @@ class FormScreen(CommandScreen):
                 self._type_command(event)
                 return False
             self._drop_command()
+        if self._help.is_open:
+            self._take_in_help(row, event)
+            return False
         copied = is_quit(event) and self._copy(name, row)
         quits = is_quit(event) and not copied
         leaves = name in names('leave') and not self._edits
@@ -298,9 +314,7 @@ class FormScreen(CommandScreen):
             return False
         if quits:
             self._broken = None
-            hint = _QUIT_AGAIN.format(key=shown_key(name))
-            if self._gives_up('quit', hint):
-                self._quit()
+            self._quit_or_ask(name)
             return False
         # The key that waited can start or end an edit, so this asks again.
         if not self._edits:
@@ -311,6 +325,11 @@ class FormScreen(CommandScreen):
             # This event came to `row` before the edit of another row began.
             return False
         return goes_on and not (copied or is_free_tab(name, _ACTIONS))
+
+    def _quit_or_ask(self, name: str) -> None:
+        """Quit by the key `name`, or ask for it again after a change."""
+        if self._gives_up('quit', _QUIT_AGAIN.format(key=shown_key(name))):
+            self._quit()
 
     def _type_command(self, event: Key | Paste) -> None:
         """Give a key to the command line, and run the command that it ends.
@@ -339,6 +358,24 @@ class FormScreen(CommandScreen):
         if ends and self.is_commanding:
             # The command asks for one more Enter.
             self._drop_question()
+
+    def _take_in_help(self, row: FormRow, event: Key | Paste) -> None:
+        """Give a key or a paste to the help: none goes on to a row.
+
+        A key that quits does what it does on a line, and copies first too.
+        """
+        name = key_name(event)
+        closes = self._help.take(event)
+        if is_quit(event) and not self._copy(name, row):
+            self._quit_or_ask(name)
+        # The question of a quit shows with the changed rows.
+        if closes or self._asked:
+            self._show_rows()
+
+    def _show_rows(self) -> None:
+        """Take the help away, and a selection that would mark the rows."""
+        self.clear_selection()
+        self._help.close()
 
     def _drop_command(self) -> None:
         """Close the command line for a key that saves or quits.
@@ -476,6 +513,7 @@ class FormScreen(CommandScreen):
             'undo': self.action_undo,
             'redo': self.action_redo,
             'command': self.action_command,
+            'help': self.action_help,
             **self._choice_moves,
         }
 
@@ -488,6 +526,35 @@ class FormScreen(CommandScreen):
             'next_choice': self.action_next_choice,
             'previous_choice': self.action_previous_choice,
         }
+
+    def action_help(self) -> None:
+        """Show the help over the rows, and take the question of a save back.
+
+        A key that stops a command opens nothing: the last row says that the
+        command did not run.
+        """
+        if not self._is_cut:
+            self._drop_question()
+            self._help.open(self._help_blocks)
+
+    @property
+    def _help_blocks(self) -> tuple[Block, ...]:
+        """The keys of the line, those of a field, and the commands."""
+        return (*self._help_page.blocks, self.command_help)
+
+    @property
+    def _help_page(self) -> FormHelpPage:
+        """The help of the line with the focus, and of the fields."""
+        return FormHelpPage(
+            self._line_bindings,
+            self._rows.field_bindings,
+            partial(key_text, self.app),
+        )
+
+    @property
+    def _line_bindings(self) -> list[str | None]:
+        """The id of each binding that is active on the line."""
+        return [each.binding.id for each in self.active_bindings.values()]
 
     def action_next_field(self) -> None:
         """Go to the next line, or from a field to the next field."""
