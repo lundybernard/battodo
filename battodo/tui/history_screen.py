@@ -100,9 +100,10 @@ class EventScroll(TextScroll):
     def show(self, blocks: tuple[EventBlock, ...], note: str) -> None:
         """Fill new widgets, where the last read showed something else.
 
-        The same texts keep their widgets, and so the place of the user.
+        The same texts keep their widgets, and so the place of the user. A
+        history that opens while the program ends takes no content.
         """
-        if self._shown == (blocks, note):
+        if not self.is_attached or self._shown == (blocks, note):
             return
         self._shown = (blocks, note)
         self.remove_children()

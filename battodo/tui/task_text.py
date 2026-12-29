@@ -86,8 +86,11 @@ class TaskText(TextScroll):
 
         The cursor stays on the screen. If the user has scrolled away from
         it, only another outline or another size of the terminal brings it
-        back.
+        back. A key can come before the widgets are there, or close the page:
+        an open page shows itself again when it has them.
         """
+        if not self._notes.is_attached:
+            return
         if self._is_away:
             # No place counts as that of the last jump: the user can scroll back
             # to it.
