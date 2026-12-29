@@ -91,11 +91,11 @@ class TextScrollTests(IsolatedAsyncioTestCase):
             await pilot.press('?', 'G')
             text = app.screen.query_one(TextScroll)
             await pilot.resize_terminal(80, 15)
-            start = text.scroll_offset.y
+            start, end = text.scroll_offset.y, text.max_scroll_y
             await pilot.press('k')
             ret = text.scroll_offset.y
 
-        t.assertEqual((start, ret), (6, 5))
+        t.assertEqual((start, ret), (end, end - 1))
 
     async def test_running_scroll(t) -> None:
         for label, count, place in (('shorter', 50, 26), ('same', 100, 76)):
