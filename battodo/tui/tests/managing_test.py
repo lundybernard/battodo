@@ -114,7 +114,21 @@ class ManagingTests(TestCase):
         for change, scratch in ((t.done, False), (t.scratched, True)):
             with t.subTest(change.outcome):
                 ret = change.closing
-                expected = Closing('a-list', 'ab12cd', 'A task', scratch)
+                expected = Closing(
+                    'a-list', 'ab12cd', 'A task', scratch, subtasks=1
+                )
+                t.assertEqual(ret, expected)
+
+    def test_close_refusal(t) -> None:
+        subtask = replace(t.edit, is_subtask=True)
+        refusal = "'A task' has 1 open subtask: tick it first"
+        for label, change, edit, expected in (
+            ('a top-level task', t.done, t.edit, ''),
+            ('a subtask, as done', t.done, subtask, refusal),
+            ('a subtask, as scratched', t.scratched, subtask, ''),
+        ):
+            with t.subTest(label):
+                ret = replace(change, edit=edit).close_refusal
                 t.assertEqual(ret, expected)
 
     def test_refusal(t) -> None:

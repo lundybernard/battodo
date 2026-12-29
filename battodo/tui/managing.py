@@ -55,6 +55,9 @@ class Managing:
         The raw texts for the record. `date` is the day of a close.
     before : Mapping[str, str]
         What the form showed of the task before the last read.
+    above : tuple[str, ...]
+        The titles of the tasks above a subtask, the nearest first. It is
+        empty for a top-level task.
     """
 
     edit: Edit
@@ -68,6 +71,7 @@ class Managing:
     attrs: str = ''
     # Two of them are equal by what one read holds and by what the user typed.
     before: Mapping[str, str] = field(default_factory=dict, compare=False)
+    above: tuple[str, ...] = field(default=(), compare=False)
 
     @classmethod
     def of_task(
@@ -145,6 +149,15 @@ class Managing:
         return Closing(
             self.list_name, self.task_id, self.title, self.end.scratch
         )
+
+    @property
+    def close_refusal(self) -> str:
+        """Why the outcome does not close a subtask, as raw text, or nothing.
+
+        The close of a top-level task takes its open subtasks with it, and so
+        does a scratch.
+        """
+        return ''
 
     @property
     def refusal(self) -> str:

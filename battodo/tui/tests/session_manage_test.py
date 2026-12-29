@@ -32,6 +32,7 @@ class SessionManageTests(TestCase):
         t.change = Mock(
             spec=[
                 'task_id',
+                'close_refusal',
                 'end',
                 'closing',
                 'edit',
@@ -42,6 +43,7 @@ class SessionManageTests(TestCase):
                 *OUTCOMES,
             ],
             task_id='ab12cd',
+            close_refusal='',
             end=Mock(spec=['closes'], closes=True),
             closing=Mock(
                 spec=['task_id', 'scratch', 'confirms'],
@@ -136,6 +138,17 @@ class SessionManageTests(TestCase):
                 t.assertIs(ret, after.return_value)
                 after.assert_called_once_with(error)
                 t.assertEqual(t.complete_item.call_count, 1)
+
+        with t.subTest('a subtask with an open subtask of its own'):
+            t.reset()
+            t.change.close_refusal = 'why not'
+
+            ret = t.session.manage(t.change)
+
+            t.assertIs(ret, t.change.after_refusal.return_value)
+            (error,) = t.change.after_refusal.call_args.args
+            t.assertEqual(str(error), 'why not')
+            t.complete_item.assert_not_called()
 
         with t.subTest('a task that changed'):
             t.reset()

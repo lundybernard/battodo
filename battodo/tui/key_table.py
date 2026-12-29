@@ -74,6 +74,11 @@ TABLE = {
         'Scratch',
         'on a task: open the form that closes it, as scratched',
     ),
+    'manage_subtask': Act(
+        ('D',),
+        'Done subtask',
+        'on a task: open the form that closes the subtask under the cursor',
+    ),
     'add': Act(
         ('o',),
         'New',

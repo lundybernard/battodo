@@ -69,6 +69,7 @@ a task under the cursor says so where there is none.
 | `space` | tick or reopen the subtask under the cursor, or manage the task |
 | `d` | on a task: open the form that closes it, as done |
 | `x` | on a task: open the form that closes it, as scratched |
+| `D` | on a task: open the form that closes the subtask under the cursor |
 | `o` | open the form of a new task, or on a task that of a new subtask |
 | `e` | on a task: open the form that changes it |
 | `E` | on a task: open the form that changes the subtask under the cursor |

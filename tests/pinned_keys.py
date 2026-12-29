@@ -23,6 +23,7 @@ PINNED = {
     'tick': ('space',),
     'done': ('d',),
     'scratch': ('x',),
+    'manage_subtask': ('D',),
     'add': ('o',),
     'edit': ('e',),
     'edit_subtask': ('E',),

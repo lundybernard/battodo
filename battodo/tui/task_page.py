@@ -294,6 +294,23 @@ class OutlineLine:
         )
 
     @property
+    def manage_refusal(self) -> str:
+        """Why no form closes the line, as raw text, or nothing if one does."""
+        return ''
+
+    def managing(self, outcome: str, today: str) -> Managing:
+        """The form that closes the subtask, with the outcome shown first.
+
+        Parameters
+        ----------
+        outcome : str
+            The name of a row of `OUTCOMES`.
+        today : str
+            The day of a close that the user does not date.
+        """
+        return Managing(self.edit, 0, None, '', '', '', '')
+
+    @property
     def _name(self) -> str:
         """The title in quotes, cut to a length."""
         return quoted(self.closing.title)

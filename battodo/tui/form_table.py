@@ -19,6 +19,7 @@ FORMS = {
     'edit_subtask': _SUBTASK,
     'new_note': ('text',),
     'manage_task': ('outcome', 'date', 'note', 'attrs', 'due', 'repeat'),
+    'manage_subtask': ('outcome', 'date', 'note', 'attrs', 'due', 'repeat'),
 }
 
 

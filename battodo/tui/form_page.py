@@ -200,6 +200,11 @@ class FormPage(ABC, Generic[C]):
         return True
 
     @property
+    def closes(self) -> bool:
+        """Whether a choice of the form can close its task."""
+        return False
+
+    @property
     def fields(self) -> tuple[Field, ...]:
         """The fields, from the top down."""
         return tuple(self._field(name) for name in FORMS[self._row])

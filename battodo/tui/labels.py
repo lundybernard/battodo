@@ -56,6 +56,7 @@ HEADINGS = {
     'edit_task': 'Edit task',
     'edit_subtask': 'Edit subtask',
     'manage_task': 'Manage task',
+    'manage_subtask': 'Manage subtask. Nothing opens a scratched one again.',
     'history': 'History',
     'subtask_history': 'History of the subtask',
     'changed': 'The task changed: read this question again.',

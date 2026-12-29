@@ -167,6 +167,7 @@ HELP = """\
  o          open the form of a new task, or on a task that of a new subtask
  d          on a task: open the form that closes it, as done
  x          on a task: open the form that closes it, as scratched
+ D          on a task: open the form that closes the subtask under the cursor
  i          on a task: open its history, the newest event first
  I          on a task: open the history of the subtask under the cursor
  h/←/esc/q  go back
@@ -289,7 +290,7 @@ class LookTests(IsolatedAsyncioTestCase):
         t.assertEqual(ret, HISTORY)
 
     async def test_help(t) -> None:
-        async with t.app.run_test(size=(80, 24)) as pilot:
+        async with t.app.run_test(size=(80, 25)) as pilot:
             await pilot.press('j', 'enter', '?')
             ret = page(t.app)
 

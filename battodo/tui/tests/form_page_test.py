@@ -155,6 +155,10 @@ class FormPageTests(TestCase):
         t.page = task_page()
         t.subtask_page = subtask_page()
 
+    def test_closes(t) -> None:
+        ret = t.page.closes
+        t.assertIs(ret, False)
+
     def test_writer(t) -> None:
         ret = t.page.writer
         label = 'The name is a label that the writing program supplied.'

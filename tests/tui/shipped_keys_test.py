@@ -62,6 +62,7 @@ PAGES = {
             'tick',
             'done',
             'scratch',
+            'manage_subtask',
             'add',
             'edit',
             'edit_subtask',

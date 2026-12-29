@@ -36,6 +36,7 @@ class ManagingPageTests(TestCase):
                 'list_name',
                 'title',
                 'subtasks',
+                'above',
             ],
             text=t.texts.__getitem__,
             stored_text=t.stored.__getitem__,
@@ -47,6 +48,7 @@ class ManagingPageTests(TestCase):
             list_name='a\tlist',
             title='A\x1btask',
             subtasks=2,
+            above=(),
         )
         t.page = ManagingPage(t.change, 'agent', sentinel.write)
 
@@ -98,6 +100,10 @@ class ManagingPageTests(TestCase):
     def test_starts_in_edit(t) -> None:
         ret = t.page.starts_in_edit
         t.assertIs(ret, False)
+
+    def test_closes(t) -> None:
+        ret = t.page.closes
+        t.assertIs(ret, True)
 
     def test_save_again(t) -> None:
         ret = t.page.save_again('a key')
