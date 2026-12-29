@@ -7,6 +7,7 @@ from typing import Any, ClassVar
 from weakref import WeakSet
 
 from textual.app import ComposeResult
+from textual.await_complete import AwaitComplete
 from textual.binding import BindingType
 from textual.content import Content
 from textual.events import Key, Paste
@@ -85,6 +86,8 @@ class FormScreen(CommandScreen):
     # A refused write clears `stays` and leaves this mark, because the user
     # goes on in the form.
     _sent_to_stay = False
+    # Whether the last write asked for one more save.
+    _asks_save = False
 
     class Sent(Message):
         """The user sends the form on `screen`: `work` writes its change."""
@@ -609,6 +612,15 @@ class FormScreen(CommandScreen):
         self._say(hint)
         return False
 
+    def dismiss(self, result: None = None) -> AwaitComplete:
+        """Go back, and take a line along that asks for one more save.
+
+        The save key does nothing on the page below.
+        """
+        if self._asks_save:
+            self._session.drop_messages()
+        return super().dismiss(result)
+
     def action_leave_unchanged(self) -> None:
         """Go back, but only without a change: the key asks no question."""
         self._go_unchanged(self.dismiss, 'form_not_saved')
@@ -772,6 +784,7 @@ class FormScreen(CommandScreen):
         The screen below follows the outcome too. A form can stay only if its
         task is still open.
         """
+        self._asks_save = outcome.asks is not None
         self._page = self._filled.after(outcome)
         self._target.show(self._page.target)
         self.stays = self.stays and outcome.renewed is not None

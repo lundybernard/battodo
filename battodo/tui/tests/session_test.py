@@ -312,6 +312,15 @@ class SessionWriteTests(TestCase):
         t.assertEqual(t.session.notices, ('a summary', 'a message'))
         t.assertNotIn('view', t.session.__dict__)
 
+    def test_drop_messages(t) -> None:
+        t.session._messages = ('of the last write',)
+        t.session.__dict__['view'] = sentinel.view
+
+        t.session.drop_messages()
+
+        t.assertEqual(t.session.notices, ())
+        t.assertIs(t.session.view, sentinel.view)
+
     def test_read_again(t) -> None:
         t.session._messages = ('of the last write',)
         t.session.read_again()

@@ -657,6 +657,27 @@ class SendByCommandTests(TestCase):
                 t.assertIs(form._sent_to_stay, to_stay)
 
 
+class DismissTests(TestCase):
+    """Unit tests for battodo.tui.forms.FormScreen.dismiss."""
+
+    @patch('battodo.tui.forms.CommandScreen.dismiss', autospec=True)
+    def test_dismiss(t, dismiss: Mock) -> None:
+        for name, asks_save, dropped in (
+            ('the last write asked for one more save', True, [call()]),
+            ('it did not', False, []),
+        ):
+            with t.subTest(name):
+                dismiss.reset_mock()
+                form = receiving_form()
+                form._asks_save = asks_save
+
+                ret = form.dismiss()
+
+                t.assertIs(ret, dismiss.return_value)
+                dismiss.assert_called_once_with(form, None)
+                t.assertEqual(form._session.drop_messages.mock_calls, dropped)
+
+
 def started(line: Mock) -> None:
     """Put the focus in the field of `line`."""
     line.is_edited = True

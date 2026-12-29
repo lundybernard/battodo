@@ -600,6 +600,10 @@ class Session:
         self.read_again()
         self._messages = outcome.notices
 
+    def drop_messages(self) -> None:
+        """Drop the messages of the last write, and keep the view."""
+        self._messages = ()
+
     @property
     def today(self) -> str:
         """The day in the configured zone, as the library reads one."""
