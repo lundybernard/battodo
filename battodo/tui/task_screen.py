@@ -1,18 +1,11 @@
 """The screen of one task: a widget module, as `screens.py` is."""
 
-from collections.abc import Callable
-from typing import Any, ClassVar
+from typing import ClassVar
 
 from textual.binding import BindingType
-from textual.events import Key
-from textual.message import Message
 
-from .addition import Addition
-from .annotation import Annotation
-from .edit import Edit
 from .history_screen import HistoryScreen
-from .key_table import names, said
-from .managing import Managing
+from .key_table import said
 from .models import TaskKey
 from .outcome import Outcome
 from .page_screen import (
@@ -26,16 +19,6 @@ from .session import Session
 from .task_page import OutlineLine, TaskPage
 from .task_text import TaskPane, TaskText
 
-# The actions that open a form.
-_FORMS = (
-    'add',
-    'edit',
-    'edit_subtask',
-    'note',
-    'note_subtask',
-    'done',
-    'scratch',
-)
 # What the page says of a key that came too soon to tick: soon after a text,
 # and at any other time.
 _WAIT = wait_hint('{tick}', '2 seconds')
@@ -88,19 +71,25 @@ class TaskScreen(PageScreen):
     ]
 
     kind = 'task'
+    _forms = (
+        'add',
+        'edit',
+        'edit_subtask',
+        'note',
+        'note_subtask',
+        'done',
+        'scratch',
+    )
     _pane: 'TaskPane'
 
     def __init__(self, session: Session, key: TaskKey) -> None:
         super().__init__(session)
         self._pane = TaskPane()
         self._key = key
-        # What the page says of the last key, if it can need more than one row.
-        self._hints: tuple[str, ...] = ()
 
     def show(self) -> None:
         """Show the page of the task, with its hint above the notices."""
-        notices = (*self._hints, *self._session.notices)
-        self._pane.show(self._page, notices)
+        self._pane.show(self._page, self._notices)
 
     @property
     def _page(self) -> TaskPage:
@@ -163,22 +152,10 @@ class TaskScreen(PageScreen):
         self._tell(said(_MOVED.format(row=row)))
         self._text.reveal_cursor()
 
-    def _tell(self, hint: str) -> None:
-        """Show a hint in the banner, until the user presses another key."""
-        self._hints = (hint,)
-        self.show()
-
     def accept(self) -> None:
-        """Take the hint away, if there is one: the page took a key."""
+        """Take each line of the last key away: the page took a key."""
         super().accept()
-        self._take_hint_away()
-
-    def _take_hint_away(self) -> None:
-        """Show neither a hint in the banner nor a line of a key."""
         self._message_row.clear()
-        if self._hints:
-            self._hints = ()
-            self.show()
 
     def refuse_tick(self, *, after_text: bool) -> None:
         """Say how the key ticks, after a press that did not.
@@ -203,15 +180,8 @@ class TaskScreen(PageScreen):
 
     def _refuse(self, hint: str) -> None:
         """Show the line of a refused key in place of the last hint."""
-        self._take_hint_away()
+        self._drop_hints()
         self._message_row.say(self._counted(hint))
-
-    def takes(self, key: Key) -> bool:
-        """Whether the screen takes `key`. A tick has a guard of its own.
-
-        The user can press a key for a form before the page shows its task.
-        """
-        return key.key not in names(*_FORMS) or self.is_fresh(key)
 
     def action_add(self) -> None:
         """Ask the program for the form of a new subtask, or say why not."""
@@ -245,13 +215,6 @@ class TaskScreen(PageScreen):
             return None
         return subtask
 
-    def _post(self, asked: Message, refusal: str) -> None:
-        """Ask the program for a form, or say why there is none."""
-        if refusal:
-            self._tell(refusal)
-        else:
-            self.post_message(asked)
-
     def action_note(self) -> None:
         """Ask the program for the form of a new note, or say why not."""
         self._ask(self._page.annotation, self.NoteAsked)
@@ -271,15 +234,6 @@ class TaskScreen(PageScreen):
         """
         managing = self._page.managing(outcome, self._session.today)
         self._ask(managing, self.ManageAsked)
-
-    def _ask(
-        self,
-        change: Addition | Annotation | Edit | Managing | None,
-        asked: Callable[['TaskScreen', Any], Message],
-    ) -> None:
-        """Ask for the form of `change`, if the task is open and has an id."""
-        if change:
-            self._post(asked(self, change), change.refusal)
 
     def action_history(self) -> None:
         """Open the history of the task, or say why there is none."""

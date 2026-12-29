@@ -3,16 +3,16 @@
 This is a widget module, as `screens.py` is.
 """
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from math import inf
 from time import monotonic
-from typing import ClassVar, NamedTuple, TypeVar
+from typing import Any, ClassVar, NamedTuple, TypeVar
 
 from textual.app import ComposeResult
 from textual.binding import Binding, BindingType
 from textual.containers import VerticalScroll
 from textual.content import Content
-from textual.events import Event
+from textual.events import Event, Key
 from textual.geometry import Offset, Size
 from textual.message import Message
 from textual.screen import Screen
@@ -26,7 +26,7 @@ from .annotation import Annotation
 from .closing import Closing
 from .edit import Edit
 from .history_page import INDENT
-from .key_table import TABLE, said
+from .key_table import TABLE, names, said
 from .labels import HEADINGS
 from .managing import Managing
 from .outcome import Outcome
@@ -140,8 +140,12 @@ class PageScreen(FreshScreen[None]):
     # What the help calls the page: a name in `help_page.py`.
     kind: ClassVar[str]
     _pane: Widget
+    # The actions that open a form for a task that the page shows.
+    _forms: ClassVar[tuple[str, ...]] = ()
     # The last line of `_answer`. The message row can show another one.
     _answered = ''
+    # What the page says of the last key, if it can need more than one row.
+    _hints: tuple[str, ...] = ()
 
     BINDINGS: ClassVar[list[BindingType]] = [
         bound('read_again', 'read_again'),
@@ -255,6 +259,47 @@ class PageScreen(FreshScreen[None]):
         super().accept()
         if self._message_row.line == self._answered:
             self._message_row.clear()
+        self._drop_hints()
+
+    def _drop_hints(self) -> None:
+        """Take the hint away from the top of the page, if there is one."""
+        if self._hints:
+            self._hints = ()
+            self.show()
+
+    def takes(self, key: Key) -> bool:
+        """Whether the page takes `key`, by the actions of `_forms`.
+
+        The user can press a key for a form before the page shows its task.
+        The tick of a subtask has a guard of its own.
+        """
+        return key.key not in names(*self._forms) or self.is_fresh(key)
+
+    def _ask(
+        self,
+        change: Addition | Annotation | Edit | Managing | None,
+        asked: Callable[['PageScreen', Any], Message],
+    ) -> None:
+        """Ask for the form of `change`, if the task is open and has an id."""
+        if change:
+            self._post(asked(self, change), change.refusal)
+
+    def _post(self, asked: Message, refusal: str) -> None:
+        """Ask the program for a form, or say why there is none."""
+        if refusal:
+            self._tell(refusal)
+        else:
+            self.post_message(asked)
+
+    def _tell(self, hint: str) -> None:
+        """Show a hint in the banner, until the user presses another key."""
+        self._hints = (hint,)
+        self.show()
+
+    @property
+    def _notices(self) -> tuple[str, ...]:
+        """The hint, then what the session says of a write."""
+        return (*self._hints, *self._session.notices)
 
     def show(self) -> None:
         """Show the page in the pane. Each screen has its own page."""

@@ -137,7 +137,7 @@ class TodoApp(App[None]):
         elif (
             isinstance(self._top, FormScreen) and not self._top.is_fresh(event)
         ) or (
-            isinstance(self._top, TaskScreen) and not self._top.takes(event)
+            isinstance(self._top, PageScreen) and not self._top.takes(event)
         ):
             event.prevent_default()
         elif isinstance(self._top, TaskScreen):
