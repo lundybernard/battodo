@@ -42,8 +42,7 @@ def focused(app: TodoApp) -> int:
 def labels(app: TodoApp) -> list[str]:
     """The label of each field of the form, with the mark on a refused one."""
     return [
-        rendered(label)[0].strip()
-        for label in app.screen.query('FormRow > Static')
+        rendered(label)[0].strip() for label in app.screen.query('LineLabel')
     ]
 
 

@@ -41,6 +41,9 @@ class Field:
         The raw text of the change, which a widget must filter.
     stored : str
         The raw text that the task holds. It is empty for a new task or note.
+    choices : tuple[tuple[str, str], ...]
+        The text and the word of each choice, in their order. A field without
+        one takes the text that the user types.
     """
 
     name: str
@@ -48,6 +51,11 @@ class Field:
     hint: str
     text: str
     stored: str = ''
+    choices: tuple[tuple[str, str], ...] = ()
+
+    def chosen(self, text: str, count: int) -> str:
+        """The text of the choice `count` places after the one of `text`."""
+        return text
 
     def reduces(self, text: str) -> bool:
         """Whether a save changes the lines or the spaces of `text`.

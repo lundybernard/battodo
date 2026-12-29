@@ -82,6 +82,21 @@ class UndoTests(IsolatedAsyncioTestCase):
 
             t.assertEqual(first, ('', TITLE_UNDONE))
 
+    async def test_refused_paste(t) -> None:
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press(*TASK_FORM)
+            await change(pilot, 'x')
+            await pilot.press('u')
+            app.post_message(Paste('hello'))
+            await unchanged(pilot)
+            ret = shown(app, '#message').strip()
+
+        t.assertEqual(
+            ret, 'Nothing is pasted. Press enter to edit this line first.'
+        )
+
     async def test_redo(t) -> None:
         with t.subTest('a redo gives each undone edit back'):
             app = todo_app(t, t.source)

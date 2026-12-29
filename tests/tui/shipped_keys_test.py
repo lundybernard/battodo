@@ -93,6 +93,9 @@ class PagesTests(TestCase):
         ret = {
             'edit_line',
             'end_line',
+            # No page of the program opens a form with a choice.
+            'next_choice',
+            'previous_choice',
             *(row for _, rows in PAGES.values() for row in rows),
         }
         t.assertEqual(ret, set(TABLE))

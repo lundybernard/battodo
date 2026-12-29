@@ -34,8 +34,16 @@ def form_screen() -> FormScreen:
 def form_field() -> Mock:
     """The edited row of one line, with the cursor behind three characters."""
     return Mock(
-        spec=['has_lines', 'selection', 'put', 'is_edited', 'rest'],
+        spec=[
+            'has_lines',
+            'has_choices',
+            'selection',
+            'put',
+            'is_edited',
+            'rest',
+        ],
         has_lines=False,
+        has_choices=False,
         selection=(3, 3),
         is_edited=True,
     )

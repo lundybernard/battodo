@@ -93,6 +93,9 @@ PINNED_HEADINGS = {
     ),
     'undone': 'The edit of {label} is undone. {redo} redoes it.',
     'redone': 'The edit of {label} is redone. {undo} undoes it.',
+    'choose': (
+        'Press {next_choice} or {previous_choice} to choose. {save} saves.'
+    ),
     'no_undo': 'This form has no edit to undo.',
     'no_redo': 'This form has no edit to redo.',
     'read_again': 'The source is read again.',

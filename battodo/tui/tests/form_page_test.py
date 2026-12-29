@@ -46,6 +46,19 @@ def use_keys(t: TestCase) -> None:
 class FieldTests(TestCase):
     """Unit tests for battodo.tui.form_page.Field."""
 
+    def test_chosen(t) -> None:
+        choices = (('a', 'first'), ('b', 'second'), ('c', 'third'))
+        field = Field('outcome', '', '', 'b', choices=choices)
+        for label, text, count, expected in (
+            ('the next one', 'a', 1, 'b'),
+            ('the one before', 'c', -1, 'b'),
+            ('none after the last one', 'c', 1, 'c'),
+            ('none before the first one', 'a', -1, 'a'),
+        ):
+            with t.subTest(label):
+                ret = field.chosen(text, count)
+                t.assertEqual(ret, expected)
+
     def test_reduces(t) -> None:
         for text, expected in (
             ('', False),
