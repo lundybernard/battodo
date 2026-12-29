@@ -569,6 +569,22 @@ class ReceiveTests(TestCase):
 
                 t.assertEqual(form._keys.note_missed.mock_calls, calls)
 
+        # A letter that a write drops counts as a letter that did nothing.
+        for name, writes, follows in (
+            ('a letter during a write', True, False),
+            ('a letter right after such a key', False, True),
+        ):
+            with t.subTest('stray', key=name):
+                form = receiving_form()
+                form._session.writes = writes
+                form._keys.follows_missed.return_value = follows
+
+                form._receive(form_field(), letter)
+
+                t.assertEqual(
+                    form._keys.note_stray.mock_calls, [call(letter.time)]
+                )
+
         with t.subTest('a save soon after a text'):
             form, field = receiving_form(Role.AGAIN), form_field()
 
@@ -594,6 +610,14 @@ class ReceiveTests(TestCase):
                 form._receive(form_field(), event)
 
                 t.assertEqual(form._drop_question.call_count, count)
+
+        with t.subTest('question', key='a save right after a missed key'):
+            form = receiving_form(Role.BREAK)
+            form._keys.follows_missed.return_value = True
+
+            form._receive(form_field(), save)
+
+            form._drop_question.assert_called_once_with()
 
         # No action takes a tab, and `previous_field` keeps its shift+tab.
         pin_keys(t, {**PINNED, 'next_field': ('ctrl+n',)})

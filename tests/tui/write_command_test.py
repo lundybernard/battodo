@@ -613,6 +613,41 @@ class WriteCloseTests(IsolatedAsyncioTestCase):
                 t.assertEqual(asked, (STAYS, QUESTION))
                 t.assertEqual((ret.pages, count, ret.message), expected)
 
+    async def test_text_after_write(t) -> None:
+        # A text that starts during the write is no answer to the question, so
+        # the save after it asks again.
+        again = f":w  done? {SAVE_AGAIN} Subtask: 'Two'"
+        for label, keys, message in (
+            ('the save key', at(2.25, 'ctrl+s'), ASKS),
+            ('a command', command_at(2.25, ':w'), again),
+        ):
+            with t.subTest(label):
+                t.source = last_step(t)
+                app = todo_app(t, t.source)
+
+                async with app.run_test(size=(200, 24)) as pilot:
+                    with patch(CLOCK, autospec=True) as clock:
+                        clock.return_value = 0.0
+                        await pilot.press('j', 'enter', 'D')
+                        await unchanged(pilot)
+                        clock.return_value = t.start + 0.5
+                        with SourceLock(t.source):
+                            for time, name in (
+                                *command_at(0, ':w'),
+                                *at(0.4375, 'z'),
+                            ):
+                                app.post_message(key_at(t.start + time, name))
+                                await pilot.pause()
+                        await unchanged(pilot)
+                        asked = banner(app)
+                        text = [(0.75 + n / 4, 'z') for n in range(4)]
+                        await press(t, pilot, *text, *keys)
+                        ret, count = state(app), len(written(t.source))
+
+                t.assertEqual(asked, QUESTION)
+                t.assertEqual((ret.pages, count), (FORM, 0))
+                t.assertEqual(ret.message, message)
+
     async def test_next_form(t) -> None:
         # The Enter of a command that wrote is no letter that did nothing. The
         # one of a command without a write is.
