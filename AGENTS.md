@@ -335,6 +335,7 @@ neither reason can go stale, and nothing reports it.
   | Every form, a command that saves or drops, also on a page | `save_command` |
   | Every form, a command that saves and keeps it open | `write_command` |
   | Every form, its methods without an application | `form_screen` |
+  | Every form, a key that it gets without an application | `form_receive` |
   | Every screen, its keys | `rebind`, `shipped_keys`, `go_up` |
   | Every screen, its bottom row | `bottom_row`, `shipped_keys`, `look` |
   | Every screen, its parts without an application | `fresh_screen` |
