@@ -46,7 +46,7 @@ HOME = """\
 
 
 
- l/→ Open  o New  d Done  x Scratch  a All  r Read again  ? Help  ^q Quit
+ ? Help  l/→ Open  o New  d Done  x Scratch  a All  r Read again  ^q Quit
  Press ctrl+q to quit, or type :qa.\
 """
 LIST = """\
@@ -72,7 +72,7 @@ LIST = """\
 
 
 
- l/→ Open  o New  d Done  x Scratch  r Read again  h/← Back  ? Help
+ ? Help  l/→ Open  o New  d Done  x Scratch  r Read again  h/← Back
 """
 EMPTY_LIST = """\
                               battodo — /a/source
@@ -97,7 +97,7 @@ EMPTY_LIST = """\
 
 
 
- l/→ Open  o New  d Done  x Scratch  r Read again  h/← Back  ? Help
+ ? Help  l/→ Open  o New  d Done  x Scratch  r Read again  h/← Back
 """
 TASK = """\
                               battodo — /a/source
@@ -122,7 +122,7 @@ TASK = """\
  2026-10-02  A note
 
 
- space Tick  e/E Edit  o New  d Done  x Scratch  i Info  h/← Back  ? Help
+ ? Help  space Tick  e/E Edit  o New  d Done  x Scratch  i Info  h/← Back
  The source is read again.\
 """
 HISTORY = """\
@@ -148,7 +148,7 @@ HISTORY = """\
 
 
 
- h/← Back  r Read again  ? Help
+ ? Help  h/← Back  r Read again
 """
 HELP = """\
                               battodo — /a/source

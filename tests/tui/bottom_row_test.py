@@ -22,31 +22,32 @@ SCREENS = {
     'the home screen': (
         '',
         [
+            '? Help',
             'l/→ Open',
             'o New',
             'd Done',
             'x Scratch',
             'a All',
             'r Read again',
-            '? Help',
             '^q Quit',
         ],
     ),
     'a list': (
         'enter',
         [
+            '? Help',
             'l/→ Open',
             'o New',
             'd Done',
             'x Scratch',
             'r Read again',
             'h/← Back',
-            '? Help',
         ],
     ),
     'a task': (
         'j enter',
         [
+            '? Help',
             'space Tick',
             'e/E Edit',
             'o New',
@@ -54,10 +55,9 @@ SCREENS = {
             'x Scratch',
             'i Info',
             'h/← Back',
-            '? Help',
         ],
     ),
-    'a history': ('j enter i', ['h/← Back', 'r Read again', '? Help']),
+    'a history': ('j enter i', ['? Help', 'h/← Back', 'r Read again']),
     'a help': ('?', ['h/← Back']),
     'a question': ('j enter G space', ['n No']),
     'a line of a form': (
@@ -116,6 +116,18 @@ class BottomRowTests(IsolatedAsyncioTestCase):
                     ret = await footer(pilot)
 
                 t.assertEqual(ret, expected)
+
+    async def test_narrow_screen(t) -> None:
+        for label in ('the home screen', 'a list', 'a task', 'a history'):
+            with t.subTest('the help shows', label=label):
+                keys, _ = SCREENS[label]
+                app = todo_app(t, t.source)
+
+                async with app.run_test(size=(40, 24)) as pilot:
+                    await pilot.press(*keys.split())
+                    ret = await footer(pilot)
+
+                t.assertIn('? Help', ret)
 
     async def test_click(t) -> None:
         with t.subTest('a key of a page'):
