@@ -180,7 +180,9 @@ class FormBox(TextArea):
     def action_cursor_up(self, select: bool = False) -> None:
         """Go up, and from the first line to the field above."""
         if self._is_at_top and not select:
-            self.screen.focus_previous(FIELDS)
+            # The form also names a change that is not saved.
+            form: Any = self.screen
+            form.action_previous_field()
         else:
             super().action_cursor_up(select)
 

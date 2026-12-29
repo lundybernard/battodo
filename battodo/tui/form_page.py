@@ -68,8 +68,15 @@ class Field:
         return self.name == 'description'
 
     def is_changed(self, text: str) -> bool:
-        """Whether a save of `text` gives the task another text."""
-        return self.written(text) != self.stored
+        """Whether a save of `text` gives the task another text.
+
+        A task keeps no outer space of its title.
+        """
+        return self._trimmed(self.written(text)) != self.stored
+
+    def _trimmed(self, text: str) -> str:
+        """The text without the spaces that a save drops from a title."""
+        return text.strip() if self.name == 'title' else text
 
     def written(self, text: str) -> str:
         """The text as its list keeps it.

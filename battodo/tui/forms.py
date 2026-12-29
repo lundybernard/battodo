@@ -296,11 +296,25 @@ class FormScreen(FreshScreen[None]):
 
     def action_next_field(self) -> None:
         """Go to the next line, or from a field to the next field."""
-        self.focus_next(self._kind)
+        self._leave_field(lambda: self.focus_next(self._kind))
 
     def action_previous_field(self) -> None:
         """Go to the line before, or from a field to the field before."""
-        self.focus_previous(self._kind)
+        self._leave_field(lambda: self.focus_previous(self._kind))
+
+    def _leave_field(self, move: Callable[[], object]) -> None:
+        """Do `move`, and name the changed field that loses the focus by it."""
+        left = [row for row in self._rows if row.is_edited]
+        move()
+        for row in left:
+            if not row.is_edited and row.is_changed:
+                self._say(self._not_saved(row))
+
+    def _not_saved(self, row: FormRow) -> str:
+        """What the form says of a changed field that a key leaves."""
+        return HEADINGS['field_not_saved'].format(
+            label=row.field.label, save=said('{save}')
+        )
 
     @property
     def _kind(self) -> str | type[LineLabel]:
@@ -331,6 +345,10 @@ class FormScreen(FreshScreen[None]):
 
     def action_end_edit(self) -> None:
         """Go from a field to its line, and keep the text."""
+        self._leave_field(self._rest)
+
+    def _rest(self) -> None:
+        """Put the focus on the line of the field that has it."""
         self.accept()
         for row in self._rows:
             if row.is_edited:
@@ -453,7 +471,7 @@ class FormScreen(FreshScreen[None]):
     def _refuse(self, name: str | None) -> None:
         """Mark the field with this name, and leave the focus in no field."""
         self._mark(name)
-        self.action_end_edit()
+        self._rest()
 
     def _mark(self, name: str | None) -> None:
         """Mark the field with this name alone, and go to its line."""
