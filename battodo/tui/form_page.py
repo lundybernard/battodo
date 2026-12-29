@@ -11,6 +11,7 @@ from typing import Any, Generic, Self, TypeVar
 from .addition import Addition
 from .annotation import Annotation
 from .edit import Edit
+from .form_table import FORMS
 from .key_table import said
 from .labels import HEADINGS, LABELS, mark
 from .outcome import Outcome
@@ -110,8 +111,7 @@ def _holds_unit_separator(line: str) -> bool:
     return '\x1f' in line
 
 
-# The hint of each field, by its name, in the order of a form from the top down.
-# A hint passes `said`.
+# The hint of each field, by its name. A hint passes `said`.
 _HINTS = {
     'title': 'needed',
     'due': 'such as 2026-08-31',
@@ -178,16 +178,12 @@ class FormPage(ABC, Generic[C]):
     @property
     def fields(self) -> tuple[Field, ...]:
         """The fields, from the top down."""
-        return tuple(
-            self._field(name)
-            for name in _HINTS
-                if name in self._names
-        )  # fmt: skip
+        return tuple(self._field(name) for name in FORMS[self._row])
 
     @property
     @abstractmethod
-    def _names(self) -> set[str]:
-        """The name of each field."""
+    def _row(self) -> str:
+        """The name of the row of the form in `FORMS` and in `HEADINGS`."""
 
     def _field(self, name: str) -> Field:
         """The field with this name, and with the text of the change."""
@@ -264,16 +260,14 @@ class AdditionPage(FormPage[Addition]):
     """The page of the form for a new task."""
 
     @property
-    def _names(self) -> set[str]:
-        """The name of each field of the new task."""
-        return _task_names(is_subtask=bool(self.change.parent))
+    def _row(self) -> str:
+        """The row of a new task, or the one of a new subtask."""
+        return f'new_{self.change.kind}'
 
     @property
     def target(self) -> Block:
         """The heading of the form, and what gets the new task."""
-        return Block(
-            HEADINGS[f'new_{self.change.kind}'], (*self._parent, self._list)
-        )
+        return Block(HEADINGS[self._row], (*self._parent, self._list))
 
     @property
     def _parent(self) -> tuple[Entry, ...]:
@@ -291,12 +285,6 @@ class AdditionPage(FormPage[Addition]):
         return Lack('title', said(_NO_TITLE))
 
 
-def _task_names(*, is_subtask: bool) -> set[str]:
-    """The name of each field of a task. A subtask takes no priority."""
-    priority = () if is_subtask else ('priority',)
-    return {'title', 'due', *priority, 'tags', 'loe', 'repeat', 'description'}
-
-
 class EditPage(FormPage[Edit]):
     """The page of the form for the fields of a stored task."""
 
@@ -308,9 +296,9 @@ class EditPage(FormPage[Edit]):
         return False
 
     @property
-    def _names(self) -> set[str]:
-        """The name of each field of the stored task."""
-        return _task_names(is_subtask=self.change.is_subtask)
+    def _row(self) -> str:
+        """The row of a stored task, or the one of a stored subtask."""
+        return f'edit_{self.change.kind}'
 
     def _stored_text(self, name: str) -> str:
         """What the task holds in the field with this name."""
@@ -328,7 +316,7 @@ class EditPage(FormPage[Edit]):
     @property
     def target(self) -> Block:
         """The heading of the form, and the task as btodo holds it."""
-        return Block(HEADINGS[f'edit_{self.change.kind}'], self._stored)
+        return Block(HEADINGS[self._row], self._stored)
 
     @property
     def _stored(self) -> tuple[Entry, ...]:
@@ -356,14 +344,14 @@ class AnnotationPage(FormPage[Annotation]):
     """The page of the form for a new note on a stored task."""
 
     @property
-    def _names(self) -> set[str]:
-        """The name of the one field."""
-        return {'text'}
+    def _row(self) -> str:
+        """The row of a new note, on a task or on a subtask."""
+        return 'new_note'
 
     @property
     def target(self) -> Block:
         """The heading of the form, and the task that gets the note."""
-        return Block(HEADINGS['new_note'], self._holder)
+        return Block(HEADINGS[self._row], self._holder)
 
     @property
     def _holder(self) -> tuple[Entry, ...]:

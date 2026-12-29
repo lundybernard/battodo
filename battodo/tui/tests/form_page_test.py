@@ -292,7 +292,6 @@ class EditPageTests(TestCase):
             spec=[
                 'has_title',
                 'is_changed',
-                'is_subtask',
                 'kind',
                 'list_name',
                 'stored',
@@ -306,7 +305,6 @@ class EditPageTests(TestCase):
             ],
             has_title=True,
             is_changed=True,
-            is_subtask=False,
             kind='task',
             list_name='a\tlist',
             stored=Mock(spec=list(t.stored), **t.stored),
@@ -327,12 +325,12 @@ class EditPageTests(TestCase):
             replace(field, stored=t.stored[field.name])
             for field in (*FIELDS, description)
         )
-        for is_subtask, expected in (
-            (False, (title, due, priority, *rest)),
-            (True, (title, due, *rest)),
+        for kind, expected in (
+            ('task', (title, due, priority, *rest)),
+            ('subtask', (title, due, *rest)),
         ):
-            with t.subTest(is_subtask=is_subtask):
-                t.change.is_subtask = is_subtask
+            with t.subTest(kind):
+                t.change.kind = kind
                 ret = t.page.fields
                 t.assertEqual(ret, expected)
 
