@@ -13,6 +13,15 @@ from .task_page import Block
 
 # The rows of the key table whose keys close the help.
 _CLOSES = ('leave', 'leave_unchanged', 'help')
+# The method that scrolls the help by the keys of each row.
+_SCROLLS = {
+    'down': 'scroll_down',
+    'up': 'scroll_up',
+    'first': 'scroll_home',
+    'last': 'scroll_end',
+    'page_down': 'scroll_page_down',
+    'page_up': 'scroll_page_up',
+}
 
 
 class FormHelp(TextScroll, can_focus=False):
@@ -59,5 +68,8 @@ class FormHelp(TextScroll, can_focus=False):
         change.
         """
         name = key_name(event)
+        for row, scroll in _SCROLLS.items():
+            if name in names(row):
+                getattr(self, scroll)()
         closes = name in names(*_CLOSES)
         return self._keys.note_help(name, event.time, closes=closes)
