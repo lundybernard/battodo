@@ -206,6 +206,53 @@ class LastSubtaskFormTests(IsolatedAsyncioTestCase):
                 t.assertEqual(ret, (['FormScreen'], QUESTION))
                 t.assertEqual(count, 2)
 
+    async def test_leave(t) -> None:
+        # The save key does nothing on the task page, so no line there asks for
+        # it. A refusal asks for nothing, and stays.
+        rename = ['task', 'st02ab', 'update', '--title', 'New']
+        renamed = (
+            "'New' is not closed: another writer changed it: title 'Two' is "
+            "now 'New'. Press ctrl+s again to save this form"
+        )
+        refused = (
+            "'Two' is not closed: date: completion date must be an ISO date, "
+            "not 'no day'"
+        )
+        drop = (*':q!', 'enter')
+        for label, change, texts, keys, asked, expected in (
+            ('escape', [], {}, ('escape',), QUESTION, ''),
+            (':q', [], {}, (*':q', 'enter'), QUESTION, ''),
+            (':q!', [], {}, drop, QUESTION, ''),
+            (
+                'a question taken back',
+                [],
+                {},
+                ('right', 'left', 'escape'),
+                QUESTION,
+                '',
+            ),
+            ('another writer', rename, {}, ('escape',), renamed, ''),
+            ('a refusal', [], {'date': 'no day'}, drop, refused, refused),
+        ):
+            with t.subTest(label):
+                source = source_dir(t)
+                write(source, 'a-list', A_TASK, CLOSED, TWO)
+                app = todo_app(t, source)
+
+                async with app.run_test(size=(200, 24)) as pilot:
+                    await manage(t, pilot, 'j', 'enter', 'D')
+                    if change:
+                        run_cli(change, {SOURCE_VAR: str(source)})
+                    await put(pilot, **texts)
+                    await send(pilot)
+                    before = shown(app, '#banner')
+                    await pilot.press(*keys)
+                    await unchanged(pilot)
+                    ret = (pages(app), shown(app, '#banner'))
+
+                t.assertEqual(before, asked)
+                t.assertEqual(ret, ([HOME, TASK], expected))
+
     async def test_change_taken_back(t) -> None:
         t.enterContext(patch('battodo.tui.keys.REPEAT', 0.0))
         done = "'Two' is completed, and with it 'A task'"

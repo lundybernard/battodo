@@ -214,6 +214,24 @@ class WriteCommandTests(IsolatedAsyncioTestCase):
         t.assertEqual(texts[:2], ['A taskxx', '2026-10-01'])
         t.assertEqual((count, last), (2, (SAVED, 3)))
 
+    async def test_leave_after_question(t) -> None:
+        # The line of the finished write stays on the page below, also if the
+        # write before it asked for one more save.
+        no_burst(t)
+        t.enterContext(patch('battodo.tui.keys.REPEAT', 0.0))
+        app = todo_app(t, t.source)
+        update = ['task', 'ab12cd', 'update', '--due', '2026-10-01']
+
+        async with app.run_test(size=(200, 24)) as pilot:
+            await pilot.press(*EDIT, *TEXT)
+            run_cli(update, {SOURCE_VAR: str(t.source)})
+            for keys in (WRITE, WRITE, (*':q', 'enter')):
+                await pilot.press(*keys)
+                await unchanged(pilot)
+            ret = (state(app).pages, banner(app))
+
+        t.assertEqual(ret, (TASK_PAGE, CHANGED))
+
     async def test_other_text(t) -> None:
         # The form can show another text than the user left there. A save then
         # counts after the time to read it.
