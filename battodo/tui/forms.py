@@ -25,22 +25,14 @@ from .form_page import FormPage
 from .form_rows import FormRows
 from .fresh_screen import bound, wait_hint
 from .held_key import HeldKey
-from .help_page import FormHelpPage
 from .key_table import BOTTOM_ROWS, command_row, names, said, shown_key
 from .keys import FormKeys, Role
 from .labels import HEADINGS
 from .line_key import LineKey
 from .models import short_banner_text
 from .outcome import Outcome
-from .page_screen import (
-    Banner,
-    BlockText,
-    KeyFooter,
-    PageScreen,
-    key_text,
-)
+from .page_screen import Banner, BlockText, KeyFooter, PageScreen
 from .session import Session
-from .task_page import Block
 
 # The role of a key shows that the key before it was a part of a paste.
 _TEXT_ROLES = (Role.PASS_AFTER_BREAK, Role.BREAK, Role.LINE)
@@ -91,8 +83,6 @@ class FormScreen(CommandScreen):
     # What the last key asked for, `leave` or `quit`: only a second key of the
     # same action confirms it.
     _asked = ''
-    # Whether the help opened in the pause after a question.
-    _pauses = False
     # Whether a key that the form does not take counts as one during a `:w`.
     # A refused write clears `stays` and leaves this mark, because the user
     # goes on in the form.
@@ -134,7 +124,7 @@ class FormScreen(CommandScreen):
         self._reduced = Static(Content(_REDUCED), id='reduced')
         self._reduced.display = False
         self._keys = FormKeys()
-        self._help = FormHelp(self._keys, self._commands)
+        self._help = FormHelp(self._keys, self._rows, self._commands)
         # The keys and the pastes that came through a row. A key can come to
         # the form alone, also while a line or a field has the focus: the key
         # before it can give the focus.
@@ -409,7 +399,7 @@ class FormScreen(CommandScreen):
         name = key_name(event)
         self._keep_stray(event)
         closes = self._help.take(event)
-        self._say('' if closes else self._help_line)
+        self._say('' if closes else self._help.line)
         if name in names('command'):
             self._keys.start_command(event.time)
             self.action_command()
@@ -419,13 +409,6 @@ class FormScreen(CommandScreen):
         if closes or self._asked:
             self._show_rows()
 
-    @property
-    def _help_line(self) -> str:
-        """What the message row says while the help shows."""
-        if self._rows.is_changed:
-            return said(HEADINGS['form_covered'])
-        return said(HEADINGS['form_covered_unchanged'])
-
     def _show_rows(self) -> None:
         """Take the help away, and a selection that would mark the rows.
 
@@ -433,7 +416,7 @@ class FormScreen(CommandScreen):
         """
         self.clear_selection()
         self._help.close()
-        self._wait_for_paint(asks=self._pauses)
+        self._wait_for_paint(asks=self._help.pauses)
         # A key before this paint is no key during a write.
         self._sent_to_stay, self._uncovers = False, True
 
@@ -572,28 +555,8 @@ class FormScreen(CommandScreen):
             if self.focused is None:
                 self.action_first_line()
             self._drop_question()
-            self._pauses = self._keys.is_too_soon
-            self._help.open(self._help_blocks)
-            self._say(self._help_line)
-
-    @property
-    def _help_blocks(self) -> tuple[Block, ...]:
-        """The keys of the line, those of a field, and the commands."""
-        return (*self._help_page.blocks, self.command_help)
-
-    @property
-    def _help_page(self) -> FormHelpPage:
-        """The help of the line with the focus, and of the fields."""
-        return FormHelpPage(
-            self._line_bindings,
-            self._rows.field_bindings,
-            partial(key_text, self.app),
-        )
-
-    @property
-    def _line_bindings(self) -> list[str | None]:
-        """The id of each binding that is active on the line."""
-        return [each.binding.id for each in self.active_bindings.values()]
+            self._help.open()
+            self._say(self._help.line)
 
     def action_next_field(self) -> None:
         """Go to the next line, or from a field to the next field."""

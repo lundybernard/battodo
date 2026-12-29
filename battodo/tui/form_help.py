@@ -1,15 +1,18 @@
 """The help of a form: a widget module, as `forms.py` is."""
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
+from functools import partial
 
 from textual.app import ComposeResult
 from textual.events import Key, Paste
 
 from .form_event import key_name
-from .help_page import CommandList
-from .key_table import FORM_HELP_COMMANDS, names
+from .form_rows import FormRows
+from .help_page import CommandList, FormHelpPage
+from .key_table import FORM_HELP_COMMANDS, names, said
 from .keys import FormKeys
-from .page_screen import BlockText, TextScroll
+from .labels import HEADINGS
+from .page_screen import BlockText, TextScroll, key_text
 from .task_page import Block
 
 # The rows of the key table whose keys close the help.
@@ -30,12 +33,19 @@ class FormHelp(TextScroll, can_focus=False):
 
     It never has the focus: the form gives it each key, so the line below it
     keeps the focus, and no key passes the help. `keys` holds the times of the
-    keys of the form, and `commands` the action of each command of the form.
+    keys of the form, `rows` its rows, and `commands` the action of each of its
+    commands.
     """
 
-    def __init__(self, keys: FormKeys, commands: Mapping[str, str]) -> None:
+    # Whether the help opened in the pause after a question.
+    pauses = False
+
+    def __init__(
+        self, keys: FormKeys, rows: FormRows, commands: Mapping[str, str]
+    ) -> None:
         super().__init__()
         self._keys = keys
+        self._rows = rows
         self._form_commands = commands
         self._blocks = [
             BlockText(Block('', ()), id=part)
@@ -57,19 +67,51 @@ class FormHelp(TextScroll, can_focus=False):
         """Whether the help shows, so that it takes each key."""
         return self.display
 
-    def open(self, blocks: Iterable[Block]) -> None:
-        """Show the blocks of the form, then the commands of the help itself."""
-        shown = (*blocks, self._own_block)
-        for widget, block in zip(self._blocks, shown, strict=True):
+    def open(self) -> None:
+        """Show the keys and the commands of the form as it is now."""
+        self.pauses = self._keys.is_too_soon
+        for widget, block in zip(
+            self._blocks, self._shown_blocks, strict=True
+        ):
             widget.show(block)
         self.scroll_home(animate=False)
         self.display = True
         self.screen.refresh_bindings()
 
     @property
-    def _own_block(self) -> Block:
-        """The commands that act while the help shows."""
-        return CommandList(self.commands, 'help_commands').block
+    def _shown_blocks(self) -> tuple[Block, ...]:
+        """The keys of the line, those of a field, and the commands.
+
+        The commands that act while the help shows stand last.
+        """
+        return (
+            *self._page.blocks,
+            CommandList(self._form_commands).block,
+            CommandList(self.commands, 'help_commands').block,
+        )
+
+    @property
+    def _page(self) -> FormHelpPage:
+        """The help of the line with the focus, and of the fields."""
+        return FormHelpPage(
+            self._line_bindings,
+            self._rows.field_bindings,
+            partial(key_text, self.app),
+        )
+
+    @property
+    def _line_bindings(self) -> list[str | None]:
+        """The id of each binding that is active on the line."""
+        return [
+            each.binding.id for each in self.screen.active_bindings.values()
+        ]
+
+    @property
+    def line(self) -> str:
+        """What the message row says while the help shows."""
+        if self._rows.is_changed:
+            return said(HEADINGS['form_covered'])
+        return said(HEADINGS['form_covered_unchanged'])
 
     def close(self) -> None:
         """Show the rows of the form again, if the help covers them."""
