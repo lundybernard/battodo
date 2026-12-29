@@ -276,6 +276,23 @@ class FormKeys:
         """
         self._last_name = name
 
+    def note_help(self, name: str, time: float, *, closes: bool) -> bool:
+        """Keep a key of the help of a form, and say whether it closes the help.
+
+        A key that closes does nothing as a repeat of the last key, and nothing
+        where it can be a part of a paste. The key alone then counts at once.
+
+        Parameters
+        ----------
+        name : str
+            The name that Textual gives the key.
+        time : float
+            The time of the key press.
+        closes : bool
+            Whether the help closes by this key.
+        """
+        return False
+
     @property
     def last_time(self) -> float:
         """The time of the last key."""

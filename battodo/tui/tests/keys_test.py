@@ -402,6 +402,49 @@ class FormKeysTests(TestCase):
 
         t.assertIs(ret, Role.DROP)
 
+    def test_note_help(t) -> None:
+        for label, name, time, closes, expected, kept in (
+            ('a key that closes', 'q', 0.05, True, True, 'q'),
+            ('the same in a paste', 'q', 0.04, True, False, ''),
+            ('another key', 'j', 0.05, False, False, 'j'),
+            ('another key in a paste', 'j', 0.04, False, False, 'j'),
+            ('the last key, held', 'a', 0.9, True, False, 'a'),
+            ('the last key, held long', 'a', 0.04, True, False, 'a'),
+            ('the last key again', 'a', 1.0, True, True, 'a'),
+        ):
+            with t.subTest(label):
+                t.keys._last_name, t.keys._last_time = 'a', 0.0
+                t.keys._stray_time = -5.0
+
+                ret = t.keys.note_help(name, time, closes=closes)
+
+                last = (t.keys._last_name, t.keys._last_time)
+                t.assertIs(ret, expected)
+                t.assertEqual(last, (kept, time))
+                t.assertEqual(t.keys._stray_time, -5.0)
+
+        for name in ('question_mark', 'q', 'escape'):
+            with t.subTest('no repeat of the key acts on the line', key=name):
+                t.keys = FormKeys()
+                t.keys.note_help(name, 10.0, closes=True)
+
+                roles = [
+                    t.keys.role(name, time, edits=False)
+                    for time in (10.7, 10.73, 11.6, 12.6)
+                ]
+
+                t.assertEqual(roles, [*[Role.DROP] * 3, Role.PASS])
+
+        for label, name, closes in (
+            ('a key that closes nothing', 'q', False),
+            ('another key', 'a', True),
+        ):
+            with t.subTest('the next key acts on the line', after=label):
+                t.keys = FormKeys()
+                t.keys.note_help(name, 10.0, closes=closes)
+                role = t.keys.role('q', 10.5, edits=False)
+                t.assertIs(role, Role.PASS)
+
     def test_last_time(t) -> None:
         t.keys._last_time = 5.0
         ret = t.keys.last_time
