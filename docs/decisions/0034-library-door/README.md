@@ -44,3 +44,4 @@ Branch: `library-door-adr` — Refs: #203 (the prototype of the terminal UI)
 | [0052](0052-a-task-closes-by-a-form.md) | A task closes by a form | Accepted |
 | [0053](0053-the-command-line-never-has-the-focus.md) | The command line never has the focus | Accepted |
 | [0054](0054-the-enter-of-a-quit-command-has-a-guard.md) | The Enter of a quit command has a guard | Accepted |
+| [0055](0055-a-save-drops-an-open-command.md) | A save drops an open command | Accepted |

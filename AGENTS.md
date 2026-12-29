@@ -31,9 +31,10 @@ project template, so its design rules are stricter than its size suggests.
   `TABLE` in `key_table.py` holds the keys of each action. No other module
   names a key that can change: a binding takes its row by `bound`, a guard by
   `names`, and a hint by `said`. A new command is one row of `COMMANDS` in
-  `key_table.py`, one entry in `_commands` of each page that takes it, and one
-  row of `PINNED_COMMANDS` in `tests/pinned_keys.py`. `tests/tui/look_test.py`
-  pins the text of the screens: see `README.md`, "Change the display".
+  `key_table.py`, one entry in `_commands` of each page that takes it, and of
+  `FormScreen` if the forms take it, and one row of `PINNED_COMMANDS` in
+  `tests/pinned_keys.py`. `tests/tui/look_test.py` pins the text of the
+  screens: see `README.md`, "Change the display".
 - `battodo/logconf.py`: the logging wiring that `cli/main.py` applies at
   import.
 - `battodo/conf.py`: the batconf configuration dataclasses and `get_config`.
@@ -319,6 +320,7 @@ neither reason can go stale, and nothing reports it.
   | Every form, a click on the save key | `form_click` |
   | Every form, a line with a choice | `form_choice` |
   | Every form, an undo and a redo on a line | `form_undo` |
+  | Every form, its command line | `form_command` |
   | Every form, its methods without an application | `form_screen` |
   | Every screen, its keys | `rebind`, `shipped_keys`, `go_up` |
   | Every screen, its parts without an application | `fresh_screen` |
@@ -328,11 +330,11 @@ neither reason can go stale, and nothing reports it.
   | Every screen, its colours | `theme` |
 
   The modules of a form also test the key that opens it. The forms
-  share `form_box.py`, `form_event.py`, `form_field.py`, `form_rows.py`,
-  `form_steps.py`, `forms.py` and `held_key.py`. Every screen depends on
-  `app.py`, `fresh_screen.py`, `key_table.py`, `keys.py`, `labels.py`,
-  `page_screen.py` and `tui.tcss`, so the task `tui` tests a change of one of
-  these.
+  share `command_line.py`, `form_box.py`, `form_event.py`, `form_field.py`,
+  `form_rows.py`, `form_steps.py`, `forms.py` and `held_key.py`. Every
+  screen depends on `app.py`, `fresh_screen.py`, `key_table.py`, `keys.py`,
+  `labels.py`, `page_screen.py` and `tui.tcss`, so the task `tui` tests a
+  change of one of these.
 - A driven test presses literal keys: `todo_app` gives the program the keys
   of `tests/pinned_keys.py`, so a change of a key in `TABLE` fails none of
   these tests. The keys in `fixed` have no pin. A new

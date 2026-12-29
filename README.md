@@ -406,8 +406,9 @@ command above, and exits 1.
 
 #### The command line
 
-A `:` on a page opens the command line over the message row. Type a command and
-press `enter`:
+A `:` on a page, or on a line of a form, opens the command line over the
+message row. In a field of a form, a `:` is a character of your text. Type a
+command and press `enter`:
 
 | Command | What it does |
 | --- | --- |
@@ -415,15 +416,20 @@ press `enter`:
 | `:qa` | quit |
 | `:h` or `:help` | show the keys of the page |
 
+In a form without a change, `:q` goes back and `:qa` quits. If something is
+changed, each of them leaves the form open, and the message row says that the
+change is not saved. A form has no `:h`, and the message row says so.
+
 While the line is open, it takes every key but `ctrl+q` and `ctrl+c`, so no
-letter acts on the page. An `escape` closes the line and runs nothing, and so
-does a `backspace` where no letter is left, an `enter` without a command, a
-click, or a paste that the terminal marks. The next click acts on the page
-again.
+letter acts on the page, and none changes a line of the form. An `escape`
+closes the line and runs nothing, and so does a `backspace` where no letter is
+left, an `enter` without a command, a click, or a paste that the terminal
+marks. The next click acts again. In a form, `ctrl+s` closes the line too, and
+saves the form.
 
 A command needs its exact name. For another text, the message row says
-`Unknown command ':foo'. Press : to see the commands.` A form and a question
-have no command line.
+`Unknown command ':foo'. Press : to see the commands.` A question has no
+command line.
 
 A `:qa` waits for the end of a write, as `ctrl+q` does. It does not run if its
 `enter` comes within 0.05 seconds of another key, or if all its letters come
@@ -433,9 +439,15 @@ command, the text goes on in the page below, and the line asks for a second
 `enter` there too. If the end of a write opens a question, the question closes
 the line.
 
-A save within 2 seconds after the `enter` of a command asks for the save key
-once more. To change the name of a command, or to give it a second one, change
-its line in `COMMANDS` in `battodo/tui/key_table.py`.
+In the form that closes a task, a save within 2 seconds after the `enter` of a
+command asks for the save key once more. So does a `ctrl+s` within 2 seconds
+after the last key of a command that is still open, because that save drops the
+command. The letters of a command that you close by an `escape`, a click or a
+`backspace` count too, so a save within 2 seconds asks once more. An `escape`
+right after the `:` costs nothing.
+
+To change the name of a command, or to give it a second one, change its line in
+`COMMANDS` in `battodo/tui/key_table.py`.
 
 #### Change the display
 
