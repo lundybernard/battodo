@@ -272,6 +272,58 @@ class FormKeysTests(TestCase):
         t.keys.note_stray(5.0)
         t.assertEqual(t.keys._stray_time, 5.0)
 
+    def test_start_command(t) -> None:
+        t.keys._is_typed = True
+        t.keys.start_command(5.0)
+        t.assertEqual((t.keys._last_time, t.keys._is_typed), (5.0, False))
+
+    def test_note_command(t) -> None:
+        # Each word before a time is a key, and `:` starts a command.
+        for label, text, expected in (
+            ('a typed command', ': 0 q 1 a 2 enter 3', [True]),
+            ('one letter apart', ': 0 q .0625 a .07 enter .14', [True]),
+            ('the last letter apart', ': 0 q .01 a .0625 enter 1', [True]),
+            ('an Enter at once', ': 0 q 1 a 2 enter 2.04', [False]),
+            ('no letter apart', ': 0 q .01 a .02 enter 1', [False]),
+            (
+                'a second Enter',
+                ': 0 q .01 a .02 enter 1 enter 1.0625',
+                [False, True],
+            ),
+            (
+                'Enters without a pause',
+                ': 0 q 1 enter 1.01 enter 1.02 enter 1.03',
+                [False, False, False],
+            ),
+            ('another key of the end', ': 0 q .01 f6 1 f6 2', [False, True]),
+            (
+                'only a key without a character apart',
+                ': 0 q .01 backspace 1 a 1.01 enter 2',
+                [False],
+            ),
+            ('a line feed', ': 0 q .01 ctrl+j 1 enter 2', [False]),
+            (
+                'a command after another one',
+                ': 0 q 1 enter 2 : 3 q 3.01 enter 4',
+                [True, False],
+            ),
+        ):
+            with t.subTest(label):
+                keys = FormKeys()
+                words = text.split()
+                ret = []
+
+                for name, word in zip(words[::2], words[1::2]):
+                    if name == ':':
+                        keys.start_command(float(word))
+                        continue
+                    types = len(name) == 1
+                    runs = keys.note_command(name, float(word), types=types)
+                    if name in KEYS['end_line']:
+                        ret.append(runs)
+
+                t.assertEqual(ret, expected)
+
     def test_ask(t) -> None:
         t.keys.ask(5.0)
         t.assertEqual(t.keys._send_from, 6.0)

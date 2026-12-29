@@ -1,6 +1,7 @@
 """End-to-end tests of what can come between the keys of a command.
 
-That is a paste, a click, and the end of a write.
+That is a paste, a click, and the end of a write. A test of a time gives each
+key a time of its own, so it does not wait.
 """
 
 from pathlib import Path
@@ -36,6 +37,7 @@ from .tick_test import press_at
 
 LIST_PAGE = ['HomeScreen', 'ListScreen']
 FORM = [*TASK_PAGE, 'FormScreen']
+AGAIN = 'Press enter again to run it.'
 PASTED = 'Nothing is pasted: type the command.'
 
 
@@ -146,11 +148,10 @@ class CommandGuardTests(IsolatedAsyncioTestCase):
         quick_tick(t)
         no_quiet_time(t)
         no_burst(t)
-        again = 'Press enter again to run it.'
         for label, before, after, expected in (
             ('letters', ':q', 'jd', (LIST_PAGE, ':qjd')),
-            ('an enter', ':q', '\n', (LIST_PAGE, f':q  {again}')),
-            ('an unknown one', ':', 'z\n', (LIST_PAGE, f':z  {again}')),
+            ('an enter', ':q', '\n', (LIST_PAGE, f':q  {AGAIN}')),
+            ('an unknown one', ':', 'z\n', (LIST_PAGE, f':z  {AGAIN}')),
             ('two enters', ':q', '\n\n', (HOME, '')),
             ('no letter', ':', '\n', (LIST_PAGE, '')),
             ('an escape', ':q', '\x1b', (LIST_PAGE, '')),
@@ -210,6 +211,104 @@ class CommandGuardTests(IsolatedAsyncioTestCase):
 
             t.assertEqual(during, (TASK_PAGE, ':q', 1))
             t.assertEqual(last, HOME)
+
+    async def test_quit_all(t) -> None:
+        no_burst(t)
+        for page, steps in STEPS.items():
+            with t.subTest(page):
+                app = todo_app(t, t.source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press(*steps, *':qa', 'enter')
+
+                t.assertEqual(app.return_code, 0)
+
+    async def test_quit_all_in_write(t) -> None:
+        quick_tick(t)
+        no_burst(t)
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press(*STEPS['task'])
+            with SourceLock(t.source):
+                await pilot.press('space', *':qa', 'enter')
+                during = (app.return_code, len(written(t.source)))
+            await settled(pilot)
+        ret = (app.return_code, len(written(t.source)))
+
+        t.assertEqual((during, ret), ((None, 0), (0, 1)))
+
+    async def test_quit_all_time(t) -> None:
+        # The gap before each key, the `:` included, and the last row.
+        asks = f':qa  {AGAIN}'
+        for label, gaps, code, line in (
+            ('one letter apart', (0, 0.0625, 0.01, 0.0625), 0, ''),
+            ('no letter apart', (0, 0.001, 0.001, 0.08), None, asks),
+            ('an enter at once', (0, 1, 1, 0.01), None, asks),
+            ('a second enter', (0, 0.001, 0.001, 0.08, 0.2), 0, ''),
+            ('two enters at once', (0, 1, 1, 0.01, 0.01), None, asks),
+        ):
+            with t.subTest(label):
+                app = todo_app(t, t.source)
+                time = after_real_keys()
+                keys = ('colon', 'q', 'a', 'enter', 'enter')
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press(*STEPS['task'])
+                    for gap, key in zip(gaps, keys):
+                        time += gap
+                        await press_at(pilot, time, key)
+                    ret = (
+                        app.return_code,
+                        command(app) if code is None else '',
+                    )
+
+                t.assertEqual(ret, (code, line))
+
+    async def test_paste_without_marks(t) -> None:
+        # The rest of the text goes on in the command line.
+        for page in STEPS:
+            with t.subTest(page):
+                app = todo_app(t, t.source)
+                start = after_real_keys()
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press(*STEPS[page])
+                    before = pages(app)
+                    for n, key in enumerate(keys_of(':qa\nd x')):
+                        app.post_message(key_at(start + n / 1024, key))
+                    await unchanged(pilot)
+                    ret = (state(app), len(written(t.source)))
+
+                t.assertEqual((ret[0].code, ret[0].pages), (None, before))
+                t.assertEqual((ret[0].command, ret[1]), (':qad x', 0))
+
+    async def test_write_end_time(t) -> None:
+        # The keys of one command, before and after the end of a write.
+        quick_tick(t)
+        no_quiet_time(t)
+        source = one_step(t)
+        app = todo_app(t, source)
+        start = after_real_keys()
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            for time, key in ((0, 'enter'), (3, 'enter'), (6, 'space')):
+                await press_at(pilot, start + time, key)
+            with SourceLock(source):
+                app.post_message(key_at(start + 9, 'y'))
+                for time, key in ((10, 'colon'), (11, 'q'), (12, 'a')):
+                    app.post_message(key_at(start + time, key))
+                await pilot.pause()
+            await unchanged(pilot)
+            lines = []
+            for late in (12.01, 12.02):
+                await press_at(pilot, start + late, 'enter')
+                lines.append((pages(app), command(app)))
+            await press_at(pilot, start + 12.5, 'enter')
+
+        t.assertEqual(lines, [(LIST_PAGE, f':qa  {AGAIN}')] * 2)
+        # The tick completes the task too.
+        t.assertEqual((app.return_code, len(written(source))), (0, 2))
 
     async def test_save_after_keys(t) -> None:
         # The first key asks for a form, which opens behind the keys that wait.

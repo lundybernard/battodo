@@ -120,7 +120,7 @@ class HeadingsTests(TestCase):
             ),
             'no_line': 'No list or task is under the cursor.',
             'task_first': 'Put the cursor on a task first.',
-            'how_to_quit': 'Press {quit} to quit.',
+            'how_to_quit': 'Press {quit} to quit, or type {quit_all}.',
             'edit_first': 'Press {edit_line} to edit this line.',
             'paste_refused': (
                 'Nothing is pasted. Press {edit_line} to edit this line first.'
@@ -151,8 +151,8 @@ class HeadingsTests(TestCase):
             'every_list': 'Every list shows.',
             'lists_of_view': 'The usual lists show again.',
             'page_commands': (
-                'Commands: {go_up} goes up, {show_help} shows the help.'
-                ' {end_edit} closes this line.'
+                'Commands: {go_up} goes up, {quit_all} quits, {show_help}'
+                ' shows the help. {end_edit} closes the line.'
             ),
             'unknown_command': (
                 'Unknown command {typed}. Press {command} to see the commands.'

@@ -47,7 +47,7 @@ HOME = """\
 
 
  k Up  g First  G Last  l Open  r Read again  o New  a All  ? Help  ^q Quit
- Press ctrl+q to quit.\
+ Press ctrl+q to quit, or type :qa.\
 """
 LIST = """\
                               battodo — /a/source

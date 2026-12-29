@@ -54,7 +54,11 @@ PINNED = {
     'form_banner_up': ('ctrl+up',),
 }
 # The names of each command that the tests type.
-PINNED_COMMANDS = {'go_up': ('q',), 'show_help': ('h', 'help')}
+PINNED_COMMANDS = {
+    'go_up': ('q',),
+    'quit_all': ('qa',),
+    'show_help': ('h', 'help'),
+}
 # Whether the key of the row writes without a form.
 _AT_ONCE = {'tick': False}
 

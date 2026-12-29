@@ -39,7 +39,7 @@ class Case(NamedTuple):
 
 CASES = {
     'the home page': Case(
-        ('G',), 'Task 49', 'q', 'Press ctrl+q to quit.', 'G'
+        ('G',), 'Task 49', 'q', 'Press ctrl+q to quit, or type :qa.', 'G'
     ),
     'every list': Case(('G',), 'Task 49', 'a', 'Every list shows.', 'G'),
     'a new read of the home page': Case(

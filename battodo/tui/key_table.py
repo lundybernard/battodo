@@ -218,15 +218,21 @@ class Command:
         the first one.
     does : str
         What the command does, for a list of the commands.
+    is_guarded : bool
+        Whether the Enter behind the command does not count right after another
+        key, or where all letters came as fast as a paste. The user then
+        presses it again.
     """
 
     names: tuple[str, ...]
     does: str
+    is_guarded: bool = False
 
 
 # No row has the name of a row of `TABLE`, because `said` reads both.
 COMMANDS = {
     'go_up': Command(('q',), 'go up one page'),
+    'quit_all': Command(('qa',), 'quit', is_guarded=True),
     'show_help': Command(('h', 'help'), 'show the keys of the page'),
 }
 # Each punctuation character, by the name that Textual gives its key: the one

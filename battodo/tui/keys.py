@@ -1,4 +1,4 @@
-"""What a key means in a form, and on the page of a task, by its time.
+"""What a key means by its time: in a form, in a command, and for a tick.
 
 This module imports no Textual. Each time is in seconds.
 """
@@ -66,7 +66,7 @@ class Role(Enum):
 
 
 class FormKeys:
-    """The keys that one form gets, in the order of their times."""
+    """The keys that a form or a command line gets, in the order of time."""
 
     _last_name = ''
     _last_time = -inf
@@ -78,6 +78,9 @@ class FormKeys:
     _starts = False
     # No key sends the form before this time.
     _send_from = -inf
+    # Whether the next Enter can run a command: one of its letters came apart
+    # from the key before it, or the user read that one more Enter runs it.
+    _is_typed = False
     # When the last letter that did nothing came, until a save asks again.
     _stray_time = -inf
 
@@ -154,6 +157,33 @@ class FormKeys:
         breaks = last_name in (*names(*_WAITING), _LINE_FEED)
         after_break = breaks and pause < _BURST
         return Role.PASS_AFTER_BREAK if after_break else Role.PASS
+
+    def start_command(self, time: float) -> None:
+        """Forget the last command: its next key comes after this time.
+
+        Parameters
+        ----------
+        time : float
+            The time of the key that opens the command line.
+        """
+
+    def note_command(self, name: str, time: float, *, types: bool) -> bool:
+        """Keep a key of a command, and say whether it can run the command.
+
+        Only a command with a guard needs the answer. The first Enter does not
+        count if it can be a part of a paste. The line then asks for one more,
+        so a later Enter counts after a pause.
+
+        Parameters
+        ----------
+        name : str
+            The name that Textual gives the key.
+        time : float
+            The time of the key press.
+        types : bool
+            Whether the key adds a character to the command.
+        """
+        return True
 
     def ask(self, time: float) -> None:
         """Give the user the time to read what another save does.

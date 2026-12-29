@@ -25,7 +25,7 @@ from .closes import (
 from .look_test import page
 from .outline_test import TASK, THREE
 
-HINT = 'Press ctrl+q to quit.'
+HINT = 'Press ctrl+q to quit, or type :qa.'
 
 
 class GoUpTests(IsolatedAsyncioTestCase):
@@ -101,7 +101,7 @@ class GoUpTests(IsolatedAsyncioTestCase):
             await pilot.press('q')
             ret = shown(app, '#message').strip()
 
-        t.assertEqual(ret, 'Press f10 to quit.')
+        t.assertEqual(ret, 'Press f10 to quit, or type :qa.')
 
     async def test_footer(t) -> None:
         for label, steps, expected in (

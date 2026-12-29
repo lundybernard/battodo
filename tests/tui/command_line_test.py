@@ -37,8 +37,11 @@ STEPS = {
     'history': ('j', 'enter', 'i'),
     'help': ('j', 'enter', '?'),
 }
-HINT = ':  Commands: :q goes up, :h shows the help. escape closes this line.'
-QUIT = 'Press ctrl+q to quit.'
+HINT = (
+    ':  Commands: :q goes up, :qa quits, :h shows the help. escape closes the'
+    ' line.'
+)
+QUIT = 'Press ctrl+q to quit, or type :qa.'
 
 
 class State(NamedTuple):
@@ -136,7 +139,7 @@ class CommandLineTests(IsolatedAsyncioTestCase):
         # The name of an action or of a row is no command.
         texts = 'foo|qfoo|Q| q|3|[b]{x}|{quit}|app.quit|dismiss|go_up|help_x'
         # These commands do not exist yet.
-        later = 'qa|w|x|wq|q!|qa!'
+        later = 'w|x|wq|q!|qa!'
         for text in f'{texts}|{later}'.split('|'):
             with t.subTest(text):
                 keys = keys_of(f':{text}\n')
