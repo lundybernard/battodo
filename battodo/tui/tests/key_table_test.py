@@ -4,6 +4,7 @@ from unittest.mock import patch
 from ..key_table import (
     BOTTOM_ROWS,
     COMMANDS,
+    FORM_HELP_COMMANDS,
     TABLE,
     Act,
     Command,
@@ -72,6 +73,15 @@ class CommandsTests(TestCase):
         # Two rows with one name: the second one would never run.
         every = [name for each in COMMANDS.values() for name in each.names]
         ret = [name for name in every if every.count(name) > 1]
+        t.assertEqual(ret, [])
+
+    def test_form_help(t) -> None:
+        # The help would run a command with a guard at its first Enter.
+        ret = [
+            row
+            for row in FORM_HELP_COMMANDS
+                if COMMANDS[row].is_guarded
+        ]  # fmt: skip
         t.assertEqual(ret, [])
 
 

@@ -137,11 +137,11 @@ class FormScreen(CommandScreen):
         self._reduced = Static(Content(_REDUCED), id='reduced')
         self._reduced.display = False
         self._keys = FormKeys()
-        self._help = FormHelp(self._keys)
-        # The keys that came through a row. A key can come to the form alone,
-        # also while a line or a field has the focus: the key before it can
-        # give the focus.
-        self._received: WeakSet[Key] = WeakSet()
+        self._help = FormHelp(self._keys, self._commands)
+        # The keys and the pastes that came through a row. A key can come to
+        # the form alone, also while a line or a field has the focus: the key
+        # before it can give the focus.
+        self._received: WeakSet[Key | Paste] = WeakSet()
 
     def compose(self) -> ComposeResult:
         """The widgets of the screen. A form that is too high scrolls."""
@@ -197,8 +197,12 @@ class FormScreen(CommandScreen):
         The help has a row of its own, and a click on an open command line only
         closes the line.
         """
-        covers = self._help.is_open or self.is_commanding
-        return covers or self.is_fresh(key, after=after)
+        return self._takes_all or self.is_fresh(key, after=after)
+
+    @property
+    def _takes_all(self) -> bool:
+        """Whether the command line or the help takes each key and paste."""
+        return self.is_commanding or self._help.is_open
 
     def refuse_click(self) -> None:
         """Say that a click on the bottom row came too soon.
@@ -235,10 +239,9 @@ class FormScreen(CommandScreen):
     def on_paste(self, event: Paste) -> None:
         """Give an open command line, or the help, a paste that no line got.
 
-        A paste of a line comes here too. The command line is closed then, and
-        the help does nothing with it again.
+        A paste of a line comes here too.
         """
-        if self.is_commanding or self._help.is_open:
+        if self._takes_all and event not in self._received:
             self._rows[0].takes(event)
 
     def _takes_command(self, key: Key) -> bool:
@@ -275,8 +278,8 @@ class FormScreen(CommandScreen):
         The answer says whether the row, or the program, goes on with a key.
         A key can still wait for the row after the form is gone.
         """
+        self._received.add(event)
         if isinstance(event, Key):
-            self._received.add(event)
             self._note(event)
         if not (self.is_active and self.is_fresh(event)):
             self._keep_stray(event)
@@ -373,7 +376,8 @@ class FormScreen(CommandScreen):
         last_text = self.typed
         # The last command can be cut, and this one still runs.
         self._is_cut = False
-        action = self.take_command(event, runs=runs)
+        # No command of the help has a guard, so none asks for one more Enter.
+        action = self.take_command(event, runs=runs or self._help.is_open)
         ends = name in names('end_line')
         # The key can close the line, and the letters then did nothing.
         if ends or last_text or self.typed:
@@ -387,6 +391,16 @@ class FormScreen(CommandScreen):
             # The command asks for one more Enter.
             self._drop_question()
 
+    @property
+    def _active_commands(self) -> Mapping[str, str]:
+        """The commands of the help while it shows, or those of the form."""
+        return self._help.commands if self._help.is_open else self._commands
+
+    @property
+    def _active_hint(self) -> str:
+        """The row of `HEADINGS` that names the same commands."""
+        return 'help_commands' if self._help.is_open else self._commands_hint
+
     def _take_in_help(self, row: FormRow, event: Key | Paste) -> None:
         """Give a key or a paste to the help: none goes on to a row.
 
@@ -396,6 +410,8 @@ class FormScreen(CommandScreen):
         self._keep_stray(event)
         closes = self._help.take(event)
         self._say('' if closes else self._help_line)
+        if name in names('command'):
+            self.action_command()
         if is_quit(event) and not self._copy(name, row):
             self._quit_or_ask(name)
         # The question of a quit shows with the changed rows.
@@ -589,9 +605,10 @@ class FormScreen(CommandScreen):
 
         A key that stops a command opens nothing: the last row says that the
         command did not run. The help lists the keys of the line with the
-        focus, so without a focus the first line gets it.
+        focus, so without a focus the first line gets it. A command can come
+        while the help shows, and changes nothing then.
         """
-        if not self._is_cut:
+        if not (self._help.is_open or self._is_cut):
             if self.focused is None:
                 self.action_first_line()
             self._drop_question()
@@ -757,8 +774,15 @@ class FormScreen(CommandScreen):
         self._go_unchanged(self.dismiss, 'form_not_saved')
 
     def action_go_up(self) -> None:
-        """Do the same for a command, which names the one that drops."""
-        self._go_unchanged(self.dismiss, 'go_up_refused')
+        """Do the same for a command, which names the one that drops.
+
+        While the help shows, the command takes only the help away.
+        """
+        if self._help.is_open:
+            self._say('')
+            self._show_rows()
+        else:
+            self._go_unchanged(self.dismiss, 'go_up_refused')
 
     def action_drop(self) -> None:
         """Go back without a question, unless a key follows at once."""

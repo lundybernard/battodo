@@ -39,7 +39,7 @@ class CommandScreen(FreshScreen[None]):
 
     def __init__(self) -> None:
         super().__init__()
-        self._command_line = CommandLine(self._commands_hint)
+        self._command_line = CommandLine()
 
     @property
     def command_help(self) -> Block:
@@ -49,7 +49,16 @@ class CommandScreen(FreshScreen[None]):
     def action_command(self) -> None:
         """Open the command line, with no text."""
         self._is_moved = False
-        self._command_line.open('')
+        self._open_command('')
+
+    def _open_command(self, typed: str) -> None:
+        """Open the command line with a text, or an empty one."""
+        self._command_line.open(typed, self._active_hint)
+
+    @property
+    def _active_hint(self) -> str:
+        """The row of `HEADINGS` that names the active commands."""
+        return self._commands_hint
 
     def take_over(self, page: 'CommandScreen') -> None:
         """Go on with the command of a page that a write closed.
@@ -59,7 +68,7 @@ class CommandScreen(FreshScreen[None]):
         """
         page.close_command()
         self._is_moved = True
-        self._command_line.open(page.typed)
+        self._open_command(page.typed)
 
     @property
     def typed(self) -> str:
@@ -116,19 +125,24 @@ class CommandScreen(FreshScreen[None]):
 
     def _ask_command(self, line: str) -> None:
         """Open the last command again, and ask for one more Enter by `line`."""
-        self._command_line.open(self.typed)
+        self._open_command(self.typed)
         self._command_line.ask_again(line)
 
     def _action_of(self, typed: str) -> str:
         """The action of a command, or an empty text after a line of why."""
         row = command_row(typed)
-        if row in self._commands:
-            return self._commands[row]
+        if row in self._active_commands:
+            return self._active_commands[row]
         if typed:
             name = one_line(quoted(f':{typed}'))
             text = HEADINGS['command_not_here' if row else 'unknown_command']
             self._remark(text.format(typed=name, command=said('{command}')))
         return ''
+
+    @property
+    def _active_commands(self) -> Mapping[str, str]:
+        """The commands that act on what the screen shows now."""
+        return self._commands
 
     def _remark(self, line: str) -> None:
         """Show a line, until the screen takes another key."""
@@ -141,18 +155,18 @@ class CommandLine(Static):
 
     It never has the focus: the program gives it each key, so no key takes
     another way and passes an earlier one. While it is open, it takes each
-    click, so none of them acts on the screen. `hint` is the row of `HEADINGS`
-    that shows behind an empty command.
+    click, so none of them acts on the screen.
     """
 
     # The text behind the `:`. It stays after a close, until the next `open`.
     typed = ''
     # What asks for one more Enter behind the text, or '' for no question.
     _question = ''
+    # The row of `HEADINGS` that shows behind an empty command.
+    _commands_hint = ''
 
-    def __init__(self, hint: str) -> None:
+    def __init__(self) -> None:
         super().__init__(id='command')
-        self._commands_hint = hint
         self.display = False
 
     @property
@@ -160,8 +174,9 @@ class CommandLine(Static):
         """Whether the line shows."""
         return self.display
 
-    def open(self, typed: str) -> None:
-        """Show the line, with a text or an empty one."""
+    def open(self, typed: str, hint: str) -> None:
+        """Show the line with a text, or an empty one and the row `hint`."""
+        self._commands_hint = hint
         self._type(typed)
         self.display = True
         self.capture_mouse()

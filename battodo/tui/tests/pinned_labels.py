@@ -124,6 +124,9 @@ PINNED_HEADINGS = {
         ' {quit_and_drop} {show_help} (! drops a change). {end_edit} closes'
         ' the line.'
     ),
+    'help_commands': (
+        'Commands: {go_up} closes the help. {end_edit} closes the line.'
+    ),
     'unknown_command': (
         'Unknown command {typed}. Press {command} to see the commands.'
     ),

@@ -1,12 +1,12 @@
 """The help of a form: a widget module, as `forms.py` is."""
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 
 from textual.app import ComposeResult
 from textual.events import Key, Paste
 
 from .form_event import key_name
-from .key_table import names
+from .key_table import FORM_HELP_COMMANDS, names
 from .keys import FormKeys
 from .page_screen import BlockText, TextScroll
 from .task_page import Block
@@ -29,12 +29,13 @@ class FormHelp(TextScroll, can_focus=False):
 
     It never has the focus: the form gives it each key, so the line below it
     keeps the focus, and no key passes the help. `keys` holds the times of the
-    keys of the form.
+    keys of the form, and `commands` the action of each command of the form.
     """
 
-    def __init__(self, keys: FormKeys) -> None:
+    def __init__(self, keys: FormKeys, commands: Mapping[str, str]) -> None:
         super().__init__()
         self._keys = keys
+        self._form_commands = commands
         self._blocks = [
             BlockText(Block('', ()), id=part)
             for part in ('line-keys', 'field-keys', 'commands')
@@ -63,6 +64,15 @@ class FormHelp(TextScroll, can_focus=False):
         if self.is_open:
             self.display = False
             self.screen.refresh_bindings()
+
+    @property
+    def commands(self) -> dict[str, str]:
+        """The action of each command that acts while the help shows."""
+        return {
+            row: action
+            for row, action in self._form_commands.items()
+                if row in FORM_HELP_COMMANDS
+        }  # fmt: skip
 
     def take(self, event: Key | Paste) -> bool:
         """Take a key or a paste, and say whether it closes the help.

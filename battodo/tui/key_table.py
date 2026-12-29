@@ -310,6 +310,10 @@ COMMANDS = {
     ),
     'show_help': Command(('h', 'help'), 'show the keys of the page'),
 }
+# The rows of `COMMANDS` that act while the help covers a form: no other one
+# does. The help never asks for a second Enter, so a row with `is_guarded`
+# stays out.
+FORM_HELP_COMMANDS = ('go_up', 'show_help')
 # Each punctuation character, by the name that Textual gives its key: the one
 # of Unicode, but for six of them.
 _CHARACTERS = {

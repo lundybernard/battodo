@@ -134,9 +134,9 @@ HEADINGS = {
     'read_again': 'The source is read again.',
     'every_list': 'Every list shows.',
     'lists_of_view': 'The usual lists show again.',
-    # The command line: the hint behind an empty `:` on a page and in a form, the
-    # text for a command that no row of `COMMANDS` has, and the one for `:h` on
-    # the help itself.
+    # The command line: the hint behind an empty `:` on a page, in a form and
+    # in its help, the text for a command that no row of `COMMANDS` has, and
+    # the one for `:h` on the help of a page.
     # `said` puts a command in a name such as `{go_up}`.
     'page_commands': (
         'Commands: {go_up} goes up, {quit_all} quits, {show_help} shows the'
@@ -146,6 +146,9 @@ HEADINGS = {
         'Type {save_and_stay} {save_and_leave} {go_up} {drop} {quit_all}'
         ' {quit_and_drop} {show_help} (! drops a change). {end_edit} closes'
         ' the line.'
+    ),
+    'help_commands': (
+        'Commands: {go_up} closes the help. {end_edit} closes the line.'
     ),
     'unknown_command': (
         'Unknown command {typed}. Press {command} to see the commands.'
