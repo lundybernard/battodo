@@ -72,6 +72,13 @@ covered rows are the cost, and the message row says so when a change waits.
   > away, and the command that shows the help leaves it open. The key table
   > lists them, and the help names them last. Every other command does nothing
   > at its first `enter`, so none of them leaves a question behind.
+  >
+  > Amended 2026-12-29: `:q` quits the program on every screen, and the commands
+  > that only go up one page are gone. The owner expects `:q` to leave the
+  > program, as the key that quits does. In the help, `:q` has the guard of
+  > [ADR 0054](0034-library-door/0054-the-enter-of-a-quit-command-has-a-guard.md).
+  > After a change, it closes the help, and the rows show with the refusal. The
+  > keys of the help close it, as before.
 
 - The help shows only constants of the program, and no text of a task.
 - In a field, `?` is a character of the text, so the help needs an `escape`

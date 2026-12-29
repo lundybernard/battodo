@@ -25,6 +25,10 @@ the line, and the line asks for one more `enter`.
 The command that quits has the guard. The commands that go up one page and that
 show the help do not have it: they run at any `enter`, as their keys do.
 
+> Amended 2026-12-29: `:q` and `:q!` quit the program on every screen, with the
+> guard, and the commands that only go up one page are gone. The owner expects
+> `:q` to leave the program, as the key that quits does. The keys go back.
+
 ## Options considered
 
 ### A guard on the Enter of some commands (chosen)

@@ -89,8 +89,8 @@ a task under the cursor says so where there is none.
 | `y` | in a question: confirm it |
 | `n` or `escape` or `q` | in a question: go back |
 
-A `q` goes up one page, as `h` does, and never ends the program. On the home
-screen, it shows a line that names `ctrl+q` and `:qa`. Both end it.
+The key `q` goes up one page, as `h` does, and never ends the program. On the
+home screen, it shows a line that names `ctrl+q` and `:q`. Both end the program.
 
 On a task, the description of a subtask, open or ticked, stands in full below
 its line. The cursor never stands on a description. If one is longer than the
@@ -236,9 +236,10 @@ saved, the last row of the screen names the field and `ctrl+s`.
 On a line, `?` or the command `:h` shows the help of the form over its rows:
 the keys of the line, those of a field, and the commands. `escape`, `q` or `?`
 takes it away, and the keys that move or page scroll it. A `:` opens the
-command line there too. `:q` then takes the help away, and the form stays. `:h`
-leaves the help open. No other command does anything there, and the message row
-says so. Every other key, a paste and a click on the rows do nothing meanwhile.
+command line there too. `:q` quits as on a line: after a change, the help closes
+and the form stays. `:h` leaves the help open. No other command does anything
+there, and the message row says so. Every other key, a paste and a click on the
+rows do nothing meanwhile.
 The message row names the way back, and says so if a change waits. `ctrl+c` and
 `ctrl+q` work as on a line. After the help, the form is as before, but a save
 asks its question again. A key that comes before the rows show again does
@@ -430,36 +431,36 @@ command and press `enter`:
 
 | Command | What it does |
 | --- | --- |
-| `:q` | go back. On the home screen, say how to quit |
-| `:q!` | go up one page, and drop a change |
 | `:w` | save a change, and stay in the form |
-| `:x` or `:wq` | save a change, and go up one page |
-| `:qa` | quit |
-| `:qa!` | quit, and drop a change |
+| `:x` or `:wq` | save a change, and go back. At home, say how to quit |
+| `:q` or `:qa` | quit |
+| `:q!` or `:qa!` | quit, and drop a change |
 | `:h` or `:help` | show the keys of the page |
 
-In a form without a change, `:q` goes back and `:qa` quits. If something is
-changed, each of them leaves the form open, and the message row names the
-command that drops the change: `:q!` or `:qa!`. These two ask nothing. `:h`
-shows the help of the form, and does not change the form.
+`:q` quits on every page and in every form. If something in the form is changed,
+`:q` leaves the form open, and the message row names the command that drops the
+change: `:q!`, which asks nothing. No command drops a change and goes back: a
+second `escape` does. `:h` shows the help of the form, and does not change the
+form.
 
 `:x` and `:wq` do what `ctrl+s` does in the form, with the same refusals and the
 same questions. A form without a change goes back, and btodo writes nothing. The
 form that closes a task needs no change: `:x` closes the task with the outcome
-that shows. A page has nothing to save or to drop, so there `:x`, `:wq` and
-`:q!` do what `:q` does, and `:qa!` does what `:qa` does. `:w` does nothing on a
+that shows. A page has nothing to save or to drop, so there `:x` and `:wq` do
+what the key `q` does, and `:q!` does what `:q` does. `:w` does nothing on a
 page, and says so.
 
 `:w` saves in the same way, and the form of an edit then stays open. The top of
 the screen names each saved field with its new text, and the message row says
 that the change is saved. From then on, the form compares with the saved texts:
-`:q` and `escape` go back without a question, and a second `:w` without a new
-change writes nothing and says so. A `u` after `:w` still takes the last edit
-back. The form is then changed again, and the next save writes that text. The
-undo steps stay, unless another writer changed a field of the task meanwhile. If
-a field shows another text after the `:w` than you typed, such as a date with
-its hyphens or a description without its blank lines, `ctrl+s` counts after 1
-second, and a command that saves asks for a second `enter` until then.
+`:q` quits and `escape` goes back without a question, and a second `:w` without
+a new change writes nothing and says so. A `u` after `:w` still takes the last
+edit back. The form is then changed again, and the next save writes that text.
+The undo steps stay, unless another writer changed a field of the task
+meanwhile. If a field shows another text after the `:w` than you typed, such as
+a date with its hyphens or a description without its blank lines, `ctrl+s`
+counts after 1 second, and a command that saves asks for a second `enter` until
+then.
 
 A key that comes while the write of `:w` runs does nothing, unless it quits. A
 key right after such a key does nothing too, until a short pause, and the
@@ -481,7 +482,7 @@ A command needs its exact name. For another text, the message row says
 `Unknown command ':foo'. Press : to see the commands.` A question has no
 command line.
 
-A `:qa` waits for the end of a write, as `ctrl+q` does. A command that quits,
+A `:q` waits for the end of a write, as `ctrl+q` does. A command that quits,
 saves or drops does not run if its `enter` comes within 0.05 seconds of another
 key, or if all its letters come that fast, because a paste can look so. The
 command then stays, and the line asks you to press `enter` again. In a form, a
@@ -563,8 +564,8 @@ keys always work, such as `pagedown`. To page down with `ctrl+f` too, write
 The help lists the commands of the page below its keys, and the help of a form
 those of the form, then those that act in the help itself. Each line comes from
 `COMMANDS` in `key_table.py`: the names of a command, and the words that say
-what it does. To type `:quit` for `:qa` too, change `('qa',)` to
-`('qa', 'quit')` in the row `quit_all`. The command line and the help then
+what it does. To type `:quit` for `:q` too, change `('q', 'qa')` to
+`('q', 'qa', 'quit')` in the row `quit_all`. The command line and the help then
 follow. Commands that do the same on a page share one line, with the words of
 the first one in `COMMANDS`. A command that does nothing there has no line.
 After a change of the words, `test_help` in `tests/tui/look_test.py` and

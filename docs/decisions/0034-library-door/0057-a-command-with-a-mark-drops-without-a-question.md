@@ -16,6 +16,11 @@ The refusal of the command without the `!` names it. Each of them has the guard
 on its `enter` ([ADR 0054](0054-the-enter-of-a-quit-command-has-a-guard.md)), and
 a key right after the `enter` stops it.
 
+> Amended 2026-12-29: `:q` and `:q!` quit the program on every screen, and the
+> commands that only go up one page are gone. The owner expects `:q` to leave
+> the program, as the key that quits does. A second `escape` still drops the
+> change and goes up one page.
+
 ## Options considered
 
 ### A command of its own, without a question (chosen)
