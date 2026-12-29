@@ -66,6 +66,13 @@ covered rows are the cost, and the message row says so when a change waits.
 ## Consequences
 
 - A new key of a line does nothing in the help until it gets a rule there.
+
+  > Amended 2026-12-29: a `:` opens the command line in the help too, and two
+  > kinds of command act there. The command that goes up takes only the help
+  > away, and the command that shows the help leaves it open. The key table
+  > lists them, and the help names them last. Every other command does nothing
+  > at its first `enter`, so none of them leaves a question behind.
+
 - The help shows only constants of the program, and no text of a task.
 - In a field, `?` is a character of the text, so the help needs an `escape`
   first.

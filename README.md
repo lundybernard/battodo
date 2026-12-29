@@ -233,15 +233,18 @@ form names `enter`. `ctrl+s` saves from a line and from a field. An `enter`
 never saves a form. If a key takes you out of a field with a change that is not
 saved, the last row of the screen names the field and `ctrl+s`.
 
-On a line, `?` shows the help of the form over its rows: the keys of the line,
-those of a field, and the commands. `escape`, `q` or `?` takes it away, and the
-keys that move or page scroll it. Every other key, a paste and a click on the
-rows do nothing meanwhile. The message row names the way back, and says so if a
-change waits. `ctrl+c` and `ctrl+q` work as on a line. After the help, the form
-is as before, but a save asks its question again. A key that comes before the
-rows show again does nothing. A key right after such a key does nothing too,
-until a short pause, and the message row says so. In a field, `?` is a character
-of your text: press `escape` first, then `?`.
+On a line, `?` or the command `:h` shows the help of the form over its rows:
+the keys of the line, those of a field, and the commands. `escape`, `q` or `?`
+takes it away, and the keys that move or page scroll it. A `:` opens the
+command line there too. `:q` then takes the help away, and the form stays. `:h`
+leaves the help open. No other command does anything there, and the message row
+says so. Every other key, a paste and a click on the rows do nothing meanwhile.
+The message row names the way back, and says so if a change waits. `ctrl+c` and
+`ctrl+q` work as on a line. After the help, the form is as before, but a save
+asks its question again. A key that comes before the rows show again does
+nothing. A key right after such a key does nothing too, until a short pause,
+and the message row says so. In a field, `?` is a character of your text: press
+`escape` first, then `?`.
 
 On a line, `u` or `ctrl+z` undoes the last edit of the form, and `ctrl+r` or
 `ctrl+y` redoes the edit that you undid. One step is all that you change in a
@@ -285,7 +288,9 @@ arrives alone counts as `enter`, and a line feed never does. If your own
 you to press `enter` again. The same time holds for `ctrl+s`, on every line
 and in every field. A `ctrl+s` that you hold saves once. A click on the line of
 the keys does nothing in the first half second of a form, and in the first half
-second after its help. The last row of the screen then says to wait.
+second after its help. The last row of the screen then says to wait. A question
+in the message row goes, so its key asks again. A question that shows above the
+form stays in view.
 
 If you changed a field, the first `ctrl+c` or `ctrl+q` does not quit. The form
 says that a change is not saved, and a second press quits without it. A key
@@ -435,8 +440,8 @@ command and press `enter`:
 
 In a form without a change, `:q` goes back and `:qa` quits. If something is
 changed, each of them leaves the form open, and the message row names the
-command that drops the change: `:q!` or `:qa!`. These two ask nothing. A form
-has no `:h`, and the message row says so.
+command that drops the change: `:q!` or `:qa!`. These two ask nothing. `:h`
+shows the help of the form, and does not change the form.
 
 `:x` and `:wq` do what `ctrl+s` does in the form, with the same refusals and the
 same questions. A form without a change goes back, and btodo writes nothing. The
@@ -540,6 +545,7 @@ This table names the place of each kind of change in `battodo/tui/`:
 | a heading or the columns of the help | `help_page.py` |
 | the message row in the help of a form | `HEADINGS` in `labels.py` |
 | the keys that close or scroll the help of a form | `form_help.py` |
+| the commands in the help of a form | `FORM_HELP_COMMANDS` in `key_table.py` |
 | the rows that lead the help of a form | `_FIRST` in `help_page.py` |
 
 A line of `TABLE` starts with the keys of an action. To complete a task with
@@ -555,15 +561,19 @@ keys always work, such as `pagedown`. To page down with `ctrl+f` too, write
 `('ctrl+f',)` in place of `()` in the line `page_down`.
 
 The help lists the commands of the page below its keys, and the help of a form
-those of the form. Each line comes from `COMMANDS` in `key_table.py`: the names
-of a command, and the words that say what it does. To type `:quit` for `:qa`
-too, change `('qa',)` to `('qa', 'quit')` in the row `quit_all`. The command
-line and the help then follow. Commands that do the same on a page share one
-line, with the words of the first one in `COMMANDS`. A command that does nothing
-there has no line. After a change of the words, `test_help` in
-`tests/tui/look_test.py` and `test_commands` in `tests/tui/help_test.py` need
-the new ones. After a change of a name or of the words, change the table of
-commands above too: no test reads it.
+those of the form, then those that act in the help itself. Each line comes from
+`COMMANDS` in `key_table.py`: the names of a command, and the words that say
+what it does. To type `:quit` for `:qa` too, change `('qa',)` to
+`('qa', 'quit')` in the row `quit_all`. The command line and the help then
+follow. Commands that do the same on a page share one line, with the words of
+the first one in `COMMANDS`. A command that does nothing there has no line.
+After a change of the words, `test_help` in `tests/tui/look_test.py` and
+`test_commands` in `tests/tui/help_test.py` need the new ones. After a change of
+a name or of the words, change the table of commands above too: no test reads
+it. After a change of `FORM_HELP_COMMANDS`, change the row `help_commands` of
+`HEADINGS` too: it is the hint behind an empty `:` in that help. `test_content`
+in `tests/tui/form_help_test.py` and the tests in
+`tests/tui/form_help_command_test.py` name the commands of the list.
 
 `BOTTOM_ROWS` has one row for each screen, and a form has three: `form` for a
 line, `field` for the edit of a field, and `form_help` for its help. A row holds

@@ -33,7 +33,8 @@ project template, so its design rules are stricter than its size suggests.
   `names`, and a hint by `said`. A new command is one row of `COMMANDS` in
   `key_table.py`, one entry in `_commands` of each page that takes it, and of
   `FormScreen` if the forms take it, and one row of `PINNED_COMMANDS` in
-  `tests/pinned_keys.py`. A command with a line of its own in the help also
+  `tests/pinned_keys.py`. `FORM_HELP_COMMANDS` names the commands that act in
+  the help of a form. A command with a line of its own in the help also
   has that line in `test_commands` and its row in `test_shipped_commands` of
   `tests/tui/help_test.py`, and the line in `HELP` of `tests/tui/look_test.py`.
   `tests/tui/look_test.py` pins the text of the screens: see `README.md`,
@@ -330,7 +331,7 @@ neither reason can go stale, and nothing reports it.
   | Every form, a line with a choice | `form_choice` |
   | Every form, an undo and a redo on a line | `form_undo` |
   | Every form, its command line | `form_command` |
-  | Every form, its help | `form_help` |
+  | Every form, its help | `form_help`, `form_help_command` |
   | Every form, a command that saves or drops, also on a page | `save_command` |
   | Every form, a command that saves and keeps it open | `write_command` |
   | Every form, its methods without an application | `form_screen` |
