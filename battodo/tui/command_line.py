@@ -63,7 +63,7 @@ class CommandScreen(FreshScreen[None]):
         """The action of a command, or an empty text after a line of why."""
         row = command_row(typed)
         if row:
-            return self._commands[row]
+            return self._commands.get(row, '')
         if typed:
             name = one_line(quoted(f':{typed}'))
             text = HEADINGS['unknown_command']

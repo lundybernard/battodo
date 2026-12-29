@@ -120,6 +120,9 @@ PINNED_HEADINGS = {
         'Unknown command {typed}. Press {command} to see the commands.'
     ),
     'help_shows': 'This page is the help. {go_up} goes back.',
+    'command_again': 'Press {end_line} again to run it.',
+    'command_not_here': 'On this screen, {typed} does nothing.',
+    'command_paste': 'Nothing is pasted: type the command.',
     'no_source': (
         "'{path}' is not a btodo source: run btodo init, or correct source_dir"
     ),
