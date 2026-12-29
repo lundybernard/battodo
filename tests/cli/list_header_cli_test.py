@@ -10,6 +10,7 @@ from .failed_write_cli_test import run_on
 from .journal_list_name_cli_test import BAD_NAMES
 from .journal_read_cli_test import A_LIST, ANOTHER_LIST, an_imported_source
 from .move_failure_cli_test import make_read_only
+from .read_output_cli_test import pin_clock
 
 A_NEW_LIST = '# a-new-list\n\n## Open\n'
 PARKED = A_LIST.replace('## Open', '<!-- battodo:parked -->\n\n## Open')
@@ -164,6 +165,7 @@ class ListUpdateTests(TestCase):
             t.assertEqual((err, code), ('', None))
 
     def test_view(t) -> None:
+        pin_clock(t)
         before = run_on(t.source, 'view', '--all')
 
         with t.subTest('a parked list goes'):

@@ -9,6 +9,7 @@ from tests.environment import ACTOR_VAR, SOURCE_VAR
 from tests.sources import held, source_dir
 
 from .cli_runner import run_cli
+from .read_output_cli_test import pin_clock
 
 
 class AuthorTests(TestCase):
@@ -60,6 +61,7 @@ class AuthorTests(TestCase):
         getpwuid.assert_called_once_with(geteuid())
 
     def test_refused(t) -> None:
+        pin_clock(t)
         before = held(t.source)
 
         with t.subTest('a write stops, and writes nothing'):
