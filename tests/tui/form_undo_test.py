@@ -1,5 +1,6 @@
 """End-to-end tests of an undo and a redo of an edit, on a line of a form."""
 
+from threading import Event
 from typing import Any
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import patch
@@ -7,15 +8,18 @@ from unittest.mock import patch
 from textual.events import AppBlur, AppFocus, Key, Paste
 from textual.pilot import Pilot
 
+from battodo.tui.form_page import FormPage
+from battodo.tui.outcome import Outcome
 from tests.sources import source_dir, write
 
 from .apps import painted, shown, todo_app
-from .closes import after_real_keys, no_quiet_time, unchanged
+from .closes import after_real_keys, no_quiet_time, unchanged, until
 from .form_fields import (
     edit,
     focused,
     forms,
     in_field,
+    labels,
     no_burst,
     not_saved,
     send,
@@ -35,6 +39,8 @@ TEXT_UNDONE = 'The edit of Description is undone. ctrl+r redoes it.'
 TEXT_REDONE = 'The edit of Description is redone. u undoes it.'
 NO_UNDO = 'This form has no edit to undo.'
 NO_REDO = 'This form has no edit to redo.'
+# The task after a change of its title and its due date by another writer.
+THEIRS = '- [ ] A chore [ID:ab12cd] [DUE:2026-10-01]'
 
 
 class UndoTests(IsolatedAsyncioTestCase):
@@ -472,6 +478,121 @@ class UndoTests(IsolatedAsyncioTestCase):
                     texts.append(typed(app)[-1])
 
             t.assertEqual(texts, ['xOnez', 'xOne', 'xOne'])
+
+
+class NewTextTests(IsolatedAsyncioTestCase):
+    """End-to-end tests for the edits of a form after a refused save."""
+
+    maxDiff = None
+
+    def setUp(t) -> None:
+        t.source = source_dir(t)
+        write(t.source, 'a-list', TASK, '      One')
+        no_quiet_time(t)
+        no_burst(t)
+
+    async def test_steps(t) -> None:
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press(*TASK_FORM)
+            await change(pilot, 'x')
+            await pilot.press('j')
+            await change(pilot, 'y')
+            # An edit of the title is left to undo, and one of `Due` to redo.
+            await pilot.press('u')
+            write(t.source, 'a-list', THEIRS, '      One')
+            await send(pilot)
+            await unchanged(pilot)
+            ret = [typed(app)[:2]]
+            for key in ('ctrl+r', 'u'):
+                _, line = await after(pilot, key)
+                ret.append([*typed(app)[:2], line])
+
+        texts = ['A taskx', '2026-10-01']
+        t.assertEqual(ret, [texts, [*texts, NO_REDO], [*texts, NO_UNDO]])
+
+    async def test_click(t) -> None:
+        clicked = Event()
+        send_page = FormPage.write
+
+        def send_after_click(page: FormPage[Any]) -> Outcome:
+            clicked.wait(10)
+            return send_page(page)
+
+        t.enterContext(
+            patch.object(
+                FormPage, 'write', autospec=True, side_effect=send_after_click
+            )
+        )
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press(*TASK_FORM)
+            await change(pilot, 'x')
+            write(t.source, 'a-list', THEIRS, '      One')
+            await pilot.press('ctrl+s')
+            await until(lambda: app._session.writes)
+            await pilot.click(app.screen.query('FormField')[1])
+            edits = in_field(app)
+            clicked.set()
+            await unchanged(pilot)
+            due = await after(pilot, 'u', 1)
+
+        t.assertTrue(edits)
+        t.assertEqual(due, ('2026-10-01', NO_UNDO))
+
+    async def test_box(t) -> None:
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press(*DESCRIPTION)
+            await change(pilot, 'x')
+            write(t.source, 'a-list', TASK, '      Two')
+            await send(pilot)
+            await unchanged(pilot)
+            await edit(pilot)
+            texts = []
+            for key in ('ctrl+z', 'y', 'ctrl+z'):
+                await pilot.press(key)
+                texts.append(typed(app)[-1])
+
+        t.assertEqual(texts, ['Onex', 'Onexy', 'Onex'])
+
+    async def test_parent(t) -> None:
+        for name in ('a new subtask', 'a note'):
+            with t.subTest(name):
+                write(t.source, 'a-list', TASK, '      One')
+                app = todo_app(t, t.source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press(*FIELDS[name], 'x', 'escape')
+                    write(t.source, 'a-list', THEIRS, '      One')
+                    await send(pilot)
+                    await unchanged(pilot)
+                    ret = await after(pilot, 'u')
+
+                t.assertEqual(ret, ('x', NO_UNDO))
+
+    async def test_kept(t) -> None:
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press(*TASK_FORM, 'j')
+            await change(pilot, 'x')
+            await send(pilot)
+            await unchanged(pilot)
+            refused = labels(app)[1]
+            ret = [await after(pilot, key, 1) for key in ('u', 'ctrl+r')]
+
+        t.assertEqual(refused, 'Due !')
+        t.assertEqual(
+            ret,
+            [
+                ('', DUE_UNDONE),
+                ('x', 'The edit of Due is redone. u undoes it.'),
+            ],
+        )
 
 
 async def change(pilot: Pilot[None], *keys: str) -> None:
