@@ -291,9 +291,12 @@ class FormKeysTests(TestCase):
                 t.assertEqual(t.keys._missed_time, kept)
 
     def test_start_command(t) -> None:
-        t.keys._is_typed = True
+        t.keys._is_typed = t.keys._is_asked = True
+
         t.keys.start_command(5.0)
-        t.assertEqual((t.keys._last_time, t.keys._is_typed), (5.0, False))
+
+        t.assertEqual(t.keys._last_time, 5.0)
+        t.assertEqual((t.keys._is_typed, t.keys._is_asked), (False, False))
 
         for label, stray, expected in (
             ('a letter 2 seconds before', 3.0, False),

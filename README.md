@@ -485,12 +485,14 @@ command line.
 A `:q` waits for the end of a write, as `ctrl+q` does. A command that quits,
 saves or drops does not run if its `enter` comes within 0.05 seconds of another
 key, or if all its letters come that fast, because a paste can look so. The
-command then stays, and the line asks you to press `enter` again. In a form, a
-key within 0.05 seconds after the `enter` of `:w`, `:x`, `:wq`, `:q!` or `:qa!`
-stops the command. The message row says so, unless that key goes back, quits, or
-opens the line again. If a write closes the page while you type a command, the
-text goes on in the page below, and the line asks for a second `enter` there
-too. If the end of a write opens a question, the question closes the line.
+command then stays, and the line asks you to press `enter` again. A command that
+you change after the question is a new command: the question goes, and the new
+command can ask again. In a form, a key within 0.05 seconds after the `enter` of
+`:w`, `:x`, `:wq`, `:q!` or `:qa!` stops the command. The message row says so,
+unless that key goes back, quits, or opens the line again. If a write closes the
+page while you type a command, the text goes on in the page below, and the line
+asks for a second `enter` there too. If the end of a write opens a question, the
+question closes the line.
 
 In the form that closes a task, a save within 2 seconds after the `enter` of a
 command asks for the save key once more, unless that command sent the form. So

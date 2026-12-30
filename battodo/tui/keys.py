@@ -84,6 +84,9 @@ class FormKeys:
     # Whether the next Enter can run a command: one of its letters came apart
     # from the key before it, or the user read that one more Enter runs it.
     _is_typed = False
+    # Whether an Enter came for the command as it stands. If the line is still
+    # open, it asks for one more.
+    _is_asked = False
     # When the last letter that did nothing came, until a save asks again.
     _stray_time = -inf
     # When the last key came that the form did not take.
@@ -204,7 +207,8 @@ class FormKeys:
         time : float
             The time of the key that opens the command line.
         """
-        self._last_time, self._is_typed = time, False
+        self._last_time = time
+        self._is_typed = self._is_asked = False
         self._follows_stray = time - self._stray_time < _STRAY
         self._held_back = -inf
 
@@ -213,7 +217,8 @@ class FormKeys:
 
         Only a command with a guard needs the answer. The first Enter does not
         count if it can be a part of a paste. The line then asks for one more,
-        so a later Enter counts after a pause.
+        so a later Enter counts after a pause. A key that changes the command
+        starts the guard again.
 
         Parameters
         ----------
@@ -227,14 +232,19 @@ class FormKeys:
         is_apart = time - self._last_time >= _BURST
         role = self.role(name, time)
         if name not in names('end_line'):
-            self._is_typed = self._is_typed or (types and is_apart)
+            if self._is_asked and (types or name == 'backspace'):
+                # The key starts a new command, as the `:` that opens the line.
+                self._is_typed = self._is_asked = False
+            else:
+                self._is_typed = self._is_typed or (types and is_apart)
             # The key takes the question off the line: a save asks again.
             self._held_back = -inf
             return False
         runs = role is Role.END and self._is_typed
         # An Enter that runs nothing is a line break, so the next one is no
         # repeat of it.
-        self._last_name, self._is_typed = _LINE_FEED, True
+        self._last_name = _LINE_FEED
+        self._is_typed = self._is_asked = True
         if time - self._held_back < REPEAT:
             # The Enter can come from a key that the user holds.
             self._held_back = time

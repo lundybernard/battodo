@@ -28,6 +28,10 @@ show the help do not have it: they run at any `enter`, as their keys do.
 > Amended 2026-12-29: `:q` and `:q!` quit the program on every screen, with the
 > guard, and the commands that only go up one page are gone. The owner expects
 > `:q` to leave the program, as the key that quits does. The keys go back.
+>
+> Amended 2026-12-29: the question stands for the command as typed. A command
+> that changes after the question is a new command, and its guard starts again.
+> An answer to one command never runs another one.
 
 ## Options considered
 
