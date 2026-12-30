@@ -420,7 +420,7 @@ class LineTests(TestCase):
         )
         with t.subTest('a key that stops a command'):
             form = line_form()
-            form._is_cut = True
+            form._key_wait.is_cut = True
             key = form._line_key(Key('j', 'j'), Role.PASS)
 
             ret = form._line_hint(key)

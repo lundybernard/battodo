@@ -8,7 +8,8 @@ from unittest.mock import Mock, PropertyMock, call, create_autospec, patch
 
 from textual.events import Key, Paste
 
-from battodo.tui.forms import FormScreen, HeldKey, Role
+from battodo.tui.forms import FormScreen, Role
+from battodo.tui.held_key import HeldKey
 from battodo.tui.tests.pinned_labels import pin_labels
 from tests.pinned_keys import PINNED, pin_keys
 from tests.tui.form_screen_test import a_letter, form_field, receiving_form
@@ -122,7 +123,8 @@ class ReceiveTests(TestCase):
             (line,) = form._rows
             line.is_edited = False
             start = Mock(spec=[], side_effect=lambda: started(line))
-            form._held = HeldKey(Mock(spec=TimerHandle), start)
+            timer = Mock(spec=TimerHandle)
+            form._key_wait._held = HeldKey(timer, start)
 
             ret = form._receive(field, letter)
 
@@ -179,14 +181,14 @@ class ReceiveTests(TestCase):
             for ends in (True, False):
                 with t.subTest('a held save of a paste', role=role, ends=ends):
                     form, field = receiving_form(role), form_field()
-                    form._held = timer, action = held()
+                    form._key_wait._held = timer, action = held()
                     form._ends = ends
                     form._broken = (field, (1, 1))
 
                     form._receive(field, letter)
 
                     timer.cancel.assert_called_once_with()
-                    t.assertIsNone(form._held)
+                    t.assertIsNone(form._key_wait._held)
                     t.assertEqual(
                         form._broken, (field, (3, 3)) if ends else None
                     )
@@ -202,13 +204,14 @@ class ReceiveTests(TestCase):
             with t.subTest('a held save', role=role, writes=writes):
                 form = receiving_form(role)
                 form._session.writes = writes
-                form._held = pair = timer, action = held()
+                form._key_wait._held = pair = timer, action = held()
 
                 form._receive(form_field(), letter)
 
                 t.assertEqual(action.call_count, count)
                 t.assertEqual(timer.cancel.call_count, count)
-                t.assertIs(form._held, None if count else pair)
+                left = None if count else pair
+                t.assertIs(form._key_wait._held, left)
 
         for role in Role:
             with t.subTest('no held save', role=role):
@@ -217,7 +220,7 @@ class ReceiveTests(TestCase):
 
                 form._receive(field, letter)
 
-                t.assertIsNone(form._held)
+                t.assertIsNone(form._key_wait._held)
                 t.assertEqual(form._broken, (field, (1, 1)))
 
         # During a write, the form takes only a key that quits.
@@ -533,7 +536,8 @@ class SettleTests(TestCase):
                     setattr(owner, action, waits)
                     # This key waits, and the next one settles it.
                     form._receive(field, event)
-                    before, is_held = waits.call_count, bool(form._held)
+                    before = waits.call_count
+                    is_held = form._key_wait._held is not None
                     form._keys.role.return_value = next_role
                     form._session.writes = writes
 

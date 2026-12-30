@@ -22,7 +22,7 @@ from .form_help import FormHelp
 from .form_page import FormPage
 from .form_rows import FormRows
 from .fresh_screen import bound, wait_hint
-from .held_key import HeldKey
+from .held_key import KeyWait
 from .key_table import BOTTOM_ROWS, command_row, names, said, shown_key
 from .keys import FormKeys, Role
 from .labels import HEADINGS
@@ -32,8 +32,6 @@ from .outcome import Outcome
 from .page_screen import KeyFooter, PageScreen
 from .session import Session
 
-# The role of a key shows that the key before it was a part of a paste.
-_TEXT_ROLES = (Role.PASS_AFTER_BREAK, Role.BREAK, Role.LINE)
 # The action of each row of the key table that `FormScreen` binds.
 _ACTIONS = {
     'next_field': 'next_field',
@@ -65,12 +63,6 @@ class FormScreen(CommandScreen):
     }
     _commands_hint = 'form_commands'
     kind = 'form'
-    # The key that waits for the text of a paste.
-    _held: HeldKey | None = None
-    # The same, for the last Enter that ran a command.
-    _held_command: HeldKey | None = None
-    # Whether the last key came too soon after that Enter, so nothing ran.
-    _is_cut = False
     # Whether the last key can be a line break: a key of `save` is none.
     _ends = False
     # The place where a line break of a paste waits for the text after it.
@@ -117,6 +109,8 @@ class FormScreen(CommandScreen):
         self._rows = FormRows(page.fields, self._receive)
         self._keys = FormKeys()
         self._help = FormHelp(self._keys, self._rows, self._commands)
+        # What a key asks for acts on the rows, so the help closes first.
+        self._key_wait = KeyWait(self._keys, self._help.close)
         self._fields = FieldsPane(page, self._rows, self._help)
         # The keys and the pastes that came through a row. A key can come to
         # the form alone, also while a line or a field has the focus: the key
@@ -218,12 +212,7 @@ class FormScreen(CommandScreen):
     def _takes_command(self, key: Key) -> bool:
         """Whether a key that came to the form alone belongs to a command."""
         opens = key.key in names('command') and not self._edits
-        return self.is_commanding or opens or self._holds_command
-
-    @property
-    def _holds_command(self) -> bool:
-        """Whether the key that waits ended a command."""
-        return self._held is not None and self._held is self._held_command
+        return self.is_commanding or opens or self._key_wait.is_command
 
     def _keep_stray(self, event: Key | Paste) -> None:
         """Keep an event that did nothing, if it is a text."""
@@ -261,7 +250,7 @@ class FormScreen(CommandScreen):
         """
         is_typed = isinstance(event, Key) and not is_quit(event)
         if is_typed and self._keys.ends_wait(event.time):
-            self._act()
+            self._key_wait.act()
 
     def _take(self, row: FormRow, event: Key | Paste) -> bool:
         """Do what `_receive` says, once the form has the event."""
@@ -297,7 +286,7 @@ class FormScreen(CommandScreen):
             once=quits and self._asked == 'quit',
         )
         self._settle(row, role)
-        if self._is_cut:
+        if self._key_wait.is_cut:
             self.note_stray(event.time)
         if self._session.writes:
             self._lose(event)
@@ -372,8 +361,6 @@ class FormScreen(CommandScreen):
             self._say(said(HEADINGS['command_paste']))
             return
         last_text = self.typed
-        # The last command can be cut, and this one still runs.
-        self._is_cut = False
         # A command that the help does not take says so at its first Enter.
         action = self.take_command(
             event,
@@ -386,8 +373,7 @@ class FormScreen(CommandScreen):
         if ends and not self.is_commanding:
             self._keys.end_command(name)
         if action:
-            getattr(self, f'action_{action}')()
-            self._held_command = self._held
+            self._key_wait.run_command(getattr(self, f'action_{action}'))
         if ends and self.is_commanding:
             # The command asks for one more Enter.
             self._drop_question()
@@ -534,7 +520,7 @@ class FormScreen(CommandScreen):
 
         A key that stops a command can do something too.
         """
-        if self._is_cut:
+        if self._key_wait.is_cut:
             return said(HEADINGS['command_cut'])
         if key.role is Role.BREAK and key.name in names('save'):
             return self._page.save_again(said('{save}'))
@@ -566,7 +552,7 @@ class FormScreen(CommandScreen):
         command did not run. A command can come while the help shows, and
         changes nothing then.
         """
-        if not (self._help.is_open or self._is_cut):
+        if not (self._help.is_open or self._key_wait.is_cut):
             self._drop_question()
             self._say(self._fields.open_help())
 
@@ -603,7 +589,7 @@ class FormScreen(CommandScreen):
 
     def action_edit_line(self) -> None:
         """Edit the line, unless the next key shows that this one was text."""
-        self._hold(partial(self._edit_from, self.focused))
+        self._key_wait.hold(partial(self._edit_from, self.focused))
 
     def _edit_from(self, line: Widget | None) -> None:
         """Edit `line`, unless a click moved the focus during the wait."""
@@ -612,7 +598,7 @@ class FormScreen(CommandScreen):
 
     def action_end_after_wait(self) -> None:
         """End the edit, unless the next key shows that this one was text."""
-        self._hold(self.action_end_edit)
+        self._key_wait.hold(self.action_end_edit)
 
     def action_end_edit(self) -> None:
         """Go from a field to its line, and keep the text."""
@@ -638,14 +624,9 @@ class FormScreen(CommandScreen):
 
         A key that does nothing leaves the timer to run.
         """
-        self._is_cut = self._holds_command and role in _TEXT_ROLES
-        if self._held and role in _TEXT_ROLES:
-            self._held.drop()
-            self._held = None
+        if self._key_wait.settle(role):
             self._drop_question()
             self._broken = (row, row.selection) if self._ends else None
-        elif role is not Role.DROP:
-            self._act()
 
     def _end_line(self, row: FormRow, event: Key | Paste, role: Role) -> None:
         """Put a space for the last line break, if `event` is more text.
@@ -698,7 +679,7 @@ class FormScreen(CommandScreen):
 
     def action_quit_and_drop(self) -> None:
         """Quit without a question, unless a key follows at once."""
-        self._hold(self._quit)
+        self._key_wait.hold(self._quit)
 
     def action_save_and_leave(self) -> None:
         """Send the form as the save key does, or go back without a change.
@@ -706,7 +687,7 @@ class FormScreen(CommandScreen):
         A form that btodo can write without a change, such as a close, is sent.
         """
         if not self._rows.is_changed and self._filled.lack:
-            self._hold(self.dismiss)
+            self._key_wait.hold(self.dismiss)
         else:
             self._send_by_command(stays=False)
 
@@ -771,18 +752,7 @@ class FormScreen(CommandScreen):
 
     def action_send(self, *, stays: bool = False) -> None:
         """Send the form, unless the next key shows that this one was text."""
-        self._hold(partial(self._send, stays=stays))
-
-    def _hold(self, action: Callable[[], object]) -> None:
-        """Do `action` after the wait for the text of a paste."""
-        self._held = HeldKey.start(self._keys.wait, action, self._act)
-
-    def _act(self) -> None:
-        """Do what waits, if anything does, and only once."""
-        if self._held:
-            self._help.close()
-            held, self._held = self._held, None
-            held.act()
+        self._key_wait.hold(partial(self._send, stays=stays))
 
     def _send(self, *, stays: bool) -> None:
         """Send the form, or say what it needs first."""

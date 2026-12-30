@@ -101,7 +101,8 @@ async def send(pilot: Pilot[None], key: str = 'ctrl+s') -> None:
 
 async def sent(pilot: Pilot[None], form: Screen[Any]) -> None:
     """Wait until no key waits in `form`, and for the write after it."""
-    await until(lambda: getattr(form, '_held', None) is None)
+    wait = getattr(form, '_key_wait', None)
+    await until(lambda: getattr(wait, '_held', None) is None)
     await pilot.pause()
     await settled(pilot)
 

@@ -615,7 +615,7 @@ WAITS = (
 
 async def waiting_key(form: Any) -> None:
     """Wait until a key of `form` waits for the text of a paste."""
-    await until(lambda: form._held is not None)
+    await until(lambda: form._key_wait._held is not None)
 
 
 def click_line(app: App[None], place: int) -> None:
@@ -816,7 +816,7 @@ class StallTests(IsolatedAsyncioTestCase):
                     app.post_message(key_at(start + count / 4, key))
                 if not stalls:
                     await pilot.pause()
-                    await until(lambda: form._held is None)
+                    await until(lambda: form._key_wait._held is None)
                 app.post_message(key_at(start + 0.0625, name))
                 await pilot.pause()
             await unchanged(pilot)
