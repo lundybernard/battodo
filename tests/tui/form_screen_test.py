@@ -1,12 +1,15 @@
 """Tests of the methods of a form, without a running application."""
 
+from collections.abc import Iterable
 from functools import partial
+from itertools import chain
 from math import inf
 from operator import attrgetter
 from typing import Any
 from unittest import IsolatedAsyncioTestCase, TestCase
 from unittest.mock import Mock, call, create_autospec, patch, sentinel
 
+from textual.actions import parse
 from textual.app import App
 from textual.events import Key, Paste
 from textual.geometry import Region
@@ -14,7 +17,15 @@ from textual.widget import Widget
 
 from battodo.tui.form_box import FormBox, FormScroll
 from battodo.tui.form_field import Field, FormField
-from battodo.tui.forms import FormKeys, FormPage, FormScreen, Role, Session
+from battodo.tui.forms import (
+    _ACTIONS,
+    FormKeys,
+    FormPage,
+    FormScreen,
+    Role,
+    Session,
+)
+from battodo.tui.line_key import _CHOICE_MOVES, _MOVES, _WAITING
 from battodo.tui.tests.pinned_labels import pin_labels
 from tests.pinned_keys import PINNED, pin_keys
 
@@ -86,6 +97,32 @@ def set_mark(form: Any, name: str, value: object) -> None:
     for part in owner:
         form = getattr(form, part)
     setattr(form, attribute, value)
+
+
+class ActionTests(TestCase):
+    """Contract tests for the actions of battodo.tui.forms.FormScreen.
+
+    A key or a command finds its action by a text, so no type checker sees a
+    wrong one.
+    """
+
+    def test_actions(t) -> None:
+        table: Iterable[str]
+        for label, table in (
+            ('a key on a line', _MOVES.values()),
+            ('a key on a choice', _CHOICE_MOVES.values()),
+            ('a key that waits', chain.from_iterable(_WAITING.values())),
+            ('a command', FormScreen._commands.values()),
+            ('a binding', _ACTIONS.values()),
+        ):
+            for action in table:
+                with t.subTest(label, action=action):
+                    _, name, _ = parse(action)
+                    method = getattr(FormScreen, f'action_{name}', None)
+
+                    ret = callable(method)
+
+                    t.assertIs(ret, True)
 
 
 class EndLineTests(TestCase):
