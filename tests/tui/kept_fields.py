@@ -18,7 +18,7 @@ from .apps import todo_app
 from .closes import after_real_keys, key_at, keys_of, unchanged, written
 from .command_line_test import State, state
 from .form_command_test import EDIT, TEXT
-from .form_fields import focused, in_field, typed
+from .form_fields import focused, in_field, key_wait, typed
 from .save_command_test import three_steps
 
 # The keys of the command that saves the form and keeps it open.
@@ -105,7 +105,7 @@ async def begin_write(
     await send(pilot, *timed(t.start, keys))
     form: Any = pilot.app.screen
     # The timer of the last key does the same later.
-    form._key_wait.act()
+    key_wait(form).act()
     if not form._session.writes:
         raise TimeoutError('no write runs')
 

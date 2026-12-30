@@ -18,6 +18,7 @@ from textual.widgets import Input, TextArea
 from battodo.tui.app import TodoApp
 from battodo.tui.form_field import FormRow
 from battodo.tui.forms import FormScreen
+from battodo.tui.held_key import KeyWait
 
 from .apps import rendered
 from .closes import settled, until
@@ -101,10 +102,19 @@ async def send(pilot: Pilot[None], key: str = 'ctrl+s') -> None:
 
 async def sent(pilot: Pilot[None], form: Screen[Any]) -> None:
     """Wait until no key waits in `form`, and for the write after it."""
-    wait = getattr(form, '_key_wait', None)
-    await until(lambda: getattr(wait, '_held', None) is None)
+    if isinstance(form, FormScreen):
+        wait = key_wait(form)
+        await until(lambda: wait._held is None)
     await pilot.pause()
     await settled(pilot)
+
+
+def key_wait(form: FormScreen) -> KeyWait:
+    """The key of `form` that waits for the text of a paste.
+
+    A form without this name raises an error, so no test stops waiting for it.
+    """
+    return form._key_wait
 
 
 def added(source: Path) -> list[dict[str, Any]]:
