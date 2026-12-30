@@ -24,7 +24,7 @@ from .keys import QUIET, REPEAT, FormKeys, Press, TickKeys
 from .labels import DAY_WIDTH, LABEL_WIDTH
 from .managing_page import ManagingPage
 from .outcome import Change, Outcome
-from .page_screen import PageScreen, key_text
+from .page_screen import HelpAsked, PageScreen, key_text
 from .question_page import QuestionPage
 from .question_screen import QuestionScreen
 from .reopen_page import ReopenPage
@@ -255,7 +255,7 @@ class TodoApp(App[None]):
         """
         return self.screen if self.screen_stack else None
 
-    def on_page_screen_help_asked(self, event: PageScreen.HelpAsked) -> None:
+    def on_help_asked(self, event: HelpAsked) -> None:
         """Show the keys and the commands of a page.
 
         A second key press can arrive below the help, and it opens nothing.

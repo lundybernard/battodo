@@ -4,10 +4,10 @@ This is a widget module, as `screens.py` is.
 """
 
 from collections.abc import Callable, Iterable, Iterator, Mapping
-from typing import Any, ClassVar, NamedTuple, cast
+from typing import Any, ClassVar, NamedTuple, Protocol, cast
 
 from textual.app import App, ComposeResult
-from textual.binding import Binding, BindingType
+from textual.binding import ActiveBinding, Binding, BindingType
 from textual.containers import VerticalScroll
 from textual.content import Content
 from textual.events import Key
@@ -130,13 +130,6 @@ class PageScreen(CommandScreen):
             self.screen = screen
             self.reopening = reopening
 
-    class HelpAsked(Message):
-        """The user asks for the keys of `screen`."""
-
-        def __init__(self, screen: 'PageScreen') -> None:
-            super().__init__()
-            self.screen = screen
-
     def __init__(self, session: Session) -> None:
         super().__init__()
         self._session = session
@@ -239,7 +232,7 @@ class PageScreen(CommandScreen):
 
     def action_help(self) -> None:
         """Ask the program for the keys of the page."""
-        self.post_message(self.HelpAsked(self))
+        self.post_message(HelpAsked(self))
 
     def action_scroll_banner(self, lines: int) -> None:
         """Scroll a banner that is longer than its part of the screen.
@@ -248,6 +241,38 @@ class PageScreen(CommandScreen):
         """
         for banner in self.query(Banner):
             banner.scroll_relative(y=lines)
+
+
+class HelpAsked(Message):
+    """The user asks for the keys of `screen`.
+
+    Textual names the handler after the class and what holds it, so the class
+    stands in no screen: each kind of page posts it.
+    """
+
+    def __init__(self, screen: 'HelpedPage') -> None:
+        super().__init__()
+        self.screen = screen
+
+
+class HelpedPage(Protocol):
+    """A page, as the program reads it to show its help."""
+
+    @property
+    def kind(self) -> str:
+        """The name of the page: a heading in `help_page.py`."""
+
+    @property
+    def command_help(self) -> Block:
+        """The commands that do something on the page."""
+
+    @property
+    def is_active(self) -> bool:
+        """Whether the page is the highest screen."""
+
+    @property
+    def active_bindings(self) -> Mapping[str, ActiveBinding]:
+        """The binding that acts for each key."""
 
 
 def titled_lines(title: str, entries: Iterable[Entry]) -> Content:
