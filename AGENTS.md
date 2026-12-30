@@ -20,9 +20,9 @@ project template, so its design rules are stricter than its size suggests.
 - `battodo/tui/`: the terminal UI. Only `app.py`, `command_line.py`,
   `fields_pane.py`, `form_box.py`, `form_event.py`, `form_field.py`,
   `form_help.py`, `form_rows.py`, `forms.py`, `fresh_screen.py`,
-  `help_pane.py`, `history_pane.py`, `page_screen.py`, `pane_screen.py`,
-  `question_screen.py`, `screens.py`, `task_screen.py` and `task_text.py`
-  import Textual.
+  `help_pane.py`, `history_pane.py`, `page_message.py`, `page_screen.py`,
+  `pane_screen.py`, `question_screen.py`, `screens.py`, `task_screen.py` and
+  `task_text.py` import Textual.
   `tui.tcss` holds the colours and the boxes of the widgets, and `COLUMNS` in
   `models.py` the columns of a list. In `labels.py`, `LABELS` holds the label
   of each field, `HEADINGS` the questions, the headings of a task, a form and a
@@ -380,8 +380,8 @@ neither reason can go stale, and nothing reports it.
   `form_rows.py`, `form_steps.py`, `forms.py`, `held_key.py`, `help_page.py`,
   `kept_keys.py` and `line_key.py`. Every screen
   depends on `app.py`, `fresh_screen.py`, `key_table.py`, `keys.py`,
-  `labels.py`, `page_screen.py`, `pane_screen.py` and `tui.tcss`, so the task
-  `tui` tests a change of one of these.
+  `labels.py`, `page_message.py`, `page_screen.py`, `pane_screen.py` and
+  `tui.tcss`, so the task `tui` tests a change of one of these.
 - A driven test presses literal keys: `todo_app` gives the program the keys
   of `tests/pinned_keys.py`, so a change of a key in `TABLE` fails none of
   these tests. The keys in `fixed` have no pin. A test outside
