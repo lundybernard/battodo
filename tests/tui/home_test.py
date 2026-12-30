@@ -15,7 +15,8 @@ from tests.journals import ENVELOPE, a_list, an_import, write_journal
 from tests.sources import empty_dir, source_dir, write
 
 from .apps import cursor, painted, shown, style, todo_app
-from .closes import no_quiet_time
+from .closes import no_burst_time, no_quiet_time, unchanged
+from .go_up_test import pages
 from .lines import cursor_title
 
 COLUMNS = '  RANK     P   LOE  TASK{gap}DUE'
@@ -75,6 +76,20 @@ class HomeScreenTests(IsolatedAsyncioTestCase):
 
         t.assertEqual(every, f'{PARKED}\nEmpty\n{GARDEN}\n{WORK}')
         t.assertEqual(view, f'{GARDEN}\n{WORK}')
+
+    async def test_quit_command(t) -> None:
+        no_burst_time(t)
+        for command in (':x', ':wq'):
+            with t.subTest(command):
+                app = todo_app(t, t.source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press(*command, 'enter')
+                    await unchanged(pilot)
+                    ret = (pages(app), shown(app, '#message'))
+
+                line = 'Press ctrl+q to quit, or type :q.'
+                t.assertEqual(ret, (['home'], line))
 
     async def test_keys(t) -> None:
         app = todo_app(t, t.source, top='2')
@@ -298,15 +313,19 @@ class EmptyPageTests(IsolatedAsyncioTestCase):
                     )
 
     async def test_late_lines(t) -> None:
-        app = todo_app(t, home_source(t))
+        for page, opens in (('home', ()), ('list', ('enter',))):
+            with t.subTest(page):
+                app = todo_app(t, home_source(t))
 
-        async with app.run_test() as pilot:
-            # As after an `enter`, then a key that fills the page.
-            app.screen.query_one(LineList).post_message(LineList.NoLine())
-            await pilot.pause()
-            ret = shown(app, '#message')
+                async with app.run_test() as pilot:
+                    await pilot.press(*opens)
+                    lines = app.screen.query_one(LineList)
+                    # As after an `enter`, then a key that fills the page.
+                    lines.post_message(LineList.NoLine())
+                    await pilot.pause()
+                    ret = (pages(app)[-1], shown(app, '#message'))
 
-        t.assertEqual(ret, '')
+                t.assertEqual(ret, (page, ''))
 
     async def test_moves(t) -> None:
         app = todo_app(t, empty_list(t))

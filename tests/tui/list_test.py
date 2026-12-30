@@ -4,11 +4,15 @@ from asyncio import sleep
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import patch
 
+from rich.style import Style
+from textual.events import Click
+
 from battodo.tui.screens import LineList
 from tests.sources import source_dir, write
 
 from .apps import action_of, cursor, shown, todo_app, toned
 from .closes import unchanged
+from .go_up_test import pages
 from .lines import cursor_title
 from .outline_test import colors
 
@@ -91,16 +95,28 @@ class ListScreenTests(IsolatedAsyncioTestCase):
         t.assertEqual(below, ['OVERDUE'])
 
     async def test_open_twice(t) -> None:
-        app = todo_app(t, t.source)
+        for opens, expected in (
+            ((), ['home', 'list']),
+            (('enter',), ['home', 'list', 'task']),
+        ):
+            for label, *ways in (
+                ('two keys', press, press),
+                ('two clicks', click, click),
+                ('a click, then a key', click, press),
+            ):
+                with t.subTest(label, opened=expected[-1]):
+                    app = todo_app(t, t.source)
 
-        async with app.run_test() as pilot:
-            lines = app.screen.query_one(LineList)
-            lines.action_select()
-            lines.action_select()
-            await unchanged(pilot)
-            ret = len(app.screen_stack)
+                    async with app.run_test() as pilot:
+                        await pilot.press(*opens)
+                        lines = app.screen.query_one(LineList)
+                        # Both wait in the queue of the list.
+                        for way in ways:
+                            way(lines)
+                        await unchanged(pilot)
+                        ret = pages(app)
 
-        t.assertEqual(ret, 2)
+                    t.assertEqual(ret, expected)
 
     async def test_lines_change(t) -> None:
         app = todo_app(t, t.source, top='1')
@@ -191,3 +207,16 @@ class ListScreenTests(IsolatedAsyncioTestCase):
         t.assertEqual(changed, '   4.0   4.0        Four')
         t.assertEqual(gone, ('this list is not in the source any more', ''))
         t.assertEqual(home, '')
+
+
+def press(lines: LineList) -> None:
+    """Open the line under the cursor, as a key does."""
+    lines.call_later(lines.action_select)
+
+
+def click(lines: LineList) -> None:
+    """Click the first line."""
+    style = Style(meta={'option': 0})
+    lines.post_message(
+        Click(lines, 5, 0, 0, 0, 1, False, False, False, style=style)
+    )

@@ -191,6 +191,22 @@ class CommandGuardTests(IsolatedAsyncioTestCase):
 
                 t.assertEqual(ret, expected)
 
+        with t.subTest('the home page below'):
+            source = one_step(t)
+            app = todo_app(t, source)
+
+            async with app.run_test(size=(80, 24)) as pilot:
+                await pilot.press('j', 'enter', 'space')
+                await settled(pilot)
+                with SourceLock(source):
+                    await pilot.press('y', *':q')
+                await unchanged(pilot)
+                await pilot.press('enter')
+                await unchanged(pilot)
+                home = (pages(app), command(app))
+
+            t.assertEqual(home, (HOME, f':q  {AGAIN}'))
+
         with t.subTest('a click'):
             source = one_step(t)
             app = todo_app(t, source)

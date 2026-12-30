@@ -3,6 +3,7 @@
 from asyncio import get_running_loop
 from time import monotonic
 from unittest import IsolatedAsyncioTestCase
+from unittest.mock import patch
 
 from textual.events import Key
 
@@ -156,21 +157,23 @@ class ManageLineTests(IsolatedAsyncioTestCase):
                 t.assertFalse(after)
 
     async def test_click_after_refusal(t) -> None:
-        app = todo_app(t, t.source)
+        # The first line of the home page is the title of the list.
+        for (page, (opens, below)), y in zip(PAGES.items(), (1, 0)):
+            with t.subTest(page):
+                app = todo_app(t, t.source)
 
-        async with app.run_test(size=(200, 24)) as pilot:
-            await pilot.press('G', 'space')
-            await unchanged(pilot)
-            before = shown(app, '#banner')
-            # The first line is the title of the list.
-            await pilot.click('LineList', offset=(5, 1))
-            await unchanged(pilot)
-            opened = pages(app)
-            await pilot.press('escape')
-            after = app.screen.query_one('#banner').display
+                async with app.run_test(size=(200, 24)) as pilot:
+                    await pilot.press(*opens, 'G', 'space')
+                    await unchanged(pilot)
+                    before = shown(app, '#banner')
+                    await pilot.click('LineList', offset=(5, y))
+                    await unchanged(pilot)
+                    opened = pages(app)
+                    await pilot.press('escape')
+                    after = app.screen.query_one('#banner').display
 
-        t.assertEqual((before, opened), (NO_ID, [HOME, TASK]))
-        t.assertFalse(after)
+                t.assertEqual((before, opened), (NO_ID, [*below, TASK]))
+                t.assertFalse(after)
 
     async def test_no_task(t) -> None:
         write(t.source, 'empty-list')
@@ -262,25 +265,69 @@ class ManageLineGuardTests(IsolatedAsyncioTestCase):
 
     async def test_tick_after_space(t) -> None:
         quick_tick(t)
-        for label, task, between in (
-            ('a form opens', '- [ ] A task [ID:ab12cd]', ('escape',)),
-            ('no form opens', '- [ ] A task', ()),
-        ):
-            with t.subTest(label):
-                source = source_dir(t)
-                write(source, 'a-list', task, *THREE)
-                app = todo_app(t, source)
-                keys = ('space', *between, 'enter', 'space')
+        for page, ((opens,), below) in PAGES.items():
+            for label, task, between in (
+                ('a form opens', '- [ ] A task [ID:ab12cd]', ('escape',)),
+                ('no form opens', '- [ ] A task', ()),
+            ):
+                with t.subTest(page, label=label):
+                    source = source_dir(t)
+                    write(source, 'a-list', task, *THREE)
+                    app = todo_app(t, source)
+                    keys = ('space', *between, 'enter', 'space')
+
+                    async with app.run_test(size=(80, 24)) as pilot:
+                        await press_at(pilot, t.start - 3, opens)
+                        for n, key in enumerate(keys):
+                            await press_at(pilot, t.start + n * 0.25, key)
+                        await unchanged(pilot)
+                        ret = (pages(app), shown(app, '#message'))
+
+                    t.assertEqual(ret, ([*below, TASK], WAIT))
+                    t.assertEqual(written(source), [])
+
+    async def test_unpainted(t) -> None:
+        t.enterContext(
+            patch('battodo.tui.fresh_screen.PaintTime.start', autospec=True)
+        )
+        for page, (opens, below) in PAGES.items():
+            with t.subTest(page):
+                app = todo_app(t, t.source)
+                ret = []
 
                 async with app.run_test(size=(80, 24)) as pilot:
-                    await press_at(pilot, t.start - 3, 'j')
-                    for n, key in enumerate(keys):
-                        await press_at(pilot, t.start + n * 0.25, key)
-                    await unchanged(pilot)
-                    ret = (pages(app), shown(app, '#message'))
+                    await pilot.press(*opens)
+                    for time, key in enumerate(OUTCOMES):
+                        await press_at(pilot, t.start + time * 3, key)
+                        await unchanged(pilot)
+                        ret.append(pages(app))
 
-                t.assertEqual(ret, ([HOME, TASK], WAIT))
-                t.assertEqual(written(source), [])
+                t.assertEqual(ret, [below] * len(OUTCOMES))
+
+    async def test_pause_after_lost_keys(t) -> None:
+        # A repeat of a lost key shows no line, but its pause is the same.
+        lost = 'The form is closed. The last keys did nothing.'
+        for page, (opens, below) in PAGES.items():
+            for says, line in ((True, lost), (False, '')):
+                with t.subTest(page, says=says):
+                    app = todo_app(t, t.source)
+
+                    async with app.run_test(size=(80, 24)) as pilot:
+                        await pilot.press(*opens)
+                        with patch(
+                            'battodo.tui.app.monotonic', return_value=t.start
+                        ):
+                            app._refuse_keys(says=says)
+                        await unchanged(pilot)
+                        shows = shown(app, '#banner')
+                        await press_at(pilot, t.start + 0.25, 'd')
+                        await unchanged(pilot)
+                        soon = pages(app)
+                        await press_at(pilot, t.start + 2, 'd')
+                        ret = pages(app)
+
+                    t.assertEqual((shows, soon), (line, below))
+                    t.assertEqual(ret, [*below, 'form'])
 
 
 class NoSubtaskTests(IsolatedAsyncioTestCase):
