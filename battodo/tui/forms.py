@@ -104,6 +104,7 @@ class FormScreen(CommandScreen):
         session: Session,
         below: PageScreen,
         note: Callable[[Key], object],
+        drop: Callable[[Key], object],
     ) -> None:
         super().__init__()
         self._page = page
@@ -111,6 +112,8 @@ class FormScreen(CommandScreen):
         self._below = below
         # The program keeps each key by this call.
         self._note = note
+        # It then counts a key that the form did not take as a text.
+        self._drop = drop
         self._rows = FormRows(page.fields, self._receive)
         self._keys = FormKeys()
         self._help = FormHelp(self._keys, self._rows, self._commands)
@@ -265,7 +268,7 @@ class FormScreen(CommandScreen):
         if isinstance(event, Key):
             self._note(event)
         if not (self.is_active and self.is_fresh(event)):
-            self._keep_stray(event)
+            self._lose(event)
             if self._sent_to_stay or self._uncovers:
                 self._keys.note_missed(event.time)
             return False
@@ -294,7 +297,7 @@ class FormScreen(CommandScreen):
         if self._is_cut:
             self.note_stray(event.time)
         if self._session.writes:
-            self._keep_stray(event)
+            self._lose(event)
             if self._sent_to_stay:
                 self._keys.note_missed(event.time)
             return quits
@@ -337,6 +340,12 @@ class FormScreen(CommandScreen):
             # This event came to `row` before the edit of another row began.
             return False
         return goes_on and not (copied or is_free_tab(name, _ACTIONS))
+
+    def _lose(self, event: Key | Paste) -> None:
+        """Keep an event that the form did not take, also for the page below."""
+        self._keep_stray(event)
+        if isinstance(event, Key):
+            self._drop(event)
 
     def _quit_or_ask(self, name: str) -> None:
         """Quit by the key `name`, or ask for it again after a change."""

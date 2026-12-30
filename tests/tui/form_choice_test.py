@@ -257,7 +257,7 @@ async def open_form(pilot: Pilot[None]) -> None:
     app: Any = pilot.app
     page = ChoicePage(Addition('a-list'), 'agent', app._session.add)
     await app.push_screen(
-        FormScreen(page, app._session, app.screen, app._note)
+        FormScreen(page, app._session, app.screen, app._note, app._drop)
     )
     await unchanged(pilot)
 

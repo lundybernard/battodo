@@ -28,6 +28,7 @@ def form_screen() -> FormScreen:
         session=sentinel.session,
         below=sentinel.below,
         note=sentinel.note,
+        drop=sentinel.drop,
     )
 
 
@@ -135,6 +136,7 @@ def receiving_form(role: Role = Role.PASS) -> Any:
     form._rows._rows = [form_field()]
     form._message_row.say('the last hint')
     form._note = Mock(spec=['__call__'])
+    form._drop = Mock(spec=['__call__'])
     form._page = Mock(spec=FormPage)
     form._session = Mock(spec=Session, writes=False)
     form._keys = Mock(spec=FormKeys)

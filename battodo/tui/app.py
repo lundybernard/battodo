@@ -310,12 +310,24 @@ class TodoApp(App[None]):
             return
         if self._session.accepts_form(change):
             page = new_page(self._session.actor)
-            form = FormScreen(page, self._session, screen, self._note)
+            form = FormScreen(
+                page, self._session, screen, self._note, self._drop
+            )
             if self._stray:
                 form.note_stray(self._stray.time)
             self.push_screen(form)
         else:
             screen.show()
+
+    def _drop(self, key: Key) -> None:
+        """Keep a key that a form got and did not take: it counts as a text.
+
+        The form can be gone by this time, and `_note` then took the key for
+        one of the page below.
+        """
+        self._tick_keys.note_text(key.time)
+        if key.is_printable:
+            self._stray_key = key
 
     @property
     def _stray(self) -> Key | None:
