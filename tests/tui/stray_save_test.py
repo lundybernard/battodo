@@ -21,7 +21,7 @@ from .closes import (
     unchanged,
     written,
 )
-from .form_fields import in_field, typed
+from .form_fields import fill, in_field, typed
 from .tick_test import press_at
 
 ASKS = 'A text came just before. Press ctrl+s again to save.'
@@ -160,6 +160,29 @@ class StraySaveTests(IsolatedAsyncioTestCase):
             ret = (len(written(source)), shown(app, '#message'))
 
         t.assertEqual(ret, (0, ASKS))
+
+    async def test_letter_of_closed_form(t) -> None:
+        # The letter comes to the edit form behind the key that closes it.
+        command = ((0, 'colon'), (0.125, 'x'), (0.25, 'enter'))
+        for label, title, keys, opens, expected in (
+            ('a key', 'A', ((0, 'q'), (0.0625, 't')), 1, 0),
+            ('a command long before it', 'A', (*command, (1.25, 't')), 2, 0),
+            ('a save', 'B', ((0, 'ctrl+s'), (0.0625, 't')), 1, 1),
+        ):
+            with t.subTest('the next form asks', closes=label):
+                source = close_source(t)
+                app = todo_app(t, source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press('j', 'enter', 'e')
+                    await fill(pilot, f'{title} [b]task[/b]')
+                    for time, key in keys:
+                        app.post_message(key_at(t.start + time, key))
+                    await unchanged(pilot)
+                    await t.press(pilot, (opens, 'd'), (opens + 0.5, 'ctrl+s'))
+                    ret = (len(written(source)), shown(app, '#message'))
+
+                t.assertEqual(ret, (expected, ASKS))
 
     async def test_edit_form(t) -> None:
         # A save without a change writes nothing there, so it does not ask.

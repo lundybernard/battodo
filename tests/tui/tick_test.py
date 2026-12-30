@@ -2,6 +2,7 @@
 
 from itertools import product
 from pathlib import Path
+from typing import Any
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import patch
 
@@ -9,6 +10,8 @@ from textual.events import Key, Paste
 from textual.pilot import Pilot
 
 from battodo.lock import SourceLock
+from battodo.tui.app import TodoApp
+from battodo.tui.outcome import Outcome
 from battodo.tui.task_text import TaskText
 from tests.behavioral.mutate.last_subtask_test import log_text, recorded
 from tests.cli.cli_runner import run_cli
@@ -20,12 +23,14 @@ from .apps import shown, todo_app
 from .closes import (
     CHANGED,
     after_real_keys,
+    close_source,
     key_at,
     no_burst_time,
     settled,
     unchanged,
     written,
 )
+from .form_fields import fill
 from .outline_test import TASK, THREE, long_source, under_cursor
 from .task_test import scroll, write_notes
 
@@ -490,6 +495,64 @@ class TickPasteTests(IsolatedAsyncioTestCase):
                         await unchanged(pilot)
 
                     t.assertEqual(ticked(source), [])
+
+
+class ClosedFormTests(IsolatedAsyncioTestCase):
+    """End-to-end tests for a key that comes to a form right after its end."""
+
+    async def test_key_of_closed_form(t) -> None:
+        quick_tick(t)
+        start = after_real_keys()
+        for *closes, text in (
+            ('q', ''),
+            ('escape', ''),
+            ('colon', 'x', 'enter', ''),
+            ('ctrl+s', 'A title'),
+        ):
+            for name in ('j', 'space'):
+                with t.subTest('no tick', closes=closes, key=name):
+                    source = source_dir(t)
+                    write(source, 'a-list', TASK, *THREE)
+                    app = todo_app(t, source)
+
+                    async with app.run_test(size=(80, 24)) as pilot:
+                        await pilot.press('j', 'enter', 'e')
+                        await fill(pilot, text or 'A task')
+                        for count, key in enumerate((*closes, name)):
+                            app.post_message(key_at(start + count / 16, key))
+                        await unchanged(pilot)
+                        depth = len(app.screen_stack)
+                        await press_at(pilot, start + 2.75, 'space')
+                        await unchanged(pilot)
+                        ret = (shown(app, '#message'), ticked(source))
+
+                    t.assertEqual((depth, ret), (2, (SECOND, [])))
+
+    async def test_enter_after_key(t) -> None:
+        # The letter comes to the form right before the program ends it. The
+        # Enter comes soon after the letter, and long after the save key.
+        source, start = close_source(t), after_real_keys()
+        app, show = todo_app(t, source), TodoApp._show_after
+
+        def show_after_key(app: TodoApp, outcome: Outcome) -> None:
+            form: Any = app.screen
+            form.focused.post_message(key_at(start + 2, 'j'))
+            show(app, outcome)
+
+        spy = patch.object(
+            TodoApp, '_show_after', autospec=True, side_effect=show_after_key
+        )
+        t.enterContext(spy)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press('enter', 'd')
+            await press_at(pilot, start, 'ctrl+s')
+            await unchanged(pilot)
+            before = type(app.screen).__name__
+            await press_at(pilot, start + 2.25, 'enter')
+            ret = (before, type(app.screen).__name__, len(written(source)))
+
+        t.assertEqual(ret, ('ListScreen', 'TaskScreen', 1))
 
 
 async def press_at(pilot: Pilot[None], time: float, name: str) -> None:
