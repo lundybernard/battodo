@@ -154,8 +154,11 @@ class TaskScreen(PageScreen):
         return self._pane.text
 
     def _explain_tall_line(self) -> None:
-        """Say why no key ticks a line that the screen has no room for."""
-        if self._text.is_cursor_tall:
+        """Say why no key ticks a line that the screen has no room for.
+
+        Another page can stand above this one by this time.
+        """
+        if self.is_active and self._text.is_cursor_tall:
             self._tell(said(_TALL))
 
     def _ask_again(self, row: str) -> None:
