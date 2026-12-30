@@ -105,18 +105,19 @@ class LineScreen(PageScreen):
             self._pane.point(outcome.task_id)
         super().follow(outcome)
 
-    def on_option_list_option_selected(
-        self, event: OptionList.OptionSelected
-    ) -> None:
-        """Open what the line under the cursor names.
+    def on_line_list_opened(self, event: 'LineList.Opened') -> None:
+        """Open what a line names, or say why a key opened nothing.
 
         A second key press can arrive before the new screen does, and it
-        opens nothing.
+        opens nothing. A later key can fill the page before a message without
+        a line arrives, and the text is then false.
         """
-        # The list can show other lines than at the key press, so the position
-        # in the event can name a wrong line. The option holds its line.
-        if self.is_active and isinstance(event.option, LineOption):
-            self._open(event.option.line)
+        if not self.is_active:
+            return
+        if event.line:
+            self._open(event.line)
+        elif self._pane.list_name is None:
+            self._refuse_no_line()
 
     def _open(self, line: Line) -> None:
         """Open the list or the task that `line` names."""
@@ -127,15 +128,6 @@ class LineScreen(PageScreen):
         else:
             pane = TaskPane(self._session, line.key)
             self.app.push_screen(PaneScreen(self._session, pane))
-
-    def on_line_list_no_line(self) -> None:
-        """Say why a key opened nothing.
-
-        A later key can fill the page before this message arrives, and the
-        text is then false.
-        """
-        if self._pane.list_name is None:
-            self._refuse_no_line()
 
 
 class HomeScreen(LineScreen):
@@ -254,15 +246,20 @@ class LineList(OptionList):
         Binding(','.join(TABLE['open'].fixed), 'select'),
     ]
 
-    class NoLine(Message):
-        """The user opens the line under the cursor, and there is none."""
+    class Opened(Message):
+        """The user opens the line under the cursor, or there is none.
+
+        The list can show other lines before the screen gets the message, so
+        it holds the line of the key or the click.
+        """
+
+        def __init__(self, line: Line | None) -> None:
+            super().__init__()
+            self.line = line
 
     def action_select(self) -> None:
-        """Open the line under the cursor, or tell the screen of none."""
-        if self.line is None:
-            self.post_message(self.NoLine())
-        else:
-            super().action_select()
+        """Give the screen the line under the cursor. A click does it too."""
+        self.post_message(self.Opened(self.line))
 
     def show(self, lines: Sequence[Line]) -> None:
         """Show `lines`, and keep the cursor on its line."""

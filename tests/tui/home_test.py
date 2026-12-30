@@ -321,7 +321,7 @@ class EmptyPageTests(IsolatedAsyncioTestCase):
                     await pilot.press(*opens)
                     lines = app.screen.query_one(LineList)
                     # As after an `enter`, then a key that fills the page.
-                    lines.post_message(LineList.NoLine())
+                    lines.post_message(LineList.Opened(None))
                     await pilot.pause()
                     ret = (pages(app)[-1], shown(app, '#message'))
 
