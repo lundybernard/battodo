@@ -537,7 +537,7 @@ This table names the place of each kind of change in `battodo/tui/`:
 | the order inside a form | `compose` in `fields_pane.py` |
 | the order of a label and its field | `FormRow.compose` in `form_field.py` |
 | the order inside a question | `compose` in `question_screen.py` |
-| the order inside the history of a task | `compose` in `history_screen.py` |
+| the order inside the history of a task | `compose` in `history_pane.py` |
 | the place of the line of keys | a `Footer` rule with `dock` in `tui.tcss` |
 | the style of the message row | the `MessageRow` rule in `tui.tcss` |
 | the description below a subtask | `SubtaskRow.show` in `task_text.py` |

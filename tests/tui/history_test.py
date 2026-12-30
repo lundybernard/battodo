@@ -9,7 +9,7 @@ from textual.pilot import Pilot
 
 from battodo.tui.app import TodoApp
 from battodo.tui.history_page import EventBlock
-from battodo.tui.history_screen import EventScroll
+from battodo.tui.history_pane import EventScroll
 from tests.journals import ENVELOPE, a_record, write_journal
 from tests.sources import source_dir, write
 
@@ -42,7 +42,7 @@ EVENTS = """\
 
 
 class HistoryScreenTests(IsolatedAsyncioTestCase):
-    """End-to-end tests for battodo.tui.history_screen.HistoryScreen."""
+    """End-to-end tests for battodo.tui.history_pane.HistoryScreen."""
 
     maxDiff = None
 

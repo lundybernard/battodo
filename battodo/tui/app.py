@@ -18,7 +18,7 @@ from .form_page import AdditionPage, AnnotationPage, EditPage, FormPage
 from .forms import FormScreen
 from .fresh_screen import bound
 from .help_page import HelpPage
-from .help_screen import HelpScreen
+from .help_pane import HelpScreen
 from .key_table import TABLE, names
 from .keys import QUIET, REPEAT, FormKeys, Press, TickKeys
 from .labels import DAY_WIDTH, LABEL_WIDTH

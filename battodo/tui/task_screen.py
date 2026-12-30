@@ -5,7 +5,7 @@ from typing import ClassVar
 from textual.binding import BindingType
 
 from .fresh_screen import bound, wait_hint
-from .history_screen import HistoryScreen
+from .history_pane import HistoryScreen
 from .key_table import TABLE, said
 from .models import TaskKey
 from .outcome import Outcome

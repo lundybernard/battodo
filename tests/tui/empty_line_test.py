@@ -18,7 +18,7 @@ EVENT = (
 
 
 class HistoryScreenTests(IsolatedAsyncioTestCase):
-    """End-to-end tests for battodo.tui.history_screen.HistoryScreen."""
+    """End-to-end tests for battodo.tui.history_pane.HistoryScreen."""
 
     async def test_copy(t) -> None:
         source = source_dir(t)

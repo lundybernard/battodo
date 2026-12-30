@@ -44,7 +44,7 @@ STEPS = {
 
 
 class HelpScreenTests(IsolatedAsyncioTestCase):
-    """End-to-end tests for battodo.tui.help_screen.HelpScreen."""
+    """End-to-end tests for battodo.tui.help_pane.HelpScreen."""
 
     maxDiff = None
 

@@ -20,7 +20,7 @@ project template, so its design rules are stricter than its size suggests.
 - `battodo/tui/`: the terminal UI. Only `app.py`, `command_line.py`,
   `fields_pane.py`, `form_box.py`, `form_event.py`, `form_field.py`,
   `form_help.py`, `form_rows.py`, `forms.py`, `fresh_screen.py`,
-  `help_screen.py`, `history_screen.py`, `page_screen.py`,
+  `help_pane.py`, `history_pane.py`, `page_screen.py`,
   `question_screen.py`, `screens.py`, `task_screen.py` and `task_text.py`
   import Textual.
   `tui.tcss` holds the colours and the boxes of the widgets, and `COLUMNS` in
