@@ -4,8 +4,8 @@ Textual names a handler after the class of the message and what holds it, so
 no screen holds one of these, and a page of any class can post them.
 """
 
-from collections.abc import Mapping
-from typing import Protocol
+from collections.abc import Callable, Mapping
+from typing import Any, NamedTuple, Protocol
 
 from textual.binding import ActiveBinding
 from textual.message import Message
@@ -89,6 +89,14 @@ class HelpAsked(Message):
     def __init__(self, screen: 'HelpedPage') -> None:
         super().__init__()
         self.screen = screen
+
+
+class Request(NamedTuple):
+    """A message that the screen posts for its pane."""
+
+    # The class of the message.
+    asked: "Callable[['AskingPage', Any], Message]"
+    change: Any
 
 
 class AskingPage(Protocol):

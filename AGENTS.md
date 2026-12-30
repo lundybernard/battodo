@@ -21,8 +21,8 @@ project template, so its design rules are stricter than its size suggests.
   `fields_pane.py`, `form_box.py`, `form_event.py`, `form_field.py`,
   `form_help.py`, `form_rows.py`, `forms.py`, `fresh_screen.py`,
   `help_pane.py`, `history_pane.py`, `page_message.py`, `page_screen.py`,
-  `pane_screen.py`, `question_screen.py`, `screens.py`, `task_screen.py` and
-  `task_text.py` import Textual.
+  `pane_screen.py`, `question_screen.py`, `screens.py`, `task_pane.py`,
+  `task_screen.py` and `task_text.py` import Textual.
   `tui.tcss` holds the colours and the boxes of the widgets, and `COLUMNS` in
   `models.py` the columns of a list. In `labels.py`, `LABELS` holds the label
   of each field, `HEADINGS` the questions, the headings of a task, a form and a
@@ -329,6 +329,7 @@ neither reason can go stale, and nothing reports it.
   | Home | `home`, `cursor`, `cell_row`, `shown_text`, `look`, `page_ask` |
   | List | `list`, `cursor`, `cell_row`, `shown_text`, `look`, `page_ask` |
   | Task page | `task`, `outline`, `tick`, `tick_hint`, `shown_text`, `look` |
+  | Task page, its keys without an application | `task_pane` |
   | Task page, a text that gets its height late | `late_text` |
   | Task page, the description of a subtask | `subtask_description` |
   | Every scroll area, the first step after a change | `shrink` |

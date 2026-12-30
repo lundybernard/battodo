@@ -1,45 +1,23 @@
 """The text of one task: a widget module, as `screens.py` is."""
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Sequence
 from math import inf
 
 from textual.app import ComposeResult
-from textual.containers import Vertical
 from textual.content import Content
 from textual.events import Click
 from textual.geometry import Region
 from textual.widgets import Static
 
 from .labels import HEADINGS, LABELS
-from .models import with_notices
 from .page_screen import (
     TONES,
-    Banner,
     KeyFooter,
     TextScroll,
     marked_line,
     titled_lines,
 )
 from .task_page import Entry, OutlineLine, TaskPage, cursor_position
-
-
-class TaskPane(Vertical):
-    """A page of one task: its banner, and its text."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self._banner = Banner()
-        self.text = TaskText()
-
-    def compose(self) -> ComposeResult:
-        """The widgets of the pane."""
-        yield self._banner
-        yield self.text
-
-    def show(self, page: TaskPage, notices: Iterable[str]) -> None:
-        """Fill the widgets with `page`, below the notices of a write."""
-        self._banner.show(with_notices(notices, page.banner))
-        self.text.show(page)
 
 
 class TaskText(TextScroll):

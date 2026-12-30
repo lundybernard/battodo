@@ -7,7 +7,7 @@ stored text can start the row with one.
 from unittest import IsolatedAsyncioTestCase, TestCase
 from unittest.mock import Mock
 
-from battodo.tui import form_page, forms, question_screen, task_screen
+from battodo.tui import form_page, forms, question_screen, task_pane
 from battodo.tui.key_table import COMMANDS, TABLE
 from battodo.tui.labels import HEADINGS
 from tests.pinned_keys import quick_tick
@@ -34,12 +34,12 @@ TEXTS = (
     form_page.NO_CHANGE,
     question_screen._PROMPT,
     question_screen.wait_hint('{yes}'),
-    task_screen._WAIT,
-    task_screen._SECOND,
-    *task_screen._NO_SUBTASK.values(),
-    task_screen._MOVED,
-    task_screen._TALL,
-    task_screen._NO_HISTORY,
+    task_pane._WAIT,
+    task_pane._SECOND,
+    *task_pane._NO_SUBTASK.values(),
+    task_pane._MOVED,
+    task_pane._TALL,
+    task_pane._NO_HISTORY,
 )
 
 
