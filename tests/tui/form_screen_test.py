@@ -2,6 +2,7 @@
 
 from functools import partial
 from math import inf
+from operator import attrgetter
 from typing import Any
 from unittest import IsolatedAsyncioTestCase, TestCase
 from unittest.mock import Mock, call, create_autospec, patch, sentinel
@@ -21,6 +22,14 @@ from tests.pinned_keys import PINNED, pin_keys
 LOST = (
     'A key came during a write. Wait a moment, then type the last keys again.'
 )
+# The place in a form of each mark that a test sets or reads.
+_MARKS = {
+    'asked': '_asked',
+    'broken': '_broken',
+    'ends': '_ends',
+    'to_stay': '_sent_to_stay',
+    'uncovers': '_uncovers',
+}
 
 
 def form_screen() -> FormScreen:
@@ -63,6 +72,20 @@ def form_field() -> Mock:
 def a_letter() -> Key:
     """A key that a field types."""
     return Key('a', 'a')
+
+
+def mark(form: Any, name: str) -> Any:
+    """The mark of `form` with this name in `_MARKS`."""
+    return attrgetter(_MARKS[name])(form)
+
+
+def set_mark(form: Any, name: str, value: object) -> None:
+    """Set a mark of `form`. A mark that the form lacks raises an error."""
+    mark(form, name)
+    *owner, attribute = _MARKS[name].split('.')
+    for part in owner:
+        form = getattr(form, part)
+    setattr(form, attribute, value)
 
 
 class EndLineTests(TestCase):
@@ -183,12 +206,12 @@ class SendTests(TestCase):
                     spec=['lack', 'change', 'write'], lack=None
                 )
                 form.post_message = create_autospec(form.post_message)
-                form._sent_to_stay = not stays
+                set_mark(form, 'to_stay', not stays)
                 form._kept.start('a line')
 
                 FormScreen._send(form, stays=stays)
 
-                t.assertIs(form._sent_to_stay, stays)
+                t.assertIs(mark(form, 'to_stay'), stays)
                 # No key acts behind a save that closes the form.
                 t.assertIs(form._kept.is_cut, not stays)
                 form.post_message.assert_called_once()
@@ -213,14 +236,16 @@ class ActKeptTests(IsolatedAsyncioTestCase):
                 form = receiving_form()
                 form._take = create_autospec(form._take, return_value=False)
                 form._prompt = Mock(spec=form._prompt, is_open=line_open)
-                form._asked = asked
+                set_mark(form, 'asked', asked)
                 form._kept.start('a line')
 
                 ret = await form._act_kept(event)
 
                 t.assertIs(ret, True)
                 form._take.assert_called_once_with(form._rows[0], event)
-                t.assertEqual((form._kept.is_cut, form._asked), (is_cut, ''))
+                t.assertEqual(
+                    (form._kept.is_cut, mark(form, 'asked')), (is_cut, '')
+                )
                 t.assertEqual(form._prompt.close.call_count, int(is_cut))
                 said = LOST if is_cut else 'the last hint'
                 t.assertEqual(form._message_row.line, said)
@@ -258,13 +283,13 @@ class SendByCommandTests(TestCase):
                 for method in ('_ask_command', '_wait_for_paint'):
                     mock = create_autospec(getattr(form, method))
                     setattr(form, method, mock)
-                form._sent_to_stay = True
+                set_mark(form, 'to_stay', True)
 
                 form._send_by_command(stays=True)
 
                 t.assertEqual(form.action_send.mock_calls, sent)
                 t.assertEqual(form._wait_for_paint.mock_calls, painted)
-                t.assertIs(form._sent_to_stay, to_stay)
+                t.assertIs(mark(form, 'to_stay'), to_stay)
 
 
 class DismissTests(TestCase):
@@ -295,11 +320,11 @@ class WaitForPaintTests(TestCase):
         # Only the wait for the rows below the help counts a key as missed.
         form = receiving_form()
         form.call_after_refresh = create_autospec(form.call_after_refresh)
-        form._uncovers = True
+        set_mark(form, 'uncovers', True)
 
         form._wait_for_paint()
 
-        t.assertIs(form._uncovers, False)
+        t.assertIs(mark(form, 'uncovers'), False)
         form.call_after_refresh.assert_called_once()
 
 
@@ -359,7 +384,7 @@ class LineTests(TestCase):
 
                 t.assertIs(ret, False)
                 t.assertEqual(used(form), [action])
-                t.assertIsNone(form._broken)
+                t.assertIsNone(mark(form, 'broken'))
 
         for label, event, role, goes_on in (
             ('a letter', a_letter(), Role.PASS, False),
@@ -513,7 +538,7 @@ def line_form(*, has_choice: bool = False) -> Any:
     if has_choice:
         row = Mock(spec=['has_choices', 'has_focus_within'])
         form._rows._rows = [row]
-    form._broken = (form_field(), (3, 3))
+    set_mark(form, 'broken', (form_field(), (3, 3)))
     form._page.save_again.side_effect = 'save again: {}'.format
     for name in ACTIONS:
         setattr(form, name, create_autospec(getattr(form, name)))

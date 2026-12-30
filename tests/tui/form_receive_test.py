@@ -14,7 +14,13 @@ from battodo.tui.forms import FormScreen, Role
 from battodo.tui.held_key import HeldKey
 from battodo.tui.tests.pinned_labels import pin_labels
 from tests.pinned_keys import PINNED, pin_keys
-from tests.tui.form_screen_test import a_letter, form_field, receiving_form
+from tests.tui.form_screen_test import (
+    a_letter,
+    form_field,
+    mark,
+    receiving_form,
+    set_mark,
+)
 
 
 def held() -> Any:
@@ -91,7 +97,7 @@ class ReceiveTests(TestCase):
         ):
             with t.subTest(name):
                 form = receiving_form()
-                form._asked = asked
+                set_mark(form, 'asked', asked)
                 form._copy.return_value = copied
 
                 form._receive(form_field(), event)
@@ -170,13 +176,13 @@ class ReceiveTests(TestCase):
         ):
             with t.subTest(name):
                 form = receiving_form()
-                form._asked = 'quit'
+                set_mark(form, 'asked', 'quit')
                 form._copy.return_value = copied
                 form._rows[0].is_edited = edits
 
                 form._receive(form_field(), event)
 
-                t.assertEqual(form._asked, asked)
+                t.assertEqual(mark(form, 'asked'), asked)
 
         # More text shows that the key of a held save was a line break.
         for role in (Role.PASS_AFTER_BREAK, Role.BREAK, Role.LINE):
@@ -184,16 +190,15 @@ class ReceiveTests(TestCase):
                 with t.subTest('a held save of a paste', role=role, ends=ends):
                     form, field = receiving_form(role), form_field()
                     form._key_wait._held = timer, action = held()
-                    form._ends = ends
-                    form._broken = (field, (1, 1))
+                    set_mark(form, 'ends', ends)
+                    set_mark(form, 'broken', (field, (1, 1)))
 
                     form._receive(field, letter)
 
                     timer.cancel.assert_called_once_with()
                     t.assertIsNone(form._key_wait._held)
-                    t.assertEqual(
-                        form._broken, (field, (3, 3)) if ends else None
-                    )
+                    broken = (field, (3, 3)) if ends else None
+                    t.assertEqual(mark(form, 'broken'), broken)
                     action.assert_not_called()
 
         # Another key does what waits at once, also while a write runs.
@@ -218,12 +223,12 @@ class ReceiveTests(TestCase):
         for role in Role:
             with t.subTest('no held save', role=role):
                 form, field = receiving_form(role), form_field()
-                form._broken = (field, (1, 1))
+                set_mark(form, 'broken', (field, (1, 1)))
 
                 form._receive(field, letter)
 
                 t.assertIsNone(form._key_wait._held)
-                t.assertEqual(form._broken, (field, (1, 1)))
+                t.assertEqual(mark(form, 'broken'), (field, (1, 1)))
 
         # During a write, the form takes only a key that quits.
         for name, event, role, expected in (
@@ -251,7 +256,7 @@ class ReceiveTests(TestCase):
             with t.subTest(name):
                 form = receiving_form(Role.DROP)
                 form._rows[0].is_edited = False
-                form._asked = asked
+                set_mark(form, 'asked', asked)
                 form._say = Mock(spec=form._say)
 
                 ret = form._receive(form_field(), event)
@@ -285,21 +290,22 @@ class ReceiveTests(TestCase):
                 form, field = receiving_form(Role.BREAK), form_field()
                 # The method of the class stands behind the mock.
                 del form._end_line
-                form._ends = not ends
+                set_mark(form, 'ends', not ends)
 
                 form._receive(field, event)
 
-                t.assertIs(form._ends, ends)
-                t.assertEqual(form._broken, (field, (3, 3)) if ends else None)
+                broken = (field, (3, 3)) if ends else None
+                t.assertIs(mark(form, 'ends'), ends)
+                t.assertEqual(mark(form, 'broken'), broken)
 
         with t.subTest('a paste behind a line break'):
             form, field = receiving_form(), form_field()
             del form._end_line
-            form._broken = (field, (3, 3))
+            set_mark(form, 'broken', (field, (3, 3)))
 
             form._receive(field, paste)
 
-            t.assertIsNone(form._broken)
+            t.assertIsNone(mark(form, 'broken'))
             t.assertEqual(field.put.mock_calls, [call(' '), call('text')])
 
         with t.subTest('a key that ends an edit at once'):
@@ -317,13 +323,13 @@ class ReceiveTests(TestCase):
             with t.subTest('a key that quits', gives_up=gives_up):
                 form = receiving_form()
                 form._gives_up.return_value = gives_up
-                form._broken = (form_field(), (3, 3))
+                set_mark(form, 'broken', (form_field(), (3, 3)))
 
                 ret = form._receive(form_field(), ctrl_c)
 
                 t.assertIs(ret, False)
                 t.assertEqual(form._quit.call_count, int(gives_up))
-                t.assertIsNone(form._broken)
+                t.assertIsNone(mark(form, 'broken'))
                 form._gives_up.assert_called_once_with(
                     'quit',
                     'a change is not saved: press ctrl+c again to quit '
@@ -414,7 +420,7 @@ class ReceiveTests(TestCase):
                 form = receiving_form()
                 form._session.writes = writes
                 form._painted.time = shown_at
-                form._sent_to_stay = to_stay
+                set_mark(form, 'to_stay', to_stay)
 
                 form._receive(form_field(), letter)
 
