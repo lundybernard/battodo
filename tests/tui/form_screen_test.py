@@ -26,6 +26,7 @@ from battodo.tui.forms import (
     Session,
 )
 from battodo.tui.line_key import _CHOICE_MOVES, _MOVES, _WAITING
+from battodo.tui.lost_keys import LostKeys
 from battodo.tui.tests.pinned_labels import pin_labels
 from tests.pinned_keys import PINNED, pin_keys
 
@@ -38,8 +39,8 @@ _MARKS = {
     'asked': '_question._action',
     'broken': '_line_break._place',
     'ends': '_line_break.is_possible',
-    'to_stay': '_sent_to_stay',
-    'uncovers': '_uncovers',
+    'to_stay': '_lost.is_in_write',
+    'uncovers': '_lost._uncovers',
 }
 
 
@@ -141,6 +142,7 @@ def receiving_form(role: Role = Role.PASS) -> Any:
     form._page = Mock(spec=FormPage)
     form._session = Mock(spec=Session, writes=False)
     form._keys = Mock(spec=FormKeys)
+    form._lost = LostKeys(keys=form._keys)
     form._keys.role.return_value = role
     form._keys.ends_wait.return_value = False
     for name in (

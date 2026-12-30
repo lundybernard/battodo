@@ -387,8 +387,8 @@ neither reason can go stale, and nothing reports it.
   share `command_line.py`, `command_prompt.py`, `fields_pane.py`,
   `form_box.py`, `form_event.py`, `form_field.py`, `form_help.py`,
   `form_rows.py`, `form_steps.py`, `forms.py`, `held_key.py`, `help_page.py`,
-  `kept_keys.py`, `leave_question.py`, `line_break.py` and `line_key.py`.
-  Every screen
+  `kept_keys.py`, `leave_question.py`, `line_break.py`, `line_key.py` and
+  `lost_keys.py`. Every screen
   depends on `app.py`, `fresh_screen.py`, `key_table.py`, `keys.py`,
   `labels.py`, `page_message.py`, `page_screen.py`, `pane_screen.py` and
   `tui.tcss`, so the task `tui` tests a change of one of these.

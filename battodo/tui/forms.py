@@ -2,7 +2,6 @@
 
 from collections.abc import Callable, Mapping
 from functools import partial
-from time import monotonic
 from typing import Any, ClassVar
 from weakref import WeakSet
 
@@ -30,6 +29,7 @@ from .labels import HEADINGS
 from .leave_question import LeaveQuestion
 from .line_break import LineBreak
 from .line_key import LineKey
+from .lost_keys import LostKeys
 from .models import short_banner_text
 from .outcome import Outcome
 from .page_message import PageBelow
@@ -67,17 +67,8 @@ class FormScreen(CommandScreen):
     }
     _commands_hint = 'form_commands'
     kind = 'form'
-    # Whether a key that the form does not take counts as one during a `:w`.
-    # A refused write clears `stays` and leaves this mark, because the user
-    # goes on in the form.
-    _sent_to_stay = False
-    # Whether the last wait for a paint was for the rows below the help. A key
-    # that came before it is lost, so the next keys can mean something else.
-    _uncovers = False
     # Whether the last write asked for one more save.
     _asks_save = False
-    # Whether the form lost a key since its last write began.
-    loses_keys = False
 
     class Sent(Message):
         """The user sends the form on `screen`: `work` writes its change."""
@@ -113,6 +104,7 @@ class FormScreen(CommandScreen):
         # What a key asks for acts on the rows, so the help closes first.
         self._key_wait = KeyWait(self._keys, self._help.close)
         self._line_break = LineBreak()
+        self._lost = LostKeys(keys=self._keys)
         self._question = LeaveQuestion(rows=self._rows, line=self._message_row)
         self._fields = FieldsPane(page, self._rows, self._help)
         # The keys and the pastes that came through a row. A key can come to
@@ -192,6 +184,11 @@ class FormScreen(CommandScreen):
             # The next save asks this again.
             self.note_stray(self._keys.last_time)
         self._say(said(HEADINGS['early_click']))
+
+    @property
+    def loses_keys(self) -> bool:
+        """Whether the form lost a key since its last write began."""
+        return self._lost.is_any
 
     def on_key(self, event: Key) -> None:
         """Give the focus back to a line: without it, a letter could quit.
@@ -312,8 +309,7 @@ class FormScreen(CommandScreen):
 
         The user can type on until the line shows, so the pause starts there.
         """
-        self.loses_keys = True
-        self._keys.note_missed(monotonic())
+        self._lost.start_pause()
         self._say(said(HEADINGS['key_in_write']))
 
     def _take(self, row: FormRow, event: Key | Paste) -> bool:
@@ -322,8 +318,7 @@ class FormScreen(CommandScreen):
             self._note(event)
         if not (self.is_active and self.is_fresh(event)):
             self._lose(event)
-            if self._sent_to_stay or self._uncovers:
-                self._keys.note_missed(event.time)
+            self._lost.note_unseen(event.time)
             if is_quit(event) and not self.is_active:
                 # The key before it closed the form.
                 self._quit()
@@ -354,11 +349,9 @@ class FormScreen(CommandScreen):
             self.note_stray(event.time)
         if self._session.writes:
             self._lose(event)
-            if self._sent_to_stay:
-                self._keys.note_missed(event.time)
             # A repeat of the key that saves is no other key.
-            if role is not Role.DROP and not copied:
-                self.loses_keys = True
+            counts = role is not Role.DROP and not copied
+            self._lost.note_written(event.time, counts=counts)
             return quits
         # The key that waited can also close the form, or end the program.
         if not (self.is_active and self.is_fresh(event)):
@@ -379,7 +372,7 @@ class FormScreen(CommandScreen):
             self._drop_question()
         if not quits and self._keys.follows_missed(event.time):
             self._keep_stray(event)
-            lost = 'key_in_write' if self._sent_to_stay else 'key_too_soon'
+            lost = 'key_in_write' if self._lost.is_in_write else 'key_too_soon'
             self._say(said(HEADINGS[lost]))
             return False
         if role is Role.AGAIN:
@@ -498,8 +491,7 @@ class FormScreen(CommandScreen):
         self.clear_selection()
         self._help.close()
         self._wait_for_paint(asks=self._help.pauses)
-        # A key before this paint is no key during a write.
-        self._sent_to_stay, self._uncovers = False, True
+        self._lost.start_paint(uncovers=True)
 
     def get_widget_at(self, x: int, y: int) -> tuple[Widget, Region]:
         """The widget of a click: the help takes those on the rows below it.
@@ -760,8 +752,7 @@ class FormScreen(CommandScreen):
         if self._keys.saves(asks=self._filled.is_bare_scratch):
             self.action_send(stays=stays)
         else:
-            # A key before this question shows is no key during a write.
-            self._sent_to_stay = False
+            self._lost.start_question()
             self._ask_command(self._filled.save_question)
             self._wait_for_paint()
 
@@ -810,8 +801,8 @@ class FormScreen(CommandScreen):
         if self._filled.lack is None:
             self._rows.mark(None)
             if self._session.begin(self._filled.change):
-                self.stays = self._sent_to_stay = stays
-                self.loses_keys = False
+                self.stays = stays
+                self._lost.start_write(stays=stays)
                 if stays:
                     self._kept.start(self.focused)
                 else:
@@ -885,7 +876,7 @@ class FormScreen(CommandScreen):
             self.call_next(self._replay)
         else:
             self._drop_kept()
-        if self._sent_to_stay and self.loses_keys:
+        if self._lost.is_in_write and self._lost.is_any:
             # The line of the write took the place of this one.
             self._say_lost()
 
@@ -940,7 +931,7 @@ class FormScreen(CommandScreen):
         With `asks`, a save then waits for the time to read a question.
         """
         self._painted.stop()
-        self._uncovers = False
+        self._lost.start_paint()
         self.call_after_refresh(self._ask_again if asks else self._take_keys)
 
     def _ask_again(self) -> None:
