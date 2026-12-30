@@ -101,7 +101,6 @@ class TextualImportTests(TestCase):
                     'battodo.tui.form_box',
                     'battodo.tui.form_field',
                     'battodo.tui.forms',
-                    'battodo.tui.help_pane',
                     'battodo.tui.page_screen',
                     'battodo.tui.pane_screen',
                     'battodo.tui.question_screen',
@@ -109,7 +108,10 @@ class TextualImportTests(TestCase):
                     'battodo.tui.task_screen',
                 },
             ),
-            ('battodo.tui.help_pane', {'battodo.tui.app'}),
+            (
+                'battodo.tui.help_pane',
+                {'battodo.tui.app', 'battodo.tui.pane_screen'},
+            ),
             (
                 'battodo.tui.history_pane',
                 {'battodo.tui.pane_screen', 'battodo.tui.task_screen'},

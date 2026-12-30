@@ -3,16 +3,16 @@
 A row or an action is a text there, so no type checker sees a wrong one.
 """
 
+from typing import get_args
 from unittest import TestCase
 
 from textual.actions import parse
 from textual.binding import Binding
 
 from battodo.tui.app import TodoApp
-from battodo.tui.history_pane import HistoryPane
-from battodo.tui.pane_screen import _COMMANDS, PaneScreen
+from battodo.tui.pane_screen import _COMMANDS, PaneScreen, _Pane
 
-PANES = (HistoryPane,)
+PANES = get_args(_Pane)
 TARGETS = {'app': TodoApp, 'screen': PaneScreen}
 
 

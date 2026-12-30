@@ -18,7 +18,7 @@ from .form_page import AdditionPage, AnnotationPage, EditPage, FormPage
 from .forms import FormScreen
 from .fresh_screen import bound
 from .help_page import HelpPage
-from .help_pane import HelpScreen
+from .help_pane import HelpPane
 from .key_table import TABLE, names
 from .keys import QUIET, REPEAT, FormKeys, Press, TickKeys
 from .labels import DAY_WIDTH, LABEL_WIDTH
@@ -268,8 +268,8 @@ class TodoApp(App[None]):
             active = event.screen.active_bindings.values()
             rows = [each.binding.id for each in active]
             page = HelpPage(event.screen.kind, rows, partial(key_text, self))
-            commands = event.screen.command_help
-            self.push_screen(HelpScreen(self._session, page, commands))
+            pane = HelpPane(self._session, page, event.screen.command_help)
+            self.push_screen(PaneScreen(self._session, pane))
 
     def on_page_screen_add_asked(self, event: PageScreen.AddAsked) -> None:
         """Show the form of a new task, or the reason for none."""

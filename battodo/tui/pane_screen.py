@@ -15,6 +15,7 @@ from .command_line import CommandLine
 from .command_prompt import CommandPrompt
 from .fresh_screen import MessageRow, bound
 from .help_page import CommandList
+from .help_pane import HelpPane
 from .history_pane import HistoryPane
 from .key_table import BOTTOM_ROWS, said
 from .labels import HEADINGS
@@ -22,6 +23,7 @@ from .page_screen import Banner, HelpAsked, KeyFooter
 from .session import Session
 from .task_page import Block
 
+_Pane = HistoryPane | HelpPane
 # The rows of the key table that a pane can take, in the order of the help.
 _ROWS = ('read_again', 'banner_down', 'banner_up', 'back', 'help')
 # The action of each command that does the same on every page. The action of a
@@ -46,7 +48,7 @@ class PaneScreen(Screen[None]):
         *(bound(row, f"act('{row}')") for row in _ROWS),
     ]
 
-    def __init__(self, session: Session, pane: HistoryPane) -> None:
+    def __init__(self, session: Session, pane: _Pane) -> None:
         super().__init__()
         self._session = session
         self._pane = pane
@@ -191,3 +193,7 @@ class PaneScreen(Screen[None]):
     def action_help(self) -> None:
         """Ask the program for the keys of the page."""
         self.post_message(HelpAsked(self))
+
+    def action_say_help(self) -> None:
+        """Say that the page is the help already."""
+        self._answer('help_shows')
