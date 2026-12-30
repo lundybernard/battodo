@@ -9,15 +9,13 @@ from weakref import WeakSet
 from textual.app import ComposeResult
 from textual.await_complete import AwaitComplete
 from textual.binding import BindingType
-from textual.content import Content
 from textual.events import Key, Paste
 from textual.geometry import Region
 from textual.message import Message
 from textual.widget import Widget
-from textual.widgets import Static
 
 from .command_line import CommandScreen
-from .form_box import FormScroll
+from .fields_pane import FieldsPane
 from .form_event import is_free_tab, is_quit, is_text, key_name
 from .form_field import FormRow
 from .form_help import FormHelp
@@ -31,7 +29,7 @@ from .labels import HEADINGS
 from .line_key import LineKey
 from .models import short_banner_text
 from .outcome import Outcome
-from .page_screen import Banner, BlockText, KeyFooter, PageScreen
+from .page_screen import KeyFooter, PageScreen
 from .session import Session
 
 # The role of a key shows that the key before it was a part of a paste.
@@ -46,9 +44,6 @@ _ACTIONS = {
 _AGAIN = 'press {leave} again to drop what you typed'
 # It names the key that the user pressed.
 _QUIT_AGAIN = 'a change is not saved: press {key} again to quit without it'
-_REDUCED = (
-    'The list keeps no blank line, no indent and no tab of a description.'
-)
 
 
 class FormScreen(CommandScreen):
@@ -116,31 +111,18 @@ class FormScreen(CommandScreen):
         self._below = below
         # The program keeps each key by this call.
         self._note = note
-        self._banner = Banner()
-        self._target = BlockText(page.target, id='target')
         self._rows = FormRows(page.fields, self._receive)
-        self._replaced = Static(Content(page.replaced), id='replaced')
-        self._replaced.display = False
-        self._reduced = Static(Content(_REDUCED), id='reduced')
-        self._reduced.display = False
         self._keys = FormKeys()
         self._help = FormHelp(self._keys, self._rows, self._commands)
+        self._fields = FieldsPane(page, self._rows, self._help)
         # The keys and the pastes that came through a row. A key can come to
         # the form alone, also while a line or a field has the focus: the key
         # before it can give the focus.
         self._received: WeakSet[Key | Paste] = WeakSet()
 
     def compose(self) -> ComposeResult:
-        """The widgets of the screen. A form that is too high scrolls."""
-        yield self._banner
-        with FormScroll():
-            yield self._target
-            yield from self._rows
-            yield self._replaced
-            yield BlockText(self._page.writer, id='writer')
-        # A save leaves out what this line names, so it never scrolls away.
-        yield self._reduced
-        yield self._help
+        """The widgets of the screen, from the top down."""
+        yield self._fields
         yield KeyFooter()
         yield self._message_row
         yield self._command_line
@@ -166,8 +148,7 @@ class FormScreen(CommandScreen):
         then types the old text again.
         """
         self._drop_question()
-        self._replaced.display = self._rows.is_replaced
-        self._reduced.display = self._rows.is_reduced
+        self._fields.note_changes()
 
     def on_screen_resume(self) -> None:
         """Show the banner, which has no text at first."""
@@ -176,7 +157,7 @@ class FormScreen(CommandScreen):
     def show(self) -> None:
         """Show what a write says, and never below the help."""
         self._help.close()
-        self._banner.show(short_banner_text(self._session.notices))
+        self._fields.show_banner(short_banner_text(self._session.notices))
 
     def takes_click(self, key: Key, after: float) -> bool:
         """Whether the user saw the bottom row `after` seconds before a click.
@@ -766,7 +747,7 @@ class FormScreen(CommandScreen):
 
     def action_scroll_banner(self, lines: int) -> None:
         """Scroll a banner that is longer than its part of the screen."""
-        self._banner.scroll_relative(y=lines)
+        self._fields.scroll_banner(lines)
 
     def action_send(self, *, stays: bool = False) -> None:
         """Send the form, unless the next key shows that this one was text."""
@@ -807,7 +788,7 @@ class FormScreen(CommandScreen):
         before = self._page
         self._page = before.unasked()
         if self._page is not before:
-            self._banner.show('')
+            self._fields.show_banner('')
 
     @property
     def _filled(self) -> FormPage[Any]:
@@ -830,12 +811,11 @@ class FormScreen(CommandScreen):
         """
         self._asks_save = outcome.asks is not None
         self._page = self._filled.after(outcome)
-        self._target.show(self._page.target)
         self.stays = self.stays and outcome.renewed is not None
         rewrites = self.stays and self._rows.rewrites(self._page.fields)
         # An undo can bring a text back over the one of another writer.
         forgets = self.stays and self._rows.renews_unchanged(self._page.fields)
-        self._rows.show(self._page.fields)
+        self._fields.show(self._page)
         self._below.follow(outcome)
         if self.stays:
             self._rows.show_written()

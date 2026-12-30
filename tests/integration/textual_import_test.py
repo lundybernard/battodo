@@ -17,6 +17,7 @@ ROOT = Path(battodo.__file__).parent
 WIDGET_MODULES = (
     'app',
     'command_line',
+    'fields_pane',
     'form_box',
     'form_event',
     'form_field',
@@ -56,12 +57,13 @@ class TextualImportTests(TestCase):
                     'battodo.tui.page_screen',
                 },
             ),
+            ('battodo.tui.fields_pane', {'battodo.tui.forms'}),
             (
                 'battodo.tui.form_box',
                 {
+                    'battodo.tui.fields_pane',
                     'battodo.tui.form_field',
                     'battodo.tui.form_rows',
-                    'battodo.tui.forms',
                 },
             ),
             (
@@ -76,10 +78,17 @@ class TextualImportTests(TestCase):
                 'battodo.tui.form_field',
                 {'battodo.tui.form_rows', 'battodo.tui.forms'},
             ),
-            ('battodo.tui.form_help', {'battodo.tui.forms'}),
+            (
+                'battodo.tui.form_help',
+                {'battodo.tui.fields_pane', 'battodo.tui.forms'},
+            ),
             (
                 'battodo.tui.form_rows',
-                {'battodo.tui.form_help', 'battodo.tui.forms'},
+                {
+                    'battodo.tui.fields_pane',
+                    'battodo.tui.form_help',
+                    'battodo.tui.forms',
+                },
             ),
             ('battodo.tui.forms', {'battodo.tui.app'}),
             (
@@ -103,6 +112,7 @@ class TextualImportTests(TestCase):
                 'battodo.tui.page_screen',
                 {
                     'battodo.tui.app',
+                    'battodo.tui.fields_pane',
                     'battodo.tui.form_box',
                     'battodo.tui.form_field',
                     'battodo.tui.form_help',

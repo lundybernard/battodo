@@ -20,9 +20,11 @@ from tests.pinned_keys import PINNED, pin_keys
 
 def form_screen() -> FormScreen:
     """A form that no application shows. Its page has no field."""
-    target = Mock(spec=['title', 'entries'], title='', entries=())
+    block = Mock(spec=['title', 'entries'], title='', entries=())
     return FormScreen(
-        Mock(spec=FormPage, target=target, fields=(), replaced=''),
+        Mock(
+            spec=FormPage, target=block, writer=block, fields=(), replaced=''
+        ),
         session=sentinel.session,
         below=sentinel.below,
         note=sentinel.note,
