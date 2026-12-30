@@ -75,15 +75,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        task: [tui, typecheck, lint, fuz]
-        # One leg for each equal share of the mutants, as in nightly.yml.
-        include:
-          - {task: mutate, share: 1/6}
-          - {task: mutate, share: 2/6}
-          - {task: mutate, share: 3/6}
-          - {task: mutate, share: 4/6}
-          - {task: mutate, share: 5/6}
-          - {task: mutate, share: 6/6}
+        task: [tui, typecheck, lint, fuz, mutate]
     env:
       # Only the property suite (fuz) reads this variable.
       HYPOTHESIS_PROFILE: ci
@@ -102,6 +94,3 @@ jobs:
       - run: pixi run --locked "$TASK"
         env:
           TASK: ${{ matrix.task }}
-          # Only the mutation run (mutate) reads this variable. It is empty
-          # in the other legs.
-          MUTATION_SHARE: ${{ matrix.share }}

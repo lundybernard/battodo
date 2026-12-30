@@ -14,17 +14,10 @@ concurrency:
   group: nightly
 
 jobs:
-  # Each leg runs one equal share of the mutants. A survivor does not fail a
-  # leg, because mutmut exits 0 with survivors.
+  # An uncaught mutant does not fail the job, because mutmut still exits 0.
   mutate:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
-    strategy:
-      fail-fast: false
-      matrix:
-        share: [1/6, 2/6, 3/6, 4/6, 5/6, 6/6]
-    env:
-      MUTATION_SHARE: ${{ matrix.share }}
+    timeout-minutes: 45
 
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4
@@ -36,13 +29,13 @@ jobs:
       # `shell: bash` sets pipefail, so a failed run fails the step.
       - run: pixi run --locked mutate | tee "$RUNNER_TEMP/mutate.log"
         shell: bash
-      # The report of the share starts at its `Share` line and ends the log.
-      # It names each mutant that no test fails on.
+      # The report starts at its `Share` line and ends the log. It names each
+      # uncaught mutant and counts the untested mutants of each module.
       - name: Write the report to the run summary
         if: always()
         continue-on-error: true
         run: |
           report=$(sed -n '/^Share /,$p' "$RUNNER_TEMP/mutate.log") || true
-          printf '## Mutation share %s\n\n```text\n%s\n```\n' "$MUTATION_SHARE" \
-            "${report:-No report: read the log of this leg.}" \
+          printf '## Mutation report\n\n```text\n%s\n```\n' \
+            "${report:-No report: read the log of this job.}" \
             >> "$GITHUB_STEP_SUMMARY"
