@@ -23,6 +23,10 @@ from .save_command_test import three_steps
 
 # The keys of the command that saves the form and keeps it open.
 WRITE = keys_of(':w\n')
+# What the row says while keys wait.
+WAITS = 'A write runs. Your keys act after it, if the form stays open.'
+# What the page says of keys behind the end of a form.
+DROPPED = 'The form is closed. The last keys did nothing.'
 # The time between two keys of a test.
 GAP = 0.125
 

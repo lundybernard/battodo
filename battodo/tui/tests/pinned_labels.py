@@ -139,6 +139,10 @@ PINNED_HEADINGS = {
         'A key came during a write. Wait a moment, then type the last keys'
         ' again.'
     ),
+    'keys_wait': (
+        'A write runs. Your keys act after it, if the form stays open.'
+    ),
+    'keys_dropped': 'The form is closed. The last keys did nothing.',
     'command_cut': (
         'The command did not run: a key came too soon. Press {command} to type'
         ' it again.'

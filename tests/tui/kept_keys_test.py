@@ -13,8 +13,10 @@ from battodo.lock import SourceLock
 
 from .apps import todo_app
 from .closes import key_at, unchanged, written
+from .command_line_test import state
 from .kept_fields import (
     GAP,
+    WAITS,
     WRITE,
     begin_write,
     kept,
@@ -54,6 +56,25 @@ class KeptKeysTests(IsolatedAsyncioTestCase):
 
                 t.assertEqual(ret, expected)
                 t.assertEqual(ret.place, place)
+
+    async def test_row(t) -> None:
+        # The row names the wait while a key waits, and not before.
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await open_form(t, pilot)
+            with SourceLock(t.source):
+                await begin_write(t, pilot)
+                before = state(app).message
+                await send(pilot, key_at(t.start + 1, 'j'))
+                await pilot.pause()
+                during = state(app).message
+            await unchanged(pilot)
+            after = state(app).message
+
+        t.assertNotEqual(before, WAITS)
+        t.assertEqual(during, WAITS)
+        t.assertNotEqual(after, WAITS)
 
     async def test_live_keys(t) -> None:
         # The last keys come at the end of the write, or right after it.

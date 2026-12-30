@@ -225,6 +225,22 @@ class ActKeptTests(IsolatedAsyncioTestCase):
                 said = LOST if is_cut else 'the last hint'
                 t.assertEqual(form._message_row.line, said)
 
+        with t.subTest('a write of a key before it'):
+            form = receiving_form()
+            form._take = create_autospec(form._take)
+            form._session.writes = True
+            form._kept.start('a line')
+
+            ret = await form._act_kept(a_letter())
+
+            t.assertIs(ret, False)
+            form._take.assert_not_called()
+            t.assertIs(form._kept.is_cut, False)
+            t.assertEqual(
+                form._message_row.line,
+                'A write runs. Your keys act after it, if the form stays open.',
+            )
+
 
 class SendByCommandTests(TestCase):
     """Unit tests for battodo.tui.forms.FormScreen._send_by_command."""

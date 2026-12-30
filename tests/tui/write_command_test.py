@@ -38,6 +38,7 @@ from .command_guard_test import AGAIN, FORM
 from .command_line_test import HOME, STEPS, TASK_PAGE, State, command, state
 from .form_command_test import CLOSE, EDIT, LINES, QUIT_REFUSED, TEXT
 from .form_fields import focused, in_field, no_burst, typed
+from .kept_fields import WAITS
 from .last_subtask_form_test import QUESTION
 from .save_command_test import (
     CLOCK,
@@ -413,7 +414,7 @@ class WriteCommandTests(IsolatedAsyncioTestCase):
             ret, place = state(app), (focused(app), in_field(app))
             texts = typed(app)[:2]
 
-        t.assertEqual(during, (STAYS, 'A taskx', 0))
+        t.assertEqual(during, (STAYS._replace(message=WAITS), 'A taskx', 0))
         t.assertEqual((ret, place), (STAYS, (1, True)))
         t.assertEqual(texts, ['A taskx', 'z'])
         t.assertEqual(len(written(t.source)), 1)
