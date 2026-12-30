@@ -72,3 +72,18 @@ that.
 - The chain loses a level only when its last page has moved.
 - A command of a page names its target in its action, because the program runs
   it and not the pane.
+
+## Amendment — 2026-12-30
+
+The page of a task is a pane. A list and the home page still stand on the old
+chain.
+
+An entry in the table of a pane is one of two things: the name of an action, or
+a method of the pane. The method gives the screen a reply for its key: a message
+to post, a pane to open, or a line to say. The screen acts on the reply. The
+pane posts no message and opens no page. So a test compares the reply without a
+running application.
+
+The message holds the screen, because the program checks that the page that
+asks is still the highest one. A hint above the text is not a reply: the pane
+shows it, because it holds the widget of the hint.
