@@ -38,6 +38,7 @@ from .models import (
     with_notices,
 )
 from .outcome import Outcome
+from .page_message import AddAsked, ManageAsked
 from .page_screen import BACK, HELP, TONES, Banner, PageScreen, keep_target
 from .session import Answer, Session
 from .task_page import TaskPage
@@ -76,7 +77,7 @@ class LineScreen(PageScreen):
         if isinstance(line, TaskLine):
             page = TaskPage(self._session.view, line.key, Answer(()))
             managing = page.managing(outcome, self._session.today)
-            self._ask(managing, self.ManageAsked)
+            self._ask(managing, ManageAsked)
         else:
             self._answer('task_first')
 
@@ -85,7 +86,7 @@ class LineScreen(PageScreen):
         if self._target is None:
             self._refuse_no_line()
         else:
-            self.post_message(self.AddAsked(self, Addition(self._target)))
+            self.post_message(AddAsked(self, Addition(self._target)))
 
     def _refuse_no_line(self) -> None:
         """Say that a key has no line to act on."""

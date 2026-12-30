@@ -26,7 +26,18 @@ from .keys import QUIET, REPEAT, FormKeys, Press, TickKeys
 from .labels import DAY_WIDTH, LABEL_WIDTH
 from .managing_page import ManagingPage
 from .outcome import Change, Outcome
-from .page_screen import HelpAsked, PageScreen, key_text
+from .page_message import (
+    AddAsked,
+    AskingPage,
+    EditAsked,
+    HelpAsked,
+    LastTickAsked,
+    ManageAsked,
+    NoteAsked,
+    ReopenAsked,
+    Ticked,
+)
+from .page_screen import PageScreen, key_text
 from .pane_screen import PaneScreen
 from .question_page import QuestionPage
 from .question_screen import QuestionScreen
@@ -56,7 +67,7 @@ class TodoApp(App[None]):
         Binding(','.join(TABLE['quit'].fixed), 'quit'),
     ]
     # The screen that asked for the last write.
-    _asker: PageScreen | FormScreen
+    _asker: AskingPage
     # Whether the user quit while a write ran.
     _quits = False
     # Whether each key after the one that saved a form is an Enter that comes
@@ -287,28 +298,26 @@ class TodoApp(App[None]):
             pane = HelpPane(self._session, page, event.screen.command_help)
             self.push_screen(PaneScreen(self._session, pane))
 
-    def on_page_screen_add_asked(self, event: PageScreen.AddAsked) -> None:
+    def on_add_asked(self, event: AddAsked) -> None:
         """Show the form of a new task, or the reason for none."""
         new_page = partial(
             AdditionPage, event.addition, write=self._session.add
         )
         self._open_form(event.screen, event.addition, new_page)
 
-    def on_page_screen_edit_asked(self, event: PageScreen.EditAsked) -> None:
+    def on_edit_asked(self, event: EditAsked) -> None:
         """Show the form of a stored task, or the reason for none."""
         new_page = partial(EditPage, event.edit, write=self._session.edit)
         self._open_form(event.screen, event.edit, new_page)
 
-    def on_page_screen_note_asked(self, event: PageScreen.NoteAsked) -> None:
+    def on_note_asked(self, event: NoteAsked) -> None:
         """Show the form of a new note, or the reason for none."""
         new_page = partial(
             AnnotationPage, event.annotation, write=self._session.annotate
         )
         self._open_form(event.screen, event.annotation, new_page)
 
-    def on_page_screen_manage_asked(
-        self, event: PageScreen.ManageAsked
-    ) -> None:
+    def on_manage_asked(self, event: ManageAsked) -> None:
         """Show the form that closes a task, or the reason for none."""
         new_page = partial(
             ManagingPage, event.managing, write=self._session.manage
@@ -317,7 +326,7 @@ class TodoApp(App[None]):
 
     def _open_form(
         self,
-        screen: PageScreen,
+        screen: AskingPage,
         change: Change,
         new_page: Callable[[str], FormPage[Any]],
     ) -> None:
@@ -381,7 +390,7 @@ class TodoApp(App[None]):
         )
         return last if follows else self._stray_key
 
-    def on_page_screen_asked(self, event: PageScreen.Asked) -> None:
+    def on_last_tick_asked(self, event: LastTickAsked) -> None:
         """Show the question before a last tick, or the reason for none."""
         self._ask(
             event.screen, event.closing, QuestionPage, self._session.close
@@ -389,7 +398,7 @@ class TodoApp(App[None]):
 
     def _ask(
         self,
-        screen: PageScreen,
+        screen: AskingPage,
         change: C,
         new_page: Callable[[C, str], QuestionPage | ReopenPage],
         write: Callable[[C], Outcome],
@@ -411,7 +420,7 @@ class TodoApp(App[None]):
 
     def _answer(
         self,
-        screen: PageScreen,
+        screen: AskingPage,
         change: C,
         write: Callable[[C], Outcome],
         confirmed: bool | None,
@@ -424,7 +433,7 @@ class TodoApp(App[None]):
             self._write(screen, change, write)
 
     def _write(
-        self, screen: PageScreen, change: C, write: Callable[[C], Outcome]
+        self, screen: AskingPage, change: C, write: Callable[[C], Outcome]
     ) -> None:
         """Write a change, in a thread of its own, or name the one that runs."""
         if self._session.begin(change):
@@ -432,7 +441,7 @@ class TodoApp(App[None]):
         else:
             screen.show()
 
-    def on_page_screen_ticked(self, event: PageScreen.Ticked) -> None:
+    def on_ticked(self, event: Ticked) -> None:
         """Write a tick, or show the reason for none.
 
         The library refuses the tick of a last subtask, so no tick closes the
@@ -445,9 +454,7 @@ class TodoApp(App[None]):
         else:
             event.screen.show()
 
-    def on_page_screen_reopen_asked(
-        self, event: PageScreen.ReopenAsked
-    ) -> None:
+    def on_reopen_asked(self, event: ReopenAsked) -> None:
         """Show the question before a reopen, or the reason for none."""
         self._ask(
             event.screen, event.reopening, ReopenPage, self._session.reopen
@@ -463,9 +470,7 @@ class TodoApp(App[None]):
         self._command_enter = None
         self._start(event.screen, event.work)
 
-    def _start(
-        self, screen: PageScreen | FormScreen, work: Callable[[], Outcome]
-    ) -> None:
+    def _start(self, screen: AskingPage, work: Callable[[], Outcome]) -> None:
         """Start the write that `screen` asked for."""
         self._asker = screen
         screen.show()

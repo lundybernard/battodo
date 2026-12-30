@@ -9,6 +9,14 @@ from .history_pane import HistoryPane
 from .key_table import TABLE, said
 from .models import TaskKey
 from .outcome import Outcome
+from .page_message import (
+    AddAsked,
+    EditAsked,
+    ManageAsked,
+    NoteAsked,
+    ReopenAsked,
+    Ticked,
+)
 from .page_screen import BACK, HELP, PageScreen
 from .pane_screen import PaneScreen
 from .session import Session
@@ -134,11 +142,11 @@ class TaskScreen(PageScreen):
         elif not self._text.is_chosen(subtask):
             self._ask_again('tick')
         elif subtask.reopening:
-            self.post_message(self.ReopenAsked(self, subtask.reopening))
+            self.post_message(ReopenAsked(self, subtask.reopening))
         elif subtask.refusal:
             self._tell(subtask.refusal)
         else:
-            self.post_message(self.Ticked(self, subtask.closing))
+            self.post_message(Ticked(self, subtask.closing))
 
     @property
     def _text(self) -> 'TaskText':
@@ -195,19 +203,17 @@ class TaskScreen(PageScreen):
 
     def action_add(self) -> None:
         """Ask the program for the form of a new subtask, or say why not."""
-        self._ask(self._page.addition, self.AddAsked)
+        self._ask(self._page.addition, AddAsked)
 
     def action_edit(self) -> None:
         """Ask the program for the form of the task, or say why not."""
-        self._ask(self._page.edit, self.EditAsked)
+        self._ask(self._page.edit, EditAsked)
 
     def action_edit_subtask(self) -> None:
         """Ask for the form of the subtask under the cursor, or say why not."""
         subtask = self._chosen_subtask('edit_subtask')
         if subtask:
-            self._post(
-                self.EditAsked(self, subtask.edit), subtask.edit_refusal
-            )
+            self._post(EditAsked(self, subtask.edit), subtask.edit_refusal)
 
     def _chosen_subtask(self, row: str) -> OutlineLine | None:
         """The subtask under the cursor, or None if the user did not choose it.
@@ -227,14 +233,14 @@ class TaskScreen(PageScreen):
 
     def action_note(self) -> None:
         """Ask the program for the form of a new note, or say why not."""
-        self._ask(self._page.annotation, self.NoteAsked)
+        self._ask(self._page.annotation, NoteAsked)
 
     def action_note_subtask(self) -> None:
         """Ask for the form of a note on the subtask, or say why not."""
         subtask = self._chosen_subtask('note_subtask')
         if subtask:
             self._post(
-                self.NoteAsked(self, subtask.annotation), subtask.note_refusal
+                NoteAsked(self, subtask.annotation), subtask.note_refusal
             )
 
     def action_manage(self, outcome: str) -> None:
@@ -243,16 +249,14 @@ class TaskScreen(PageScreen):
         The form shows `outcome` first.
         """
         managing = self._page.managing(outcome, self._session.today)
-        self._ask(managing, self.ManageAsked)
+        self._ask(managing, ManageAsked)
 
     def action_manage_subtask(self) -> None:
         """Ask for the form that closes the subtask, or say why not."""
         subtask = self._chosen_subtask('manage_subtask')
         if subtask:
             managing = subtask.managing('done', self._session.today)
-            self._post(
-                self.ManageAsked(self, managing), subtask.manage_refusal
-            )
+            self._post(ManageAsked(self, managing), subtask.manage_refusal)
 
     def action_history(self) -> None:
         """Open the history of the task, or say why there is none."""

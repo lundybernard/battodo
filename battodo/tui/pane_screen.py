@@ -19,7 +19,8 @@ from .help_pane import HelpPane
 from .history_pane import HistoryPane
 from .key_table import BOTTOM_ROWS, said
 from .labels import HEADINGS
-from .page_screen import Banner, HelpAsked, KeyFooter
+from .page_message import HelpAsked
+from .page_screen import Banner, KeyFooter
 from .session import Session
 from .task_page import Block
 

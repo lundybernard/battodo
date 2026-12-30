@@ -1,6 +1,7 @@
 """End-to-end tests of the task screen, with no terminal behind it."""
 
 from pathlib import Path
+from typing import Any
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import patch
 
@@ -8,7 +9,7 @@ from textual.pilot import Pilot
 
 from battodo.tui.app import TodoApp
 from battodo.tui.closing import Closing
-from battodo.tui.task_screen import TaskScreen
+from battodo.tui.page_message import Ticked
 from tests.journals import ENVELOPE, a_record, write_journal
 from tests.pinned_keys import quick_tick
 from tests.sources import source_dir, write
@@ -377,11 +378,10 @@ class TaskScreenTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press('j', 'enter')
-            page = app.screen
-            assert isinstance(page, TaskScreen)
+            page: Any = app.screen
             await pilot.press('escape')
             closing = Closing('a-list', 'st01ab', 'A step', scratch=False)
-            app.post_message(TaskScreen.Ticked(page, closing))
+            app.post_message(Ticked(page, closing))
             await unchanged(pilot)
 
         t.assertEqual(written(source), [])

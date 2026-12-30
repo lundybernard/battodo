@@ -31,7 +31,8 @@ from .labels import HEADINGS
 from .line_key import LineKey
 from .models import short_banner_text
 from .outcome import Outcome
-from .page_screen import KeyFooter, PageScreen
+from .page_message import PageBelow
+from .page_screen import KeyFooter
 from .session import Session
 
 # The action of each row of the key table that `FormScreen` binds.
@@ -98,7 +99,7 @@ class FormScreen(CommandScreen):
         self,
         page: FormPage[Any],
         session: Session,
-        below: PageScreen,
+        below: PageBelow,
         note: Callable[[Key], object],
         drop: Callable[[Key], object],
     ) -> None:

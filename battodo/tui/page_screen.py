@@ -4,10 +4,10 @@ This is a widget module, as `screens.py` is.
 """
 
 from collections.abc import Callable, Iterable, Iterator, Mapping
-from typing import Any, ClassVar, NamedTuple, Protocol, cast
+from typing import Any, ClassVar, NamedTuple, cast
 
 from textual.app import App, ComposeResult
-from textual.binding import ActiveBinding, Binding, BindingType
+from textual.binding import Binding, BindingType
 from textual.containers import VerticalScroll
 from textual.content import Content
 from textual.events import Key
@@ -30,7 +30,7 @@ from .key_table import TABLE, entry_keys, names, said
 from .labels import HEADINGS
 from .managing import Managing
 from .outcome import Outcome
-from .reopening import Reopening
+from .page_message import AskingPage, HelpAsked, LastTickAsked
 from .session import Session
 from .task_page import Block, Entry
 
@@ -76,59 +76,6 @@ class PageScreen(CommandScreen):
         bound('banner_down', 'scroll_banner(1)'),
         bound('banner_up', 'scroll_banner(-1)'),
     ]
-
-    class AddAsked(Message):
-        """The user asks for the form of a new task, on `screen`."""
-
-        def __init__(self, screen: 'PageScreen', addition: Addition) -> None:
-            super().__init__()
-            self.screen = screen
-            self.addition = addition
-
-    class EditAsked(Message):
-        """The user asks for the form of an edit, on `screen`."""
-
-        def __init__(self, screen: 'PageScreen', edit: Edit) -> None:
-            super().__init__()
-            self.screen = screen
-            self.edit = edit
-
-    class NoteAsked(Message):
-        """The user asks for the form of a new note, on `screen`."""
-
-        def __init__(
-            self, screen: 'PageScreen', annotation: Annotation
-        ) -> None:
-            super().__init__()
-            self.screen = screen
-            self.annotation = annotation
-
-    class ManageAsked(Message):
-        """The user asks for the form that closes a task, on `screen`."""
-
-        def __init__(self, screen: 'PageScreen', managing: Managing) -> None:
-            super().__init__()
-            self.screen = screen
-            self.managing = managing
-
-    class Asked(Message):
-        """A close needs an answer first: the tick of a last subtask."""
-
-        def __init__(self, screen: 'PageScreen', closing: Closing) -> None:
-            super().__init__()
-            self.screen = screen
-            self.closing = closing
-
-    class Ticked(Asked):
-        """The user ticks a subtask on `screen`."""
-
-    class ReopenAsked(Message):
-        """The user asks on `screen` to open a ticked subtask again."""
-
-        def __init__(self, screen: 'PageScreen', reopening: Reopening) -> None:
-            super().__init__()
-            self.screen = screen
-            self.reopening = reopening
 
     def __init__(self, session: Session) -> None:
         super().__init__()
@@ -202,7 +149,7 @@ class PageScreen(CommandScreen):
     def _ask(
         self,
         change: Addition | Annotation | Edit | Managing | None,
-        asked: Callable[['PageScreen', Any], Message],
+        asked: Callable[[AskingPage, Any], Message],
     ) -> None:
         """Ask for the form of `change`, if the task is open and has an id."""
         if change:
@@ -234,7 +181,7 @@ class PageScreen(CommandScreen):
         The tick of a last subtask asks the user first.
         """
         if isinstance(outcome.asks, Closing):
-            self.post_message(self.Asked(self, outcome.asks))
+            self.post_message(LastTickAsked(self, outcome.asks))
 
     def action_help(self) -> None:
         """Ask the program for the keys of the page."""
@@ -247,38 +194,6 @@ class PageScreen(CommandScreen):
         """
         for banner in self.query(Banner):
             banner.scroll_relative(y=lines)
-
-
-class HelpAsked(Message):
-    """The user asks for the keys of `screen`.
-
-    Textual names the handler after the class and what holds it, so the class
-    stands in no screen: each kind of page posts it.
-    """
-
-    def __init__(self, screen: 'HelpedPage') -> None:
-        super().__init__()
-        self.screen = screen
-
-
-class HelpedPage(Protocol):
-    """A page, as the program reads it to show its help."""
-
-    @property
-    def kind(self) -> str:
-        """The name of the page: a heading in `help_page.py`."""
-
-    @property
-    def command_help(self) -> Block:
-        """The commands that do something on the page."""
-
-    @property
-    def is_active(self) -> bool:
-        """Whether the page is the highest screen."""
-
-    @property
-    def active_bindings(self) -> Mapping[str, ActiveBinding]:
-        """The binding that acts for each key."""
 
 
 def titled_lines(title: str, entries: Iterable[Entry]) -> Content:

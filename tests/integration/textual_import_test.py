@@ -27,6 +27,7 @@ WIDGET_MODULES = (
     'fresh_screen',
     'help_pane',
     'history_pane',
+    'page_message',
     'page_screen',
     'pane_screen',
     'question_screen',
@@ -115,6 +116,17 @@ class TextualImportTests(TestCase):
             (
                 'battodo.tui.history_pane',
                 {'battodo.tui.pane_screen', 'battodo.tui.task_screen'},
+            ),
+            (
+                'battodo.tui.page_message',
+                {
+                    'battodo.tui.app',
+                    'battodo.tui.forms',
+                    'battodo.tui.page_screen',
+                    'battodo.tui.pane_screen',
+                    'battodo.tui.screens',
+                    'battodo.tui.task_screen',
+                },
             ),
             (
                 'battodo.tui.page_screen',

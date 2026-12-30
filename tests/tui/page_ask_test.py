@@ -8,6 +8,7 @@ from unittest import IsolatedAsyncioTestCase
 
 from battodo.tui.app import TodoApp
 from battodo.tui.models import TaskKey
+from battodo.tui.page_message import EditAsked, Ticked
 from battodo.tui.page_screen import PageScreen
 from battodo.tui.task_page import TaskPage
 from tests.sources import source_dir, write
@@ -23,7 +24,7 @@ PAGES = (('the home page', 1, 'j'), ('the page of a list', 2, 'enter'))
 
 
 class PageAskTests(IsolatedAsyncioTestCase):
-    """End-to-end tests for the messages of battodo.tui.page_screen."""
+    """End-to-end tests for the messages of battodo.tui.page_message."""
 
     def setUp(t) -> None:
         no_quiet_time(t)
@@ -50,7 +51,7 @@ class PageAskTests(IsolatedAsyncioTestCase):
                     await pilot.press(key)
                     page = page_of(app)
                     step = task_page(app).outline[0]
-                    page.post_message(page.Ticked(page, step.closing))
+                    page.post_message(Ticked(page, step.closing))
                     await unchanged(pilot)
                     ret = (len(app.screen_stack), questions(app))
 
@@ -66,7 +67,7 @@ class PageAskTests(IsolatedAsyncioTestCase):
                     await pilot.press(key)
                     page = page_of(app)
                     step = task_page(app).outline[0]
-                    page.post_message(page.Ticked(page, step.closing))
+                    page.post_message(Ticked(page, step.closing))
                     await settled(pilot)
                     await pilot.press('y')
                     await unchanged(pilot)
@@ -88,7 +89,7 @@ class PageAskTests(IsolatedAsyncioTestCase):
                     await pilot.press(key)
                     page = page_of(app)
                     step = task_page(app).outline[0]
-                    page.post_message(page.Ticked(page, step.closing))
+                    page.post_message(Ticked(page, step.closing))
                     await unchanged(pilot)
                     ret = (len(app.screen_stack), cursor_title(app))
 
@@ -106,7 +107,7 @@ class PageAskTests(IsolatedAsyncioTestCase):
                     page = page_of(app)
                     edit = task_page(app).edit
                     assert edit
-                    page.post_message(page.EditAsked(page, edit))
+                    page.post_message(EditAsked(page, edit))
                     await settled(pilot)
                     ret = (len(app.screen_stack), forms(app))
 
