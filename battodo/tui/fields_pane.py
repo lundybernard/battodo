@@ -1,5 +1,6 @@
 """The pane of a form with its rows: a widget module, as `forms.py` is."""
 
+from collections.abc import Callable
 from typing import Any
 
 from textual.app import ComposeResult
@@ -24,6 +25,9 @@ class FieldsPane(Vertical):
     It takes no key itself: each row gives its keys to the form, and the form
     calls a method of the pane at once. A binding or a message would come
     after the keys that wait for the row.
+
+    A method that gives a text says what the form shows on its last row, or ''
+    for nothing new.
     """
 
     def __init__(
@@ -68,3 +72,41 @@ class FieldsPane(Vertical):
         """Say how a field, or its list, differs from what the user typed."""
         self._replaced.display = self._rows.is_replaced
         self._reduced.display = self._rows.is_reduced
+
+    def next_field(self) -> str:
+        """Go to the next line, or from a field to the next field."""
+        return self._left_by(lambda: self.screen.focus_next(self._rows.stops))
+
+    def _left_by(self, move: Callable[[], object]) -> str:
+        """Do `move`, and name the changed field that loses the focus by it."""
+        left = self._rows.edited
+        move()
+        if left and not left.is_edited and left.is_changed:
+            return left.not_saved
+        return ''
+
+    def previous_field(self) -> str:
+        """Go to the line before, or from a field to the field before."""
+        return self._left_by(
+            lambda: self.screen.focus_previous(self._rows.stops)
+        )
+
+    def rest(self) -> str:
+        """Go from a field to its line, and keep the text."""
+        return self._left_by(self._rows.rest)
+
+    def first_line(self) -> None:
+        """Go to the first line."""
+        self._rows[0].rest()
+
+    def last_line(self) -> None:
+        """Go to the last line."""
+        self._rows[-1].rest()
+
+    def refuse(self, name: str | None) -> None:
+        """Mark the field with this name, and leave the focus in no field."""
+        self._rows.mark(name)
+        self._rows.rest()
+        if self.screen.focused is None:
+            # The terminal would give the focus back to the field.
+            self.first_line()

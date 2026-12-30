@@ -541,26 +541,24 @@ class FormScreen(CommandScreen):
 
     def action_next_field(self) -> None:
         """Go to the next line, or from a field to the next field."""
-        self._leave_field(lambda: self.focus_next(self._rows.stops))
+        self._report(self._fields.next_field())
+
+    def _report(self, hint: str) -> None:
+        """Show what the pane says, or keep the last line if it says nothing."""
+        if hint:
+            self._say(hint)
 
     def action_previous_field(self) -> None:
         """Go to the line before, or from a field to the field before."""
-        self._leave_field(lambda: self.focus_previous(self._rows.stops))
-
-    def _leave_field(self, move: Callable[[], object]) -> None:
-        """Do `move`, and name the changed field that loses the focus by it."""
-        left = self._rows.edited
-        move()
-        if left and not left.is_edited and left.is_changed:
-            self._say(left.not_saved)
+        self._report(self._fields.previous_field())
 
     def action_first_line(self) -> None:
         """Go to the first line."""
-        self._rows[0].rest()
+        self._fields.first_line()
 
     def action_last_line(self) -> None:
         """Go to the last line."""
-        self._rows[-1].rest()
+        self._fields.last_line()
 
     def action_next_choice(self) -> None:
         """Take the next choice, or stay at the last one."""
@@ -582,12 +580,8 @@ class FormScreen(CommandScreen):
 
     def action_end_edit(self) -> None:
         """Go from a field to its line, and keep the text."""
-        self._leave_field(self._rest)
-
-    def _rest(self) -> None:
-        """Put the focus on the line of the field that has it."""
         self.accept()
-        self._rows.rest()
+        self._report(self._fields.rest())
 
     def _copy(self, name: str, row: FormRow) -> bool:
         """Copy the selected text, if the key `name` does so before it quits.
@@ -797,11 +791,8 @@ class FormScreen(CommandScreen):
 
     def _refuse(self, name: str | None) -> None:
         """Mark the field with this name, and leave the focus in no field."""
-        self._rows.mark(name)
-        self._rest()
-        if self.focused is None:
-            # The terminal would give the focus back to the field.
-            self.action_first_line()
+        self.accept()
+        self._fields.refuse(name)
 
     def follow(self, outcome: Outcome) -> None:
         """Show the change of the next send, and mark the field of a refusal.
