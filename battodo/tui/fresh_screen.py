@@ -40,8 +40,6 @@ class FreshScreen(Screen[T]):
     # The name of the screen: a row of `BOTTOM_ROWS`, and a heading in
     # `help_page.py` for a page that has a help.
     kind: ClassVar[str]
-    # How many keys in a row came too soon.
-    _refusals = 0
 
     def __init__(self) -> None:
         super().__init__()
@@ -75,14 +73,11 @@ class FreshScreen(Screen[T]):
 
     def accept(self) -> None:
         """Start the count of the refused keys again."""
-        self._refusals = 0
+        self._message_row.restart_count()
 
     def _counted(self, hint: str) -> str:
-        """The line of one more refused key, with the count from the second."""
-        self._refusals += 1
-        if self._refusals == 1:
-            return hint
-        return f'{hint} {self._refusals} keys refused.'
+        """The line of one more refused key."""
+        return self._message_row.counted(hint)
 
 
 class PaintTime:
@@ -108,9 +103,22 @@ class MessageRow(Static):
 
     # What the row shows, or '' for nothing.
     line = ''
+    # How many keys in a row came too soon.
+    _refusals = 0
 
     def __init__(self) -> None:
         super().__init__(id='message')
+
+    def restart_count(self) -> None:
+        """Start the count of the refused keys again, and keep the line."""
+        self._refusals = 0
+
+    def counted(self, hint: str) -> str:
+        """The line of one more refused key, with the count from the second."""
+        self._refusals += 1
+        if self._refusals == 1:
+            return hint
+        return f'{hint} {self._refusals} keys refused.'
 
     def say(self, line: str) -> None:
         """Show `line` in place of the last one."""

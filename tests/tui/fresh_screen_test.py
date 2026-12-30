@@ -109,6 +109,30 @@ class MessageRowTests(TestCase):
     """Unit tests for battodo.tui.fresh_screen.MessageRow."""
 
     @patch('battodo.tui.fresh_screen.Static.update', autospec=True)
+    def test_restart_count(t, update: Mock) -> None:
+        row = MessageRow()
+        row.line, row._refusals = 'a line', 2
+
+        row.restart_count()
+
+        t.assertEqual((row._refusals, row.line), (0, 'a line'))
+        update.assert_not_called()
+
+    def test_counted(t) -> None:
+        row = MessageRow()
+
+        ret = [row.counted('A hint.') for _ in range(3)]
+
+        t.assertEqual(
+            ret,
+            [
+                'A hint.',
+                'A hint. 2 keys refused.',
+                'A hint. 3 keys refused.',
+            ],
+        )
+
+    @patch('battodo.tui.fresh_screen.Static.update', autospec=True)
     def test_say(t, update: Mock) -> None:
         row = MessageRow()
 
