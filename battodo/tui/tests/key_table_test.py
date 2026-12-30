@@ -81,6 +81,24 @@ class CommandsTests(TestCase):
         ret = hidden.intersection(FORM_HELP_COMMANDS)
         t.assertEqual(ret, set())
 
+    def test_shipped_names(t) -> None:
+        # The driven tests type pinned names, so they do not hold these.
+        expected = {
+            'w': 'save_and_stay',
+            'x': 'save_and_leave',
+            'wq': 'save_and_leave',
+            'q': 'quit_all',
+            'qa': 'quit_all',
+            'q!': 'quit_and_drop',
+            'qa!': 'quit_and_drop',
+            'h': 'show_help',
+            'help': 'show_help',
+        }
+
+        ret = {name: command_row(name) for name in expected}
+
+        t.assertEqual(ret, expected)
+
 
 # A key table, for the functions that read `TABLE`.
 ROWS = {
