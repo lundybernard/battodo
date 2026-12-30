@@ -710,17 +710,21 @@ class StallTests(IsolatedAsyncioTestCase):
                     t.assertEqual(ret, (place, True, f'{before}{text}'))
 
     async def test_quit_behind_command(t) -> None:
-        # The command closes the form first.
-        app, start = todo_app(t, t.source), after_real_keys()
+        # The form closes first: by the end of a wait, by another key, or at
+        # once.
+        command = ('colon', 'x', 'enter')
+        for keys in (command, (*command, 'enter'), ('q',), ('escape',)):
+            with t.subTest('the program ends', behind=keys):
+                app, start = todo_app(t, t.source), after_real_keys()
 
-        async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press(*FIELDS['an edit of a task'])
-            for count, key in enumerate(('colon', 'x', 'enter', 'ctrl+q')):
-                app.post_message(key_at(start + count / 16, key))
-            await unchanged(pilot)
-            ret = ended(app)
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press(*FIELDS['an edit of a task'])
+                    for count, key in enumerate((*keys, 'ctrl+q')):
+                        app.post_message(key_at(start + count / 16, key))
+                    await unchanged(pilot)
+                    ret = ended(app)
 
-        t.assertTrue(ret)
+                t.assertTrue(ret)
 
     async def test_end_of_wait(t) -> None:
         for label, name in WAITS:
