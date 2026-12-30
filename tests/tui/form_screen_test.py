@@ -42,11 +42,14 @@ def form_field() -> Mock:
             'put',
             'is_edited',
             'rest',
+            'takes_letters',
+            'refuse_letters',
         ],
         has_lines=False,
         has_choices=False,
         selection=(3, 3),
         is_edited=True,
+        takes_letters=False,
     )
 
 

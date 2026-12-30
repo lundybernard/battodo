@@ -482,6 +482,33 @@ class ReceiveTests(TestCase):
 
                 t.assertIs(ret, expected)
 
+    def test_edit_of_another_line(t) -> None:
+        # The event came to its line before a key, or a click, began the edit.
+        letter, backspace = a_letter(), Key('backspace', '\x7f')
+        space = Key('space', ' ')
+        for name, event, role, by_key, calls in (
+            ('a letter', letter, Role.PASS, True, [call('a')]),
+            ('a space', space, Role.PASS, True, [call(' ')]),
+            ('a role that ends a line', letter, Role.BREAK, True, []),
+            ('a letter before a click', letter, Role.PASS, False, []),
+            ('no letter', backspace, Role.PASS, True, []),
+            ('a paste', Paste('text'), Role.PASS, True, []),
+        ):
+            with t.subTest(name, by_key=by_key):
+                form, line = receiving_form(role), form_field()
+                line.is_edited = False
+                form._rows[0].takes_letters = by_key
+
+                ret = form._receive(line, event)
+
+                t.assertIs(ret, False)
+                t.assertEqual(form._rows[0].put.mock_calls, calls)
+                line.put.assert_not_called()
+                t.assertEqual(
+                    form._rows[0].refuse_letters.call_count,
+                    name in ('no letter', 'a paste'),
+                )
+
 
 def started(line: Mock) -> None:
     """Put the focus in the field of `line`."""

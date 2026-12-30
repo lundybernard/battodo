@@ -759,6 +759,74 @@ class StallTests(IsolatedAsyncioTestCase):
 
                     t.assertEqual(ret, (place, True, f'{before}{text}'))
 
+    async def test_letter_on_other_line(t) -> None:
+        # The letter came to the first line, and the edit began on another one.
+        for label, keys, text, place in (
+            ('one line', 'ji', 'z', 1),
+            ('two letters', 'ji', 'zy', 1),
+            ('a description', 'Gi', 'z', 6),
+        ):
+            with t.subTest('the field types', field=label):
+                app, start = todo_app(t, t.source), after_real_keys()
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press(*FIELDS['an edit of a task'])
+                    expected = typed(app)
+                    expected[place] += text
+                    for count, key in enumerate((*keys, *text)):
+                        app.post_message(key_at(start + count / 8, key))
+                    await unchanged(pilot)
+                    ret = (focused(app), in_field(app), typed(app))
+
+                t.assertEqual(ret, (place, True, expected))
+
+        with t.subTest('no letter lands behind a key that did nothing'):
+            app, start = todo_app(t, t.source), after_real_keys()
+
+            async with app.run_test(size=(80, 24)) as pilot:
+                await pilot.press(*FIELDS['an edit of a task'])
+                expected = typed(app)
+                expected[1] += 'z'
+                for count, key in enumerate((*'jiz', 'escape', *'ky')):
+                    app.post_message(key_at(start + count / 8, key))
+                await unchanged(pilot)
+                ret = (focused(app), in_field(app), typed(app))
+
+            t.assertEqual(ret, (1, True, expected))
+
+        for name in ('escape', 'backspace', 'left'):
+            # The key is lost, so a letter behind it can mean something else.
+            with t.subTest('no letter behind a lost key', key=name):
+                app, start = todo_app(t, t.source), after_real_keys()
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press(*FIELDS['an edit of a task'])
+                    expected = typed(app)
+                    expected[1] += 'z'
+                    for count, key in enumerate((*'jiz', name, 'y')):
+                        app.post_message(key_at(start + count / 8, key))
+                    await unchanged(pilot)
+                    ret = (focused(app), in_field(app), typed(app))
+
+                t.assertEqual(ret, (1, True, expected))
+
+        with t.subTest('a click on another field wins'):
+            app, start = todo_app(t, t.source), after_real_keys()
+
+            async with app.run_test(size=(80, 24)) as pilot:
+                await pilot.press(*FIELDS['an edit of a task'])
+                before = typed(app)
+                x, y = app.screen.query('FormField')[1].region.offset
+                app.post_message(key_at(start, 'z'))
+                for kind in (MouseDown, MouseUp):
+                    app.post_message(
+                        kind(None, x, y, 0, 0, 1, False, False, False)
+                    )
+                await unchanged(pilot)
+                ret = (focused(app), in_field(app), typed(app))
+
+            t.assertEqual(ret, (1, True, before))
+
     async def test_quit_behind_command(t) -> None:
         # The form closes first: by the end of a wait, by another key, or at
         # once.
