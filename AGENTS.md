@@ -174,8 +174,7 @@ neither reason can go stale, and nothing reports it.
 - Work on a feature branch, never on `main`. A maintainer reviews each
   branch before merge.
 - Run every task as `pixi run <task>`. A PR passes `tests`, `lint`,
-  `typecheck`, `fuz`, and `matrix`, and a mutation run on the modules that
-  it changes.
+  `typecheck`, `fuz`, `matrix`, and `mutate`.
 - `unit`, `integration`, `behavioral`, `cli`, and `tui` each run one
   suite, so that a developer runs one suite alone in the fast loop.
   `tests` runs lint, then typecheck, then the unit, integration,
@@ -197,39 +196,48 @@ neither reason can go stale, and nothing reports it.
     `pixi run -e mutation _mutate 'battodo.rank.*'` runs the mutants of
     one module and prints their results.
   - Final review, one time per PR: run `matrix`, then
-    `HYPOTHESIS_PROFILE=ci pixi run fuz`, then the mutants of each module
-    that the PR changes, with that `_mutate` command. Then run
+    `HYPOTHESIS_PROFILE=ci pixi run fuz`, then `mutate`. Then run
     `scripts/check-install.sh`. A finding goes back to the dev loop as a
     fixup. Then run again the gate that gave the finding and each gate
     that did not start. A fixup that changes production code outside the
     finding gets all of them again. The heavy gates take many minutes, so
     they stay out of the dev loop.
-  - `final-check` runs `matrix`, then `fuz` with the `ci` profile, then the
-    full `mutate` and the list of its survivors. It stops at the first
-    failure, and the last `Pixi task` line of the output names the gate.
-    Run it only when a maintainer asks for a full mutation run, because
-    the nightly workflow runs every mutant.
+  - `final-check` runs `matrix`, then `fuz` with the `ci` profile, then
+    `mutate`. It stops at the first failure, and the last `Pixi task` line
+    of the output names the gate.
 - Lint before you push. `pixi run lint` runs `ruff check` and
   `ruff format --check` with the repo settings: single quotes, 79-column
   lines. The CI lint job runs the same task.
-- The mutation target is zero surviving mutants; list each survivor in
-  the PR notes. `final-check` starts its mutation run cold. Before the
-  mutation run of the final review, and before any other full mutation
-  run, remove or move aside `mutants/`, because mutmut keeps an old result
-  when only a test changed, and after a rename it still maps the tests to
-  the old name. After a full run, read
-  `pixi run -e mutation mutmut results`, because exit code 0 does not
-  prove that no mutant survives. `final-check` prints that list as its
-  last step.
-- The local `mutate` task runs every mutant. With
-  `MUTATION_SHARE=<number>/<count>`, it runs one of `<count>` equal shares
-  and ends with a report on the mutants of that share.
+- The unit tests judge the mutants: a mutant is caught only when a selected
+  test fails, and `pytest_add_cli_args_test_selection` in `pyproject.toml`
+  selects the tests under `battodo/`. If a module needs its integration
+  tests too, add their file to that list, with the reason in a comment. The
+  file then judges each mutant that it reaches. The behavioral, CLI, TUI
+  and property suites never judge a mutant.
+- An untested mutant stands in a function that no selected test reaches. It
+  does not fail the run, and the report counts such mutants for each
+  module. Do not raise the count of a module that the PR changes. If the
+  count rises, say so in the PR notes. To lower a count, add a unit test,
+  or move the logic into a module that imports no Textual.
+- The mutation target is zero uncaught mutants. An uncaught mutant is one
+  that a selected test reaches, but no test fails. List in the PR notes each
+  uncaught mutant of a module that the PR changes. `final-check` starts
+  its mutation run cold. Before the mutation run of the final review, and
+  before any other full mutation run, remove or move aside `mutants/`,
+  because mutmut keeps an old result when only a test changed, and after a
+  rename it still maps the tests to the old name. After a full run, read
+  the report that ends it, because the run exits 0 with uncaught mutants.
+- The local `mutate` task runs every mutant and ends with a report. The
+  report names each uncaught mutant with its status, such as `survived` or
+  `timeout`, and counts the untested mutants of each module. With
+  `MUTATION_SHARE=<number>/<count>`, the task runs one of `<count>` equal
+  shares, and the report covers that share.
 - The PR CI does not run mutation. The workflow `nightly.yml` runs every
-  share on the default branch and lists the survivors in its run summary.
-  A survivor does not fail the run, so read the summary. To start the
-  workflow by hand, run `gh workflow run nightly.yml`.
+  mutant on the default branch and writes the report to its run summary.
+  An uncaught mutant does not fail the run, so read the summary. To start
+  the workflow by hand, run `gh workflow run nightly.yml`.
 - Run `final-check` without a share. Its mutation run starts with two runs
-  of the whole suite, and the second one reports a test that fails on its
+  of the unit suite, and the second one reports a test that fails on its
   second run in one process. Such a test counts mutants as caught falsely.
   After a fresh first run that passed, a share skips the second run. A run
   that reuses `mutants/` skips the first run.
