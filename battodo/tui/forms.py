@@ -334,6 +334,9 @@ class FormScreen(CommandScreen):
             self._broken = None
             self._quit_or_ask(name)
             return False
+        if self._rows.is_left(row) and role is Role.START:
+            # The key would edit another line than the one it came to.
+            return False
         # The key that waited can start or end an edit, so this asks again.
         if not self._edits:
             goes_on = self._navigate(event, role)
@@ -438,6 +441,11 @@ class FormScreen(CommandScreen):
         if covers and self._help not in widget.ancestors_with_self:
             return self._help, self._help.region
         return widget, region
+
+    def get_focusable_widget_at(self, x: int, y: int) -> Widget | None:
+        """Keep the row with the focus, and give the widget of a click."""
+        self._rows.note_click()
+        return super().get_focusable_widget_at(x, y)
 
     def _drop_command(self) -> None:
         """Close the command line for a key that saves or quits.
@@ -595,7 +603,12 @@ class FormScreen(CommandScreen):
 
     def action_edit_line(self) -> None:
         """Edit the line, unless the next key shows that this one was text."""
-        self._hold(self._rows.edit)
+        self._hold(partial(self._edit_from, self.focused))
+
+    def _edit_from(self, line: Widget | None) -> None:
+        """Edit `line`, unless a click moved the focus during the wait."""
+        if self.focused is line:
+            self._rows.edit()
 
     def action_end_after_wait(self) -> None:
         """End the edit, unless the next key shows that this one was text."""

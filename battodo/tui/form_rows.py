@@ -20,6 +20,8 @@ class FormRows:
 
     # What the form says of the last undo or redo.
     step_line = ''
+    # The row that had the focus before the last click.
+    _clicked_from: FormRow | None = None
 
     def __init__(
         self,
@@ -41,6 +43,24 @@ class FormRows:
     def edited(self) -> FormRow | None:
         """The row with the focus in its field, or None."""
         return next((row for row in self if row.is_edited), None)
+
+    @property
+    def focused(self) -> FormRow | None:
+        """The row with the focus, on its line or in its field, or None."""
+        return next((row for row in self if row.has_focus_within), None)
+
+    def note_click(self) -> None:
+        """Keep the row that has the focus before a click moves it."""
+        self._clicked_from = self.focused
+
+    def is_left(self, row: FormRow) -> bool:
+        """Whether the last click took the focus from `row`.
+
+        A key that came to `row` before that click can still wait there.
+        """
+        if row is self._clicked_from and row.has_focus_within:
+            self._clicked_from = None
+        return row is self._clicked_from
 
     @property
     def stops(self) -> str | type[LineLabel]:
