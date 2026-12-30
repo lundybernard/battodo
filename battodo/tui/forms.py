@@ -528,16 +528,12 @@ class FormScreen(CommandScreen):
         """Show the help over the rows, and take the question of a save back.
 
         A key that stops a command opens nothing: the last row says that the
-        command did not run. The help lists the keys of the line with the
-        focus, so without a focus the first line gets it. A command can come
-        while the help shows, and changes nothing then.
+        command did not run. A command can come while the help shows, and
+        changes nothing then.
         """
         if not (self._help.is_open or self._is_cut):
-            if self.focused is None:
-                self.action_first_line()
             self._drop_question()
-            self._help.open()
-            self._say(self._help.line)
+            self._say(self._fields.open_help())
 
     def action_next_field(self) -> None:
         """Go to the next line, or from a field to the next field."""

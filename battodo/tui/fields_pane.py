@@ -129,3 +129,14 @@ class FieldsPane(Vertical):
     def redo(self) -> str:
         """Repeat the edit that the last undo took back."""
         return self._step(self._rows.redo)
+
+    def open_help(self) -> str:
+        """Show the help over the rows.
+
+        The help lists the keys of the line with the focus, so without a focus
+        the first line gets it.
+        """
+        if self.screen.focused is None:
+            self.first_line()
+        self._help.open()
+        return self._help.line
