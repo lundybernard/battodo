@@ -218,6 +218,25 @@ class TickHintTests(IsolatedAsyncioTestCase):
                 t.assertEqual(ret, [TALL, TALL, ''])
                 t.assertEqual(written(t.source), [])
 
+    async def test_tall_line_below_a_page(t) -> None:
+        # The page looks at its line after the history has opened.
+        tall = f'  - [ ] {"word " * 400}[ID:ta01ab]'
+        write(t.source, 'a-list', TASK, tall, *THREE)
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press('j', 'enter')
+            for time, name in ((0.0, 'space'), (3.0, 'i')):
+                app.post_message(key_at(t.start + time, name))
+            await pilot.pause()
+            await settled(pilot)
+            opened = pages(app)
+            await press_at(pilot, t.start + 6, 'q')
+            ret = (pages(app), shown(app, '#banner'))
+
+        t.assertEqual(opened, ['home', 'task', 'history'])
+        t.assertEqual(ret, (['home', 'task'], ''))
+
     async def test_line_as_tall_as_the_screen(t) -> None:
         # Each word takes one of the eight lines between title and footer.
         title = ' '.join(['x' * 30] * 8)
