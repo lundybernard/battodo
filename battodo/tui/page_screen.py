@@ -168,6 +168,10 @@ class PageScreen(CommandScreen):
         self._answer('command_paste' if self.is_commanding else 'page_paste')
         self.close_command()
 
+    def refuse_keys(self) -> None:
+        """Say that the keys for a form that is closed did nothing."""
+        self._tell(HEADINGS['keys_dropped'])
+
     def _answer(self, row: str) -> None:
         """Say a row of `HEADINGS`, until the page takes another key."""
         self._remark(said(HEADINGS[row]))
@@ -185,13 +189,15 @@ class PageScreen(CommandScreen):
             self._hints = ()
             self.show()
 
-    def takes(self, key: Key) -> bool:
+    def takes(self, key: Key, *, after: float) -> bool:
         """Whether the page takes `key`, by the actions of `_forms`.
 
         The user can press a key for a form before the page shows its task.
-        The tick of a subtask has a guard of its own.
+        The tick of a subtask has a guard of its own. A key for a form counts
+        only after the time `after`.
         """
-        return key.key not in names(*self._forms) or self.is_fresh(key)
+        opens = key.key in names(*self._forms)
+        return not opens or (self.is_fresh(key) and key.time > after)
 
     def _ask(
         self,

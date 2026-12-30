@@ -296,6 +296,8 @@ class FormScreen(CommandScreen):
             self._kept.cut()
         if self._kept.is_cut:
             self._drop_kept()
+        else:
+            self._say(HEADINGS['keys_wait'])
         return True
 
     def _drop_kept(self) -> None:
@@ -937,6 +939,7 @@ class FormScreen(CommandScreen):
         """
         self._end_wait(event)
         if self._session.writes:
+            self._say(HEADINGS['keys_wait'])
             return False
         is_shown = self.is_active and self.is_fresh(event)
         if self._kept.is_cut or not is_shown:

@@ -1,5 +1,6 @@
 """Tests of what every screen has, without a running application."""
 
+from math import inf
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
@@ -9,6 +10,10 @@ from textual.content import Content
 from battodo.tui.command_line import CommandScreen
 from battodo.tui.fresh_screen import MessageRow, bound
 from battodo.tui.key_table import Act
+from battodo.tui.page_screen import PageScreen
+from battodo.tui.session import Session
+
+from .closes import key_at
 
 ROWS = {
     'a_row': Act(
@@ -41,6 +46,29 @@ class BoundTests(TestCase):
         with t.subTest('a row without a key that can change'):
             ret = bound('a_fixed_row', 'an_action')
             t.assertEqual(ret.key, 'fixed,other_fixed')
+
+
+class PageScreenTests(TestCase):
+    """Unit tests for battodo.tui.page_screen.PageScreen."""
+
+    @patch('battodo.tui.page_screen.names', autospec=True)
+    def test_takes(t, names: Mock) -> None:
+        names.return_value = ('a_form_key',)
+        page = PageScreen(Mock(spec=Session))
+        for label, shown_at, name, time, expected in (
+            ('not painted, after the pause', inf, 'a_form_key', 8.5, False),
+            ('painted, in the pause', 7.0, 'a_form_key', 7.5, False),
+            ('painted, at the end of the pause', 7.0, 'a_form_key', 8, False),
+            ('painted, after the pause', 7.0, 'a_form_key', 8.5, True),
+            ('before the paint, after it', 9.0, 'a_form_key', 8.5, False),
+            ('no key for a form, in the pause', inf, 'j', 7.5, True),
+        ):
+            with t.subTest(label):
+                page._shown_at = shown_at
+
+                ret = page.takes(key_at(time, name), after=8.0)
+
+                t.assertIs(ret, expected)
 
 
 class MessageRowTests(TestCase):

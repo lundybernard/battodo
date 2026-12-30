@@ -65,8 +65,13 @@ class TodoApp(App[None]):
     # The Enter that ended the last command, until the next key, unless the
     # command saves a form first.
     _command_enter: Key | None = None
-    # When the last form closed by its write. No key from before acts on a page.
+    # When the last form closed by its write. No key from before acts on a page,
+    # unless it quits.
     _closed_at = -inf
+    # Whether the last key is a repeat of the one before it.
+    _repeats = False
+    # No key from before this time opens a form of a task or ticks, on any page.
+    _quiet_until = -inf
 
     def __init__(self, session: Session) -> None:
         super().__init__()
@@ -140,7 +145,8 @@ class TodoApp(App[None]):
         elif (
             isinstance(self._top, FormScreen) and not self._top.is_fresh(event)
         ) or (
-            isinstance(self._top, PageScreen) and not self._top.takes(event)
+            isinstance(self._top, PageScreen)
+            and not self._top.takes(event, after=self._quiet_until)
         ):
             event.prevent_default()
         elif isinstance(self._top, TaskScreen):
@@ -196,6 +202,8 @@ class TodoApp(App[None]):
         if self._command_page is None:
             self._command_keys.start_command(key.time)
         hurried = self._hurries(key)
+        last = self._last_key
+        self._repeats = hurried and last is not None and last.key == key.key
         self._last_key = key
         self._sent = self._sent and hurried and key.key == 'enter'
         return hurried
@@ -243,7 +251,8 @@ class TodoApp(App[None]):
         """
         press = self._tick_keys.press
         # The user can press the key before the page shows its lines.
-        early = key.key in names('tick') and not screen.is_fresh(key)
+        shown = screen.is_fresh(key) and key.time > self._quiet_until
+        early = key.key in names('tick') and not shown
         passes = press is Press.PASS or screen.opens_form
         if passes and not early:
             screen.accept()
@@ -334,11 +343,27 @@ class TodoApp(App[None]):
         """Keep a key that a form got and did not take: it counts as a text.
 
         The form can be gone by this time, and `_note` then took the key for
-        one of the page below.
+        one of the page below. That page then says what became of the key, but
+        not for a repeat of the key before it: the user can hold that key. The
+        pause starts for a repeat too, because the second press can be for the
+        page.
         """
         self._tick_keys.note_text(key.time)
         if key.is_printable:
             self._stray_key = key
+        self._refuse_keys(says=not self._repeats)
+
+    def _refuse_keys(self, *, says: bool = True) -> None:
+        """Have the page on top say that the last keys did nothing.
+
+        The user can type on until the line shows, so a tick, and a key for a
+        form of a task, do nothing until the end of a pause from there, on any
+        page. Without `says`, only the pause starts.
+        """
+        if isinstance(self._top, PageScreen):
+            self._quiet_until = monotonic() + QUIET
+            if says:
+                self._top.refuse_keys()
 
     @property
     def _stray(self) -> Key | None:
@@ -485,10 +510,18 @@ class TodoApp(App[None]):
                 self._top, PageScreen
             ):
                 self._top.take_over(page)
+            if self._has_lost_keys:
+                self._refuse_keys()
             if isinstance(self._asker, FormScreen):
                 self._closed_at = monotonic()
         elif isinstance(self.screen, _Page | FormScreen):
             self.screen.show()
+
+    @property
+    def _has_lost_keys(self) -> bool:
+        """Whether the form of the last write lost a key during the write."""
+        form = self._asker
+        return isinstance(form, FormScreen) and form.loses_keys
 
     def _leave_gone_task(self) -> None:
         """Leave the page of a task that its list does not hold any more."""

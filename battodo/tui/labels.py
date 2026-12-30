@@ -167,6 +167,12 @@ HEADINGS = {
         'A key came during a write. Wait a moment, then type the last keys'
         ' again.'
     ),
+    # For a key that the form keeps until its write is done.
+    'keys_wait': (
+        'A write runs. Your keys act after it, if the form stays open.'
+    ),
+    # On the page below a form, for the keys behind the end of the form.
+    'keys_dropped': 'The form is closed. The last keys did nothing.',
     # For a key right after the Enter of a command that saves or drops.
     'command_cut': (
         'The command did not run: a key came too soon. Press {command} to type'
