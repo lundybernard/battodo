@@ -337,6 +337,53 @@ class FormKeysTests(TestCase):
                 ': 0 q 1 enter 2 : 3 q 3.01 enter 4',
                 [True, False],
             ),
+            # A command that changes after a question is a new one. The key
+            # that changes it counts as the `:` does.
+            (
+                'a letter after a question',
+                ': 0 q .01 enter 1 a 2 enter 3 enter 4',
+                [False, False, True],
+            ),
+            (
+                'a letter erased after a question',
+                ': 0 q .01 a .02 enter 1 backspace 2 enter 3 enter 4',
+                [False, False, True],
+            ),
+            (
+                'the same text after a question',
+                ': 0 q .01 enter 1 a 2 backspace 3 enter 4 enter 5',
+                [False, False, True],
+            ),
+            (
+                'letters at once after a question',
+                ': 0 q .01 enter 1 a 2 b 2.01 enter 3',
+                [False, False],
+            ),
+            (
+                'letters apart after a question',
+                ': 0 q .01 enter 1 a 2 b 3 enter 4',
+                [False, True],
+            ),
+            (
+                'a letter after a typed command that asked',
+                ': 0 q 1 enter 1.01 a 2 enter 3',
+                [False, False],
+            ),
+            (
+                'a key that changes nothing after a question',
+                ': 0 q .01 enter 1 left 2 enter 3',
+                [False, True],
+            ),
+            (
+                'a new line after a question',
+                ': 0 q .01 enter 1 : 2 q 3 enter 4',
+                [False, True],
+            ),
+            (
+                'a letter after an Enter that counted',
+                ': 0 q 1 enter 2 a 3 enter 4',
+                [True, False],
+            ),
         ):
             with t.subTest(label):
                 keys = FormKeys()

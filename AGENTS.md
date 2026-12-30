@@ -342,6 +342,7 @@ neither reason can go stale, and nothing reports it.
   | Every screen, the line of a key: too soon, or what it did | `wait_hint` |
   | Every screen, its last row | `message_row`, `message_line`, `message_text` |
   | Every page, its command line | `command_line`, `command_guard` |
+  | Every screen, a command that changes after a question | `command_change` |
   | Every screen, its colours | `theme` |
 
   The modules of a form also test the key that opens it. The forms
