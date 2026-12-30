@@ -45,7 +45,7 @@ from .reopen_page import ReopenPage
 from .reopening import Reopening
 from .screens import HomeScreen, LineScreen
 from .session import Session
-from .task_screen import TaskScreen
+from .task_pane import TaskPane
 from .text import one_line
 
 # A change that a key can start without a form.
@@ -156,12 +156,12 @@ class TodoApp(App[None]):
         elif (
             isinstance(self._top, FormScreen) and not self._top.is_fresh(event)
         ) or (
-            isinstance(self._top, PageScreen)
+            isinstance(self._top, _Page)
             and not self._top.takes(event, after=self._quiet_until)
         ):
             event.prevent_default()
-        elif isinstance(self._top, TaskScreen):
-            self._guard_tick(event, self._top)
+        elif isinstance(self._top, PaneScreen) and self._task_pane:
+            self._guard_tick(event, self._top, self._task_pane)
         elif isinstance(self._top, QuestionScreen | _Page):
             self._top.accept()
 
@@ -255,7 +255,18 @@ class TodoApp(App[None]):
         if action:
             await self.run_action(action, page)
 
-    def _guard_tick(self, key: Key, screen: TaskScreen) -> None:
+    @property
+    def _task_pane(self) -> TaskPane | None:
+        """The pane of the highest screen, if it shows a task."""
+        if isinstance(self._top, PaneScreen) and isinstance(
+            self._top.pane, TaskPane
+        ):
+            return self._top.pane
+        return None
+
+    def _guard_tick(
+        self, key: Key, screen: PaneScreen, task: TaskPane
+    ) -> None:
         """Keep a key from the page of a task, if it can be no tick.
 
         A key that opens a form writes nothing, so it needs no guard.
@@ -264,13 +275,14 @@ class TodoApp(App[None]):
         # The user can press the key before the page shows its lines.
         shown = screen.is_fresh(key) and key.time > self._quiet_until
         early = key.key in names('tick') and not shown
-        passes = press is Press.PASS or screen.opens_form
+        passes = press is Press.PASS or task.opens_form
         if passes and not early:
             screen.accept()
             return
         key.prevent_default()
-        if press is not Press.DROP:
-            screen.refuse_tick(after_text=self._tick_keys.follows_text)
+        line = task.tick_refusal(after_text=self._tick_keys.follows_text)
+        if line and press is not Press.DROP:
+            screen.refuse(line)
 
     def on_paste(self, event: Paste) -> None:
         """Keep a paste as a text, so no key ticks right after it."""
@@ -369,10 +381,13 @@ class TodoApp(App[None]):
         form of a task, do nothing until the end of a pause from there, on any
         page. Without `says`, only the pause starts.
         """
-        if isinstance(self._top, PageScreen):
+        top = self._top
+        if isinstance(top, PageScreen) or (
+            isinstance(top, PaneScreen) and top.asks
+        ):
             self._quiet_until = monotonic() + QUIET
             if says:
-                self._top.refuse_keys()
+                top.refuse_keys()
 
     @property
     def _stray(self) -> Key | None:
@@ -510,10 +525,7 @@ class TodoApp(App[None]):
             # The screen below shows itself.
             self.pop_screen()
             self._leave_gone_task()
-            # No pane asks for a write, so no command moves from one.
-            if isinstance(page, PageScreen) and isinstance(
-                self._top, PageScreen
-            ):
+            if page and isinstance(self._top, _Page):
                 self._top.take_over(page)
             if self._has_lost_keys:
                 self._refuse_keys()
@@ -530,5 +542,5 @@ class TodoApp(App[None]):
 
     def _leave_gone_task(self) -> None:
         """Leave the page of a task that its list does not hold any more."""
-        if isinstance(self.screen, TaskScreen) and self.screen.is_gone:
+        if self._task_pane and self._task_pane.is_gone:
             self.pop_screen()

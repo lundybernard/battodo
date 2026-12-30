@@ -352,7 +352,6 @@ omit = [
     "battodo/tui/question_screen.py",
     "battodo/tui/screens.py",
     "battodo/tui/task_pane.py",
-    "battodo/tui/task_screen.py",
     "battodo/tui/task_text.py",
 ]
 

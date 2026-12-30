@@ -33,7 +33,6 @@ WIDGET_MODULES = (
     'question_screen',
     'screens',
     'task_pane',
-    'task_screen',
     'task_text',
 )
 
@@ -108,7 +107,6 @@ class TextualImportTests(TestCase):
                     'battodo.tui.question_screen',
                     'battodo.tui.screens',
                     'battodo.tui.task_pane',
-                    'battodo.tui.task_screen',
                 },
             ),
             (
@@ -129,7 +127,6 @@ class TextualImportTests(TestCase):
                     'battodo.tui.pane_screen',
                     'battodo.tui.screens',
                     'battodo.tui.task_pane',
-                    'battodo.tui.task_screen',
                 },
             ),
             (
@@ -147,23 +144,22 @@ class TextualImportTests(TestCase):
                     'battodo.tui.question_screen',
                     'battodo.tui.screens',
                     'battodo.tui.task_pane',
-                    'battodo.tui.task_screen',
                     'battodo.tui.task_text',
                 },
             ),
             (
                 'battodo.tui.pane_screen',
-                {'battodo.tui.app', 'battodo.tui.task_screen'},
+                {'battodo.tui.app', 'battodo.tui.screens'},
             ),
             ('battodo.tui.question_screen', {'battodo.tui.app'}),
             ('battodo.tui.screens', {'battodo.tui.app'}),
             (
-                'battodo.tui.task_screen',
-                {'battodo.tui.app', 'battodo.tui.screens'},
-            ),
-            (
                 'battodo.tui.task_pane',
-                {'battodo.tui.pane_screen', 'battodo.tui.task_screen'},
+                {
+                    'battodo.tui.app',
+                    'battodo.tui.pane_screen',
+                    'battodo.tui.screens',
+                },
             ),
             ('battodo.tui.task_text', {'battodo.tui.task_pane'}),
         ):

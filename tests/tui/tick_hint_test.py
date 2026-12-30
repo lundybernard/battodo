@@ -30,7 +30,7 @@ TALL = (
 
 
 class TickHintTests(IsolatedAsyncioTestCase):
-    """End-to-end tests for the hints of battodo.tui.task_screen.TaskScreen."""
+    """End-to-end tests for the hints of battodo.tui.task_pane.TaskPane."""
 
     maxDiff = None
 

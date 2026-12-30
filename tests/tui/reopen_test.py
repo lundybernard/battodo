@@ -35,7 +35,7 @@ NOT_TICKED = (
 
 
 class ReopenTests(IsolatedAsyncioTestCase):
-    """End-to-end tests for the reopen of battodo.tui.task_screen."""
+    """End-to-end tests for the reopen of battodo.tui.task_pane."""
 
     maxDiff = None
 

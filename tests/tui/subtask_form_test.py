@@ -56,7 +56,7 @@ OPEN = ('j', 'enter', 'o')
 
 
 class SubtaskFormTests(IsolatedAsyncioTestCase):
-    """End-to-end tests for the form above battodo.tui.task_screen."""
+    """End-to-end tests for the form above battodo.tui.task_pane."""
 
     maxDiff = None
 

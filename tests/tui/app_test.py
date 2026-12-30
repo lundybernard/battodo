@@ -1,6 +1,14 @@
-"""End-to-end tests of the program, with no terminal behind it."""
+"""Tests of the program, with no terminal behind it."""
 
-from unittest import IsolatedAsyncioTestCase
+from math import inf
+from unittest import IsolatedAsyncioTestCase, TestCase
+from unittest.mock import Mock, PropertyMock, patch
+
+from battodo.tui.app import QUIET, TodoApp
+from battodo.tui.history_pane import HistoryPane
+from battodo.tui.pane_screen import PaneScreen
+from battodo.tui.session import Session
+from battodo.tui.task_pane import TaskPane
 
 from .apps import todo_app
 from .closes import unchanged
@@ -46,3 +54,28 @@ class TodoAppTests(IsolatedAsyncioTestCase):
             ret = len(app.screen_stack)
 
         t.assertEqual(ret, 1)
+
+
+SRC = 'battodo.tui.app'
+
+
+class TodoAppMemberTests(TestCase):
+    """Unit tests for battodo.tui.app.TodoApp."""
+
+    @patch(f'{SRC}.monotonic', autospec=True, return_value=8.0)
+    @patch(f'{SRC}.PaneScreen.refuse_keys', autospec=True)
+    @patch(f'{SRC}.TodoApp._top', new_callable=PropertyMock)
+    def test__refuse_keys(t, top: Mock, refuse_keys: Mock, _: Mock) -> None:
+        session = Mock(spec=Session)
+        for label, pane, expected in (
+            ('a history takes no key for a write', HistoryPane, (-inf, 0)),
+            ('a task starts the pause', TaskPane, (8.0 + QUIET, 1)),
+        ):
+            with t.subTest(label):
+                app = TodoApp(session)
+                top.return_value = PaneScreen(session, Mock(spec=pane))
+
+                app._refuse_keys()
+
+                ret = (app._quiet_until, refuse_keys.call_count)
+                t.assertEqual(ret, expected)

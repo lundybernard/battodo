@@ -40,9 +40,10 @@ from .models import (
 from .outcome import Outcome
 from .page_message import AddAsked, ManageAsked
 from .page_screen import BACK, HELP, TONES, Banner, PageScreen, keep_target
+from .pane_screen import PaneScreen
 from .session import Answer, Session
 from .task_page import TaskPage
-from .task_screen import TaskScreen
+from .task_pane import TaskPane
 
 
 class LineScreen(PageScreen):
@@ -124,7 +125,8 @@ class LineScreen(PageScreen):
         if isinstance(line, ListLine):
             self.app.push_screen(ListScreen(self._session, line.list_name))
         else:
-            self.app.push_screen(TaskScreen(self._session, line.key))
+            pane = TaskPane(self._session, line.key)
+            self.app.push_screen(PaneScreen(self._session, pane))
 
     def on_line_list_no_line(self) -> None:
         """Say why a key opened nothing.

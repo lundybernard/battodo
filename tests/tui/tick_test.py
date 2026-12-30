@@ -51,7 +51,7 @@ NO_ID = (
 
 
 class TickTests(IsolatedAsyncioTestCase):
-    """End-to-end tests for the tick of battodo.tui.task_screen.TaskScreen."""
+    """End-to-end tests for the tick of battodo.tui.task_pane.TaskPane."""
 
     maxDiff = None
 

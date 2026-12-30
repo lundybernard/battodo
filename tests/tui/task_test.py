@@ -52,8 +52,8 @@ Notes
 2026-10-02  A note"""
 
 
-class TaskScreenTests(IsolatedAsyncioTestCase):
-    """End-to-end tests for battodo.tui.task_screen.TaskScreen."""
+class TaskPaneTests(IsolatedAsyncioTestCase):
+    """End-to-end tests for battodo.tui.task_pane.TaskPane."""
 
     maxDiff = None
 

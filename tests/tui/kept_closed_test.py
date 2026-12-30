@@ -214,6 +214,30 @@ class ClosedFormTests(IsolatedAsyncioTestCase):
 
         t.assertEqual((line, soon, ret), (0, FORM[:-1], FORM))
 
+    async def test_tick_after_repeat(t) -> None:
+        # The pause without a line holds for a tick too, also behind a key that
+        # moves the cursor.
+        quick_tick(t)
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(200, 24)) as pilot:
+            await open_form(t, pilot)
+            type_at_end(app, 'ctrl+s')
+            end = t.start + 3
+            with patch('battodo.tui.app.monotonic', return_value=end):
+                with SourceLock(t.source):
+                    await begin_write(t, pilot, ('ctrl+s',))
+                await unchanged(pilot)
+            line = page_line(app)
+            await send(pilot, *timed(end + 0.0625, ('j', 'space')))
+            await unchanged(pilot)
+            soon = len(written(t.source))
+            await send(pilot, key_at(end + 2, 'space'))
+            await unchanged(pilot)
+            ret = (state(app).pages, len(written(t.source)))
+
+        t.assertEqual((line, soon, ret), (0, 1, (TASK_PAGE, 2)))
+
     async def test_end_of_page(t) -> None:
         # A task page that closes by its own write names no form.
         quick_tick(t)
