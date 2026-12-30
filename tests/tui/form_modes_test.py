@@ -4,6 +4,7 @@ from typing import Any
 from unittest import IsolatedAsyncioTestCase, TestCase
 from unittest.mock import patch
 
+from textual.app import App
 from textual.events import AppBlur, AppFocus, MouseDown, MouseUp, Paste
 from textual.pilot import Pilot
 
@@ -612,6 +613,18 @@ WAITS = (
 )
 
 
+async def waiting_key(form: Any) -> None:
+    """Wait until a key of `form` waits for the text of a paste."""
+    await until(lambda: form._held is not None)
+
+
+def click_line(app: App[None], place: int) -> None:
+    """Click on the line at `place`."""
+    x, y = app.screen.query('LineLabel')[place].region.offset
+    for kind in (MouseDown, MouseUp):
+        app.post_message(kind(None, x, y, 0, 0, 1, False, False, False))
+
+
 class StallTests(IsolatedAsyncioTestCase):
     """End-to-end tests for keys that come before the form handles one."""
 
@@ -661,6 +674,43 @@ class StallTests(IsolatedAsyncioTestCase):
                     ret = (focused(app), in_field(app), typed(app))
 
                 t.assertEqual(ret, (0, True, before))
+
+    async def test_click_after_start(t) -> None:
+        # The key meant the line of before the click.
+        for label, waits in (('one stall', False), ('during the wait', True)):
+            with t.subTest('no field gets the letter', clicks=label):
+                app, start = todo_app(t, t.source), after_real_keys()
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press(*FIELDS['an edit of a task'])
+                    before = typed(app)
+                    app.post_message(key_at(start, 'i'))
+                    if waits:
+                        await waiting_key(app.screen)
+                    click_line(app, 2)
+                    app.post_message(key_at(start + 0.0625, 'y'))
+                    await unchanged(pilot)
+                    ret = (focused(app), in_field(app), typed(app))
+
+                t.assertEqual(ret, (2, False, before))
+
+    async def test_click_and_back(t) -> None:
+        # The line of before the click takes keys again, once the user is back.
+        app, start = todo_app(t, t.source), after_real_keys()
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press(*FIELDS['an edit of a task'])
+            before = typed(app)
+            click_line(app, 2)
+            await pilot.pause()
+            keys = ('k', 'k', 'i', 'y', 'escape', *'jjkkiz')
+            for count, key in enumerate(keys):
+                app.post_message(key_at(start + count / 8, key))
+                await pilot.pause()
+            await unchanged(pilot)
+            ret = (focused(app), in_field(app), typed(app))
+
+        t.assertEqual(ret, (0, True, [f'{before[0]}yz', *before[1:]]))
 
     async def test_backspace_after_start(t) -> None:
         app, start = todo_app(t, t.source), after_real_keys()
