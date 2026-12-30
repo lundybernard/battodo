@@ -135,6 +135,67 @@ class MessageLineTests(IsolatedAsyncioTestCase):
                     t.assertEqual((during, after), (before, before))
                     t.assertIn(case.cursor, before[0])
 
+    async def test_next_key(t) -> None:
+        # A page of lines keeps the line for a key without a list or a task.
+        source, empty = source_dir(t), source_dir(t)
+        write(source, 'a-list', TASK, '- [ ] Another task')
+        write(empty, 'a-list')
+        quit_line = CASES['the home page'].line
+        read_line = CASES['a new read of a list'].line
+        no_line = 'No list or task is under the cursor.'
+        for label, lists, opens, key, line, expected in (
+            ('the home page', source, (), 'q', quit_line, ''),
+            ('a home page without a line', empty, (), 'o', no_line, no_line),
+            ('a list', source, ('enter',), 'r', read_line, ''),
+            (
+                'a list without a line',
+                empty,
+                ('a', 'enter'),
+                'enter',
+                no_line,
+                no_line,
+            ),
+            ('a task', source, ('j', 'enter'), 'r', read_line, ''),
+            (
+                'a task without a subtask',
+                source,
+                ('j', 'enter'),
+                'E',
+                (
+                    'this task has no subtask to change: press e to change '
+                    'the task itself'
+                ),
+                '',
+            ),
+            (
+                'a task without an id',
+                source,
+                ('j', 'j', 'enter'),
+                'i',
+                'This task has no id, so the journal holds no history of it.',
+                '',
+            ),
+            ('a history', source, ('j', 'enter', 'i'), 'r', read_line, ''),
+            (
+                'a help',
+                source,
+                ('?', ':', 'h'),
+                'enter',
+                'This page is the help. h goes back.',
+                '',
+            ),
+        ):
+            with t.subTest(label):
+                app = todo_app(t, lists)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press(*opens, key)
+                    before = painted(app, '#message').strip()
+                    await pilot.press('j')
+                    ret = painted(app, '#message').strip()
+
+                t.assertEqual((before, ret), (line, expected))
+
     async def test_space_out_of_view(t) -> None:
         quick_tick(t)
         # The line goes away at the `g`, and the text goes to its title.
