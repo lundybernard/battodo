@@ -8,8 +8,8 @@ from unittest.mock import patch
 
 from battodo.lock import SourceLock
 from battodo.tui.app import TodoApp
+from battodo.tui.help_page import CommandList
 from battodo.tui.key_table import COMMANDS, TABLE
-from battodo.tui.task_screen import TaskScreen
 from tests.pinned_keys import PINNED, pin_keys, quick_tick
 from tests.sources import source_dir, write
 
@@ -198,11 +198,14 @@ class HelpPaneTests(IsolatedAsyncioTestCase):
 
     async def test_own_commands(t) -> None:
         own = {'quit_all': 'app.quit', 'save_and_stay': 'read_again'}
-        t.enterContext(patch.object(TaskScreen, '_commands', own))
+        block = CommandList(own).block
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 40)) as pilot:
-            await pilot.press('j', 'enter', '?')
+            await pilot.press('j', 'enter')
+            page = type(app.screen)
+            t.enterContext(patch.object(page, 'command_help', block))
+            await pilot.press('?')
             ret = help_lines(app)[-3:]
 
         t.assertEqual(
@@ -449,7 +452,7 @@ class HelpPaneTests(IsolatedAsyncioTestCase):
             await pilot.press('j')
             app.post_message(key_at(monotonic(), 'enter'))
             # The key arrives before the page of the task shows its lines.
-            await until(lambda: isinstance(app.screen, TaskScreen))
+            await until(lambda: pages(app)[-1] == 'task')
             app.post_message(key_at(monotonic(), 'question_mark'))
             await unchanged(pilot)
             ret = help_lines(app)[:2]

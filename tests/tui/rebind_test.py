@@ -10,7 +10,6 @@ from unittest.mock import patch
 
 from battodo.lock import SourceLock
 from battodo.tui.app import TodoApp
-from battodo.tui.task_screen import TaskScreen
 from tests.pinned_keys import PINNED, pin_keys, quick_tick, show_entries
 from tests.sources import source_dir, write
 
@@ -131,23 +130,25 @@ class RebindTests(IsolatedAsyncioTestCase):
 
     async def test_tick_before_the_page_shows(t) -> None:
         quick_tick(t)
+        start = after_real_keys()
         pin_keys(t, SWAPPED)
+        exact_paint_time(t, start)
         app = table_app(t, t.source)
+        ret = []
 
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press('j')
             app.post_message(key_at(monotonic() - 1, 'enter'))
             await pilot.pause()
             await settled(pilot)
-            page = app.screen
-            assert isinstance(page, TaskScreen)
-            await press_at(pilot, page._shown_at, 't')
-            await unchanged(pilot)
-            ret = (shown(app, '#message'), len(written(t.source)))
+            # The page is painted at the time of the first press.
+            for time in (0.0, 60.0):
+                await press_at(pilot, start + time, 't')
+                await unchanged(pilot)
+                ret.append((shown(app, '#message'), len(written(t.source))))
 
-        t.assertEqual(
-            ret, ('Press t a second time, after 1 second without a key.', 0)
-        )
+        hint = 'Press t a second time, after 1 second without a key.'
+        t.assertEqual(ret, [(hint, 0), ('', 1)])
 
     async def test_form_before_the_page_shows(t) -> None:
         start = after_real_keys()
