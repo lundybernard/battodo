@@ -4,18 +4,19 @@ No key of these pages asks for a close, a tick or an edit. A test sends the
 message that such a key would send.
 """
 
+from typing import cast
 from unittest import IsolatedAsyncioTestCase
 
 from battodo.tui.app import TodoApp
 from battodo.tui.models import TaskKey
-from battodo.tui.page_message import EditAsked, Ticked
-from battodo.tui.page_screen import PageScreen
+from battodo.tui.page_message import AskingPage, EditAsked, Ticked
 from battodo.tui.task_page import TaskPage
 from tests.sources import source_dir, write
 
 from .apps import todo_app
 from .closes import no_quiet_time, questions, settled, unchanged, written
 from .form_fields import forms
+from .go_up_test import pages
 from .lines import cursor_title
 
 STEPS = ('  - [ ] A step [ID:st01ab]', '  - [ ] Another step [ID:st02ab]')
@@ -51,7 +52,7 @@ class PageAskTests(IsolatedAsyncioTestCase):
                     await pilot.press(key)
                     page = page_of(app)
                     step = task_page(app).outline[0]
-                    page.post_message(Ticked(page, step.closing))
+                    app.screen.post_message(Ticked(page, step.closing))
                     await unchanged(pilot)
                     ret = (len(app.screen_stack), questions(app))
 
@@ -67,7 +68,7 @@ class PageAskTests(IsolatedAsyncioTestCase):
                     await pilot.press(key)
                     page = page_of(app)
                     step = task_page(app).outline[0]
-                    page.post_message(Ticked(page, step.closing))
+                    app.screen.post_message(Ticked(page, step.closing))
                     await settled(pilot)
                     await pilot.press('y')
                     await unchanged(pilot)
@@ -89,7 +90,7 @@ class PageAskTests(IsolatedAsyncioTestCase):
                     await pilot.press(key)
                     page = page_of(app)
                     step = task_page(app).outline[0]
-                    page.post_message(Ticked(page, step.closing))
+                    app.screen.post_message(Ticked(page, step.closing))
                     await unchanged(pilot)
                     ret = (len(app.screen_stack), cursor_title(app))
 
@@ -107,17 +108,17 @@ class PageAskTests(IsolatedAsyncioTestCase):
                     page = page_of(app)
                     edit = task_page(app).edit
                     assert edit
-                    page.post_message(EditAsked(page, edit))
+                    app.screen.post_message(EditAsked(page, edit))
                     await settled(pilot)
                     ret = (len(app.screen_stack), forms(app))
 
                 t.assertEqual(ret, (depth + 1, 1))
 
 
-def page_of(app: TodoApp) -> PageScreen:
-    """The page on the screen."""
-    assert isinstance(app.screen, PageScreen)
-    return app.screen
+def page_of(app: TodoApp) -> AskingPage:
+    """The page on the screen, which is a page of lines."""
+    assert pages(app)[-1] in ('home', 'list')
+    return cast(AskingPage, app.screen)
 
 
 def task_page(app: TodoApp) -> TaskPage:

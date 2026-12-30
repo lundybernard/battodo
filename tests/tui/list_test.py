@@ -4,10 +4,10 @@ from asyncio import sleep
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import patch
 
-from battodo.tui.screens import HomeScreen, LineList
+from battodo.tui.screens import LineList
 from tests.sources import source_dir, write
 
-from .apps import cursor, shown, todo_app, toned
+from .apps import action_of, cursor, shown, todo_app, toned
 from .closes import unchanged
 from .lines import cursor_title
 from .outline_test import colors
@@ -108,13 +108,16 @@ class ListScreenTests(IsolatedAsyncioTestCase):
         async with app.run_test() as pilot:
             await pilot.press('a', 'G', 'k')
             home = app.screen
-            assert isinstance(home, HomeScreen)
+            lines = home.query_one(LineList)
+            before = lines.option_count
             # Both keys arrive before the first one opens the list.
-            home.query_one(LineList).action_select()
-            home.action_every_list()
+            lines.action_select()
+            await app.run_action(action_of(home, 'every_list'), home)
+            after = lines.option_count
             await pilot.pause()
             ret = shown(app, '#heading')
 
+        t.assertLess(after, before)
         t.assertEqual(ret, 'Attic (parked) — attic')
 
     async def test_fast_keys(t) -> None:
