@@ -6,7 +6,7 @@ from unittest import IsolatedAsyncioTestCase
 from battodo.tui.app import TodoApp
 from tests.sources import source_dir, write
 
-from .apps import shown, todo_app
+from .apps import action_of, shown, todo_app
 from .closes import unchanged
 from .history_test import event_lines, write_events
 from .outline_test import TASK, THREE, under_cursor
@@ -61,9 +61,10 @@ class HistorySubtaskTests(IsolatedAsyncioTestCase):
                 async with app.run_test(size=(80, 24)) as pilot:
                     await pilot.press('j', 'enter', 'j')
                     page = app.screen
-                    await pilot.press('I')
+                    action = action_of(page, 'history_subtask')
                     # A second key can arrive below the new screen.
-                    await page.run_action('history_subtask')
+                    for _ in range(2):
+                        await page.run_action(action)
                     await unchanged(pilot)
                     ret = history(app)
                     banner = app.screen.query_one('#banner').display

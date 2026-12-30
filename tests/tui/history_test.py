@@ -13,7 +13,7 @@ from battodo.tui.history_pane import EventScroll
 from tests.journals import ENVELOPE, a_record, write_journal
 from tests.sources import source_dir, write
 
-from .apps import painted, rendered, shown, styles, todo_app
+from .apps import action_of, painted, rendered, shown, styles, todo_app
 from .closes import after_real_keys, key_at, unchanged
 
 TITLE = 'A \x1b[b]task'
@@ -57,10 +57,10 @@ class HistoryPaneTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press('j', 'enter')
-            page = app.screen
-            await pilot.press('i')
+            page, action = app.screen, action_of(app.screen, 'history')
             # A second key can arrive below the new screen.
-            await page.run_action('history')
+            for _ in range(2):
+                await page.run_action(action)
             await unchanged(pilot)
             heading = shown(app, '#heading')
             events = event_lines(app)

@@ -7,11 +7,13 @@ collecting it.
 from asyncio import get_running_loop
 from collections.abc import Awaitable, Callable, Sequence
 from functools import partial
+from typing import Any
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
 from textual.app import App
 from textual.pilot import Pilot
+from textual.screen import Screen
 from textual.widget import Widget
 
 from battodo.conf import get_config
@@ -172,6 +174,20 @@ async def copied(
             await pilot.resize_terminal(each, 50)
         await pilot.press('ctrl+c')
         return app.clipboard, app.return_code
+
+
+def action_of(page: Screen[Any], row: str) -> str:
+    """The action that the key of `row` of the key table has on `page`.
+
+    Textual runs an action without a method as nothing, so a test that writes
+    the name of an action can pass without a check.
+    """
+    (action,) = {
+        each.binding.action
+        for each in page.active_bindings.values()
+            if each.binding.id == row
+    }  # fmt: skip
+    return action
 
 
 def cursor(app: App[None]) -> str:
