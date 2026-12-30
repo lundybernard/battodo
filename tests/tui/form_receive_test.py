@@ -128,7 +128,7 @@ class ReceiveTests(TestCase):
 
             t.assertIs(ret, True)
             t.assertEqual(form._message_row.line, '')
-            # A line types nothing, so the letter is dropped.
+            # The row, and not the form, puts the letter in the field.
             field.put.assert_not_called()
 
         with t.subTest('a paste of a line, behind the edit of another one'):

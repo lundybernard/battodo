@@ -31,13 +31,17 @@ class FormRow(Horizontal):
     widgets.
     """
 
+    # Whether the last move of the focus started an edit of this row by `edit`,
+    # and not by a click.
+    _is_started = False
+
     def __init__(
         self, field: Field, receive: Callable[['FormRow', Key | Paste], bool]
     ) -> None:
         super().__init__()
         self.field = field
         label = ChoiceLabel if field.choices else LineLabel
-        self._label = label(field.label, self.takes)
+        self._label = label(field.label, self._takes_on_line)
         self._input: FormBox | FormField | FormChoice
         if field.choices:
             self._input = FormChoice(field)
@@ -62,6 +66,26 @@ class FormRow(Horizontal):
             event.stop()
             event.prevent_default()
         return goes_on
+
+    def _takes_on_line(self, event: Key | Paste) -> None:
+        """Give a key or a paste of the line to the form, as `takes` does.
+
+        The form lets a letter of a line go on only while the row is edited. A
+        line types nothing, so the row puts the letter in the field, if a key
+        of the line started that edit.
+        """
+        goes_on = self.takes(event) and self._is_started
+        if not (goes_on and isinstance(event, Key)):
+            return
+        if event.is_printable:
+            self.put(event.character or '')
+            event.stop()
+            event.prevent_default()
+        else:
+            # The program does this key after the letters that wait here, and
+            # it can move the cursor or the focus. So the row types none of
+            # them.
+            self._is_started = False
 
     @property
     def text(self) -> str:
@@ -129,6 +153,11 @@ class FormRow(Horizontal):
         """Put the focus in the field. A choice never takes it."""
         if not self.has_choices:
             self.screen.set_focus(self._input)
+            self._is_started = True
+
+    def note_focus(self) -> None:
+        """Forget how the last edit started: the focus moved."""
+        self._is_started = False
 
     def choose(self, count: int) -> None:
         """Move the choice by `count` places."""
@@ -207,7 +236,7 @@ class LineLabel(Static, can_focus=True):
     ]
 
     def __init__(
-        self, label: str, receive: Callable[[Key | Paste], bool]
+        self, label: str, receive: Callable[[Key | Paste], object]
     ) -> None:
         super().__init__(Content(label))
         self._receive = receive
