@@ -3,15 +3,19 @@
 A test holds the lock of the source, so a real write waits for it.
 """
 
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 from unittest import IsolatedAsyncioTestCase
+from unittest.mock import patch
 
 from textual.events import Key
 
 from battodo.lock import SourceLock
+from battodo.tui.key_table import COMMANDS
+from tests.pinned_keys import PINNED, pin_keys
 
-from .apps import todo_app
+from .apps import table_app, todo_app
 from .closes import key_at, unchanged, written
 from .command_line_test import state
 from .kept_fields import (
@@ -75,6 +79,34 @@ class KeptKeysTests(IsolatedAsyncioTestCase):
         t.assertNotEqual(before, WAITS)
         t.assertEqual(during, WAITS)
         t.assertNotEqual(after, WAITS)
+
+    async def test_other_keys(t) -> None:
+        # The form reads the key table at the turn of each key.
+        pin_keys(t, {**PINNED, 'undo': ('n',), 'leave_unchanged': ('b',)})
+        row = replace(COMMANDS['save_and_leave'], names=('z',))
+        t.enterContext(patch.dict(COMMANDS, save_and_leave=row))
+        for keys, place in (
+            ('n', (0, False, 'A task')),
+            ('u', (0, False, 'A taskx')),
+            ('b', (-1, False, '')),
+            ('q', (0, False, 'A taskx')),
+            (':z\n', (-1, False, '')),
+            (':x\n', (0, False, 'A taskx')),
+        ):
+            with t.subTest(keys):
+                t.source = three_steps(t)
+                app = table_app(t, t.source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await open_form(t, pilot)
+                    with SourceLock(t.source):
+                        await begin_write(t, pilot)
+                        await send(pilot, *timed(t.start + 1, names_of(keys)))
+                    await unchanged(pilot)
+                    ret = stand(app, t.source, t.start)
+
+                t.assertEqual(ret.place, place)
+                t.assertEqual(ret.records, 1)
 
     async def test_live_keys(t) -> None:
         # The last keys come at the end of the write, or right after it.
