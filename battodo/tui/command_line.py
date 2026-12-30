@@ -32,7 +32,13 @@ class CommandScreen(FreshScreen[None]):
     def __init__(self) -> None:
         super().__init__()
         self._command_line = CommandLine()
-        self._prompt = CommandPrompt(self._command_line, self._remark)
+        # A subclass can change both while the line is open.
+        self._prompt = CommandPrompt(
+            self._command_line,
+            self._remark,
+            lambda: self._active_commands,
+            lambda: self._active_hint,
+        )
 
     @property
     def command_help(self) -> Block:
@@ -41,7 +47,7 @@ class CommandScreen(FreshScreen[None]):
 
     def action_command(self) -> None:
         """Open the command line, with no text."""
-        self._prompt.open(self._active_hint)
+        self._prompt.open()
 
     @property
     def _active_hint(self) -> str:
@@ -51,7 +57,7 @@ class CommandScreen(FreshScreen[None]):
     def take_over(self, page: 'CommandScreen') -> None:
         """Go on with the command of a page that a write closed."""
         page.close_command()
-        self._prompt.take_over(page.typed, self._active_hint)
+        self._prompt.take_over(page.typed)
 
     @property
     def typed(self) -> str:
@@ -96,13 +102,11 @@ class CommandScreen(FreshScreen[None]):
             The action to run, or an empty text for none.
         """
         character = key.character if key.is_printable else None
-        return self._prompt.take(
-            key.key, character, self._active_commands, runs=runs
-        )
+        return self._prompt.take(key.key, character, runs=runs)
 
     def _ask_command(self, line: str) -> None:
         """Open the last command again, and ask for one more Enter by `line`."""
-        self._prompt.ask(line, self._active_hint)
+        self._prompt.ask(line)
 
     @property
     def _active_commands(self) -> Mapping[str, str]:

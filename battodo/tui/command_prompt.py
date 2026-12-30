@@ -13,9 +13,19 @@ CLICK = 'click'
 
 
 class CommandPrompt:
-    """The rules of a command line. `view` shows its text and its hint.
+    """The rules of a command line.
 
-    `say` shows the line of why a command does nothing.
+    Parameters
+    ----------
+    view : CommandView
+        What shows the text and its hint.
+    say : Callable[[str], object]
+        Shows the line of why a command does nothing.
+    commands : Callable[[], Mapping[str, str]]
+        Gives the action of each row of `COMMANDS` that acts on the screen
+        now. The screen can change them while the line is open.
+    hint : Callable[[], str]
+        Gives the row of `HEADINGS` that names these commands.
     """
 
     # The text behind the `:`. It stays after a close, until the next `open`.
@@ -24,25 +34,28 @@ class CommandPrompt:
     is_open = False
     # What asks for one more Enter behind the text, or '' for no question.
     _question = ''
-    # The row of `HEADINGS` that shows behind an empty command.
-    _commands_hint = ''
     # Whether the text comes from another page.
     _is_moved = False
 
     def __init__(
-        self, view: 'CommandView', say: Callable[[str], object]
+        self,
+        view: 'CommandView',
+        say: Callable[[str], object],
+        commands: Callable[[], Mapping[str, str]],
+        hint: Callable[[], str],
     ) -> None:
         self._view = view
         self._say = say
-
-    def open(self, hint: str) -> None:
-        """Open the line with no text, and show the row `hint`."""
-        self._open('', hint)
-
-    def _open(self, typed: str, hint: str) -> None:
-        """Open the line with a text, or an empty one and the row `hint`."""
-        self._is_moved = False
+        self._commands = commands
         self._commands_hint = hint
+
+    def open(self) -> None:
+        """Open the line with no text."""
+        self._open('')
+
+    def _open(self, typed: str) -> None:
+        """Open the line with a text, or an empty one."""
+        self._is_moved = False
         self.is_open = True
         self._type(typed)
 
@@ -61,20 +74,20 @@ class CommandPrompt:
         """The commands that the user can type, or how to run the typed one."""
         if self.typed:
             return f' {self._question}' if self._question else ''
-        return said(f' {HEADINGS[self._commands_hint]}')
+        return said(f' {HEADINGS[self._commands_hint()]}')
 
-    def take_over(self, typed: str, hint: str) -> None:
+    def take_over(self, typed: str) -> None:
         """Go on with the command of a page that a write closed.
 
         The user typed it for the other page, so its first Enter only asks for
         another one.
         """
-        self._open(typed, hint)
+        self._open(typed)
         self._is_moved = True
 
-    def ask(self, line: str, hint: str) -> None:
+    def ask(self, line: str) -> None:
         """Open the last command again, and ask for one more Enter by `line`."""
-        self._open(self.typed, hint)
+        self._open(self.typed)
         self._question = line
         self._ask_again()
 
@@ -86,14 +99,7 @@ class CommandPrompt:
         self._question = self._question or said(HEADINGS['command_again'])
         self._show()
 
-    def take(
-        self,
-        name: str,
-        character: str | None,
-        commands: Mapping[str, str],
-        *,
-        runs: bool,
-    ) -> str:
+    def take(self, name: str, character: str | None, *, runs: bool) -> str:
         """Take a key, and give the action of the command that it ends.
 
         A closed line takes no key.
@@ -104,8 +110,6 @@ class CommandPrompt:
             The name of the key.
         character : str | None
             What the key types, or None for a key that types nothing.
-        commands : Mapping[str, str]
-            The action of each row of `COMMANDS` that acts on the screen now.
         runs : bool
             Whether the key can run a command that has a guard.
 
@@ -125,7 +129,7 @@ class CommandPrompt:
             self._ask_again()
             return ''
         self.close()
-        return self._action_of(commands)
+        return self._answer()
 
     def _edit(self, name: str, character: str | None) -> None:
         """Type a character, delete the last one, or close the line."""
@@ -153,13 +157,16 @@ class CommandPrompt:
         """The row of `COMMANDS` that the text names, or '' for none."""
         return command_row(self.typed)
 
-    def _action_of(self, commands: Mapping[str, str]) -> str:
-        """The action of the command, or an empty text after a line of why."""
-        if self._row in commands:
-            return commands[self._row]
-        if self.typed:
+    def _answer(self) -> str:
+        """Give the action of the command, or say why it does nothing."""
+        if self.typed and not self._action:
             self._say(self._refusal)
-        return ''
+        return self._action
+
+    @property
+    def _action(self) -> str:
+        """The action of the command on the screen, or '' for none."""
+        return self._commands().get(self._row, '')
 
     @property
     def _refusal(self) -> str:

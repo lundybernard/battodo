@@ -49,12 +49,14 @@ class CommandPromptTests(TestCase):
         t.enterContext(patch(f'{SRC}.COMMANDS', COMMANDS))
         t.view = Mock(spec=CommandView)
         t.say = Mock(spec=['__call__'])
-        t.prompt = CommandPrompt(t.view, t.say)
+        t.commands = Mock(spec=['__call__'], return_value=ACTIONS)
+        t.hint = Mock(spec=['__call__'], return_value='a hint')
+        t.prompt = CommandPrompt(t.view, t.say, t.commands, t.hint)
 
     def test_open(t) -> None:
         t.prompt.typed = 'the last text'
 
-        t.prompt.open('a hint')
+        t.prompt.open()
 
         t.assertEqual((t.prompt.typed, t.prompt.is_open), ('', True))
         t.view.show.assert_called_once_with('', HINT)
@@ -63,11 +65,10 @@ class CommandPromptTests(TestCase):
         t.prompt._is_moved = True
         t.prompt._question = 'the last question'
 
-        t.prompt._open('text', 'a hint')
+        t.prompt._open('text')
 
         t.assertEqual((t.prompt.typed, t.prompt.is_open), ('text', True))
         t.assertIs(t.prompt._is_moved, False)
-        t.assertEqual(t.prompt._commands_hint, 'a hint')
         t.view.show.assert_called_once_with('text', '')
 
     def test__type(t) -> None:
@@ -81,7 +82,6 @@ class CommandPromptTests(TestCase):
         t.view.show.assert_called_once_with('text', '')
 
     def test__hint(t) -> None:
-        t.prompt._commands_hint = 'a hint'
         for label, typed, question, expected in (
             ('no text', '', '', HINT),
             ('a text', 'text', '', ''),
@@ -95,12 +95,20 @@ class CommandPromptTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+        with t.subTest('the hint of the next key'):
+            t.hint.reset_mock()
+            t.hint.return_value = 'command_again'
+            t.prompt.typed = ''
+
+            ret = t.prompt._hint
+
+            t.assertEqual(ret, 'said: again')
+
     def test_take_over(t) -> None:
-        t.prompt.take_over('text', 'a hint')
+        t.prompt.take_over('text')
 
         t.assertEqual((t.prompt.typed, t.prompt.is_open), ('text', True))
         t.assertIs(t.prompt._is_moved, True)
-        t.assertEqual(t.prompt._commands_hint, 'a hint')
         t.view.show.assert_called_once_with('text', '')
 
     def test_ask(t) -> None:
@@ -115,12 +123,11 @@ class CommandPromptTests(TestCase):
                 t.prompt._is_moved = True
                 t.prompt._question = 'the last question'
 
-                t.prompt.ask(line, 'a hint')
+                t.prompt.ask(line)
 
                 t.assertEqual(t.prompt.typed, 'text')
                 t.assertIs(t.prompt.is_open, True)
                 t.assertIs(t.prompt._is_moved, False)
-                t.assertEqual(t.prompt._commands_hint, 'a hint')
                 t.view.show.assert_called_with('text', hint)
 
     def test__ask_again(t) -> None:
@@ -141,7 +148,7 @@ class CommandPromptTests(TestCase):
         with t.subTest('a key that ends no command'):
             t.prompt.is_open = True
 
-            ret = t.prompt.take('g', 'g', ACTIONS, runs=True)
+            ret = t.prompt.take('g', 'g', runs=True)
 
             t.assertEqual((ret, t.prompt.typed), ('', 'g'))
             t.assertIs(t.prompt.is_open, True)
@@ -158,7 +165,7 @@ class CommandPromptTests(TestCase):
                 t.prompt.is_open = True
                 t.prompt._is_moved = moved
 
-                ret = t.prompt.take('end_line', '\r', ACTIONS, runs=runs)
+                ret = t.prompt.take('end_line', '\r', runs=runs)
 
                 t.assertEqual((ret, t.prompt.typed), (action, typed))
                 t.assertIs(t.prompt.is_open, False)
@@ -176,7 +183,7 @@ class CommandPromptTests(TestCase):
                 t.prompt._is_moved = moved
                 t.prompt._question = ''
 
-                ret = t.prompt.take('end_line', '\r', ACTIONS, runs=runs)
+                ret = t.prompt.take('end_line', '\r', runs=runs)
 
                 t.assertEqual((ret, t.prompt._is_moved), ('', False))
                 t.assertIs(t.prompt.is_open, True)
@@ -193,7 +200,7 @@ class CommandPromptTests(TestCase):
                 t.prompt.is_open = False
                 t.prompt._is_moved = False
 
-                ret = t.prompt.take(name, character, ACTIONS, runs=True)
+                ret = t.prompt.take(name, character, runs=True)
 
                 t.assertEqual((ret, t.prompt.typed), ('', typed))
                 t.assertIs(t.prompt.is_open, False)
@@ -202,7 +209,6 @@ class CommandPromptTests(TestCase):
         t.say.assert_not_called()
 
     def test__edit(t) -> None:
-        t.prompt._commands_hint = 'a hint'
         for label, typed, name, character, expected in (
             ('a character', 'a', 'b', 'b', ('ab', '')),
             ('the last character', 'ab', 'backspace', '\x08', ('a', '')),
@@ -275,20 +281,22 @@ class CommandPromptTests(TestCase):
         t.assertEqual(ret, 'free')
         t.command_row.assert_called_once_with('free')
 
-    def test__action_of(t) -> None:
+    def test__answer(t) -> None:
         with t.subTest('a command of the screen'):
             t.prompt.typed = 'free'
 
-            ret = t.prompt._action_of(ACTIONS)
+            ret = t.prompt._answer()
 
             t.assertEqual(ret, 'a_free_action')
             t.say.assert_not_called()
 
         with t.subTest('a command of another screen'):
             t.say.reset_mock()
+            t.commands.reset_mock()
+            t.commands.return_value = {}
             t.prompt.typed = 'free'
 
-            ret = t.prompt._action_of({})
+            ret = t.prompt._answer()
 
             t.assertEqual(ret, '')
             t.say.assert_called_once_with('not here: one line of <:free>')
@@ -297,10 +305,26 @@ class CommandPromptTests(TestCase):
             t.say.reset_mock()
             t.prompt.typed = ''
 
-            ret = t.prompt._action_of(ACTIONS)
+            ret = t.prompt._answer()
 
             t.assertEqual(ret, '')
             t.say.assert_not_called()
+
+    def test__action(t) -> None:
+        for label, typed, commands, expected in (
+            ('a command of the screen', 'free', ACTIONS, 'a_free_action'),
+            ('the commands of the next key', 'free', {'free': 'b'}, 'b'),
+            ('a command of another screen', 'free', {}, ''),
+            ('no command', 'text', ACTIONS, ''),
+        ):
+            with t.subTest(label):
+                t.commands.reset_mock()
+                t.commands.return_value = commands
+                t.prompt.typed = typed
+
+                ret = t.prompt._action
+
+                t.assertEqual(ret, expected)
 
     def test__refusal(t) -> None:
         for typed, expected in (
