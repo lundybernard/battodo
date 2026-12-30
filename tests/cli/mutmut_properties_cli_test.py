@@ -39,7 +39,7 @@ class ShareTests(TestCase):
         for share in (None, ''):
             with t.subTest('every mutant without a share', share=share):
                 ret = selection(t.codes, share)
-                t.assertEqual(ret, t.names)
+                t.assertEqual(sorted(ret), sorted(t.names))
 
         with t.subTest('each mutant in one of the shares'):
             shares = four_shares(t.codes)
@@ -74,7 +74,7 @@ class ShareTests(TestCase):
             )
             t.assertEqual(
                 out.splitlines()[-1:],
-                ['Share 1/4: 3 of 10 mutants, 0 without a failed test'],
+                ['Share 1/4: 3 of 10 mutants, 0 uncaught, 0 untested'],
             )
             t.assertEqual(code, 0)
 
@@ -88,13 +88,13 @@ class ShareTests(TestCase):
             '6_caught': 1,
         }
 
-        with t.subTest('names each mutant of the share without a failure'):
+        with t.subTest('names each uncaught mutant of the share'):
             out, code = run_script(MutmutMain(codes=t.codes), '1/2')
 
             t.assertEqual(
                 out.splitlines()[-3:],
                 [
-                    'Share 1/2: 3 of 6 mutants, 2 without a failed test',
+                    'Share 1/2: 3 of 6 mutants, 2 uncaught, 0 untested',
                     '    3_timeout: timeout',
                     '    5_survived: survived',
                 ],
@@ -106,7 +106,42 @@ class ShareTests(TestCase):
 
             t.assertEqual(
                 out.splitlines()[-1:],
-                ['Share 4/6: 1 of 6 mutants, 0 without a failed test'],
+                ['Share 4/6: 1 of 6 mutants, 0 uncaught, 0 untested'],
+            )
+            t.assertEqual(code, 0)
+
+        with t.subTest('covers every mutant without a share'):
+            out, code = run_script(MutmutMain(codes=t.codes))
+
+            t.assertEqual(
+                out.splitlines(),
+                [
+                    'Share 1/1: 6 of 6 mutants, 3 uncaught, 0 untested',
+                    '    2_survived: survived',
+                    '    3_timeout: timeout',
+                    '    5_survived: survived',
+                ],
+            )
+            t.assertEqual(code, 0)
+
+        with t.subTest('counts the untested mutants of each module'):
+            t.codes = {
+                'pkg.two_untested.x_f__1': 33,
+                'pkg.two_untested.x_g__1': 33,
+                'pkg.survived.x_h__1': 0,
+                'pkg.one_untested.x_i__1': 33,
+            }
+
+            out, code = run_script(MutmutMain(codes=t.codes))
+
+            t.assertEqual(
+                out.splitlines(),
+                [
+                    'Share 1/1: 4 of 4 mutants, 1 uncaught, 3 untested',
+                    '    pkg.survived.x_h__1: survived',
+                    '    pkg.one_untested: 1 untested',
+                    '    pkg.two_untested: 2 untested',
+                ],
             )
             t.assertEqual(code, 0)
 
@@ -142,7 +177,7 @@ class CleanRunTests(TestCase):
                 out.splitlines(),
                 [
                     'Skipping the clean run: the stats run passed every test',
-                    'Share 1/1: 1 of 1 mutants, 0 without a failed test',
+                    'Share 1/1: 1 of 1 mutants, 0 uncaught, 0 untested',
                 ],
             )
             t.assertEqual((mutmut.tested, code), (['caught'], 0))
@@ -150,10 +185,10 @@ class CleanRunTests(TestCase):
         with t.subTest('kept without a share'):
             mutmut = MutmutMain(codes=t.codes)
 
-            out, code = run_script(mutmut)
+            _, code = run_script(mutmut)
 
             t.assertEqual(mutmut.runner.runs, ['stats', 'clean'])
-            t.assertEqual((out, code), ('', 0))
+            t.assertEqual(code, 0)
 
         with t.subTest('kept in a share that reuses saved stats'):
             mutmut = MutmutMain(codes=t.codes, saved_stats=True)
@@ -264,7 +299,12 @@ class MutmutMain(ModuleType):
         self._saved_stats = saved_stats
         self._new_tests = new_tests
         self._stats_code = stats_code
-        self.status_by_exit_code = {0: 'survived', 1: 'killed', 36: 'timeout'}
+        self.status_by_exit_code = {
+            0: 'survived',
+            1: 'killed',
+            33: 'no tests',
+            36: 'timeout',
+        }
         self.tested: list[str] = []
         self._codes = codes
         self._mutant_names = mutant_names
