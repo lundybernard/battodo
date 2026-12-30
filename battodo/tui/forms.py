@@ -333,8 +333,24 @@ class FormScreen(CommandScreen):
             goes_on = self._edit(row, event, role)
         else:
             # This event came to `row` before the edit of another row began.
+            self._type_behind(event, role)
             return False
         return goes_on and not (copied or is_free_tab(name, _ACTIONS))
+
+    def _type_behind(self, event: Key | Paste, role: Role) -> None:
+        """Type a letter in the field that a key before it opened.
+
+        The letter came to another line. No field that a click opened takes it.
+        A paste, or a key that is no letter, does nothing here, so the field
+        takes no letter behind it.
+        """
+        row = self._rows.edited
+        if not (row and row.takes_letters):
+            return
+        if not (isinstance(event, Key) and event.is_printable):
+            row.refuse_letters()
+        elif self._edit(row, event, role):
+            row.put(event.character or '')
 
     def _lose(self, event: Key | Paste) -> None:
         """Keep an event that the form did not take, also for the page below."""

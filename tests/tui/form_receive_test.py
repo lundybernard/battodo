@@ -8,6 +8,8 @@ from unittest.mock import Mock, PropertyMock, call, create_autospec, patch
 
 from textual.events import Key, Paste
 
+from battodo.tui.form_field import FormRow
+from battodo.tui.form_page import Field
 from battodo.tui.forms import FormScreen, Role
 from battodo.tui.held_key import HeldKey
 from battodo.tui.tests.pinned_labels import pin_labels
@@ -572,3 +574,57 @@ class SettleTests(TestCase):
 
                     t.assertEqual((before, is_held), (0, True))
                     t.assertEqual(waits.call_count, count)
+
+
+class RowTests(TestCase):
+    """Unit tests for battodo.tui.form_field.FormRow."""
+
+    def test_takes_letters(t) -> None:
+        screen = Mock(spec=['set_focus'])
+        t.enterContext(
+            patch.object(
+                FormRow,
+                'screen',
+                new_callable=PropertyMock,
+                return_value=screen,
+            )
+        )
+        # The text of a field needs an application.
+        t.enterContext(patch.object(FormRow, 'put', autospec=True))
+        for name, keys, moves, expected in (
+            ('a key starts the edit', (), False, True),
+            ('a letter comes after it', (a_letter(),), False, True),
+            ('another key comes after it', (Key('left', None),), False, False),
+            ('the focus moves', (), True, False),
+        ):
+            with t.subTest(name):
+                row = FormRow(Field('title', 'Title', '', ''), receive)
+                row.edit()
+                for key in keys:
+                    row._takes_on_line(key)
+                if moves:
+                    row.note_focus()
+
+                ret = row.takes_letters
+
+                t.assertIs(ret, expected)
+
+        with t.subTest('a key before the letter did nothing'):
+            row = FormRow(Field('title', 'Title', '', ''), receive)
+            row.edit()
+
+            row.refuse_letters()
+
+            t.assertIs(row.takes_letters, False)
+
+        with t.subTest('no key started an edit'):
+            row = FormRow(Field('title', 'Title', '', ''), receive)
+
+            ret = row.takes_letters
+
+            t.assertIs(ret, False)
+
+
+def receive(row: FormRow, event: Key | Paste) -> bool:
+    """Let each key go on, as the form does for a letter."""
+    return True

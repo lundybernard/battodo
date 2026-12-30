@@ -149,6 +149,19 @@ class FormRow(Horizontal):
         """Whether the focus is in the field, and not on the label."""
         return self.screen.focused is self._input
 
+    @property
+    def takes_letters(self) -> bool:
+        """Whether a letter that came to a line belongs in this field.
+
+        A key, and not a click, started the edit, and no line lost a key after
+        that.
+        """
+        return self._is_started
+
+    def refuse_letters(self) -> None:
+        """Take no more letters of a line: a key before them did nothing."""
+        self._is_started = False
+
     # `focus` of a widget waits in a queue, and a key could come before it.
     def edit(self) -> None:
         """Put the focus in the field. A choice never takes it."""
