@@ -194,7 +194,7 @@ class FormKeys:
         time : float
             The time of the key press.
         """
-        self._missed_time = time
+        self._missed_time = max(self._missed_time, time)
 
     def follows_missed(self, time: float) -> bool:
         """Whether a key goes on with keys that the form did not take.
@@ -209,7 +209,8 @@ class FormKeys:
         """
         follows = time - self._missed_time < QUIET
         if follows:
-            self._missed_time = time
+            # The key can be older than the line that asks for the pause.
+            self.note_missed(time)
         return follows
 
     def start_command(self, time: float) -> None:

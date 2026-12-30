@@ -2,6 +2,8 @@
 
 from collections.abc import Callable
 from functools import partial
+from math import inf
+from time import monotonic
 from typing import Any, ClassVar, TypeVar
 from weakref import WeakSet
 
@@ -63,6 +65,8 @@ class TodoApp(App[None]):
     # The Enter that ended the last command, until the next key, unless the
     # command saves a form first.
     _command_enter: Key | None = None
+    # When the last form closed by its write. No key from before acts on a page.
+    _closed_at = -inf
 
     def __init__(self, session: Session) -> None:
         super().__init__()
@@ -118,6 +122,9 @@ class TodoApp(App[None]):
         self._keep_stray(event)
         if self._top is None or self._sent:
             event.prevent_default()
+        elif event.time <= self._closed_at and not is_quit(event):
+            event.prevent_default()
+            self._drop(event)
         elif self._command_page and event in self._clicks:
             # The keys before the click are in the command line by this time.
             event.prevent_default()
@@ -478,6 +485,8 @@ class TodoApp(App[None]):
                 self._top, PageScreen
             ):
                 self._top.take_over(page)
+            if isinstance(self._asker, FormScreen):
+                self._closed_at = monotonic()
         elif isinstance(self.screen, _Page | FormScreen):
             self.screen.show()
 
