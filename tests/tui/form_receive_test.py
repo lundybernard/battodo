@@ -243,7 +243,7 @@ class ReceiveTests(TestCase):
                 ret = form._receive(form_field(), event)
 
                 t.assertIs(ret, expected)
-                form._end_line.assert_not_called()
+                form._line_break.meet.assert_not_called()
                 t.assertEqual(form._message_row.line, 'the last hint')
 
         # A dropped key does nothing, but some of them give a hint.
@@ -263,7 +263,7 @@ class ReceiveTests(TestCase):
 
                 t.assertIs(ret, False)
                 t.assertEqual(form._say.mock_calls, said)
-                form._end_line.assert_not_called()
+                form._line_break.meet.assert_not_called()
 
         # A save key that is too early keeps only a line about another key.
         wait = 'Wait 1 second without a key, then press ctrl+s again.'
@@ -289,7 +289,7 @@ class ReceiveTests(TestCase):
             with t.subTest(name):
                 form, field = receiving_form(Role.BREAK), form_field()
                 # The method of the class stands behind the mock.
-                del form._end_line
+                del form._line_break.meet
                 set_mark(form, 'ends', not ends)
 
                 form._receive(field, event)
@@ -300,7 +300,7 @@ class ReceiveTests(TestCase):
 
         with t.subTest('a paste behind a line break'):
             form, field = receiving_form(), form_field()
-            del form._end_line
+            del form._line_break.meet
             set_mark(form, 'broken', (field, (3, 3)))
 
             form._receive(field, paste)
@@ -452,7 +452,9 @@ class ReceiveTests(TestCase):
                 form._message_row.line,
                 'A text came just before. Press ctrl+s again to save.',
             )
-            form._end_line.assert_called_once_with(field, save, Role.AGAIN)
+            form._line_break.meet.assert_called_once_with(
+                field, 'ctrl+s', Role.AGAIN, is_text=False
+            )
             form._drop_question.assert_called_once_with()
 
         # The question of a save goes when its key cannot answer it.

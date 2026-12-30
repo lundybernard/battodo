@@ -36,8 +36,8 @@ LOST = (
 # The place in a form of each mark that a test sets or reads.
 _MARKS = {
     'asked': '_asked',
-    'broken': '_broken',
-    'ends': '_ends',
+    'broken': '_line_break._place',
+    'ends': '_line_break.is_possible',
     'to_stay': '_sent_to_stay',
     'uncovers': '_uncovers',
 }
@@ -125,54 +125,6 @@ class ActionTests(TestCase):
                     t.assertIs(ret, True)
 
 
-class EndLineTests(TestCase):
-    """Unit tests for battodo.tui.forms.FormScreen._end_line."""
-
-    def setUp(t) -> None:
-        t.form: Any = form_screen()
-        t.field = form_field()
-        t.here = (t.field, (3, 3))
-
-    def test__end_line(t) -> None:
-        # A text puts a space for the line break in front of the cursor.
-        moved = (t.field, (2, 2))
-        elsewhere = (form_field(), (3, 3))
-        space = [call(' ')]
-        for name, event, has_lines, broken, calls, expected in (
-            ('a letter', a_letter(), False, t.here, space, None),
-            ('a paste', Paste('text'), False, t.here, space, None),
-            ('no line break waits', a_letter(), False, None, [], None),
-            ('the cursor moved', a_letter(), False, moved, [], None),
-            ('another field', a_letter(), False, elsewhere, [], None),
-            ('a field with several lines', a_letter(), True, t.here, [], None),
-            ('no text', Key('left', None), False, t.here, [], None),
-            ('a tab', Key('tab', '\t'), False, t.here, [], t.here),
-        ):
-            with t.subTest(name):
-                t.field.reset_mock()
-                t.field.has_lines = has_lines
-                t.form._ends = True
-                t.form._broken = broken
-
-                t.form._end_line(t.field, event, Role.PASS)
-
-                t.assertEqual(t.field.put.mock_calls, calls)
-                t.assertEqual(t.form._broken, expected)
-
-        # A line break waits for a text.
-        for name, ends, expected in (
-            ('a key that can be a line break', True, t.here),
-            ('a key of `save`', False, None),
-        ):
-            with t.subTest(name):
-                t.form._ends = ends
-                t.form._broken = None
-
-                t.form._end_line(t.field, Key('enter', '\r'), Role.BREAK)
-
-                t.assertEqual(t.form._broken, expected)
-
-
 class TakeBackTests(TestCase):
     """Unit tests for battodo.tui.forms.FormScreen._take_back."""
 
@@ -198,7 +150,7 @@ def receiving_form(role: Role = Role.PASS) -> Any:
     """A form that shows a hint, and whose next key has this role.
 
     Mocks stand for the methods that need an application, and for
-    `_drop_question` and `_end_line`.
+    `_drop_question` and `LineBreak.meet`.
     """
     form: Any = form_screen()
     # The form shows before every key.
@@ -217,7 +169,6 @@ def receiving_form(role: Role = Role.PASS) -> Any:
         '_copy',
         '_send',
         '_drop_question',
-        '_end_line',
         '_gives_up',
         '_quit',
         'action_leave',
@@ -225,6 +176,7 @@ def receiving_form(role: Role = Role.PASS) -> Any:
         'action_end_after_wait',
     ):
         setattr(form, name, create_autospec(getattr(form, name)))
+    form._line_break.meet = create_autospec(form._line_break.meet)
     form._copy.return_value = False
     form._keys.follows_missed.return_value = False
     return form

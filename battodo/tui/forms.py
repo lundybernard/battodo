@@ -27,6 +27,7 @@ from .kept_keys import KeptKeys
 from .key_table import BOTTOM_ROWS, command_row, names, said, shown_key
 from .keys import FormKeys, Role
 from .labels import HEADINGS
+from .line_break import LineBreak
 from .line_key import LineKey
 from .models import short_banner_text
 from .outcome import Outcome
@@ -65,10 +66,6 @@ class FormScreen(CommandScreen):
     }
     _commands_hint = 'form_commands'
     kind = 'form'
-    # Whether the last key can be a line break: a key of `save` is none.
-    _ends = False
-    # The place where a line break of a paste waits for the text after it.
-    _broken: 'tuple[FormRow, object] | None' = None
     # What the last key asked for, `leave` or `quit`: only a second key of the
     # same action confirms it.
     _asked = ''
@@ -117,6 +114,7 @@ class FormScreen(CommandScreen):
         self._help = FormHelp(self._keys, self._rows, self._commands)
         # What a key asks for acts on the rows, so the help closes first.
         self._key_wait = KeyWait(self._keys, self._help.close)
+        self._line_break = LineBreak()
         self._fields = FieldsPane(page, self._rows, self._help)
         # The keys and the pastes that came through a row. A key can come to
         # the form alone, also while a line or a field has the focus: the key
@@ -386,11 +384,11 @@ class FormScreen(CommandScreen):
             self._say(said(HEADINGS[lost]))
             return False
         if role is Role.AGAIN:
-            self._end_line(row, event, role)
+            self._line_break.meet(row, name, role, is_text=is_text(event))
             self._say(said(HEADINGS['save_after_text']))
             return False
         if quits:
-            self._broken = None
+            self._line_break.drop()
             self._quit_or_ask(name)
             return False
         if self._rows.is_left(row) and role is Role.START:
@@ -546,8 +544,8 @@ class FormScreen(CommandScreen):
         The answer says whether the field, or the program, goes on with a key.
         """
         name = key_name(event)
-        self._ends = name not in names('save')
-        self._end_line(row, event, role)
+        self._line_break.is_possible = name not in names('save')
+        self._line_break.meet(row, name, role, is_text=is_text(event))
         self._say(self._edit_hint(name, role))
         # The bindings would run after the keys that wait for the row.
         if name in names('end_edit'):
@@ -582,7 +580,7 @@ class FormScreen(CommandScreen):
         key = self._line_key(event, role)
         # One of the actions opens the command line.
         self._keys.start_command(event.time)
-        self._broken = None
+        self._line_break.drop()
         self._say(self._line_hint(key))
         # The key of the help can be a letter of a text too.
         if key.is_idle or 'help' in key.actions:
@@ -712,22 +710,7 @@ class FormScreen(CommandScreen):
         """
         if self._key_wait.settle(role):
             self._drop_question()
-            self._broken = (row, row.selection) if self._ends else None
-
-    def _end_line(self, row: FormRow, event: Key | Paste, role: Role) -> None:
-        """Put a space for the last line break, if `event` is more text.
-
-        A click can move the cursor away from the line break, and no space
-        follows then. Every key but a tab drops the line break: the text after
-        a tab of a paste still comes to the same row. In a field with several
-        lines, a line break never waits.
-        """
-        here = (row, row.selection)
-        if is_text(event) and self._broken == here and not row.has_lines:
-            row.put(' ')
-        if not (isinstance(event, Key) and event.key == 'tab'):
-            is_break = role is Role.BREAK and self._ends
-            self._broken = here if is_break else None
+            self._line_break.wait(row)
 
     def _say(self, hint: str) -> None:
         """Show `hint`, or none, in place of the last one."""
