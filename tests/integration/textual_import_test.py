@@ -161,7 +161,10 @@ class TextualImportTests(TestCase):
                 'battodo.tui.task_screen',
                 {'battodo.tui.app', 'battodo.tui.screens'},
             ),
-            ('battodo.tui.task_pane', {'battodo.tui.task_screen'}),
+            (
+                'battodo.tui.task_pane',
+                {'battodo.tui.pane_screen', 'battodo.tui.task_screen'},
+            ),
             ('battodo.tui.task_text', {'battodo.tui.task_pane'}),
         ):
             with t.subTest(name):

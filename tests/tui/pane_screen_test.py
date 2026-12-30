@@ -1,22 +1,30 @@
-"""Tests of the tables of each pane, without a running application.
+"""Tests of the screen of a pane, without a running application.
 
-A row or an action is a text there, so no type checker sees a wrong one.
+A row or an action is a text in the table of a pane, so no type checker sees a
+wrong one.
 """
 
+from math import inf
 from typing import get_args
-from unittest import TestCase
-from unittest.mock import Mock, patch
+from unittest import IsolatedAsyncioTestCase, TestCase
+from unittest.mock import Mock, PropertyMock, call, patch, sentinel
 
 from textual.actions import parse
 from textual.binding import Binding
 
 from battodo.tui.app import TodoApp
+from battodo.tui.closing import Closing
 from battodo.tui.help_page import HelpPage
 from battodo.tui.help_pane import HelpPane
 from battodo.tui.history_pane import HistoryPane
+from battodo.tui.models import TaskKey
+from battodo.tui.outcome import Outcome
+from battodo.tui.page_message import Request, Ticked
 from battodo.tui.pane_screen import _COMMANDS, PaneScreen, _Pane
 from battodo.tui.session import Session
 from battodo.tui.task_page import Block
+from battodo.tui.task_pane import TaskPane
+from battodo.tui.tests.pinned_labels import pin_labels
 
 from .closes import key_at
 
@@ -31,6 +39,7 @@ class PaneScreenTests(TestCase):
         t.panes = (
             HistoryPane(session, 'ab12cd', is_subtask=False),
             HelpPane(session, HelpPage('task', (), str), Block('', ())),
+            TaskPane(session, TaskKey('a-list', 'ab12cd', None, 0)),
         )
 
     def test__panes(t) -> None:
@@ -44,12 +53,12 @@ class PaneScreenTests(TestCase):
         for pane in t.panes:
             for row, action in pane.actions.items():
                 with t.subTest(pane.kind, row=row):
-                    target, name, _ = parse(action)
-
-                    ret = hasattr(TARGETS.get(target, pane), f'action_{name}')
-
                     t.assertIn(row, bound)
-                    t.assertIs(ret, True)
+                    if isinstance(action, str):
+                        target, name, _ = parse(action)
+                        owner = TARGETS.get(target, pane)
+                        ret = hasattr(owner, f'action_{name}')
+                        t.assertIs(ret, True)
 
     def test__commands(t) -> None:
         # The program runs a command, so each action names its target.
@@ -74,3 +83,160 @@ class PaneScreenTests(TestCase):
         t.assertEqual((page.is_commanding, screen.typed), (False, 'q'))
         t.assertEqual((first, still_open), ('', True))
         t.assertEqual(second, 'app.quit')
+
+
+SRC = 'battodo.tui.pane_screen'
+
+
+@patch(f'{SRC}.PaneScreen.post_message', autospec=True)
+class PaneScreenMemberTests(IsolatedAsyncioTestCase):
+    """Unit tests for battodo.tui.pane_screen.PaneScreen."""
+
+    def setUp(t) -> None:
+        pin_labels(t)
+        t.message_row = t.enterContext(
+            patch(f'{SRC}.MessageRow', autospec=True)
+        ).return_value
+        t.session = Mock(spec=Session)
+        t.pane = Mock(spec=TaskPane, forms=('a_form',))
+        t.screen = PaneScreen(t.session, t.pane)
+        t.history = PaneScreen(t.session, Mock(spec=HistoryPane))
+
+    @patch(f'{SRC}.PaneScreen.call_after_refresh', autospec=True)
+    def test_on_mount(t, call_after_refresh: Mock, _post: Mock) -> None:
+        # Only the mount starts the paint time.
+        t.screen.on_mount()
+        t.screen.on_screen_resume()
+        t.screen.show()
+
+        call_after_refresh.assert_called_once_with(
+            t.screen, t.screen._painted.start
+        )
+
+    @patch(f'{SRC}.PaneScreen.is_active', new_callable=PropertyMock)
+    @patch(f'{SRC}.PaneScreen.app', new_callable=PropertyMock)
+    async def test_action_act(
+        t, app: Mock, is_active: Mock, post_message: Mock
+    ) -> None:
+        app.return_value = Mock(spec=TodoApp)
+        push = app.return_value.push_screen
+        history = Mock(spec=HistoryPane)
+        replies = (Request(Ticked, sentinel.closing), history, 'a line', '')
+        t.pane.actions = {
+            'a_row': Mock(spec=['__call__']),
+            'back': 'screen.leave',
+        }
+        for active, expected in (
+            (True, (1, 1, [call.say('a line')])),
+            # Another page stands above: only a message goes out, and its
+            # handler checks the page.
+            (False, (1, 0, [])),
+        ):
+            with t.subTest('a reply', active=active):
+                for mock in (push, post_message, t.message_row):
+                    mock.reset_mock()
+                is_active.return_value = active
+                t.pane.actions['a_row'].side_effect = replies
+
+                for _ in replies:
+                    await t.screen.action_act('a_row')
+
+                (screen, asked), _ = post_message.call_args
+                ret = (
+                    post_message.call_count,
+                    push.call_count,
+                    t.message_row.mock_calls,
+                )
+                t.assertEqual(ret, expected)
+                t.assertEqual(
+                    (screen, asked.screen, asked.closing),
+                    (t.screen, t.screen, sentinel.closing),
+                )
+                if active:
+                    (opened,), _ = push.call_args
+                    t.assertIs(opened.pane, history)
+
+        with t.subTest('an action of the screen'):
+            await t.screen.action_act('back')
+            app.return_value.run_action.assert_awaited_once_with(
+                'screen.leave', t.pane, {'screen': t.screen}
+            )
+
+    @patch(f'{SRC}.names', autospec=True)
+    def test_takes(t, names: Mock, _post: Mock) -> None:
+        names.side_effect = lambda *rows: ('a_form_key',) if rows else ()
+        for label, shown_at, name, time, expected in (
+            ('not painted, after the pause', inf, 'a_form_key', 8.5, False),
+            ('painted, in the pause', 7.0, 'a_form_key', 7.5, False),
+            ('painted, at the end of the pause', 7.0, 'a_form_key', 8, False),
+            ('painted, after the pause', 7.0, 'a_form_key', 8.5, True),
+            ('before the paint, after it', 9.0, 'a_form_key', 8.5, False),
+            ('no key for a form, in the pause', inf, 'j', 7.5, True),
+        ):
+            with t.subTest(label):
+                t.screen._painted.time = shown_at
+
+                ret = t.screen.takes(key_at(time, name), after=8.0)
+
+                t.assertIs(ret, expected)
+                names.assert_called_with('a_form')
+
+        with t.subTest('a page that does not ask for a write'):
+            ret = t.history.takes(key_at(7.5, 'a_form_key'), after=8.0)
+            t.assertIs(ret, True)
+
+    def test_accept(t, _post: Mock) -> None:
+        t.screen.accept()
+
+        t.assertEqual(
+            t.message_row.mock_calls, [call.restart_count(), call.clear()]
+        )
+        t.pane.drop_hint.assert_called_once_with()
+
+    def test_refuse(t, _post: Mock) -> None:
+        t.message_row.counted.return_value = 'a line 2'
+
+        t.screen.refuse('a line')
+
+        t.assertEqual(
+            t.message_row.mock_calls,
+            [call.counted('a line'), call.say('a line 2')],
+        )
+        t.pane.drop_hint.assert_called_once_with()
+
+    def test_asks(t, _post: Mock) -> None:
+        ret = (t.screen.asks, t.history.asks)
+        t.assertEqual(ret, (True, False))
+
+    def test_refuse_keys(t, _post: Mock) -> None:
+        t.screen.refuse_keys()
+        t.pane.tell.assert_called_once_with(
+            'The form is closed. The last keys did nothing.'
+        )
+
+    def test_on_resize(t, _post: Mock) -> None:
+        # The screen gets each resize, and a pane only one to another size.
+        t.screen.on_resize()
+        t.history.on_resize()
+
+        t.pane.keep_cursor.assert_called_once_with()
+
+    def test_follow(t, post_message: Mock) -> None:
+        with t.subTest('a write that is done'):
+            outcome = Outcome(True, 'a-list', ())
+
+            t.screen.follow(outcome)
+
+            t.pane.follow.assert_called_once_with(outcome)
+            post_message.assert_not_called()
+
+        with t.subTest('the tick of a last subtask'):
+            closing = Mock(spec=Closing)
+
+            t.screen.follow(Outcome(False, 'a-list', (), asks=closing))
+
+            (screen, asked), _ = post_message.call_args
+            t.assertEqual(
+                (screen, asked.screen, asked.closing),
+                (t.screen, t.screen, closing),
+            )

@@ -376,7 +376,7 @@ neither reason can go stale, and nothing reports it.
   | Every screen, its keys | `rebind`, `shipped_keys`, `go_up` |
   | Every screen, its bottom row | `bottom_row`, `shipped_keys`, `look` |
   | Every screen, its parts without an application | `fresh_screen` |
-  | History and help, their tables without an application | `pane_screen` |
+  | Every page in a pane, its screen without an application | `pane_screen` |
   | Every screen, the line of a key: too soon, or what it did | `wait_hint` |
   | Every screen, its last row | `message_row`, `message_line`, `message_text` |
   | Every page, its command line | `command_line`, `command_guard` |

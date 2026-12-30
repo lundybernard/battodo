@@ -6,27 +6,47 @@ from typing import ClassVar
 from textual.app import ComposeResult
 from textual.binding import BindingType
 from textual.content import Content
-from textual.events import Key
+from textual.events import Event, Key
 from textual.screen import Screen
 from textual.widget import Widget
 from textual.widgets import Static
 
+from .closing import Closing
 from .command_line import CommandLine
 from .command_prompt import CommandPrompt
-from .fresh_screen import MessageRow, bound
+from .fresh_screen import MessageRow, PaintTime, bound
 from .help_page import CommandList
 from .help_pane import HelpPane
 from .history_pane import HistoryPane
-from .key_table import BOTTOM_ROWS, said
+from .key_table import BOTTOM_ROWS, names, said
 from .labels import HEADINGS
-from .page_message import CommandedPage, HelpAsked
+from .outcome import Outcome
+from .page_message import CommandedPage, HelpAsked, LastTickAsked, Request
 from .page_screen import Banner, KeyFooter
 from .session import Session
 from .task_page import Block
+from .task_pane import Reply, TaskPane
 
-_Pane = HistoryPane | HelpPane
+_Pane = HistoryPane | HelpPane | TaskPane
 # The rows of the key table that a pane can take, in the order of the help.
-_ROWS = ('read_again', 'banner_down', 'banner_up', 'back', 'help')
+_ROWS = (
+    'read_again',
+    'banner_down',
+    'banner_up',
+    'tick',
+    'edit',
+    'edit_subtask',
+    'note',
+    'note_subtask',
+    'add',
+    'done',
+    'scratch',
+    'manage_subtask',
+    'history',
+    'history_subtask',
+    'back',
+    'help',
+)
 # The action of each command that does the same on every page. The action of a
 # command names its target: the program runs it on no pane.
 _COMMANDS = {
@@ -44,6 +64,9 @@ class PaneScreen(Screen[None]):
     widget of the pane has the focus, and Textual then asks no pane.
     """
 
+    # Whether the screen stays after its write is done.
+    stays = False
+
     BINDINGS: ClassVar[list[BindingType]] = [
         bound('command', 'command'),
         *(bound(row, f"act('{row}')") for row in _ROWS),
@@ -52,7 +75,8 @@ class PaneScreen(Screen[None]):
     def __init__(self, session: Session, pane: _Pane) -> None:
         super().__init__()
         self._session = session
-        self._pane = pane
+        self.pane = pane
+        self._painted = PaintTime()
         self._message_row = MessageRow()
         self._command_line = CommandLine()
         self._prompt = CommandPrompt(
@@ -65,12 +89,12 @@ class PaneScreen(Screen[None]):
     @property
     def _commands(self) -> Mapping[str, str]:
         """The action of each command that does something on the page."""
-        return {**_COMMANDS, **self._pane.commands}
+        return {**_COMMANDS, **self.pane.commands}
 
     def compose(self) -> ComposeResult:
         """The widgets of the screen, from the top down."""
         yield Static(self._title_line, id='title')
-        yield self._pane
+        yield self.pane
         yield KeyFooter()
         yield self._message_row
         yield self._command_line
@@ -88,12 +112,21 @@ class PaneScreen(Screen[None]):
     @property
     def kind(self) -> str:
         """The name of the page: a row of `BOTTOM_ROWS`."""
-        return self._pane.kind
+        return self.pane.kind
 
     @property
     def command_help(self) -> Block:
         """The commands that do something on the page, for its help."""
         return CommandList(self._commands).block
+
+    def on_mount(self) -> None:
+        """Take the time of the first paint, and of no later one."""
+        self.call_after_refresh(self._painted.start)
+
+    def on_resize(self) -> None:
+        """Keep the cursor of the pane on the screen."""
+        if self._asking:
+            self._asking.keep_cursor()
 
     def on_screen_resume(self) -> None:
         """Show the page: another screen can have read the source again."""
@@ -101,7 +134,7 @@ class PaneScreen(Screen[None]):
 
     def show(self) -> None:
         """Show the page of the last read."""
-        self._pane.show()
+        self.pane.show()
 
     def on_screen_suspend(self) -> None:
         """Close the command line: another screen takes the next key."""
@@ -129,13 +162,32 @@ class PaneScreen(Screen[None]):
         self, action: str, parameters: tuple[object, ...]
     ) -> bool:
         """Whether the key of a row does something on the page."""
-        return action != 'act' or parameters[0] in self._pane.actions
+        return action != 'act' or parameters[0] in self.pane.actions
 
     async def action_act(self, row: str) -> None:
         """Do what the key of `row` stands for on the page."""
-        action = self._pane.actions[row]
-        # Without this, `screen.` is the highest screen, maybe another page.
-        await self.app.run_action(action, self._pane, {'screen': self})
+        action = self.pane.actions[row]
+        if isinstance(action, str):
+            # Without the last argument, `screen.` is the highest screen, maybe
+            # another page.
+            await self.app.run_action(action, self.pane, {'screen': self})
+        else:
+            self._give(action())
+
+    def _give(self, reply: Reply) -> None:
+        """Post, open or say what the pane gives for a key.
+
+        A second key press can arrive below a new screen. It then opens
+        nothing and says nothing.
+        """
+        if isinstance(reply, Request):
+            self.post_message(reply.asked(self, reply.change))
+        elif reply == '' or not self.is_active:
+            return
+        elif isinstance(reply, str):
+            self._message_row.say(reply)
+        else:
+            self.app.push_screen(PaneScreen(self._session, reply))
 
     def action_command(self) -> None:
         """Open the command line, with no text."""
@@ -169,9 +221,65 @@ class PaneScreen(Screen[None]):
         character = key.character if key.is_printable else None
         return self._prompt.take(key.key, character, runs=runs)
 
+    def takes(self, key: Key, *, after: float) -> bool:
+        """Whether the page takes `key`, by the forms of its pane.
+
+        The user can press a key for a form before the page shows its task.
+        The tick of a subtask has a guard of its own. A key for a form counts
+        only after the time `after`.
+        """
+        opens = key.key in names(*self._forms)
+        return not opens or (self.is_fresh(key) and key.time > after)
+
+    @property
+    def _forms(self) -> tuple[str, ...]:
+        """The actions of the page that open a form."""
+        return self._asking.forms if self._asking else ()
+
+    @property
+    def _asking(self) -> TaskPane | None:
+        """The pane, if a key of it can ask for a write."""
+        return self.pane if isinstance(self.pane, TaskPane) else None
+
+    def is_fresh(self, event: Event) -> bool:
+        """Whether the user saw the page before the event."""
+        return self._painted.is_before(event.time, 0.0)
+
     def accept(self) -> None:
-        """Take the line of the last key away: the page took a key."""
+        """Take each line of the last key away: the page took a key."""
+        self._message_row.restart_count()
         self._message_row.clear()
+        self._drop_hint()
+
+    def _drop_hint(self) -> None:
+        """Take the hint away from the top of the page, if there is one."""
+        if self._asking:
+            self._asking.drop_hint()
+
+    def refuse(self, line: str) -> None:
+        """Say why a key came too soon, in place of the last hint."""
+        self._drop_hint()
+        self._message_row.say(self._message_row.counted(line))
+
+    @property
+    def asks(self) -> bool:
+        """Whether a key of the page can ask for a write."""
+        return self._asking is not None
+
+    def refuse_keys(self) -> None:
+        """Say that the keys for a form that is closed did nothing."""
+        if self._asking:
+            self._asking.tell(HEADINGS['keys_dropped'])
+
+    def follow(self, outcome: Outcome) -> None:
+        """Go to what a write changed.
+
+        The tick of a last subtask asks the user first.
+        """
+        if self._asking:
+            self._asking.follow(outcome)
+        if isinstance(outcome.asks, Closing):
+            self.post_message(LastTickAsked(self, outcome.asks))
 
     def refuse_paste(self) -> None:
         """Say that a paste changes nothing, and close the command line."""
