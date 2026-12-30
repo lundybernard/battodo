@@ -18,10 +18,11 @@ project template, so its design rules are stricter than its size suggests.
 - `battodo/present/`: the presenters, one text form and one JSON form per
   domain object. A presenter imports no UI module.
 - `battodo/tui/`: the terminal UI. Only `app.py`, `command_line.py`,
-  `form_box.py`, `form_event.py`, `form_field.py`, `form_help.py`,
-  `form_rows.py`, `forms.py`, `fresh_screen.py`, `help_screen.py`,
-  `history_screen.py`, `page_screen.py`, `question_screen.py`, `screens.py`,
-  `task_screen.py` and `task_text.py` import Textual.
+  `fields_pane.py`, `form_box.py`, `form_event.py`, `form_field.py`,
+  `form_help.py`, `form_rows.py`, `forms.py`, `fresh_screen.py`,
+  `help_screen.py`, `history_screen.py`, `page_screen.py`,
+  `question_screen.py`, `screens.py`, `task_screen.py` and `task_text.py`
+  import Textual.
   `tui.tcss` holds the colours and the boxes of the widgets, and `COLUMNS` in
   `models.py` the columns of a list. In `labels.py`, `LABELS` holds the label
   of each field, `HEADINGS` the questions, the headings of a task, a form and a
@@ -111,6 +112,26 @@ intermediate marks a missing class or method: move the work behind a method on
 the domain object, `<Entity>.<verb>(<args>)`, and keep its helper classes
 internal. Read the production consumers first: the names they read are the
 interface.
+
+### Compose, do not inherit
+
+A class has a base class only where Python or a dependency forces one: an
+exception, an `Enum`, a `NamedTuple`, a `Protocol`, a `Generic`, an
+`ArgumentParser`, or a class of Textual or Rich, such as `App`, `Screen`, a
+widget or `Message`. It takes that base directly. A refusal takes
+`RefusalError`, because a caller catches every refusal by that one class.
+Give shared behaviour to an object that the class holds.
+
+**Why:** a subclass can read and change the state of each class above it, so
+a change of one method needs the whole chain in view. An object that a class
+holds shows its interface in its public names.
+
+**How to apply:** some older classes inherit from a class of this project:
+the screens, the commands in `battodo/cli/command.py`, the pages in
+`battodo/tui/form_page.py`, and widgets such as `BlockText`. Add no level to
+these chains, and start no new chain. A new page of a form or a new command
+takes the base that its siblings take, until a refactor removes that base.
+Each refactor of such a class moves a duty out of it into an object.
 
 ### Definitions run top-down
 
@@ -334,6 +355,7 @@ neither reason can go stale, and nothing reports it.
   | Every form, its help | `form_help`, `form_help_command` |
   | Every form, a command that saves or drops, also on a page | `save_command` |
   | Every form, a command that saves and keeps it open | `write_command` |
+  | Every form, its parts and its banner | `fields_pane` |
   | Every form, its methods without an application | `form_screen` |
   | Every form, a key that it gets without an application | `form_receive` |
   | Every screen, its keys | `rebind`, `shipped_keys`, `go_up` |
@@ -346,11 +368,12 @@ neither reason can go stale, and nothing reports it.
   | Every screen, its colours | `theme` |
 
   The modules of a form also test the key that opens it. The forms
-  share `command_line.py`, `form_box.py`, `form_event.py`, `form_field.py`,
-  `form_help.py`, `form_rows.py`, `form_steps.py`, `forms.py`, `held_key.py`,
-  `help_page.py` and `line_key.py`. Every screen depends on `app.py`,
-  `fresh_screen.py`, `key_table.py`, `keys.py`, `labels.py`, `page_screen.py`
-  and `tui.tcss`, so the task `tui` tests a change of one of these.
+  share `command_line.py`, `fields_pane.py`, `form_box.py`, `form_event.py`,
+  `form_field.py`, `form_help.py`, `form_rows.py`, `form_steps.py`,
+  `forms.py`, `held_key.py`, `help_page.py` and `line_key.py`. Every screen
+  depends on `app.py`, `fresh_screen.py`, `key_table.py`, `keys.py`,
+  `labels.py`, `page_screen.py` and `tui.tcss`, so the task `tui` tests a
+  change of one of these.
 - A driven test presses literal keys: `todo_app` gives the program the keys
   of `tests/pinned_keys.py`, so a change of a key in `TABLE` fails none of
   these tests. The keys in `fixed` have no pin. A test outside
