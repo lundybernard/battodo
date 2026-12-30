@@ -46,6 +46,20 @@ class PaneScreenTests(TestCase):
         ret = {type(pane) for pane in t.panes}
         t.assertEqual(ret, set(get_args(_Pane)))
 
+    def test_asks_and_stays(t) -> None:
+        screens = [PaneScreen(t.session, pane) for pane in t.panes]
+
+        ret = {each.kind: (each.asks, each.stays) for each in screens}
+
+        t.assertEqual(
+            ret,
+            {
+                'history': (False, False),
+                'help': (False, False),
+                'task': (True, False),
+            },
+        )
+
     def test_actions(t) -> None:
         bound = {
             each.id for each in PaneScreen.BINDINGS if type(each) is Binding
@@ -98,9 +112,9 @@ class PaneScreenMemberTests(IsolatedAsyncioTestCase):
             patch(f'{SRC}.MessageRow', autospec=True)
         ).return_value
         t.session = Mock(spec=Session)
-        t.pane = Mock(spec=TaskPane, forms=('a_form',))
+        t.pane = Mock(spec=TaskPane, asks=True, forms=('a_form',))
         t.screen = PaneScreen(t.session, t.pane)
-        t.history = PaneScreen(t.session, Mock(spec=HistoryPane))
+        t.history = PaneScreen(t.session, Mock(spec=HistoryPane, asks=False))
 
     @patch(f'{SRC}.PaneScreen.call_after_refresh', autospec=True)
     def test_on_mount(t, call_after_refresh: Mock, _post: Mock) -> None:

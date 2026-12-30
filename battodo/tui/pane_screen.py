@@ -64,9 +64,6 @@ class PaneScreen(Screen[None]):
     widget of the pane has the focus, and Textual then asks no pane.
     """
 
-    # Whether the screen stays after its write is done.
-    stays = False
-
     BINDINGS: ClassVar[list[BindingType]] = [
         bound('command', 'command'),
         *(bound(row, f"act('{row}')") for row in _ROWS),
@@ -239,7 +236,7 @@ class PaneScreen(Screen[None]):
     @property
     def _asking(self) -> TaskPane | None:
         """The pane, if a key of it can ask for a write."""
-        return self.pane if isinstance(self.pane, TaskPane) else None
+        return self.pane if self.pane.asks else None
 
     def is_fresh(self, event: Event) -> bool:
         """Whether the user saw the page before the event."""
@@ -264,7 +261,12 @@ class PaneScreen(Screen[None]):
     @property
     def asks(self) -> bool:
         """Whether a key of the page can ask for a write."""
-        return self._asking is not None
+        return self.pane.asks
+
+    @property
+    def stays(self) -> bool:
+        """Whether the screen stays after its write is done."""
+        return self.pane.stays
 
     def refuse_keys(self) -> None:
         """Say that the keys for a form that is closed did nothing."""

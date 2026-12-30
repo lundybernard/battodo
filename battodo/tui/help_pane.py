@@ -1,7 +1,7 @@
 """The pane of the help of a page: a widget module, as `screens.py` is."""
 
 from collections.abc import Mapping
-from typing import ClassVar
+from typing import ClassVar, Literal
 
 from textual.containers import Vertical
 
@@ -17,6 +17,10 @@ class HelpPane(Vertical):
 
     # The page: a row of `BOTTOM_ROWS`.
     kind = 'help'
+    # Whether a key of the page can ask for a write.
+    asks: ClassVar[Literal[False]] = False
+    # Whether the page stays after its write is done.
+    stays = False
     # What the key of each row does: a method of the pane, or of the screen. A
     # new read would change the page below, so the help has no key for it.
     actions: ClassVar[Mapping[str, str]] = {

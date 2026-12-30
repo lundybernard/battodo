@@ -73,7 +73,8 @@ class TodoAppMemberTests(TestCase):
         ):
             with t.subTest(label):
                 app = TodoApp(session)
-                top.return_value = PaneScreen(session, Mock(spec=pane))
+                holder = Mock(spec=pane, asks=pane.asks)
+                top.return_value = PaneScreen(session, holder)
 
                 app._refuse_keys()
 

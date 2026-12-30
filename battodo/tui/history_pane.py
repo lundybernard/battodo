@@ -1,7 +1,7 @@
 """The pane of the history of one task: a widget module, as `screens.py` is."""
 
 from collections.abc import Iterable, Iterator, Mapping
-from typing import ClassVar
+from typing import ClassVar, Literal
 
 from textual.app import ComposeResult
 from textual.containers import Vertical
@@ -27,6 +27,10 @@ class HistoryPane(Vertical):
 
     # The page: a row of `BOTTOM_ROWS`, and a heading in `help_page.py`.
     kind = 'history'
+    # Whether a key of the page can ask for a write.
+    asks: ClassVar[Literal[False]] = False
+    # Whether the page stays after its write is done.
+    stays = False
     # What the key of each row does: a method of the pane, or of the screen.
     actions: ClassVar[Mapping[str, str]] = {
         'read_again': 'screen.read_again',

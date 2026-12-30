@@ -2,7 +2,7 @@
 
 from collections.abc import Callable, Mapping
 from functools import partial
-from typing import ClassVar, TypeVar
+from typing import ClassVar, Literal, TypeVar
 
 from textual.app import ComposeResult
 from textual.containers import Vertical
@@ -77,6 +77,10 @@ class TaskPane(Vertical):
 
     # The page: a row of `BOTTOM_ROWS`, and a heading in `help_page.py`.
     kind = 'task'
+    # Whether a key of the page can ask for a write.
+    asks: ClassVar[Literal[True]] = True
+    # Whether the page stays after its write is done.
+    stays = False
     # The actions that open a form for a task that the page shows.
     forms: ClassVar[tuple[str, ...]] = (
         'add',
