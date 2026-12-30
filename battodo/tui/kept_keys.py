@@ -70,11 +70,13 @@ class KeptKeys(Generic[E]):
         place : object
             What has the focus.
         """
+        self.is_open = self._is_held = True
+        self._place = place
 
     @property
     def waits(self) -> bool:
         """Whether a key waits that will act."""
-        return False
+        return bool(self._keys) and not self.is_cut
 
     def add(self, key: E) -> None:
         """Keep a key behind the others, and cut the list at a limit.
@@ -84,9 +86,24 @@ class KeptKeys(Generic[E]):
         key : E
             The key.
         """
+        is_fast = self._follows_at_once(key)
+        self._last = key
+        self._keys.append(key)
+        if is_fast or len(self._keys) > _LIMIT:
+            self.cut()
+
+    def _follows_at_once(self, key: E) -> bool:
+        """Whether `key` and another key before it can be a paste.
+
+        A repeat of a held key is no paste.
+        """
+        if self._last is None or self._name(key) == self._name(self._last):
+            return False
+        return key.time - self._last.time < self._apart
 
     def cut(self) -> None:
         """Let no key of an open list act from now on."""
+        self.is_cut = self.is_open
 
     def note_place(self, place: object) -> None:
         """Cut the list if the focus left the place of the start.
@@ -96,6 +113,8 @@ class KeptKeys(Generic[E]):
         place : object
             What has the focus, or None.
         """
+        if self._is_held and (place is None or place is not self._place):
+            self.cut()
 
     async def replay(self, act: Callable[[E], Awaitable[bool]]) -> None:
         """Do the keys one by one. A list without a key left closes.
@@ -106,7 +125,24 @@ class KeptKeys(Generic[E]):
             The call that does a key. A key for which it gives False did not
             act, and stays the first one.
         """
+        self._is_held = False
+        while self.waits:
+            if self._is_late:
+                self.cut()
+                break
+            key = self._keys.pop(0)
+            if not await act(key):
+                self._keys.insert(0, key)
+                return
+        self.is_open = self.is_cut
+
+    @property
+    def _is_late(self) -> bool:
+        """Whether the first key waited too long."""
+        return self._clock() - self._keys[0].time > _LONGEST
 
     def end(self) -> list[E]:
         """Close the list, and give the keys that did not act."""
-        return []
+        left, self._keys = self._keys, []
+        self.is_open = self.is_cut = self._is_held = False
+        return left
