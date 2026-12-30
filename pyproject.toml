@@ -166,7 +166,8 @@ mutate = { depends-on = [{ task = "_mutate", environment = "mutation" }] }
 # the widget modules too, so it runs in the environment with Textual.
 fuz = { depends-on = [{ task = "_property", environment = "tui" }] }
 # test-module runs while a test is written, and check at each commit.
-# final-check runs when a maintainer asks for a full mutation run.
+# final-check runs the heavy gates of the final review in one task, with a
+# cold mutation run.
 # final-check leaves out scripts/check-install.sh, because a task activates
 # the project environment, and a user's install does not have one.
 test-module = { args = ["module"], depends-on = [
@@ -258,14 +259,14 @@ mutmut = ">=3.8,<3.9"
 # Files mutmut does NOT mutate get re-copied unconditionally every run,
 # and the copy chmods its destination — EPERM when the existing copy
 # belongs to another user. Pre-delete them: the
-# do_not_mutate set plus pyproject.toml, the also_copy set and the
-# top-level tests/, each of which mutmut always copies.
+# do_not_mutate set plus pyproject.toml and the top-level tests/, each of
+# which mutmut always copies.
 # Test directories are swept by name rather than listed one by one, so
 # a new test package needs no update here.
 # The mutated sources under mutants/battodo are skipped if they already
 # exist, so they stay put as the incremental cache.
 # Plain mutmut 3.8 makes no mutant for a property, so the script runs it.
-_mutate = "rm -rf mutants/pyproject.toml mutants/README.md mutants/scripts mutants/tests mutants/battodo/_version.py mutants/battodo/messages.py && find mutants/battodo -type d -name tests -prune -exec rm -rf '{}' + 2>/dev/null; scripts/mutmut_properties.py run"
+_mutate = "rm -rf mutants/pyproject.toml mutants/tests mutants/battodo/_version.py mutants/battodo/messages.py && find mutants/battodo -type d -name tests -prune -exec rm -rf '{}' + 2>/dev/null; scripts/mutmut_properties.py run"
 # mutmut keeps an old result when only a test changed.
 _remove_mutants = "rm -rf mutants"
 
@@ -363,13 +364,10 @@ skip_empty = true
 
 [tool.mutmut]
 source_paths = ["battodo"]
-# The cli suite runs a script, an integration test reads README.md, and
-# mutmut runs the suites in mutants/.
-also_copy = ["scripts", "README.md"]
 # Patterns are fnmatch against the path. Tests are the oracle, not the
 # subject. _version.py is build-time metadata the coverage gate omits
 # too — nothing imports it at runtime, so its mutants are unkillable by
-# construction and would be permanent noise in the survivor list.
+# construction and would be permanent noise in the list of uncaught mutants.
 do_not_mutate = [
     "*/tests/*",
     "*_test.py",
@@ -381,9 +379,12 @@ do_not_mutate = [
     "*/messages.py",
 ]
 # no:cacheprovider — a stale .pytest_cache across mutants is a lie.
-# The property suite is not part of the oracle, and the mutation env
-# holds no hypothesis to collect it with.
-pytest_add_cli_args = ["-p", "no:cacheprovider", "--ignore=tests/property"]
+pytest_add_cli_args = ["-p", "no:cacheprovider"]
+# The unit suite judges the mutants. If a module needs its integration tests
+# too, add their file here, with a comment that names the module and the
+# reason. The file then judges each mutant that it reaches. Add no
+# behavioral, CLI, TUI or property test.
+pytest_add_cli_args_test_selection = ["battodo"]
 
 # Every tool cache in this project lives under .cache/.
 [tool.pytest.ini_options]
