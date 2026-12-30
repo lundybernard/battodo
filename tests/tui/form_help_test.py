@@ -842,3 +842,22 @@ class FormHelpTests(IsolatedAsyncioTestCase):
                 has_choice = change != TEXT
                 expected = [0] * has_choice + [1] * (count - has_choice)
                 t.assertEqual(ret, expected)
+
+    async def test_open_again(t) -> None:
+        # The help opens at its top in one step, also while the animations of
+        # Textual are on.
+        no_burst(t)
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(40, 10)) as pilot:
+            await pilot.press(*EDIT, '?', 'G')
+            area = app.screen.query_one('FormHelp')
+            end = area.scroll_offset.y
+            await pilot.press('escape')
+            app.animation_level = 'full'
+            app.post_message(key_at(t.start, HELP))
+            await until(lambda: area.scroll_offset.y != end)
+            ret = area.scroll_offset.y
+
+        t.assertGreater(end, 0)
+        t.assertEqual(ret, 0)
