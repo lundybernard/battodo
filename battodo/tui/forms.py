@@ -247,6 +247,10 @@ class FormScreen(CommandScreen):
         A key can still wait for the row after the form is gone.
         """
         self._received.add(event)
+        return self._take(row, event)
+
+    def _take(self, row: FormRow, event: Key | Paste) -> bool:
+        """Do what `_receive` says, once the form has the event."""
         if isinstance(event, Key):
             self._note(event)
         if not (self.is_active and self.is_fresh(event)):
