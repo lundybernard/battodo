@@ -4,16 +4,21 @@
 Usage: [MUTATION_SHARE=<number>/<count>] scripts/mutmut_properties.py
        <mutmut arguments>
 
-MUTATION_SHARE=1/4 runs the first of four equal shares of the mutants and
-then reports each mutant of the share without a failed test. The four shares
-together hold every mutant. Without the variable, or with an empty one, the
-script runs every mutant.
+A report ends the run. It names each uncaught mutant with its status: a test
+reaches it, but no test fails. After an interrupted run, it also names each
+mutant that is `not checked`. It counts, for each module, the untested
+mutants, which no test reaches.
 
-Without saved stats, mutmut runs the whole suite two times before the first
-mutant: a stats run, then a clean run. A share skips the clean run after a
-full stats run that passed. A run without a share keeps it, because a clean
-run after a stats run reports a test that fails on its second run in one
-process.
+MUTATION_SHARE=1/4 runs the first of four equal shares of the mutants, and
+the report covers that share. The four shares together hold every mutant.
+Without the variable, or with an empty one, the script runs every mutant,
+and the report names the share 1/1.
+
+Without saved stats, mutmut runs the selected tests two times before the
+first mutant: a stats run, then a clean run. A run with MUTATION_SHARE skips
+the clean run after a full stats run that passed. A run without the variable
+keeps it, because a clean run after a stats run reports a test that fails on
+its second run in one process.
 
 mutmut 3.8 makes no mutant for a `@property` or a `@cached_property`. The
 script replaces functions of mutmut in memory, so that it does. The
@@ -23,6 +28,7 @@ other parameters.
 """
 
 import sys
+from collections import Counter
 from collections.abc import Callable
 from importlib.metadata import version
 from inspect import signature
@@ -72,19 +78,18 @@ REPLACED: tuple[tuple[Any, str, list[str]], ...] = (
 
 def main() -> None:
     """Run mutmut on the arguments of the command line."""
-    share = _share(environ.get('MUTATION_SHARE', ''))
+    named = environ.get('MUTATION_SHARE', '')
+    share = _share(named or '1/1')
     _check_mutmut()
     _mutate_properties()
-    if share:
-        _run_share(share)
+    _run_share(share)
+    if named:
         _run_suite_once()
     mutmut_main.cli()
 
 
-def _share(text: str) -> 'Share | None':
-    """The share that `text` names, or None for an empty text."""
-    if not text:
-        return None
+def _share(text: str) -> 'Share':
+    """The share that `text` names."""
     found = fullmatch('([0-9]+)/([0-9]+)', text)
     number, count = map(int, found.groups()) if found else (0, 0)
     if not 1 <= number <= count:
@@ -182,7 +187,7 @@ class Share:
     A share takes each `count`-th mutant in the order of the names. That
     order keeps the mutants of a function together, so a slow function
     spreads over every share. The order does not use the run times, because
-    each CI job cuts its share alone, and the times differ between the jobs.
+    each run cuts its share alone, and the times differ between the runs.
     """
 
     def __init__(self, number: int, count: int) -> None:
@@ -215,7 +220,7 @@ class Share:
 
         def reported(mutant_names: Any, max_children: Any) -> None:
             run(mutant_names, max_children)
-            print(self._summary, *self._uncaught, sep='\n')
+            print(self._summary, *self._uncaught, *self._untested, sep='\n')
 
         return reported
 
@@ -224,18 +229,35 @@ class Share:
         """The counts of the share."""
         return (
             f'Share {self._number}/{self._count}: {len(self._mutants)} of '
-            f'{len(self._all)} mutants, {len(self._uncaught)} without a '
-            'failed test'
+            f'{len(self._all)} mutants, {len(self._uncaught)} uncaught, '
+            f'{self._untested_counts.total()} untested'
         )
 
     @property
     def _uncaught(self) -> list[str]:
-        """A line for each mutant of the share that no test failed on."""
+        """A line for each mutant that is neither caught nor untested."""
         return [
             f'    {name}: {status}'
             for name, status in self._statuses
-                if status != 'killed'
+                if status not in ('killed', 'no tests')
         ]  # fmt: skip
+
+    @property
+    def _untested(self) -> list[str]:
+        """A line for each module with mutants that no test reaches."""
+        return [
+            f'    {module}: {count} untested'
+            for module, count in self._untested_counts.items()
+        ]
+
+    @property
+    def _untested_counts(self) -> Counter[str]:
+        """The number of mutants in each module that no test reaches."""
+        return Counter(
+            name.rpartition('.')[0]
+            for name, status in self._statuses
+                if status == 'no tests'
+        )  # fmt: skip
 
     @property
     def _statuses(self) -> list[tuple[str, str]]:

@@ -155,8 +155,8 @@ typecheck = { depends-on = [
 lint = { depends-on = [{ task = "_lint", environment = "lint" }] }
 # One class of gate: both stay outside the `tests` aggregator, and
 # final-check runs them.
-# mutate: the target is zero surviving mutants. The command
-# `pixi run -e mutation mutmut results` lists the survivors. The variable
+# mutate: the target is zero uncaught mutants. mutmut exits 0 with an uncaught
+# mutant, so the report that ends the run is the result. The variable
 # MUTATION_SHARE=1/4 runs the first of four equal shares of the mutants.
 mutate = { depends-on = [{ task = "_mutate", environment = "mutation" }] }
 # fuz: the property suite searches with random inputs. The
@@ -178,7 +178,6 @@ final-check = { depends-on = [
     { task = "_property_ci", environment = "tui" },
     { task = "_remove_mutants", environment = "mutation" },
     "mutate",
-    { task = "_survivors", environment = "mutation" },
 ] }
 # oracle: the parity suite of a refactor slice. tests/oracle exists only
 # while a slice is in flight, and the task fails when it is absent.
@@ -269,8 +268,6 @@ mutmut = ">=3.8,<3.9"
 _mutate = "rm -rf mutants/pyproject.toml mutants/README.md mutants/scripts mutants/tests mutants/battodo/_version.py mutants/battodo/messages.py && find mutants/battodo -type d -name tests -prune -exec rm -rf '{}' + 2>/dev/null; scripts/mutmut_properties.py run"
 # mutmut keeps an old result when only a test changed.
 _remove_mutants = "rm -rf mutants"
-# mutmut exits 0 when a mutant survives, so the list is the result.
-_survivors = "mutmut results"
 
 # Interpreter-only features: one per CPython in requires-python. They
 # carry no tools — pair one with `test` to get that version's suite.
