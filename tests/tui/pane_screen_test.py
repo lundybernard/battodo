@@ -5,7 +5,7 @@ A row or an action is a text there, so no type checker sees a wrong one.
 
 from typing import get_args
 from unittest import TestCase
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from textual.actions import parse
 from textual.binding import Binding
@@ -17,6 +17,8 @@ from battodo.tui.history_pane import HistoryPane
 from battodo.tui.pane_screen import _COMMANDS, PaneScreen, _Pane
 from battodo.tui.session import Session
 from battodo.tui.task_page import Block
+
+from .closes import key_at
 
 TARGETS = {'app': TodoApp, 'screen': PaneScreen}
 
@@ -57,3 +59,18 @@ class PaneScreenTests(TestCase):
                     target, name, _ = parse(action)
                     ret = hasattr(TARGETS[target], f'action_{name}')
                     t.assertIs(ret, True)
+
+    @patch('battodo.tui.pane_screen.CommandLine', autospec=True)
+    def test_take_over(t, command_line: Mock) -> None:
+        page, screen = (PaneScreen(t.session, pane) for pane in t.panes[:2])
+        page.action_command()
+        page.take_command(key_at(1.0, 'q'), runs=True)
+
+        screen.take_over(page)
+        first = screen.take_command(key_at(2.0, 'enter'), runs=True)
+        still_open = screen.is_commanding
+        second = screen.take_command(key_at(3.0, 'enter'), runs=True)
+
+        t.assertEqual((page.is_commanding, screen.typed), (False, 'q'))
+        t.assertEqual((first, still_open), ('', True))
+        t.assertEqual(second, 'app.quit')

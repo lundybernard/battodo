@@ -116,6 +116,17 @@ class PageBelow(Protocol):
         """Go to what a write changed."""
 
 
+class CommandedPage(Protocol):
+    """A page that a write closes, as the page below takes its command."""
+
+    @property
+    def typed(self) -> str:
+        """The text of the command, also after the line closed."""
+
+    def close_command(self) -> None:
+        """Close the command line, and run nothing."""
+
+
 class HelpedPage(Protocol):
     """A page, as the program reads it to show its help."""
 

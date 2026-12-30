@@ -19,7 +19,7 @@ from .help_pane import HelpPane
 from .history_pane import HistoryPane
 from .key_table import BOTTOM_ROWS, said
 from .labels import HEADINGS
-from .page_message import HelpAsked
+from .page_message import CommandedPage, HelpAsked
 from .page_screen import Banner, KeyFooter
 from .session import Session
 from .task_page import Block
@@ -140,6 +140,16 @@ class PaneScreen(Screen[None]):
     def action_command(self) -> None:
         """Open the command line, with no text."""
         self._prompt.open()
+
+    def take_over(self, page: CommandedPage) -> None:
+        """Go on with the command of a page that a write closed."""
+        page.close_command()
+        self._prompt.take_over(page.typed)
+
+    @property
+    def typed(self) -> str:
+        """The text of the command, also after the line closed."""
+        return self._prompt.typed
 
     def take_command(self, key: Key, *, runs: bool) -> str:
         """Give a key to the command line.

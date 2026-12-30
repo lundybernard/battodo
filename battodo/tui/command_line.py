@@ -13,6 +13,7 @@ from textual.widgets import Static
 from .command_prompt import CLICK, CommandPrompt
 from .fresh_screen import FreshScreen, bound
 from .help_page import CommandList
+from .page_message import CommandedPage
 from .task_page import Block
 
 
@@ -54,7 +55,7 @@ class CommandScreen(FreshScreen[None]):
         """The row of `HEADINGS` that names the active commands."""
         return self._commands_hint
 
-    def take_over(self, page: 'CommandScreen') -> None:
+    def take_over(self, page: CommandedPage) -> None:
         """Go on with the command of a page that a write closed."""
         page.close_command()
         self._prompt.take_over(page.typed)

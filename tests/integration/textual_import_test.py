@@ -121,6 +121,7 @@ class TextualImportTests(TestCase):
                 'battodo.tui.page_message',
                 {
                     'battodo.tui.app',
+                    'battodo.tui.command_line',
                     'battodo.tui.forms',
                     'battodo.tui.page_screen',
                     'battodo.tui.pane_screen',
