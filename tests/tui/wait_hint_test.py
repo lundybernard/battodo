@@ -314,6 +314,32 @@ class WaitHintTests(IsolatedAsyncioTestCase):
                 t.assertEqual(ret, [READ, ''])
                 t.assertIn('is not a btodo source', banner)
 
+    async def test_refused_save(t) -> None:
+        # The form refuses the first save of the last open subtask. The count
+        # of the refused keys then starts again. After the user takes a change
+        # back, the next save is a first one again.
+        write(t.source, 'a-list', TASK, THREE[0])
+        app = todo_app(t, t.source)
+        soon = 'Wait 1 second without a key, then press ctrl+s again.'
+        ret = []
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press('j', 'enter', 'D')
+            for time, name in (
+                (0, 'ctrl+s'),
+                (0.5, 'ctrl+s'),
+                (2, 'l'),
+                (2.5, 'h'),
+                (4, 'ctrl+s'),
+                (4.5, 'ctrl+s'),
+            ):
+                await t.press(pilot, time, name)
+                await unchanged(pilot)
+                ret.append(shown(app, '#message'))
+
+        t.assertEqual(ret, ['', soon, '', '', '', soon])
+        t.assertEqual(written(t.source), [])
+
     async def lines(
         t,
         pilot: Pilot[None],
