@@ -271,6 +271,9 @@ class FormScreen(CommandScreen):
             self._lose(event)
             if self._sent_to_stay or self._uncovers:
                 self._keys.note_missed(event.time)
+            if is_quit(event) and not self.is_active:
+                # The key before it closed the form.
+                self._quit()
             return False
         name = key_name(event)
         if self.is_commanding:
