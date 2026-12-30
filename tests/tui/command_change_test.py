@@ -137,6 +137,22 @@ class CommandChangeTests(IsolatedAsyncioTestCase):
         t.assertEqual(same, (None, ':q!'))
         t.assertEqual(last, 0)
 
+    async def test_save_question(t) -> None:
+        # The form asks its own question before this save. A command that
+        # changes behind that question still asks for one more Enter.
+        app = todo_app(t, t.source)
+        question = "scratched? enter saves. Task: 'A task'"
+        save = ((0, 'colon'), (1, 'w'), (2, 'enter'))
+
+        async with app.run_test(size=(200, 24)) as pilot:
+            await pilot.press('j', 'enter', 'x')
+            asked = await t.after(pilot, *save)
+            ret = await t.after(pilot, (4, 'q'), (5, 'enter'))
+            count = len(written(t.source))
+
+        t.assertEqual(asked, (None, f':w  {question}'))
+        t.assertEqual((ret, count), ((None, f':wq  {AGAIN}'), 0))
+
 
 def at_once(time: float, command: str) -> list[tuple[float, str]]:
     """Each key of `command` without a pause, and an Enter after one."""
