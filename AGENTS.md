@@ -326,6 +326,7 @@ neither reason can go stale, and nothing reports it.
   | History | `history`, `history_subtask`, `empty_line`, `look` |
   | Help | `help`, `look` |
   | History and help, a key before their widgets | `early_page` |
+  | History and help, a click, a command and a long banner | `page_guard` |
   | Question | `close`, `confirm`, `last_tick`, `reopen`, `look` |
   | Task form | `form`, `add`, `leave`, `paste`, `shown_field`, `look` |
   | Sub-task form | `subtask_form`, `subtask_guard`, `leave` |
