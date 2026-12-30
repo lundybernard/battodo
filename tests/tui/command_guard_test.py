@@ -29,7 +29,15 @@ from .closes import (
     unchanged,
     written,
 )
-from .command_line_test import HOME, STEPS, TASK_PAGE, State, command, state
+from .command_line_test import (
+    HINT,
+    HOME,
+    STEPS,
+    TASK_PAGE,
+    State,
+    command,
+    state,
+)
 from .form_fields import no_burst
 from .go_up_test import pages
 from .outline_test import TASK, THREE, under_cursor
@@ -157,6 +165,7 @@ class CommandGuardTests(IsolatedAsyncioTestCase):
             ('two enters', ':x', '\n\n', (HOME, '')),
             ('no letter', ':', '\n', (LIST_PAGE, '')),
             ('an escape', ':q', '\x1b', (LIST_PAGE, '')),
+            ('a deleted text', ':q', '\b', (LIST_PAGE, HINT)),
             (
                 'a later command',
                 ':q',
@@ -167,7 +176,7 @@ class CommandGuardTests(IsolatedAsyncioTestCase):
             with t.subTest(label):
                 source = one_step(t)
                 app = todo_app(t, source)
-                names = {'\n': 'enter', '\x1b': 'escape'}
+                names = {'\n': 'enter', '\x1b': 'escape', '\b': 'backspace'}
 
                 async with app.run_test(size=(80, 24)) as pilot:
                     await pilot.press('enter', 'enter', 'space')

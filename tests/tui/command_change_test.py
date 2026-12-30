@@ -14,10 +14,15 @@ from .apps import todo_app
 from .closes import after_real_keys, keys_of, written
 from .command_guard_test import AGAIN, FORM
 from .command_line_test import STEPS, TASK_PAGE, state
-from .form_command_test import EDIT
+from .form_command_test import CLOSE, EDIT, HINT
 from .form_fields import typed
 from .form_help_test import HELP, panel
-from .save_command_test import open_changed, three_steps
+from .save_command_test import (
+    SAVE_AGAIN,
+    command_at,
+    open_changed,
+    three_steps,
+)
 from .write_command_test import press
 
 
@@ -152,6 +157,19 @@ class CommandChangeTests(IsolatedAsyncioTestCase):
 
         t.assertEqual(asked, (None, f':w  {question}'))
         t.assertEqual((ret, count), ((None, f':wq  {AGAIN}'), 0))
+
+    async def test_hint_after_save_question(t) -> None:
+        # Without its text, the command shows the hint of a form.
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press(*CLOSE)
+            keys = ((0, 'z'), *command_at(0.125, ':x'))
+            _, asked = await t.after(pilot, *keys)
+            _, ret = await t.after(pilot, (5, 'backspace'))
+
+        t.assertIn(SAVE_AGAIN, asked)
+        t.assertEqual(ret, HINT)
 
 
 def at_once(time: float, command: str) -> list[tuple[float, str]]:
