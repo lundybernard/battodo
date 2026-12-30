@@ -387,6 +387,7 @@ class FormKeysTests(TestCase):
                 ': 0 q 1 enter 2 a 3 enter 4',
                 [True, False],
             ),
+            ('one letter at the limit', ': 0 q .05 a .06 enter 1', [True]),
         ):
             with t.subTest(label):
                 keys = FormKeys()
