@@ -166,6 +166,23 @@ class TickHintTests(IsolatedAsyncioTestCase):
         t.assertEqual(early, (SECOND, 0))
         t.assertEqual(late, ("'One' is completed", 1))
 
+    async def test_unpainted(t) -> None:
+        t.enterContext(
+            patch('battodo.tui.fresh_screen.PaintTime.start', autospec=True)
+        )
+        app = todo_app(t, t.source)
+        ret = []
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press('j', 'enter')
+            for time, key in enumerate((' ', *'oeEnNdxD', 'i')):
+                await press_at(pilot, t.start + time * 3, key)
+                ret.append(pages(app))
+
+        t.assertEqual(ret[:-1], [['home', 'task']] * 9)
+        t.assertEqual(ret[-1], ['home', 'task', 'history'])
+        t.assertEqual(written(t.source), [])
+
     async def test_page_shown_again(t) -> None:
         # The page keeps its paint time when it shows again.
         clock = t.enterContext(
