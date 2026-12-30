@@ -368,9 +368,10 @@ neither reason can go stale, and nothing reports it.
   | Every screen, its colours | `theme` |
 
   The modules of a form also test the key that opens it. The forms
-  share `command_line.py`, `fields_pane.py`, `form_box.py`, `form_event.py`,
-  `form_field.py`, `form_help.py`, `form_rows.py`, `form_steps.py`,
-  `forms.py`, `held_key.py`, `help_page.py` and `line_key.py`. Every screen
+  share `command_line.py`, `command_prompt.py`, `fields_pane.py`,
+  `form_box.py`, `form_event.py`, `form_field.py`, `form_help.py`,
+  `form_rows.py`, `form_steps.py`, `forms.py`, `held_key.py`, `help_page.py`
+  and `line_key.py`. Every screen
   depends on `app.py`, `fresh_screen.py`, `key_table.py`, `keys.py`,
   `labels.py`, `page_screen.py` and `tui.tcss`, so the task `tui` tests a
   change of one of these.
