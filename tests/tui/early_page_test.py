@@ -8,10 +8,11 @@ from unittest import IsolatedAsyncioTestCase
 
 from textual.widget import Widget
 
+from tests.pinned_keys import quick_tick
 from tests.sources import source_dir, write
 
 from .apps import todo_app
-from .closes import after_real_keys, key_at, unchanged, until
+from .closes import after_real_keys, key_at, unchanged, until, written
 from .command_line_test import HINT, state
 from .outline_test import TASK, THREE
 
@@ -44,6 +45,15 @@ class EarlyPageTests(IsolatedAsyncioTestCase):
                 with t.subTest(page, key=key, turns=turns):
                     ret = await t._after(opens, key, turns)
                     t.assertEqual(ret, (None, *expected))
+
+    async def test_key_for_task(t) -> None:
+        # The user pressed the key for the task, below the new history.
+        quick_tick(t)
+        for key in ('space', 'e', 'E', 'n', 'd', 'D', 'i', 'I'):
+            with t.subTest(key):
+                ret = await t._after('i', key, 0)
+                t.assertEqual(ret, (None, 3, ''))
+                t.assertEqual(written(t.source), [])
 
     async def _after(
         t, opens: str, key: str, turns: int

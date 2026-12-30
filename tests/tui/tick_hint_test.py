@@ -2,6 +2,7 @@
 
 from time import monotonic
 from unittest import IsolatedAsyncioTestCase
+from unittest.mock import patch
 
 from textual.events import Paste
 
@@ -18,6 +19,7 @@ from .closes import (
     unchanged,
     written,
 )
+from .go_up_test import pages
 from .outline_test import TASK, THREE, under_cursor
 from .tick_test import SECOND, SIZES, WAIT, WAIT_40, press_at
 
@@ -72,6 +74,48 @@ class TickHintTests(IsolatedAsyncioTestCase):
         hint = ("'One' is completed", WAIT)
         t.assertEqual(ret, [done, done, hint, hint, done])
 
+    async def test_count(t) -> None:
+        # Each key that the page takes starts the count again, a tick too. A
+        # repeat of a held key is no press of its own.
+        app = todo_app(t, t.source)
+        paste = Paste('some text')
+        paste.time = t.start + 61
+        ret = []
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press('j', 'enter')
+            for time, name in (
+                (0.0, 'a'),
+                (0.5, ' '),
+                (1.5, ' '),
+                (1.625, ' '),
+                (1.75, 'j'),
+                (1.875, ' '),
+                (60.0, ' '),
+            ):
+                await press_at(pilot, t.start + time, name)
+                line = shown(app, '#message')
+                ret.append((line, len(written(t.source))))
+            # The page takes no paste, so only the tick starts the count again.
+            app.post_message(paste)
+            await press_at(pilot, t.start + 61.125, ' ')
+            after_tick = shown(app, '#message')
+
+        twice = f'{WAIT} 2 keys refused.'
+        t.assertEqual(
+            ret,
+            [
+                ('', 0),
+                (WAIT, 0),
+                (twice, 0),
+                (twice, 0),
+                ('', 0),
+                (WAIT, 0),
+                ('', 1),
+            ],
+        )
+        t.assertEqual(after_tick, WAIT)
+
     async def test_moved_subtask(t) -> None:
         one, two, three = THREE
         app = todo_app(t, t.source)
@@ -121,6 +165,23 @@ class TickHintTests(IsolatedAsyncioTestCase):
 
         t.assertEqual(early, (SECOND, 0))
         t.assertEqual(late, ("'One' is completed", 1))
+
+    async def test_page_shown_again(t) -> None:
+        # The page keeps its paint time when it shows again.
+        clock = t.enterContext(
+            patch('battodo.tui.fresh_screen.monotonic', autospec=True)
+        )
+        clock.return_value = t.start
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press('j', 'enter', 'i')
+            clock.return_value = t.start + 60
+            await pilot.press('q')
+            await press_at(pilot, t.start + 1, 'e')
+            ret = pages(app)
+
+        t.assertEqual(ret, ['home', 'task', 'form'])
 
     async def test_tall_line(t) -> None:
         tall = f'  - [ ] {"word " * 400}[ID:ta01ab]'
