@@ -114,7 +114,7 @@ class FormKeys:
         time : float
             The time of the key press.
         """
-        return False
+        return time - self._last_time >= _BURST
 
     def note_stray(self, time: float) -> None:
         """Keep a letter that did nothing: the next save can ask again.

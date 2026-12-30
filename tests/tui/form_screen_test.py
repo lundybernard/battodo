@@ -139,6 +139,7 @@ def receiving_form(role: Role = Role.PASS) -> Any:
     form._session = Mock(spec=Session, writes=False)
     form._keys = Mock(spec=FormKeys)
     form._keys.role.return_value = role
+    form._keys.ends_wait.return_value = False
     for name in (
         'show',
         '_copy',

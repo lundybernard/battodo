@@ -247,7 +247,18 @@ class FormScreen(CommandScreen):
         A key can still wait for the row after the form is gone.
         """
         self._received.add(event)
+        self._end_wait(event)
         return self._take(row, event)
+
+    def _end_wait(self, event: Key | Paste) -> None:
+        """Do what waits before a key that comes after the wait.
+
+        `_settle` does so for a paste and for a key that quits: the key still
+        quits if the form closes.
+        """
+        is_typed = isinstance(event, Key) and not is_quit(event)
+        if is_typed and self._keys.ends_wait(event.time):
+            self._act()
 
     def _take(self, row: FormRow, event: Key | Paste) -> bool:
         """Do what `_receive` says, once the form has the event."""
