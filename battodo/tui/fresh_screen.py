@@ -40,12 +40,12 @@ class FreshScreen(Screen[T]):
     # The name of the screen: a row of `BOTTOM_ROWS`, and a heading in
     # `help_page.py` for a page that has a help.
     kind: ClassVar[str]
-    _shown_at = inf
     # How many keys in a row came too soon.
     _refusals = 0
 
     def __init__(self) -> None:
         super().__init__()
+        self._painted = PaintTime()
         self._message_row = MessageRow()
 
     @property
@@ -58,11 +58,20 @@ class FreshScreen(Screen[T]):
         self.call_after_refresh(self._take_keys)
 
     def _take_keys(self) -> None:
-        self._shown_at = monotonic()
+        self._painted.start()
+
+    # A form sets the paint time, and reads it, by this name.
+    @property
+    def _shown_at(self) -> float:
+        return self._painted.time
+
+    @_shown_at.setter
+    def _shown_at(self, time: float) -> None:
+        self._painted.time = time
 
     def is_fresh(self, event: Event, after: float = 0.0) -> bool:
         """Whether the user saw the screen `after` seconds before the event."""
-        return event.time > self._shown_at + after
+        return self._painted.is_before(event.time, after)
 
     def accept(self) -> None:
         """Start the count of the refused keys again."""
@@ -74,6 +83,21 @@ class FreshScreen(Screen[T]):
         if self._refusals == 1:
             return hint
         return f'{hint} {self._refusals} keys refused.'
+
+
+class PaintTime:
+    """When a page stood painted: the user saw nothing of it before."""
+
+    # No key comes after infinity: the page is not painted yet.
+    time = inf
+
+    def start(self) -> None:
+        """Take this moment as the time of the paint."""
+        self.time = monotonic()
+
+    def is_before(self, time: float, after: float) -> bool:
+        """Whether the paint came more than `after` seconds before `time`."""
+        return time > self.time + after
 
 
 class MessageRow(Static):

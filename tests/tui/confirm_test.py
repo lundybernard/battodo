@@ -157,7 +157,7 @@ class ConfirmTests(IsolatedAsyncioTestCase):
             question = app.screen
             assert isinstance(question, QuestionScreen)
             start = after_real_keys()
-            question._shown_at = start
+            question._painted.time = start
             ret = []
             # The first press is early, and each repeat counts from the one
             # before it.

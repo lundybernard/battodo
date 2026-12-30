@@ -142,7 +142,7 @@ def receiving_form(role: Role = Role.PASS) -> Any:
     """
     form: Any = form_screen()
     # The form shows before every key.
-    form._shown_at = -inf
+    form._painted.time = -inf
     form._rows._rows = [form_field()]
     form._message_row.say('the last hint')
     form._note = Mock(spec=['__call__'])

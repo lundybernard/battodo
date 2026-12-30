@@ -8,7 +8,7 @@ from textual.binding import Binding
 from textual.content import Content
 
 from battodo.tui.command_line import CommandScreen
-from battodo.tui.fresh_screen import MessageRow, bound
+from battodo.tui.fresh_screen import MessageRow, PaintTime, bound
 from battodo.tui.key_table import Act
 from battodo.tui.page_screen import PageScreen
 from battodo.tui.session import Session
@@ -64,9 +64,43 @@ class PageScreenTests(TestCase):
             ('no key for a form, in the pause', inf, 'j', 7.5, True),
         ):
             with t.subTest(label):
-                page._shown_at = shown_at
+                page._painted.time = shown_at
 
                 ret = page.takes(key_at(time, name), after=8.0)
+
+                t.assertIs(ret, expected)
+
+
+class PaintTimeTests(TestCase):
+    """Unit tests for battodo.tui.fresh_screen.PaintTime."""
+
+    def setUp(t) -> None:
+        t.paint_time = PaintTime()
+
+    @patch('battodo.tui.fresh_screen.monotonic', autospec=True)
+    def test_start(t, monotonic: Mock) -> None:
+        monotonic.return_value = 8.0
+
+        t.paint_time.start()
+
+        t.assertEqual(t.paint_time.time, 8.0)
+
+    def test_is_before(t) -> None:
+        with t.subTest('not painted'):
+            ret = t.paint_time.is_before(8.0, 0.0)
+            t.assertIs(ret, False)
+
+        for label, time, after, expected in (
+            ('before the paint', 7.5, 0.0, False),
+            ('at the time of the paint', 8.0, 0.0, False),
+            ('after the paint', 8.5, 0.0, True),
+            ('at the end of a time to see the page', 9.0, 1.0, False),
+            ('after a time to see the page', 9.5, 1.0, True),
+        ):
+            with t.subTest(label):
+                t.paint_time.time = 8.0
+
+                ret = t.paint_time.is_before(time, after)
 
                 t.assertIs(ret, expected)
 

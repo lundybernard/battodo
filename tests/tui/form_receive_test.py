@@ -392,7 +392,7 @@ class ReceiveTests(TestCase):
             with t.subTest(name):
                 t.is_active.return_value = is_active
                 form = receiving_form()
-                form._shown_at = shown_at
+                form._painted.time = shown_at
 
                 ret = form._receive(form_field(), letter)
 
@@ -413,7 +413,8 @@ class ReceiveTests(TestCase):
             with t.subTest(name):
                 form = receiving_form()
                 form._session.writes = writes
-                form._shown_at, form._sent_to_stay = shown_at, to_stay
+                form._painted.time = shown_at
+                form._sent_to_stay = to_stay
 
                 form._receive(form_field(), letter)
 
