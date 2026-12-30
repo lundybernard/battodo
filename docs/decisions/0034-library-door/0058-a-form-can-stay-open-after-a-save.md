@@ -76,6 +76,9 @@ leave, and a save names what it writes.
   > Amended 2026-12-29: a key that comes while the write of `:w` runs does
   > nothing, unless it quits. A key right after such a key does nothing too,
   > until a short pause, and the message row says so.
+  >
+  > Amended 2026-12-29: the form now keeps these keys, and does them after the
+  > write ([ADR 0062](0062-a-form-keeps-the-keys-of-its-write.md)).
 
 - A new form states whether its change can go on after a write. Without that
   statement, it closes.

@@ -48,3 +48,4 @@ Branch: `library-door-adr` — Refs: #203 (the prototype of the terminal UI)
 | [0056](0056-a-command-saves-by-the-path-of-the-save-key.md) | A command saves by the path of the save key | Accepted |
 | [0057](0057-a-command-with-a-mark-drops-without-a-question.md) | A command with a `!` drops without a question | Accepted |
 | [0058](0058-a-form-can-stay-open-after-a-save.md) | A form can stay open after a save | Accepted |
+| [0062](0062-a-form-keeps-the-keys-of-its-write.md) | A form keeps the keys of its write | Accepted |
