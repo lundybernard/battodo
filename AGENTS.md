@@ -359,6 +359,8 @@ neither reason can go stale, and nothing reports it.
   | Every form, its help | `form_help`, `form_help_command` |
   | Every form, a command that saves or drops, also on a page | `save_command` |
   | Every form, a command that saves and keeps it open | `write_command` |
+  | A form, the keys during `:w` | `kept_keys`, `kept_cut`, `kept_each_key` |
+  | The same form, the keys behind its end | `kept_closed` |
   | Every form, its parts and its banner | `fields_pane` |
   | Every form, its methods without an application | `form_screen` |
   | Every form, a key that it gets without an application | `form_receive` |

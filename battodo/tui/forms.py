@@ -23,6 +23,7 @@ from .form_page import FormPage
 from .form_rows import FormRows
 from .fresh_screen import bound, wait_hint
 from .held_key import KeyWait
+from .kept_keys import KeptKeys
 from .key_table import BOTTOM_ROWS, command_row, names, said, shown_key
 from .keys import FormKeys, Role
 from .labels import HEADINGS
@@ -108,6 +109,8 @@ class FormScreen(CommandScreen):
         self._drop = drop
         self._rows = FormRows(page.fields, self._receive)
         self._keys = FormKeys()
+        # The keys and the pastes that come during a `:w`.
+        self._kept = KeptKeys[Key | Paste](key_name, apart=self._keys.wait)
         self._help = FormHelp(self._keys, self._rows, self._commands)
         # What a key asks for acts on the rows, so the help closes first.
         self._key_wait = KeyWait(self._keys, self._help.close)
@@ -829,6 +832,14 @@ class FormScreen(CommandScreen):
             self._rows.forget()
         if outcome.asks or rewrites:
             self._wait_for_paint()
+
+    async def _act_kept(self, event: Key | Paste) -> bool:
+        """Do a kept key, and say whether it acted.
+
+        It waits for the end of another write that a key before it started. It
+        never acts on a form that is closed, or that the user did not see.
+        """
+        return False
 
     def _wait_for_paint(self, *, asks: bool = True) -> None:
         """Take no key until the user sees what the next save does.

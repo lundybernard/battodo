@@ -288,13 +288,23 @@ class FormKeysTests(TestCase):
         t.assertEqual(t.keys._stray_time, 5.0)
 
     def test_note_missed(t) -> None:
-        t.keys.note_missed(5.0)
-        t.assertEqual(t.keys._missed_time, 5.0)
+        for label, last, expected in (
+            ('the first key', -inf, 5.0),
+            ('a later key', 4.0, 5.0),
+            ('a key from before the last one', 6.0, 6.0),
+        ):
+            with t.subTest(label):
+                t.keys._missed_time = last
+
+                t.keys.note_missed(5.0)
+
+                t.assertEqual(t.keys._missed_time, expected)
 
     def test_follows_missed(t) -> None:
         for label, time, expected, kept in (
             ('a key shortly after', 5.25, True, 5.25),
             ('a key after a pause', 5.5, False, 5.0),
+            ('a key from before the last one', 4.5, True, 5.0),
         ):
             with t.subTest(label):
                 t.keys._missed_time = 5.0

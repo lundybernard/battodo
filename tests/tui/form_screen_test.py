@@ -3,7 +3,7 @@
 from functools import partial
 from math import inf
 from typing import Any
-from unittest import TestCase
+from unittest import IsolatedAsyncioTestCase, TestCase
 from unittest.mock import Mock, call, create_autospec, patch, sentinel
 
 from textual.app import App
@@ -16,6 +16,11 @@ from battodo.tui.form_field import Field, FormField
 from battodo.tui.forms import FormKeys, FormPage, FormScreen, Role, Session
 from battodo.tui.tests.pinned_labels import pin_labels
 from tests.pinned_keys import PINNED, pin_keys
+
+# What the row says of keys that did nothing.
+LOST = (
+    'A key came during a write. Wait a moment, then type the last keys again.'
+)
 
 
 def form_screen() -> FormScreen:
@@ -41,6 +46,7 @@ def form_field() -> Mock:
             'selection',
             'put',
             'is_edited',
+            'has_focus_within',
             'rest',
             'takes_letters',
             'refuse_letters',
@@ -49,6 +55,7 @@ def form_field() -> Mock:
         has_choices=False,
         selection=(3, 3),
         is_edited=True,
+        has_focus_within=True,
         takes_letters=False,
     )
 
@@ -177,11 +184,46 @@ class SendTests(TestCase):
                 )
                 form.post_message = create_autospec(form.post_message)
                 form._sent_to_stay = not stays
+                form._kept.start('a line')
 
                 FormScreen._send(form, stays=stays)
 
                 t.assertIs(form._sent_to_stay, stays)
+                # No key acts behind a save that closes the form.
+                t.assertIs(form._kept.is_cut, not stays)
                 form.post_message.assert_called_once()
+
+
+class ActKeptTests(IsolatedAsyncioTestCase):
+    """Unit tests for battodo.tui.forms.FormScreen._act_kept."""
+
+    @patch('battodo.tui.forms.FormScreen.is_active', True)
+    async def test__act_kept(t) -> None:
+        pin_keys(t)
+        pin_labels(t)
+        enter, letter = Key('enter', '\r'), a_letter()
+        for name, event, asked, line_open, is_cut in (
+            ('a letter', letter, '', False, False),
+            ('a letter of a command', letter, '', True, False),
+            ('an enter that runs a command', enter, '', False, False),
+            ('an enter that asks for one more', enter, '', True, True),
+            ('a key that asks', letter, 'leave', False, True),
+        ):
+            with t.subTest(name):
+                form = receiving_form()
+                form._take = create_autospec(form._take, return_value=False)
+                form._prompt = Mock(spec=form._prompt, is_open=line_open)
+                form._asked = asked
+                form._kept.start('a line')
+
+                ret = await form._act_kept(event)
+
+                t.assertIs(ret, True)
+                form._take.assert_called_once_with(form._rows[0], event)
+                t.assertEqual((form._kept.is_cut, form._asked), (is_cut, ''))
+                t.assertEqual(form._prompt.close.call_count, int(is_cut))
+                said = LOST if is_cut else 'the last hint'
+                t.assertEqual(form._message_row.line, said)
 
 
 class SendByCommandTests(TestCase):

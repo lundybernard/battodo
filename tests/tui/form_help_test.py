@@ -779,10 +779,10 @@ class FormHelpTests(IsolatedAsyncioTestCase):
 
     async def test_write(t) -> None:
         line = [(-2.0, 'colon'), (-1.0, 'w')]
-        for label, keys, pause, expected in (
-            ('a key that stops a command', line, 0.03125, (CUT, 0)),
-            ('a key after a command', line, 0.0625, ('', 1)),
-            ('a key after a save', [], 0.0625, ('', 1)),
+        for label, keys, pause, expected, opens in (
+            ('a key that stops a command', line, 0.03125, (CUT, 0), False),
+            ('a key after a command', line, 0.0625, ('', 1), True),
+            ('a key after a save', [], 0.0625, ('', 1), False),
         ):
             with t.subTest(label):
                 source = source_dir(t)
@@ -802,7 +802,7 @@ class FormHelpTests(IsolatedAsyncioTestCase):
                     shows = panel(app)
 
                 cut = line_shown if line_shown == CUT else ''
-                t.assertIsNone(shows)
+                t.assertIs(shows is not None, opens)
                 t.assertEqual((cut, len(written(source))), expected)
 
         with t.subTest('a key during a write'):

@@ -400,7 +400,7 @@ class WriteCommandTests(IsolatedAsyncioTestCase):
         t.assertEqual(len(written(t.source)), 1)
 
     async def test_key_in_write(t) -> None:
-        # The form takes no key while its write runs, and opens no command.
+        # The form does each key after its write, and none during it.
         no_burst(t)
         app = todo_app(t, t.source)
 
@@ -411,37 +411,12 @@ class WriteCommandTests(IsolatedAsyncioTestCase):
                 during = (state(app), typed(app)[0], focused(app))
             await unchanged(pilot)
             ret, place = state(app), (focused(app), in_field(app))
+            texts = typed(app)[:2]
 
         t.assertEqual(during, (STAYS, 'A taskx', 0))
-        t.assertEqual((ret, place), (SAVED, (0, False)))
+        t.assertEqual((ret, place), (STAYS, (1, True)))
+        t.assertEqual(texts, ['A taskx', 'z'])
         t.assertEqual(len(written(t.source)), 1)
-
-    async def test_key_after_write(t) -> None:
-        # The form takes no part of a text that started during the write.
-        no_burst(t)
-        app = todo_app(t, t.source)
-
-        async with app.run_test(size=(120, 24)) as pilot:
-            await open_changed(pilot)
-            with SourceLock(t.source):
-                await pilot.press(*WRITE)
-                await press_at(pilot, t.start, 'j')
-            await unchanged(pilot)
-            await press_at(pilot, t.start + 0.25, 'i')
-            await press_at(pilot, t.start + 0.5, 'z')
-            ret, place = state(app), (focused(app), in_field(app))
-            texts = typed(app)
-            await press_at(pilot, t.start + 1.125, 'j')
-            await press_at(pilot, t.start + 1.375, 'i')
-            last = (state(app), focused(app), in_field(app))
-
-        line = (
-            'A key came during a write. Wait a moment, then type the last keys'
-            ' again.'
-        )
-        t.assertEqual((ret, place), (State(None, FORM, '', line), (0, False)))
-        t.assertEqual(texts[0], 'A taskx')
-        t.assertEqual(last, (STAYS, 1, True))
 
     async def test_key_after_refusal(t) -> None:
         # The first `j` comes before the form shows why nothing is written.
