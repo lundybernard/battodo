@@ -462,14 +462,28 @@ a date with its hyphens or a description without its blank lines, `ctrl+s`
 counts after 1 second, and a command that saves asks for a second `enter` until
 then.
 
-A key that comes while the write of `:w` runs does nothing, unless it quits. A
-key right after such a key does nothing too, until a short pause, and the
-message row says so.
+You can type on while the write of `:w` runs. The form keeps the keys, and does
+them in their order after the write. A `ctrl+q` behind other keys waits its turn
+too. The keys do nothing:
+
+- if btodo refuses the write, or has a message for you;
+- if a field then shows another text;
+- if a key closes the form or its help, or makes it ask;
+- after a click on another line, in another field or on the bottom row, a paste,
+  or if the terminal is not in front at the end of the write;
+- if keys come too fast, too many keys come, or a key waits too long.
+
+The message row then says so. Wait a moment, and type the last keys again. If
+the form is closed, the top of the page says so: open the form again first.
 
 Some forms close after `:w`, as after `:x`. The write of a new task, a new
 subtask or a new note makes it, so a second save would make it again. The form
 that closes a task closes too, also where the task stays open. If btodo cannot
-read the task again after the write, the form closes and the top says why.
+read the task again after the write, the form closes and the top says why. The
+keys that you typed meanwhile then do nothing, on the form or on the page. The
+top says so, unless you only held the key that saved. For a moment after the
+last of these keys, with the line or without it, a page ticks nothing and opens
+no form that changes a task.
 
 While the line is open, it takes every key but `ctrl+q` and `ctrl+c`, so no
 letter acts on the page, and none changes a line of the form. An `escape`
