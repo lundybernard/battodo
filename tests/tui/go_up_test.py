@@ -4,6 +4,7 @@ from asyncio import sleep
 from collections.abc import Sequence
 from pathlib import Path
 from time import monotonic
+from typing import Any, cast
 from unittest import IsolatedAsyncioTestCase
 
 from battodo.lock import SourceLock
@@ -42,7 +43,7 @@ class GoUpTests(IsolatedAsyncioTestCase):
         no_burst_time(t)
 
     async def test_pages(t) -> None:
-        home, a_list, task = 'HomeScreen', 'ListScreen', 'TaskScreen'
+        home, a_list, task = 'home', 'list', 'task'
         for label, steps, below in (
             ('a list', ['enter', 'j'], [home]),
             ('a task of the home page', ['j', 'enter', 'j'], [home]),
@@ -121,11 +122,11 @@ class GoUpTests(IsolatedAsyncioTestCase):
                     hint = page(app).splitlines()[-1].strip()
                     ret = (app.return_code, pages(app), hint)
 
-                t.assertEqual(ret, (None, ['HomeScreen'], HINT))
+                t.assertEqual(ret, (None, ['home'], HINT))
                 t.assertEqual(written(t.source), [])
 
     async def test_unbuilt_page(t) -> None:
-        start, home, a_list = after_real_keys(), 'HomeScreen', 'ListScreen'
+        start, home, a_list = after_real_keys(), 'home', 'list'
         rets = []
         # One of these counts closes the task before it has its widgets.
         for turns in range(8):
@@ -182,14 +183,14 @@ class GoUpTests(IsolatedAsyncioTestCase):
             await unchanged(pilot)
             ret = pages(app)
 
-        t.assertEqual(ret, ['HomeScreen', 'TaskScreen', 'QuestionScreen'])
+        t.assertEqual(ret, ['home', 'task', 'question'])
 
     async def test_write(t) -> None:
         quick_tick(t)
         for keys, below in (
-            (['q'], ['HomeScreen', 'ListScreen']),
-            (['escape'], ['HomeScreen', 'ListScreen']),
-            (['q'] * 3, ['HomeScreen']),
+            (['q'], ['home', 'list']),
+            (['escape'], ['home', 'list']),
+            (['q'] * 3, ['home']),
         ):
             with t.subTest(keys=keys):
                 source = source_dir(t)
@@ -210,8 +211,9 @@ class GoUpTests(IsolatedAsyncioTestCase):
 
 
 def pages(app: TodoApp) -> list[str]:
-    """The name of each screen, from the home page up."""
-    return [type(each).__name__ for each in app.screen_stack]
+    """The kind of each screen, from the home page up."""
+    # A screen of Textual has no `kind`.
+    return [cast(Any, each).kind for each in app.screen_stack]
 
 
 def long_source(t: IsolatedAsyncioTestCase) -> Path:

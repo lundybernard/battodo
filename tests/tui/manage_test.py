@@ -35,7 +35,7 @@ from .managing_test import put
 from .tick_test import press_at
 
 SESSION = 'battodo.tui.session'
-HOME, LIST, TASK = 'HomeScreen', 'ListScreen', 'TaskScreen'
+HOME, LIST, TASK = 'home', 'list', 'task'
 REPEATS = '- [ ] A task [DUE:2026-08-05] [REPEAT:7d] [ID:ab12cd]'
 NO_ID = (
     "'Another task' takes no change here: it has no id. On the command line, "
@@ -187,7 +187,7 @@ class ManageKeyTests(IsolatedAsyncioTestCase):
             ret = (pages(app), written(t.source))
             banner = shown(app, '#banner')
 
-        t.assertEqual(ret, ([HOME, TASK, 'FormScreen'], []))
+        t.assertEqual(ret, ([HOME, TASK, 'form'], []))
         t.assertIn("'A [b]task[/b]' is not closed: ", banner)
         t.assertIn('is in use by another btodo: try again', banner)
 
@@ -237,7 +237,7 @@ class ManageKeyTests(IsolatedAsyncioTestCase):
             await unchanged(pilot)
             ret = pages(app)
 
-        t.assertEqual(ret, [HOME, TASK, 'FormScreen'])
+        t.assertEqual(ret, [HOME, TASK, 'form'])
 
     async def test_unpainted_page(t) -> None:
         start = after_real_keys()

@@ -136,10 +136,10 @@ class TickFormTests(IsolatedAsyncioTestCase):
                     for n, key in enumerate(keys):
                         app.post_message(key_at(t.start + n * gap, key))
                     await unchanged(pilot)
-                    kind = type(app.screen).__name__
+                    kind = pages(app)[-1]
                     ret = (kind, written(t.source), app.return_code)
 
-                t.assertEqual(ret, ('FormScreen', [], None))
+                t.assertEqual(ret, ('form', [], None))
 
     async def test_early_save(t) -> None:
         app = todo_app(t, t.source)

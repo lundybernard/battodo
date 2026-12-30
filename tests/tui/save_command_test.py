@@ -272,7 +272,7 @@ class SaveCommandTests(IsolatedAsyncioTestCase):
                     ret = await t.after(*keys, *command, 'enter')
 
                     t.assertEqual(ret, expected)
-                    t.assertEqual(ret[0].pages[-1], 'FormScreen')
+                    t.assertEqual(ret[0].pages[-1], 'form')
                     t.assertEqual((ret[0].message, ret[2]), (line, []))
 
     async def test_page(t) -> None:

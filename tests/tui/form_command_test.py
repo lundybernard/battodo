@@ -531,7 +531,7 @@ class FormCommandTests(IsolatedAsyncioTestCase):
                         commands = [*text, 'enter'] * count
                         ret = await t.after(*steps, *change, *commands)
 
-                        stays = State(None, [*below, 'FormScreen'], '', '')
+                        stays = State(None, [*below, 'form'], '', '')
                         expected = stays._replace(message=QUIT_REFUSED)
                         t.assertEqual(ret, expected)
         t.assertEqual(written(t.source), [])

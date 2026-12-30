@@ -728,7 +728,7 @@ class FormHelpTests(IsolatedAsyncioTestCase):
                 await unchanged(pilot)
                 stays = (panel(app), pages(app)[-1])
 
-            t.assertEqual(stays, (None, 'FormScreen'))
+            t.assertEqual(stays, (None, 'form'))
             t.assertEqual(written(t.source), [])
 
     async def test_lost_key(t) -> None:
@@ -820,7 +820,7 @@ class FormHelpTests(IsolatedAsyncioTestCase):
                 await unchanged(pilot)
                 ret = pages(app)[-1]
 
-            t.assertEqual((during, ret), ((None, 'FormScreen'), 'TaskScreen'))
+            t.assertEqual((during, ret), ((None, 'form'), 'task'))
 
     async def test_field(t) -> None:
         # The key of the help types its character in every field.

@@ -108,7 +108,7 @@ class LastSubtaskFormTests(IsolatedAsyncioTestCase):
                     await send(pilot)
                     ret = (pages(app), shown(app, '#banner'))
 
-                t.assertEqual(first, (['FormScreen'], question))
+                t.assertEqual(first, (['form'], question))
                 t.assertEqual(before, [])
                 t.assertEqual(ret, (below, message))
                 closed = [
@@ -139,7 +139,7 @@ class LastSubtaskFormTests(IsolatedAsyncioTestCase):
             (
                 'another title of the parent',
                 ['update', '--title', 'Renamed'],
-                ([HOME, TASK, 'FormScreen'], changed),
+                ([HOME, TASK, 'form'], changed),
                 ([HOME], "'Two' is completed, and with it 'Renamed'"),
             ),
             (
@@ -203,7 +203,7 @@ class LastSubtaskFormTests(IsolatedAsyncioTestCase):
                     count = len(written(source))
 
                 t.assertEqual(before, [])
-                t.assertEqual(ret, (['FormScreen'], QUESTION))
+                t.assertEqual(ret, (['form'], QUESTION))
                 t.assertEqual(count, 2)
 
     async def test_leave(t) -> None:

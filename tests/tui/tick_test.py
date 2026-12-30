@@ -31,6 +31,7 @@ from .closes import (
     written,
 )
 from .form_fields import fill
+from .go_up_test import pages
 from .outline_test import TASK, THREE, long_source, under_cursor
 from .task_test import scroll, write_notes
 
@@ -548,11 +549,11 @@ class ClosedFormTests(IsolatedAsyncioTestCase):
             await pilot.press('enter', 'd')
             await press_at(pilot, start, 'ctrl+s')
             await unchanged(pilot)
-            before = type(app.screen).__name__
+            before = pages(app)[-1]
             await press_at(pilot, start + 2.25, 'enter')
-            ret = (before, type(app.screen).__name__, len(written(source)))
+            ret = (before, pages(app)[-1], len(written(source)))
 
-        t.assertEqual(ret, ('ListScreen', 'TaskScreen', 1))
+        t.assertEqual(ret, ('list', 'task', 1))
 
 
 async def press_at(pilot: Pilot[None], time: float, name: str) -> None:

@@ -28,7 +28,7 @@ from .outline_test import TASK, THREE
 from .stray_save_test import ASKS
 from .tick_test import press_at
 
-HOME, TASK_PAGE = ['HomeScreen'], ['HomeScreen', 'TaskScreen']
+HOME, TASK_PAGE = ['home'], ['home', 'task']
 # The keys that open each page.
 STEPS = {
     'home': (),
@@ -113,7 +113,7 @@ class CommandLineTests(IsolatedAsyncioTestCase):
                     key = await t.after(*below, '?')
 
                     t.assertEqual(ret, key._replace(message=message))
-                    t.assertEqual(ret.pages[-1], 'HelpScreen')
+                    t.assertEqual(ret.pages[-1], 'help')
 
     async def test_unknown(t) -> None:
         # The name of an action or of a row is no command.
@@ -169,7 +169,7 @@ class CommandLineTests(IsolatedAsyncioTestCase):
 
     async def test_queue(t) -> None:
         # Each key arrives before the program handles the first one.
-        form = [*TASK_PAGE, 'FormScreen']
+        form = [*TASK_PAGE, 'form']
         for label, page, text, gap, expected in (
             ('a text', 'task', ':qd x', 1 / 1024, (TASK_PAGE, ':qd x')),
             # This command goes up one page.
@@ -207,7 +207,7 @@ class CommandLineTests(IsolatedAsyncioTestCase):
             await unchanged(pilot)
             ret = state(app)
 
-        t.assertEqual(opened, [*TASK_PAGE, 'FormScreen'])
+        t.assertEqual(opened, [*TASK_PAGE, 'form'])
         t.assertEqual(ret, State(None, TASK_PAGE, '', ''))
 
     async def test_space_after_command(t) -> None:
@@ -329,7 +329,7 @@ class CommandLineTests(IsolatedAsyncioTestCase):
             opened = await t.after(*steps, ':')
             closed = await t.after(*steps, *':q')
 
-            pages = [*TASK_PAGE, 'QuestionScreen']
+            pages = [*TASK_PAGE, 'question']
             t.assertEqual(opened, State(None, pages, '', ''))
             t.assertEqual(closed.pages, TASK_PAGE)
 

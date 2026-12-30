@@ -52,7 +52,7 @@ async def manage(
     """Press `keys`, the last of which opens the form that closes a task."""
     await pilot.press(*keys)
     await pilot.pause()
-    t.assertEqual(type(pilot.app.screen).__name__, 'FormScreen')
+    t.assertIsInstance(pilot.app.screen, FormScreen)
 
 
 def not_saved(label: str) -> str:

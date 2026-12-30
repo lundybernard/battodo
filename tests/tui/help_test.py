@@ -30,6 +30,7 @@ from .closes import (
     written,
 )
 from .form_fields import forms, typed
+from .go_up_test import pages
 from .outline_test import TASK, THREE, under_cursor
 from .shipped_keys_test import PAGES, key_of
 
@@ -298,10 +299,11 @@ class HelpScreenTests(IsolatedAsyncioTestCase):
         async with app.run_test(size=(120, 24)) as pilot:
             with SourceLock(t.source):
                 await pilot.press('j', 'enter', 'space', '?')
-                progress = shown(app, 'HelpScreen #banner')
+                opened, progress = pages(app)[-1], shown(app, '#banner')
             await unchanged(pilot)
-            ret = shown(app, 'HelpScreen #banner')
+            ret = shown(app, '#banner')
 
+        t.assertEqual(opened, 'help')
         t.assertEqual(
             progress,
             "closing 'One': a quit waits for the end of this write, and no"
@@ -483,5 +485,5 @@ class HelpScreenTests(IsolatedAsyncioTestCase):
 
 def help_lines(app: TodoApp) -> list[str]:
     """Each line of the help that stands on the screen."""
-    lines = painted(app, 'HelpScreen TextScroll').splitlines()
+    lines = painted(app, 'TextScroll').splitlines()
     return [line[1:].rstrip() for line in lines if line.strip()]

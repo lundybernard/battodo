@@ -305,7 +305,7 @@ class WriteCommandTests(IsolatedAsyncioTestCase):
                 expected = await t.after(*keys, 'ctrl+s')
 
                 t.assertEqual(ret, expected)
-                t.assertEqual(ret.state.pages[-1], 'FormScreen')
+                t.assertEqual(ret.state.pages[-1], 'form')
                 t.assertEqual((ret.state.message, ret.records), (line, 0))
 
     async def test_no_task(t) -> None:

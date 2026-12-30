@@ -59,7 +59,7 @@ class ManageLineTests(IsolatedAsyncioTestCase):
                         target = shown(app, '#target').splitlines()
 
                     texts = [outcome, '2026-08-05', '', '', '', '']
-                    t.assertEqual(ret, (texts, [*below, 'FormScreen']))
+                    t.assertEqual(ret, (texts, [*below, 'form']))
                     t.assertEqual(
                         target,
                         [

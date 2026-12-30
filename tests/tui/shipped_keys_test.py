@@ -21,6 +21,7 @@ from tests.sources import source_dir, write
 from .apps import footer, table_app
 from .closes import no_quiet_time, no_text_pause
 from .form_fields import no_burst, typed
+from .go_up_test import pages
 from .outline_test import TASK, THREE
 
 LINES = ('down', 'up', 'first', 'last')
@@ -230,16 +231,16 @@ class ShippedKeysTests(IsolatedAsyncioTestCase):
 
     async def test_right(t) -> None:
         for label, steps, opened in (
-            ('a list, from the home screen', (), 'ListScreen'),
-            ('a task, from the home screen', ('down',), 'TaskScreen'),
-            ('a task, from its list', ('enter',), 'TaskScreen'),
+            ('a list, from the home screen', (), 'list'),
+            ('a task, from the home screen', ('down',), 'task'),
+            ('a task, from its list', ('enter',), 'task'),
         ):
             with t.subTest(label):
                 app = table_app(t, t.source)
 
                 async with app.run_test(size=(80, 24)) as pilot:
                     await pilot.press(*steps, 'right')
-                    ret = type(app.screen).__name__
+                    ret = pages(app)[-1]
 
                 t.assertEqual(ret, opened)
 

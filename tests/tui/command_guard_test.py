@@ -43,8 +43,8 @@ from .go_up_test import pages
 from .outline_test import TASK, THREE, under_cursor
 from .tick_test import press_at
 
-LIST_PAGE = ['HomeScreen', 'ListScreen']
-FORM = [*TASK_PAGE, 'FormScreen']
+LIST_PAGE = ['home', 'list']
+FORM = [*TASK_PAGE, 'form']
 AGAIN = 'Press enter again to run it.'
 PASTED = 'Nothing is pasted: type the command.'
 
@@ -170,7 +170,7 @@ class CommandGuardTests(IsolatedAsyncioTestCase):
                 'a later command',
                 ':q',
                 '\x1b:h\n',
-                ([*LIST_PAGE, 'HelpScreen'], ''),
+                ([*LIST_PAGE, 'help'], ''),
             ),
         ):
             with t.subTest(label):
