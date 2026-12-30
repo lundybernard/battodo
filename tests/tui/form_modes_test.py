@@ -7,6 +7,7 @@ from unittest.mock import patch
 from textual.events import AppBlur, AppFocus, MouseDown, MouseUp, Paste
 from textual.pilot import Pilot
 
+from battodo.lock import SourceLock
 from battodo.tui.forms import FormScreen
 from battodo.tui.fresh_screen import bound
 from tests.behavioral.mutate.last_subtask_test import recorded
@@ -14,7 +15,15 @@ from tests.pinned_keys import PINNED, pin_keys
 from tests.sources import file_texts, source_dir, write
 
 from .apps import shown, table_app, todo_app
-from .closes import after_real_keys, key_at, no_quiet_time, unchanged
+from .closes import (
+    after_real_keys,
+    ended,
+    key_at,
+    no_quiet_time,
+    unchanged,
+    until,
+)
+from .command_line_test import state
 from .form_fields import (
     edit,
     fill,
@@ -585,6 +594,24 @@ class FreeTabTests(IsolatedAsyncioTestCase):
                 t.assertEqual(ret, expected)
 
 
+TITLE, DESCRIPTION = FIELDS['an edit of a task'], DESCRIPTIONS['a description']
+# The keys that open a form and reach a line, whether an edit of the line
+# starts, and the keys up to the one that waits.
+WAITING = {
+    'i on a line': (TITLE, False, ('i',)),
+    'a command that saves': (TITLE, False, ('colon', 'w', 'enter')),
+    'enter in a field': (TITLE, True, ('enter',)),
+    'ctrl+s in a description': (DESCRIPTION, True, ('ctrl+s',)),
+}
+# A key that waits, and a next key that would count as a part of a paste.
+WAITS = (
+    ('i on a line', 'ctrl+j'),
+    ('a command that saves', 'ctrl+j'),
+    ('enter in a field', 'ctrl+j'),
+    ('ctrl+s in a description', 'enter'),
+)
+
+
 class StallTests(IsolatedAsyncioTestCase):
     """End-to-end tests for keys that come before the form handles one."""
 
@@ -681,6 +708,67 @@ class StallTests(IsolatedAsyncioTestCase):
                         ret = (focused(app), in_field(app), typed(app)[place])
 
                     t.assertEqual(ret, (place, True, f'{before}{text}'))
+
+    async def test_quit_behind_command(t) -> None:
+        # The command closes the form first.
+        app, start = todo_app(t, t.source), after_real_keys()
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press(*FIELDS['an edit of a task'])
+            for count, key in enumerate(('colon', 'x', 'enter', 'ctrl+q')):
+                app.post_message(key_at(start + count / 16, key))
+            await unchanged(pilot)
+            ret = ended(app)
+
+        t.assertTrue(ret)
+
+    async def test_end_of_wait(t) -> None:
+        for label, name in WAITS:
+            with t.subTest(
+                'a late timer changes nothing', key=label, then=name
+            ):
+                waiting = WAITING[label]
+                expected = await t.after(*waiting, name, stalls=False)
+
+                ret = await t.after(*waiting, name, stalls=True)
+
+                t.assertEqual(ret, expected)
+
+    async def after(
+        t,
+        opens: tuple[str, ...],
+        edits: bool,
+        waiting: tuple[str, ...],
+        name: str,
+        *,
+        stalls: bool,
+    ) -> tuple[object, ...]:
+        """What stands after the key `name`, right after the end of a wait.
+
+        With `stalls`, it comes before the timer of the wait can run.
+        """
+        write(t.source, 'a-list', TASK, *THREE)
+        app, start = todo_app(t, t.source), after_real_keys()
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press(*opens)
+            if edits:
+                await edit(pilot)
+            await fill(pilot, 'A title')
+            form: Any = app.screen
+            # The key comes during each write: the lock holds it open.
+            with SourceLock(t.source):
+                for count, key in enumerate(waiting, start=1 - len(waiting)):
+                    app.post_message(key_at(start + count / 4, key))
+                if not stalls:
+                    await pilot.pause()
+                    await until(lambda: form._held is None)
+                app.post_message(key_at(start + 0.0625, name))
+                await pilot.pause()
+            await unchanged(pilot)
+            place = (focused(app), in_field(app), typed(app))
+            stands = place if app.is_running else ()
+            return state(app), stands, file_texts(t.source)['a-list.md']
 
     async def test_other_line(t) -> None:
         app, start = todo_app(t, t.source), after_real_keys()

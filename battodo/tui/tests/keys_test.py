@@ -48,6 +48,20 @@ class FormKeysTests(TestCase):
         ret = t.keys.wait
         t.assertEqual(ret, 0.05)
 
+    def test_ends_wait(t) -> None:
+        for label, last, time, expected in (
+            ('a key in the wait', 0.0, 0.031, False),
+            ('a key at its end', 0.0, 0.05, True),
+            ('a key after it', 0.0, 0.0625, True),
+            ('no key before', -inf, 0.0, True),
+        ):
+            with t.subTest(label):
+                t.keys._last_time = last
+
+                ret = t.keys.ends_wait(time)
+
+                t.assertIs(ret, expected)
+
     def test_role(t) -> None:
         with t.subTest('the first key'):
             ret = t.keys.role('enter', 5.0)

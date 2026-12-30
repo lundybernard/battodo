@@ -103,6 +103,19 @@ class FormKeys:
         """How long a key that waits does so for the text of a paste."""
         return _BURST
 
+    def ends_wait(self, time: float) -> bool:
+        """Whether a key comes after the wait that began with the last key.
+
+        The timer of the wait can be late. The time of a key does not depend
+        on it.
+
+        Parameters
+        ----------
+        time : float
+            The time of the key press.
+        """
+        return False
+
     def note_stray(self, time: float) -> None:
         """Keep a letter that did nothing: the next save can ask again.
 
