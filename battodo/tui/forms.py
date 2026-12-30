@@ -2,7 +2,6 @@
 
 from collections.abc import Callable, Mapping
 from functools import partial
-from math import inf
 from time import monotonic
 from typing import Any, ClassVar
 from weakref import WeakSet
@@ -804,7 +803,7 @@ class FormScreen(CommandScreen):
 
     def _quit(self) -> None:
         """End the program. The keys that still wait do nothing."""
-        self._shown_at = inf
+        self._painted.stop()
         self.app.call_next(self.app.action_quit)
 
     def _go_unchanged(self, go: Callable[[], object], refusal: str) -> None:
@@ -975,10 +974,11 @@ class FormScreen(CommandScreen):
 
         With `asks`, a save then waits for the time to read a question.
         """
-        self._shown_at, self._uncovers = inf, False
+        self._painted.stop()
+        self._uncovers = False
         self.call_after_refresh(self._ask_again if asks else self._take_keys)
 
     def _ask_again(self) -> None:
         """Take keys again, and a save only after a time to read."""
         self._take_keys()
-        self._keys.ask(self._shown_at)
+        self._keys.ask(self._painted.time)

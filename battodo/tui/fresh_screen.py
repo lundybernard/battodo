@@ -58,15 +58,6 @@ class FreshScreen(Screen[T]):
     def _take_keys(self) -> None:
         self._painted.start()
 
-    # A form sets the paint time, and reads it, by this name.
-    @property
-    def _shown_at(self) -> float:
-        return self._painted.time
-
-    @_shown_at.setter
-    def _shown_at(self, time: float) -> None:
-        self._painted.time = time
-
     def is_fresh(self, event: Event, after: float = 0.0) -> bool:
         """Whether the user saw the screen `after` seconds before the event."""
         return self._painted.is_before(event.time, after)
@@ -89,6 +80,10 @@ class PaintTime:
     def start(self) -> None:
         """Take this moment as the time of the paint."""
         self.time = monotonic()
+
+    def stop(self) -> None:
+        """Count the page as not painted, until the next `start`."""
+        self.time = inf
 
     def is_before(self, time: float, after: float) -> bool:
         """Whether the paint came more than `after` seconds before `time`."""

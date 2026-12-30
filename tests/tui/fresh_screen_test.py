@@ -85,6 +85,13 @@ class PaintTimeTests(TestCase):
 
         t.assertEqual(t.paint_time.time, 8.0)
 
+    def test_stop(t) -> None:
+        t.paint_time.time = 8.0
+
+        t.paint_time.stop()
+
+        t.assertEqual(t.paint_time.time, inf)
+
     def test_is_before(t) -> None:
         with t.subTest('not painted'):
             ret = t.paint_time.is_before(8.0, 0.0)
