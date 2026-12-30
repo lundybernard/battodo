@@ -31,8 +31,9 @@ class FormRow(Horizontal):
     widgets.
     """
 
-    # Whether the last move of the focus started an edit of this row by `edit`,
-    # and not by a click.
+    # Whether a letter of the line goes into the field: the last move of the
+    # focus started an edit of this row by `edit`, and not by a click, and only
+    # letters came after it.
     _is_started = False
 
     def __init__(

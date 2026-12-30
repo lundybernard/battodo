@@ -112,7 +112,7 @@ class FormScreen(CommandScreen):
         self._below = below
         # The program keeps each key by this call.
         self._note = note
-        # It then counts a key that the form did not take as a text.
+        # It then counts as a text a key that the form did not take.
         self._drop = drop
         self._rows = FormRows(page.fields, self._receive)
         self._keys = FormKeys()

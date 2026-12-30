@@ -604,7 +604,7 @@ WAITING = {
     'enter in a field': (TITLE, True, ('enter',)),
     'ctrl+s in a description': (DESCRIPTION, True, ('ctrl+s',)),
 }
-# A key that waits, and a next key that would count as a part of a paste.
+# A key that waits, and a next key that can be a line break.
 WAITS = (
     ('i on a line', 'ctrl+j'),
     ('a command that saves', 'ctrl+j'),
