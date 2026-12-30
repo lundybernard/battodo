@@ -3,7 +3,7 @@
 This is a widget module, as `screens.py` is.
 """
 
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from typing import Any, ClassVar, NamedTuple, cast
 
 from textual.app import App, ComposeResult
@@ -12,25 +12,21 @@ from textual.containers import VerticalScroll
 from textual.content import Content
 from textual.events import Key
 from textual.geometry import Offset, Size
-from textual.message import Message
 from textual.selection import Selection
 from textual.style import Style
 from textual.widget import Widget
 from textual.widgets import Footer, Static
 from textual.widgets._footer import FooterKey
 
-from .addition import Addition
-from .annotation import Annotation
 from .closing import Closing
 from .command_line import CommandScreen
-from .edit import Edit
 from .fresh_screen import bound
 from .history_page import INDENT
 from .key_table import TABLE, entry_keys, names, said
 from .labels import HEADINGS
 from .managing import Managing
 from .outcome import Outcome
-from .page_message import AskingPage, HelpAsked, LastTickAsked
+from .page_message import HelpAsked, LastTickAsked, ManageAsked
 from .session import Session
 from .task_page import Block, Entry
 
@@ -146,21 +142,15 @@ class PageScreen(CommandScreen):
         opens = key.key in names(*self._forms)
         return not opens or (self.is_fresh(key) and key.time > after)
 
-    def _ask(
-        self,
-        change: Addition | Annotation | Edit | Managing | None,
-        asked: Callable[[AskingPage, Any], Message],
-    ) -> None:
-        """Ask for the form of `change`, if the task is open and has an id."""
-        if change:
-            self._post(asked(self, change), change.refusal)
+    def _ask(self, managing: Managing | None) -> None:
+        """Ask for the form that closes a task, or say why there is none.
 
-    def _post(self, asked: Message, refusal: str) -> None:
-        """Ask the program for a form, or say why there is none."""
-        if refusal:
-            self._tell(refusal)
-        else:
-            self.post_message(asked)
+        A task that is not open has no `managing`.
+        """
+        if managing and managing.refusal:
+            self._tell(managing.refusal)
+        elif managing:
+            self.post_message(ManageAsked(self, managing))
 
     def _tell(self, hint: str) -> None:
         """Show a hint in the banner, until the user presses another key."""

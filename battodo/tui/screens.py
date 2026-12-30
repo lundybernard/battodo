@@ -38,7 +38,7 @@ from .models import (
     with_notices,
 )
 from .outcome import Outcome
-from .page_message import AddAsked, ManageAsked
+from .page_message import AddAsked
 from .page_screen import BACK, HELP, TONES, Banner, PageScreen, keep_target
 from .pane_screen import PaneScreen
 from .session import Answer, Session
@@ -78,7 +78,7 @@ class LineScreen(PageScreen):
         if isinstance(line, TaskLine):
             page = TaskPage(self._session.view, line.key, Answer(()))
             managing = page.managing(outcome, self._session.today)
-            self._ask(managing, ManageAsked)
+            self._ask(managing)
         else:
             self._answer('task_first')
 
