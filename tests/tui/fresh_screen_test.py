@@ -6,6 +6,7 @@ from unittest.mock import Mock, patch
 from textual.binding import Binding
 from textual.content import Content
 
+from battodo.tui.command_line import CommandScreen
 from battodo.tui.fresh_screen import MessageRow, bound
 from battodo.tui.key_table import Act
 
@@ -53,3 +54,18 @@ class MessageRowTests(TestCase):
 
         t.assertEqual(row.line, 'a line')
         update.assert_called_once_with(row, Content('a line'), layout=False)
+
+
+class CommandScreenTests(TestCase):
+    """Contract test for battodo.tui.command_line.CommandScreen."""
+
+    @patch('battodo.tui.command_line.CommandLine.show', autospec=True)
+    def test_take_over(t, show: Mock) -> None:
+        screen = CommandScreen()
+        page = Mock(spec=['close_command', 'typed'], typed='q')
+
+        screen.take_over(page)
+
+        page.close_command.assert_called_once_with()
+        t.assertEqual((screen.typed, screen.is_commanding), ('q', True))
+        show.assert_called_once_with(screen._command_line, 'q', '')
