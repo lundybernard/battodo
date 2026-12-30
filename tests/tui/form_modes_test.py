@@ -4,7 +4,7 @@ from typing import Any
 from unittest import IsolatedAsyncioTestCase, TestCase
 from unittest.mock import patch
 
-from textual.events import AppBlur, AppFocus, Paste
+from textual.events import AppBlur, AppFocus, MouseDown, MouseUp, Paste
 from textual.pilot import Pilot
 
 from battodo.tui.forms import FormScreen
@@ -610,6 +610,77 @@ class StallTests(IsolatedAsyncioTestCase):
 
                 t.assertEqual(ret, (1, 0, False))
                 t.assertEqual(file_texts(t.source), before)
+
+    async def test_letter_before_click(t) -> None:
+        # The letter came to the line, so the edit of the click has no part of
+        # it.
+        for label, edits in (('no edit', False), ('an edit by a key', True)):
+            with t.subTest('the field keeps its text', before=label):
+                app, start = todo_app(t, t.source), after_real_keys()
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press(*FIELDS['an edit of a task'])
+                    if edits:
+                        await edit(pilot)
+                        await rest(pilot)
+                    before = typed(app)
+                    x, y = app.screen.query('FormField')[0].region.offset
+                    app.post_message(key_at(start, 'z'))
+                    for kind in (MouseDown, MouseUp):
+                        app.post_message(
+                            kind(None, x, y, 0, 0, 1, False, False, False)
+                        )
+                    await unchanged(pilot)
+                    ret = (focused(app), in_field(app), typed(app))
+
+                t.assertEqual(ret, (0, True, before))
+
+    async def test_backspace_after_start(t) -> None:
+        app, start = todo_app(t, t.source), after_real_keys()
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press(*FIELDS['an edit of a task'])
+            before = typed(app)[0]
+            for count, key in enumerate(('i', 'backspace')):
+                app.post_message(key_at(start + count / 16, key))
+            await unchanged(pilot)
+            ret = typed(app)[0]
+
+        t.assertEqual(ret, before[:-1])
+
+    async def test_letter_after_tab(t) -> None:
+        # The tab moves the focus after the last letter, so no field has it.
+        app, start = todo_app(t, t.source), after_real_keys()
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press(*FIELDS['an edit of a task'])
+            title, *others = typed(app)
+            for count, key in enumerate(('i', 'z', 'tab', 'y')):
+                app.post_message(key_at(start + count / 16, key))
+            await unchanged(pilot)
+            ret = typed(app)
+
+        t.assertEqual(ret, [f'{title}z', *others])
+
+    async def test_letter_after_start(t) -> None:
+        for label, keys, place in (
+            ('one line', FIELDS['an edit of a task'], 0),
+            ('a description', DESCRIPTIONS['a description'], 6),
+        ):
+            # On a line, the second text moves the focus.
+            for name, text in (('i', 'z'), ('enter', 'jk')):
+                with t.subTest('the field types', field=label, text=text):
+                    app, start = todo_app(t, t.source), after_real_keys()
+
+                    async with app.run_test(size=(80, 24)) as pilot:
+                        await pilot.press(*keys)
+                        before = typed(app)[place]
+                        for count, key in enumerate((name, *text)):
+                            app.post_message(key_at(start + count / 16, key))
+                        await unchanged(pilot)
+                        ret = (focused(app), in_field(app), typed(app)[place])
+
+                    t.assertEqual(ret, (place, True, f'{before}{text}'))
 
     async def test_other_line(t) -> None:
         app, start = todo_app(t, t.source), after_real_keys()

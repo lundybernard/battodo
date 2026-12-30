@@ -110,6 +110,23 @@ class StraySaveTests(IsolatedAsyncioTestCase):
 
                 t.assertEqual((text, ret), ('abc', expected))
 
+    async def test_letter_after_start(t) -> None:
+        # The letter comes in one turn of the event loop with the key that
+        # starts the edit.
+        source = close_source(t)
+        app = todo_app(t, source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await t.press(pilot, (0, 'j'), (0.25, 'd'), (0.5, 'j'), (1, 'j'))
+            for time, key in ((1.5, 'i'), (1.5625, 't')):
+                app.post_message(key_at(t.start + time, key))
+            await unchanged(pilot)
+            text = typed(app)[2]
+            await t.press(pilot, (2, 'ctrl+s'))
+            ret = (text, len(written(source)))
+
+        t.assertEqual(ret, ('t', 1))
+
     async def test_letter_without_line(t) -> None:
         for label, send in WITHOUT_LINE.items():
             with t.subTest(label):
