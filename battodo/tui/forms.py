@@ -27,6 +27,7 @@ from .kept_keys import KeptKeys
 from .key_table import BOTTOM_ROWS, command_row, names, said, shown_key
 from .keys import FormKeys, Role
 from .labels import HEADINGS
+from .leave_question import LeaveQuestion
 from .line_break import LineBreak
 from .line_key import LineKey
 from .models import short_banner_text
@@ -66,9 +67,6 @@ class FormScreen(CommandScreen):
     }
     _commands_hint = 'form_commands'
     kind = 'form'
-    # What the last key asked for, `leave` or `quit`: only a second key of the
-    # same action confirms it.
-    _asked = ''
     # Whether a key that the form does not take counts as one during a `:w`.
     # A refused write clears `stays` and leaves this mark, because the user
     # goes on in the form.
@@ -115,6 +113,7 @@ class FormScreen(CommandScreen):
         # What a key asks for acts on the rows, so the help closes first.
         self._key_wait = KeyWait(self._keys, self._help.close)
         self._line_break = LineBreak()
+        self._question = LeaveQuestion(rows=self._rows, line=self._message_row)
         self._fields = FieldsPane(page, self._rows, self._help)
         # The keys and the pastes that came through a row. A key can come to
         # the form alone, also while a line or a field has the focus: the key
@@ -188,7 +187,7 @@ class FormScreen(CommandScreen):
         self._kept.cut()
         if self._kept.is_cut:
             self._drop_kept()
-        self._take_back()
+        self._question.take_back()
         if self._message_row.line == said(HEADINGS['save_after_text']):
             # The next save asks this again.
             self.note_stray(self._keys.last_time)
@@ -212,7 +211,7 @@ class FormScreen(CommandScreen):
             event.stop()
             self._keep_stray(event)
             if self.focused is None and self.is_fresh(event):
-                self._take_back()
+                self._question.take_back()
                 self.action_next_field()
 
     def on_paste(self, event: Paste) -> None:
@@ -342,13 +341,13 @@ class FormScreen(CommandScreen):
         quits = is_quit(event) and not copied
         leaves = name in names('leave') and not self._edits
         if not (quits or leaves):
-            self._take_back()
+            self._question.take_back()
         role = self._keys.role(
             name,
             event.time,
             edits=self._edits,
             lines=row.has_lines,
-            once=quits and self._asked == 'quit',
+            once=quits and self._question.asks('quit'),
         )
         self._settle(row, role)
         if self._key_wait.is_cut:
@@ -373,7 +372,7 @@ class FormScreen(CommandScreen):
                 '',
                 self._rows.step_line,
             )
-            if self._asked or leaves or silent:
+            if self._question.is_open or leaves or silent:
                 self._say(self._counted(wait_hint(shown_key(name))))
             return False
         if role in (Role.AGAIN, Role.BREAK) and name in names('save'):
@@ -428,7 +427,8 @@ class FormScreen(CommandScreen):
 
     def _quit_or_ask(self, name: str) -> None:
         """Quit by the key `name`, or ask for it again after a change."""
-        if self._gives_up('quit', _QUIT_AGAIN.format(key=shown_key(name))):
+        hint = _QUIT_AGAIN.format(key=shown_key(name))
+        if self._question.gives_up('quit', hint):
             self._quit()
 
     def _type_command(self, event: Key | Paste) -> None:
@@ -487,7 +487,7 @@ class FormScreen(CommandScreen):
         if is_quit(event) and not self._copy(name, row):
             self._quit_or_ask(name)
         # The question of a quit shows with the changed rows.
-        if closes or self._asked:
+        if closes or self._question.is_open:
             self._show_rows()
 
     def _show_rows(self) -> None:
@@ -718,20 +718,8 @@ class FormScreen(CommandScreen):
 
     def action_leave(self) -> None:
         """Go back, or ask for a second key before a typed text goes."""
-        if self._gives_up('leave', said(_AGAIN)):
+        if self._question.gives_up('leave', said(_AGAIN)):
             self.dismiss()
-
-    def _gives_up(self, action: str, hint: str) -> bool:
-        """Whether a typed text can go. If it cannot, show `hint`.
-
-        It can go only while the hint of the same `action` stands.
-        """
-        if self._asked == action or not self._rows.is_changed:
-            return True
-        self._asked = action
-        self.accept()
-        self._say(hint)
-        return False
 
     def dismiss(self, result: None = None) -> AwaitComplete:
         """Go back, and take a line along that asks for one more save.
@@ -808,12 +796,6 @@ class FormScreen(CommandScreen):
     def action_redo(self) -> None:
         """Repeat the edit that the last undo took back."""
         self._report(self._fields.redo())
-
-    def _take_back(self) -> None:
-        """Take the question back: the last key was no answer to it."""
-        if self._asked:
-            self._asked = ''
-            self._say('')
 
     def action_scroll_banner(self, lines: int) -> None:
         """Scroll a banner that is longer than its part of the screen."""
@@ -932,10 +914,10 @@ class FormScreen(CommandScreen):
         if self._take(row, event):
             await self._go_on(row, event)
         ends = key_name(event) in names('end_line')
-        if self._asked or (ends and self.is_commanding):
+        if self._question.is_open or (ends and self.is_commanding):
             # The user did not see the question before the next key.
             self.close_command()
-            self._take_back()
+            self._question.take_back()
             self._kept.cut()
             self._say_lost()
         return True

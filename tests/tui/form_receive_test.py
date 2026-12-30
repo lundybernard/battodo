@@ -322,7 +322,7 @@ class ReceiveTests(TestCase):
         for gives_up in (True, False):
             with t.subTest('a key that quits', gives_up=gives_up):
                 form = receiving_form()
-                form._gives_up.return_value = gives_up
+                form._question.gives_up.return_value = gives_up
                 set_mark(form, 'broken', (form_field(), (3, 3)))
 
                 ret = form._receive(form_field(), ctrl_c)
@@ -330,7 +330,7 @@ class ReceiveTests(TestCase):
                 t.assertIs(ret, False)
                 t.assertEqual(form._quit.call_count, int(gives_up))
                 t.assertIsNone(mark(form, 'broken'))
-                form._gives_up.assert_called_once_with(
+                form._question.gives_up.assert_called_once_with(
                     'quit',
                     'a change is not saved: press ctrl+c again to quit '
                     'without it',
@@ -388,7 +388,7 @@ class ReceiveTests(TestCase):
                 ret = form._receive(form_field(), event)
 
                 t.assertIs(ret, expected)
-                form._gives_up.assert_not_called()
+                form._question.gives_up.assert_not_called()
 
         # A key for another screen, or older than the form, does nothing.
         for name, is_active, shown_at in (

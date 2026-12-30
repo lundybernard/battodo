@@ -35,7 +35,7 @@ LOST = (
 )
 # The place in a form of each mark that a test sets or reads.
 _MARKS = {
-    'asked': '_asked',
+    'asked': '_question._action',
     'broken': '_line_break._place',
     'ends': '_line_break.is_possible',
     'to_stay': '_sent_to_stay',
@@ -125,27 +125,6 @@ class ActionTests(TestCase):
                     t.assertIs(ret, True)
 
 
-class TakeBackTests(TestCase):
-    """Unit tests for battodo.tui.forms.FormScreen._take_back."""
-
-    @patch('battodo.tui.forms.FormScreen._say', autospec=True)
-    def test__take_back(t, say: Mock) -> None:
-        form = form_screen()
-        no_hint = [call(form, '')]
-        for name, asked, calls in (
-            ('a question', 'quit', no_hint),
-            ('no question', '', []),
-        ):
-            with t.subTest(name):
-                say.reset_mock()
-                form._asked = asked
-
-                form._take_back()
-
-                t.assertEqual(form._asked, '')
-                t.assertEqual(say.mock_calls, calls)
-
-
 def receiving_form(role: Role = Role.PASS) -> Any:
     """A form that shows a hint, and whose next key has this role.
 
@@ -169,7 +148,6 @@ def receiving_form(role: Role = Role.PASS) -> Any:
         '_copy',
         '_send',
         '_drop_question',
-        '_gives_up',
         '_quit',
         'action_leave',
         'action_send',
@@ -177,6 +155,7 @@ def receiving_form(role: Role = Role.PASS) -> Any:
     ):
         setattr(form, name, create_autospec(getattr(form, name)))
     form._line_break.meet = create_autospec(form._line_break.meet)
+    form._question.gives_up = create_autospec(form._question.gives_up)
     form._copy.return_value = False
     form._keys.follows_missed.return_value = False
     return form
