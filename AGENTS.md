@@ -20,7 +20,7 @@ project template, so its design rules are stricter than its size suggests.
 - `battodo/tui/`: the terminal UI. Only `app.py`, `command_line.py`,
   `fields_pane.py`, `form_box.py`, `form_event.py`, `form_field.py`,
   `form_help.py`, `form_rows.py`, `forms.py`, `fresh_screen.py`,
-  `help_pane.py`, `history_pane.py`, `page_screen.py`,
+  `help_pane.py`, `history_pane.py`, `page_screen.py`, `pane_screen.py`,
   `question_screen.py`, `screens.py`, `task_screen.py` and `task_text.py`
   import Textual.
   `tui.tcss` holds the colours and the boxes of the widgets, and `COLUMNS` in
@@ -32,9 +32,11 @@ project template, so its design rules are stricter than its size suggests.
   `TABLE` in `key_table.py` holds the keys of each action. No other module
   names a key that can change: a binding takes its row by `bound`, a guard by
   `names`, and a hint by `said`. A new command is one row of `COMMANDS` in
-  `key_table.py`, one entry in `_commands` of each page that takes it, and of
-  `FormScreen` if the forms take it, and one row of `PINNED_COMMANDS` in
-  `tests/pinned_keys.py`. `FORM_HELP_COMMANDS` names the commands that act in
+  `key_table.py`, one entry for each page that takes it, and one row of
+  `PINNED_COMMANDS` in `tests/pinned_keys.py`. The entry stands in `_commands`
+  of a screen class, `FormScreen` included, in `commands` of a pane, or in
+  `_COMMANDS` of `pane_screen.py` for every pane.
+  `FORM_HELP_COMMANDS` names the commands that act in
   the help of a form. A command with a line of its own in the help also
   has that line in `test_commands` and its row in `test_shipped_commands` of
   `tests/tui/help_test.py`, and the line in `HELP` of `tests/tui/look_test.py`.
@@ -363,6 +365,7 @@ neither reason can go stale, and nothing reports it.
   | Every screen, its keys | `rebind`, `shipped_keys`, `go_up` |
   | Every screen, its bottom row | `bottom_row`, `shipped_keys`, `look` |
   | Every screen, its parts without an application | `fresh_screen` |
+  | History and help, their tables without an application | `pane_screen` |
   | Every screen, the line of a key: too soon, or what it did | `wait_hint` |
   | Every screen, its last row | `message_row`, `message_line`, `message_text` |
   | Every page, its command line | `command_line`, `command_guard` |
@@ -375,8 +378,8 @@ neither reason can go stale, and nothing reports it.
   `form_rows.py`, `form_steps.py`, `forms.py`, `held_key.py`, `help_page.py`
   and `line_key.py`. Every screen
   depends on `app.py`, `fresh_screen.py`, `key_table.py`, `keys.py`,
-  `labels.py`, `page_screen.py` and `tui.tcss`, so the task `tui` tests a
-  change of one of these.
+  `labels.py`, `page_screen.py`, `pane_screen.py` and `tui.tcss`, so the task
+  `tui` tests a change of one of these.
 - A driven test presses literal keys: `todo_app` gives the program the keys
   of `tests/pinned_keys.py`, so a change of a key in `TABLE` fails none of
   these tests. The keys in `fixed` have no pin. A test outside
@@ -385,7 +388,10 @@ neither reason can go stale, and nothing reports it.
   fails only `bottom_row_test` and `look_test`.
   A new action adds a row to `TABLE`, to `PINNED`, to `PAGES` in
   `tests/tui/shipped_keys_test.py` and to `README.md`, and, on the task page,
-  to `HELP` in `tests/tui/look_test.py`. `todo_app` also gives the program the
+  to `HELP` in `tests/tui/look_test.py`. On a page in a pane, a new action also
+  adds its entry to `actions` of the pane, and its row to `_ROWS` in
+  `pane_screen.py` if the row is not there.
+  `todo_app` also gives the program the
   labels, headings and headlines of `battodo/tui/tests/pinned_labels.py`, and
   a unit test takes them by `pin_labels`. A change of a label changes its row
   in `LABELS` and in `LabelsTests.test_text`. A new label adds a row to both

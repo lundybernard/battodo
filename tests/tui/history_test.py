@@ -41,8 +41,8 @@ EVENTS = """\
             Priority  3"""
 
 
-class HistoryScreenTests(IsolatedAsyncioTestCase):
-    """End-to-end tests for battodo.tui.history_pane.HistoryScreen."""
+class HistoryPaneTests(IsolatedAsyncioTestCase):
+    """End-to-end tests for battodo.tui.history_pane.HistoryPane."""
 
     maxDiff = None
 

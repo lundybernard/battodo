@@ -5,11 +5,12 @@ from typing import ClassVar
 from textual.binding import BindingType
 
 from .fresh_screen import bound, wait_hint
-from .history_pane import HistoryScreen
+from .history_pane import HistoryPane
 from .key_table import TABLE, said
 from .models import TaskKey
 from .outcome import Outcome
 from .page_screen import BACK, HELP, PageScreen
+from .pane_screen import PaneScreen
 from .session import Session
 from .task_page import OutlineLine, TaskPage
 from .task_text import TaskPane, TaskText
@@ -266,9 +267,8 @@ class TaskScreen(PageScreen):
         if not self.is_active:
             return
         if task_id:
-            self.app.push_screen(
-                HistoryScreen(self._session, task_id, is_subtask=is_subtask)
-            )
+            pane = HistoryPane(self._session, task_id, is_subtask=is_subtask)
+            self.app.push_screen(PaneScreen(self._session, pane))
         else:
             holder = 'subtask' if is_subtask else 'task'
             self._message_row.say(_NO_HISTORY.format(holder=holder))

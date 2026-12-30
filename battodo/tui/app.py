@@ -25,6 +25,7 @@ from .labels import DAY_WIDTH, LABEL_WIDTH
 from .managing_page import ManagingPage
 from .outcome import Change, Outcome
 from .page_screen import HelpAsked, PageScreen, key_text
+from .pane_screen import PaneScreen
 from .question_page import QuestionPage
 from .question_screen import QuestionScreen
 from .reopen_page import ReopenPage
@@ -36,6 +37,8 @@ from .text import one_line
 
 # A change that a key can start without a form.
 C = TypeVar('C', Closing, Reopening)
+# A page of either kind of screen.
+_Page = PageScreen | PaneScreen
 
 
 class TodoApp(App[None]):
@@ -135,7 +138,7 @@ class TodoApp(App[None]):
             event.prevent_default()
         elif isinstance(self._top, TaskScreen):
             self._guard_tick(event, self._top)
-        elif isinstance(self._top, QuestionScreen | PageScreen):
+        elif isinstance(self._top, QuestionScreen | _Page):
             self._top.accept()
 
     def _keep_stray(self, key: Key) -> None:
@@ -149,15 +152,15 @@ class TodoApp(App[None]):
         if isinstance(self._top, FormScreen):
             self._top.note_stray(key.time)
         elif (
-            isinstance(self._top, PageScreen)
+            isinstance(self._top, _Page)
             and key.key not in self._top.active_bindings
         ):
             self._stray_key = key
 
     @property
-    def _command_page(self) -> PageScreen | None:
+    def _command_page(self) -> _Page | None:
         """The highest screen, if it is a page with an open command line."""
-        if isinstance(self._top, PageScreen) and self._top.is_commanding:
+        if isinstance(self._top, _Page) and self._top.is_commanding:
             return self._top
         return None
 
@@ -198,7 +201,8 @@ class TodoApp(App[None]):
         saved a form did something.
         """
         if not (
-            isinstance(self._top, CommandScreen) and self._top.is_commanding
+            isinstance(self._top, CommandScreen | PaneScreen)
+            and self._top.is_commanding
         ):
             self._stray_key = self._command_enter or self._stray_key
             self._command_enter = None
@@ -212,7 +216,7 @@ class TodoApp(App[None]):
             REPEAT if last.key == key.key else QUIET
         )
 
-    async def _type_command(self, key: Key, page: PageScreen) -> None:
+    async def _type_command(self, key: Key, page: _Page) -> None:
         """Give a key to the command line, and run the command that it ends.
 
         The next key waits for the action, so after `:x` it acts on the page
@@ -244,7 +248,7 @@ class TodoApp(App[None]):
     def on_paste(self, event: Paste) -> None:
         """Keep a paste as a text, so no key ticks right after it."""
         self._tick_keys.note_text(event.time)
-        if isinstance(self._top, PageScreen):
+        if isinstance(self._top, _Page):
             self._top.refuse_paste()
 
     @property
@@ -469,9 +473,12 @@ class TodoApp(App[None]):
             # The screen below shows itself.
             self.pop_screen()
             self._leave_gone_task()
-            if page and isinstance(self._top, PageScreen):
+            # No pane asks for a write, so no command moves from one.
+            if isinstance(page, PageScreen) and isinstance(
+                self._top, PageScreen
+            ):
                 self._top.take_over(page)
-        elif isinstance(self.screen, PageScreen | FormScreen):
+        elif isinstance(self.screen, _Page | FormScreen):
             self.screen.show()
 
     def _leave_gone_task(self) -> None:

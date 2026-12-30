@@ -24,7 +24,7 @@ from .annotation import Annotation
 from .closing import Closing
 from .command_line import CommandScreen
 from .edit import Edit
-from .fresh_screen import FreshScreen, bound
+from .fresh_screen import bound
 from .history_page import INDENT
 from .key_table import TABLE, entry_keys, names, said
 from .labels import HEADINGS
@@ -301,7 +301,8 @@ class KeyFooter(Footer):
 
     def _entries(self, actions: Mapping[str | None, str]) -> ComposeResult:
         """An entry for each action of the row that has a key now."""
-        for row in cast(FreshScreen[Any], self.screen).bottom_row:
+        # Each screen of the program has a `bottom_row`.
+        for row in cast(Any, self.screen).bottom_row:
             if row in actions:
                 yield self._entry(row, actions[row])
 

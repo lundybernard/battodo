@@ -349,6 +349,7 @@ omit = [
     "battodo/tui/help_pane.py",
     "battodo/tui/history_pane.py",
     "battodo/tui/page_screen.py",
+    "battodo/tui/pane_screen.py",
     "battodo/tui/question_screen.py",
     "battodo/tui/screens.py",
     "battodo/tui/task_screen.py",

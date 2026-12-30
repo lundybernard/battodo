@@ -1,10 +1,9 @@
-"""The screen of the history of one task: a widget module, as `screens.py` is."""
+"""The pane of the history of one task: a widget module, as `screens.py` is."""
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from typing import ClassVar
 
 from textual.app import ComposeResult
-from textual.binding import BindingType
 from textual.containers import Vertical
 from textual.content import Content
 from textual.widgets import Static
@@ -13,52 +12,39 @@ from .history_page import EventBlock, HistoryPage
 from .labels import DAY_WIDTH
 from .models import with_notices
 from .page_screen import (
-    BACK,
-    HELP,
     TONES,
     Banner,
     IndentedText,
     Line,
-    PageScreen,
     TextScroll,
     marked_line,
 )
 from .session import Session
 
 
-class HistoryScreen(PageScreen):
+class HistoryPane(Vertical):
     """Each event of one task, open or closed. No key here writes."""
 
-    BINDINGS: ClassVar[list[BindingType]] = [BACK, HELP]
-
+    # The page: a row of `BOTTOM_ROWS`, and a heading in `help_page.py`.
     kind = 'history'
-    _pane: 'HistoryPane'
+    # What the key of each row does: a method of the pane, or of the screen.
+    actions: ClassVar[Mapping[str, str]] = {
+        'read_again': 'screen.read_again',
+        'banner_down': 'screen.scroll_banner(1)',
+        'banner_up': 'screen.scroll_banner(-1)',
+        'back': 'screen.leave',
+        'help': 'screen.help',
+    }
+    # The commands that are not the same on every page.
+    commands: ClassVar[Mapping[str, str]] = {'show_help': 'screen.help'}
 
     def __init__(
         self, session: Session, task_id: str, *, is_subtask: bool
     ) -> None:
-        super().__init__(session)
-        self._pane = HistoryPane()
+        super().__init__()
+        self._session = session
         self._task_id = task_id
         self._is_subtask = is_subtask
-
-    def show(self) -> None:
-        """Show the history of a new read of the journal."""
-        self._pane.show(self._page, self._session.notices)
-
-    @property
-    def _page(self) -> HistoryPage:
-        """The page of the history in a new read."""
-        return HistoryPage(
-            self._session.history(self._task_id), is_subtask=self._is_subtask
-        )
-
-
-class HistoryPane(Vertical):
-    """A page of events: its banner, its heading, and its blocks."""
-
-    def __init__(self) -> None:
-        super().__init__()
         self._banner = Banner()
         self._heading = Static(id='heading')
         self._events = EventScroll()
@@ -69,9 +55,20 @@ class HistoryPane(Vertical):
         yield self._heading
         yield self._events
 
-    def show(self, page: HistoryPage, notices: Iterable[str]) -> None:
+    def show(self) -> None:
+        """Show the history of a new read of the journal."""
+        self._fill(self._page)
+
+    @property
+    def _page(self) -> HistoryPage:
+        """The page of the history in a new read."""
+        return HistoryPage(
+            self._session.history(self._task_id), is_subtask=self._is_subtask
+        )
+
+    def _fill(self, page: HistoryPage) -> None:
         """Fill the widgets with `page`, below the notices of a write."""
-        self._banner.show(with_notices(notices, page.banner))
+        self._banner.show(with_notices(self._session.notices, page.banner))
         self._heading.update(Content(page.heading))
         self._events.show(page.blocks, page.note)
 

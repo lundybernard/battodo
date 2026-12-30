@@ -532,6 +532,7 @@ This table names the place of each kind of change in `battodo/tui/`:
 | the space between two columns | `GAP` in `models.py` |
 | the colour of one cell of a list | `tone=` in `COLUMNS`, a name in `TONES` |
 | the order of the parts of a page | `PageScreen.compose` in `page_screen.py` |
+| the order of the parts of a page in a pane | `compose` in `pane_screen.py` |
 | the order inside a page of lines | `LinePane.compose` in `screens.py` |
 | the order inside the page of a task | `compose` in `task_text.py` |
 | the order inside a form | `compose` in `fields_pane.py` |

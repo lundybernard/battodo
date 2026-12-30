@@ -4,6 +4,7 @@ No key there writes. A test of a time gives each key a time of its
 own, so it does not wait.
 """
 
+from typing import Any
 from unittest import IsolatedAsyncioTestCase
 
 from battodo.lock import SourceLock
@@ -149,3 +150,19 @@ class PageGuardTests(IsolatedAsyncioTestCase):
         first = ['j/↓', 'k/↑', 'g/home', 'G/end', ':']
         page = ['r', 'J', 'K', 'h/←/esc/q', '?']
         t.assertEqual(ret, [*first, *page, 'pgdn', 'pgup', '^q/^c'])
+
+    async def test_page_below(t) -> None:
+        # The highest screen is the help, and the actions are of the history.
+        for row in ('help', 'back'):
+            with t.subTest(row):
+                app = todo_app(t, t.source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press('j', 'enter', 'i')
+                    history: Any = app.screen
+                    await pilot.press('?')
+                    await history.action_act(row)
+                    await unchanged(pilot)
+                    ret = pages(app)
+
+                t.assertEqual(ret, [*TASK_PAGE, 'history', 'help'])
