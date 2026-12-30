@@ -110,3 +110,22 @@ class FieldsPane(Vertical):
         if self.screen.focused is None:
             # The terminal would give the focus back to the field.
             self.first_line()
+
+    def undo(self) -> str:
+        """Take the last edit of a line back."""
+        return self._step(self._rows.undo)
+
+    def _step(self, change: Callable[[], object]) -> str:
+        """Do `change`, and give the line that the rows keep of it.
+
+        A key that the user typed in a field can come after the terminal lost
+        the focus. No widget has the focus then, and the key does nothing.
+        """
+        if self.screen.focused is None:
+            return ''
+        change()
+        return self._rows.step_line
+
+    def redo(self) -> str:
+        """Repeat the edit that the last undo took back."""
+        return self._step(self._rows.redo)

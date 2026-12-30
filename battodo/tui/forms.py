@@ -717,21 +717,11 @@ class FormScreen(CommandScreen):
 
     def action_undo(self) -> None:
         """Take the last edit of a line back."""
-        self._step(self._rows.undo)
+        self._report(self._fields.undo())
 
     def action_redo(self) -> None:
         """Repeat the edit that the last undo took back."""
-        self._step(self._rows.redo)
-
-    def _step(self, change: Callable[[], object]) -> None:
-        """Do `change`, and show the line that the rows keep of it.
-
-        A key that the user typed in a field can come after the terminal lost
-        the focus. No widget has the focus then, and the key does nothing.
-        """
-        if self.focused is not None:
-            change()
-            self._say(self._rows.step_line)
+        self._report(self._fields.redo())
 
     def _take_back(self) -> None:
         """Take the question back: the last key was no answer to it."""
