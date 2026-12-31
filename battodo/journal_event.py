@@ -41,26 +41,20 @@ class JournalEvent:
         return self.raw['type']
 
     @property
-    def completed_on(self) -> date | None:
-        """The day a close is for, or None where the record holds none."""
-        if self._raw_completed_on is None:
-            return None
-        return date.fromisoformat(self._raw_completed_on)
-
-    @property
-    def _raw_completed_on(self) -> str | None:
-        """The day as the record spells it. Absent reads as none."""
-        return self._payload.get('completed_on')
-
-    @property
     def day(self) -> date | None:
         """The day the entry is for, or None where the record holds none."""
-        raise NotImplementedError
+        if self._raw_day is None:
+            return None
+        return date.fromisoformat(self._raw_day)
 
     @property
     def _raw_day(self) -> str | None:
         """The day as the record spells it. Absent reads as none."""
-        raise NotImplementedError
+        # Old records of a close hold `completed_on`. Remove its read after
+        # the migration of the old records.
+        if self._payload.get('date') is None:
+            return self._payload.get('completed_on')
+        return self._payload['date']
 
     @property
     def occurred_at(self) -> datetime:

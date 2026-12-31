@@ -361,12 +361,11 @@ class HistoryEntry:
     def day(self) -> date:
         """The day the event is for.
 
-        The `completed_on` of a completion or a scratch. The local day
-        of `occurred_at` for any other event, and for a close that
-        predates `completed_on`.
+        The day that the record holds, or else the local day of
+        `occurred_at`.
         """
         return (
-            self._event.completed_on
+            self._event.day
             or self._event.occurred_at.astimezone(self._zone).date()
         )
 
