@@ -285,6 +285,25 @@ class TaskPaneTests(TestCase):
                 t.pane, t.pane._explain_tall_line
             )
 
+    def test_opens_form(t) -> None:
+        for label, line, outline, expected in (
+            ('an open subtask', t.line, ('a line',), True),
+            ('a task without a subtask', None, (), True),
+            (
+                'a subtask that the text does not show',
+                None,
+                ('a line',),
+                False,
+            ),
+        ):
+            with t.subTest(label):
+                t.text.subtask = line
+                t.page.outline = outline
+
+                ret = t.pane.opens_form
+
+                t.assertIs(ret, expected)
+
     @patch(f'{SRC}.TaskPane.screen', new_callable=PropertyMock)
     @patch(f'{SRC}.TaskPane.is_attached', new_callable=PropertyMock)
     def test__explain_tall_line(t, is_attached: Mock, screen: Mock) -> None:
