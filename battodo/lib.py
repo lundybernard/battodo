@@ -739,7 +739,8 @@ def annotate_item(
     Returns
     -------
     TaskReceipt
-        The task, its line as written, and the file that holds it.
+        The task, its line as written, the file that holds it, and the
+        day given.
 
     Raises
     ------
@@ -762,7 +763,7 @@ def annotate_item(
         if exact_id:
             task.selection.require_id()
         annotation = task.annotate(checked, day=day, author=author)
-        return TaskReceipt.from_write(annotation, [annotation.entry])
+        return TaskReceipt.from_write(annotation, [annotation.entry], day)
 
 
 def create_list(
