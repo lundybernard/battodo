@@ -98,6 +98,10 @@ class ReplacementTests(TestCase):
             )
             t.assertIsNone(caught.exception.field)
 
+        with t.subTest('a byte that is not UTF-8, and its error handler'):
+            rp = Replacement(PATH, 'caf\udce9', errors='surrogateescape')
+            rp.refuse_unencodable()
+
     @patch('builtins.open', autospec=True)
     def test__create(t, opened: MagicMock) -> None:
         opened.return_value = t.handle
@@ -109,7 +113,11 @@ class ReplacementTests(TestCase):
 
             t.assertIs(ret, t.handle)
             opened.assert_called_once_with(
-                t.temporary, 'x', encoding='utf-8', opener=None
+                t.temporary,
+                'x',
+                encoding='utf-8',
+                errors='strict',
+                opener=None,
             )
 
         with t.subTest('a file to replace: its owner alone has access'):
@@ -120,7 +128,26 @@ class ReplacementTests(TestCase):
 
             t.assertIs(ret, t.handle)
             opened.assert_called_once_with(
-                t.temporary, 'x', encoding='utf-8', opener=_open_private
+                t.temporary,
+                'x',
+                encoding='utf-8',
+                errors='strict',
+                opener=_open_private,
+            )
+
+        with t.subTest('the error handler of the caller'):
+            opened.reset_mock()
+            t.rp._errors = 'surrogateescape'
+            t.rp._old_status = None
+
+            t.rp._create()
+
+            opened.assert_called_once_with(
+                t.temporary,
+                'x',
+                encoding='utf-8',
+                errors='surrogateescape',
+                opener=None,
             )
 
     @patch(f'{SRC}.replace', autospec=True)

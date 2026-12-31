@@ -17,11 +17,16 @@ class Replacement:
     """The new text of a whole file.
 
     A reader of the file finds the old text or the new text, never a part.
+    `errors` is the error handler of the encoding. With `surrogateescape`, a
+    byte that is not UTF-8 goes back as the caller read it.
     """
 
-    def __init__(self, path: Path, text: str) -> None:
+    def __init__(
+        self, path: Path, text: str, *, errors: str = 'strict'
+    ) -> None:
         self._path = path
         self._text = text
+        self._errors = errors
 
     def write(self) -> None:
         """Write a temporary file beside the file, then rename it over it.
@@ -52,7 +57,7 @@ class Replacement:
             The text cannot be encoded. The error names the file.
         """
         try:
-            self._text.encode()
+            self._text.encode(errors=self._errors)
         except UnicodeEncodeError as error:
             raise RefusalError(
                 f"cannot write '{self._path}': {error}"
@@ -68,6 +73,7 @@ class Replacement:
             self._temporary,
             'x',
             encoding='utf-8',
+            errors=self._errors,
             opener=_open_private if self._old_status else None,
         )
 
