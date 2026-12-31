@@ -134,6 +134,7 @@ class ActionTests(TestCase):
             ('a key that waits', chain.from_iterable(_WAITING.values())),
             ('a command', FormScreen._commands.values()),
             ('a binding', SCREEN_ACTIONS.values()),
+            ('a key that no line got', ('next_field',)),
         ):
             for action in table:
                 with t.subTest(label, action=action):

@@ -15,7 +15,7 @@ from textual.widget import Widget
 
 from .command_line import CommandScreen
 from .fields_pane import FieldsPane
-from .form_event import is_quit, key_name
+from .form_event import KeyEvent, PasteEvent, is_quit, key_name
 from .form_field import FormRow
 from .form_help import FormHelp
 from .form_page import FormPage
@@ -215,11 +215,11 @@ class FormScreen(CommandScreen):
         if self._takes_alone(event):
             self._rows[0].takes(event)
         else:
-            event.stop()
             self._key_path.keep_stray(event)
             if self.focused is None and self.is_fresh(event):
                 self._question.take_back()
-                self.action_next_field()
+                self.run('next_field')
+            event.stop()
 
     def on_paste(self, event: Paste) -> None:
         """Give an open command line, or the help, a paste that no line got.
@@ -234,7 +234,7 @@ class FormScreen(CommandScreen):
         """Whether the form takes a key that no line and no field got."""
         return (
             self._kept.is_open
-            or self._help.is_open
+            or self._key_path.takes_all
             or is_quit(key)
             or self._key_path.takes_command(key)
         )
@@ -265,7 +265,7 @@ class FormScreen(CommandScreen):
         `KeyPath` does so for a paste and for a key that quits: the key still
         quits if the form closes.
         """
-        is_typed = isinstance(event, Key) and not is_quit(event)
+        is_typed = isinstance(event, KeyEvent) and not is_quit(event)
         if is_typed and self._keys.ends_wait(event.time):
             self._key_wait.act()
 
@@ -281,7 +281,7 @@ class FormScreen(CommandScreen):
             self._drop_kept()
             return False
         self._kept.add(event)
-        if isinstance(event, Paste):
+        if isinstance(event, PasteEvent):
             self._kept.cut()
         if self._kept.is_cut:
             self._drop_kept()
@@ -293,7 +293,7 @@ class FormScreen(CommandScreen):
         """Lose each key that still waits, and keep no more of them."""
         lost = self._kept.end()
         for event in lost:
-            if isinstance(event, Key):
+            if isinstance(event, KeyEvent):
                 self._note(event)
             self._key_path.lose(event)
         if lost:
@@ -630,9 +630,9 @@ class FormScreen(CommandScreen):
         if self._key_path.take(row, event):
             await self._go_on(row, event)
         ends = key_name(event) in names('end_line')
-        if self._question.is_open or (ends and self.is_commanding):
+        if self._question.is_open or (ends and self._prompt.is_open):
             # The user did not see the question before the next key.
-            self.close_command()
+            self._prompt.close()
             self._question.take_back()
             self._kept.cut()
             self._say_lost()
@@ -644,10 +644,15 @@ class FormScreen(CommandScreen):
         Each key acts here at once, so no letter overtakes a key with a
         binding.
         """
-        binding = self.active_bindings.get(key_name(event))
-        if isinstance(event, Key) and event.is_printable:
+        if isinstance(event, KeyEvent) and event.is_printable:
             row.put(event.character or '')
-        elif binding:
+        else:
+            await self.run_key(key_name(event))
+
+    async def run_key(self, name: str) -> None:
+        """Do at once what a binding gives the key `name`, if one does."""
+        binding = self.active_bindings.get(name)
+        if binding:
             await self.app.run_action(binding.binding.action, binding.node)
 
     def _wait_for_paint(self, *, asks: bool = True) -> None:
