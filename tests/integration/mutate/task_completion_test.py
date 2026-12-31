@@ -86,7 +86,7 @@ class TaskCompletionTests(TestCase):
                         ],
                     },
                     'ancestry': 'A recurring task',
-                    'completed_on': '2026-08-08',
+                    'date': '2026-08-08',
                 },
             )
 

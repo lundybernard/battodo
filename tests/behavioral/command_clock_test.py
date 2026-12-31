@@ -52,7 +52,7 @@ class CommandClockTests(TestCase):
                 t.assertEqual(
                     ret.entries, (f'{day} | a-list | DONE | A task',)
                 )
-                t.assertEqual(payload['completed_on'], day)
+                t.assertEqual(payload['date'], day)
 
     def test_day_of_an_add(t) -> None:
         """A new task carries the local day as its add date."""

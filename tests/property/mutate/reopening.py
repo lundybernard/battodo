@@ -317,11 +317,11 @@ def named_close(before: Source, selector: str) -> dict[str, Any]:
     if len(named) > 1:
         newest = sorted(
             named,
-            key=lambda each: (each['payload']['completed_on'], each['seq']),
+            key=lambda each: (each['payload']['date'], each['seq']),
             reverse=True,
         )
         lines = ''.join(
-            f'\n{closed_id(each)}  {each["payload"]["completed_on"]}'
+            f'\n{closed_id(each)}  {each["payload"]["date"]}'
             f'  {each["payload"]["snapshot"]["title"]}'
             for each in newest
         )

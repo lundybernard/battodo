@@ -49,7 +49,7 @@ class DoneRecurrenceTests(TestCase):
             '"snapshot": {"title": "A last open step", "done": false, '
             '"fields": {"ID": "ls01ab"}, "list": "a-list"}, '
             '"ancestry": "A chore > A last open step", '
-            '"attrs": {"a_key": "1"}, "completed_on": "2026-08-05"}'
+            '"attrs": {"a_key": "1"}, "date": "2026-08-05"}'
         )
         chore = (
             '{"delta": {"done": [false, true], "DUE": [null, "2026-08-12"], '
@@ -60,7 +60,7 @@ class DoneRecurrenceTests(TestCase):
             '"fields": {"ID": "cs01ab"}}, '
             '{"title": "A last open step", "done": false, '
             '"fields": {"ID": "ls01ab"}}], "list": "a-list"}, '
-            '"ancestry": "A chore", "completed_on": "2026-08-05"}'
+            '"ancestry": "A chore", "date": "2026-08-05"}'
         )
         t.assertEqual(ret, (log, '', 0))
         t.assertEqual(
@@ -89,7 +89,7 @@ class DoneRecurrenceTests(TestCase):
             '"snapshot": {"title": "A last open step", "done": false, '
             '"fields": {"ID": "ls01ab"}, "list": "a-list"}, '
             '"ancestry": "A chore > A last open step", '
-            '"completed_on": "2026-08-05"}'
+            '"date": "2026-08-05"}'
         )
         t.assertEqual(ret, (log, '', 0))
         t.assertEqual(

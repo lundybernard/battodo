@@ -454,7 +454,7 @@ class LogEntryTests(TestCase):
                 'list': 'a-list',
             },
             'ancestry': 'A task > A subtask of it',
-            'completed_on': '2026-08-08',
+            'date': '2026-08-08',
         }
         t.le = LogEntry(Event('TaskCompleted', 'task/zz01ab', t.payload))
 

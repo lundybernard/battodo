@@ -52,7 +52,7 @@ class CloseRecordTests(TestCase):
             '"snapshot": {"title": "Its only step", "done": false, '
             '"fields": {"ID": "st01ab"}, "list": "a-list"}, '
             '"ancestry": "A chore > Its only step", '
-            '"attrs": {"note": "a note"}, "completed_on": "2026-08-05"}'
+            '"attrs": {"note": "a note"}, "date": "2026-08-05"}'
         )
         chore = (
             '{"delta": {"done": [false, true], '
@@ -63,7 +63,7 @@ class CloseRecordTests(TestCase):
             '"ADDED": "2026-07-01", "ID": "ch01ab"}, '
             '"children": [{"title": "Its only step", "done": false, '
             '"fields": {"ID": "st01ab"}}], "list": "a-list"}, '
-            '"ancestry": "A chore", "completed_on": "2026-08-05"}'
+            '"ancestry": "A chore", "date": "2026-08-05"}'
         )
         t.assertEqual(ret, (entries, '', 0))
         t.assertEqual(
@@ -113,7 +113,7 @@ class CloseRecordTests(TestCase):
             f'{done}{{"title": "An inner step", "done": false, '
             '"fields": {}, "list": "a-list"}, '
             '"ancestry": "A chore > An outer step > An inner step", '
-            '"completed_on": "2026-08-05"}'
+            '"date": "2026-08-05"}'
         )
         outer = (
             f'{done}{{"title": "An outer step", "done": false, '
@@ -121,7 +121,7 @@ class CloseRecordTests(TestCase):
             '"children": [{"title": "An inner step", "done": false, '
             '"fields": {"ID": "in01ab"}}], "list": "a-list"}, '
             '"ancestry": "A chore > An outer step", '
-            '"completed_on": "2026-08-05"}'
+            '"date": "2026-08-05"}'
         )
         chore = (
             f'{done}{{"title": "A chore", "done": false, "fields": {{}}, '
@@ -130,7 +130,7 @@ class CloseRecordTests(TestCase):
             '"fields": {"ID": "ou02cd", "LOE": "1"}, '
             '"children": [{"title": "An inner step", "done": false, '
             '"fields": {"ID": "in01ab"}}]}], "list": "a-list"}, '
-            '"ancestry": "A chore", "completed_on": "2026-08-05"}'
+            '"ancestry": "A chore", "date": "2026-08-05"}'
         )
         t.assertEqual(ret, (entries, '', 0))
         t.assertEqual(
@@ -188,7 +188,7 @@ class CloseRecordTests(TestCase):
             '"children": [{"title": "An inner step", "done": false, '
             '"fields": {"REPEAT": "1w"}}], "list": "a-list"}, '
             '"ancestry": "A chore > Its only step", '
-            '"attrs": {"note": "a note"}, "completed_on": "2026-08-05"}'
+            '"attrs": {"note": "a note"}, "date": "2026-08-05"}'
         )
         t.assertEqual(ret, (entry, '', 0))
         t.assertEqual(

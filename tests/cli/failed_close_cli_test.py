@@ -69,6 +69,6 @@ class FailedCloseTests(TestCase):
 def closed_on(source: Path) -> list[date]:
     """The day of each close that the journal of `source` holds."""
     return [
-        date.fromisoformat(event['payload']['completed_on'])
+        date.fromisoformat(event['payload']['date'])
         for event in Journal(source).events
     ]

@@ -883,7 +883,7 @@ class TaskCompletionTests(TestCase):
             delta=sentinel.delta,
             path='a path',
             attrs={'a_key': 'a value'},
-            details={'completed_on': '2026-08-01'},
+            day=GIVEN_DAY,
         )
         t.assertIs(ret, task_event.return_value.event)
 

@@ -98,7 +98,7 @@ def completed(
         }
         if attrs and each is ancestry:
             payload['attrs'] = attrs
-        payload['completed_on'] = on.isoformat()
+        payload['date'] = on.isoformat()
         stream = ids[node.raw_index]
         events.append(
             Appended('TaskCompleted', f'task/{stream}', payload, file)
@@ -136,7 +136,7 @@ def scratched(
     }
     if attrs:
         payload['attrs'] = attrs
-    payload['completed_on'] = on.isoformat()
+    payload['date'] = on.isoformat()
     event = Appended('TaskScratched', f'task/{task_id}', payload, file)
     lists = {**before.lists, file: doc.text}
     log = appended(before.log, [entry])
