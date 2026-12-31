@@ -330,5 +330,11 @@ still refuses with "nothing to update", and `--list` that names the list
 of the task is no change: an unchanged result writes nothing. On a
 closed task, an update with no change reopens the task unchanged.
 
+> Amended 2026-12-31 by [ADR 0063](../0063-update-takes-a-day.md): an
+> update of an open task with no change writes its event where it carries
+> attributes, and refuses where it carries none. `update --date` puts
+> `date` on the event of the task, and on the event of each task that a
+> reopen opens.
+
 **History.** A `TaskUpdated` whose delta turns `done` to false is an
 entry of `history`, with its day and its attributes.

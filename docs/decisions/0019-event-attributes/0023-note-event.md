@@ -73,3 +73,11 @@ journal timestamp dates it, as it dates every event.
   then the note.
 - The date of a note is the time the command ran. A user cannot
   backdate a note.
+
+## Amendment — 2026-12-31
+
+[ADR 0063](../0063-update-takes-a-day.md) accepts the option "An update
+that carries only attributes" for a change of state. A `TaskUpdated` can
+thus hold an empty delta. The note event stays as this decision has it,
+and `note` still takes no `--date`. A note on an `update` takes the day
+of that update.
