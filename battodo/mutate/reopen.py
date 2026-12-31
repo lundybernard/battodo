@@ -1,5 +1,6 @@
 """The write that opens a closed task again."""
 
+from datetime import date
 from functools import cached_property
 from pathlib import Path
 from typing import Any
@@ -34,11 +35,13 @@ class Reopen:
         supplied: SuppliedEdit,
         attrs: dict[str, str] | None = None,
         with_subtasks: bool = False,
+        day: date | None = None,
     ) -> None:
         self._task = task
         self._supplied = supplied
         self._attrs = attrs
         self._with_subtasks = with_subtasks
+        self._day = day
         self.warnings: tuple[str, ...] = ()
 
     def write(self, author: Author) -> None:
@@ -277,12 +280,14 @@ class OpenedTask:
         list_name: str,
         delta: dict[str, list[Any]] | None = None,
         attrs: dict[str, str] | None = None,
+        day: date | None = None,
     ) -> None:
         self._ancestry = ancestry
         self._task_id = task_id
         self._list_name = list_name
         self._raw_delta = delta
         self._attrs = attrs
+        self._day = day
 
     @property
     def event(self) -> Event:

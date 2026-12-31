@@ -210,6 +210,7 @@ class Task:
         edit: SuppliedEdit,
         attrs: dict[str, str] | None = None,
         with_subtasks: bool = False,
+        day: date | None = None,
         *,
         author: Author,
     ) -> Update:
@@ -256,6 +257,7 @@ class Task:
         edit: SuppliedEdit,
         attrs: dict[str, str] | None = None,
         with_subtasks: bool = False,
+        day: date | None = None,
         *,
         author: Author,
     ) -> Reopen:

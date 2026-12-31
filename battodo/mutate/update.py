@@ -1,5 +1,6 @@
 """The write that edits a task or moves it to another list."""
 
+from datetime import date
 from functools import cached_property
 from pathlib import Path
 from typing import Any
@@ -34,11 +35,13 @@ class Update:
         supplied: SuppliedEdit,
         attrs: dict[str, str] | None = None,
         with_subtasks: bool = False,
+        day: date | None = None,
     ) -> None:
         self._task = task
         self._supplied = supplied
         self._attrs = attrs
         self._with_subtasks = with_subtasks
+        self._day = day
         self.warnings: tuple[str, ...] = ()
 
     def write(self, author: Author) -> None:

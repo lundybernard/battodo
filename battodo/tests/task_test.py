@@ -206,25 +206,26 @@ class TaskTests(TestCase):
         # The write is the one member, so a read of the entry raises.
         update.return_value = Mock(spec=['write'])
 
-        with t.subTest('default parameters: no attributes, no subtasks'):
+        with t.subTest('default parameters: no attributes, subtasks or day'):
             ret = t.tk.update(sentinel.edit, author=sentinel.author)
 
             t.assertEqual(
                 update.mock_calls,
                 [
-                    call(t.tk, sentinel.edit, None, False),
+                    call(t.tk, sentinel.edit, None, False, None),
                     call().write(sentinel.author),
                 ],
             )
             t.assertIs(ret, update.return_value)
 
-        with t.subTest('attributes and the subtasks: both reach the update'):
+        with t.subTest('the attributes, the subtasks, the day: all reach it'):
             update.reset_mock()
 
             ret = t.tk.update(
                 sentinel.edit,
                 sentinel.attrs,
                 sentinel.with_subtasks,
+                sentinel.day,
                 author=sentinel.author,
             )
 
@@ -236,6 +237,7 @@ class TaskTests(TestCase):
                         sentinel.edit,
                         sentinel.attrs,
                         sentinel.with_subtasks,
+                        sentinel.day,
                     ),
                     call().write(sentinel.author),
                 ],
@@ -252,7 +254,7 @@ class TaskTests(TestCase):
             t.assertEqual(
                 update.mock_calls,
                 [
-                    call(t.tk, sentinel.edit, None, False),
+                    call(t.tk, sentinel.edit, None, False, None),
                     call().write(sentinel.author),
                 ],
             )
@@ -274,25 +276,26 @@ class TaskTests(TestCase):
         # The write is the one member, so a read of the entry raises.
         reopen.return_value = Mock(spec=['write'])
 
-        with t.subTest('default parameters: no attributes, no subtasks'):
+        with t.subTest('default parameters: no attributes, subtasks or day'):
             ret = t.tk.reopen(sentinel.edit, author=sentinel.author)
 
             t.assertEqual(
                 reopen.mock_calls,
                 [
-                    call(t.tk, sentinel.edit, None, False),
+                    call(t.tk, sentinel.edit, None, False, None),
                     call().write(sentinel.author),
                 ],
             )
             t.assertIs(ret, reopen.return_value)
 
-        with t.subTest('attributes and the subtasks: both reach the reopen'):
+        with t.subTest('the attributes, the subtasks, the day: all reach it'):
             reopen.reset_mock()
 
             ret = t.tk.reopen(
                 sentinel.edit,
                 sentinel.attrs,
                 sentinel.with_subtasks,
+                sentinel.day,
                 author=sentinel.author,
             )
 
@@ -304,6 +307,7 @@ class TaskTests(TestCase):
                         sentinel.edit,
                         sentinel.attrs,
                         sentinel.with_subtasks,
+                        sentinel.day,
                     ),
                     call().write(sentinel.author),
                 ],

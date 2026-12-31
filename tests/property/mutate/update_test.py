@@ -13,6 +13,7 @@ from battodo.refusal import RefusalError
 from battodo.selector import SelectionError
 
 from ..task_test import LIST_FILE, Answer
+from .completion import supplied_day
 from .fields import (
     CLEARABLE_FIELDS,
     UPDATE_OPTIONS,
@@ -27,6 +28,7 @@ from .fields import (
 )
 from .inputs import (
     Attributes,
+    change_days,
     described,
     either,
     list_names,
@@ -88,6 +90,7 @@ class UpdateItemTests(TestCase):
         unnamed = Attributes(None, None)
         some_attributes = either(st.just(unnamed), supplied_attributes())
         given = data.draw(some_attributes)
+        day = data.draw(change_days())
         before = Source(lists, None, [])
         expected = foreseen(
             updated,
@@ -101,6 +104,7 @@ class UpdateItemTests(TestCase):
             selector,
             with_subtasks,
             reopen,
+            day,
         )
 
         with written(before) as directory:
@@ -116,6 +120,7 @@ class UpdateItemTests(TestCase):
                 list_name=list_name,
                 with_subtasks=with_subtasks,
                 reopen=reopen,
+                date=day,
             )
 
         t.assertEqual(ret, expected)
@@ -158,6 +163,7 @@ class UpdateItemTests(TestCase):
         selector = data.draw(list_selectors(lists))
         found = sought(lists, selector)
         given = data.draw(supplied_attributes())
+        day = data.draw(change_days())
         before = Source(lists, None, [])
         expected = foreseen(
             updated,
@@ -170,6 +176,8 @@ class UpdateItemTests(TestCase):
             None,
             selector,
             False,
+            True,
+            day,
         )
 
         with written(before) as directory:
@@ -181,6 +189,7 @@ class UpdateItemTests(TestCase):
                 selector=selector,
                 attrs=given.text,
                 note=given.note,
+                date=day,
             )
 
         t.assertEqual(ret, expected)
@@ -300,6 +309,7 @@ class UpdateItemTests(TestCase):
         unnamed = Attributes(None, None)
         some_attributes = either(st.just(unnamed), supplied_attributes())
         given = data.draw(some_attributes)
+        day = data.draw(change_days())
         expected = foreseen(
             updated,
             before,
@@ -311,6 +321,8 @@ class UpdateItemTests(TestCase):
             list_name,
             selector,
             with_subtasks,
+            True,
+            day,
         )
 
         with written(before) as directory:
@@ -325,6 +337,7 @@ class UpdateItemTests(TestCase):
                 note=given.note,
                 list_name=list_name,
                 with_subtasks=with_subtasks,
+                date=day,
             )
 
         t.assertEqual(ret, expected)
@@ -423,6 +436,7 @@ def updated(
     selector: str,
     with_subtasks: bool,
     reopen: bool = True,
+    day: str | None = None,
 ) -> 'Outcome':
     """The task with the named fields and title written over its own.
 
@@ -432,12 +446,13 @@ def updated(
     is no change, and so is a clear of a field it does not carry. An
     update with no change records its attributes, and refuses without
     them. A task with no id is given one.
-    The event carries the attributes. A top-level task bound for another
-    list takes its whole block there, last in the open section. An open
-    task refuses the subtasks of a reopen. With `reopen` False, only the id
-    of an open task names one.
+    The event carries the attributes and the day given. A top-level task
+    bound for another list takes its whole block there, last in the open
+    section. An open task refuses the subtasks of a reopen. With `reopen`
+    False, only the id of an open task names one.
     """
     attrs = attributes(given)
+    on = supplied_day('change date', day)
     fields = supplied(options, UPDATE_OPTIONS)
     if not selector.strip():
         # The update refuses a blank selector before it reads the edit.
@@ -455,6 +470,7 @@ def updated(
             given,
             list_name,
             with_subtasks,
+            day,
         )
     if with_subtasks:
         raise RefusalError(
@@ -532,6 +548,8 @@ def updated(
         payload['ancestry'] = path_of(ancestry)
     if attrs:
         payload['attrs'] = attrs
+    if on:
+        payload['date'] = on.isoformat()
     event = Appended('TaskUpdated', f'task/{task_id}', payload, name)
     after = Source(lists, before.log, journal(before, [event]))
     return Outcome(f'{entry}\n{SOURCE}/{name}', after)

@@ -12,7 +12,7 @@ from battodo.refusal import RefusalError
 from battodo.selector import SelectionError
 
 from ..task_test import Answer, descend
-from .completion import completed, scratched
+from .completion import completed, scratched, supplied_day
 from .fields import (
     DESCRIPTION_INDENT,
     INDENT,
@@ -197,6 +197,7 @@ def reopened(
     given: 'Attributes',
     list_name: str | None,
     with_subtasks: bool,
+    day: str | None = None,
 ) -> 'Outcome':
     """The closed task open again, and each closed task above it.
 
@@ -204,9 +205,11 @@ def reopened(
     subtasks, each closed subtask below it opens too. A task with no id
     takes a new one. Each task opens on a TaskUpdated of its own,
     outermost first, then the subtasks in file order. The event of the
-    named task carries the changes and the attributes.
+    named task carries the changes and the attributes. Every event
+    carries the day given.
     """
     attrs = attributes(given)
+    on = supplied_day('change date', day)
     fields = supplied(options, UPDATE_OPTIONS)
     values = changed(fields)
     closed = named_close(before, selector)
@@ -285,6 +288,8 @@ def reopened(
             payload['ancestry'] = path_of(each)
         if attrs and task is node:
             payload['attrs'] = attrs
+        if on:
+            payload['date'] = on.isoformat()
         events.append(
             Appended('TaskUpdated', f'task/{opened_id}', payload, file)
         )

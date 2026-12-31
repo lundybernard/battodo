@@ -152,11 +152,22 @@ def closing_day(day: str | None) -> date:
     RefusalError
         `day` is not an ISO date.
     """
+    return supplied_day('completion date', day) or TODAY
+
+
+def supplied_day(name: str, day: str | None) -> date | None:
+    """The day given, or None. `name` is what a refusal calls it.
+
+    Raises
+    ------
+    RefusalError
+        `day` is not an ISO date.
+    """
     if day is None:
-        return TODAY
+        return None
     read = parse_date(day)
     if read is None:
-        raise RefusalError(f'completion date must be an ISO date, not {day!r}')
+        raise RefusalError(f'{name} must be an ISO date, not {day!r}')
     return read
 
 

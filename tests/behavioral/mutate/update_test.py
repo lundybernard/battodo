@@ -54,6 +54,16 @@ class UpdateItemTests(TestCase):
                 ValueError,
                 nothing,
             ),
+            'a day alone, which names nothing to record': (
+                {'selector': 'ta01ab', 'date': '2026-07-22'},
+                ValueError,
+                nothing,
+            ),
+            'a day that does not read': (
+                {'selector': 'ta01ab', 'note': 'A note', 'date': 'x'},
+                ValueError,
+                "change date must be an ISO date, not 'x'",
+            ),
             'a value that does not read': (
                 {'selector': 'ta01ab', 'due': 'x'},
                 ValueError,
@@ -234,6 +244,31 @@ class UpdateItemTests(TestCase):
                 t.assertEqual(
                     event['payload']['attrs'], {'status': 'processing'}
                 )
+
+    def test_day(t) -> None:
+        """The event records the given day, and no day where none is given."""
+        cases = {
+            'a day before the add of the task': ('2026-06-22', '2026-06-22'),
+            'a day in the future': ('2027-01-04', '2027-01-04'),
+            'a day in another ISO form': ('20260722', '2026-07-22'),
+            'no day': (None, None),
+        }
+        for name, (given, recorded) in cases.items():
+            with t.subTest(name):
+                source = a_source(t)
+                conf: Any = configured({'source_dir': str(source)})
+
+                update_item(
+                    conf,
+                    TODAY_MORNING,
+                    front_end='cli',
+                    selector='ta01ab',
+                    attrs='status=processing',
+                    date=given,
+                )
+
+                (event,) = Journal(source).events
+                t.assertEqual(event['payload'].get('date'), recorded)
 
     def test_new_title(t) -> None:
         """A new title goes on the line before the fields."""

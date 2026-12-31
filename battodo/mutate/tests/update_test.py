@@ -597,6 +597,7 @@ class UpdateTests(TestCase):
         ancestry.return_value.nested_path = 'a path'
         t.up._task_id = Mock(spec=['value'], value='pp02cd')
         t.up._attrs = {'a_key': 'a value'}
+        t.up._day = sentinel.day
 
         ret = t.up.events
 
@@ -609,6 +610,7 @@ class UpdateTests(TestCase):
             delta=sentinel.delta,
             path='a path',
             attrs={'a_key': 'a value'},
+            day=sentinel.day,
         )
         t.assertEqual(ret, [task_event.return_value.event])
 

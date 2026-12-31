@@ -188,6 +188,7 @@ class UpdateArgumentsTests(TestCase):
                 'description': None,
                 'attrs': None,
                 'note': None,
+                'date': None,
                 'list_name': None,
                 'with_subtasks': False,
             },
@@ -198,7 +199,7 @@ class UpdateArgumentsTests(TestCase):
         line = (
             '-p 4 --loe 2 --due a-day --repeat 7d --tags a,b --title a-title '
             '--description a-text --attrs k=v --note a-note '
-            '--list a-list --with-subtasks'
+            '--date a-day --list a-list --with-subtasks'
         )
 
         ret = parser.parse_args(split(line))
@@ -215,6 +216,7 @@ class UpdateArgumentsTests(TestCase):
                 'description': 'a-text',
                 'attrs': 'k=v',
                 'note': 'a-note',
+                'date': 'a-day',
                 'list_name': 'a-list',
                 'with_subtasks': True,
             },

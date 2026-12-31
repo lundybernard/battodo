@@ -127,6 +127,27 @@ class ReopenCommandTests(TestCase):
         line = f'- [ ] A reopened task [ADDED:2026-08-05] [ID:{task_id}]'
         t.assertEqual(echoed, f'{line}\n{t.source / "chores.md"}\n')
 
+    def test_reopen_on_a_day(t) -> None:
+        """Each task that opens records the day, here before its close."""
+        parent_id = t.added('list', 'chores', 'add', 'Order a new filter')
+        child_id = t.added('task', parent_id, 'add', 'Find its size')
+        t.run_ok('task', child_id, 'done', '--date', '2026-08-04')
+
+        t.run_ok('task', child_id, 'update', '--date', '2026-08-02')
+
+        opened = Journal(t.source).events[-2:]
+        t.assertEqual(
+            [
+                (event['stream_id'], event['payload'].get('date'))
+                for event in opened
+            ],
+            [
+                (f'task/{parent_id}', '2026-08-02'),
+                (f'task/{child_id}', '2026-08-02'),
+            ],
+        )
+        t.assertIn('- [ ] Order a new filter [ADDED:', t.chores())
+
     def test_reopen_scratched_to_another_list(t) -> None:
         task_id = t.added(
             'list', 'chores', 'add', 'A scratched task', '-p', '2'

@@ -145,6 +145,32 @@ class HistoryCommandTests(TestCase):
             '  2026-08-03  TaskCompleted\n',
         )
 
+    def test_change_recorded_late(t) -> None:
+        """The change stands under its own day, below the later one."""
+        t.run_ok('list', 'chores', 'add', 'Refill the prescription')
+        task_id = Journal(t.source).events[-1]['stream_id'][len('task/') :]
+        t.run_ok('task', task_id, 'update', '--attrs', 'status=shipped')
+        t.run_ok(
+            'task',
+            task_id,
+            'update',
+            '--attrs',
+            'status=processing',
+            '--date',
+            '2026-07-22',
+        )
+
+        out = t.run_ok('task', task_id, 'history')
+
+        t.assertEqual(
+            out,
+            f'Refill the prescription [ID:{task_id}]\n'
+            '  2026-08-04  TaskUpdated\n'
+            '    status=shipped\n'
+            '  2026-07-22  TaskUpdated\n'
+            '    status=processing\n',
+        )
+
     def test_imported_list(t) -> None:
         """The record of a list does not hide a task and is not a task."""
         t.run_ok('task', 'Legacy priority', 'note', 'A note')

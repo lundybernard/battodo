@@ -361,6 +361,7 @@ class UpdateItemTests(TestCase):
             t.SuppliedEdit.return_value,
             attrs=t.SuppliedAttributes.return_value.checked,
             with_subtasks=True,
+            day=None,
             author=t.author,
         )
         t.task.reopen.assert_not_called()
@@ -424,6 +425,30 @@ class UpdateItemTests(TestCase):
             t.update, [t.update.entry]
         )
 
+    @patch(f'{SRC}.SuppliedDay', autospec=True)
+    def test_date(t, supplied_day):
+        supplied_day.return_value.checked = sentinel.day
+
+        with t.subTest('the day reaches the update'):
+            update_item(
+                t.conf, t.now, front_end='cli', **t.inputs, date='a date'
+            )
+
+            supplied_day.assert_called_once_with('change date', 'a date')
+            passed = t.task.update.call_args.kwargs
+            t.assertIs(passed['day'], sentinel.day)
+
+        with t.subTest('and the reopen'):
+            supplied_day.reset_mock()
+            t.task.selection.records = []
+
+            update_item(
+                t.conf, t.now, front_end='cli', **t.inputs, date='a date'
+            )
+
+            passed = t.task.reopen.call_args.kwargs
+            t.assertIs(passed['day'], sentinel.day)
+
     def test_several_open(t):
         t.task.selection.records = [sentinel.record, sentinel.another_record]
 
@@ -458,6 +483,7 @@ class UpdateItemTests(TestCase):
             t.SuppliedEdit.return_value,
             attrs=t.SuppliedAttributes.return_value.checked,
             with_subtasks=True,
+            day=None,
             author=t.author,
         )
         t.assertIs(ret, t.TaskReceipt.from_write.return_value)

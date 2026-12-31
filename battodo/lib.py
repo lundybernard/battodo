@@ -509,6 +509,7 @@ def update_item(
     attrs: str | None = None,
     note: str | None = None,
     list_name: str | None = None,
+    date: str | None = None,
     with_subtasks: bool = False,
     reopen: bool = True,
 ) -> TaskReceipt:
