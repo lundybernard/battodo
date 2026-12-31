@@ -11,21 +11,16 @@ from unittest.mock import Mock, patch
 from .. import key_path as module
 
 _ROWS = (
-    'choose',
-    'command_cut',
     'command_paste',
-    'edit_first',
-    'end_again',
     'key_in_write',
     'key_too_soon',
-    'paste_refused',
     'save_after_text',
 )
 
 
 def pin_tables(t: TestCase) -> None:
     """Give each row of the tables its own name as its key, or as its text."""
-    for name in ('key_path', 'form_event', 'line_key'):
+    for name in ('key_path', 'form_event'):
         names = f'battodo.tui.{name}.names'
         t.enterContext(patch(names, lambda *rows: rows))
     t.enterContext(patch.object(module, 'said', 'said:{}'.format))
@@ -35,24 +30,12 @@ def pin_tables(t: TestCase) -> None:
 
 
 def a_row() -> Mock:
-    """The row whose field has the focus."""
-    return Mock(
-        spec=[
-            'is_edited',
-            'has_lines',
-            'takes_letters',
-            'refuse_letters',
-            'put',
-        ],
-        is_edited=True,
-        has_lines=False,
-    )
+    """A row that a key comes to."""
+    return Mock(spec=['has_lines'], has_lines=False)
 
 
 def key_path() -> Any:
     """A path on a line of a form that shows, with no key before the next."""
-    page = Mock(spec=['closes', 'save_again'], closes=True)
-    page.save_again.side_effect = 'again:{}'.format
     view = Mock(
         spec=[
             'is_active',
@@ -65,19 +48,14 @@ def key_path() -> Any:
             'run',
             'show_rows',
         ],
-        page=page,
+        page=Mock(spec=['closes'], closes=True),
         is_active=True,
     )
     view.is_fresh.return_value = True
     view.copies.return_value = False
     keys = Mock(spec=module.FormKeys)
     keys.follows_missed.return_value = False
-    rows = Mock(
-        spec=['edited', 'has_choice', 'step_line', 'is_left'],
-        edited=None,
-        has_choice=False,
-        step_line='',
-    )
+    rows = Mock(spec=['step_line', 'is_left'], step_line='')
     rows.is_left.return_value = False
     prompt = Mock(
         spec=module.CommandPrompt, typed='', is_open=False, has_action=True
@@ -87,8 +65,11 @@ def key_path() -> Any:
     key_wait.settle.return_value = False
     question = Mock(spec=module.LeaveQuestion, is_open=False)
     question.asks.return_value = False
-    with patch.object(module, 'LineBreak', autospec=True):
-        return module.KeyPath(
+    with (
+        patch.object(module, 'LineBreak', autospec=True),
+        patch.object(module, 'FormMode', autospec=True),
+    ):
+        path: Any = module.KeyPath(
             view=view,
             keys=keys,
             rows=rows,
@@ -102,3 +83,5 @@ def key_path() -> Any:
             note=Mock(spec=['__call__']),
             drop=Mock(spec=['__call__']),
         )
+    path._mode.is_edit = False
+    return path

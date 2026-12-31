@@ -3,9 +3,12 @@
 from functools import partial
 from typing import Any
 from unittest import TestCase
-from unittest.mock import Mock, call, create_autospec
+from unittest.mock import Mock, call, create_autospec, patch, sentinel
 
-from ..key_path import Role
+from .. import key_table
+from ..form_mode import FormMode
+from ..key_path import KeyPath, Role
+from ..labels import HEADINGS
 from .key_paths import a_row, key_path, pin_tables
 from .typed_events import Pasted, TypedKey
 
@@ -22,7 +25,6 @@ STEPS = (
     '_take_in_help',
     '_quit_or_ask',
     '_settle',
-    '_act',
 )
 
 
@@ -32,16 +34,18 @@ def checking_path(role: Role = Role.PASS) -> Any:
     path._keys.role.return_value = role
     for name in STEPS:
         setattr(path, name, create_autospec(getattr(path, name)))
-    path._act.return_value = True
+    path._mode.take.return_value = True
     return path
 
 
 def stepped(path: Any) -> list[str]:
     """The name of each step that a key took, but for `_settle`."""
+    steps = {name: getattr(path, name) for name in STEPS}
+    steps['_mode.take'] = path._mode.take
     return [
         name
-        for name in STEPS
-            if name != '_settle' and getattr(path, name).mock_calls
+        for name, step in steps.items()
+            if name != '_settle' and step.mock_calls
     ]  # fmt: skip
 
 
@@ -143,16 +147,16 @@ class TakeTests(TestCase):
 
                 t.assertEqual(path._view.copies.mock_calls, calls)
 
-        for label, event, edited, lines, copied, asks, once in (
-            ('a letter on a line', LETTER, None, False, False, True, False),
-            ('a letter in a field', LETTER, t.row, True, False, True, False),
-            ('a first quit', QUIT, None, False, False, False, False),
-            ('a second quit', QUIT, None, False, False, True, True),
-            ('a second key that copies', QUIT, None, False, True, True, False),
+        for label, event, edits, lines, copied, asks, once in (
+            ('a letter on a line', LETTER, False, False, False, True, False),
+            ('a letter in a field', LETTER, True, True, False, True, False),
+            ('a first quit', QUIT, False, False, False, False, False),
+            ('a second quit', QUIT, False, False, False, True, True),
+            ('a second copy', QUIT, False, False, True, True, False),
         ):
             with t.subTest('the role', key=label):
                 path = checking_path()
-                path._rows.edited, t.row.has_lines = edited, lines
+                path._mode.is_edit, t.row.has_lines = edits, lines
                 path._view.copies.return_value = copied
                 path._question.asks.side_effect = {'quit': asks}.__getitem__
 
@@ -161,23 +165,23 @@ class TakeTests(TestCase):
                 path._keys.role.assert_called_once_with(
                     event.key,
                     8.0,
-                    edits=edited is not None,
+                    edits=edits,
                     lines=lines,
                     once=once,
                 )
 
         # A key that is no answer takes the question back.
-        for label, event, edited, copied, calls in (
-            ('a letter', LETTER, None, False, [call()]),
-            ('a paste', PASTE, None, False, [call()]),
-            ('a quit', QUIT, None, False, []),
-            ('a key that copies', QUIT, None, True, [call()]),
-            ('a leave', LEAVE, None, False, []),
-            ('the same key in a field', LEAVE, t.row, False, [call()]),
+        for label, event, edits, copied, calls in (
+            ('a letter', LETTER, False, False, [call()]),
+            ('a paste', PASTE, False, False, [call()]),
+            ('a quit', QUIT, False, False, []),
+            ('a key that copies', QUIT, False, True, [call()]),
+            ('a leave', LEAVE, False, False, []),
+            ('the same key in a field', LEAVE, True, False, [call()]),
         ):
             with t.subTest('the question', key=label):
                 path = checking_path()
-                path._rows.edited = edited
+                path._mode.is_edit = edits
                 path._view.copies.return_value = copied
 
                 path.take(t.row, event)
@@ -206,7 +210,7 @@ class TakeTests(TestCase):
                 '_key_wait',
                 {'is_cut': True},
                 0,
-                ['note_stray', '_act'],
+                ['note_stray', '_mode.take'],
             ),
             (
                 'a missed key',
@@ -230,8 +234,10 @@ class TakeTests(TestCase):
 
         with t.subTest('the key before starts an edit of the same row'):
             path = checking_path()
-            path._settle.side_effect = partial(started, path, t.row)
-            path._act.side_effect = lambda *args: path._edits
+            path._settle.side_effect = partial(
+                change, path, '_mode', {'is_edit': True}
+            )
+            path._mode.take.side_effect = lambda *args: path._mode.is_edit
 
             ret = path.take(t.row, LETTER)
 
@@ -246,7 +252,7 @@ class TakeTests(TestCase):
 
             path.take(t.row, LETTER)
 
-            t.assertEqual(stepped(path), ['_act'])
+            t.assertEqual(stepped(path), ['_mode.take'])
 
         with t.subTest('the key before opens another page'):
             path = checking_path()
@@ -392,24 +398,24 @@ class TakeTests(TestCase):
 
                 t.assertIs(ret, expected)
                 path._rows.is_left.assert_called_once_with(t.row)
-                t.assertEqual(path._act.mock_calls, calls)
+                t.assertEqual(path._mode.take.mock_calls, calls)
 
         # Textual would move the focus by a tab that starts no action.
         tab, bound = TypedKey('tab', '\t'), TypedKey('next_field')
-        for label, event, edited, copied, goes_on, expected in (
-            ('a letter', LETTER, None, False, True, True),
-            ('a letter that the line used', LETTER, None, False, False, False),
-            ('a key that copies', QUIT, None, True, True, False),
-            ('the same key in a field', QUIT, t.row, True, True, False),
-            ('a tab of no action', tab, None, False, True, False),
-            ('the same tab in a field', tab, t.row, False, True, False),
-            ('a key of an action', bound, None, False, True, True),
+        for label, event, edits, copied, goes_on, expected in (
+            ('a letter', LETTER, False, False, True, True),
+            ('a used letter', LETTER, False, False, False, False),
+            ('a key that copies', QUIT, False, True, True, False),
+            ('the same key in a field', QUIT, True, True, True, False),
+            ('a tab of no action', tab, False, False, True, False),
+            ('the same tab in a field', tab, True, False, True, False),
+            ('a key of an action', bound, False, False, True, True),
         ):
             with t.subTest('the answer', key=label):
                 path = checking_path()
-                path._rows.edited = edited
+                path._mode.is_edit = edits
                 path._view.copies.return_value = copied
-                path._act.return_value = goes_on
+                path._mode.take.return_value = goes_on
 
                 ret = path.take(t.row, event)
 
@@ -421,9 +427,51 @@ def change(path: Any, owner: str, changes: Any, *args: object) -> None:
     getattr(path, owner).configure_mock(**changes)
 
 
-def started(path: Any, row: Any, *args: object) -> None:
-    """Put the focus in the field of `row`, as the key that waited can do."""
-    path._rows.edited, row.is_edited = row, True
+class WaitTests(TestCase):
+    """Unit tests for battodo.tui.key_path.KeyPath, with a real `FormMode`."""
+
+    def setUp(t) -> None:
+        pin_tables(t)
+        t.path = key_path()
+        t.path._keys.role.return_value = Role.PASS
+        t.path._settle = create_autospec(t.path._settle)
+        t.path._rows.edited, t.path._rows.has_choice = None, False
+        t.path._mode = FormMode(
+            view=t.path._view,
+            keys=t.path._keys,
+            rows=t.path._rows,
+            line=t.path._line,
+            key_wait=t.path._key_wait,
+            line_break=t.path._line_break,
+            keep_stray=t.path.keep_stray,
+        )
+
+    def test_take(t) -> None:
+        with t.subTest('the key before starts an edit'):
+            row = Mock(
+                spec=['is_edited', 'has_lines', 'put'],
+                is_edited=True,
+                has_lines=False,
+            )
+            t.path._settle.side_effect = partial(
+                change, t.path, '_rows', {'edited': row}
+            )
+
+            t.path.take(row, PASTE)
+
+            row.put.assert_called_once_with('text')
+
+        with t.subTest('the key before is cut'):
+            t.path._line.reset_mock()
+            t.path._rows.edited = None
+            t.path._settle.side_effect = partial(
+                change, t.path, '_key_wait', {'is_cut': True}
+            )
+
+            t.path.take(a_row(), LETTER)
+
+            hint = key_table.said(HEADINGS['command_cut'])
+            t.path._line.say.assert_called_once_with(hint)
 
 
 class PageTests(TestCase):
@@ -435,15 +483,11 @@ class PageTests(TestCase):
     def test_other_page(t) -> None:
         # A write gives the form another page.
         path = key_path()
-        page = Mock(spec=['closes', 'save_again'], closes=False)
-        page.save_again.side_effect = 'new:{}'.format
-        path._view.page = page
+        path._view.page = Mock(spec=['closes'], closes=False)
 
         path.note_stray(8.0)
-        ret = path._edit_hint('save', Role.BREAK)
 
         path._keys.note_stray.assert_not_called()
-        t.assertEqual(ret, 'new:said:{save}')
 
 
 class KeyPathTests(TestCase):
@@ -453,6 +497,43 @@ class KeyPathTests(TestCase):
         pin_tables(t)
         t.row = a_row()
         t.path = key_path()
+
+    @patch('battodo.tui.key_path.FormMode', autospec=True)
+    @patch('battodo.tui.key_path.LineBreak', autospec=True)
+    def test___init__(t, line_break: Mock, form_mode: Mock) -> None:
+        parts: Any = {
+            name: getattr(sentinel, name)
+            for name in (
+                'view',
+                'keys',
+                'rows',
+                'line',
+                'help',
+                'prompt',
+                'session',
+                'key_wait',
+                'lost',
+                'question',
+                'note',
+                'drop',
+            )
+        }
+
+        path = KeyPath(**parts)
+
+        form_mode.assert_called_once_with(
+            view=sentinel.view,
+            keys=sentinel.keys,
+            rows=sentinel.rows,
+            line=sentinel.line,
+            key_wait=sentinel.key_wait,
+            line_break=line_break.return_value,
+            keep_stray=path.keep_stray,
+        )
+        t.assertIs(path._mode, form_mode.return_value)
+        # The path and the mode hold the same one.
+        t.assertIs(path._line_break, line_break.return_value)
+        line_break.assert_called_once_with()
 
     def test_lose(t) -> None:
         for label, event, stray, dropped in (
@@ -468,6 +549,30 @@ class KeyPathTests(TestCase):
 
                 t.assertEqual(t.path._keys.note_stray.mock_calls, stray)
                 t.assertEqual(t.path._drop.mock_calls, dropped)
+
+    def test_note_stray(t) -> None:
+        # Only a form that can close a task asks again.
+        for closes, calls in ((True, [call(7.0)]), (False, [])):
+            with t.subTest(closes=closes):
+                t.path._keys.reset_mock()
+                t.path._view.page.closes = closes
+
+                t.path.note_stray(7.0)
+
+                t.assertEqual(t.path._keys.note_stray.mock_calls, calls)
+
+    def test_keep_stray(t) -> None:
+        for label, event, calls in (
+            ('a letter', LETTER, [call(8.0)]),
+            ('a paste', PASTE, [call(8.0)]),
+            ('a control key', SAVE, []),
+        ):
+            with t.subTest(label):
+                t.path._keys.reset_mock()
+
+                t.path.keep_stray(event)
+
+                t.assertEqual(t.path._keys.note_stray.mock_calls, calls)
 
     def test__type_command(t) -> None:
         with t.subTest('a paste'):
@@ -594,6 +699,19 @@ class KeyPathTests(TestCase):
                 )
                 t.assertEqual(t.path._view.quit.call_count, int(gives_up))
 
+    def test__settle(t) -> None:
+        for is_paste, count in ((True, 1), (False, 0)):
+            with t.subTest(is_paste=is_paste):
+                path = key_path()
+                path._key_wait.settle.return_value = is_paste
+
+                path._settle(t.row, Role.BREAK)
+
+                path._key_wait.settle.assert_called_once_with(Role.BREAK)
+                t.assertEqual(path._view.drop_question.call_count, count)
+                waits = [call(t.row)] * count
+                t.assertEqual(path._line_break.wait.mock_calls, waits)
+
     def test_takes_all(t) -> None:
         for commands, helps, expected in (
             (True, False, True),
@@ -610,15 +728,15 @@ class KeyPathTests(TestCase):
 
     def test_takes_command(t) -> None:
         opens = TypedKey('command', ':')
-        for label, key, edited, is_open, waits, expected in (
-            ('a letter', LETTER, None, False, False, False),
-            ('the key of a command', opens, None, False, False, True),
-            ('the same key in a field', opens, t.row, False, False, False),
-            ('an open line', LETTER, None, True, False, True),
-            ('a command that waits', LETTER, None, False, True, True),
+        for label, key, edits, is_open, waits, expected in (
+            ('a letter', LETTER, False, False, False, False),
+            ('the key of a command', opens, False, False, False, True),
+            ('the same key in a field', opens, True, False, False, False),
+            ('an open line', LETTER, False, True, False, True),
+            ('a command that waits', LETTER, False, False, True, True),
         ):
             with t.subTest(label):
-                t.path._rows.edited = edited
+                t.path._mode.is_edit = edits
                 t.path._prompt.is_open = is_open
                 t.path._key_wait.is_command = waits
 

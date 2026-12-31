@@ -14,6 +14,7 @@ from .form_event import (
     is_text,
     key_name,
 )
+from .form_mode import FormMode
 from .form_page import FormPage
 from .held_key import KeyWait
 from .key_table import names, said, shown_key
@@ -21,7 +22,6 @@ from .keys import FormKeys, Role
 from .labels import HEADINGS
 from .leave_question import LeaveQuestion
 from .line_break import LineBreak
-from .line_key import LineKey
 from .lost_keys import LostKeys
 from .session import Session
 
@@ -38,9 +38,6 @@ _QUIT_AGAIN = 'a change is not saved: press {key} again to quit without it'
 
 class KeyPath:
     """What a key or a paste does in a form, from its first check on.
-
-    The focus on a line is navigation mode, and the focus in its field is edit
-    mode.
 
     Parameters
     ----------
@@ -99,6 +96,15 @@ class KeyPath:
         self._note: Final = note
         self._drop: Final = drop
         self._line_break: Final = LineBreak()
+        self._mode: Final = FormMode(
+            view=view,
+            keys=keys,
+            rows=rows,
+            line=line,
+            key_wait=key_wait,
+            line_break=self._line_break,
+            keep_stray=self.keep_stray,
+        )
 
     def take(self, row: KeyRow, event: KeyEvent | PasteEvent) -> bool:
         """Do what a key or a paste stands for.
@@ -135,13 +141,13 @@ class KeyPath:
             return False
         copied = is_quit(event) and self._view.copies(name, row)
         quits = is_quit(event) and not copied
-        leaves = name in names('leave') and not self._edits
+        leaves = name in names('leave') and not self._mode.is_edit
         if not (quits or leaves):
             self._question.take_back()
         role = self._keys.role(
             name,
             event.time,
-            edits=self._edits,
+            edits=self._mode.is_edit,
             lines=row.has_lines,
             once=quits and self._question.asks('quit'),
         )
@@ -189,7 +195,7 @@ class KeyPath:
             return False
         # The key that waited can start or end an edit, so the last step reads
         # the mode again.
-        goes_on = self._act(row, event, role)
+        goes_on = self._mode.take(row, event, role)
         return goes_on and not (copied or is_free_tab(name, SCREEN_ACTIONS))
 
     def lose(self, event: KeyEvent | PasteEvent) -> None:
@@ -294,11 +300,6 @@ class KeyPath:
         if self._question.gives_up('quit', hint):
             self._view.quit()
 
-    @property
-    def _edits(self) -> bool:
-        """Whether the focus is in a field, and not on the line of one."""
-        return self._rows.edited is not None
-
     def _settle(self, row: KeyRow, role: Role) -> None:
         """Do what the key before asked for, or end it as a line break.
 
@@ -307,129 +308,6 @@ class KeyPath:
         if self._key_wait.settle(role):
             self._view.drop_question()
             self._line_break.wait(row)
-
-    def _act(
-        self, row: KeyRow, event: KeyEvent | PasteEvent, role: Role
-    ) -> bool:
-        """Do what a key or a paste does in the mode of the form.
-
-        The answer says whether the row, or the program, goes on with a key.
-        """
-        if not self._edits:
-            return self._navigate(event, role)
-        if row.is_edited:
-            return self._edit(row, event, role)
-        # This event came to `row` before the edit of another row began.
-        self._type_behind(event, role)
-        return False
-
-    def _navigate(self, event: KeyEvent | PasteEvent, role: Role) -> bool:
-        """Do what a key or a paste does on a line: it types no text.
-
-        The answer says whether the program goes on with a key, such as one
-        that scrolls the form.
-        """
-        key = self._line_key(event, role)
-        # One of the actions opens the command line.
-        self._keys.start_command(event.time)
-        self._line_break.drop()
-        self._line.say(self._line_hint(key))
-        # The key of the help can be a letter of a text too.
-        if key.is_idle or 'help' in key.actions:
-            self.keep_stray(event)
-        for action in key.actions:
-            self._view.run(action)
-        return not (key.is_used or key.is_text)
-
-    def _line_key(self, event: KeyEvent | PasteEvent, role: Role) -> LineKey:
-        """A key or a paste on the line that has the focus."""
-        return LineKey(
-            key_name(event),
-            role,
-            is_text=is_text(event),
-            is_paste=isinstance(event, PasteEvent),
-            has_choice=self._rows.has_choice,
-        )
-
-    def _line_hint(self, key: LineKey) -> str:
-        """What the form says of a key or a paste that does nothing.
-
-        A key that stops a command can do something too.
-        """
-        if self._key_wait.is_cut:
-            return said(HEADINGS['command_cut'])
-        if key.role is Role.BREAK and key.name in names('save'):
-            return self._view.page.save_again(said('{save}'))
-        if key.is_idle:
-            refusal = said(HEADINGS[key.refusal])
-            if key.role is Role.START or key.is_paste:
-                return refusal
-            return self._shown_line or refusal
-        return ''
-
-    @property
-    def _shown_line(self) -> str:
-        """The line of an undo, a redo or a cut command, while it shows.
-
-        A letter that does nothing leaves it on the last row, so that the user
-        can read it.
-        """
-        if self._line.line in (
-            self._rows.step_line,
-            said(HEADINGS['command_cut']),
-        ):
-            return self._line.line
-        return ''
-
-    def _edit(
-        self, row: KeyRow, event: KeyEvent | PasteEvent, role: Role
-    ) -> bool:
-        """Do what a key or a paste does in the field of `row`.
-
-        The answer says whether the field, or the program, goes on with a key.
-        """
-        name = key_name(event)
-        self._line_break.is_possible = name not in names('save')
-        self._line_break.meet(row, name, role, is_text=is_text(event))
-        self._line.say(self._edit_hint(name, role))
-        # The bindings would run after the keys that wait for the row.
-        if name in names('end_edit'):
-            self._view.run('end_edit')
-            return False
-        if role is Role.SEND:
-            self._view.run('send')
-            return False
-        if role is Role.END:
-            self._view.run('end_after_wait')
-            return False
-        if isinstance(event, PasteEvent):
-            row.put(event.text)
-        if role is Role.LINE:
-            row.put('\n')
-        return role not in (Role.BREAK, Role.LINE)
-
-    def _edit_hint(self, name: str, role: Role) -> str:
-        """What the form says of a key that it takes as a part of a paste."""
-        if role is not Role.BREAK:
-            return ''
-        if name in names('save'):
-            return self._view.page.save_again(said('{save}'))
-        return said(HEADINGS['end_again'])
-
-    def _type_behind(self, event: KeyEvent | PasteEvent, role: Role) -> None:
-        """Type a letter in the field that a key before it opened.
-
-        The letter came to another line. No field that a click opened takes it.
-        A paste, or a key that is no letter, does nothing here, so the field
-        takes no letter behind it.
-        """
-        row = self._rows.edited
-        if not (row and row.takes_letters):
-            return
-        if not (isinstance(event, KeyEvent) and event.is_printable):
-            row.refuse_letters()
-        elif self._edit(row, event, role):
-            row.put(event.character or '')
 
     @property
     def takes_all(self) -> bool:
@@ -444,7 +322,7 @@ class KeyPath:
         key : KeyEvent
             The key, which no line and no field got.
         """
-        opens = key.key in names('command') and not self._edits
+        opens = key.key in names('command') and not self._mode.is_edit
         return self._prompt.is_open or opens or self._key_wait.is_command
 
 
@@ -485,7 +363,7 @@ class _View(Protocol):
 
 
 class _Rows(Protocol):
-    """The rows of a form."""
+    """The rows of a form, which `FormMode` reads too."""
 
     @property
     def edited(self) -> KeyRow | None:

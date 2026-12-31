@@ -38,16 +38,16 @@ _MARKS = {
     'act_kept': '_gate._act_kept',
     'asked': '_question._action',
     'broken': '_key_path._line_break._place',
-    'edit': '_key_path._edit',
+    'edit': '_key_path._mode._edit',
     'ends': '_key_path._line_break.is_possible',
     'follow_kept': '_gate.follow',
     'held': '_key_wait._held',
     'is_cut': '_key_wait.is_cut',
     'kept': '_gate._kept',
     'line_break': '_key_path._line_break',
-    'line_hint': '_key_path._line_hint',
-    'line_key': '_key_path._line_key',
-    'navigate': '_key_path._navigate',
+    'line_hint': '_key_path._mode._line_hint',
+    'line_key': '_key_path._mode._line_key',
+    'navigate': '_key_path._mode._navigate',
     'note': '_gate._note',
     'note_stray': '_key_path.note_stray',
     'prompt': '_gate._prompt',
@@ -178,6 +178,24 @@ class PartsTests(TestCase):
         ):
             with t.subTest(name):
                 t.assertIs(held, expected)
+
+    def test__mode(t) -> None:
+        form: Any = form_screen()
+        path = form._key_path
+        mode = path._mode
+        for name, held, expected in (
+            ('the screen', mode._view, form),
+            ('the keys', mode._keys, form._keys),
+            ('the rows', mode._rows, form._rows),
+            ('the last row', mode._line, form._message_row),
+            ('the key that waits', mode._key_wait, form._key_wait),
+            ('the line break', mode._line_break, path._line_break),
+        ):
+            with t.subTest(name):
+                t.assertIs(held, expected)
+
+        with t.subTest('the call that keeps a stray key'):
+            t.assertEqual(mode._keep_stray, path.keep_stray)
 
     def test__gate(t) -> None:
         form: Any = form_screen()
@@ -443,7 +461,7 @@ ACTIONS = (
 
 
 class LineTests(TestCase):
-    """Contract tests for battodo.tui.key_path.KeyPath, for a key on a line."""
+    """Contract tests for battodo.tui.form_mode.FormMode, a key on a line."""
 
     def setUp(t) -> None:
         pin_keys(t)
