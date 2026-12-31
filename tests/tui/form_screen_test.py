@@ -237,6 +237,25 @@ class ActKeptTests(IsolatedAsyncioTestCase):
             )
 
 
+class FollowKeptTests(TestCase):
+    """Unit tests for battodo.tui.forms.FormScreen._follow_kept."""
+
+    def test__follow_kept(t) -> None:
+        for name, to_stay, is_any, said in (
+            ('a lost key, and the form was to stay', True, True, LOST),
+            ('no lost key', True, False, 'the last hint'),
+            ('a save that closes the form', False, True, 'the last hint'),
+        ):
+            with t.subTest(name):
+                form = receiving_form()
+                set_mark(form, 'to_stay', to_stay)
+                form._lost.is_any = is_any
+
+                form._follow_kept(acts=False)
+
+                t.assertEqual(form._message_row.line, said)
+
+
 class SendByCommandTests(TestCase):
     """Unit tests for battodo.tui.forms.FormScreen._send_by_command."""
 
