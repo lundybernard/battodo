@@ -250,5 +250,17 @@ def _shown(value: Any) -> str:
     return text if len(text) <= SHOWN else f'{text[:SHOWN]}...'
 
 
+class Revision:
+    """The lines of the journal before the migration, and after it."""
+
+    def __init__(self, old: list[str], new: list[str]) -> None:
+        self._old = old
+        self._new = new
+
+    def check(self) -> None:
+        """Refuse a difference other than the new name of the key."""
+        raise NotImplementedError
+
+
 if __name__ == '__main__':
     main()

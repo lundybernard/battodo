@@ -6,7 +6,15 @@ from unittest import TestCase
 
 from tests.journals import ENVELOPE
 
-from .migrate_day_key_cli_test import FORM, GOOD, LOG, MOVED, SCRIPT, a_line
+from .migrate_day_key_cli_test import (
+    DIFFERS,
+    FORM,
+    GOOD,
+    LOG,
+    MOVED,
+    SCRIPT,
+    a_line,
+)
 
 
 class JournalLineTests(TestCase):
@@ -81,3 +89,82 @@ class JournalLineTests(TestCase):
                 line.check()
 
             t.assertEqual(str(caught.exception), f'{LOG}:7: {FORM}')
+
+
+class RevisionTests(TestCase):
+    """Tests for `Revision` in the script."""
+
+    def setUp(t) -> None:
+        t.Revision = run_path(str(SCRIPT))['Revision']
+
+    def test_check(t) -> None:
+        with t.subTest('allows the new name of the key'):
+            cut = GOOD[:60]
+
+            ret = t.Revision([GOOD, cut, MOVED], [MOVED, cut, MOVED]).check()
+
+            t.assertIsNone(ret)
+
+        day = '2026-08-01'
+        note = {'note': 'completed_on'}
+        refused = {
+            'another day': a_line(date='2026-08-02', attrs=note),
+            'no day': a_line(attrs=note),
+            'another value': a_line(date=day, attrs={'note': 'date'}),
+            'a lost value': a_line(date=day),
+            'another envelope': MOVED.replace('"seq": 1', '"seq": 2'),
+            'a cut line': MOVED[:60],
+            'a day that is a number': a_line(date=5, attrs=note),
+        }
+        for name, line in refused.items():
+            with t.subTest(f'refuses {name}'):
+                revision = t.Revision([MOVED, GOOD], [MOVED, line])
+
+                with t.assertRaises(ValueError) as caught:
+                    revision.check()
+
+                t.assertEqual(str(caught.exception), f'{LOG}:2: {DIFFERS}')
+
+        both = {'completed_on': day, 'date': day}
+        no_payload = GOOD[: GOOD.index(', "payload"')]
+        # What another program makes of a line that the script leaves.
+        left = {
+            'a lost old key beside a date': (a_line(**both), a_line(date=day)),
+            'the day in another form': (GOOD, MOVED.replace(day, '20260801')),
+            'the two days in the place of each other': (
+                a_line(completed_on=day, date='2026-08-02'),
+                a_line(date=day, completed_on='2026-08-02'),
+            ),
+            'a new key for a day that does not read': (
+                a_line(completed_on='soon'),
+                a_line(date='soon'),
+            ),
+            'a record with no payload': (
+                f'{no_payload}}}',
+                f'{no_payload} }}',
+            ),
+            'a payload that is no object': (
+                f'{no_payload}, "payload": 5}}',
+                f'{no_payload}, "payload": 6}}',
+            ),
+        }
+        for name, (old, new) in left.items():
+            with t.subTest(f'refuses {name}'):
+                revision = t.Revision([old], [new])
+
+                with t.assertRaises(ValueError) as caught:
+                    revision.check()
+
+                t.assertEqual(str(caught.exception), f'{LOG}:1: {DIFFERS}')
+
+        for name, lines in {'lost': [], 'new': [MOVED, MOVED]}.items():
+            with t.subTest(f'refuses a {name} line'):
+                revision = t.Revision([GOOD], lines)
+
+                with t.assertRaises(ValueError) as caught:
+                    revision.check()
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f'1 lines, and {len(lines)} after the write',
+                )
