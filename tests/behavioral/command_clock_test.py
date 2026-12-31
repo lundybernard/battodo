@@ -84,7 +84,7 @@ class CommandClockTests(TestCase):
     def test_days_of_closed_tasks(t) -> None:
         """A refusal lists each closed task under its day in the zone.
 
-        A record without `completed_on` gives the time of the close alone.
+        A record without a day gives the time of the close alone.
         """
         source = source_dir(t)
         write(source, 'a-list')

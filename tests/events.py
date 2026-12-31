@@ -185,7 +185,7 @@ _CLOSED_EVENTS = (
                 'list': 'a-list',
             },
             'ancestry': 'A twin task',
-            'completed_on': '2026-08-01',
+            'date': '2026-08-01',
         },
     ),
     (
@@ -199,7 +199,7 @@ _CLOSED_EVENTS = (
                 'list': 'a-list',
             },
             'ancestry': 'A twin task',
-            'completed_on': '2026-08-03',
+            'date': '2026-08-03',
         },
     ),
 )

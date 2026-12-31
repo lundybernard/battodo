@@ -165,7 +165,7 @@ def close(
         'delta': {'done': [False, True]},
         'snapshot': snapshot(task_id, title),
         'ancestry': title if parent is None else f'{parent} > {title}',
-        'completed_on': day,
+        'date': day,
     }
     record(source, 'TaskCompleted', task_id, payload)
 
