@@ -58,6 +58,31 @@ class KeyPathLineTests(TestCase):
                 waits = [call(t.row)] * count
                 t.assertEqual(path._line_break.wait.mock_calls, waits)
 
+    def test__act(t) -> None:
+        modes = ('_navigate', '_edit', '_type_behind')
+        for name in modes:
+            setattr(t.path, name, create_autospec(getattr(t.path, name)))
+        on_line = call(LETTER, Role.PASS)
+        in_field = call(t.row, LETTER, Role.PASS)
+        for label, edited, is_edited, goes_on, taken, expected in (
+            ('a line', None, False, True, ([on_line], [], []), True),
+            ('a used key', None, False, False, ([on_line], [], []), False),
+            ('a field', t.row, True, True, ([], [in_field], []), True),
+            ('its used key', t.row, True, False, ([], [in_field], []), False),
+            ('behind', a_row(), False, True, ([], [], [on_line]), False),
+        ):
+            with t.subTest(label):
+                for name in modes:
+                    getattr(t.path, name).reset_mock()
+                    getattr(t.path, name).return_value = goes_on
+                t.path._rows.edited, t.row.is_edited = edited, is_edited
+
+                ret = t.path._act(t.row, LETTER, Role.PASS)
+
+                t.assertIs(ret, expected)
+                calls = [getattr(t.path, name).mock_calls for name in modes]
+                t.assertEqual(calls, list(taken))
+
     def test__navigate(t) -> None:
         down, up = TypedKey('down'), TypedKey('pageup')
         moves = TypedKey('down', 'j')

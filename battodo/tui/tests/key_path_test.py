@@ -22,9 +22,7 @@ STEPS = (
     '_take_in_help',
     '_quit_or_ask',
     '_settle',
-    '_navigate',
-    '_edit',
-    '_type_behind',
+    '_act',
 )
 
 
@@ -34,7 +32,7 @@ def checking_path(role: Role = Role.PASS) -> Any:
     path._keys.role.return_value = role
     for name in STEPS:
         setattr(path, name, create_autospec(getattr(path, name)))
-    path._navigate.return_value = path._edit.return_value = True
+    path._act.return_value = True
     return path
 
 
@@ -208,7 +206,7 @@ class TakeTests(TestCase):
                 '_key_wait',
                 {'is_cut': True},
                 0,
-                ['note_stray', '_navigate'],
+                ['note_stray', '_act'],
             ),
             (
                 'a missed key',
@@ -232,12 +230,12 @@ class TakeTests(TestCase):
 
         with t.subTest('the key before starts an edit of the same row'):
             path = checking_path()
-            t.row.is_edited = False
             path._settle.side_effect = partial(started, path, t.row)
+            path._act.side_effect = lambda *args: path._edits
 
-            path.take(t.row, LETTER)
+            ret = path.take(t.row, LETTER)
 
-            t.assertEqual(stepped(path), ['_edit'])
+            t.assertIs(ret, True)
 
         with t.subTest('the key before gives the focus to a left line'):
             path = checking_path(Role.START)
@@ -248,7 +246,7 @@ class TakeTests(TestCase):
 
             path.take(t.row, LETTER)
 
-            t.assertEqual(stepped(path), ['_navigate'])
+            t.assertEqual(stepped(path), ['_act'])
 
         with t.subTest('the key before opens another page'):
             path = checking_path()
@@ -379,40 +377,22 @@ class TakeTests(TestCase):
             path._quit_or_ask.assert_called_once_with('quit')
             t.assertEqual(stepped(path), ['_quit_or_ask'])
 
-        other = a_row()
-        for label, role, edited, is_edited, left, steps, expected in (
-            ('a line', Role.PASS, None, False, False, ['_navigate'], True),
-            ('a field', Role.PASS, t.row, True, False, ['_edit'], True),
-            (
-                'behind',
-                Role.PASS,
-                other,
-                False,
-                False,
-                ['_type_behind'],
-                False,
-            ),
-            ('a left line', Role.START, None, False, True, [], False),
-            ('its move', Role.PASS, None, False, True, ['_navigate'], True),
-            ('an edit', Role.START, None, False, False, ['_navigate'], True),
+        acts = [call(t.row, LETTER, Role.PASS)]
+        starts = [call(t.row, LETTER, Role.START)]
+        for label, role, left, calls, expected in (
+            ('a left line', Role.START, True, [], False),
+            ('its move', Role.PASS, True, acts, True),
+            ('an edit', Role.START, False, starts, True),
         ):
             with t.subTest('the place', key=label):
                 path = checking_path(role)
-                path._rows.edited, t.row.is_edited = edited, is_edited
                 path._rows.is_left.side_effect = {t.row: left}.__getitem__
 
                 ret = path.take(t.row, LETTER)
 
                 t.assertIs(ret, expected)
                 path._rows.is_left.assert_called_once_with(t.row)
-                t.assertEqual(stepped(path), steps)
-                taken = {
-                    '_navigate': [call(LETTER, role)],
-                    '_edit': [call(t.row, LETTER, role)],
-                    '_type_behind': [call(LETTER, role)],
-                }
-                for step in steps:
-                    t.assertEqual(getattr(path, step).mock_calls, taken[step])
+                t.assertEqual(path._act.mock_calls, calls)
 
         # Textual would move the focus by a tab that starts no action.
         tab, bound = TypedKey('tab', '\t'), TypedKey('next_field')
@@ -427,9 +407,9 @@ class TakeTests(TestCase):
         ):
             with t.subTest('the answer', key=label):
                 path = checking_path()
-                path._rows.edited, t.row.is_edited = edited, True
+                path._rows.edited = edited
                 path._view.copies.return_value = copied
-                path._navigate.return_value = goes_on
+                path._act.return_value = goes_on
 
                 ret = path.take(t.row, event)
 

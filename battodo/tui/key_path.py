@@ -187,15 +187,9 @@ class KeyPath:
         if self._rows.is_left(row) and role is Role.START:
             # The key would edit another line than the one it came to.
             return False
-        # The key that waited can start or end an edit, so this asks again.
-        if not self._edits:
-            goes_on = self._navigate(event, role)
-        elif row.is_edited:
-            goes_on = self._edit(row, event, role)
-        else:
-            # This event came to `row` before the edit of another row began.
-            self._type_behind(event, role)
-            return False
+        # The key that waited can start or end an edit, so the last step reads
+        # the mode again.
+        goes_on = self._act(row, event, role)
         return goes_on and not (copied or is_free_tab(name, SCREEN_ACTIONS))
 
     def lose(self, event: KeyEvent | PasteEvent) -> None:
@@ -313,6 +307,21 @@ class KeyPath:
         if self._key_wait.settle(role):
             self._view.drop_question()
             self._line_break.wait(row)
+
+    def _act(
+        self, row: KeyRow, event: KeyEvent | PasteEvent, role: Role
+    ) -> bool:
+        """Do what a key or a paste does in the mode of the form.
+
+        The answer says whether the row, or the program, goes on with a key.
+        """
+        if not self._edits:
+            return self._navigate(event, role)
+        if row.is_edited:
+            return self._edit(row, event, role)
+        # This event came to `row` before the edit of another row began.
+        self._type_behind(event, role)
+        return False
 
     def _navigate(self, event: KeyEvent | PasteEvent, role: Role) -> bool:
         """Do what a key or a paste does on a line: it types no text.
