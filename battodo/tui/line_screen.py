@@ -1,4 +1,4 @@
-"""The screens that hold a pane of lines: a widget module."""
+"""The screen that holds the pane of the home page: a widget module."""
 
 from collections.abc import Callable, Mapping
 from typing import ClassVar, cast
@@ -10,7 +10,7 @@ from .labels import HEADINGS
 from .line_pane import HomePane, ListPane
 from .outcome import Outcome
 from .page_message import Request
-from .page_screen import BACK, HELP, PageScreen
+from .page_screen import HELP, PageScreen
 from .pane_screen import PaneScreen
 from .screens import LineList
 from .session import Session
@@ -33,9 +33,9 @@ class LineScreen(PageScreen):
     # The page shows more than one task.
     stays = True
     _forms = HomePane.forms
-    _pane: HomePane | ListPane
+    _pane: HomePane
 
-    def __init__(self, session: Session, pane: HomePane | ListPane) -> None:
+    def __init__(self, session: Session, pane: HomePane) -> None:
         super().__init__(session)
         self._pane = pane
 
@@ -90,8 +90,6 @@ class LineScreen(PageScreen):
             self._message_row.say(HEADINGS['no_line'])
         elif isinstance(reply, str):
             self._remark(reply)
-        elif isinstance(reply, ListPane):
-            self.app.push_screen(ListScreen(self._session, reply))
         else:
             self.app.push_screen(PaneScreen(self._session, reply))
 
@@ -114,11 +112,3 @@ class HomeScreen(LineScreen):
 
     def __init__(self, session: Session) -> None:
         super().__init__(session, HomePane(session))
-
-
-class ListScreen(LineScreen):
-    """One list in full, parked or not."""
-
-    BINDINGS: ClassVar[list[BindingType]] = [BACK, HELP]
-
-    kind = 'list'

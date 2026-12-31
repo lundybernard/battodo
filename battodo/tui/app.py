@@ -197,7 +197,12 @@ class TodoApp(App[None]):
         # command is a text, with the Enter that ends it. The key of a tick
         # manages the task of a line, so no tick follows it at once.
         ticks = key.key in names('tick')
-        manages = ticks and isinstance(self._top, LineScreen)
+        manages = ticks and (
+            isinstance(self._top, LineScreen)
+            or (
+                isinstance(self._top, PaneScreen) and self._top.tick_opens_form
+            )
+        )
         is_text = (
             manages
             or isinstance(self._top, FormScreen)

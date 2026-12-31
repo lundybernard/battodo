@@ -29,8 +29,6 @@ from .page_message import HelpAsked, LastTickAsked
 from .session import Session
 from .task_page import Block, Entry
 
-# The home screen has no such key, because no screen is below it.
-BACK = bound('back', 'app.pop_screen')
 HELP = bound('help', 'help')
 # The style of each kind of text inside a widget: the heading of a list or a
 # task, the count of the rest of a list, the mark before an entry, the title
