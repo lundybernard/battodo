@@ -101,6 +101,17 @@ class HelpPaneTests(IsolatedAsyncioTestCase):
                 ret = tuple(line for line in lines if line in expected)
                 t.assertEqual(ret, expected)
 
+    async def test_how_to_quit(t) -> None:
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 40)) as pilot:
+            await pilot.press('?')
+            lines = help_lines(app)
+
+        # The rows with a fixed key follow the rows with one that can change.
+        ret = lines[lines.index('pgdn    move down by a page') - 1]
+        t.assertEqual(ret, 'q       on the home screen: say how to quit')
+
     async def test_shipped_table(t) -> None:
         for page in STEPS:
             with t.subTest('a text for each action of the page', page=page):

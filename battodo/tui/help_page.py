@@ -32,6 +32,9 @@ _FIRST = (
     'save',
     'leave',
 )
+# These rows follow the others with a key that can change. The key of the first
+# is also one of `back`, so Textual gives it the place of `back`.
+_LAST = ('how_to_quit',)
 
 
 class HelpPage:
@@ -89,12 +92,16 @@ class HelpPage:
 
     @property
     def _changeable(self) -> list[str]:
-        """The rows with a key that can change, in the order of the page."""
-        return [
+        """The rows with a key that can change, in the order of the page.
+
+        The rows of `_LAST` follow the others.
+        """
+        rows = [
             row
             for row in self._bindings
                 if row in TABLE and TABLE[row].keys
         ]  # fmt: skip
+        return sorted(rows, key=lambda row: row in _LAST)
 
     @property
     def _fixed(self) -> list[str]:

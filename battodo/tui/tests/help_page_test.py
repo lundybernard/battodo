@@ -104,6 +104,20 @@ class HelpPageTests(TestCase):
                 title = t.page.block.title
                 t.assertEqual(title, expected)
 
+    @patch(f'{SRC}._LAST', ('one', 'other'))
+    def test_last_rows(t) -> None:
+        t.page._bindings = ('fixed', 'one', 'two')
+
+        ret = [line.text for line in t.page.block.entries]
+
+        # A row without a key that can change stands behind them all.
+        expected = [
+            'the second action',
+            'the first action',
+            'the third action',
+        ]
+        t.assertEqual(ret, expected)
+
     @patch(f'{SRC}._FIRST', ('fixed', 'two', 'other'))
     def test_leading_rows(t) -> None:
         t.page._bindings = ('one', 'two', 'fixed')
