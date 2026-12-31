@@ -374,6 +374,7 @@ neither reason can go stale, and nothing reports it.
   | Every form, its parts and its banner | `fields_pane` |
   | Every form, its methods without an application | `form_screen` |
   | Every form, a key that it gets without an application | `form_receive` |
+  | Every form, a letter that comes to the program behind it | `stray_key` |
   | Every screen, its keys | `rebind`, `shipped_keys`, `go_up` |
   | Every screen, its bottom row | `bottom_row`, `shipped_keys`, `look` |
   | Every screen, its parts without an application | `fresh_screen` |

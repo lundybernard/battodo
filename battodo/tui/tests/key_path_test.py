@@ -3,7 +3,7 @@
 from functools import partial
 from typing import Any
 from unittest import TestCase
-from unittest.mock import call, create_autospec
+from unittest.mock import Mock, call, create_autospec
 
 from ..key_path import Role
 from .key_paths import a_row, key_path, pin_tables
@@ -418,6 +418,26 @@ def change(path: Any, owner: str, changes: Any, *args: object) -> None:
 def started(path: Any, row: Any, *args: object) -> None:
     """Put the focus in the field of `row`, as the key that waited can do."""
     path._rows.edited, row.is_edited = row, True
+
+
+class PageTests(TestCase):
+    """Unit tests for the page that battodo.tui.key_path.KeyPath reads."""
+
+    def setUp(t) -> None:
+        pin_tables(t)
+
+    def test_other_page(t) -> None:
+        # A write gives the form another page.
+        path = key_path()
+        page = Mock(spec=['closes', 'save_again'], closes=False)
+        page.save_again.side_effect = 'new:{}'.format
+        path._view.page = page
+
+        path.note_stray(8.0)
+        ret = path._edit_hint('save', Role.BREAK)
+
+        path._keys.note_stray.assert_not_called()
+        t.assertEqual(ret, 'new:said:{save}')
 
 
 class KeyPathTests(TestCase):
