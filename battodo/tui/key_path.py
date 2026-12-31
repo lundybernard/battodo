@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 from functools import partial
-from typing import Any, Protocol
+from typing import Any, Final, Protocol
 
 from .command_prompt import CommandPrompt
 from .form_event import (
@@ -86,19 +86,19 @@ class KeyPath:
         note: Callable[[Any], object],
         drop: Callable[[Any], object],
     ) -> None:
-        self._view = view
-        self._keys = keys
-        self._rows = rows
-        self._line = line
-        self._help = help
-        self._prompt = prompt
-        self._session = session
-        self._key_wait = key_wait
-        self._lost = lost
-        self._question = question
-        self._note = note
-        self._drop = drop
-        self._line_break = LineBreak()
+        self._view: Final = view
+        self._keys: Final = keys
+        self._rows: Final = rows
+        self._line: Final = line
+        self._help: Final = help
+        self._prompt: Final = prompt
+        self._session: Final = session
+        self._key_wait: Final = key_wait
+        self._lost: Final = lost
+        self._question: Final = question
+        self._note: Final = note
+        self._drop: Final = drop
+        self._line_break: Final = LineBreak()
 
     def take(self, row: KeyRow, event: KeyEvent | PasteEvent) -> bool:
         """Do what a key or a paste stands for.

@@ -2,7 +2,7 @@
 
 from math import inf
 from time import monotonic
-from typing import ClassVar, TypeVar
+from typing import ClassVar, Final, TypeVar
 
 from textual.binding import Binding
 from textual.content import Content
@@ -43,7 +43,7 @@ class FreshScreen(Screen[T]):
     def __init__(self) -> None:
         super().__init__()
         self._painted = PaintTime()
-        self._message_row = MessageRow()
+        self._message_row: Final = MessageRow()
 
     @property
     def bottom_row(self) -> tuple[str, ...]:

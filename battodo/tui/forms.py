@@ -81,7 +81,7 @@ class FormScreen(CommandScreen):
             lambda: self._active_commands, lambda: self._active_hint
         )
         self.page = page
-        self._session = session
+        self._session: Final = session
         self._below = below
         # Each part below lives as long as the form: `KeyPath` and `KeyGate`
         # hold the same.

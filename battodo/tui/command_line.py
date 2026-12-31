@@ -1,7 +1,7 @@
 """The command line of a screen: a widget module, as `app.py` is."""
 
 from collections.abc import Callable, Mapping
-from typing import ClassVar
+from typing import ClassVar, Final
 
 from textual.binding import BindingType
 from textual.content import Content
@@ -36,7 +36,7 @@ class CommandScreen(FreshScreen[None]):
     ) -> None:
         super().__init__()
         self._command_line = CommandLine()
-        self._prompt = CommandPrompt(
+        self._prompt: Final = CommandPrompt(
             self._command_line, self._message_row.say, commands, hint
         )
 
