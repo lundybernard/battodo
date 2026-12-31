@@ -20,20 +20,20 @@ SCRIPT = Path(__file__).parents[1] / 'scripts' / 'import_lists.py'
 REFUSED = 'refused, no list or journal is written'
 
 
-def run_script(*args: str) -> tuple[str, str, Any]:
-    """Run the script. Returns stdout, stderr and the exit code.
+def run_script(*args: str, script: Path = SCRIPT) -> tuple[str, str, Any]:
+    """Run the script, or another one. Returns stdout, stderr and exit code.
 
     The code of a refusal is its message, which Python prints on stderr,
     with exit code 1. The code is None when the script ends by itself.
     """
     out, err = StringIO(), StringIO()
     with (
-        patch.object(sys, 'argv', [str(SCRIPT), *args]),
+        patch.object(sys, 'argv', [str(script), *args]),
         redirect_stdout(out),
         redirect_stderr(err),
     ):
         try:
-            run_path(str(SCRIPT), run_name='__main__')
+            run_path(str(script), run_name='__main__')
         except SystemExit as exit:
             return out.getvalue(), err.getvalue(), exit.code
     return out.getvalue(), err.getvalue(), None
