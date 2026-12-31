@@ -9,6 +9,7 @@ from unittest.mock import Mock, PropertyMock, call, create_autospec, patch
 
 from textual.events import Key, Paste
 
+from battodo.tui.form_event import KeyEvent, PasteEvent
 from battodo.tui.form_field import FormRow
 from battodo.tui.form_page import Field
 from battodo.tui.forms import FormScreen
@@ -17,6 +18,7 @@ from battodo.tui.key_path import Role
 from battodo.tui.tests.pinned_labels import pin_labels
 from tests.pinned_keys import PINNED, pin_keys
 from tests.tui.form_screen_test import (
+    LOST,
     a_letter,
     form_field,
     mark,
@@ -662,6 +664,117 @@ class SettleTests(TestCase):
 
                     t.assertEqual((before, is_held), (0, True))
                     t.assertEqual(waits.call_count, count)
+
+
+class WriteTests(TestCase):
+    """Contract tests for a key that comes to a form during its write."""
+
+    def setUp(t) -> None:
+        pin_keys(t)
+        pin_labels(t)
+
+    @patch('battodo.tui.forms.FormScreen.is_active', True)
+    def test_quit(t) -> None:
+        # No key waits before the quit, so the program ends after the write.
+        form, ctrl_c = receiving_form(), Key('ctrl+c', '\x03')
+        form._session.writes = True
+        mark(form, 'kept').start('a line')
+
+        ret = mark(form, 'receive')(form_field(), ctrl_c)
+
+        t.assertIs(ret, True)
+        t.assertIs(mark(form, 'kept').is_open, False)
+
+    def test_cut(t) -> None:
+        # The form says at once that the keys are lost.
+        form = receiving_form()
+        first, second = a_letter(), Key('b', 'b')
+        first.time, second.time = 8.0, 8.0
+        mark(form, 'kept').start('a line')
+
+        for event in (first, second):
+            mark(form, 'receive')(form_field(), event)
+
+        t.assertIs(mark(form, 'kept').is_open, False)
+        t.assertEqual(form._message_row.line, LOST)
+
+    @patch('battodo.tui.forms.FormScreen.focused', 'another line')
+    def test_focus(t) -> None:
+        form = receiving_form()
+        form._rows._rows = []
+        mark(form, 'kept').start('a line')
+        mark(form, 'kept').add(a_letter())
+
+        form.watch_focused()
+
+        t.assertIs(mark(form, 'kept').is_open, False)
+        t.assertEqual(form._message_row.line, LOST)
+
+    @patch('battodo.tui.forms.FormScreen.is_active', True)
+    def test_end_of_wait(t) -> None:
+        # A paste and a quit do what waits later, on the path of the key.
+        letter = a_letter()
+        for label, event, asked in (
+            ('a letter', letter, [call(letter.time)]),
+            ('a paste', Paste('text'), []),
+            ('a key that quits', Key('ctrl+c', '\x03'), []),
+        ):
+            with t.subTest(label):
+                form = receiving_form()
+
+                mark(form, 'receive')(form_field(), event)
+
+                t.assertEqual(form._keys.ends_wait.mock_calls, asked)
+
+
+class AloneTests(TestCase):
+    """Contract tests for an event that no row of a form got."""
+
+    def setUp(t) -> None:
+        pin_keys(t)
+        pin_labels(t)
+
+    def test_on_key(t) -> None:
+        for label, shown_at, count in (
+            ('the form shows', -inf, 1),
+            ('the key is older than the form', inf, 0),
+        ):
+            with t.subTest('a letter without a focus', key=label):
+                form = receiving_form()
+                form._painted.time = shown_at
+                next_field = create_autospec(form.action_next_field)
+                form.action_next_field = next_field
+
+                form.on_key(a_letter())
+
+                t.assertEqual(next_field.call_count, count)
+
+    def test_on_paste(t) -> None:
+        for is_open, count in ((True, 1), (False, 0)):
+            with t.subTest('a command line', is_open=is_open):
+                form = receiving_form()
+                form._prompt.is_open = is_open
+
+                form.on_paste(Paste('text'))
+
+                t.assertEqual(form._rows[0].takes.call_count, count)
+
+
+class EventTests(TestCase):
+    """Contract tests for the protocols of battodo.tui.form_event."""
+
+    def test_protocols(t) -> None:
+        # Each guard of a form asks for one of the two.
+        for event, expected in (
+            (a_letter(), (True, False)),
+            (Paste('text'), (False, True)),
+        ):
+            with t.subTest(type(event).__name__):
+                ret = tuple(
+                    isinstance(event, kind) for kind in (KeyEvent, PasteEvent)
+                )
+
+                t.assertEqual(ret, expected)
 
 
 class RowTests(TestCase):

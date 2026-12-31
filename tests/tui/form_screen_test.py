@@ -89,6 +89,7 @@ def form_field() -> Mock:
             'rest',
             'takes_letters',
             'refuse_letters',
+            'takes',
         ],
         has_lines=False,
         has_choices=False,
@@ -231,6 +232,10 @@ class SendTests(TestCase):
                     spec=['lack', 'change', 'write'], lack=None
                 )
                 form.post_message = create_autospec(form.post_message)
+                before: list[object] = []
+                form.post_message.side_effect = partial(
+                    note_marks, form, before
+                )
                 set_mark(form, 'to_stay', not stays)
                 mark(form, 'kept').start('a line')
 
@@ -239,7 +244,8 @@ class SendTests(TestCase):
                 t.assertIs(mark(form, 'to_stay'), stays)
                 # No key acts behind a save that closes the form.
                 t.assertIs(mark(form, 'kept').is_cut, not stays)
-                form.post_message.assert_called_once()
+                # The marks stand before the program can begin the write.
+                t.assertEqual(before, [(stays, not stays)])
 
         with t.subTest('no write begins'):
             # The keys that the last write lost still count.
@@ -256,6 +262,11 @@ class SendTests(TestCase):
 
             t.assertIs(mark(form, 'to_stay'), True)
             t.assertIs(form._lost.is_any, True)
+
+
+def note_marks(form: Any, noted: list[object], *args: object) -> None:
+    """Keep the marks of a write, as they stand at the message of it."""
+    noted.append((mark(form, 'to_stay'), mark(form, 'kept').is_cut))
 
 
 class ActKeptTests(IsolatedAsyncioTestCase):
