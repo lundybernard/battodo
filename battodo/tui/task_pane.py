@@ -35,7 +35,7 @@ from .task_text import TaskText
 
 # What a key gives to the screen: a request to post, a pane to open, or a line
 # for the message row, '' for none.
-Reply = Request | HistoryPane | str
+_Reply = Request | HistoryPane | str
 # A change that a key of the page can ask for.
 C = TypeVar('C', Addition, Annotation, Closing, Edit, Managing)
 # What the page says of a key that came too soon to tick: soon after a text,
@@ -105,7 +105,7 @@ class TaskPane(Vertical):
         self._text = TaskText()
         # What the key of each row does: an action of the screen, or a method
         # that gives the screen its reply.
-        self.actions: Mapping[str, str | Callable[[], Reply]] = {
+        self.actions: Mapping[str, str | Callable[[], _Reply]] = {
             'read_again': 'screen.read_again',
             'banner_down': 'screen.scroll_banner(1)',
             'banner_up': 'screen.scroll_banner(-1)',
@@ -166,7 +166,7 @@ class TaskPane(Vertical):
         """Whether the last read succeeded without the open task."""
         return self._page.is_gone
 
-    def _tick(self) -> Reply:
+    def _tick(self) -> _Reply:
         """Ask for the form that closes the subtask, or the task.
 
         The task has the form where it has no subtask. With `at_once` in the
@@ -234,7 +234,7 @@ class TaskPane(Vertical):
         asked: Callable[[AskingPage, C], Message],
         change: C,
         refusal: str,
-    ) -> Reply:
+    ) -> _Reply:
         """Ask for a change, or say in the banner why there is none."""
         if refusal:
             self.tell(refusal)
@@ -262,21 +262,21 @@ class TaskPane(Vertical):
             return said(_WAIT if after_text else _SECOND)
         return ''
 
-    def _add(self) -> Reply:
+    def _add(self) -> _Reply:
         """Ask for the form of a new subtask, or say why not."""
         return self._of_task(AddAsked, self._page.addition)
 
     def _of_task(
         self, asked: Callable[[AskingPage, C], Message], change: C | None
-    ) -> Reply:
+    ) -> _Reply:
         """Ask for a change of the task, if it is open and has an id."""
         return self._request(asked, change, change.refusal) if change else ''
 
-    def _edit(self) -> Reply:
+    def _edit(self) -> _Reply:
         """Ask for the form of the task, or say why not."""
         return self._of_task(EditAsked, self._page.edit)
 
-    def _edit_subtask(self) -> Reply:
+    def _edit_subtask(self) -> _Reply:
         """Ask for the form of the subtask under the cursor, or say why not."""
         subtask = self._chosen_subtask('edit_subtask')
         if isinstance(subtask, str):
@@ -296,11 +296,11 @@ class TaskPane(Vertical):
             return self._ask_again(row)
         return subtask
 
-    def _note(self) -> Reply:
+    def _note(self) -> _Reply:
         """Ask for the form of a new note, or say why not."""
         return self._of_task(NoteAsked, self._page.annotation)
 
-    def _note_subtask(self) -> Reply:
+    def _note_subtask(self) -> _Reply:
         """Ask for the form of a note on the subtask, or say why not."""
         subtask = self._chosen_subtask('note_subtask')
         if isinstance(subtask, str):
@@ -309,7 +309,7 @@ class TaskPane(Vertical):
             NoteAsked, subtask.annotation, subtask.note_refusal
         )
 
-    def _manage(self, outcome: str) -> Reply:
+    def _manage(self, outcome: str) -> _Reply:
         """Ask for the form that closes the task, or say why not.
 
         The form shows `outcome` first.
@@ -317,7 +317,7 @@ class TaskPane(Vertical):
         managing = self._page.managing(outcome, self._session.today)
         return self._of_task(ManageAsked, managing)
 
-    def _manage_subtask(self) -> Reply:
+    def _manage_subtask(self) -> _Reply:
         """Ask for the form that closes the subtask, or say why not."""
         subtask = self._chosen_subtask('manage_subtask')
         if isinstance(subtask, str):
@@ -325,18 +325,18 @@ class TaskPane(Vertical):
         managing = subtask.managing('done', self._session.today)
         return self._request(ManageAsked, managing, subtask.manage_refusal)
 
-    def _history(self) -> Reply:
+    def _history(self) -> _Reply:
         """The history of the task, or why there is none."""
         return self._history_of(self._key.task_id, is_subtask=False)
 
-    def _history_of(self, task_id: str | None, *, is_subtask: bool) -> Reply:
+    def _history_of(self, task_id: str | None, *, is_subtask: bool) -> _Reply:
         """The history of a task or a subtask, if it has an id."""
         if task_id:
             return HistoryPane(self._session, task_id, is_subtask=is_subtask)
         holder = 'subtask' if is_subtask else 'task'
         return _NO_HISTORY.format(holder=holder)
 
-    def _history_subtask(self) -> Reply:
+    def _history_subtask(self) -> _Reply:
         """The history of the subtask under the cursor, or why not."""
         subtask = self._chosen_subtask('history_subtask')
         if isinstance(subtask, str):

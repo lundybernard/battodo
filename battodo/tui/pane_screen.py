@@ -20,14 +20,16 @@ from .help_pane import HelpPane
 from .history_pane import HistoryPane
 from .key_table import BOTTOM_ROWS, names, said
 from .labels import HEADINGS
+from .line_pane import HomePane, ListPane
 from .outcome import Outcome
 from .page_message import CommandedPage, HelpAsked, LastTickAsked, Request
 from .page_screen import Banner, KeyFooter
+from .screens import LineList
 from .session import Session
 from .task_page import Block
-from .task_pane import Reply, TaskPane
+from .task_pane import TaskPane
 
-_Pane = HistoryPane | HelpPane | TaskPane
+_Pane = HomePane | ListPane | HistoryPane | HelpPane | TaskPane
 # The rows of the key table that a pane can take, in the order of the help.
 _ROWS = (
     'read_again',
@@ -44,8 +46,10 @@ _ROWS = (
     'manage_subtask',
     'history',
     'history_subtask',
+    'every_list',
     'back',
     'help',
+    'how_to_quit',
 )
 # The action of each command that does the same on every page. The action of a
 # command names its target: the program runs it on no pane.
@@ -121,12 +125,21 @@ class PaneScreen(Screen[None]):
         self.call_after_refresh(self._painted.start)
 
     def on_resize(self) -> None:
-        """Keep the cursor of the pane on the screen."""
-        if self._asking:
-            self._asking.keep_cursor()
+        """Keep the cursor of a task page on the screen.
+
+        The list of a page of lines does it by itself.
+        """
+        if isinstance(self.pane, TaskPane):
+            self.pane.keep_cursor()
 
     def on_screen_resume(self) -> None:
-        """Show the page: another screen can have read the source again."""
+        """Show the page: another screen can have read the source again.
+
+        On a page of lines, a line in the message row can outlast the key that
+        opens another page, so it goes here.
+        """
+        if self._line_pane:
+            self._message_row.clear()
         self.show()
 
     def show(self) -> None:
@@ -171,8 +184,8 @@ class PaneScreen(Screen[None]):
         else:
             self._give(action())
 
-    def _give(self, reply: Reply) -> None:
-        """Post, open or say what the pane gives for a key.
+    def _give(self, reply: Request | _Pane | str) -> None:
+        """Post, open or say what the pane gives for a key or a line.
 
         A second key press can arrive below a new screen. It then opens
         nothing and says nothing.
@@ -185,6 +198,25 @@ class PaneScreen(Screen[None]):
             self._message_row.say(reply)
         else:
             self.app.push_screen(PaneScreen(self._session, reply))
+
+    def on_line_list_opened(self, event: LineList.Opened) -> None:
+        """Do what the pane gives for a line that a key or a click opens.
+
+        A second key press can arrive before the new screen does, and it
+        opens nothing.
+        """
+        if self._line_pane and self.is_active:
+            # A click on a line is no key, so the hint of the last key is
+            # still there.
+            self._drop_hint()
+            self._give(self._line_pane.opened(event.line))
+
+    @property
+    def _line_pane(self) -> HomePane | ListPane | None:
+        """The pane, if it is a page of lines."""
+        if isinstance(self.pane, HomePane | ListPane):
+            return self.pane
+        return None
 
     def action_command(self) -> None:
         """Open the command line, with no text."""
@@ -234,9 +266,17 @@ class PaneScreen(Screen[None]):
         return self._asking.forms if self._asking else ()
 
     @property
-    def _asking(self) -> TaskPane | None:
+    def _asking(self) -> HomePane | ListPane | TaskPane | None:
         """The pane, if a key of it can ask for a write."""
         return self.pane if self.pane.asks else None
+
+    @property
+    def tick_opens_form(self) -> bool:
+        """Whether the key of a tick is one of the keys for a form.
+
+        The tick of a task page has a guard of its own.
+        """
+        return 'tick' in self._forms
 
     def is_fresh(self, event: Event) -> bool:
         """Whether the user saw the page before the event."""
@@ -245,8 +285,16 @@ class PaneScreen(Screen[None]):
     def accept(self) -> None:
         """Take each line of the last key away: the page took a key."""
         self._message_row.restart_count()
-        self._message_row.clear()
+        if not self._keeps_line:
+            self._message_row.clear()
         self._drop_hint()
+
+    @property
+    def _keeps_line(self) -> bool:
+        """Whether the message row shows the one line that a key keeps."""
+        if self._line_pane is None:
+            return False
+        return self._message_row.line == HEADINGS[self._line_pane.kept_row]
 
     def _drop_hint(self) -> None:
         """Take the hint away from the top of the page, if there is one."""

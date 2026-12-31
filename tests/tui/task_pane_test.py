@@ -15,7 +15,7 @@ from battodo.tui.page_message import (
     Ticked,
 )
 from battodo.tui.session import Session
-from battodo.tui.task_pane import Reply, TaskPane
+from battodo.tui.task_pane import TaskPane, _Reply
 from battodo.tui.task_text import TaskText
 from tests.pinned_keys import pin_keys, quick_tick
 
@@ -74,7 +74,7 @@ class TaskPaneTests(TestCase):
         t.key = Mock(spec=TaskKey, task_id='ab12cd')
         t.pane = TaskPane(t.session, t.key)
 
-    def reply(t, row: str) -> Reply:
+    def reply(t, row: str) -> _Reply:
         """What the key of `row` gives."""
         action = t.pane.actions[row]
         assert not isinstance(action, str)

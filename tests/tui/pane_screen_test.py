@@ -17,10 +17,12 @@ from battodo.tui.closing import Closing
 from battodo.tui.help_page import HelpPage
 from battodo.tui.help_pane import HelpPane
 from battodo.tui.history_pane import HistoryPane
+from battodo.tui.line_pane import HomePane, ListPane
 from battodo.tui.models import TaskKey
 from battodo.tui.outcome import Outcome
 from battodo.tui.page_message import Request, Ticked
 from battodo.tui.pane_screen import _COMMANDS, PaneScreen, _Pane
+from battodo.tui.screens import LineList
 from battodo.tui.session import Session
 from battodo.tui.task_page import Block
 from battodo.tui.task_pane import TaskPane
@@ -37,6 +39,8 @@ class PaneScreenTests(TestCase):
     def setUp(t) -> None:
         t.session = session = Mock(spec=Session)
         t.panes = (
+            HomePane(session),
+            ListPane(session, 'a-list'),
             HistoryPane(session, 'ab12cd', is_subtask=False),
             HelpPane(session, HelpPage('task', (), str), Block('', ())),
             TaskPane(session, TaskKey('a-list', 'ab12cd', None, 0)),
@@ -54,11 +58,20 @@ class PaneScreenTests(TestCase):
         t.assertEqual(
             ret,
             {
+                'home': (True, True),
+                'list': (True, True),
                 'history': (False, False),
                 'help': (False, False),
                 'task': (True, False),
             },
         )
+
+    def test_tick_opens_form(t) -> None:
+        screens = [PaneScreen(t.session, pane) for pane in t.panes]
+
+        ret = [each.kind for each in screens if each.tick_opens_form]
+
+        t.assertEqual(ret, ['home', 'list'])
 
     def test_actions(t) -> None:
         bound = {
@@ -115,6 +128,8 @@ class PaneScreenMemberTests(IsolatedAsyncioTestCase):
         t.pane = Mock(spec=TaskPane, asks=True, forms=('a_form',))
         t.screen = PaneScreen(t.session, t.pane)
         t.history = PaneScreen(t.session, Mock(spec=HistoryPane, asks=False))
+        t.lines = Mock(spec=ListPane, asks=True, kept_row='no_line')
+        t.list = PaneScreen(t.session, t.lines)
 
     @patch(f'{SRC}.PaneScreen.call_after_refresh', autospec=True)
     def test_on_mount(t, call_after_refresh: Mock, _post: Mock) -> None:
@@ -126,6 +141,56 @@ class PaneScreenMemberTests(IsolatedAsyncioTestCase):
         call_after_refresh.assert_called_once_with(
             t.screen, t.screen._painted.start
         )
+
+    def test_on_screen_resume(t, _post: Mock) -> None:
+        for label, screen, pane, expected in (
+            ('a list clears its row', t.list, t.lines, [call.clear()]),
+            ('a task page keeps it', t.screen, t.pane, []),
+        ):
+            with t.subTest(label):
+                t.message_row.reset_mock()
+
+                screen.on_screen_resume()
+
+                t.assertEqual(t.message_row.mock_calls, expected)
+                pane.show.assert_called_once_with()
+
+    @patch(f'{SRC}.PaneScreen.is_active', new_callable=PropertyMock)
+    @patch(f'{SRC}.PaneScreen.app', new_callable=PropertyMock)
+    def test_on_line_list_opened(
+        t, app: Mock, is_active: Mock, _post: Mock
+    ) -> None:
+        app.return_value = Mock(spec=TodoApp)
+        push = app.return_value.push_screen
+        event = LineList.Opened(sentinel.line)
+        opens = [call.drop_hint(), call.opened(sentinel.line)]
+
+        with t.subTest('a page'):
+            is_active.return_value = True
+            t.lines.opened.return_value = Mock(spec=TaskPane)
+
+            t.list.on_line_list_opened(event)
+
+            t.assertEqual(t.lines.mock_calls, opens)
+            (opened,), _ = push.call_args
+            t.assertIs(opened.pane, t.lines.opened.return_value)
+
+        with t.subTest('a line for the message row'):
+            t.lines.reset_mock()
+            t.lines.opened.return_value = 'a line'
+
+            t.list.on_line_list_opened(event)
+
+            t.assertEqual(t.lines.mock_calls, opens)
+            t.message_row.say.assert_called_once_with('a line')
+
+        with t.subTest('below another page'):
+            t.lines.reset_mock()
+            is_active.return_value = False
+
+            t.list.on_line_list_opened(event)
+
+            t.assertEqual(t.lines.mock_calls, [])
 
     @patch(f'{SRC}.PaneScreen.is_active', new_callable=PropertyMock)
     @patch(f'{SRC}.PaneScreen.app', new_callable=PropertyMock)
@@ -200,12 +265,22 @@ class PaneScreenMemberTests(IsolatedAsyncioTestCase):
             t.assertIs(ret, True)
 
     def test_accept(t, _post: Mock) -> None:
-        t.screen.accept()
+        no_line = 'No list or task is under the cursor.'
+        cleared = [call.restart_count(), call.clear()]
+        for label, screen, pane, line, expected in (
+            ('a task page', t.screen, t.pane, no_line, cleared),
+            ('a page of lines', t.list, t.lines, 'a line', cleared),
+            ('the line that it keeps', t.list, t.lines, no_line, cleared[:1]),
+        ):
+            with t.subTest(label):
+                t.message_row.reset_mock()
+                pane.reset_mock()
+                t.message_row.line = line
 
-        t.assertEqual(
-            t.message_row.mock_calls, [call.restart_count(), call.clear()]
-        )
-        t.pane.drop_hint.assert_called_once_with()
+                screen.accept()
+
+                t.assertEqual(t.message_row.mock_calls, expected)
+                pane.drop_hint.assert_called_once_with()
 
     def test_refuse(t, _post: Mock) -> None:
         t.message_row.counted.return_value = 'a line 2'
@@ -230,8 +305,8 @@ class PaneScreenMemberTests(IsolatedAsyncioTestCase):
 
     def test_on_resize(t, _post: Mock) -> None:
         # The screen gets each resize, and a pane only one to another size.
-        t.screen.on_resize()
-        t.history.on_resize()
+        for screen in (t.screen, t.history, t.list):
+            screen.on_resize()
 
         t.pane.keep_cursor.assert_called_once_with()
 
