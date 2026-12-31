@@ -87,3 +87,21 @@ running application.
 The message holds the screen, because the program checks that the page that
 asks is still the highest one. A hint above the text is not a reply: the pane
 shows it, because it holds the widget of the hint.
+
+## Amendment — 2026-12-30: every page is a pane
+
+The home page and a list are panes too, so one screen class holds every page.
+The classes `HomeScreen`, `ListScreen`, `LineScreen` and `PageScreen` are gone.
+A form and a question are not pages, and each of them keeps a screen class.
+
+Each pane says whether one of its keys can ask for a write, and whether its page
+stays after that write. The screen has no default for either, so the type check
+fails for a pane that leaves one out.
+
+The home page has a key and a state that a list does not have, and a list has a
+name, so they are two panes. Both hold an object with the parts that they share.
+This object is not a widget, so it adds no level to the widgets that a message
+passes.
+
+One message opens a line, for a key and for a click. The screen checks that it
+is the highest one, and the pane gives the reply.
