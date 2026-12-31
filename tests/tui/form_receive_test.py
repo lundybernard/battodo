@@ -98,7 +98,7 @@ class ReceiveTests(TestCase):
             with t.subTest(name):
                 form = receiving_form()
                 set_mark(form, 'asked', asked)
-                form._copy.return_value = copied
+                form.copies.return_value = copied
 
                 form._receive(form_field(), event)
 
@@ -156,14 +156,14 @@ class ReceiveTests(TestCase):
 
             form._receive(form_field(), letter)
 
-            form._copy.assert_not_called()
+            form.copies.assert_not_called()
 
         with t.subTest('a key that can copy'):
             form, field = receiving_form(), form_field()
 
             form._receive(field, ctrl_c)
 
-            form._copy.assert_called_once_with('ctrl+c', field)
+            form.copies.assert_called_once_with('ctrl+c', field)
 
         # A key that is no answer takes the question back.
         for name, event, edits, copied, asked in (
@@ -177,7 +177,7 @@ class ReceiveTests(TestCase):
             with t.subTest(name):
                 form = receiving_form()
                 set_mark(form, 'asked', 'quit')
-                form._copy.return_value = copied
+                form.copies.return_value = copied
                 form._rows[0].is_edited = edits
 
                 form._receive(form_field(), event)
@@ -330,7 +330,7 @@ class ReceiveTests(TestCase):
                 ret = form._receive(form_field(), ctrl_c)
 
                 t.assertIs(ret, False)
-                t.assertEqual(form._quit.call_count, int(gives_up))
+                t.assertEqual(form.quit.call_count, int(gives_up))
                 t.assertIsNone(mark(form, 'broken'))
                 form._question.gives_up.assert_called_once_with(
                     'quit',
@@ -349,12 +349,12 @@ class ReceiveTests(TestCase):
         ):
             with t.subTest('hint', key=name):
                 form, field = receiving_form(role), form_field()
-                form._page.save_again.return_value = again
+                form.page.save_again.return_value = again
 
                 form._receive(field, event)
 
                 t.assertEqual(form._message_row.line, hint)
-                t.assertEqual(form._page.save_again.mock_calls, calls)
+                t.assertEqual(form.page.save_again.mock_calls, calls)
 
         # The form sends, or puts a text that the field does not type.
         pasted, new_line = [call('text')], [call('\n')]
@@ -385,7 +385,7 @@ class ReceiveTests(TestCase):
         ):
             with t.subTest('answer', key=name):
                 form = receiving_form(role)
-                form._copy.return_value = copied
+                form.copies.return_value = copied
 
                 ret = form._receive(form_field(), event)
 
@@ -457,7 +457,7 @@ class ReceiveTests(TestCase):
             mark(form, 'line_break').meet.assert_called_once_with(
                 field, 'ctrl+s', Role.AGAIN, is_text=False
             )
-            form._drop_question.assert_called_once_with()
+            form.drop_question.assert_called_once_with()
 
         # The question of a save goes when its key cannot answer it.
         for name, event, role, count in (
@@ -470,7 +470,7 @@ class ReceiveTests(TestCase):
 
                 form._receive(form_field(), event)
 
-                t.assertEqual(form._drop_question.call_count, count)
+                t.assertEqual(form.drop_question.call_count, count)
 
         with t.subTest('question', key='a save right after a missed key'):
             form = receiving_form(Role.BREAK)
@@ -478,7 +478,7 @@ class ReceiveTests(TestCase):
 
             form._receive(form_field(), save)
 
-            form._drop_question.assert_called_once_with()
+            form.drop_question.assert_called_once_with()
 
         # No action takes a tab, and `previous_field` keeps its shift+tab.
         pin_keys(t, {**PINNED, 'next_field': ('ctrl+n',)})

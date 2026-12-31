@@ -141,7 +141,7 @@ def receiving_form(role: Role = Role.PASS) -> Any:
     """A form that shows a hint, and whose next key has this role.
 
     Mocks stand for the methods that need an application, and for
-    `_drop_question` and `LineBreak.meet`.
+    `drop_question` and `LineBreak.meet`.
     """
     keys = Mock(spec=FormKeys, wait=0.05)
     keys.role.return_value = role
@@ -160,10 +160,10 @@ def receiving_form(role: Role = Role.PASS) -> Any:
     form._message_row.say('the last hint')
     for name in (
         'show',
-        '_copy',
+        'copies',
         '_send',
-        '_drop_question',
-        '_quit',
+        'drop_question',
+        'quit',
         'action_leave',
         'action_send',
         'action_end_after_wait',
@@ -172,7 +172,7 @@ def receiving_form(role: Role = Role.PASS) -> Any:
     line_break = mark(form, 'line_break')
     line_break.meet = create_autospec(line_break.meet)
     form._question.gives_up = create_autospec(form._question.gives_up)
-    form._copy.return_value = False
+    form.copies.return_value = False
     return form
 
 
@@ -185,7 +185,7 @@ class SendTests(TestCase):
             with t.subTest(name):
                 form = receiving_form()
                 form._rows._rows = []
-                form._page.filled.return_value = Mock(
+                form.page.filled.return_value = Mock(
                     spec=['lack', 'change', 'write'], lack=None
                 )
                 form.post_message = create_autospec(form.post_message)
@@ -545,7 +545,7 @@ def line_form(*, has_choice: bool = False) -> Any:
         row = Mock(spec=['has_choices', 'has_focus_within'])
         form._rows._rows = [row]
     set_mark(form, 'broken', (form_field(), (3, 3)))
-    form._page.save_again.side_effect = 'save again: {}'.format
+    form.page.save_again.side_effect = 'save again: {}'.format
     for name in ACTIONS:
         setattr(form, name, create_autospec(getattr(form, name)))
     return form
