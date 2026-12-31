@@ -35,26 +35,26 @@ LOST = (
 # The place in a form of each mark, and of each part of the path of a key, that
 # a test sets or reads.
 _MARKS = {
-    'act_kept': '_act_kept',
+    'act_kept': '_gate._act_kept',
     'asked': '_question._action',
     'broken': '_key_path._line_break._place',
     'edit': '_key_path._edit',
     'ends': '_key_path._line_break.is_possible',
-    'follow_kept': '_follow_kept',
+    'follow_kept': '_gate.follow',
     'held': '_key_wait._held',
     'is_cut': '_key_wait.is_cut',
-    'kept': '_kept',
+    'kept': '_gate._kept',
     'line_break': '_key_path._line_break',
     'line_hint': '_key_path._line_hint',
     'line_key': '_key_path._line_key',
     'navigate': '_key_path._navigate',
-    'note': '_note',
+    'note': '_gate._note',
     'note_stray': '_key_path.note_stray',
-    'prompt': '_prompt',
-    'receive': '_receive',
-    'received': '_received',
+    'prompt': '_gate._prompt',
+    'receive': '_gate.receive',
+    'received': '_gate._received',
     'take': '_key_path.take',
-    'takes_alone': '_takes_alone',
+    'takes_alone': '_gate._takes_alone',
     'to_stay': '_lost.is_in_write',
     'uncovers': '_lost._uncovers',
 }
@@ -147,10 +147,9 @@ class ActionTests(TestCase):
 
 
 class PartsTests(TestCase):
-    """Contract test for the objects that a form shares with its key path.
+    """Contract tests for the objects that a form shares with its key objects.
 
-    If one of the two has its own object, it reads marks that the other never
-    sets.
+    An object of its own in one of them holds marks that the others never see.
     """
 
     def test__key_path(t) -> None:
@@ -176,6 +175,25 @@ class PartsTests(TestCase):
             ('the key that waits', path._key_wait, form._key_wait),
             ('the lost keys', path._lost, form._lost),
             ('the question of a leave', path._question, form._question),
+        ):
+            with t.subTest(name):
+                t.assertIs(held, expected)
+
+    def test__gate(t) -> None:
+        form: Any = form_screen()
+        gate = form._gate
+        for name, held, expected in (
+            ('the screen', gate._view, form),
+            ('the path', gate._path, form._key_path),
+            ('the keys', gate._keys, form._keys),
+            ('the rows', gate._rows, form._rows),
+            ('the last row', gate._line, form._message_row),
+            ('the command line', gate._prompt, form._prompt),
+            ('the session', gate._session, form._session),
+            ('the key that waits', gate._key_wait, form._key_wait),
+            ('the lost keys', gate._lost, form._lost),
+            ('the question of a leave', gate._question, form._question),
+            ('the call that keeps a key', gate._note, sentinel.note),
         ):
             with t.subTest(name):
                 t.assertIs(held, expected)
@@ -271,7 +289,7 @@ def note_marks(form: Any, noted: list[object], *args: object) -> None:
 
 
 class ActKeptTests(IsolatedAsyncioTestCase):
-    """Unit tests for battodo.tui.forms.FormScreen._act_kept."""
+    """Contract tests for battodo.tui.key_gate.KeyGate._act_kept."""
 
     @patch('battodo.tui.forms.FormScreen.is_active', True)
     async def test__act_kept(t) -> None:
@@ -325,9 +343,9 @@ class ActKeptTests(IsolatedAsyncioTestCase):
 
 
 class FollowKeptTests(TestCase):
-    """Unit tests for battodo.tui.forms.FormScreen._follow_kept."""
+    """Contract tests for battodo.tui.key_gate.KeyGate.follow."""
 
-    def test__follow_kept(t) -> None:
+    def test_follow(t) -> None:
         for name, to_stay, is_any, said in (
             ('a lost key, and the form was to stay', True, True, LOST),
             ('no lost key', True, False, 'the last hint'),

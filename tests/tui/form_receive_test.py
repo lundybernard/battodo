@@ -33,7 +33,7 @@ def held() -> Any:
 
 
 class ReceiveTests(TestCase):
-    """Unit tests for battodo.tui.forms.FormScreen._receive."""
+    """Contract tests for battodo.tui.key_gate.KeyGate.receive."""
 
     def setUp(t) -> None:
         pin_keys(t)
@@ -47,7 +47,7 @@ class ReceiveTests(TestCase):
             )
         )
 
-    def test__receive(t) -> None:
+    def test_receive(t) -> None:
         letter, paste = a_letter(), Paste('text')
         enter, escape = Key('enter', '\r'), Key('escape', '\x1b')
         save = Key('ctrl+s', '\x13')

@@ -182,6 +182,17 @@ class KeptKeysTests(IsolatedAsyncioTestCase):
                 )
                 t.assertIs(t.kept._is_held, False)
 
+        with t.subTest('two keys act in one step, with no wait'):
+            t.acted.clear()
+            t.clock.return_value = 3.0
+            t.kept._keys, t.kept._last = list(two), SECOND
+            t.kept.is_open, t.kept.is_cut = True, False
+
+            with t.assertRaises(StopIteration):
+                t.kept.replay(t.act).send(None)
+
+            t.assertEqual(t.acted, two)
+
         with t.subTest('a cut list'):
             t.acted.clear()
             t.kept._keys = list(two)

@@ -4,11 +4,15 @@ Not named `*_test.py`, so the discovery pattern imports it without
 collecting it.
 """
 
-from typing import NamedTuple
+from dataclasses import dataclass
 
 
-class TypedKey(NamedTuple):
-    """A key press. A key without a character types nothing."""
+@dataclass(eq=False, frozen=True)
+class TypedKey:
+    """A key press. A key without a character types nothing.
+
+    Two equal keys are two keys, as those of Textual are.
+    """
 
     key: str
     character: str | None = None
@@ -20,7 +24,8 @@ class TypedKey(NamedTuple):
         return self.character is not None and self.character.isprintable()
 
 
-class Pasted(NamedTuple):
+@dataclass(eq=False, frozen=True)
+class Pasted:
     """A marked paste."""
 
     text: str
