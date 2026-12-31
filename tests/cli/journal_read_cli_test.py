@@ -12,6 +12,7 @@ from tests.import_script import run_script, write_files
 from tests.sources import empty_dir, file_texts, source_dir
 
 from .cli_runner import run_cli
+from .read_output_cli_test import pin_clock
 
 A_LIST = '# A list\n\n## Open\n\n- [ ] A task [P:3] [ID:ta01ab]\n'
 ANOTHER_LIST = (
@@ -135,6 +136,7 @@ class JournalReadTests(TestCase):
         t.assertEqual((err, code), ('', 0))
 
     def test_warnings(t) -> None:
+        pin_clock(t)
         (t.source / 'completed.md').write_text('')
         no_file = (
             "warning: 'a-list.md': no file that btodo can read, "
