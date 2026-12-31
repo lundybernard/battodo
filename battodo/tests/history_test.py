@@ -461,10 +461,8 @@ class HistoryEntryTests(TestCase):
     """Unit tests for battodo.history.HistoryEntry."""
 
     def setUp(t) -> None:
-        t.event = Mock(
-            spec=['kind', 'completed_on', 'occurred_at', 'attrs', 'reopen']
-        )
-        t.event.completed_on = None
+        t.event = Mock(spec=['kind', 'day', 'occurred_at', 'attrs', 'reopen'])
+        t.event.day = None
         t.event.occurred_at = datetime(2026, 10, 2, 8, 30, tzinfo=UTC)
         t.he = HistoryEntry(t.event, ZONE)
 
@@ -482,8 +480,8 @@ class HistoryEntryTests(TestCase):
             ret = t.he.day
             t.assertEqual(ret, date(2026, 10, 2))
 
-        with t.subTest('the day the completion is for'):
-            t.event.completed_on = date(2026, 9, 30)
+        with t.subTest('the day the record holds'):
+            t.event.day = date(2026, 9, 30)
             ret = t.he.day
             t.assertEqual(ret, date(2026, 9, 30))
 

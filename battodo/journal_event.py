@@ -53,6 +53,16 @@ class JournalEvent:
         return self._payload.get('completed_on')
 
     @property
+    def day(self) -> date | None:
+        """The day the entry is for, or None where the record holds none."""
+        raise NotImplementedError
+
+    @property
+    def _raw_day(self) -> str | None:
+        """The day as the record spells it. Absent reads as none."""
+        raise NotImplementedError
+
+    @property
     def occurred_at(self) -> datetime:
         """The instant of the event."""
         return datetime.fromisoformat(self.raw['occurred_at'])

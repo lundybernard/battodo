@@ -1,7 +1,7 @@
 from datetime import UTC, date, datetime
 from typing import Any
 from unittest import TestCase
-from unittest.mock import sentinel
+from unittest.mock import PropertyMock, patch, sentinel
 
 from ..journal_event import JournalEvent
 
@@ -45,24 +45,47 @@ class JournalEventTests(TestCase):
         ret = t.je.kind
         t.assertEqual(ret, 'TaskCompleted')
 
-    def test_completed_on(t) -> None:
+    @patch.object(JournalEvent, '_raw_day', new_callable=PropertyMock)
+    def test_day(t, raw_day: PropertyMock) -> None:
         with t.subTest('none where the record holds no day'):
-            ret = t.je.completed_on
+            raw_day.return_value = None
+            ret = t.je.day
             t.assertIsNone(ret)
 
         with t.subTest('the recorded day'):
-            t.payload['completed_on'] = '2026-09-30'
-            ret = t.je.completed_on
+            raw_day.reset_mock()
+            raw_day.return_value = '2026-09-30'
+
+            ret = t.je.day
+
             t.assertEqual(ret, date(2026, 9, 30))
 
-    def test__raw_completed_on(t) -> None:
+    def test__raw_day(t) -> None:
         with t.subTest('absent reads as none'):
-            ret = t.je._raw_completed_on
+            ret = t.je._raw_day
             t.assertIsNone(ret)
 
-        with t.subTest('the day as recorded'):
+        with t.subTest('the `completed_on` of an old record'):
             t.payload['completed_on'] = '2026-09-30'
-            ret = t.je._raw_completed_on
+            ret = t.je._raw_day
+            t.assertEqual(ret, '2026-09-30')
+
+        with t.subTest('`date` comes first'):
+            t.payload['completed_on'] = '2026-09-30'
+            t.payload['date'] = '2026-09-22'
+
+            ret = t.je._raw_day
+
+            t.assertEqual(ret, '2026-09-22')
+
+        with t.subTest(
+            'a `date` of None beside the `completed_on` of an old record'
+        ):
+            t.payload['completed_on'] = '2026-09-30'
+            t.payload['date'] = None
+
+            ret = t.je._raw_day
+
             t.assertEqual(ret, '2026-09-30')
 
     def test_occurred_at(t) -> None:

@@ -207,6 +207,37 @@ _HISTORY = (
         },
         '2026-08-14T16:00:00+00:00',
     ),
+    (
+        'TaskUpdated',
+        'task/lc01ab',
+        {
+            'delta': {},
+            'snapshot': {'title': 'A late change', 'list': 'chores'},
+            'attrs': {'recorded': 'on its day'},
+        },
+        '2026-08-15T16:00:00+00:00',
+    ),
+    (
+        'TaskUpdated',
+        'task/lc01ab',
+        {
+            'delta': {},
+            'snapshot': {'title': 'A late change', 'list': 'chores'},
+            'attrs': {'recorded': 'late'},
+            'date': '2026-08-13',
+        },
+        '2026-08-16T16:00:00+00:00',
+    ),
+    (
+        'TaskCompleted',
+        'task/ob01ab',
+        {
+            'delta': {'done': [False, True]},
+            'snapshot': {'title': 'An old close', 'list': 'chores'},
+            'completed_on': '2026-08-16',
+        },
+        '2026-08-17T16:00:00+00:00',
+    ),
 )
 
 
