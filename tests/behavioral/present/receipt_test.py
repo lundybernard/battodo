@@ -7,6 +7,7 @@ from unittest.mock import MagicMock, patch
 
 from battodo.lib import (
     add_item,
+    annotate_item,
     backfill_items,
     complete_item,
     create_list,
@@ -80,6 +81,25 @@ class TaskReceiptViewTests(TestCase):
             t.assertEqual(
                 ret,
                 '2026-07-22 | - [ ] A task [P:5] [ID:ta01ab]\n'
+                f'{source}/a-list.md',
+            )
+
+        with t.subTest('a note for a given day'):
+            conf, source = a_source(t)
+
+            receipt = annotate_item(
+                conf,
+                NOW,
+                front_end='cli',
+                selector='ta01ab',
+                text='A note',
+                date='2026-07-22',
+            )
+            ret = TaskReceiptView(receipt).text
+
+            t.assertEqual(
+                ret,
+                '2026-07-22 | - [ ] A task [P:3] [ID:ta01ab]\n'
                 f'{source}/a-list.md',
             )
 

@@ -806,6 +806,9 @@ class AnnotateItemTests(TestCase):
 
             supplied_day.assert_called_once_with('note date', 'a date')
             t.assertIs(t.annotate.call_args.kwargs['day'], sentinel.day)
+            t.TaskReceipt.from_write.assert_called_once_with(
+                t.annotation, [t.annotation.entry], sentinel.day
+            )
 
         with t.subTest('a refused day comes before the check of the id'):
             supplied_day.reset_mock()
@@ -874,7 +877,7 @@ class AnnotateItemTests(TestCase):
 
         t.assertIs(ret, t.TaskReceipt.from_write.return_value)
         t.TaskReceipt.from_write.assert_called_once_with(
-            t.annotation, [t.annotation.entry]
+            t.annotation, [t.annotation.entry], None
         )
 
     def test_exact_id(t):

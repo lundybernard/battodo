@@ -115,6 +115,24 @@ class NoteCommandTests(TestCase):
         )
         t.assertNotIn('2026-07-22', annotated['occurred_at'])
 
+        with t.subTest('the day leads the echoed line'):
+            task_id = annotated['stream_id'][len('task/') :]
+
+            echoed = t.run_ok(
+                'task',
+                task_id,
+                'note',
+                'Called the office again',
+                '--date',
+                '2026-07-22',
+            )
+
+            line = f'Legacy priority task [P:95] [LOE:2] [ID:{task_id}]'
+            t.assertEqual(
+                echoed,
+                f'2026-07-22 | - [ ] {line}\n{t.source / "work.md"}\n',
+            )
+
     def test_note_fieldless_subtask(t) -> None:
         """A subtask with no field is stamped, then noted."""
         t.run_ok('task', 'Open fieldless subtask', 'note', 'A note')

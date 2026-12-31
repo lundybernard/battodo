@@ -11,7 +11,7 @@ from battodo.parser import TodoDocument
 from battodo.refusal import RefusalError
 
 from ..task_test import Answer
-from .completion import supplied_day
+from .completion import on_day, supplied_day
 from .inputs import (
     Attributes,
     attribute_values,
@@ -117,7 +117,7 @@ def annotated(
     if on:
         payload['date'] = on.isoformat()
     events.append(Appended('TaskAnnotated', f'task/{task_id}', payload, file))
-    entry = doc.lines[node.raw_index]
+    line = on_day(on, doc.lines[node.raw_index])
     lists = {**before.lists, file: doc.text}
     after = Source(lists, before.log, journal(before, events))
-    return Outcome(f'{entry}\n{SOURCE}/{file}', after)
+    return Outcome(f'{line}\n{SOURCE}/{file}', after)
