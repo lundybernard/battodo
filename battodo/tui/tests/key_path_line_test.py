@@ -43,20 +43,20 @@ class KeyPathLineTests(TestCase):
 
                 t.assertEqual(t.path._keys.note_stray.mock_calls, calls)
 
-    def test_settle(t) -> None:
+    def test__settle(t) -> None:
         for is_paste, count in ((True, 1), (False, 0)):
             with t.subTest(is_paste=is_paste):
                 path = key_path()
                 path._key_wait.settle.return_value = is_paste
 
-                path.settle(t.row, Role.BREAK)
+                path._settle(t.row, Role.BREAK)
 
                 path._key_wait.settle.assert_called_once_with(Role.BREAK)
                 t.assertEqual(path._view.drop_question.call_count, count)
                 waits = [call(t.row)] * count
-                t.assertEqual(path.line_break.wait.mock_calls, waits)
+                t.assertEqual(path._line_break.wait.mock_calls, waits)
 
-    def test_navigate(t) -> None:
+    def test__navigate(t) -> None:
         down, up = TypedKey('down'), TypedKey('pageup')
         opens = TypedKey('help', '?')
         for label, event, role, runs, said, is_stray, expected in (
@@ -77,11 +77,11 @@ class KeyPathLineTests(TestCase):
             with t.subTest(label):
                 path = key_path()
 
-                ret = path.navigate(event, role)
+                ret = path._navigate(event, role)
 
                 t.assertIs(ret, expected)
                 path._keys.start_command.assert_called_once_with(8.0)
-                path.line_break.drop.assert_called_once_with()
+                path._line_break.drop.assert_called_once_with()
                 path._line.say.assert_called_once_with(said)
                 stray = [call(8.0)] if is_stray else []
                 t.assertEqual(path._keys.note_stray.mock_calls, stray)
@@ -157,7 +157,7 @@ class KeyPathLineTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
-    def test_edit(t) -> None:
+    def test__edit(t) -> None:
         ends = TypedKey('end_edit', '\x1b')
         again, saves = 'said:end_again', 'again:said:{save}'
         for label, event, role, hint, runs, puts, expected in (
@@ -173,12 +173,12 @@ class KeyPathLineTests(TestCase):
             with t.subTest(label):
                 path, row = key_path(), a_row()
 
-                ret = path.edit(row, event, role)
+                ret = path._edit(row, event, role)
 
                 name = getattr(event, 'key', 'paste')
                 t.assertIs(ret, expected)
-                t.assertIs(path.line_break.is_possible, event is not SAVE)
-                path.line_break.meet.assert_called_once_with(
+                t.assertIs(path._line_break.is_possible, event is not SAVE)
+                path._line_break.meet.assert_called_once_with(
                     row, name, role, is_text=event in (LETTER, PASTE)
                 )
                 path._line.say.assert_called_once_with(hint)
@@ -196,7 +196,7 @@ class KeyPathLineTests(TestCase):
                 ret = t.path._edit_hint(name, role)
                 t.assertEqual(ret, expected)
 
-    def test_type_behind(t) -> None:
+    def test__type_behind(t) -> None:
         # A letter with no text shows that the field gets nothing else.
         empty = TypedKey('a', '')
         for label, event, takes, goes_on, edits, puts, refusals in (
@@ -210,20 +210,20 @@ class KeyPathLineTests(TestCase):
             with t.subTest(label):
                 path, row = key_path(), a_row()
                 path._rows.edited, row.takes_letters = row, takes
-                path.edit = create_autospec(path.edit)
-                path.edit.return_value = goes_on
+                path._edit = create_autospec(path._edit)
+                path._edit.return_value = goes_on
 
-                path.type_behind(event, Role.PASS)
+                path._type_behind(event, Role.PASS)
 
                 calls = [call(row, event, Role.PASS)] * edits
-                t.assertEqual(path.edit.mock_calls, calls)
+                t.assertEqual(path._edit.mock_calls, calls)
                 t.assertEqual(row.put.mock_calls, puts)
                 t.assertEqual(row.refuse_letters.call_count, refusals)
 
         with t.subTest('the edit is over'):
             path = key_path()
-            path.edit = create_autospec(path.edit)
+            path._edit = create_autospec(path._edit)
 
-            path.type_behind(LETTER, Role.PASS)
+            path._type_behind(LETTER, Role.PASS)
 
-            path.edit.assert_not_called()
+            path._edit.assert_not_called()

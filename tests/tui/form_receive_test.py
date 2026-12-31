@@ -11,8 +11,9 @@ from textual.events import Key, Paste
 
 from battodo.tui.form_field import FormRow
 from battodo.tui.form_page import Field
-from battodo.tui.forms import FormScreen, Role
+from battodo.tui.forms import FormScreen
 from battodo.tui.held_key import HeldKey
+from battodo.tui.key_path import Role
 from battodo.tui.tests.pinned_labels import pin_labels
 from tests.pinned_keys import PINNED, pin_keys
 from tests.tui.form_screen_test import (
@@ -604,7 +605,7 @@ def started(line: Mock) -> None:
 
 
 class SettleTests(TestCase):
-    """Contract tests for battodo.tui.key_path.KeyPath.settle."""
+    """Contract tests for battodo.tui.key_path.KeyPath._settle."""
 
     def setUp(t) -> None:
         pin_keys(t)

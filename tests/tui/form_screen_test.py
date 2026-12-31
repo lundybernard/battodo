@@ -18,13 +18,12 @@ from textual.widget import Widget
 from battodo.tui.form_box import FormBox, FormScroll
 from battodo.tui.form_field import Field, FormField
 from battodo.tui.forms import (
-    _ACTIONS,
     FormKeys,
     FormPage,
     FormScreen,
-    Role,
     Session,
 )
+from battodo.tui.key_path import SCREEN_ACTIONS, Role
 from battodo.tui.line_key import _CHOICE_MOVES, _MOVES, _WAITING
 from battodo.tui.tests.pinned_labels import pin_labels
 from tests.pinned_keys import PINNED, pin_keys
@@ -37,17 +36,17 @@ LOST = (
 # a test sets or reads.
 _MARKS = {
     'asked': '_question._action',
-    'broken': '_key_path.line_break._place',
-    'edit': '_key_path.edit',
-    'ends': '_key_path.line_break.is_possible',
+    'broken': '_key_path._line_break._place',
+    'edit': '_key_path._edit',
+    'ends': '_key_path._line_break.is_possible',
     'held': '_key_wait._held',
     'is_cut': '_key_wait.is_cut',
-    'line_break': '_key_path.line_break',
+    'line_break': '_key_path._line_break',
     'line_hint': '_key_path._line_hint',
     'line_key': '_key_path._line_key',
-    'navigate': '_key_path.navigate',
+    'navigate': '_key_path._navigate',
     'note_stray': '_key_path.note_stray',
-    'take': '_take',
+    'take': '_key_path.take',
     'to_stay': '_lost.is_in_write',
     'uncovers': '_lost._uncovers',
 }
@@ -125,7 +124,7 @@ class ActionTests(TestCase):
             ('a key on a choice', _CHOICE_MOVES.values()),
             ('a key that waits', chain.from_iterable(_WAITING.values())),
             ('a command', FormScreen._commands.values()),
-            ('a binding', _ACTIONS.values()),
+            ('a binding', SCREEN_ACTIONS.values()),
         ):
             for action in table:
                 with t.subTest(label, action=action):
@@ -135,6 +134,41 @@ class ActionTests(TestCase):
                     ret = callable(method)
 
                     t.assertIs(ret, True)
+
+
+class PartsTests(TestCase):
+    """Contract test for the objects that a form shares with its key path.
+
+    If one of the two has its own object, it reads marks that the other never
+    sets.
+    """
+
+    def test__key_path(t) -> None:
+        form: Any = form_screen()
+        path = form._key_path
+        for name, held, expected in (
+            ('the screen', path._view, form),
+            ('the keys', path._keys, form._keys),
+            ('the keys of the lost ones', form._lost._keys, form._keys),
+            (
+                'the keys of the one that waits',
+                form._key_wait._keys,
+                form._keys,
+            ),
+            ('the keys of the help', form._help._keys, form._keys),
+            ('the rows', path._rows, form._rows),
+            ('the rows of the question', form._question._rows, form._rows),
+            ('the last row', path._line, form._message_row),
+            ('that of the question', form._question._line, form._message_row),
+            ('the help', path._help, form._help),
+            ('the command line', path._prompt, form._prompt),
+            ('the session', path._session, form._session),
+            ('the key that waits', path._key_wait, form._key_wait),
+            ('the lost keys', path._lost, form._lost),
+            ('the question of a leave', path._question, form._question),
+        ):
+            with t.subTest(name):
+                t.assertIs(held, expected)
 
 
 def receiving_form(role: Role = Role.PASS) -> Any:

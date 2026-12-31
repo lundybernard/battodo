@@ -15,7 +15,7 @@ from textual.widget import Widget
 
 from .command_line import CommandScreen
 from .fields_pane import FieldsPane
-from .form_event import is_free_tab, is_quit, is_text, key_name
+from .form_event import is_quit, key_name
 from .form_field import FormRow
 from .form_help import FormHelp
 from .form_page import FormPage
@@ -23,9 +23,9 @@ from .form_rows import FormRows
 from .fresh_screen import bound, wait_hint
 from .held_key import KeyWait
 from .kept_keys import KeptKeys
-from .key_path import KeyPath
+from .key_path import SCREEN_ACTIONS, KeyPath
 from .key_table import BOTTOM_ROWS, names, said, shown_key
-from .keys import FormKeys, Role
+from .keys import FormKeys
 from .labels import HEADINGS
 from .leave_question import LeaveQuestion
 from .lost_keys import LostKeys
@@ -35,16 +35,7 @@ from .page_message import PageBelow
 from .page_screen import KeyFooter
 from .session import Session
 
-# The action of each row of the key table that `FormScreen` binds.
-_ACTIONS = {
-    'next_field': 'next_field',
-    'previous_field': 'previous_field',
-    'form_banner_down': 'scroll_banner(1)',
-    'form_banner_up': 'scroll_banner(-1)',
-}
 _AGAIN = 'press {leave} again to drop what you typed'
-# It names the key that the user pressed.
-_QUIT_AGAIN = 'a change is not saved: press {key} again to quit without it'
 
 
 class FormScreen(CommandScreen):
@@ -55,7 +46,7 @@ class FormScreen(CommandScreen):
     """
 
     BINDINGS: ClassVar[list[BindingType]] = [
-        bound(row, action) for row, action in _ACTIONS.items()
+        bound(row, action) for row, action in SCREEN_ACTIONS.items()
     ]
     _commands: ClassVar[Mapping[str, str]] = {
         'save_and_stay': 'save_and_stay',
@@ -96,24 +87,31 @@ class FormScreen(CommandScreen):
         self._below = below
         # The program keeps each key by this call.
         self._note = note
-        # It then counts as a text a key that the form did not take.
-        self._drop = drop
         # Each part below lives as long as the form: `KeyPath` holds the same.
         self._rows: Final = FormRows(page.fields, self._receive)
         self._keys: Final = FormKeys()
         # The keys and the pastes that come during a `:w`.
         self._kept = KeptKeys[Key | Paste](key_name, apart=self._keys.wait)
-        self._help = FormHelp(self._keys, self._rows, self._commands)
+        self._help: Final = FormHelp(self._keys, self._rows, self._commands)
         # What a key asks for acts on the rows, so the help closes first.
         self._key_wait: Final = KeyWait(self._keys, self._help.close)
-        self._lost = LostKeys(keys=self._keys)
-        self._question = LeaveQuestion(rows=self._rows, line=self._message_row)
+        self._lost: Final = LostKeys(keys=self._keys)
+        self._question: Final = LeaveQuestion(
+            rows=self._rows, line=self._message_row
+        )
         self._key_path: Final = KeyPath(
             view=self,
             keys=self._keys,
             rows=self._rows,
             line=self._message_row,
+            help=self._help,
+            prompt=self._prompt,
+            session=session,
             key_wait=self._key_wait,
+            lost=self._lost,
+            question=self._question,
+            note=note,
+            drop=drop,
         )
         self._fields = FieldsPane(page, self._rows, self._help)
         # The keys and the pastes that came through a row. A key can come to
@@ -171,13 +169,8 @@ class FormScreen(CommandScreen):
         shows, so no click counts behind it.
         """
         return not self._kept.waits and (
-            self._takes_all or self.is_fresh(key, after=after)
+            self._key_path.takes_all or self.is_fresh(key, after=after)
         )
-
-    @property
-    def _takes_all(self) -> bool:
-        """Whether the command line or the help takes each key and paste."""
-        return self._prompt.is_open or self._help.is_open
 
     def refuse_click(self) -> None:
         """Say that a click on the bottom row came too soon.
@@ -233,7 +226,7 @@ class FormScreen(CommandScreen):
 
         A paste of a line comes here too.
         """
-        takes = self._takes_all or self._kept.is_open
+        takes = self._key_path.takes_all or self._kept.is_open
         if takes and event not in self._received:
             self._rows[0].takes(event)
 
@@ -243,13 +236,8 @@ class FormScreen(CommandScreen):
             self._kept.is_open
             or self._help.is_open
             or is_quit(key)
-            or self._takes_command(key)
+            or self._key_path.takes_command(key)
         )
-
-    def _takes_command(self, key: Key) -> bool:
-        """Whether a key that came to the form alone belongs to a command."""
-        opens = key.key in names('command') and not self._edits
-        return self._prompt.is_open or opens or self._key_wait.is_command
 
     def note_stray(self, time: float) -> None:
         """Keep the time of a stray letter, here or on the page below."""
@@ -269,7 +257,7 @@ class FormScreen(CommandScreen):
         self._end_wait(event)
         if self._keeps(event):
             return False
-        return self._take(row, event)
+        return self._key_path.take(row, event)
 
     def _end_wait(self, event: Key | Paste) -> None:
         """Do what waits before a key that comes after the wait.
@@ -307,7 +295,7 @@ class FormScreen(CommandScreen):
         for event in lost:
             if isinstance(event, Key):
                 self._note(event)
-            self._lose(event)
+            self._key_path.lose(event)
         if lost:
             self._say_lost()
 
@@ -319,137 +307,6 @@ class FormScreen(CommandScreen):
         self._lost.start_pause()
         self._say(said(HEADINGS['key_in_write']))
 
-    def _take(self, row: FormRow, event: Key | Paste) -> bool:
-        """Do what `_receive` says, once the form has the event."""
-        if isinstance(event, Key):
-            self._note(event)
-        if not (self.is_active and self.is_fresh(event)):
-            self._lose(event)
-            self._lost.note_unseen(event.time)
-            if is_quit(event) and not self.is_active:
-                # The key before it closed the form.
-                self.quit()
-            return False
-        name = key_name(event)
-        if self._prompt.is_open:
-            if not is_quit(event) and name not in names('save'):
-                self._type_command(event)
-                return False
-            self._drop_command()
-        if self._help.is_open:
-            self._take_in_help(row, event)
-            return False
-        copied = is_quit(event) and self.copies(name, row)
-        quits = is_quit(event) and not copied
-        leaves = name in names('leave') and not self._edits
-        if not (quits or leaves):
-            self._question.take_back()
-        role = self._keys.role(
-            name,
-            event.time,
-            edits=self._edits,
-            lines=row.has_lines,
-            once=quits and self._question.asks('quit'),
-        )
-        self._key_path.settle(row, role)
-        if self._key_wait.is_cut:
-            self.note_stray(event.time)
-        if self._session.writes:
-            self._lose(event)
-            # A repeat of the key that saves is no other key.
-            counts = role is not Role.DROP and not copied
-            self._lost.note_written(event.time, counts=counts)
-            return quits
-        # The key that waited can also close the form, or end the program.
-        if not (self.is_active and self.is_fresh(event)):
-            if quits:
-                self.quit()
-            return False
-        if role is Role.DROP:
-            # An empty row says nothing of the key, and neither does the line
-            # of an undo.
-            silent = name in names('save') and self._message_row.line in (
-                '',
-                self._rows.step_line,
-            )
-            if self._question.is_open or leaves or silent:
-                self.refuse_key(name)
-            return False
-        if role in (Role.AGAIN, Role.BREAK) and name in names('save'):
-            self.drop_question()
-        if not quits and self._keys.follows_missed(event.time):
-            self._key_path.keep_stray(event)
-            lost = 'key_in_write' if self._lost.is_in_write else 'key_too_soon'
-            self._say(said(HEADINGS[lost]))
-            return False
-        if role is Role.AGAIN:
-            self._key_path.line_break.meet(
-                row, name, role, is_text=is_text(event)
-            )
-            self._say(said(HEADINGS['save_after_text']))
-            return False
-        if quits:
-            self._key_path.line_break.drop()
-            self._quit_or_ask(name)
-            return False
-        if self._rows.is_left(row) and role is Role.START:
-            # The key would edit another line than the one it came to.
-            return False
-        # The key that waited can start or end an edit, so this asks again.
-        if not self._edits:
-            goes_on = self._key_path.navigate(event, role)
-        elif row.is_edited:
-            goes_on = self._key_path.edit(row, event, role)
-        else:
-            # This event came to `row` before the edit of another row began.
-            self._key_path.type_behind(event, role)
-            return False
-        return goes_on and not (copied or is_free_tab(name, _ACTIONS))
-
-    def _lose(self, event: Key | Paste) -> None:
-        """Keep an event that the form did not take, also for the page below."""
-        self._key_path.keep_stray(event)
-        if isinstance(event, Key):
-            self._drop(event)
-
-    def _quit_or_ask(self, name: str) -> None:
-        """Quit by the key `name`, or ask for it again after a change."""
-        hint = _QUIT_AGAIN.format(key=shown_key(name))
-        if self._question.gives_up('quit', hint):
-            self.quit()
-
-    def _type_command(self, event: Key | Paste) -> None:
-        """Give a key to the command line, and run the command that it ends.
-
-        The action runs in this call, so the next key comes after it. A paste
-        closes the line, and runs nothing.
-        """
-        name = key_name(event)
-        runs = self._keys.note_command(name, event.time, types=is_text(event))
-        if isinstance(event, Paste):
-            self._prompt.close()
-            self._key_path.keep_stray(event)
-            self._say(said(HEADINGS['command_paste']))
-            return
-        last_text = self._prompt.typed
-        # A command that the help does not take says so at its first Enter.
-        action = self._prompt.take(
-            name,
-            event.character if event.is_printable else None,
-            runs=runs or not self._prompt.has_action,
-        )
-        ends = name in names('end_line')
-        # The key can close the line, and the letters then did nothing.
-        if ends or last_text or self._prompt.typed:
-            self.note_stray(event.time)
-        if ends and not self._prompt.is_open:
-            self._keys.end_command(name)
-        if action:
-            self._key_wait.run_command(partial(self.run, action))
-        if ends and self._prompt.is_open:
-            # The command asks for one more Enter.
-            self.drop_question()
-
     @property
     def _active_commands(self) -> Mapping[str, str]:
         """The commands of the help while it shows, or those of the form."""
@@ -459,24 +316,6 @@ class FormScreen(CommandScreen):
     def _active_hint(self) -> str:
         """The row of `HEADINGS` that names the same commands."""
         return 'help_commands' if self._help.is_open else self._commands_hint
-
-    def _take_in_help(self, row: FormRow, event: Key | Paste) -> None:
-        """Give a key or a paste to the help: none goes on to a row.
-
-        A key that quits does what it does on a line, and copies first too.
-        """
-        name = key_name(event)
-        self._key_path.keep_stray(event)
-        closes = self._help.take(event)
-        self._say('' if closes else self._help.line)
-        if name in names('command'):
-            self._keys.start_command(event.time)
-            self.run('command')
-        if is_quit(event) and not self.copies(name, row):
-            self._quit_or_ask(name)
-        # The question of a quit shows with the changed rows.
-        if closes or self._question.is_open:
-            self.show_rows()
 
     def show_rows(self) -> None:
         """Take the help away, and a selection that would mark the rows.
@@ -503,15 +342,6 @@ class FormScreen(CommandScreen):
         """Keep the row with the focus, and give the widget of a click."""
         self._rows.note_click()
         return super().get_focusable_widget_at(x, y)
-
-    def _drop_command(self) -> None:
-        """Close the command line for a key that saves or quits.
-
-        The keys of the command did nothing then, so a save soon after them
-        asks again.
-        """
-        self._prompt.close()
-        self.note_stray(self._keys.last_time)
 
     @property
     def bottom_row(self) -> tuple[str, ...]:
@@ -797,7 +627,7 @@ class FormScreen(CommandScreen):
             self._kept.cut()
             return False
         row = self._rows.focused or self._rows[0]
-        if self._take(row, event):
+        if self._key_path.take(row, event):
             await self._go_on(row, event)
         ends = key_name(event) in names('end_line')
         if self._question.is_open or (ends and self.is_commanding):

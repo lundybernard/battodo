@@ -4,9 +4,8 @@ from collections.abc import Mapping
 from functools import partial
 
 from textual.app import ComposeResult
-from textual.events import Key, Paste
 
-from .form_event import key_name
+from .form_event import KeyEvent, PasteEvent, key_name
 from .form_rows import FormRows
 from .help_page import CommandList, FormHelpPage
 from .key_table import FORM_HELP_COMMANDS, names, said
@@ -128,7 +127,7 @@ class FormHelp(TextScroll, can_focus=False):
                 if row in FORM_HELP_COMMANDS
         }  # fmt: skip
 
-    def take(self, event: Key | Paste) -> bool:
+    def take(self, event: KeyEvent | PasteEvent) -> bool:
         """Take a key or a paste, and say whether it closes the help.
 
         A key without a rule does nothing: the user does not see what it would
