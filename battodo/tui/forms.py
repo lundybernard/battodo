@@ -2,7 +2,7 @@
 
 from collections.abc import Callable, Mapping
 from functools import partial
-from typing import Any, ClassVar
+from typing import Any, ClassVar, Final
 from weakref import WeakSet
 
 from textual.app import ComposeResult
@@ -23,12 +23,11 @@ from .form_rows import FormRows
 from .fresh_screen import bound, wait_hint
 from .held_key import KeyWait
 from .kept_keys import KeptKeys
+from .key_path import KeyPath
 from .key_table import BOTTOM_ROWS, names, said, shown_key
 from .keys import FormKeys, Role
 from .labels import HEADINGS
 from .leave_question import LeaveQuestion
-from .line_break import LineBreak
-from .line_key import LineKey
 from .lost_keys import LostKeys
 from .models import short_banner_text
 from .outcome import Outcome
@@ -99,16 +98,23 @@ class FormScreen(CommandScreen):
         self._note = note
         # It then counts as a text a key that the form did not take.
         self._drop = drop
-        self._rows = FormRows(page.fields, self._receive)
-        self._keys = FormKeys()
+        # Each part below lives as long as the form: `KeyPath` holds the same.
+        self._rows: Final = FormRows(page.fields, self._receive)
+        self._keys: Final = FormKeys()
         # The keys and the pastes that come during a `:w`.
         self._kept = KeptKeys[Key | Paste](key_name, apart=self._keys.wait)
         self._help = FormHelp(self._keys, self._rows, self._commands)
         # What a key asks for acts on the rows, so the help closes first.
-        self._key_wait = KeyWait(self._keys, self._help.close)
-        self._line_break = LineBreak()
+        self._key_wait: Final = KeyWait(self._keys, self._help.close)
         self._lost = LostKeys(keys=self._keys)
         self._question = LeaveQuestion(rows=self._rows, line=self._message_row)
+        self._key_path: Final = KeyPath(
+            view=self,
+            keys=self._keys,
+            rows=self._rows,
+            line=self._message_row,
+            key_wait=self._key_wait,
+        )
         self._fields = FieldsPane(page, self._rows, self._help)
         # The keys and the pastes that came through a row. A key can come to
         # the form alone, also while a line or a field has the focus: the key
@@ -217,7 +223,7 @@ class FormScreen(CommandScreen):
             self._rows[0].takes(event)
         else:
             event.stop()
-            self._keep_stray(event)
+            self._key_path.keep_stray(event)
             if self.focused is None and self.is_fresh(event):
                 self._question.take_back()
                 self.action_next_field()
@@ -245,19 +251,9 @@ class FormScreen(CommandScreen):
         opens = key.key in names('command') and not self._edits
         return self._prompt.is_open or opens or self._key_wait.is_command
 
-    def _keep_stray(self, event: Key | Paste) -> None:
-        """Keep an event that did nothing, if it is a text."""
-        if is_text(event):
-            self.note_stray(event.time)
-
     def note_stray(self, time: float) -> None:
-        """Keep the time of a letter that did nothing, here or on the page below.
-
-        A save soon after it asks for the key again. Only a form that can
-        close a task needs this: a typed text can open that form.
-        """
-        if self.page.closes:
-            self._keys.note_stray(time)
+        """Keep the time of a stray letter, here or on the page below."""
+        self._key_path.note_stray(time)
 
     def on_text_area_changed(self) -> None:
         """Say the same of a field with several lines."""
@@ -278,7 +274,7 @@ class FormScreen(CommandScreen):
     def _end_wait(self, event: Key | Paste) -> None:
         """Do what waits before a key that comes after the wait.
 
-        `_settle` does so for a paste and for a key that quits: the key still
+        `KeyPath` does so for a paste and for a key that quits: the key still
         quits if the form closes.
         """
         is_typed = isinstance(event, Key) and not is_quit(event)
@@ -355,7 +351,7 @@ class FormScreen(CommandScreen):
             lines=row.has_lines,
             once=quits and self._question.asks('quit'),
         )
-        self._settle(row, role)
+        self._key_path.settle(row, role)
         if self._key_wait.is_cut:
             self.note_stray(event.time)
         if self._session.writes:
@@ -382,16 +378,18 @@ class FormScreen(CommandScreen):
         if role in (Role.AGAIN, Role.BREAK) and name in names('save'):
             self.drop_question()
         if not quits and self._keys.follows_missed(event.time):
-            self._keep_stray(event)
+            self._key_path.keep_stray(event)
             lost = 'key_in_write' if self._lost.is_in_write else 'key_too_soon'
             self._say(said(HEADINGS[lost]))
             return False
         if role is Role.AGAIN:
-            self._line_break.meet(row, name, role, is_text=is_text(event))
+            self._key_path.line_break.meet(
+                row, name, role, is_text=is_text(event)
+            )
             self._say(said(HEADINGS['save_after_text']))
             return False
         if quits:
-            self._line_break.drop()
+            self._key_path.line_break.drop()
             self._quit_or_ask(name)
             return False
         if self._rows.is_left(row) and role is Role.START:
@@ -399,33 +397,18 @@ class FormScreen(CommandScreen):
             return False
         # The key that waited can start or end an edit, so this asks again.
         if not self._edits:
-            goes_on = self._navigate(event, role)
+            goes_on = self._key_path.navigate(event, role)
         elif row.is_edited:
-            goes_on = self._edit(row, event, role)
+            goes_on = self._key_path.edit(row, event, role)
         else:
             # This event came to `row` before the edit of another row began.
-            self._type_behind(event, role)
+            self._key_path.type_behind(event, role)
             return False
         return goes_on and not (copied or is_free_tab(name, _ACTIONS))
 
-    def _type_behind(self, event: Key | Paste, role: Role) -> None:
-        """Type a letter in the field that a key before it opened.
-
-        The letter came to another line. No field that a click opened takes it.
-        A paste, or a key that is no letter, does nothing here, so the field
-        takes no letter behind it.
-        """
-        row = self._rows.edited
-        if not (row and row.takes_letters):
-            return
-        if not (isinstance(event, Key) and event.is_printable):
-            row.refuse_letters()
-        elif self._edit(row, event, role):
-            row.put(event.character or '')
-
     def _lose(self, event: Key | Paste) -> None:
         """Keep an event that the form did not take, also for the page below."""
-        self._keep_stray(event)
+        self._key_path.keep_stray(event)
         if isinstance(event, Key):
             self._drop(event)
 
@@ -445,7 +428,7 @@ class FormScreen(CommandScreen):
         runs = self._keys.note_command(name, event.time, types=is_text(event))
         if isinstance(event, Paste):
             self._prompt.close()
-            self._keep_stray(event)
+            self._key_path.keep_stray(event)
             self._say(said(HEADINGS['command_paste']))
             return
         last_text = self._prompt.typed
@@ -483,7 +466,7 @@ class FormScreen(CommandScreen):
         A key that quits does what it does on a line, and copies first too.
         """
         name = key_name(event)
-        self._keep_stray(event)
+        self._key_path.keep_stray(event)
         closes = self._help.take(event)
         self._say('' if closes else self._help.line)
         if name in names('command'):
@@ -541,97 +524,6 @@ class FormScreen(CommandScreen):
     def _edits(self) -> bool:
         """Whether the focus is in a field, and not on the line of one."""
         return self._rows.edited is not None
-
-    def _edit(self, row: FormRow, event: Key | Paste, role: Role) -> bool:
-        """Do what a key or a paste does in the field of `row`.
-
-        The answer says whether the field, or the program, goes on with a key.
-        """
-        name = key_name(event)
-        self._line_break.is_possible = name not in names('save')
-        self._line_break.meet(row, name, role, is_text=is_text(event))
-        self._say(self._edit_hint(name, role))
-        # The bindings would run after the keys that wait for the row.
-        if name in names('end_edit'):
-            self.action_end_edit()
-            return False
-        if role is Role.SEND:
-            self.action_send()
-            return False
-        if role is Role.END:
-            self.action_end_after_wait()
-            return False
-        if isinstance(event, Paste):
-            row.put(event.text)
-        if role is Role.LINE:
-            row.put('\n')
-        return role not in (Role.BREAK, Role.LINE)
-
-    def _edit_hint(self, name: str, role: Role) -> str:
-        """What the form says of a key that it takes as a part of a paste."""
-        if role is not Role.BREAK:
-            return ''
-        if name in names('save'):
-            return self.page.save_again(said('{save}'))
-        return said(HEADINGS['end_again'])
-
-    def _navigate(self, event: Key | Paste, role: Role) -> bool:
-        """Do what a key or a paste does on a line: it types no text.
-
-        The answer says whether the program goes on with a key, such as one
-        that scrolls the form.
-        """
-        key = self._line_key(event, role)
-        # One of the actions opens the command line.
-        self._keys.start_command(event.time)
-        self._line_break.drop()
-        self._say(self._line_hint(key))
-        # The key of the help can be a letter of a text too.
-        if key.is_idle or 'help' in key.actions:
-            self._keep_stray(event)
-        for action in key.actions:
-            self.run(action)
-        return not (key.is_used or key.is_text)
-
-    def _line_key(self, event: Key | Paste, role: Role) -> LineKey:
-        """A key or a paste on the line that has the focus."""
-        return LineKey(
-            key_name(event),
-            role,
-            is_text=is_text(event),
-            is_paste=isinstance(event, Paste),
-            has_choice=self._rows.has_choice,
-        )
-
-    def _line_hint(self, key: LineKey) -> str:
-        """What the form says of a key or a paste that does nothing.
-
-        A key that stops a command can do something too.
-        """
-        if self._key_wait.is_cut:
-            return said(HEADINGS['command_cut'])
-        if key.role is Role.BREAK and key.name in names('save'):
-            return self.page.save_again(said('{save}'))
-        if key.is_idle:
-            refusal = said(HEADINGS[key.refusal])
-            if key.role is Role.START or key.is_paste:
-                return refusal
-            return self._shown_line or refusal
-        return ''
-
-    @property
-    def _shown_line(self) -> str:
-        """The line of an undo, a redo or a cut command, while it shows.
-
-        A letter that does nothing leaves it on the last row, so that the user
-        can read it.
-        """
-        if self._message_row.line in (
-            self._rows.step_line,
-            said(HEADINGS['command_cut']),
-        ):
-            return self._message_row.line
-        return ''
 
     def action_help(self) -> None:
         """Show the help over the rows, and take the question of a save back.
@@ -706,15 +598,6 @@ class FormScreen(CommandScreen):
             return False
         self.app.copy_to_clipboard(text)
         return True
-
-    def _settle(self, row: FormRow, role: Role) -> None:
-        """Do what the key before asked for, or end it as a line break.
-
-        A key that does nothing leaves the timer to run.
-        """
-        if self._key_wait.settle(role):
-            self.drop_question()
-            self._line_break.wait(row)
 
     def _say(self, hint: str) -> None:
         """Show `hint`, or none, in place of the last one."""

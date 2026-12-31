@@ -37,16 +37,16 @@ LOST = (
 # a test sets or reads.
 _MARKS = {
     'asked': '_question._action',
-    'broken': '_line_break._place',
-    'edit': '_edit',
-    'ends': '_line_break.is_possible',
+    'broken': '_key_path.line_break._place',
+    'edit': '_key_path.edit',
+    'ends': '_key_path.line_break.is_possible',
     'held': '_key_wait._held',
     'is_cut': '_key_wait.is_cut',
-    'line_break': '_line_break',
-    'line_hint': '_line_hint',
-    'line_key': '_line_key',
-    'navigate': '_navigate',
-    'note_stray': 'note_stray',
+    'line_break': '_key_path.line_break',
+    'line_hint': '_key_path._line_hint',
+    'line_key': '_key_path._line_key',
+    'navigate': '_key_path.navigate',
+    'note_stray': '_key_path.note_stray',
     'take': '_take',
     'to_stay': '_lost.is_in_write',
     'uncovers': '_lost._uncovers',
@@ -353,7 +353,7 @@ ACTIONS = (
 
 
 class LineTests(TestCase):
-    """Unit tests for battodo.tui.forms.FormScreen, for a key on a line."""
+    """Contract tests for battodo.tui.key_path.KeyPath, for a key on a line."""
 
     def setUp(t) -> None:
         pin_keys(t)

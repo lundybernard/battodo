@@ -529,7 +529,7 @@ def started(line: Mock) -> None:
 
 
 class SettleTests(TestCase):
-    """Unit tests for battodo.tui.forms.FormScreen._settle."""
+    """Contract tests for battodo.tui.key_path.KeyPath.settle."""
 
     def setUp(t) -> None:
         pin_keys(t)
