@@ -100,7 +100,7 @@ class JournalEvent:
     @property
     def transition(self) -> bool:
         """Whether the event closes or reopens the task."""
-        raise NotImplementedError
+        return self.closes or self.reopen
 
     @property
     def closes(self) -> bool:
@@ -112,11 +112,6 @@ class JournalEvent:
         if self.kind == SCRATCHED_EVENT:
             return True
         return self.kind == COMPLETED_EVENT and 'DUE' not in self._delta
-
-    @property
-    def list_name(self) -> str:
-        """The list the snapshot names."""
-        return self.snapshot['list']
 
     @property
     def nested(self) -> bool:

@@ -389,7 +389,11 @@ task reopens it under the same id.
   `history`.
 - The task comes back open, last in the open section of its list, with
   the fields, title and description it closed with. The options of the
-  call apply on top. A call with no option reopens it unchanged.
+  call apply on top. A call with no option reopens it unchanged. In a
+  source whose lists the journal generates, a change that another host
+  recorded after the close stays in the task. A change that it recorded
+  before the close can be missing from the line that the reopen prints:
+  run `view` to see the task.
 - Its subtasks come back checked off. `--with-subtasks` opens each of
   them too. A closed subtask reopens with each closed task above it;
   its siblings keep their state. A subtask needs no `[ID:]` before its

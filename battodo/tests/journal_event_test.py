@@ -189,11 +189,6 @@ class JournalEventTests(TestCase):
 
                 t.assertIs(ret, expected)
 
-    def test_list_name(t) -> None:
-        t.payload['snapshot'] = {'list': 'chores'}
-        ret = t.je.list_name
-        t.assertEqual(ret, 'chores')
-
     def test_nested(t) -> None:
         cases: dict[str, tuple[str, dict[str, Any], bool]] = {
             'a path past its own title': (

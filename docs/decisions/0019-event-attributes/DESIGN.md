@@ -280,6 +280,10 @@ the selector: then the refusal names the id of the task that owns it.
 > Amended 2026-12-22 by [ADR 0030](../0030-every-child-is-a-subtask.md):
 > when nothing answers, the refusal of the open selection stands, with no
 > exception.
+>
+> Amended 2026-12-31 by [ADR 0025](../0025-reopen-by-update.md):
+> a stream is closed when its last close or reopen, in the order of the
+> replay, is a close. A later note, update or reschedule does not open it.
 
 **Restore.** A closed top-level task comes back last in the open
 section of the list that `--list` names, or else the list its last
@@ -296,6 +300,10 @@ closed subtask below the task too; a checklist item stays closed.
 
 > Amended 2026-12-22 by [ADR 0030](../0030-every-child-is-a-subtask.md):
 > `--with-subtasks` opens a closed subtask with no field too.
+>
+> Amended 2026-12-31 by [ADR 0025](../0025-reopen-by-update.md):
+> the record is the snapshot of the last close, with each later title,
+> description, field and list change of the task in it.
 
 **Events.** Each task that opens gets one `TaskUpdated` on its own
 stream. Its delta carries `done: [true, false]`, and `ID: [null, id]`

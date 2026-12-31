@@ -18,8 +18,8 @@ class Restoration:
     """The lines of a closed task in a list, still closed.
 
     A list can still hold the line of a closed subtask, and that list
-    stays as it is. Otherwise the block of the top-level task, as its last
-    snapshot records it, goes last in the open section of the list. The
+    stays as it is. Otherwise the block of the top-level task, as its
+    stream leaves it, goes last in the open section of the list. The
     lists and the journal are the ones that the source of `task` holds.
     """
 

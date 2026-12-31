@@ -22,7 +22,7 @@ class Reopen:
     A completion or a scratch closes a task (ADR 0025). The task comes
     back open, with the fields, the title and the description the reopen
     names. A top-level task comes back last in the open section of its
-    list, as the last snapshot of its stream records it, each child
+    list, as its stream in the journal leaves it, each child
     checked off. A closed subtask opens where its line stands, or comes
     back with the record of its top-level task, and each closed task
     above it opens too.

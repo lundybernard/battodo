@@ -14,10 +14,16 @@ from typing import Any
 
 from batconf import Configuration
 
-from .journal import COMPLETED_EVENT, SCRATCHED_EVENT, Journal
+from .journal import (
+    ADDED_EVENT,
+    COMPLETED_EVENT,
+    SCRATCHED_EVENT,
+    UPDATED_EVENT,
+    Journal,
+)
 from .journal_event import JournalEvent
 from .lists import TodoSource
-from .projection import TaskChange
+from .projection import ListState, TaskChange, TaskState
 from .refusal import RefusalError
 from .selector import SelectionError, Selector
 
@@ -25,6 +31,8 @@ from .selector import SelectionError, Selector
 _GAP = '  '
 # A history lists each event of these kinds, with attributes or without.
 CLOSE_KINDS = (COMPLETED_EVENT, SCRATCHED_EVENT)
+# A replay writes the delta of these kinds into a closed task.
+_EDIT_KINDS = (ADDED_EVENT, UPDATED_EVENT)
 
 
 class TaskHistory:
@@ -310,33 +318,60 @@ class TaskStream:
 
     @property
     def closed(self) -> bool:
-        """Whether the last event of the task's own closes the task."""
-        return self._last_own is not None and self._last_own.closes
+        """Whether the last close or reopen of the task's own closes it.
+
+        A note or an update can follow a close where the journals of two
+        hosts merge. It opens nothing.
+        """
+        return (
+            self._last_transition is not None and self._last_transition.closes
+        )
 
     @property
     def _last_transition(self) -> 'JournalEvent | None':
         """The last close or reopen of the task's own, or None."""
-        raise NotImplementedError
+        return next(
+            (
+                change.event
+                for change in reversed(self._changes)
+                    if change.event.transition
+            ),
+            None,
+        )  # fmt: skip
 
     @property
     def _changes(self) -> list[TaskChange]:
         """The change of each event of the task's own, in replay order."""
-        raise NotImplementedError
+        return sorted(
+            [TaskChange(event) for event in self.own_events],
+            key=attrgetter('key'),
+        )
 
     @property
     def snapshot(self) -> dict[str, Any] | None:
-        """The snapshot of the last event of the task's own, or None."""
-        return self._last_own.snapshot if self._last_own else None
+        """The task as its last close or reopen records it, or None.
+
+        Each later change is in it, as the replay writes the change.
+        """
+        snapshot = None
+        for change in self._changes:
+            if change.event.transition:
+                snapshot = change.event.snapshot
+            elif snapshot and change.event.kind in _EDIT_KINDS:
+                snapshot = _edited(snapshot, change)
+        return snapshot
 
     @property
     def list_name(self) -> str:
-        """The list the snapshot of the last event of its own names."""
-        return self.own_events[-1].list_name
+        """The list the snapshot of a closed task names."""
+        return (self.snapshot or {})['list']
 
     @property
     def nested(self) -> bool:
-        """Whether the last event of the task's own places it under another."""
-        return self._last_own is not None and self._last_own.nested
+        """Whether the last close or reopen places the task under another."""
+        return (
+            self._last_transition is not None and self._last_transition.nested
+        )
 
     @property
     def parent_id(self) -> str | None:
@@ -352,8 +387,10 @@ class TaskStream:
 
     @property
     def parent_path(self) -> str:
-        """The path of the parent, as the last event of a subtask has it."""
-        return self.own_events[-1].parent_path
+        """The path of the parent, as the last close of a subtask has it."""
+        return (
+            self._last_transition.parent_path if self._last_transition else ''
+        )
 
 
 class HistoryEntry:
@@ -399,4 +436,16 @@ def _newest_first(streams: list['TaskStream']) -> list['TaskStream']:
 
 def _edited(snapshot: dict[str, Any], change: TaskChange) -> dict[str, Any]:
     """The snapshot with one change in it, as the replay makes the change."""
-    raise NotImplementedError
+    # An edit reads no home, so an empty list stands in for it.
+    home = ListState('', [], [])
+    state = TaskState.from_snapshot(snapshot, home)
+    state.edit(change.delta)
+    # Without a move, the other host can name a list that the task left.
+    moved = {'list': change.list_name} if change.moves else {}
+    return {
+        **snapshot,
+        **moved,
+        'title': state.title,
+        'fields': state.fields,
+        'description': state.description,
+    }
