@@ -18,7 +18,7 @@ project template, so its design rules are stricter than its size suggests.
 - `battodo/present/`: the presenters, one text form and one JSON form per
   domain object. A presenter imports no UI module.
 - `battodo/tui/`: the terminal UI. Only `app.py`, `command_line.py`,
-  `fields_pane.py`, `form_box.py`, `form_event.py`, `form_field.py`,
+  `fields_pane.py`, `form_box.py`, `form_field.py`,
   `form_help.py`, `form_rows.py`, `forms.py`, `fresh_screen.py`,
   `help_pane.py`, `history_pane.py`, `line_list.py`, `line_pane.py`,
   `page_message.py`, `page_screen.py`, `pane_screen.py`,

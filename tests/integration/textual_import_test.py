@@ -19,7 +19,6 @@ WIDGET_MODULES = (
     'command_line',
     'fields_pane',
     'form_box',
-    'form_event',
     'form_field',
     'form_help',
     'form_rows',
@@ -63,14 +62,6 @@ class TextualImportTests(TestCase):
                     'battodo.tui.fields_pane',
                     'battodo.tui.form_field',
                     'battodo.tui.form_rows',
-                },
-            ),
-            (
-                'battodo.tui.form_event',
-                {
-                    'battodo.tui.app',
-                    'battodo.tui.form_help',
-                    'battodo.tui.forms',
                 },
             ),
             (
