@@ -126,6 +126,12 @@ DESIGN.md states that additive envelope fields do not need a
 `backfilled`, whose absence readers tolerate. This design extends that
 rule to the two payload keys: `schema_version` stays `1`.
 
+> Amended 2026-12-31 by
+> [ADR 0064](../0064-one-field-for-the-day-of-an-entry.md): a one-time
+> script renames `completed_on` to `date` in the old records. A renamed key
+> is not additive, but `schema_version` stays `1` here too, because a reader
+> takes both keys.
+
 **Cascade.** A completion that finishes an ancestor writes one event per
 finished task
 ([ADR 0014](../0014-subtask-journal-events.md)). The attributes go on

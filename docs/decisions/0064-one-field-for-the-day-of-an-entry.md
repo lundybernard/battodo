@@ -73,7 +73,8 @@ leaves each reader of the day as it is.
 ## Consequences
 
 - Old records keep `completed_on` until the migration, and no write adds
-  one.
+  one. The owner of a source runs the migration one time, with
+  `scripts/migrate_day_key.py`.
 - A host with an older btodo reads a new close without its day: `history`,
   the list of closed tasks, and the candidate lines of a refusal that lists
   several tasks there show the local day of the write, and sort by it. Every

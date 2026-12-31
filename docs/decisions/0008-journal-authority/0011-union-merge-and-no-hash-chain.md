@@ -111,3 +111,16 @@ This rule limits the words "written back over the file" and "rewriting"
 in the Decision: a merge moves whole records and edits none. The "next
 reconcile" that restores the order is a run of `btodo merge`. The set
 union by `event_id` stands.
+
+## Amendment — 2026-12-31
+
+**The owner ordered one rewrite of one payload key in the old records.**
+`completed_on` becomes `date`
+([ADR 0064](../0064-one-field-for-the-day-of-an-entry.md)), in its place
+and with its value. A one-time script does it, not a command of btodo. The
+rule that a merge edits no record stands.
+
+The order of the records, their ids and `schema_version` stay. The key of a
+record then depends on the copy, and the set union takes two records with
+one `event_id` as one. So the owner must migrate each copy of a journal
+before any later merge of journals.
