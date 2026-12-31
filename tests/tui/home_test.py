@@ -35,7 +35,7 @@ Attic (parked)
 
 
 class HomeScreenTests(IsolatedAsyncioTestCase):
-    """End-to-end tests for battodo.tui.screens.HomeScreen."""
+    """End-to-end tests for battodo.tui.line_pane.HomePane."""
 
     def setUp(t) -> None:
         t.source = home_source(t)

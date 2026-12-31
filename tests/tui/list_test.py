@@ -28,7 +28,7 @@ IN_FULL = """\
 
 
 class ListScreenTests(IsolatedAsyncioTestCase):
-    """End-to-end tests for battodo.tui.screens.ListScreen."""
+    """End-to-end tests for battodo.tui.line_pane.ListPane."""
 
     def setUp(t) -> None:
         t.source = source_dir(t)
