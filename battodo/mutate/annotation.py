@@ -1,5 +1,6 @@
 """The write that records a note on a task."""
 
+from datetime import date
 from functools import cached_property
 from pathlib import Path
 
@@ -20,9 +21,15 @@ class Annotation:
     first, on an event of its own, so the note has a stream to land on.
     """
 
-    def __init__(self, task: TaskReference, attrs: dict[str, str]) -> None:
+    def __init__(
+        self,
+        task: TaskReference,
+        attrs: dict[str, str],
+        day: date | None = None,
+    ) -> None:
         self._task = task
         self._attrs = attrs
+        self._day = day
         self.warnings: tuple[str, ...] = ()
 
     def write(self, author: Author) -> None:

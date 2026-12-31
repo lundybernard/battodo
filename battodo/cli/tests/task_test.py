@@ -271,15 +271,18 @@ class NoteArgumentsTests(TestCase):
 
         ret = parser.parse_args([])
 
-        t.assertEqual(vars(ret), {'text': None, 'attrs': None})
+        t.assertEqual(vars(ret), {'text': None, 'attrs': None, 'date': None})
 
     def test_every_argument(t) -> None:
         parser = _note_arguments()
-        line = 'a-note --attrs k=v'
+        line = 'a-note --attrs k=v --date a-day'
 
         ret = parser.parse_args(split(line))
 
-        t.assertEqual(vars(ret), {'text': 'a-note', 'attrs': 'k=v'})
+        t.assertEqual(
+            vars(ret),
+            {'text': 'a-note', 'attrs': 'k=v', 'date': 'a-day'},
+        )
 
     def test_add_help(t) -> None:
         """argparse refuses a parent that has its own `--help`."""

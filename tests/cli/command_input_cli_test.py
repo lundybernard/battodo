@@ -175,10 +175,12 @@ class CommandLibraryTests(TestCase):
                 'task.CloseReceiptView',
                 write | {'date': 'a-day', 'scratch': True} | task | record,
             ),
-            'task a-selector note a-note --attrs k=v': (
+            'task a-selector note a-note --attrs k=v --date a-day': (
                 'task.annotate_item',
                 'task.TaskReceiptView',
-                write | {'text': 'a-note', 'attrs': 'k=v'} | task,
+                write
+                | {'text': 'a-note', 'attrs': 'k=v', 'date': 'a-day'}
+                | task,
             ),
             'backfill': (
                 'program.backfill_items',

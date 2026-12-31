@@ -139,7 +139,13 @@ class Task:
         addition.write(author)
         return addition
 
-    def annotate(self, attrs: dict[str, str], *, author: Author) -> Annotation:
+    def annotate(
+        self,
+        attrs: dict[str, str],
+        day: date | None = None,
+        *,
+        author: Author,
+    ) -> Annotation:
         """Write a note on the task: its attributes, on their own event.
 
         Parameters

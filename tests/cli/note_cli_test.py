@@ -97,6 +97,24 @@ class NoteCommandTests(TestCase):
             t.assertEqual(len(events), 3)
             t.assertEqual(events[-1]['type'], 'TaskAnnotated')
 
+    def test_note_on_a_day(t) -> None:
+        """The record holds the day given, beside the time of the write."""
+        t.run_ok(
+            'task',
+            SELECTOR,
+            'note',
+            'Called the office',
+            '--date',
+            '2026-07-22',
+        )
+
+        _, annotated = Journal(t.source).events
+        t.assertEqual(annotated['payload']['date'], '2026-07-22')
+        t.assertEqual(
+            annotated['payload']['attrs'], {'note': 'Called the office'}
+        )
+        t.assertNotIn('2026-07-22', annotated['occurred_at'])
+
     def test_note_fieldless_subtask(t) -> None:
         """A subtask with no field is stamped, then noted."""
         t.run_ok('task', 'Open fieldless subtask', 'note', 'A note')

@@ -709,6 +709,7 @@ def annotate_item(
     selector: str,
     text: str | None = None,
     attrs: str | None = None,
+    date: str | None = None,
     exact_id: bool = False,
 ) -> TaskReceipt:
     """Note the task `selector` names.
