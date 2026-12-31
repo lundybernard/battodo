@@ -479,6 +479,9 @@ task the command names. `note` records them with no other change.
   included. btodo refuses any other text, an empty one included, with
   `change date must be an ISO date, not '<value>'`. On an open task,
   `--date` alone is no change, and `update` refuses it.
+- `update --date` prints the day in front of the task line, as `done`
+  prints it in front of its record: `2026-09-22 | - [ ] <title> ...`.
+  Read the day back: btodo records a mistyped day that reads as a date.
 - `task <selector> note [TEXT] [--attrs ATTRS]` takes `TEXT` as the
   attribute `note`. It takes no `--note` option. Give it `TEXT`,
   `--attrs`, or both; `note` refuses a call with neither.

@@ -564,7 +564,8 @@ def update_item(
     Returns
     -------
     TaskReceipt
-        The task, its line as written, and the file that holds it.
+        The task, its line as written, the file that holds it, and the
+        day given.
 
     Raises
     ------
@@ -621,7 +622,7 @@ def update_item(
                 day=day,
                 author=author,
             )
-        return TaskReceipt.from_write(update, [update.entry])
+        return TaskReceipt.from_write(update, [update.entry], day)
 
 
 def complete_item(
