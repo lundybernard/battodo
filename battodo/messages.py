@@ -115,6 +115,8 @@ MESSAGES = {
     'task.note.text.help': 'the note; the attribute note',
     'task.note.attrs.help': 'attributes of the note: key=value, ...;'
     ' a key is a lowercase identifier, a value may hold commas and =',
+    'task.note.date.help': 'the day that the note is for, YYYY-MM-DD; default'
+    ' today',
     # task add
     'task.add.description': 'add a subtask below the task, in the same list',
     'task.add.help': 'for details use task <selector> add --help',

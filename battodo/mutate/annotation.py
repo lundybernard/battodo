@@ -137,6 +137,7 @@ class Annotation:
             self.path.stem,
             path=self._ancestry.nested_path,
             attrs=self._attrs,
+            day=self._day,
         ).event
 
     @property

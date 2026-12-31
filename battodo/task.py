@@ -152,6 +152,8 @@ class Task:
         ----------
         attrs : dict[str, str]
             The attributes of the note, by key.
+        day : date or None
+            The day that the note is for, where the caller gives one.
         author : Author
             Whom each event names.
 
@@ -169,7 +171,7 @@ class Task:
             The selector does not name exactly one open task. Each
             refusal is raised before anything is written.
         """
-        annotation = Annotation(self, attrs)
+        annotation = Annotation(self, attrs, day)
         annotation.write(author)
         return annotation
 

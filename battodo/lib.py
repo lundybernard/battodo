@@ -729,6 +729,9 @@ def annotate_item(
         The note, which enters the attributes under the key `note`.
     attrs : str or None
         The attributes of the note, as `key=value` segments.
+    date : str or None
+        The ISO day that the note is for. The history dates the note by
+        it. None leaves the local day of the write.
     exact_id : bool
         Whether the selector must be the exact id of the task. A part of
         a title then does not count (ADR 0041).
@@ -744,8 +747,9 @@ def annotate_item(
         The selector does not name exactly one open task, or it is the id
         of a closed one. With `exact_id`, no open task has it as its id.
     RefusalError
-        The attributes do not read, the note carries nothing, or the
-        list changed since the read. Raised before anything is written.
+        The attributes do not read, `date` is not an ISO date, the note
+        carries nothing, or the list changed since the read. Raised
+        before anything is written.
     LockedError
         Another process keeps the lock of the source. Raised before
         anything is written.
@@ -753,10 +757,11 @@ def annotate_item(
     author = Author.from_config(conf, front_end)
     checked = SuppliedAttributes(attrs, text, 'text').checked
     task = Task.from_config(conf, now, selector=selector, refuse_closed=True)
+    day = SuppliedDay('note date', date).checked
     with SourceLock.from_config(conf):
         if exact_id:
             task.selection.require_id()
-        annotation = task.annotate(checked, author=author)
+        annotation = task.annotate(checked, day=day, author=author)
         return TaskReceipt.from_write(annotation, [annotation.entry])
 
 
