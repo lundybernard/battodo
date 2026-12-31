@@ -517,7 +517,8 @@ def update_item(
     The selector names an open task, or else a closed task in the
     journal, which the update reopens (ADR 0025). A reopen with no
     other input reopens the task unchanged. Only the inputs that change
-    the task are written: a value the task holds is no change. A
+    the task are written: a value the task holds is no change. The
+    attributes of an open task are recorded without a change too. A
     `REPEAT` leaves `DUE` as it is, and takes effect at the next
     completion (ADR 0028).
 
@@ -569,10 +570,10 @@ def update_item(
         open task and no closed task. With `reopen` False, no open task
         has the selector as its id.
     RefusalError
-        The attributes do not read, nothing named changes an open
-        task, the task cannot carry a field, a supplied value is
-        refused, the title or a description line is refused, or a list
-        to write changed since the read.
+        The attributes do not read, nothing named changes an open task
+        and no attribute is given, the task cannot carry a field, a
+        supplied value is refused, the title or a description line is
+        refused, or a list to write changed since the read.
         A reopen also refuses a journal with an unreadable line, several
         closed tasks, and a subtask line that no list and no record
         holds. Raised before anything is written.

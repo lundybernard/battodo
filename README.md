@@ -71,8 +71,8 @@ new form.
 no clear form. A new repeat leaves the due date alone and applies from
 the next completion. An option that names what the task already holds
 changes nothing, and the journal records only what changed. An update of
-an open task with nothing left to change exits 1; a reopen still opens
-the task.
+an open task with nothing left to change and no attribute exits 1; a
+reopen still opens the task.
 
 A subtask can repeat as well. Its `done` moves its due date on and
 leaves it open, so its parent stays open too. `done` on the parent
