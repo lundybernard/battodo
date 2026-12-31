@@ -125,3 +125,10 @@ so the last sentence of the third Consequences bullet no longer holds. A
 close gives a subtask with no field a stream of its own, and the subtask
 reopens as every other subtask does. An old close on the stream of the
 parent gives the child no stream, so that child opens only with its task.
+
+## Amendment — 2026-12-31
+
+The journals of two hosts can merge an event of one host after the close
+of the other. The last close or reopen of a stream, in the order of the
+replay, decides whether the task is closed. A reopen restores the
+snapshot of that close, with each later change of the task in it.

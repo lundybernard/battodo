@@ -211,7 +211,7 @@ class TaskStreamTests(TestCase):
 
     def test_closed(t) -> None:
         cases = {
-            'a note after the completion: open': (t.renamed, False),
+            'a note after the completion: closed': (t.renamed, True),
             'a scratch closes the task': (t.scratched, True),
             'and so does a completion': (t.subtask, True),
             'a completion that reschedules: open': (t.recurring, False),
@@ -224,7 +224,7 @@ class TaskStreamTests(TestCase):
                 t.assertIs(ret, expected)
 
     def test_snapshot(t) -> None:
-        with t.subTest('the snapshot of the last event of its own'):
+        with t.subTest('the snapshot of the close'):
             ret = t.scratched.snapshot
             t.assertEqual(
                 ret, {'title': 'A scratched parent task', 'list': 'chores'}

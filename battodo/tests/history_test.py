@@ -9,6 +9,7 @@ from ..history import (
     StreamSelection,
     TaskHistory,
     TaskStream,
+    _edited,
 )
 
 SRC = 'battodo.history'
@@ -365,60 +366,122 @@ class TaskStreamTests(TestCase):
 
         t.assertEqual(ret, 7)
 
-    @patch.object(TaskStream, '_last_own', new_callable=PropertyMock)
-    def test_closed(t, last_own: PropertyMock) -> None:
-        with t.subTest('the last event of its own closes the task'):
-            last_own.return_value = Mock(spec=['closes'], closes=True)
+    @patch.object(TaskStream, '_last_transition', new_callable=PropertyMock)
+    def test_closed(t, last_transition: PropertyMock) -> None:
+        with t.subTest('the last transition closes the task'):
+            last_transition.return_value = Mock(spec=['closes'], closes=True)
             ret = t.ts.closed
             t.assertIs(ret, True)
 
-        with t.subTest('the last event of its own leaves it open'):
-            last_own.return_value = Mock(spec=['closes'], closes=False)
+        with t.subTest('the last transition reopens it'):
+            last_transition.return_value = Mock(spec=['closes'], closes=False)
             ret = t.ts.closed
             t.assertIs(ret, False)
 
-        with t.subTest('a stream with no event of its own'):
-            last_own.return_value = None
+        with t.subTest('a stream with no transition'):
+            last_transition.return_value = None
             ret = t.ts.closed
             t.assertIs(ret, False)
 
-    @patch.object(TaskStream, '_last_own', new_callable=PropertyMock)
-    def test_snapshot(t, last_own: PropertyMock) -> None:
-        with t.subTest('the snapshot of the last event of its own'):
-            last_own.return_value = Mock(spec=['snapshot'])
+    @patch.object(TaskStream, '_changes', new_callable=PropertyMock)
+    def test__last_transition(t, changes: PropertyMock) -> None:
+        close = a_change('TaskCompleted', transition=True)
+        reopen = a_change('TaskUpdated', transition=True)
+        note = a_change('TaskAnnotated')
+
+        with t.subTest('a close, before a note'):
+            changes.return_value = [reopen, close, note]
+            ret = t.ts._last_transition
+            t.assertIs(ret, close.event)
+
+        with t.subTest('a close, before a completion that reschedules'):
+            changes.return_value = [close, a_change('TaskCompleted')]
+            ret = t.ts._last_transition
+            t.assertIs(ret, close.event)
+
+        with t.subTest('a reopen, after a close'):
+            changes.return_value = [close, reopen]
+            ret = t.ts._last_transition
+            t.assertIs(ret, reopen.event)
+
+        with t.subTest('none among other events'):
+            changes.return_value = [note]
+            ret = t.ts._last_transition
+            t.assertIsNone(ret)
+
+    @patch(f'{SRC}.TaskChange', autospec=True)
+    @patch.object(TaskStream, 'own_events', new_callable=PropertyMock)
+    def test__changes(
+        t, own_events: PropertyMock, task_change: MagicMock
+    ) -> None:
+        early, late = Mock(spec=['key'], key=1), Mock(spec=['key'], key=2)
+        own_events.return_value = [sentinel.late, sentinel.early]
+        task_change.side_effect = [late, early]
+
+        ret = t.ts._changes
+
+        t.assertEqual(ret, [early, late])
+        t.assertEqual(
+            task_change.call_args_list,
+            [call(sentinel.late), call(sentinel.early)],
+        )
+
+    @patch(f'{SRC}._edited', autospec=True)
+    @patch.object(TaskStream, '_changes', new_callable=PropertyMock)
+    def test_snapshot(t, changes: PropertyMock, edited: MagicMock) -> None:
+        close = a_change('TaskCompleted', transition=True)
+        reopen = a_change('TaskUpdated', transition=True)
+        update, add = a_change('TaskUpdated'), a_change('TaskAdded')
+        note = a_change('TaskAnnotated')
+
+        with t.subTest('the last transition, without an earlier update'):
+            changes.return_value = [add, reopen, update, close, note]
             ret = t.ts.snapshot
-            t.assertIs(ret, last_own.return_value.snapshot)
+            t.assertIs(ret, close.event.snapshot)
 
-        with t.subTest('none without an event of its own'):
-            last_own.return_value = None
+        with t.subTest('a later completion that reschedules'):
+            changes.return_value = [close, a_change('TaskCompleted')]
+            ret = t.ts.snapshot
+            t.assertIs(ret, close.event.snapshot)
+
+        with t.subTest('each later update and add changes it in turn'):
+            edited.reset_mock()
+            edited.side_effect = [sentinel.once, sentinel.twice]
+            changes.return_value = [close, update, note, add]
+
+            ret = t.ts.snapshot
+
+            t.assertIs(ret, sentinel.twice)
+            t.assertEqual(
+                edited.call_args_list,
+                [call(close.event.snapshot, update), call(sentinel.once, add)],
+            )
+
+        with t.subTest('none without a transition'):
+            changes.return_value = [add, update]
             ret = t.ts.snapshot
             t.assertIsNone(ret)
 
-    @patch.object(TaskStream, 'own_events', new_callable=PropertyMock)
-    def test_list_name(t, own_events: PropertyMock) -> None:
-        own_events.return_value = [
-            Mock(spec=['list_name'], list_name='a-list'),
-            Mock(spec=['list_name'], list_name='chores'),
-        ]
-
+    @patch.object(TaskStream, 'snapshot', new_callable=PropertyMock)
+    def test_list_name(t, snapshot: PropertyMock) -> None:
+        snapshot.return_value = {'list': 'chores'}
         ret = t.ts.list_name
-
         t.assertEqual(ret, 'chores')
 
-    @patch.object(TaskStream, '_last_own', new_callable=PropertyMock)
-    def test_nested(t, last_own: PropertyMock) -> None:
-        with t.subTest('the last event of its own is a subtask'):
-            last_own.return_value = Mock(spec=['nested'], nested=True)
+    @patch.object(TaskStream, '_last_transition', new_callable=PropertyMock)
+    def test_nested(t, last_transition: PropertyMock) -> None:
+        with t.subTest('the last transition is of a subtask'):
+            last_transition.return_value = Mock(spec=['nested'], nested=True)
             ret = t.ts.nested
             t.assertIs(ret, True)
 
-        with t.subTest('the last event of its own is a top-level task'):
-            last_own.return_value = Mock(spec=['nested'], nested=False)
+        with t.subTest('the last transition is of a top-level task'):
+            last_transition.return_value = Mock(spec=['nested'], nested=False)
             ret = t.ts.nested
             t.assertIs(ret, False)
 
-        with t.subTest('a stream with no event of its own'):
-            last_own.return_value = None
+        with t.subTest('a stream with no transition'):
+            last_transition.return_value = None
             ret = t.ts.nested
             t.assertIs(ret, False)
 
@@ -437,16 +500,73 @@ class TaskStreamTests(TestCase):
             ret = t.ts.parent_id
             t.assertIsNone(ret)
 
-    @patch.object(TaskStream, 'own_events', new_callable=PropertyMock)
-    def test_parent_path(t, own_events: PropertyMock) -> None:
-        own_events.return_value = [
-            Mock(spec=['parent_path'], parent_path='A first task'),
-            Mock(spec=['parent_path'], parent_path='A last task'),
-        ]
+    @patch.object(TaskStream, '_last_transition', new_callable=PropertyMock)
+    def test_parent_path(t, last_transition: PropertyMock) -> None:
+        with t.subTest('the path that the last transition records'):
+            last_transition.return_value = Mock(
+                spec=['parent_path'], parent_path='A last task'
+            )
 
-        ret = t.ts.parent_path
+            ret = t.ts.parent_path
 
-        t.assertEqual(ret, 'A last task')
+            t.assertEqual(ret, 'A last task')
+
+        with t.subTest('empty without a transition'):
+            last_transition.return_value = None
+            ret = t.ts.parent_path
+            t.assertEqual(ret, '')
+
+
+def a_change(kind: str, *, transition: bool = False) -> Mock:
+    """A stand-in for the change of one event of the type `kind`."""
+    event = Mock(spec=['kind', 'transition', 'snapshot'])
+    event.kind, event.transition = kind, transition
+    return Mock(spec=['event'], event=event)
+
+
+class EditedTests(TestCase):
+    """Unit tests for battodo.history._edited."""
+
+    @patch(f'{SRC}.ListState', autospec=True)
+    @patch(f'{SRC}.TaskState', autospec=True)
+    def test_change(t, task_state: MagicMock, list_state: MagicMock) -> None:
+        state = Mock(spec=['edit', 'title', 'fields', 'description'])
+        task_state.from_snapshot.return_value = state
+        change = Mock(spec=['delta', 'moves', 'list_name'])
+        change.list_name = 'a-new-list'
+        listed, unlisted = {'done': True, 'list': 'a-list'}, {'done': True}
+        cases: dict[str, tuple[dict[str, Any], bool, dict[str, Any]]] = {
+            'the list of the snapshot stays': (listed, False, listed),
+            'an old snapshot names no list': (unlisted, False, unlisted),
+            'a move names the new list': (
+                listed,
+                True,
+                {'done': True, 'list': 'a-new-list'},
+            ),
+        }
+
+        for name, (snapshot, moves, kept) in cases.items():
+            with t.subTest(name):
+                for mock in (task_state, list_state, state):
+                    mock.reset_mock()
+                change.moves = moves
+
+                ret = _edited(snapshot, change)
+
+                t.assertEqual(
+                    ret,
+                    {
+                        **kept,
+                        'title': state.title,
+                        'fields': state.fields,
+                        'description': state.description,
+                    },
+                )
+                list_state.assert_called_once_with('', [], [])
+                task_state.from_snapshot.assert_called_once_with(
+                    snapshot, list_state.return_value
+                )
+                state.edit.assert_called_once_with(change.delta)
 
 
 def an_entry(kind: str, day: date, attrs: dict[str, str]) -> Mock:
