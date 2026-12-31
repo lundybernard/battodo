@@ -1,6 +1,7 @@
 """Tests of a key that a form gets, without a running application."""
 
 from asyncio import TimerHandle
+from functools import partial
 from math import inf
 from typing import Any
 from unittest import TestCase
@@ -480,6 +481,58 @@ class ReceiveTests(TestCase):
 
             form.drop_question.assert_called_once_with()
 
+        with t.subTest('a key that quits before the form shows'):
+            form = receiving_form()
+            form._painted.time = inf
+
+            ret = form._receive(form_field(), ctrl_c)
+
+            t.assertIs(ret, False)
+            form.quit.assert_not_called()
+
+        with t.subTest('a key that quits right after a lost one'):
+            form = receiving_form()
+            form._keys.follows_missed.return_value = True
+
+            form._receive(form_field(), ctrl_c)
+
+            form.quit.assert_called_once_with()
+
+        # The key that waited acts first, and the form is gone or covered then.
+        for name, event, shows, shown_at, quits in (
+            ('a close, then a letter', letter, False, -inf, 0),
+            ('a close, then a quit', ctrl_c, False, -inf, 1),
+            ('rows that show later', letter, True, inf, 0),
+        ):
+            with t.subTest(name):
+                t.is_active.return_value = True
+                form = receiving_form()
+                act = Mock(
+                    spec=[],
+                    side_effect=partial(
+                        changed, form, t.is_active, shows, shown_at
+                    ),
+                )
+                set_mark(form, 'held', HeldKey(Mock(spec=TimerHandle), act))
+
+                ret = form._receive(form_field(), event)
+
+                t.assertIs(ret, False)
+                act.assert_called_once_with()
+                t.assertEqual(form.quit.call_count, quits)
+                form._question.gives_up.assert_not_called()
+
+        with t.subTest('a paste in an open command line'):
+            form = receiving_form()
+            form._prompt.is_open = True
+            form._prompt.close = create_autospec(form._prompt.close)
+
+            ret = form._receive(form_field(), paste)
+
+            t.assertIs(ret, False)
+            form._prompt.close.assert_called_once_with()
+            t.assertEqual(form._keys.note_stray.mock_calls, [call(paste.time)])
+
         # No action takes a tab, and `previous_field` keeps its shift+tab.
         pin_keys(t, {**PINNED, 'next_field': ('ctrl+n',)})
 
@@ -521,6 +574,28 @@ class ReceiveTests(TestCase):
                     form._rows[0].refuse_letters.call_count,
                     name in ('no letter', 'a paste'),
                 )
+
+    def test__takes_alone(t) -> None:
+        # A field that has the focus types the key of the command line.
+        for name, is_edited, expected in (
+            ('on a line', False, True),
+            ('in a field', True, False),
+        ):
+            with t.subTest(name):
+                form = receiving_form()
+                form._rows[0].is_edited = is_edited
+
+                ret = form._takes_alone(Key('colon', ':'))
+
+                t.assertIs(ret, expected)
+
+
+def changed(
+    form: Any, is_active: PropertyMock, shows: bool, shown_at: float
+) -> None:
+    """Close or cover `form`, as the key that waited can do."""
+    is_active.return_value = shows
+    form._painted.time = shown_at
 
 
 def started(line: Mock) -> None:

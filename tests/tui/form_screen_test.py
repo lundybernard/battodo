@@ -199,6 +199,22 @@ class SendTests(TestCase):
                 t.assertIs(form._kept.is_cut, not stays)
                 form.post_message.assert_called_once()
 
+        with t.subTest('no write begins'):
+            # The keys that the last write lost still count.
+            form = receiving_form()
+            form._rows._rows = []
+            form.page.filled.return_value = Mock(
+                spec=['lack', 'change', 'write'], lack=None
+            )
+            form._session.begin.return_value = False
+            set_mark(form, 'to_stay', True)
+            form._lost.is_any = True
+
+            FormScreen._send(form, stays=False)
+
+            t.assertIs(mark(form, 'to_stay'), True)
+            t.assertIs(form._lost.is_any, True)
+
 
 class ActKeptTests(IsolatedAsyncioTestCase):
     """Unit tests for battodo.tui.forms.FormScreen._act_kept."""
