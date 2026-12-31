@@ -17,6 +17,7 @@ from batconf import Configuration
 from .journal import COMPLETED_EVENT, SCRATCHED_EVENT, Journal
 from .journal_event import JournalEvent
 from .lists import TodoSource
+from .projection import TaskChange
 from .refusal import RefusalError
 from .selector import SelectionError, Selector
 
@@ -313,6 +314,16 @@ class TaskStream:
         return self._last_own is not None and self._last_own.closes
 
     @property
+    def _last_transition(self) -> 'JournalEvent | None':
+        """The last close or reopen of the task's own, or None."""
+        raise NotImplementedError
+
+    @property
+    def _changes(self) -> list[TaskChange]:
+        """The change of each event of the task's own, in replay order."""
+        raise NotImplementedError
+
+    @property
     def snapshot(self) -> dict[str, Any] | None:
         """The snapshot of the last event of the task's own, or None."""
         return self._last_own.snapshot if self._last_own else None
@@ -384,3 +395,8 @@ class HistoryEntry:
 def _newest_first(streams: list['TaskStream']) -> list['TaskStream']:
     """The streams by the day of the last event, then by its place."""
     return sorted(streams, key=attrgetter('day', 'seq'), reverse=True)
+
+
+def _edited(snapshot: dict[str, Any], change: TaskChange) -> dict[str, Any]:
+    """The snapshot with one change in it, as the replay makes the change."""
+    raise NotImplementedError

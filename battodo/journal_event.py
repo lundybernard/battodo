@@ -98,6 +98,11 @@ class JournalEvent:
         return self._payload['snapshot']
 
     @property
+    def transition(self) -> bool:
+        """Whether the event closes or reopens the task."""
+        raise NotImplementedError
+
+    @property
     def closes(self) -> bool:
         """Whether the event closes the task.
 

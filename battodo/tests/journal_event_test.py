@@ -1,7 +1,7 @@
 from datetime import UTC, date, datetime
 from typing import Any
 from unittest import TestCase
-from unittest.mock import sentinel
+from unittest.mock import PropertyMock, patch, sentinel
 
 from ..journal_event import JournalEvent
 
@@ -145,6 +145,23 @@ class JournalEventTests(TestCase):
         t.payload['snapshot'] = sentinel.snapshot
         ret = t.je.snapshot
         t.assertIs(ret, sentinel.snapshot)
+
+    @patch.object(JournalEvent, 'reopen', new_callable=PropertyMock)
+    @patch.object(JournalEvent, 'closes', new_callable=PropertyMock)
+    def test_transition(t, closes: PropertyMock, reopen: PropertyMock) -> None:
+        cases = {
+            'a close': (True, False, True),
+            'a reopen': (False, True, True),
+            'any other event': (False, False, False),
+        }
+        for name, (closing, reopening, expected) in cases.items():
+            with t.subTest(name):
+                closes.return_value = closing
+                reopen.return_value = reopening
+
+                ret = t.je.transition
+
+                t.assertIs(ret, expected)
 
     def test_closes(t) -> None:
         reschedule = {'delta': {'DUE': ['a', 'b']}}
