@@ -22,7 +22,7 @@ from .key_table import BOTTOM_ROWS, names, said
 from .labels import HEADINGS
 from .line_pane import HomePane, ListPane
 from .outcome import Outcome
-from .page_message import CommandedPage, HelpAsked, LastTickAsked, Request
+from .page_message import HelpAsked, LastTickAsked, Request
 from .page_screen import Banner, KeyFooter
 from .screens import LineList
 from .session import Session
@@ -224,7 +224,7 @@ class PaneScreen(Screen[None]):
         """Open the command line, with no text."""
         self._prompt.open()
 
-    def take_over(self, page: CommandedPage) -> None:
+    def take_over(self, page: 'PaneScreen') -> None:
         """Go on with the command of a page that a write closed."""
         page.close_command()
         self._prompt.take_over(page.typed)

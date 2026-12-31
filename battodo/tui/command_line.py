@@ -27,14 +27,8 @@ class CommandScreen(FreshScreen[None]):
     """
 
     BINDINGS: ClassVar[list[BindingType]] = [bound('command', 'command')]
-    # The action of each row of `COMMANDS`. Only an action of these ever runs.
-    _commands: ClassVar[Mapping[str, str]]
-    # The row of `HEADINGS` that names the commands of the screen.
-    _commands_hint: ClassVar[str] = 'page_commands'
     # Whether the screen stays after its write is done.
     stays = False
-    # The last line of `_remark`. The message row can show another one.
-    _remarked = ''
 
     def __init__(
         self,
@@ -44,7 +38,7 @@ class CommandScreen(FreshScreen[None]):
         super().__init__()
         self._command_line = CommandLine()
         self._prompt = CommandPrompt(
-            self._command_line, self._remark, commands, hint
+            self._command_line, self._message_row.say, commands, hint
         )
 
     def action_command(self) -> None:
@@ -99,11 +93,6 @@ class CommandScreen(FreshScreen[None]):
     def _ask_command(self, line: str) -> None:
         """Open the last command again, and ask for one more Enter by `line`."""
         self._prompt.ask(line)
-
-    def _remark(self, line: str) -> None:
-        """Show a line, until the screen takes another key."""
-        self._remarked = line
-        self._message_row.say(line)
 
 
 class CommandLine(Static):
