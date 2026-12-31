@@ -108,23 +108,23 @@ class ReceiveTests(TestCase):
 
         # The place of the focus is the mode.
         for name, is_edited, used, unused in (
-            ('in a field', True, '_edit', '_navigate'),
-            ('on a line', False, '_navigate', '_edit'),
+            ('in a field', True, 'edit', 'navigate'),
+            ('on a line', False, 'navigate', 'edit'),
         ):
             for goes_on in (True, False):
                 with t.subTest(name, goes_on=goes_on):
                     form = receiving_form()
                     form._rows[0].is_edited = is_edited
                     for method in (used, unused):
-                        mode = create_autospec(getattr(form, method))
+                        mode = create_autospec(mark(form, method))
                         mode.return_value = goes_on
-                        setattr(form, method, mode)
+                        set_mark(form, method, mode)
 
                     ret = form._receive(form_field(), letter)
 
                     t.assertIs(ret, goes_on)
-                    t.assertEqual(getattr(form, used).call_count, 1)
-                    getattr(form, unused).assert_not_called()
+                    t.assertEqual(mark(form, used).call_count, 1)
+                    mark(form, unused).assert_not_called()
 
         with t.subTest('a letter that a line gets after its edit started'):
             form, field = receiving_form(), form_field()
@@ -132,7 +132,7 @@ class ReceiveTests(TestCase):
             line.is_edited = False
             start = Mock(spec=[], side_effect=lambda: started(line))
             timer = Mock(spec=TimerHandle)
-            form._key_wait._held = HeldKey(timer, start)
+            set_mark(form, 'held', HeldKey(timer, start))
 
             ret = form._receive(field, letter)
 
@@ -189,14 +189,15 @@ class ReceiveTests(TestCase):
             for ends in (True, False):
                 with t.subTest('a held save of a paste', role=role, ends=ends):
                     form, field = receiving_form(role), form_field()
-                    form._key_wait._held = timer, action = held()
+                    pair = timer, action = held()
+                    set_mark(form, 'held', pair)
                     set_mark(form, 'ends', ends)
                     set_mark(form, 'broken', (field, (1, 1)))
 
                     form._receive(field, letter)
 
                     timer.cancel.assert_called_once_with()
-                    t.assertIsNone(form._key_wait._held)
+                    t.assertIsNone(mark(form, 'held'))
                     broken = (field, (3, 3)) if ends else None
                     t.assertEqual(mark(form, 'broken'), broken)
                     action.assert_not_called()
@@ -211,14 +212,15 @@ class ReceiveTests(TestCase):
             with t.subTest('a held save', role=role, writes=writes):
                 form = receiving_form(role)
                 form._session.writes = writes
-                form._key_wait._held = pair = timer, action = held()
+                pair = timer, action = held()
+                set_mark(form, 'held', pair)
 
                 form._receive(form_field(), letter)
 
                 t.assertEqual(action.call_count, count)
                 t.assertEqual(timer.cancel.call_count, count)
                 left = None if count else pair
-                t.assertIs(form._key_wait._held, left)
+                t.assertIs(mark(form, 'held'), left)
 
         for role in Role:
             with t.subTest('no held save', role=role):
@@ -227,7 +229,7 @@ class ReceiveTests(TestCase):
 
                 form._receive(field, letter)
 
-                t.assertIsNone(form._key_wait._held)
+                t.assertIsNone(mark(form, 'held'))
                 t.assertEqual(mark(form, 'broken'), (field, (1, 1)))
 
         # During a write, the form takes only a key that quits.
@@ -243,7 +245,7 @@ class ReceiveTests(TestCase):
                 ret = form._receive(form_field(), event)
 
                 t.assertIs(ret, expected)
-                form._line_break.meet.assert_not_called()
+                mark(form, 'line_break').meet.assert_not_called()
                 t.assertEqual(form._message_row.line, 'the last hint')
 
         # A dropped key does nothing, but some of them give a hint.
@@ -257,13 +259,13 @@ class ReceiveTests(TestCase):
                 form = receiving_form(Role.DROP)
                 form._rows[0].is_edited = False
                 set_mark(form, 'asked', asked)
-                form._say = Mock(spec=form._say)
+                form._message_row.say = Mock(spec=form._message_row.say)
 
                 ret = form._receive(form_field(), event)
 
                 t.assertIs(ret, False)
-                t.assertEqual(form._say.mock_calls, said)
-                form._line_break.meet.assert_not_called()
+                t.assertEqual(form._message_row.say.mock_calls, said)
+                mark(form, 'line_break').meet.assert_not_called()
 
         # A save key that is too early keeps only a line about another key.
         wait = 'Wait 1 second without a key, then press ctrl+s again.'
@@ -289,7 +291,7 @@ class ReceiveTests(TestCase):
             with t.subTest(name):
                 form, field = receiving_form(Role.BREAK), form_field()
                 # The method of the class stands behind the mock.
-                del form._line_break.meet
+                del mark(form, 'line_break').meet
                 set_mark(form, 'ends', not ends)
 
                 form._receive(field, event)
@@ -300,7 +302,7 @@ class ReceiveTests(TestCase):
 
         with t.subTest('a paste behind a line break'):
             form, field = receiving_form(), form_field()
-            del form._line_break.meet
+            del mark(form, 'line_break').meet
             set_mark(form, 'broken', (field, (3, 3)))
 
             form._receive(field, paste)
@@ -452,7 +454,7 @@ class ReceiveTests(TestCase):
                 form._message_row.line,
                 'A text came just before. Press ctrl+s again to save.',
             )
-            form._line_break.meet.assert_called_once_with(
+            mark(form, 'line_break').meet.assert_called_once_with(
                 field, 'ctrl+s', Role.AGAIN, is_text=False
             )
             form._drop_question.assert_called_once_with()
@@ -575,7 +577,7 @@ class SettleTests(TestCase):
                     # This key waits, and the next one settles it.
                     form._receive(field, event)
                     before = waits.call_count
-                    is_held = form._key_wait._held is not None
+                    is_held = mark(form, 'held') is not None
                     form._keys.role.return_value = next_role
                     form._session.writes = writes
 

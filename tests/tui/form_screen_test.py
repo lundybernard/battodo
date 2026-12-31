@@ -26,7 +26,6 @@ from battodo.tui.forms import (
     Session,
 )
 from battodo.tui.line_key import _CHOICE_MOVES, _MOVES, _WAITING
-from battodo.tui.lost_keys import LostKeys
 from battodo.tui.tests.pinned_labels import pin_labels
 from tests.pinned_keys import PINNED, pin_keys
 
@@ -34,28 +33,40 @@ from tests.pinned_keys import PINNED, pin_keys
 LOST = (
     'A key came during a write. Wait a moment, then type the last keys again.'
 )
-# The place in a form of each mark that a test sets or reads.
+# The place in a form of each mark, and of each part of the path of a key, that
+# a test sets or reads.
 _MARKS = {
     'asked': '_question._action',
     'broken': '_line_break._place',
+    'edit': '_edit',
     'ends': '_line_break.is_possible',
+    'held': '_key_wait._held',
+    'is_cut': '_key_wait.is_cut',
+    'line_break': '_line_break',
+    'line_hint': '_line_hint',
+    'line_key': '_line_key',
+    'navigate': '_navigate',
+    'note_stray': 'note_stray',
+    'take': '_take',
     'to_stay': '_lost.is_in_write',
     'uncovers': '_lost._uncovers',
 }
 
 
-def form_screen() -> FormScreen:
-    """A form that no application shows. Its page has no field."""
+def form_screen(**parts: Any) -> FormScreen:
+    """A form that no application shows. Its page has no field.
+
+    Each of `parts` replaces an argument of the form.
+    """
     block = Mock(spec=['title', 'entries'], title='', entries=())
-    return FormScreen(
-        Mock(
-            spec=FormPage, target=block, writer=block, fields=(), replaced=''
-        ),
-        session=sentinel.session,
-        below=sentinel.below,
-        note=sentinel.note,
-        drop=sentinel.drop,
+    page = Mock(
+        spec=FormPage, target=block, writer=block, fields=(), replaced=''
     )
+    others = {
+        name: getattr(sentinel, name)
+        for name in ('session', 'below', 'note', 'drop')
+    }
+    return FormScreen(page, **others | parts)
 
 
 def form_field() -> Mock:
@@ -132,19 +143,21 @@ def receiving_form(role: Role = Role.PASS) -> Any:
     Mocks stand for the methods that need an application, and for
     `_drop_question` and `LineBreak.meet`.
     """
-    form: Any = form_screen()
+    keys = Mock(spec=FormKeys, wait=0.05)
+    keys.role.return_value = role
+    keys.ends_wait.return_value = False
+    keys.follows_missed.return_value = False
+    # Each object of the form gets the same keys.
+    with patch('battodo.tui.forms.FormKeys', autospec=True, return_value=keys):
+        form: Any = form_screen(
+            session=Mock(spec=Session, writes=False),
+            note=Mock(spec=['__call__']),
+            drop=Mock(spec=['__call__']),
+        )
     # The form shows before every key.
     form._painted.time = -inf
     form._rows._rows = [form_field()]
     form._message_row.say('the last hint')
-    form._note = Mock(spec=['__call__'])
-    form._drop = Mock(spec=['__call__'])
-    form._page = Mock(spec=FormPage)
-    form._session = Mock(spec=Session, writes=False)
-    form._keys = Mock(spec=FormKeys)
-    form._lost = LostKeys(keys=form._keys)
-    form._keys.role.return_value = role
-    form._keys.ends_wait.return_value = False
     for name in (
         'show',
         '_copy',
@@ -156,10 +169,10 @@ def receiving_form(role: Role = Role.PASS) -> Any:
         'action_end_after_wait',
     ):
         setattr(form, name, create_autospec(getattr(form, name)))
-    form._line_break.meet = create_autospec(form._line_break.meet)
+    line_break = mark(form, 'line_break')
+    line_break.meet = create_autospec(line_break.meet)
     form._question.gives_up = create_autospec(form._question.gives_up)
     form._copy.return_value = False
-    form._keys.follows_missed.return_value = False
     return form
 
 
@@ -204,7 +217,8 @@ class ActKeptTests(IsolatedAsyncioTestCase):
         ):
             with t.subTest(name):
                 form = receiving_form()
-                form._take = create_autospec(form._take, return_value=False)
+                take = create_autospec(mark(form, 'take'), return_value=False)
+                set_mark(form, 'take', take)
                 form._prompt = Mock(spec=form._prompt, is_open=line_open)
                 set_mark(form, 'asked', asked)
                 form._kept.start('a line')
@@ -212,7 +226,7 @@ class ActKeptTests(IsolatedAsyncioTestCase):
                 ret = await form._act_kept(event)
 
                 t.assertIs(ret, True)
-                form._take.assert_called_once_with(form._rows[0], event)
+                take.assert_called_once_with(form._rows[0], event)
                 t.assertEqual(
                     (form._kept.is_cut, mark(form, 'asked')), (is_cut, '')
                 )
@@ -222,14 +236,15 @@ class ActKeptTests(IsolatedAsyncioTestCase):
 
         with t.subTest('a write of a key before it'):
             form = receiving_form()
-            form._take = create_autospec(form._take)
+            take = create_autospec(mark(form, 'take'))
+            set_mark(form, 'take', take)
             form._session.writes = True
             form._kept.start('a line')
 
             ret = await form._act_kept(a_letter())
 
             t.assertIs(ret, False)
-            form._take.assert_not_called()
+            take.assert_not_called()
             t.assertIs(form._kept.is_cut, False)
             t.assertEqual(
                 form._message_row.line,
@@ -369,7 +384,7 @@ class LineTests(TestCase):
             with t.subTest('a key with an action', key=name):
                 form = line_form()
 
-                ret = form._navigate(Key(name, character), role)
+                ret = mark(form, 'navigate')(Key(name, character), role)
 
                 t.assertIs(ret, False)
                 t.assertEqual(used(form), [action])
@@ -386,7 +401,7 @@ class LineTests(TestCase):
             with t.subTest('no action', event=label):
                 form = line_form()
 
-                ret = form._navigate(event, role)
+                ret = mark(form, 'navigate')(event, role)
 
                 t.assertIs(ret, goes_on)
                 t.assertEqual(used(form), [])
@@ -405,7 +420,9 @@ class LineTests(TestCase):
                 with t.subTest('a choice', key=name, has_choice=has_choice):
                     form = line_form(has_choice=has_choice)
 
-                    ret = form._navigate(Key(name, character), Role.PASS)
+                    ret = mark(form, 'navigate')(
+                        Key(name, character), Role.PASS
+                    )
 
                     t.assertIs(ret, goes_on)
                     t.assertEqual(used(form), actions)
@@ -422,13 +439,14 @@ class LineTests(TestCase):
             with t.subTest('hint', event=label):
                 form = line_form()
                 form._message_row.say('the last hint')
-                form.note_stray = create_autospec(form.note_stray)
+                note_stray = create_autospec(mark(form, 'note_stray'))
+                set_mark(form, 'note_stray', note_stray)
 
-                form._navigate(event, role)
+                mark(form, 'navigate')(event, role)
 
                 t.assertEqual(form._message_row.line, hint)
                 noted = [call(event.time)] if is_noted else []
-                t.assertEqual(form.note_stray.mock_calls, noted)
+                t.assertEqual(note_stray.mock_calls, noted)
 
         # A key in two rows of the table starts both actions, in this order.
         save_and_last = ['action_send', 'action_last_line']
@@ -449,7 +467,7 @@ class LineTests(TestCase):
                     started = partial(order.append, action)
                     getattr(form, action).side_effect = started
 
-                form._navigate(event, role)
+                mark(form, 'navigate')(event, role)
 
                 t.assertEqual(order, expected)
 
@@ -470,7 +488,7 @@ class LineTests(TestCase):
             with t.subTest(label):
                 form = line_form()
 
-                ret = form._line_hint(form._line_key(event, role))
+                ret = line_hint(form, event, role)
 
                 t.assertEqual(ret, expected)
 
@@ -485,7 +503,7 @@ class LineTests(TestCase):
             with t.subTest('a line with a choice', event=label):
                 form = line_form(has_choice=True)
 
-                ret = form._line_hint(form._line_key(event, role))
+                ret = line_hint(form, event, role)
 
                 t.assertEqual(ret, expected)
 
@@ -495,10 +513,9 @@ class LineTests(TestCase):
         )
         with t.subTest('a key that stops a command'):
             form = line_form()
-            form._key_wait.is_cut = True
-            key = form._line_key(Key('j', 'j'), Role.PASS)
+            set_mark(form, 'is_cut', True)
 
-            ret = form._line_hint(key)
+            ret = line_hint(form, Key('j', 'j'), Role.PASS)
 
             t.assertEqual(ret, cut)
 
@@ -516,7 +533,7 @@ class LineTests(TestCase):
                 form._rows.step_line = 'undone'
                 form._message_row.say(shown)
 
-                ret = form._line_hint(form._line_key(event, role))
+                ret = line_hint(form, event, role)
 
                 t.assertEqual(ret, expected)
 
@@ -532,6 +549,12 @@ def line_form(*, has_choice: bool = False) -> Any:
     for name in ACTIONS:
         setattr(form, name, create_autospec(getattr(form, name)))
     return form
+
+
+def line_hint(form: Any, event: Key | Paste, role: Role) -> str:
+    """What the form says of a key or a paste on a line."""
+    key = mark(form, 'line_key')(event, role)
+    return str(mark(form, 'line_hint')(key))
 
 
 def used(form: Any) -> list[str]:
