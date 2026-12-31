@@ -9,7 +9,7 @@ from unittest.mock import (
     sentinel,
 )
 
-from ..task import RefusalError, Task
+from ..task import Task
 
 SRC = 'battodo.task'
 TODAY = date(2026, 8, 5)
@@ -19,10 +19,11 @@ class TaskTests(TestCase):
     """Unit tests for battodo.task.Task."""
 
     def setUp(t):
-        for target in ('TaskSelection', 'TodoSource', 'parse_date'):
+        for target in ('TaskSelection', 'TodoSource', 'SuppliedDay'):
             patcher = patch(f'{SRC}.{target}', autospec=True)
             setattr(t, target, patcher.start())
             t.addCleanup(patcher.stop)
+        t.SuppliedDay.return_value.checked = None
 
         t.source = sentinel.source
         t.tk = Task(t.source, 'a selector', TODAY, sentinel.zone)
@@ -61,6 +62,9 @@ class TaskTests(TestCase):
             t.assertIs(refusing._refuse_closed, True)
 
         with t.subTest('a given date is that day instead'):
+            t.SuppliedDay.reset_mock()
+            t.SuppliedDay.return_value.checked = date(2026, 7, 20)
+
             task = Task.from_config(
                 t.conf,
                 t.now,
@@ -68,26 +72,10 @@ class TaskTests(TestCase):
                 date='2026-07-20',
             )
 
-            t.parse_date.assert_called_once_with('2026-07-20')
-            t.assertEqual(task.today, t.parse_date.return_value)
-
-        with t.subTest('a date btodo cannot read is refused'):
-            t.parse_date.reset_mock()
-            t.parse_date.return_value = None
-
-            with t.assertRaises(RefusalError) as caught:
-                Task.from_config(
-                    t.conf,
-                    t.now,
-                    selector='a selector',
-                    date='yesterday',
-                )
-
-            t.assertEqual(
-                str(caught.exception),
-                "completion date must be an ISO date, not 'yesterday'",
+            t.SuppliedDay.assert_called_once_with(
+                'completion date', '2026-07-20'
             )
-            t.assertEqual(caught.exception.field, 'date')
+            t.assertEqual(task.today, date(2026, 7, 20))
 
     @patch(f'{SRC}.SubtaskAddition', autospec=True)
     def test_add_subtask(t, addition: MagicMock) -> None:
@@ -218,25 +206,26 @@ class TaskTests(TestCase):
         # The write is the one member, so a read of the entry raises.
         update.return_value = Mock(spec=['write'])
 
-        with t.subTest('default parameters: no attributes, no subtasks'):
+        with t.subTest('default parameters: no attributes, subtasks or day'):
             ret = t.tk.update(sentinel.edit, author=sentinel.author)
 
             t.assertEqual(
                 update.mock_calls,
                 [
-                    call(t.tk, sentinel.edit, None, False),
+                    call(t.tk, sentinel.edit, None, False, None),
                     call().write(sentinel.author),
                 ],
             )
             t.assertIs(ret, update.return_value)
 
-        with t.subTest('attributes and the subtasks: both reach the update'):
+        with t.subTest('the attributes, the subtasks, the day: all reach it'):
             update.reset_mock()
 
             ret = t.tk.update(
                 sentinel.edit,
                 sentinel.attrs,
                 sentinel.with_subtasks,
+                sentinel.day,
                 author=sentinel.author,
             )
 
@@ -248,6 +237,7 @@ class TaskTests(TestCase):
                         sentinel.edit,
                         sentinel.attrs,
                         sentinel.with_subtasks,
+                        sentinel.day,
                     ),
                     call().write(sentinel.author),
                 ],
@@ -264,7 +254,7 @@ class TaskTests(TestCase):
             t.assertEqual(
                 update.mock_calls,
                 [
-                    call(t.tk, sentinel.edit, None, False),
+                    call(t.tk, sentinel.edit, None, False, None),
                     call().write(sentinel.author),
                 ],
             )
@@ -286,25 +276,26 @@ class TaskTests(TestCase):
         # The write is the one member, so a read of the entry raises.
         reopen.return_value = Mock(spec=['write'])
 
-        with t.subTest('default parameters: no attributes, no subtasks'):
+        with t.subTest('default parameters: no attributes, subtasks or day'):
             ret = t.tk.reopen(sentinel.edit, author=sentinel.author)
 
             t.assertEqual(
                 reopen.mock_calls,
                 [
-                    call(t.tk, sentinel.edit, None, False),
+                    call(t.tk, sentinel.edit, None, False, None),
                     call().write(sentinel.author),
                 ],
             )
             t.assertIs(ret, reopen.return_value)
 
-        with t.subTest('attributes and the subtasks: both reach the reopen'):
+        with t.subTest('the attributes, the subtasks, the day: all reach it'):
             reopen.reset_mock()
 
             ret = t.tk.reopen(
                 sentinel.edit,
                 sentinel.attrs,
                 sentinel.with_subtasks,
+                sentinel.day,
                 author=sentinel.author,
             )
 
@@ -316,6 +307,7 @@ class TaskTests(TestCase):
                         sentinel.edit,
                         sentinel.attrs,
                         sentinel.with_subtasks,
+                        sentinel.day,
                     ),
                     call().write(sentinel.author),
                 ],

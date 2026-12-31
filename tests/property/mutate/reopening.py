@@ -12,7 +12,7 @@ from battodo.refusal import RefusalError
 from battodo.selector import SelectionError
 
 from ..task_test import Answer, descend
-from .completion import completed, scratched
+from .completion import completed, on_day, scratched, supplied_day
 from .fields import (
     DESCRIPTION_INDENT,
     INDENT,
@@ -197,6 +197,7 @@ def reopened(
     given: 'Attributes',
     list_name: str | None,
     with_subtasks: bool,
+    day: str | None = None,
 ) -> 'Outcome':
     """The closed task open again, and each closed task above it.
 
@@ -204,9 +205,11 @@ def reopened(
     subtasks, each closed subtask below it opens too. A task with no id
     takes a new one. Each task opens on a TaskUpdated of its own,
     outermost first, then the subtasks in file order. The event of the
-    named task carries the changes and the attributes.
+    named task carries the changes and the attributes. Every event
+    carries the day given.
     """
     attrs = attributes(given)
+    on = supplied_day('change date', day)
     fields = supplied(options, UPDATE_OPTIONS)
     values = changed(fields)
     closed = named_close(before, selector)
@@ -285,12 +288,15 @@ def reopened(
             payload['ancestry'] = path_of(each)
         if attrs and task is node:
             payload['attrs'] = attrs
+        if on:
+            payload['date'] = on.isoformat()
         events.append(
             Appended('TaskUpdated', f'task/{opened_id}', payload, file)
         )
     lists = {**before.lists, file: doc.text}
     after = Source(lists, before.log, journal(before, events))
-    return Outcome(f'{doc.lines[node.raw_index]}\n{SOURCE}/{file}', after)
+    line = on_day(on, doc.lines[node.raw_index])
+    return Outcome(f'{line}\n{SOURCE}/{file}', after)
 
 
 def named_close(before: Source, selector: str) -> dict[str, Any]:
@@ -317,11 +323,11 @@ def named_close(before: Source, selector: str) -> dict[str, Any]:
     if len(named) > 1:
         newest = sorted(
             named,
-            key=lambda each: (each['payload']['completed_on'], each['seq']),
+            key=lambda each: (each['payload']['date'], each['seq']),
             reverse=True,
         )
         lines = ''.join(
-            f'\n{closed_id(each)}  {each["payload"]["completed_on"]}'
+            f'\n{closed_id(each)}  {each["payload"]["date"]}'
             f'  {each["payload"]["snapshot"]["title"]}'
             for each in newest
         )

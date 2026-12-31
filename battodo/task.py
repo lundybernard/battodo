@@ -26,28 +26,9 @@ from .mutate import (
     SubtaskAddition,
     Update,
 )
-from .parser import TaskNode, TodoDocument, parse_date
-from .refusal import RefusalError
+from .parser import TaskNode, TodoDocument
 from .selector import TaskRecord, TaskSelection
-from .supplied import SuppliedEdit
-
-
-def _completion_day(given: str | None, now: datetime) -> date:
-    """The day a completion is logged under.
-
-    Raises
-    ------
-    RefusalError
-        `given` is not an ISO date.
-    """
-    if given is None:
-        return now.date()
-    day = parse_date(given)
-    if day is None:
-        raise RefusalError(
-            f'completion date must be an ISO date, not {given!r}', field='date'
-        )
-    return day
+from .supplied import SuppliedDay, SuppliedEdit
 
 
 class Task:
@@ -104,7 +85,7 @@ class Task:
         return cls(
             TodoSource.from_config(conf),
             selector,
-            _completion_day(date, now),
+            SuppliedDay('completion date', date).checked or now.date(),
             now.tzinfo,
             refuse_closed=refuse_closed,
         )
@@ -229,6 +210,7 @@ class Task:
         edit: SuppliedEdit,
         attrs: dict[str, str] | None = None,
         with_subtasks: bool = False,
+        day: date | None = None,
         *,
         author: Author,
     ) -> Update:
@@ -245,6 +227,8 @@ class Task:
         with_subtasks : bool
             Whether to open the closed subtasks too, which an open task
             refuses.
+        day : date or None
+            The day that the change is for, where the caller gives one.
         author : Author
             Whom each event names.
 
@@ -261,12 +245,12 @@ class Task:
         ListError
             The edit names a list that does not exist.
         RefusalError
-            `with_subtasks` is set, the edit changes nothing, a field
-            is refused, the title or a description line is refused, or
-            the task cannot take the edit. Each refusal is raised before
-            anything is written.
+            `with_subtasks` is set, the edit changes nothing and no
+            attribute is given, a field is refused, the title or a
+            description line is refused, or the task cannot take the
+            edit. Each refusal is raised before anything is written.
         """
-        update = Update(self, edit, attrs, with_subtasks)
+        update = Update(self, edit, attrs, with_subtasks, day)
         update.write(author)
         return update
 
@@ -275,6 +259,7 @@ class Task:
         edit: SuppliedEdit,
         attrs: dict[str, str] | None = None,
         with_subtasks: bool = False,
+        day: date | None = None,
         *,
         author: Author,
     ) -> Reopen:
@@ -293,6 +278,8 @@ class Task:
             The attributes of the reopen, by key.
         with_subtasks : bool
             Whether to open each closed subtask below the task too.
+        day : date or None
+            The day that the reopen is for, where the caller gives one.
         author : Author
             Whom each event names.
 
@@ -316,7 +303,7 @@ class Task:
             or no list and no record holds the line of a subtask. Each
             refusal is raised before anything is written.
         """
-        reopen = Reopen(self, edit, attrs, with_subtasks)
+        reopen = Reopen(self, edit, attrs, with_subtasks, day)
         reopen.write(author)
         return reopen
 

@@ -13,6 +13,7 @@ from battodo.refusal import RefusalError
 from battodo.selector import SelectionError
 
 from ..task_test import LIST_FILE, Answer
+from .completion import on_day, supplied_day
 from .fields import (
     CLEARABLE_FIELDS,
     UPDATE_OPTIONS,
@@ -27,6 +28,7 @@ from .fields import (
 )
 from .inputs import (
     Attributes,
+    change_days,
     described,
     either,
     list_names,
@@ -88,6 +90,7 @@ class UpdateItemTests(TestCase):
         unnamed = Attributes(None, None)
         some_attributes = either(st.just(unnamed), supplied_attributes())
         given = data.draw(some_attributes)
+        day = data.draw(change_days())
         before = Source(lists, None, [])
         expected = foreseen(
             updated,
@@ -101,6 +104,7 @@ class UpdateItemTests(TestCase):
             selector,
             with_subtasks,
             reopen,
+            day,
         )
 
         with written(before) as directory:
@@ -116,6 +120,7 @@ class UpdateItemTests(TestCase):
                 list_name=list_name,
                 with_subtasks=with_subtasks,
                 reopen=reopen,
+                date=day,
             )
 
         t.assertEqual(ret, expected)
@@ -148,6 +153,43 @@ class UpdateItemTests(TestCase):
                 directory,
                 selector=selector,
                 title=title,
+            )
+
+        t.assertEqual(ret, expected)
+
+    @given(st.data())
+    def test_attributes_alone(t, data: st.DataObject) -> None:
+        lists = data.draw(source_lists())
+        selector = data.draw(list_selectors(lists))
+        found = sought(lists, selector)
+        given = data.draw(supplied_attributes())
+        day = data.draw(change_days())
+        before = Source(lists, None, [])
+        expected = foreseen(
+            updated,
+            before,
+            found,
+            None,
+            {},
+            None,
+            given,
+            None,
+            selector,
+            False,
+            True,
+            day,
+        )
+
+        with written(before) as directory:
+            conf = configuration(directory)
+            ret = observed(
+                update_item,
+                conf,
+                directory,
+                selector=selector,
+                attrs=given.text,
+                note=given.note,
+                date=day,
             )
 
         t.assertEqual(ret, expected)
@@ -267,6 +309,7 @@ class UpdateItemTests(TestCase):
         unnamed = Attributes(None, None)
         some_attributes = either(st.just(unnamed), supplied_attributes())
         given = data.draw(some_attributes)
+        day = data.draw(change_days())
         expected = foreseen(
             updated,
             before,
@@ -278,6 +321,8 @@ class UpdateItemTests(TestCase):
             list_name,
             selector,
             with_subtasks,
+            True,
+            day,
         )
 
         with written(before) as directory:
@@ -292,6 +337,7 @@ class UpdateItemTests(TestCase):
                 note=given.note,
                 list_name=list_name,
                 with_subtasks=with_subtasks,
+                date=day,
             )
 
         t.assertEqual(ret, expected)
@@ -390,20 +436,23 @@ def updated(
     selector: str,
     with_subtasks: bool,
     reopen: bool = True,
+    day: str | None = None,
 ) -> 'Outcome':
     """The task with the named fields and title written over its own.
 
     A description named replaces its description lines, and an empty
     one clears them. An effort, a due date, a repeat or tags of None clear
     the field. A field value, a title or a description that the task holds
-    is no change, and so is a clear of a field it does not carry. A task
-    with no id is given one.
-    The event carries the attributes. A top-level task bound for another
-    list takes its whole block there, last in the open section. An open
-    task refuses the subtasks of a reopen. With `reopen` False, only the id
-    of an open task names one.
+    is no change, and so is a clear of a field it does not carry. An
+    update with no change records its attributes, and refuses without
+    them. A task with no id is given one.
+    The event carries the attributes and the day given. A top-level task
+    bound for another list takes its whole block there, last in the open
+    section. An open task refuses the subtasks of a reopen. With `reopen`
+    False, only the id of an open task names one.
     """
     attrs = attributes(given)
+    on = supplied_day('change date', day)
     fields = supplied(options, UPDATE_OPTIONS)
     if not selector.strip():
         # The update refuses a blank selector before it reads the edit.
@@ -421,6 +470,7 @@ def updated(
             given,
             list_name,
             with_subtasks,
+            day,
         )
     if with_subtasks:
         raise RefusalError(
@@ -448,11 +498,12 @@ def updated(
     # The list counts only where it moves the task.
     target = None if list_name is None else list_file(before, list_name)
     moves = target is not None and target != reached(found)[0]
-    if not values and title is None and lines is None and not moves:
+    changes = values or moves or (title, lines) != (None, None)
+    if not changes and not attrs:
         if unnamed:
             raise RefusalError(
-                'nothing to update: name a field, a title, a description or '
-                'a list'
+                'nothing to update: name a field, a title, a description, '
+                'a list or an attribute'
             )
         raise RefusalError(
             'nothing to update: the task already holds each given value'
@@ -497,9 +548,12 @@ def updated(
         payload['ancestry'] = path_of(ancestry)
     if attrs:
         payload['attrs'] = attrs
+    if on:
+        payload['date'] = on.isoformat()
     event = Appended('TaskUpdated', f'task/{task_id}', payload, name)
     after = Source(lists, before.log, journal(before, [event]))
-    return Outcome(f'{entry}\n{SOURCE}/{name}', after)
+    line = on_day(on, entry)
+    return Outcome(f'{line}\n{SOURCE}/{name}', after)
 
 
 def reached_task(

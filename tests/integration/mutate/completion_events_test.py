@@ -104,7 +104,7 @@ class CompletionEventsTests(TestCase):
                             'delta': {'done': [False, True]},
                             'snapshot': snapshot,
                             'ancestry': 'A task > A fieldless subtask',
-                            'completed_on': '2026-08-08',
+                            'date': '2026-08-08',
                         },
                         None,
                     ),
@@ -184,7 +184,7 @@ class CompletionEventsTests(TestCase):
                         'list': 'a-list',
                     },
                     'ancestry': '',
-                    'completed_on': '2026-08-08',
+                    'date': '2026-08-08',
                 },
             )
 

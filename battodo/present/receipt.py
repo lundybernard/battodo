@@ -13,13 +13,29 @@ from ..receipt import (
 
 
 class TaskReceiptView:
-    """The written task line and the file that holds it, one per line."""
+    """The written task line and the file that holds it, one per line.
+
+    The day given for a change leads the task line, as the day of a close
+    leads its log record.
+    """
 
     def __init__(self, receipt: TaskReceipt) -> None:
         self._receipt = receipt
 
     @property
     def text(self) -> str:
+        """The receipt as printed."""
+        return f'{self._day}{self._lines}'
+
+    @property
+    def _day(self) -> str:
+        """The lead of the entry: the day and a separator, or nothing."""
+        if self._receipt.day is None:
+            return ''
+        return f'{self._receipt.day} | '
+
+    @property
+    def _lines(self) -> str:
         """The entry, then the path."""
         return '\n'.join([*self._receipt.entries, str(self._receipt.path)])
 

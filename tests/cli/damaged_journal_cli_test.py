@@ -36,7 +36,7 @@ CLOSE = (
     ' "payload": {"delta": {"done": [false, true]},'
     ' "snapshot": {"title": "A closed task", "done": false, "fields": {},'
     ' "list": "chores"}, "ancestry": "A closed task",'
-    ' "completed_on": "2026-08-04"}}'
+    ' "date": "2026-08-04"}}'
 )
 CUT_LINE = RECORD[:60]
 # What a command prints on stderr when line 2 of the journal is cut.

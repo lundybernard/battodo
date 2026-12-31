@@ -81,7 +81,7 @@ class CompletionTests(TestCase):
             Completion(task).write(AUTHOR)
 
             appended = Journal(source).events
-            days = [event['payload']['completed_on'] for event in appended]
+            days = [event['payload']['date'] for event in appended]
             t.assertEqual(days, ['2026-08-01', '2026-08-01'])
 
         with t.subTest('a fieldless subtask journals its own stamp first'):

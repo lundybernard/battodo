@@ -52,7 +52,7 @@ class CommandClockTests(TestCase):
                 t.assertEqual(
                     ret.entries, (f'{day} | a-list | DONE | A task',)
                 )
-                t.assertEqual(payload['completed_on'], day)
+                t.assertEqual(payload['date'], day)
 
     def test_day_of_an_add(t) -> None:
         """A new task carries the local day as its add date."""
@@ -84,7 +84,7 @@ class CommandClockTests(TestCase):
     def test_days_of_closed_tasks(t) -> None:
         """A refusal lists each closed task under its day in the zone.
 
-        A record without `completed_on` gives the time of the close alone.
+        A record without a day gives the time of the close alone.
         """
         source = source_dir(t)
         write(source, 'a-list')

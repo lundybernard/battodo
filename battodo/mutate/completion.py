@@ -152,7 +152,7 @@ class Completion:
         return CompletionLines(
             self._task.source,
             self._task.ancestry,
-            self._completed_on,
+            self._day,
             self._scratched,
         )
 
@@ -162,7 +162,7 @@ class Completion:
         return self._repeating_subtasks[0]
 
     @property
-    def _completed_on(self) -> date:
+    def _day(self) -> date:
         """The day the completion is for: the given day, or the clock's."""
         return self._task.today
 
@@ -215,7 +215,7 @@ class Completion:
                 ancestry,
                 self._lines.ids,
                 self._lines.gained(ancestry.node),
-                self._completed_on,
+                self._day,
                 self.path.stem,
                 self._attrs if ancestry.node is self._task.node else None,
                 self._scratched,
@@ -466,7 +466,7 @@ class TaskCompletion:
             delta=self._delta,
             path=self._ancestry.path,
             attrs=self._attrs,
-            details={'completed_on': self._day.isoformat()},
+            day=self._day,
         ).event
 
     @property

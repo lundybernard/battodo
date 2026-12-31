@@ -29,7 +29,7 @@ class ChangesetTests(TestCase):
         closed = {
             'snapshot': {'fields': {}, 'list': 'a-list'},
             'ancestry': 'A task',
-            'completed_on': '2026-08-08',
+            'date': '2026-08-08',
         }
         t.events = [
             Event('TaskUpdated', 'task/zz01ab', {'delta': {}}),

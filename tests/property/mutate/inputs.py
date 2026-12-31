@@ -229,6 +229,15 @@ def near_days() -> st.SearchStrategy[str]:
     ).map(str)
 
 
+def change_days() -> st.SearchStrategy[str | None]:
+    """The day input of an update: left off, given, or one that does not read.
+
+    One day given in four does not read.
+    """
+    some_odd = either(near_days(), st.just('a day'))
+    return either(st.none(), either(near_days(), some_odd))
+
+
 def logs() -> st.SearchStrategy[str | None]:
     """A completed log as a write finds it.
 

@@ -112,7 +112,7 @@ def stand_in(
         'a-list',
         path=Ancestry(tasks).path,
         attrs=attrs,
-        details={'completed_on': day.isoformat()},
+        day=day,
     ).event
 
 

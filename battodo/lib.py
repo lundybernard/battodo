@@ -67,7 +67,7 @@ from .refusal import (
     UninitializedError,
 )
 from .source_warnings import get_journal_warning, get_list_warnings
-from .supplied import SuppliedAttributes, SuppliedEdit
+from .supplied import SuppliedAttributes, SuppliedDay, SuppliedEdit
 from .task import Task
 from .view import Category, Selection
 
@@ -509,6 +509,7 @@ def update_item(
     attrs: str | None = None,
     note: str | None = None,
     list_name: str | None = None,
+    date: str | None = None,
     with_subtasks: bool = False,
     reopen: bool = True,
 ) -> TaskReceipt:
@@ -517,7 +518,8 @@ def update_item(
     The selector names an open task, or else a closed task in the
     journal, which the update reopens (ADR 0025). A reopen with no
     other input reopens the task unchanged. Only the inputs that change
-    the task are written: a value the task holds is no change. A
+    the task are written: a value the task holds is no change. The
+    attributes of an open task are recorded without a change too. A
     `REPEAT` leaves `DUE` as it is, and takes effect at the next
     completion (ADR 0028).
 
@@ -547,6 +549,10 @@ def update_item(
         A note, which enters the attributes under the key `note`.
     list_name : str or None
         The list the task moves to. Only a top-level task moves.
+    date : str or None
+        The ISO day that the change is for. The history dates a reopen,
+        and an update with attributes, by it. None leaves the local day
+        of the write.
     with_subtasks : bool
         Whether a reopen opens each closed subtask below the task too.
         An open task refuses it.
@@ -558,7 +564,8 @@ def update_item(
     Returns
     -------
     TaskReceipt
-        The task, its line as written, and the file that holds it.
+        The task, its line as written, the file that holds it, and the
+        day given.
 
     Raises
     ------
@@ -569,10 +576,11 @@ def update_item(
         open task and no closed task. With `reopen` False, no open task
         has the selector as its id.
     RefusalError
-        The attributes do not read, nothing named changes an open
-        task, the task cannot carry a field, a supplied value is
-        refused, the title or a description line is refused, or a list
-        to write changed since the read.
+        The attributes do not read, nothing named changes an open task
+        and no attribute is given, the task cannot carry a field, a
+        supplied value is refused, the title or a description line is
+        refused, or a list to write changed since the read.
+        `date` is not an ISO date.
         A reopen also refuses a journal with an unreadable line, several
         closed tasks, and a subtask line that no list and no record
         holds. Raised before anything is written.
@@ -583,6 +591,7 @@ def update_item(
     author = Author.from_config(conf, front_end)
     checked = SuppliedAttributes(attrs, note).checked
     task = Task.from_config(conf, now, selector=selector)
+    day = SuppliedDay('change date', date).checked
     fields = _supplied(
         {
             'P': priority,
@@ -602,6 +611,7 @@ def update_item(
                 edit,
                 attrs=checked,
                 with_subtasks=with_subtasks,
+                day=day,
                 author=author,
             )
         else:
@@ -609,9 +619,10 @@ def update_item(
                 edit,
                 attrs=checked,
                 with_subtasks=with_subtasks,
+                day=day,
                 author=author,
             )
-        return TaskReceipt.from_write(update, [update.entry])
+        return TaskReceipt.from_write(update, [update.entry], day)
 
 
 def complete_item(

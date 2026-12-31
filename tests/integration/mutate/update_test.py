@@ -134,12 +134,22 @@ class UpdateTests(TestCase):
             _ = unnamed.lists
 
         message = (
-            'nothing to update: name a field, a title, a description or a list'
+            'nothing to update: name a field, a title, a description, '
+            'a list or an attribute'
         )
         refusal = (type(caught.exception), str(caught.exception))
         t.assertEqual(refusal, (RefusalError, message))
 
     def test_events(t) -> None:
+        with t.subTest('attributes alone: an empty delta'):
+            task = a_task(t.source, 'ta01ab', TODAY)
+            unchanged = update_of(task, {}, {'status': 'processing'})
+
+            (event,) = unchanged.events
+
+            t.assertEqual(event.payload['delta'], {})
+            t.assertEqual(event.payload['attrs'], {'status': 'processing'})
+
         with t.subTest('one TaskUpdated: what changed, and from what'):
             ret = t.up.events
             t.assertEqual(

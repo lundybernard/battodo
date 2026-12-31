@@ -98,7 +98,7 @@ def completed(
         }
         if attrs and each is ancestry:
             payload['attrs'] = attrs
-        payload['completed_on'] = on.isoformat()
+        payload['date'] = on.isoformat()
         stream = ids[node.raw_index]
         events.append(
             Appended('TaskCompleted', f'task/{stream}', payload, file)
@@ -136,7 +136,7 @@ def scratched(
     }
     if attrs:
         payload['attrs'] = attrs
-    payload['completed_on'] = on.isoformat()
+    payload['date'] = on.isoformat()
     event = Appended('TaskScratched', f'task/{task_id}', payload, file)
     lists = {**before.lists, file: doc.text}
     log = appended(before.log, [entry])
@@ -152,12 +152,28 @@ def closing_day(day: str | None) -> date:
     RefusalError
         `day` is not an ISO date.
     """
+    return supplied_day('completion date', day) or TODAY
+
+
+def supplied_day(name: str, day: str | None) -> date | None:
+    """The day given, or None. `name` is what a refusal calls it.
+
+    Raises
+    ------
+    RefusalError
+        `day` is not an ISO date.
+    """
     if day is None:
-        return TODAY
+        return None
     read = parse_date(day)
     if read is None:
-        raise RefusalError(f'completion date must be an ISO date, not {day!r}')
+        raise RefusalError(f'{name} must be an ISO date, not {day!r}')
     return read
+
+
+def on_day(day: date | None, line: str) -> str:
+    """The line that a write prints, with the day given in front."""
+    return line if day is None else f'{day} | {line}'
 
 
 def refuse_repeating_subtask(task: TaskNode) -> None:

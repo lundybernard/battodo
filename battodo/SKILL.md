@@ -146,12 +146,15 @@ attributes. Its JSON holds `id`, `title` and `entries`. Each entry
 holds `kind` (the event type: `TaskCompleted`, `TaskScratched`,
 `TaskAnnotated`, or `TaskUpdated` for a reopen and an update with
 attributes), `day` and `attrs`. `day` is the day that a close is for,
-as `done --date` sets it, or, for any other event, the local day of its
-time; btodo sets that time later than the latest event of the journal
-when the clock stands still or goes back. Within one day, the later
-event in the journal comes first. An old journal can hold the close of
-a child with no fields on the stream of a task above it; `history` does
-not list that close.
+as `done --date` sets it, or the day that an update or a reopen is for,
+as `update --date` sets it. Without such a day, it is the local day of
+the event's time; btodo sets that time later than the latest event of
+the journal when the clock stands still or goes back. Within one day,
+the later event in the journal comes first. The entries stand in the
+order of their days. The last write decides the state of a task, so the
+top entry is not always the current state. An old journal can hold the
+close of a child with no fields on the stream of a task above it;
+`history` does not list that close.
 
 `completed` reads the completed log for one period, DONE records only.
 `today` is the local day, `week` is seven days ending today, and
@@ -202,6 +205,7 @@ btodo task <selector> update [-p N] [--loe N] [--due YYYY-MM-DD]
                              [--title TITLE] [--description TEXT]
                              [--list <list>] [--with-subtasks]
                              [--attrs ATTRS] [--note TEXT]
+                             [--date YYYY-MM-DD]
 btodo task <selector> done [--date YYYY-MM-DD] [--scratch]
                            [--attrs ATTRS] [--note TEXT]
 btodo task <selector> note [TEXT] [--attrs ATTRS]
@@ -302,13 +306,13 @@ btodo list <list> update [--title TITLE] [--parked yes|no]
   not carry, and `--description None` or `''` on a task with no
   description. btodo compares `--due` as a date. It writes only the
   changes, and the journal delta records only them.
-  With no change left, `update` on an open task exits 1 and writes
-  nothing. When the call names a field, a title, a description or a
-  list, it prints
+  With no change left and no attribute, `update` on an open task exits 1
+  and writes nothing. When the call names a field, a title, a
+  description or a list, it prints
   `nothing to update: the task already holds each given value`. When the
-  call names none of these, it prints
-  `nothing to update: name a field, a title, a description or a list`,
-  also beside `--attrs` or `--note`. A closed task still reopens.
+  call names none of these, it prints `nothing to update: name a field, a
+  title, a description, a list or an attribute`. A closed task still
+  reopens.
 - Give a title and a `--tags` value without `[FIELD:]` markup. Give a
   field through its own option. Leave out a field that the command has
   no option for, such as `P` for a subtask. btodo refuses a title or a
@@ -462,9 +466,26 @@ task the command names. `note` records them with no other change.
   `--attrs` beside `--note`, or beside the `TEXT` of `note`, counts),
   an empty value (`--attrs ''` and `--note ''` count), a line break, a
   segment with no `=`, and a key outside the grammar.
-- Attributes ride on a change. On an open task, `update` with `--attrs`
-  or `--note` and no other change refuses with "nothing to update".
-  Record a note alone with `note`.
+- `update` records attributes with a change, or alone:
+  `update --attrs 'status=processing'` writes a `TaskUpdated` event and
+  leaves each value of the task as it is. A task with no `[ID:]` gets
+  one. Record a new state of the task with `update`, and a remark with
+  `note`.
+- `update --date YYYY-MM-DD` gives the day that the change is for, where
+  the change did not happen today:
+  `update --attrs 'status=processing' --date 2026-09-22`. `history` then
+  shows the entry under that day. `history` does not list a change of a
+  field alone. The journal keeps its day. Give an attribute or a note
+  with it to get an entry. A reopen takes `--date` too, and records the
+  day on each task that it opens. The last write still decides the state
+  of the task, whatever its day. The due date is `--due`, not `--date`.
+- `update --date` takes the days that `done --date` takes, a future day
+  included. btodo refuses any other text, an empty one included, with
+  `change date must be an ISO date, not '<value>'`. On an open task,
+  `--date` alone is no change, and `update` refuses it.
+- `update --date` prints the day in front of the task line, as `done`
+  prints it in front of its record: `2026-09-22 | - [ ] <title> ...`.
+  Read the day back: btodo records a mistyped day that reads as a date.
 - `task <selector> note [TEXT] [--attrs ATTRS]` takes `TEXT` as the
   attribute `note`. It takes no `--note` option. Give it `TEXT`,
   `--attrs`, or both; `note` refuses a call with neither.

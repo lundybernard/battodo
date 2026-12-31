@@ -70,7 +70,7 @@ class DoneCommandTests(TestCase):
 
         with t.subTest('and the journal records it as the completion day'):
             event = Journal(t.source).events[-1]
-            t.assertEqual(event['payload']['completed_on'], BACKDATE)
+            t.assertEqual(event['payload']['date'], BACKDATE)
 
     def test_done_defaults_to_the_clock(t) -> None:
         logged = t.run_ok('task', 'Due today task', 'done')
@@ -180,7 +180,7 @@ class DoneCommandTests(TestCase):
             event = Journal(t.source).events[-1]
             payload = event['payload']
             t.assertEqual(
-                (event['type'], payload['attrs'], payload['completed_on']),
+                (event['type'], payload['attrs'], payload['date']),
                 ('TaskScratched', {'note': 'A scratch note'}, BACKDATE),
             )
 

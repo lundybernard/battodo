@@ -291,6 +291,6 @@ def a_close(
         'delta': {'done': [False, True]},
         'snapshot': {**snapshot, 'list': 'a-list'},
         'ancestry': path,
-        'completed_on': '2026-08-05',
+        'date': '2026-08-05',
     }
     return 'TaskCompleted', f'task/{task_id}', payload

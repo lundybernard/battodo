@@ -339,6 +339,10 @@ title is not a field, but a reverse-applier needs the text it replaced.
 When the target is a subtask, the payload also carries `ancestry`, the
 `Parent > Child` path of titles to it.
 
+> Amended 2026-12-31 by
+> [ADR 0064](../0064-one-field-for-the-day-of-an-entry.md): an update
+> with a given day also carries `date`, that day in ISO form.
+
 An id stamped on a task that had none, such as the parent of a new
 subtask, is a `TaskUpdated` on the stream of the new id, with the delta
 `{"ID": [null, id]}`

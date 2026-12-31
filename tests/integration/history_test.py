@@ -125,7 +125,7 @@ class TaskHistoryTests(TestCase):
                     ),
                 ],
             ),
-            'a completion with no completed_on, on its local day': (
+            'a completion with no recorded day, on its local day': (
                 'do01ab',
                 [('TaskCompleted', date(2026, 7, 31), {})],
             ),
@@ -144,6 +144,25 @@ class TaskHistoryTests(TestCase):
             'a completion that reschedules the task': (
                 'rr01ab',
                 [('TaskCompleted', date(2026, 8, 11), {})],
+            ),
+            'a change recorded late, below the later day': (
+                'lc01ab',
+                [
+                    (
+                        'TaskUpdated',
+                        date(2026, 8, 15),
+                        {'recorded': 'on its day'},
+                    ),
+                    (
+                        'TaskUpdated',
+                        date(2026, 8, 13),
+                        {'recorded': 'late'},
+                    ),
+                ],
+            ),
+            'an old record of a close, on its `completed_on`': (
+                'ob01ab',
+                [('TaskCompleted', date(2026, 8, 16), {})],
             ),
         }
         for name, (selector, expected) in cases.items():

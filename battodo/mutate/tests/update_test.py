@@ -415,9 +415,22 @@ class UpdateTests(TestCase):
 
                 t.assertIs(ret, sentinel.fields)
 
+        with t.subTest('attributes alone: the same'):
+            edit.reset_mock()
+            moved.reset_mock()
+            edit.return_value.empty = True
+            moved.return_value = False
+            t.up._attrs = {'a_key': 'a value'}
+
+            ret = t.up._checked
+
+            t.assertIs(ret, sentinel.fields)
+
         with t.subTest('no edit and no move: refused'):
             edit.return_value.empty = True
             moved.return_value = False
+            t.up._attrs = {}
+            t.up._day = sentinel.day
 
             with t.assertRaises(RefusalError) as unchanged:
                 _ = t.up._checked
@@ -494,8 +507,8 @@ class UpdateTests(TestCase):
 
             t.assertEqual(
                 ret,
-                'nothing to update: name a field, a title, a description '
-                'or a list',
+                'nothing to update: name a field, a title, a description, '
+                'a list or an attribute',
             )
 
         with t.subTest('a value named: the task holds it'):
@@ -585,6 +598,7 @@ class UpdateTests(TestCase):
         ancestry.return_value.nested_path = 'a path'
         t.up._task_id = Mock(spec=['value'], value='pp02cd')
         t.up._attrs = {'a_key': 'a value'}
+        t.up._day = sentinel.day
 
         ret = t.up.events
 
@@ -597,6 +611,7 @@ class UpdateTests(TestCase):
             delta=sentinel.delta,
             path='a path',
             attrs={'a_key': 'a value'},
+            day=sentinel.day,
         )
         t.assertEqual(ret, [task_event.return_value.event])
 

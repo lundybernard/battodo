@@ -228,8 +228,8 @@ class CompletionTests(TestCase):
         t.assertIs(ret, completion_lines.return_value)
         t.assertIs(again, ret)
 
-    def test__completed_on(t) -> None:
-        ret = t.co._completed_on
+    def test__day(t) -> None:
+        ret = t.co._day
         t.assertIs(ret, t.task.today)
 
     @patch(f'{SRC}.LogEntry', autospec=True)
@@ -252,10 +252,10 @@ class CompletionTests(TestCase):
         t.assertEqual(ret, ['a record', 'a record'])
 
     @patch(f'{SRC}.TaskCompletion', autospec=True)
-    @patch.object(Completion, '_completed_on', new_callable=PropertyMock)
+    @patch.object(Completion, '_day', new_callable=PropertyMock)
     def test__completions(
         t,
-        completed_on: PropertyMock,
+        day: PropertyMock,
         task_completion: MagicMock,
     ) -> None:
         below, top = ancestry_of(t.parent, t.child), ancestry_of(t.parent)
@@ -263,7 +263,7 @@ class CompletionTests(TestCase):
         lines.ancestries = [below, top]
         lines.ids = {3: 'zz01ab', 1: 'ta01ab'}
         t.co._lines = lines
-        completed_on.return_value = GIVEN_DAY
+        day.return_value = GIVEN_DAY
         t.co._attrs = sentinel.attrs
 
         with t.subTest('one a task finished, deepest first'):
@@ -883,7 +883,7 @@ class TaskCompletionTests(TestCase):
             delta=sentinel.delta,
             path='a path',
             attrs={'a_key': 'a value'},
-            details={'completed_on': '2026-08-01'},
+            day=GIVEN_DAY,
         )
         t.assertIs(ret, task_event.return_value.event)
 

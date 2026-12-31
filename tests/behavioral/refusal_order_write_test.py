@@ -110,6 +110,12 @@ DATE = Refusal(
     "completion date must be an ISO date, not 'x'",
     field='date',
 )
+CHANGE_DATE = Refusal(
+    'date of a change',
+    {'date': 'x'},
+    "change date must be an ISO date, not 'x'",
+    field='date',
+)
 CLOSED_ID = Refusal(
     'id of a closed task',
     {'selector': 'cl01aa'},
@@ -184,8 +190,8 @@ class WriteRefusalOrderTests(TestCase):
             nothing = Refusal(
                 'nothing named',
                 {},
-                'nothing to update: name a field, a title, a description or '
-                'a list',
+                'nothing to update: name a field, a title, a description, '
+                'a list or an attribute',
             )
             texts = [*TITLE_RULES, DESCRIPTION]
 
@@ -195,7 +201,8 @@ class WriteRefusalOrderTests(TestCase):
             )
             t.assert_order(write, [ATTRS, NOTE, with_subtasks, nothing])
             t.assert_order(
-                write, [ATTRS, NOTE, NO_HOME, with_subtasks, *fields]
+                write,
+                [ATTRS, NOTE, NO_HOME, CHANGE_DATE, with_subtasks, *fields],
             )
             t.assert_order(write, [NO_HOME, nothing])
             # The update looks for an open task before it reads the edit.
@@ -301,7 +308,9 @@ class WriteRefusalOrderTests(TestCase):
                 field='selector',
             )
 
-            t.assert_order(write, [ATTRS, NOTE, NO_HOME, EMPTY, not_open])
+            t.assert_order(
+                write, [ATTRS, NOTE, NO_HOME, CHANGE_DATE, EMPTY, not_open]
+            )
 
         with t.subTest(case='a closed subtask that its list holds'):
             write = partial(update_item, front_end='cli', selector='he01aa')

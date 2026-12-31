@@ -154,13 +154,15 @@ class CommandLibraryTests(TestCase):
                 write | {'loe': '2'} | task | fields | record,
             ),
             f'task a-selector update --title a-title --list a-list -p 4 '
-            f'--loe 2 --with-subtasks {field_options} {record_options}': (
+            f'--loe 2 --date a-day --with-subtasks {field_options} '
+            f'{record_options}': (
                 'task.update_item',
                 'task.TaskReceiptView',
                 write
                 | {
                     'list_name': 'a-list',
                     'priority': '4',
+                    'date': 'a-day',
                     'with_subtasks': True,
                 }
                 | {'loe': '2'}

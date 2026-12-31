@@ -136,3 +136,9 @@ clear form that the Decision deferred. btodo decodes the token for
 other field, so `-p None` stays refused. `--tags ''` still writes an
 empty `[TAGS:]`, which btodo reads as no tags. The no-change rule of
 the 2026-10-14 amendment covers both clears.
+
+## Amendment — 2026-12-31
+
+[ADR 0063](0063-update-takes-a-day.md) narrows the refusal "nothing to
+update" to an update without attributes. An update with no change left
+that carries attributes records them on a `TaskUpdated`.

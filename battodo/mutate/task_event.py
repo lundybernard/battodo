@@ -1,5 +1,6 @@
 """The journal event that a write records on the stream of a task."""
 
+from datetime import date
 from typing import Any
 
 from ..journal import Event
@@ -12,8 +13,9 @@ class TaskEvent:
     `node` is the task whose state the event records, and `list_name` the
     stem of the list that the event names. `delta` holds each value
     against the one it replaced, and `path` the `Parent > Child` path of
-    the task. `details` holds the keys that one type of event adds. A
-    part that is None, or attributes that are empty, take no key.
+    the task. `day` is the day that the event is for. `details` holds the
+    keys that one type of event adds. A part that is None, or attributes
+    that are empty, take no key.
     """
 
     def __init__(
@@ -26,6 +28,7 @@ class TaskEvent:
         delta: dict[str, list[Any]] | None = None,
         path: str | None = None,
         attrs: dict[str, str] | None = None,
+        day: date | None = None,
         details: dict[str, Any] | None = None,
     ) -> None:
         self._event_type = event_type
@@ -35,6 +38,7 @@ class TaskEvent:
         self._delta = delta
         self._path = path
         self._attrs = attrs
+        self._day = day
         self._details = details
 
     @property
@@ -55,6 +59,7 @@ class TaskEvent:
             'snapshot': self._snapshot,
             **self._place,
             **self._attributes,
+            **self._date,
             **self._extras,
         }
 
@@ -81,6 +86,11 @@ class TaskEvent:
     def _attributes(self) -> dict[str, dict[str, str]]:
         """The attributes of the write, under their key."""
         return {'attrs': self._attrs} if self._attrs else {}
+
+    @property
+    def _date(self) -> dict[str, str]:
+        """The day that the event is for, under its key."""
+        return {} if self._day is None else {'date': self._day.isoformat()}
 
     @property
     def _extras(self) -> dict[str, Any]:

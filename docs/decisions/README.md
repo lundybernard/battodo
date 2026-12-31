@@ -30,3 +30,5 @@ stands for; its component ADRs take the following numbers.
 | [0033](0033-source-dir-at-the-top-level.md) | `source_dir` is a top-level configuration item | Accepted |
 | [0034](0034-library-door/) | Library door (components 0035–0041) | Accepted |
 | [0042](0042-parked-state-of-a-list-is-a-field.md) | The parked state of a list is a field | Accepted |
+| [0063](0063-update-takes-a-day.md) | update takes a day, and records attributes alone | Accepted |
+| [0064](0064-one-field-for-the-day-of-an-entry.md) | One field, `date`, holds the day of an entry | Accepted |

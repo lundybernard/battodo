@@ -328,21 +328,30 @@ class ReopenTests(TestCase):
             Mock(spec=['event'], event=sentinel.named_event),
         ]
         t.ro._attrs = {'a_key': 'a value'}
+        t.ro._day = sentinel.day
 
         ret = t.ro.events
 
-        # One opening a closed task, outermost first. The named task
-        # carries the changes and the attributes.
+        # One opening a closed task, outermost first, each with the day.
+        # The named task carries the changes and the attributes.
         t.assertEqual(
             opened_task.call_args_list,
             [
-                call(top, sentinel.top_id, 'the-list-left', None, None),
+                call(
+                    top,
+                    sentinel.top_id,
+                    'the-list-left',
+                    None,
+                    None,
+                    sentinel.day,
+                ),
                 call(
                     below,
                     sentinel.named_id,
                     'the-list-left',
                     {'P': ['4', '5']},
                     {'a_key': 'a value'},
+                    sentinel.day,
                 ),
             ],
         )
@@ -418,6 +427,7 @@ class OpenedTaskTests(TestCase):
         delta.return_value = sentinel.delta
         t.ot._ancestry = ancestry_of(parent_node(), t.node, path='a path')
         t.ot._attrs = {'a_key': 'a value'}
+        t.ot._day = sentinel.day
 
         ret = t.ot.event
 
@@ -429,6 +439,7 @@ class OpenedTaskTests(TestCase):
             delta=sentinel.delta,
             path='a path',
             attrs={'a_key': 'a value'},
+            day=sentinel.day,
         )
         t.assertIs(ret, task_event.return_value.event)
 

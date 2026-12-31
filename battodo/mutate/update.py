@@ -1,5 +1,6 @@
 """The write that edits a task or moves it to another list."""
 
+from datetime import date
 from functools import cached_property
 from pathlib import Path
 from typing import Any
@@ -20,6 +21,7 @@ from .task_reference import TaskReference
 class Update:
     """The update of a task: the named fields, title, description, list.
 
+    An update that changes nothing records its attributes (ADR 0063).
     Only what the update names is written; the rest of the task, and
     every other line of the file, stays as it was. A task with no `[ID:]` is
     given one, so the caller can name it by id from here on. A top-level
@@ -33,11 +35,13 @@ class Update:
         supplied: SuppliedEdit,
         attrs: dict[str, str] | None = None,
         with_subtasks: bool = False,
+        day: date | None = None,
     ) -> None:
         self._task = task
         self._supplied = supplied
         self._attrs = attrs
         self._with_subtasks = with_subtasks
+        self._day = day
         self.warnings: tuple[str, ...] = ()
 
     def write(self, author: Author) -> None:
@@ -61,7 +65,8 @@ class Update:
         ------
         RefusalError
             The update asks for the subtasks of a reopen, nothing named
-            changes the task, or a supplied value is refused.
+            changes the task and no attribute is given, or a supplied
+            value is refused.
         SelectionError
             The selector does not name exactly one open task.
         RefusalError
@@ -213,7 +218,7 @@ class Update:
             raise OpenTaskError(self._task.selector)
         # Both are read. An `and` stops at an edit that changes the task, and
         # leaves an unknown list unread.
-        if all([self._edit.empty, not self._moved]):
+        if all([self._edit.empty, not self._moved]) and not self._attrs:
             raise RefusalError(self._no_change)
         return self._edit.fields
 
@@ -234,11 +239,11 @@ class Update:
 
     @property
     def _no_change(self) -> str:
-        """The refusal of an update that changes nothing, by its cause."""
+        """The refusal of an update with nothing to record, by its cause."""
         if self._names_nothing:
             return (
-                'nothing to update: name a field, a title, a description '
-                'or a list'
+                'nothing to update: name a field, a title, a description, '
+                'a list or an attribute'
             )
         return 'nothing to update: the task already holds each given value'
 
@@ -291,6 +296,7 @@ class Update:
                 delta=self._delta,
                 path=self._ancestry.nested_path,
                 attrs=self._attrs,
+                day=self._day,
             ).event
         ]
 

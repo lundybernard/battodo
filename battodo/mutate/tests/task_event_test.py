@@ -1,3 +1,4 @@
+from datetime import date
 from unittest import TestCase
 from unittest.mock import MagicMock, PropertyMock, patch, sentinel
 
@@ -18,6 +19,7 @@ class TaskEventTests(TestCase):
             # Default: delta=None,
             # Default: path=None,
             # Default: attrs=None,
+            # Default: day=None,
             # Default: details=None,
         )
 
@@ -47,7 +49,8 @@ class TaskEventTests(TestCase):
             t.te._delta = {'done': [False, True]}
             t.te._path = 'a path'
             t.te._attrs = {'a_key': 'a value'}
-            t.te._details = {'completed_on': '2026-08-01'}
+            t.te._day = date(2026, 7, 22)
+            t.te._details = {'parent': 'pt01ab'}
 
             ret = t.te._payload
 
@@ -56,7 +59,8 @@ class TaskEventTests(TestCase):
                 ('snapshot', sentinel.snapshot),
                 ('ancestry', 'a path'),
                 ('attrs', {'a_key': 'a value'}),
-                ('completed_on', '2026-08-01'),
+                ('date', '2026-07-22'),
+                ('parent', 'pt01ab'),
             ]
             t.assertEqual([*ret.items()], in_order)
 
@@ -105,6 +109,16 @@ class TaskEventTests(TestCase):
             t.te._attrs = {'a_number': '4.50'}
             ret = t.te._attributes
             t.assertEqual(ret, {'attrs': {'a_number': '4.50'}})
+
+    def test__date(t) -> None:
+        with t.subTest('no day takes no key'):
+            ret = t.te._date
+            t.assertEqual(ret, {})
+
+        with t.subTest('the day in ISO form'):
+            t.te._day = date(2026, 7, 22)
+            ret = t.te._date
+            t.assertEqual(ret, {'date': '2026-07-22'})
 
     def test__extras(t) -> None:
         with t.subTest('no details add no key'):

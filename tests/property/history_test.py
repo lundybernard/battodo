@@ -97,8 +97,9 @@ def recorded_events(draw: st.DrawFn) -> Recorded:
 
     An update may rename the task, and may reopen it. A completion or a
     scratch may be a child's in an old journal, which carries no
-    attributes. A close may predate `completed_on`. A note always
-    carries attributes.
+    attributes. An update or a close may carry the day that it is for,
+    and an old close carries it as `completed_on`. A note always carries
+    attributes.
     """
     kind = draw(st.sampled_from(WRITES))
     title = draw(titles())
@@ -110,11 +111,15 @@ def recorded_events(draw: st.DrawFn) -> Recorded:
         if draw(st.booleans()):
             delta['done'] = [True, False]
         payload['delta'] = delta
+        if draw(st.booleans()):
+            day = draw(st.dates(EARLIEST, LATEST))
+            payload['date'] = day.isoformat()
     child = kind in CLOSES and draw(st.booleans())
     if child:
         payload['checklist_item'] = True
     if kind in CLOSES and draw(st.booleans()):
-        payload['completed_on'] = draw(st.dates(EARLIEST, LATEST)).isoformat()
+        key = draw(st.sampled_from(('date', 'completed_on')))
+        payload[key] = draw(st.dates(EARLIEST, LATEST)).isoformat()
     noted = 1 if kind == 'TaskAnnotated' else 0
     attrs = {} if child else draw(attribute_maps(noted))
     if attrs:
@@ -309,10 +314,10 @@ def entries_of(events: list[Recorded], task_id: str) -> list[Recorded]:
 
 
 def day_of(event: Recorded) -> date:
-    """The day the close is for, or the local day of the event."""
-    completed_on = event.payload.get('completed_on')
-    if completed_on:
-        return date.fromisoformat(completed_on)
+    """The day the event is for, or the local day of the event."""
+    for key in ('date', 'completed_on'):
+        if key in event.payload:
+            return date.fromisoformat(event.payload[key])
     return event.occurred_at.astimezone(TZ).date()
 
 
