@@ -84,3 +84,8 @@ a much higher cost, and it can follow later: it needs the same day.
   keeps it.
 - An older btodo ignores `date` and shows the day of the write.
 - `note` still takes no day.
+
+## Amendment — 2026-12-31
+
+[ADR 0065](0065-note-takes-a-day.md) gives `note` a day too, so the last
+consequence does not hold. A change of state still goes on an `update`.

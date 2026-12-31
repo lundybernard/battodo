@@ -27,6 +27,9 @@ btodo history <selector> [--format text|json]
 > Amended 2026-12-24 by [ADR 0032](../0032-commands-by-task-and-list.md):
 > `add` stands under `list <list>` or `task <selector>`, and each other
 > verb under `task <selector>`.
+>
+> Amended 2026-12-31 by [ADR 0065](../0065-note-takes-a-day.md): `note`
+> takes `--date DATE`.
 
 `--attrs` takes every attribute in one string. `--note TEXT` enters the
 map as `note=TEXT`. The `TEXT` of `note` is its note
@@ -177,6 +180,10 @@ record carries none.
 **Event.** `TaskAnnotated` goes on the stream of the task the user
 named. Its payload carries `attrs` and no `delta`. `occurred_at` dates
 the note, and `note` takes no `--date`.
+
+> Amended 2026-12-31 by [ADR 0065](../0065-note-takes-a-day.md): `note`
+> takes `--date`. The payload then also carries `date`, that day in ISO
+> form.
 
 **Write.** The write object `Annotation` builds the event, and the
 verb `annotate` of `Task` writes it. The selector reaches an

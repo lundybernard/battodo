@@ -3,6 +3,11 @@
 Status: Accepted (merged 2026-10-11, PR #89)
 Date: 2026-10-11
 
+> **Superseded in part** by
+> [ADR 0065 — A note takes a day](../0065-note-takes-a-day.md),
+> 2026-12-31. The words "`note` takes no `--date`" and "A user cannot
+> backdate a note" below no longer hold. Everything else here stands.
+
 ## Context
 
 [ADR 0020](0020-event-attribute-map.md) lets every journal event carry

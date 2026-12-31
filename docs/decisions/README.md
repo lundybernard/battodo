@@ -32,3 +32,4 @@ stands for; its component ADRs take the following numbers.
 | [0042](0042-parked-state-of-a-list-is-a-field.md) | The parked state of a list is a field | Accepted |
 | [0063](0063-update-takes-a-day.md) | update takes a day, and records attributes alone | Accepted |
 | [0064](0064-one-field-for-the-day-of-an-entry.md) | One field, `date`, holds the day of an entry | Accepted |
+| [0065](0065-note-takes-a-day.md) | A note takes a day | Proposed |
