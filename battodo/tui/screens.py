@@ -1,233 +1,35 @@
-"""The screens of lines: a widget module, which imports Textual.
+"""The lines of a page: a widget module, which imports Textual.
 
 A widget takes text as `Content`, which reads no markup. A page has passed
 each text through the filter.
 """
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Sequence
 from itertools import zip_longest
 from typing import ClassVar
 
-from textual.app import ComposeResult
 from textual.binding import Binding, BindingType
-from textual.containers import Vertical
 from textual.content import Content
 from textual.css.styles import RulesMap
 from textual.message import Message
 from textual.strip import Strip
 from textual.style import Style
 from textual.visual import RenderOptions, Visual
-from textual.widgets import OptionList, Static
+from textual.widgets import OptionList
 from textual.widgets.option_list import Option
 
-from .addition import Addition
 from .fresh_screen import bound
 from .key_table import TABLE
-from .labels import HEADINGS
 from .models import (
     COLUMNS,
     GAP,
-    HomePage,
     Line,
     ListLine,
-    ListPage,
-    TaskLine,
     column_widths,
     position_after,
     position_of_task,
-    with_notices,
 )
-from .outcome import Outcome
-from .page_message import AddAsked
-from .page_screen import BACK, HELP, TONES, Banner, PageScreen, keep_target
-from .pane_screen import PaneScreen
-from .session import Answer, Session
-from .task_page import TaskPage
-from .task_pane import TaskPane
-
-
-class LineScreen(PageScreen):
-    """A page of lines. The user can add a task, or manage that of a line."""
-
-    BINDINGS: ClassVar[list[BindingType]] = [
-        bound('tick', "manage('done')"),
-        bound('add', 'add'),
-        bound('done', "manage('done')"),
-        bound('scratch', "manage('scratched')"),
-    ]
-
-    # The page shows more than one task.
-    stays = True
-    _forms = ('tick', 'done', 'scratch')
-    _pane: 'LinePane'
-
-    def __init__(self, session: Session) -> None:
-        super().__init__(session)
-        self._pane = LinePane()
-
-    def on_screen_resume(self) -> None:
-        """Take the last line away: it is about a key from before."""
-        self._message_row.clear()
-
-    def action_manage(self, outcome: str) -> None:
-        """Ask for the form that closes the task of the line, or say why not.
-
-        The form shows `outcome` first.
-        """
-        line = self._pane.line
-        if isinstance(line, TaskLine):
-            page = TaskPage(self._session.view, line.key, Answer(()))
-            managing = page.managing(outcome, self._session.today)
-            self._ask(managing)
-        else:
-            self._answer('task_first')
-
-    def action_add(self) -> None:
-        """Ask the program for the form, or say that no list gets the task."""
-        if self._target is None:
-            self._refuse_no_line()
-        else:
-            self.post_message(AddAsked(self, Addition(self._target)))
-
-    def _refuse_no_line(self) -> None:
-        """Say that a key has no line to act on."""
-        self._message_row.say(HEADINGS['no_line'])
-
-    @property
-    def _target(self) -> str | None:
-        """The name of the list that a new task goes to."""
-        return self._pane.list_name
-
-    def follow(self, outcome: Outcome) -> None:
-        """Show the page of a new read, with the cursor on a new task."""
-        if outcome.written:
-            self.show()
-            self._pane.point(outcome.task_id)
-        super().follow(outcome)
-
-    def on_line_list_opened(self, event: 'LineList.Opened') -> None:
-        """Open what a line names, or say why a key opened nothing.
-
-        A second key press can arrive before the new screen does, and it
-        opens nothing. A later key can fill the page before a message without
-        a line arrives, and the text is then false.
-        """
-        if not self.is_active:
-            return
-        if event.line:
-            self._open(event.line)
-        elif self._pane.list_name is None:
-            self._refuse_no_line()
-
-    def _open(self, line: Line) -> None:
-        """Open the list or the task that `line` names."""
-        # A click on a line is no key, so it leaves the hint of the last one.
-        self._drop_hints()
-        if isinstance(line, ListLine):
-            self.app.push_screen(ListScreen(self._session, line.list_name))
-        else:
-            pane = TaskPane(self._session, line.key)
-            self.app.push_screen(PaneScreen(self._session, pane))
-
-
-class HomeScreen(LineScreen):
-    """The ranked view across the lists, one section per list."""
-
-    BINDINGS: ClassVar[list[BindingType]] = [
-        bound('every_list', 'every_list'),
-        HELP,
-        bound('how_to_quit', 'how_to_quit'),
-    ]
-
-    kind = 'home'
-    # No page is above this one.
-    _commands: ClassVar[Mapping[str, str]] = {
-        **LineScreen._commands,
-        'save_and_leave': 'how_to_quit',
-    }
-    _every_list = False
-
-    def show(self) -> None:
-        """Show the home page in the pane."""
-        page = HomePage(self._session.view, every_list=self._every_list)
-        self._pane.show(page, self._notices)
-
-    def action_every_list(self) -> None:
-        """Show each list that the view leaves out too, or hide it again.
-
-        A refused read has no list to show. The top of the page says why.
-        """
-        self._every_list = not self._every_list
-        self.show()
-        if self._session.view.value is not None:
-            self._answer('every_list' if self._every_list else 'lists_of_view')
-
-    def action_how_to_quit(self) -> None:
-        """Name the key that ends the program: no page is above this one."""
-        self._answer('how_to_quit')
-
-
-class ListScreen(LineScreen):
-    """One list in full, parked or not."""
-
-    BINDINGS: ClassVar[list[BindingType]] = [BACK, HELP]
-
-    kind = 'list'
-
-    def __init__(self, session: Session, list_name: str) -> None:
-        super().__init__(session)
-        self._list_name = list_name
-
-    @property
-    def _target(self) -> str:
-        """The list of the screen, also where it has no line."""
-        return self._list_name
-
-    def show(self) -> None:
-        """Show the page of the list."""
-        page = ListPage(self._session.view, self._list_name)
-        self._pane.show(page, self._notices)
-
-
-class LinePane(Vertical):
-    """A page of lines: its banner, its heading, and its table."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self._banner = Banner()
-        self._heading = Static(id='heading')
-        self._note = Static(id='note')
-        self._lines = LineList()
-
-    def compose(self) -> ComposeResult:
-        """The widgets of the pane."""
-        yield self._banner
-        yield self._heading
-        yield Static(CellRow(column.name for column in COLUMNS), id='columns')
-        yield self._note
-        yield self._lines
-
-    def show(self, page: HomePage | ListPage, notices: Iterable[str]) -> None:
-        """Fill the widgets with `page`, below the notices of a write."""
-        self._banner.show(with_notices(notices, page.banner))
-        self._heading.update(Content(page.heading))
-        self._note.update(Content(page.note))
-        self._note.display = bool(page.note)
-        self._lines.show(page.lines)
-
-    @property
-    def line(self) -> Line | None:
-        """The line under the cursor, or None without one."""
-        return self._lines.line
-
-    @property
-    def list_name(self) -> str | None:
-        """The name of the list under the cursor, or None without a line."""
-        return self.line.list_name if self.line else None
-
-    def point(self, task_id: str) -> None:
-        """Put the cursor on the line of a task, if a line shows it."""
-        self._lines.point(task_id)
+from .page_screen import TONES, keep_target
 
 
 class LineList(OptionList):

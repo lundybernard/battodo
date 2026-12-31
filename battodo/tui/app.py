@@ -24,6 +24,7 @@ from .help_pane import HelpPane
 from .key_table import TABLE, names
 from .keys import QUIET, REPEAT, FormKeys, Press, TickKeys
 from .labels import DAY_WIDTH, LABEL_WIDTH
+from .line_screen import HomeScreen, LineScreen
 from .managing_page import ManagingPage
 from .outcome import Change, Outcome
 from .page_message import (
@@ -43,7 +44,6 @@ from .question_page import QuestionPage
 from .question_screen import QuestionScreen
 from .reopen_page import ReopenPage
 from .reopening import Reopening
-from .screens import HomeScreen, LineScreen
 from .session import Session
 from .task_pane import TaskPane
 from .text import one_line

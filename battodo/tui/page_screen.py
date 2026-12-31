@@ -24,9 +24,8 @@ from .fresh_screen import bound
 from .history_page import INDENT
 from .key_table import TABLE, entry_keys, names, said
 from .labels import HEADINGS
-from .managing import Managing
 from .outcome import Outcome
-from .page_message import HelpAsked, LastTickAsked, ManageAsked
+from .page_message import HelpAsked, LastTickAsked
 from .session import Session
 from .task_page import Block, Entry
 
@@ -64,8 +63,6 @@ class PageScreen(CommandScreen):
         'quit_and_drop': 'app.quit',
         'show_help': 'help',
     }
-    # What the page says of the last key, if it can need more than one row.
-    _hints: tuple[str, ...] = ()
 
     BINDINGS: ClassVar[list[BindingType]] = [
         bound('read_again', 'read_again'),
@@ -113,7 +110,6 @@ class PageScreen(CommandScreen):
 
     def refuse_keys(self) -> None:
         """Say that the keys for a form that is closed did nothing."""
-        self._tell(HEADINGS['keys_dropped'])
 
     def _answer(self, row: str) -> None:
         """Say a row of `HEADINGS`, until the page takes another key."""
@@ -124,13 +120,6 @@ class PageScreen(CommandScreen):
         super().accept()
         if self._message_row.line == self._remarked:
             self._message_row.clear()
-        self._drop_hints()
-
-    def _drop_hints(self) -> None:
-        """Take the hint away from the top of the page, if there is one."""
-        if self._hints:
-            self._hints = ()
-            self.show()
 
     def takes(self, key: Key, *, after: float) -> bool:
         """Whether the page takes `key`, by the actions of `_forms`.
@@ -141,26 +130,6 @@ class PageScreen(CommandScreen):
         """
         opens = key.key in names(*self._forms)
         return not opens or (self.is_fresh(key) and key.time > after)
-
-    def _ask(self, managing: Managing | None) -> None:
-        """Ask for the form that closes a task, or say why there is none.
-
-        A task that is not open has no `managing`.
-        """
-        if managing and managing.refusal:
-            self._tell(managing.refusal)
-        elif managing:
-            self.post_message(ManageAsked(self, managing))
-
-    def _tell(self, hint: str) -> None:
-        """Show a hint in the banner, until the user presses another key."""
-        self._hints = (hint,)
-        self.show()
-
-    @property
-    def _notices(self) -> tuple[str, ...]:
-        """The hint, then what the session says of a write."""
-        return (*self._hints, *self._session.notices)
 
     def show(self) -> None:
         """Show the page in the pane. Each screen has its own page."""

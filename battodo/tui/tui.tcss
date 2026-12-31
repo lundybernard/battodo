@@ -58,23 +58,23 @@ Banner:ansi {
 
 /* The home page and the page of a list. */
 
-LinePane > Static {
+HomePane > Static, ListPane > Static {
     padding: 0 1;
     text-wrap: nowrap;
     text-overflow: ellipsis;
 }
 
-LinePane > #heading {
+HomePane > #heading, ListPane > #heading {
     text-style: bold;
 }
 
 /* It tells the user the next step, so no part of it is cut. */
-LinePane > #note {
+HomePane > #note, ListPane > #note {
     text-wrap: wrap;
     text-overflow: fold;
 }
 
-LinePane > #columns {
+HomePane > #columns, ListPane > #columns {
     color: $text-muted;
 }
 
