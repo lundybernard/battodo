@@ -466,7 +466,7 @@ class TaskCompletion:
             delta=self._delta,
             path=self._ancestry.path,
             attrs=self._attrs,
-            details={'completed_on': self._day.isoformat()},
+            day=self._day,
         ).event
 
     @property

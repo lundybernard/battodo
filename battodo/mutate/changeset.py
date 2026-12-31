@@ -281,7 +281,7 @@ class LogEntry:
     @property
     def _day(self) -> str:
         """The day the record is logged under, in ISO form."""
-        return self._event.payload['completed_on']
+        return self._event.payload['date']
 
     @property
     def _category(self) -> str:
