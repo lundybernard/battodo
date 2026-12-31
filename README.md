@@ -139,6 +139,7 @@ journal event of the task the command names records them in
 ```bash
 btodo task permit done --attrs 'confirmation=A1B2C3, place=Main St, Suite 4'
 btodo task permit done --note 'Renewed online'
+btodo task permit update --attrs 'status=processing' --date 2026-09-22
 ```
 
 `--attrs` takes `key=value` segments, and a value may hold commas and
@@ -146,6 +147,11 @@ btodo task permit done --note 'Renewed online'
 `--note TEXT` records the attribute `note`.
 [SKILL.md](battodo/SKILL.md#attributes-and-notes) states the grammar and the
 inputs that btodo refuses before it writes anything.
+
+`update` records attributes alone too, and `update --date` gives the day
+that a change is for, when you enter it late. `history` lists a reopen,
+and an update with attributes, under that day
+([ADR 0063](docs/decisions/0063-update-takes-a-day.md)).
 
 `done` also writes the attributes on the record it adds to
 `completed.md`, as one JSON block after the fields:
@@ -233,12 +239,13 @@ its current title. It reads the journal, not the lists, so a finished
 one-shot task stays in reach. A selector that is empty or names no task
 is refused. A selector that names several is refused, and the message
 names each candidate on a line of its own: its id, the day of its last
-event and its title, newest first. Entries run newest first: by day,
-and on one day the later event in the journal comes first. A completion
-falls on the day it is for, and any other event on the local day it was
-recorded. Each attribute follows on a line of its own, in recorded
-order. `--format json` gives the same document. A completion made by
-hand edit writes no event, so `history` does not list it.
+event and its title, newest first. Entries run newest first: by day, and
+on one day the later event in the journal comes first. A completion
+falls on the day it is for, an update or a reopen with `--date` falls on
+that day, and any other event on the local day it was recorded.
+Each attribute follows on a line of its own, in recorded order.
+`--format json` gives the same document. A completion made by hand edit
+writes no event, so `history` does not list it.
 
 ### Machine-readable output
 

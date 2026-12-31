@@ -217,7 +217,7 @@ class Reopen:
         """One `TaskUpdated` per task the reopen opens, outermost first.
 
         The event of the task the reopen names carries its changes and
-        its attributes.
+        its attributes. Every event carries the day given.
 
         Raises
         ------
@@ -239,6 +239,7 @@ class Reopen:
                 self._restoration.list_left,
                 self._delta if self._is_named(ancestry) else None,
                 self._attrs if self._is_named(ancestry) else None,
+                self._day,
             ).event
             for ancestry in self._opened
         ]
@@ -271,6 +272,7 @@ class OpenedTask:
     same event. `list_name` is the list the task was in before the
     reopen. `delta` and `attrs` hold the changes and the attributes of
     the task the reopen names, and None for every other task.
+    `day` is the day given for the reopen.
     """
 
     def __init__(
@@ -300,6 +302,7 @@ class OpenedTask:
             delta=self._delta,
             path=self._ancestry.nested_path,
             attrs=self._attrs,
+            day=self._day,
         ).event
 
     @property

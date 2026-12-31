@@ -227,6 +227,8 @@ class Task:
         with_subtasks : bool
             Whether to open the closed subtasks too, which an open task
             refuses.
+        day : date or None
+            The day that the change is for, where the caller gives one.
         author : Author
             Whom each event names.
 
@@ -248,7 +250,7 @@ class Task:
             description line is refused, or the task cannot take the
             edit. Each refusal is raised before anything is written.
         """
-        update = Update(self, edit, attrs, with_subtasks)
+        update = Update(self, edit, attrs, with_subtasks, day)
         update.write(author)
         return update
 
@@ -276,6 +278,8 @@ class Task:
             The attributes of the reopen, by key.
         with_subtasks : bool
             Whether to open each closed subtask below the task too.
+        day : date or None
+            The day that the reopen is for, where the caller gives one.
         author : Author
             Whom each event names.
 
@@ -299,7 +303,7 @@ class Task:
             or no list and no record holds the line of a subtask. Each
             refusal is raised before anything is written.
         """
-        reopen = Reopen(self, edit, attrs, with_subtasks)
+        reopen = Reopen(self, edit, attrs, with_subtasks, day)
         reopen.write(author)
         return reopen
 

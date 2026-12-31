@@ -89,6 +89,8 @@ MESSAGES = {
     'task.update.attrs.help': 'attributes of the update: key=value, ...;'
     ' a key is a lowercase identifier, a value may hold commas and =',
     'task.update.note.help': 'a note on the update; the attribute note',
+    'task.update.date.help': 'the day of the change, YYYY-MM-DD; default'
+    ' today',
     'task.update.list.help': 'move the task and its subtasks to this list: the'
     " list's filename stem, e.g. chores for chores.md",
     'task.update.with_subtasks.help': 'reopen a closed task and each closed'

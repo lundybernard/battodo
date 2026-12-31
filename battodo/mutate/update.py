@@ -296,6 +296,7 @@ class Update:
                 delta=self._delta,
                 path=self._ancestry.nested_path,
                 attrs=self._attrs,
+                day=self._day,
             ).event
         ]
 

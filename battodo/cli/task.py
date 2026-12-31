@@ -80,6 +80,7 @@ def _update_arguments() -> ArgumentParser:
     )
     parser.add_argument('--attrs', help=MESSAGES['task.update.attrs.help'])
     parser.add_argument('--note', help=MESSAGES['task.update.note.help'])
+    parser.add_argument('--date', help=MESSAGES['task.update.date.help'])
     parser.add_argument(
         '--list', dest='list_name', help=MESSAGES['task.update.list.help']
     )

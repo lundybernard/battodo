@@ -67,7 +67,7 @@ from .refusal import (
     UninitializedError,
 )
 from .source_warnings import get_journal_warning, get_list_warnings
-from .supplied import SuppliedAttributes, SuppliedEdit
+from .supplied import SuppliedAttributes, SuppliedDay, SuppliedEdit
 from .task import Task
 from .view import Category, Selection
 
@@ -549,6 +549,10 @@ def update_item(
         A note, which enters the attributes under the key `note`.
     list_name : str or None
         The list the task moves to. Only a top-level task moves.
+    date : str or None
+        The ISO day that the change is for. The history dates a reopen,
+        and an update with attributes, by it. None leaves the local day
+        of the write.
     with_subtasks : bool
         Whether a reopen opens each closed subtask below the task too.
         An open task refuses it.
@@ -575,6 +579,7 @@ def update_item(
         and no attribute is given, the task cannot carry a field, a
         supplied value is refused, the title or a description line is
         refused, or a list to write changed since the read.
+        `date` is not an ISO date.
         A reopen also refuses a journal with an unreadable line, several
         closed tasks, and a subtask line that no list and no record
         holds. Raised before anything is written.
@@ -585,6 +590,7 @@ def update_item(
     author = Author.from_config(conf, front_end)
     checked = SuppliedAttributes(attrs, note).checked
     task = Task.from_config(conf, now, selector=selector)
+    day = SuppliedDay('change date', date).checked
     fields = _supplied(
         {
             'P': priority,
@@ -604,6 +610,7 @@ def update_item(
                 edit,
                 attrs=checked,
                 with_subtasks=with_subtasks,
+                day=day,
                 author=author,
             )
         else:
@@ -611,6 +618,7 @@ def update_item(
                 edit,
                 attrs=checked,
                 with_subtasks=with_subtasks,
+                day=day,
                 author=author,
             )
         return TaskReceipt.from_write(update, [update.entry])

@@ -430,6 +430,7 @@ class UpdateTests(TestCase):
             edit.return_value.empty = True
             moved.return_value = False
             t.up._attrs = {}
+            t.up._day = sentinel.day
 
             with t.assertRaises(RefusalError) as unchanged:
                 _ = t.up._checked
