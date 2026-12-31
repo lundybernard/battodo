@@ -1,4 +1,4 @@
-"""The day that a caller supplies for a change."""
+"""The day that a caller supplies for a change or a note."""
 
 from datetime import date
 

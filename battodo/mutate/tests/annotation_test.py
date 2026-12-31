@@ -112,6 +112,7 @@ class AnnotationTests(TestCase):
 
         with t.subTest('a note that carries nothing'):
             t.an._attrs = {}
+            t.an._day = sentinel.day
 
             with t.assertRaises(RefusalError) as caught:
                 t.an._refuse_empty()
@@ -187,10 +188,11 @@ class AnnotationTests(TestCase):
         ancestry.return_value = MagicMock(spec=['nested_path'])
         ancestry.return_value.nested_path = 'a path'
         t.an._task_id = Mock(spec=['value'], value='pp02cd')
+        t.an._day = sentinel.day
 
         ret = t.an._note
 
-        # The state of the task and the attributes, and no delta.
+        # The state of the task, the attributes and the day, and no delta.
         task_event.assert_called_once_with(
             'TaskAnnotated',
             'pp02cd',
@@ -198,6 +200,7 @@ class AnnotationTests(TestCase):
             'a-list',
             path='a path',
             attrs={'note': 'a note'},
+            day=sentinel.day,
         )
         t.assertIs(ret, task_event.return_value.event)
 

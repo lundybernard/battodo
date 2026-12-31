@@ -3,7 +3,7 @@ from datetime import datetime
 from functools import partial
 from typing import Any
 from unittest import TestCase
-from unittest.mock import DEFAULT, Mock, patch, sentinel
+from unittest.mock import DEFAULT, Mock, PropertyMock, patch, sentinel
 
 from ..lib import (
     add_item,
@@ -785,8 +785,50 @@ class AnnotateItemTests(TestCase):
             t.conf, t.now, selector='a selector', refuse_closed=True
         )
         t.annotate.assert_called_once_with(
-            t.SuppliedAttributes.return_value.checked, author=t.author
+            t.SuppliedAttributes.return_value.checked,
+            day=None,
+            author=t.author,
         )
+
+    @patch(f'{SRC}.SuppliedDay', autospec=True)
+    def test_date(t, supplied_day):
+        supplied_day.return_value.checked = sentinel.day
+
+        with t.subTest('a day given'):
+            annotate_item(
+                t.conf,
+                t.now,
+                front_end='cli',
+                selector='a selector',
+                text='a note',
+                date='a date',
+            )
+
+            supplied_day.assert_called_once_with('note date', 'a date')
+            t.assertIs(t.annotate.call_args.kwargs['day'], sentinel.day)
+            t.TaskReceipt.from_write.assert_called_once_with(
+                t.annotation, [t.annotation.entry], sentinel.day
+            )
+
+        with t.subTest('a refused day comes before the check of the id'):
+            supplied_day.reset_mock()
+            require_id = t.Task.return_value.selection.require_id
+            checked = PropertyMock(side_effect=ValueError('a refused day'))
+            type(supplied_day.return_value).checked = checked
+
+            with t.assertRaises(ValueError) as caught:
+                annotate_item(
+                    t.conf,
+                    t.now,
+                    front_end='cli',
+                    selector='a selector',
+                    text='a note',
+                    date='a date',
+                    exact_id=True,
+                )
+
+            t.assertEqual(str(caught.exception), 'a refused day')
+            require_id.assert_not_called()
 
     def test_attributes(t):
         with t.subTest('the text enters as the note'):
@@ -835,7 +877,7 @@ class AnnotateItemTests(TestCase):
 
         t.assertIs(ret, t.TaskReceipt.from_write.return_value)
         t.TaskReceipt.from_write.assert_called_once_with(
-            t.annotation, [t.annotation.entry]
+            t.annotation, [t.annotation.entry], None
         )
 
     def test_exact_id(t):

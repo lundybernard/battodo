@@ -11,9 +11,11 @@ from battodo.parser import TodoDocument
 from battodo.refusal import RefusalError
 
 from ..task_test import Answer
+from .completion import on_day, supplied_day
 from .inputs import (
     Attributes,
     attribute_values,
+    change_days,
     either,
     logs,
     supplied_attributes,
@@ -50,9 +52,10 @@ class AnnotateItemTests(TestCase):
         selector = data.draw(list_selectors(lists))
         log = data.draw(logs())
         given = data.draw(note_inputs())
+        day = data.draw(change_days())
         before = Source(lists, log, [])
         found = named_open(before, selector)
-        expected = foreseen(annotated, before, found, given)
+        expected = foreseen(annotated, before, found, given, day)
 
         with written(before) as directory:
             conf = configuration(directory)
@@ -63,6 +66,7 @@ class AnnotateItemTests(TestCase):
                 selector=selector,
                 text=given.note,
                 attrs=given.text,
+                date=day,
             )
 
         t.assertEqual(ret, expected)
@@ -82,13 +86,16 @@ def annotated(
     before: Source,
     found: Answer,
     given: 'Attributes',
+    day: str | None,
 ) -> 'Outcome':
     """The note on the stream of the task, which changes nothing in it.
 
     A note that carries nothing is refused before the task is read. A
-    task with no id is stamped first, on an event of its own.
+    task with no id is stamped first, on an event of its own. The event
+    of the note carries the day given.
     """
     attrs = attributes(given)
+    on = supplied_day('note date', day)
     if not attrs:
         raise RefusalError('nothing to note: give a note or an attribute')
     file, text, ancestry = reached(found)
@@ -107,8 +114,10 @@ def annotated(
     if len(ancestry) > 1:
         payload['ancestry'] = path_of(ancestry)
     payload['attrs'] = attrs
+    if on:
+        payload['date'] = on.isoformat()
     events.append(Appended('TaskAnnotated', f'task/{task_id}', payload, file))
-    entry = doc.lines[node.raw_index]
+    line = on_day(on, doc.lines[node.raw_index])
     lists = {**before.lists, file: doc.text}
     after = Source(lists, before.log, journal(before, events))
-    return Outcome(f'{entry}\n{SOURCE}/{file}', after)
+    return Outcome(f'{line}\n{SOURCE}/{file}', after)

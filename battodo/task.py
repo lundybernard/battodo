@@ -139,13 +139,21 @@ class Task:
         addition.write(author)
         return addition
 
-    def annotate(self, attrs: dict[str, str], *, author: Author) -> Annotation:
+    def annotate(
+        self,
+        attrs: dict[str, str],
+        day: date | None = None,
+        *,
+        author: Author,
+    ) -> Annotation:
         """Write a note on the task: its attributes, on their own event.
 
         Parameters
         ----------
         attrs : dict[str, str]
             The attributes of the note, by key.
+        day : date or None
+            The day that the note is for, where the caller gives one.
         author : Author
             Whom each event names.
 
@@ -163,7 +171,7 @@ class Task:
             The selector does not name exactly one open task. Each
             refusal is raised before anything is written.
         """
-        annotation = Annotation(self, attrs)
+        annotation = Annotation(self, attrs, day)
         annotation.write(author)
         return annotation
 

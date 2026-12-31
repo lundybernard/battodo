@@ -126,6 +126,7 @@ def _note_arguments() -> ArgumentParser:
         help=MESSAGES['task.note.text.help'],
     )
     parser.add_argument('--attrs', help=MESSAGES['task.note.attrs.help'])
+    parser.add_argument('--date', help=MESSAGES['task.note.date.help'])
     return parser
 
 

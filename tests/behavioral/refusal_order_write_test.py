@@ -116,6 +116,12 @@ CHANGE_DATE = Refusal(
     "change date must be an ISO date, not 'x'",
     field='date',
 )
+NOTE_DATE = Refusal(
+    'date of a note',
+    {'date': 'x'},
+    "note date must be an ISO date, not 'x'",
+    field='date',
+)
 CLOSED_ID = Refusal(
     'id of a closed task',
     {'selector': 'cl01aa'},
@@ -414,5 +420,5 @@ class WriteRefusalOrderTests(TestCase):
         )
 
         for selector in (MISSING, EMPTY, CLOSED_ID):
-            t.assert_order(write, [ATTRS, text, NO_HOME, selector])
+            t.assert_order(write, [ATTRS, text, NO_HOME, NOTE_DATE, selector])
             t.assert_order(write, [NO_HOME, nothing, selector])

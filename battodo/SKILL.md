@@ -146,8 +146,8 @@ attributes. Its JSON holds `id`, `title` and `entries`. Each entry
 holds `kind` (the event type: `TaskCompleted`, `TaskScratched`,
 `TaskAnnotated`, or `TaskUpdated` for a reopen and an update with
 attributes), `day` and `attrs`. `day` is the day that a close is for,
-as `done --date` sets it, or the day that an update or a reopen is for,
-as `update --date` sets it. Without such a day, it is the local day of
+as `done --date` sets it, or the day that an update, a reopen or a note
+is for, as `--date` sets it. Without such a day, it is the local day of
 the event's time; btodo sets that time later than the latest event of
 the journal when the clock stands still or goes back. Within one day,
 the later event in the journal comes first. The entries stand in the
@@ -208,7 +208,7 @@ btodo task <selector> update [-p N] [--loe N] [--due YYYY-MM-DD]
                              [--date YYYY-MM-DD]
 btodo task <selector> done [--date YYYY-MM-DD] [--scratch]
                            [--attrs ATTRS] [--note TEXT]
-btodo task <selector> note [TEXT] [--attrs ATTRS]
+btodo task <selector> note [TEXT] [--attrs ATTRS] [--date YYYY-MM-DD]
 btodo list <list> create [--title TITLE]
 btodo list <list> update [--title TITLE] [--parked yes|no]
 ```
@@ -483,12 +483,19 @@ task the command names. `note` records them with no other change.
   included. btodo refuses any other text, an empty one included, with
   `change date must be an ISO date, not '<value>'`. On an open task,
   `--date` alone is no change, and `update` refuses it.
-- `update --date` prints the day in front of the task line, as `done`
-  prints it in front of its record: `2026-09-22 | - [ ] <title> ...`.
+- `update --date` and `note --date` print the day in front of the task
+  line, as `done` prints it in front of its record:
+  `2026-09-22 | - [ ] <title> ...`.
   Read the day back: btodo records a mistyped day that reads as a date.
 - `task <selector> note [TEXT] [--attrs ATTRS]` takes `TEXT` as the
   attribute `note`. It takes no `--note` option. Give it `TEXT`,
   `--attrs`, or both; `note` refuses a call with neither.
+- `note --date YYYY-MM-DD` gives the day that the note is for, where that
+  is not today: `note 'Called the office' --date 2026-09-22`. `history`
+  then shows the note under that day. `note --date` takes the days that
+  `update --date` takes, and btodo refuses any other text with
+  `note date must be an ISO date, not '<value>'`. `--date` alone is no
+  note, and `note` refuses it.
 - `note` leaves the task unchanged. It reaches an open task at any
   depth. A task with no `[ID:]` gets one first, and the echoed line
   shows it.

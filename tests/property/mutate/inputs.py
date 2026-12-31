@@ -230,8 +230,9 @@ def near_days() -> st.SearchStrategy[str]:
 
 
 def change_days() -> st.SearchStrategy[str | None]:
-    """The day input of an update: left off, given, or one that does not read.
+    """The day input of an update or a note.
 
+    It is left off, given, or one that does not read.
     One day given in four does not read.
     """
     some_odd = either(near_days(), st.just('a day'))

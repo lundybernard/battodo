@@ -140,14 +140,26 @@ class TaskTests(TestCase):
         # The write is the one member, so a read of the entry raises.
         annotation.return_value = Mock(spec=['write'])
 
-        with t.subTest('a note: it is built on the task, then written'):
+        with t.subTest('default parameters: no day'):
             ret = t.tk.annotate(sentinel.attrs, author=sentinel.author)
 
             t.assertEqual(
                 annotation.mock_calls,
-                [call(t.tk, sentinel.attrs), call().write(sentinel.author)],
+                [
+                    call(t.tk, sentinel.attrs, None),
+                    call().write(sentinel.author),
+                ],
             )
             t.assertIs(ret, annotation.return_value)
+
+        with t.subTest('a day given: it reaches the note'):
+            annotation.reset_mock()
+
+            t.tk.annotate(sentinel.attrs, sentinel.day, author=sentinel.author)
+
+            annotation.assert_called_once_with(
+                t.tk, sentinel.attrs, sentinel.day
+            )
 
         with t.subTest('a refused write: the refusal goes on'):
             annotation.reset_mock()

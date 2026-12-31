@@ -37,7 +37,8 @@ class TaskReceipt:
     warnings : tuple[str, ...]
         The warnings of the write, one line each.
     day : date or None
-        The day that the caller gave for a change. None without one.
+        The day that the caller gave for a change or a note. None without
+        one.
     """
 
     task: TaskNode | None
@@ -59,7 +60,7 @@ class TaskReceipt:
         It reads the source again. Call it under the lock of the write, or
         the task can hold the change of another program. A read that fails
         is a warning and no error, because the write is done.
-        `day` is the day given for the change.
+        `day` is the day given for the change or the note.
         """
         task, warnings = None, written.warnings
         try:

@@ -173,6 +173,7 @@ record carries none.
 btodo task permit note 'Waiting on the office'
 btodo task permit note 'Called the office' --attrs 'contact=Sam, ext. 4'
 btodo task permit note --attrs 'quote=45.00'
+btodo task permit note 'Paid the fee' --date 2026-10-09
 ```
 
 `TEXT` enters as the key `note`, beside the `--attrs` grammar above,
@@ -181,6 +182,10 @@ stream of the task, and the task does not change. btodo first stamps
 an `[ID:]` on a task that has none, and the echoed line shows it.
 [SKILL.md](battodo/SKILL.md#attributes-and-notes) lists the calls that `note`
 refuses.
+
+`note --date` gives the day that the note is for, when you record it late,
+and `history` lists the note under that day
+([ADR 0065](docs/decisions/0065-note-takes-a-day.md)).
 
 ### Reopen a task
 
@@ -241,8 +246,8 @@ is refused. A selector that names several is refused, and the message
 names each candidate on a line of its own: its id, the day of its last
 event and its title, newest first. Entries run newest first: by day, and
 on one day the later event in the journal comes first. A completion
-falls on the day it is for, an update or a reopen with `--date` falls on
-that day, and any other event on the local day it was recorded.
+falls on the day it is for, a note, an update or a reopen with `--date`
+falls on that day, and any other event on the local day it was recorded.
 Each attribute follows on a line of its own, in recorded order.
 `--format json` gives the same document. A completion made by hand edit
 writes no event, so `history` does not list it.

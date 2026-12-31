@@ -15,8 +15,8 @@ from ..receipt import (
 class TaskReceiptView:
     """The written task line and the file that holds it, one per line.
 
-    The day given for a change leads the task line, as the day of a close
-    leads its log record.
+    The day given for a change or a note leads the task line, as the day
+    of a close leads its log record.
     """
 
     def __init__(self, receipt: TaskReceipt) -> None:
