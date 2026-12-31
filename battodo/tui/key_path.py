@@ -7,6 +7,7 @@ from typing import Any, Protocol
 from .command_prompt import CommandPrompt
 from .form_event import (
     KeyEvent,
+    KeyRow,
     PasteEvent,
     is_free_tab,
     is_quit,
@@ -99,12 +100,12 @@ class KeyPath:
         self._drop = drop
         self._line_break = LineBreak()
 
-    def take(self, row: '_Row', event: KeyEvent | PasteEvent) -> bool:
+    def take(self, row: KeyRow, event: KeyEvent | PasteEvent) -> bool:
         """Do what a key or a paste stands for.
 
         Parameters
         ----------
-        row : _Row
+        row : KeyRow
             The row that got the event.
         event : KeyEvent | PasteEvent
             The key or the paste.
@@ -275,7 +276,7 @@ class KeyPath:
         self._prompt.close()
         self.note_stray(self._keys.last_time)
 
-    def _take_in_help(self, row: '_Row', event: KeyEvent | PasteEvent) -> None:
+    def _take_in_help(self, row: KeyRow, event: KeyEvent | PasteEvent) -> None:
         """Give a key or a paste to the help: none goes on to a row.
 
         A key that quits does what it does on a line, and copies first too.
@@ -304,7 +305,7 @@ class KeyPath:
         """Whether the focus is in a field, and not on the line of one."""
         return self._rows.edited is not None
 
-    def _settle(self, row: '_Row', role: Role) -> None:
+    def _settle(self, row: KeyRow, role: Role) -> None:
         """Do what the key before asked for, or end it as a line break.
 
         A key that does nothing leaves the timer to run.
@@ -372,7 +373,7 @@ class KeyPath:
         return ''
 
     def _edit(
-        self, row: '_Row', event: KeyEvent | PasteEvent, role: Role
+        self, row: KeyRow, event: KeyEvent | PasteEvent, role: Role
     ) -> bool:
         """Do what a key or a paste does in the field of `row`.
 
@@ -474,37 +475,11 @@ class _View(Protocol):
         """Take the help away from the rows."""
 
 
-class _Row(Protocol):
-    """A row of a form: a line, and its field."""
-
-    @property
-    def is_edited(self) -> bool:
-        """Whether the focus is in the field."""
-
-    @property
-    def has_lines(self) -> bool:
-        """Whether an Enter starts a line in the field."""
-
-    @property
-    def selection(self) -> object:
-        """The place of the cursor, and of the other end of the selection."""
-
-    @property
-    def takes_letters(self) -> bool:
-        """Whether a key opened the field, and only letters came since."""
-
-    def refuse_letters(self) -> None:
-        """Take no letter that came to another line."""
-
-    def put(self, text: str) -> None:
-        """Put `text` at the cursor, in place of what is selected."""
-
-
 class _Rows(Protocol):
     """The rows of a form."""
 
     @property
-    def edited(self) -> _Row | None:
+    def edited(self) -> KeyRow | None:
         """The row with the focus in its field, or None."""
 
     @property

@@ -1,7 +1,7 @@
-"""A key or a paste of a form. This module imports no Textual."""
+"""A key or a paste of a form, and its row. This module imports no Textual."""
 
 from collections.abc import Iterable
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 from .key_table import names
 
@@ -43,6 +43,35 @@ class PasteEvent(Protocol):
     @property
     def time(self) -> float:
         """The time of the paste, in seconds."""
+
+
+class KeyRow(Protocol):
+    """A row of a form: a line, and its field."""
+
+    @property
+    def is_edited(self) -> bool:
+        """Whether the focus is in the field."""
+
+    @property
+    def has_lines(self) -> bool:
+        """Whether an Enter starts a line in the field."""
+
+    @property
+    def selection(self) -> object:
+        """The place of the cursor, and of the other end of the selection."""
+
+    @property
+    def takes_letters(self) -> bool:
+        """Whether a key opened the field, and only letters came since."""
+
+    def refuse_letters(self) -> None:
+        """Take no letter that came to another line."""
+
+    def put(self, text: str) -> None:
+        """Put `text` at the cursor, in place of what is selected."""
+
+    def takes(self, event: Any) -> bool:
+        """Give a key or a paste of this row to the form."""
 
 
 def key_name(event: KeyEvent | PasteEvent) -> str:
