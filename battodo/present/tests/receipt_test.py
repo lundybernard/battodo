@@ -1,3 +1,4 @@
+from datetime import date
 from pathlib import Path
 from unittest import TestCase
 from unittest.mock import Mock
@@ -19,10 +20,20 @@ class TaskReceiptViewTests(TestCase):
 
     def test_text(t) -> None:
         receipt = Mock(
-            spec=['entries', 'path'], entries=('a line',), path=LIST_PATH
+            spec=['entries', 'path', 'day'],
+            entries=('a line',),
+            path=LIST_PATH,
+            day=None,
         )
-        ret = TaskReceiptView(receipt).text
-        t.assertEqual(ret, 'a line\n/a-source/a-list.md')
+
+        with t.subTest('the line, then the path'):
+            ret = TaskReceiptView(receipt).text
+            t.assertEqual(ret, 'a line\n/a-source/a-list.md')
+
+        with t.subTest('a day given for the change leads the line'):
+            receipt.day = date(2026, 7, 22)
+            ret = TaskReceiptView(receipt).text
+            t.assertEqual(ret, '2026-07-22 | a line\n/a-source/a-list.md')
 
 
 class CloseReceiptViewTests(TestCase):

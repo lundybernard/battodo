@@ -422,14 +422,14 @@ class UpdateItemTests(TestCase):
 
         t.assertIs(ret, t.TaskReceipt.from_write.return_value)
         t.TaskReceipt.from_write.assert_called_once_with(
-            t.update, [t.update.entry]
+            t.update, [t.update.entry], None
         )
 
     @patch(f'{SRC}.SuppliedDay', autospec=True)
     def test_date(t, supplied_day):
         supplied_day.return_value.checked = sentinel.day
 
-        with t.subTest('the day reaches the update'):
+        with t.subTest('the day reaches the update and its receipt'):
             update_item(
                 t.conf, t.now, front_end='cli', **t.inputs, date='a date'
             )
@@ -437,9 +437,13 @@ class UpdateItemTests(TestCase):
             supplied_day.assert_called_once_with('change date', 'a date')
             passed = t.task.update.call_args.kwargs
             t.assertIs(passed['day'], sentinel.day)
+            t.TaskReceipt.from_write.assert_called_once_with(
+                t.update, [t.update.entry], sentinel.day
+            )
 
-        with t.subTest('and the reopen'):
+        with t.subTest('and the reopen and its receipt'):
             supplied_day.reset_mock()
+            t.TaskReceipt.from_write.reset_mock()
             t.task.selection.records = []
 
             update_item(
@@ -448,6 +452,10 @@ class UpdateItemTests(TestCase):
 
             passed = t.task.reopen.call_args.kwargs
             t.assertIs(passed['day'], sentinel.day)
+            reopen = t.task.reopen.return_value
+            t.TaskReceipt.from_write.assert_called_once_with(
+                reopen, [reopen.entry], sentinel.day
+            )
 
     def test_several_open(t):
         t.task.selection.records = [sentinel.record, sentinel.another_record]
@@ -457,7 +465,7 @@ class UpdateItemTests(TestCase):
         # Several open tasks answer: the update, whose write refuses them.
         t.assertIs(ret, t.TaskReceipt.from_write.return_value)
         t.TaskReceipt.from_write.assert_called_once_with(
-            t.update, [t.update.entry]
+            t.update, [t.update.entry], None
         )
         t.task.reopen.assert_not_called()
 
@@ -488,7 +496,7 @@ class UpdateItemTests(TestCase):
         )
         t.assertIs(ret, t.TaskReceipt.from_write.return_value)
         t.TaskReceipt.from_write.assert_called_once_with(
-            reopen, [reopen.entry]
+            reopen, [reopen.entry], None
         )
 
     def test_reopen_off(t):

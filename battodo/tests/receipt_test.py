@@ -1,3 +1,4 @@
+from datetime import date
 from pathlib import Path
 from unittest import TestCase
 from unittest.mock import MagicMock, Mock, patch, sentinel
@@ -49,6 +50,16 @@ class TaskReceiptTests(TestCase):
             selection.by_id.assert_called_once_with(
                 Path('/a-source/a-list.md')
             )
+
+        with t.subTest('the day given for the change'):
+            todo_source.reset_mock()
+            task_selection.reset_mock()
+
+            ret = TaskReceipt.from_write(
+                written, ['an entry'], date(2026, 7, 22)
+            )
+
+            t.assertEqual(ret.day, date(2026, 7, 22))
 
         with t.subTest('a read that fails: a warning, after the others'):
             todo_source.reset_mock()

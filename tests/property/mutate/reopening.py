@@ -12,7 +12,7 @@ from battodo.refusal import RefusalError
 from battodo.selector import SelectionError
 
 from ..task_test import Answer, descend
-from .completion import completed, scratched, supplied_day
+from .completion import completed, on_day, scratched, supplied_day
 from .fields import (
     DESCRIPTION_INDENT,
     INDENT,
@@ -295,7 +295,8 @@ def reopened(
         )
     lists = {**before.lists, file: doc.text}
     after = Source(lists, before.log, journal(before, events))
-    return Outcome(f'{doc.lines[node.raw_index]}\n{SOURCE}/{file}', after)
+    line = on_day(on, doc.lines[node.raw_index])
+    return Outcome(f'{line}\n{SOURCE}/{file}', after)
 
 
 def named_close(before: Source, selector: str) -> dict[str, Any]:

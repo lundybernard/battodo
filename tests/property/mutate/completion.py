@@ -171,6 +171,11 @@ def supplied_day(name: str, day: str | None) -> date | None:
     return read
 
 
+def on_day(day: date | None, line: str) -> str:
+    """The line that a write prints, with the day given in front."""
+    return line if day is None else f'{day} | {line}'
+
+
 def refuse_repeating_subtask(task: TaskNode) -> None:
     """Refuse the completion of a task with an open repeating subtask.
 

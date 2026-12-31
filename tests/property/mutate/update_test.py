@@ -13,7 +13,7 @@ from battodo.refusal import RefusalError
 from battodo.selector import SelectionError
 
 from ..task_test import LIST_FILE, Answer
-from .completion import supplied_day
+from .completion import on_day, supplied_day
 from .fields import (
     CLEARABLE_FIELDS,
     UPDATE_OPTIONS,
@@ -552,7 +552,8 @@ def updated(
         payload['date'] = on.isoformat()
     event = Appended('TaskUpdated', f'task/{task_id}', payload, name)
     after = Source(lists, before.log, journal(before, [event]))
-    return Outcome(f'{entry}\n{SOURCE}/{name}', after)
+    line = on_day(on, entry)
+    return Outcome(f'{line}\n{SOURCE}/{name}', after)
 
 
 def reached_task(

@@ -7,6 +7,7 @@ lays a receipt out with a presenter, and shows each of its `warnings`.
 
 from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 from typing import Protocol
 
@@ -35,6 +36,8 @@ class TaskReceipt:
         The list file of the task.
     warnings : tuple[str, ...]
         The warnings of the write, one line each.
+    day : date or None
+        The day that the caller gave for a change. None without one.
     """
 
     task: TaskNode | None
@@ -42,10 +45,14 @@ class TaskReceipt:
     entries: tuple[str, ...]
     path: Path
     warnings: tuple[str, ...]
+    day: date | None = None
 
     @classmethod
     def from_write(
-        cls, written: 'TaskWrite', entries: Iterable[str]
+        cls,
+        written: 'TaskWrite',
+        entries: Iterable[str],
+        day: date | None = None,
     ) -> 'TaskReceipt':
         """The receipt of a write that is done.
 

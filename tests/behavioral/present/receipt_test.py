@@ -64,6 +64,25 @@ class TaskReceiptViewTests(TestCase):
                 ret, f'- [ ] A task [P:5] [ID:ta01ab]\n{source}/a-list.md'
             )
 
+        with t.subTest('an update for a given day'):
+            conf, source = a_source(t)
+
+            receipt = update_item(
+                conf,
+                NOW,
+                front_end='cli',
+                selector='ta01ab',
+                priority='5',
+                date='2026-07-22',
+            )
+            ret = TaskReceiptView(receipt).text
+
+            t.assertEqual(
+                ret,
+                '2026-07-22 | - [ ] A task [P:5] [ID:ta01ab]\n'
+                f'{source}/a-list.md',
+            )
+
 
 class CloseReceiptViewTests(TestCase):
     """Behavioral tests for battodo.present.CloseReceiptView.text."""

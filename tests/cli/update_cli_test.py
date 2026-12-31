@@ -182,6 +182,25 @@ class UpdateCommandTests(TestCase):
         t.assertEqual(event['payload']['delta'], {})
         t.assertEqual(event['payload']['attrs'], {'status': 'processing'})
 
+        with t.subTest('a day given leads the echoed line'):
+            task_id = event['stream_id'][len('task/') :]
+
+            echoed = t.run_ok(
+                'task',
+                task_id,
+                'update',
+                '--attrs',
+                'status=ordered',
+                '--date',
+                '2026-07-22',
+            )
+
+            line = f'Refill the prescription [ADDED:2026-08-05] [ID:{task_id}]'
+            t.assertEqual(
+                echoed,
+                f'2026-07-22 | - [ ] {line}\n{t.source / "chores.md"}\n',
+            )
+
     def test_move(t) -> None:
         before = t.show(SELECTOR)
 
