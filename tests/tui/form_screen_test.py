@@ -35,18 +35,26 @@ LOST = (
 # The place in a form of each mark, and of each part of the path of a key, that
 # a test sets or reads.
 _MARKS = {
+    'act_kept': '_act_kept',
     'asked': '_question._action',
     'broken': '_key_path._line_break._place',
     'edit': '_key_path._edit',
     'ends': '_key_path._line_break.is_possible',
+    'follow_kept': '_follow_kept',
     'held': '_key_wait._held',
     'is_cut': '_key_wait.is_cut',
+    'kept': '_kept',
     'line_break': '_key_path._line_break',
     'line_hint': '_key_path._line_hint',
     'line_key': '_key_path._line_key',
     'navigate': '_key_path._navigate',
+    'note': '_note',
     'note_stray': '_key_path.note_stray',
+    'prompt': '_prompt',
+    'receive': '_receive',
+    'received': '_received',
     'take': '_key_path.take',
+    'takes_alone': '_takes_alone',
     'to_stay': '_lost.is_in_write',
     'uncovers': '_lost._uncovers',
 }
@@ -224,13 +232,13 @@ class SendTests(TestCase):
                 )
                 form.post_message = create_autospec(form.post_message)
                 set_mark(form, 'to_stay', not stays)
-                form._kept.start('a line')
+                mark(form, 'kept').start('a line')
 
                 FormScreen._send(form, stays=stays)
 
                 t.assertIs(mark(form, 'to_stay'), stays)
                 # No key acts behind a save that closes the form.
-                t.assertIs(form._kept.is_cut, not stays)
+                t.assertIs(mark(form, 'kept').is_cut, not stays)
                 form.post_message.assert_called_once()
 
         with t.subTest('no write begins'):
@@ -269,18 +277,20 @@ class ActKeptTests(IsolatedAsyncioTestCase):
                 form = receiving_form()
                 take = create_autospec(mark(form, 'take'), return_value=False)
                 set_mark(form, 'take', take)
-                form._prompt = Mock(spec=form._prompt, is_open=line_open)
+                prompt = Mock(spec=mark(form, 'prompt'), is_open=line_open)
+                set_mark(form, 'prompt', prompt)
                 set_mark(form, 'asked', asked)
-                form._kept.start('a line')
+                mark(form, 'kept').start('a line')
 
-                ret = await form._act_kept(event)
+                ret = await mark(form, 'act_kept')(event)
 
                 t.assertIs(ret, True)
                 take.assert_called_once_with(form._rows[0], event)
                 t.assertEqual(
-                    (form._kept.is_cut, mark(form, 'asked')), (is_cut, '')
+                    (mark(form, 'kept').is_cut, mark(form, 'asked')),
+                    (is_cut, ''),
                 )
-                t.assertEqual(form._prompt.close.call_count, int(is_cut))
+                t.assertEqual(prompt.close.call_count, int(is_cut))
                 said = LOST if is_cut else 'the last hint'
                 t.assertEqual(form._message_row.line, said)
 
@@ -289,13 +299,13 @@ class ActKeptTests(IsolatedAsyncioTestCase):
             take = create_autospec(mark(form, 'take'))
             set_mark(form, 'take', take)
             form._session.writes = True
-            form._kept.start('a line')
+            mark(form, 'kept').start('a line')
 
-            ret = await form._act_kept(a_letter())
+            ret = await mark(form, 'act_kept')(a_letter())
 
             t.assertIs(ret, False)
             take.assert_not_called()
-            t.assertIs(form._kept.is_cut, False)
+            t.assertIs(mark(form, 'kept').is_cut, False)
             t.assertEqual(
                 form._message_row.line,
                 'A write runs. Your keys act after it, if the form stays open.',
@@ -316,7 +326,7 @@ class FollowKeptTests(TestCase):
                 set_mark(form, 'to_stay', to_stay)
                 form._lost.is_any = is_any
 
-                form._follow_kept(acts=False)
+                mark(form, 'follow_kept')(acts=False)
 
                 t.assertEqual(form._message_row.line, said)
 

@@ -29,7 +29,7 @@ from .closes import (
 from .command_guard_test import FORM
 from .command_line_test import HOME, TASK_PAGE, state
 from .form_command_test import LINES
-from .form_screen_test import LOST
+from .form_screen_test import LOST, mark
 from .kept_cut_test import UPDATE
 from .kept_fields import (
     DROPPED,
@@ -376,7 +376,7 @@ class ClosedFormTests(IsolatedAsyncioTestCase):
                 # Only a failure takes this time. It ends before the limit of
                 # `settled`.
                 end = monotonic() + 5
-                while form._kept.is_open and monotonic() < end:
+                while mark(form, 'kept').is_open and monotonic() < end:
                     sleep(1 / 256)
                 rows.append(form._message_row.line)
             return update_item(*args, **given)

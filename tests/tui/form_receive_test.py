@@ -60,18 +60,19 @@ class ReceiveTests(TestCase):
             with t.subTest(name):
                 form = receiving_form()
 
-                form._receive(form_field(), event)
+                mark(form, 'receive')(form_field(), event)
 
-                t.assertEqual(list(form._received), received)
-                t.assertEqual(form._note.mock_calls, calls)
+                t.assertEqual(list(mark(form, 'received')), received)
+                t.assertEqual(mark(form, 'note').mock_calls, calls)
 
         with t.subTest('two keys that arrive together'):
             form, second = receiving_form(), a_letter()
 
             for event in (letter, second):
-                form._receive(form_field(), event)
+                mark(form, 'receive')(form_field(), event)
 
-            t.assertEqual(set(form._received), {letter, second})
+            t.assertEqual(set(mark(form, 'received')), {letter, second})
+            t.assertEqual(len(mark(form, 'received')), 2)
 
         # The role depends on the name, the time and the field.
         for name, event, lines in (
@@ -83,7 +84,7 @@ class ReceiveTests(TestCase):
                 form, field = receiving_form(), form_field()
                 field.has_lines = lines
 
-                form._receive(field, event)
+                mark(form, 'receive')(field, event)
 
                 form._keys.role.assert_called_once_with(
                     name, event.time, edits=True, lines=lines, once=False
@@ -102,7 +103,7 @@ class ReceiveTests(TestCase):
                 set_mark(form, 'asked', asked)
                 form.copies.return_value = copied
 
-                form._receive(form_field(), event)
+                mark(form, 'receive')(form_field(), event)
 
                 form._keys.role.assert_called_once_with(
                     event.key, event.time, edits=True, lines=False, once=once
@@ -122,7 +123,7 @@ class ReceiveTests(TestCase):
                         mode.return_value = goes_on
                         set_mark(form, method, mode)
 
-                    ret = form._receive(form_field(), letter)
+                    ret = mark(form, 'receive')(form_field(), letter)
 
                     t.assertIs(ret, goes_on)
                     t.assertEqual(mark(form, used).call_count, 1)
@@ -136,7 +137,7 @@ class ReceiveTests(TestCase):
             timer = Mock(spec=TimerHandle)
             set_mark(form, 'held', HeldKey(timer, start))
 
-            ret = form._receive(field, letter)
+            ret = mark(form, 'receive')(field, letter)
 
             t.assertIs(ret, True)
             t.assertEqual(form._message_row.line, '')
@@ -147,7 +148,7 @@ class ReceiveTests(TestCase):
             form, field = receiving_form(), form_field()
             field.is_edited = False
 
-            ret = form._receive(field, paste)
+            ret = mark(form, 'receive')(field, paste)
 
             t.assertIs(ret, False)
             t.assertEqual(field.put.mock_calls, [])
@@ -156,14 +157,14 @@ class ReceiveTests(TestCase):
         with t.subTest('a key that does not quit copies nothing'):
             form = receiving_form()
 
-            form._receive(form_field(), letter)
+            mark(form, 'receive')(form_field(), letter)
 
             form.copies.assert_not_called()
 
         with t.subTest('a key that can copy'):
             form, field = receiving_form(), form_field()
 
-            form._receive(field, ctrl_c)
+            mark(form, 'receive')(field, ctrl_c)
 
             form.copies.assert_called_once_with('ctrl+c', field)
 
@@ -182,7 +183,7 @@ class ReceiveTests(TestCase):
                 form.copies.return_value = copied
                 form._rows[0].is_edited = edits
 
-                form._receive(form_field(), event)
+                mark(form, 'receive')(form_field(), event)
 
                 t.assertEqual(mark(form, 'asked'), asked)
 
@@ -196,7 +197,7 @@ class ReceiveTests(TestCase):
                     set_mark(form, 'ends', ends)
                     set_mark(form, 'broken', (field, (1, 1)))
 
-                    form._receive(field, letter)
+                    mark(form, 'receive')(field, letter)
 
                     timer.cancel.assert_called_once_with()
                     t.assertIsNone(mark(form, 'held'))
@@ -217,7 +218,7 @@ class ReceiveTests(TestCase):
                 pair = timer, action = held()
                 set_mark(form, 'held', pair)
 
-                form._receive(form_field(), letter)
+                mark(form, 'receive')(form_field(), letter)
 
                 t.assertEqual(action.call_count, count)
                 t.assertEqual(timer.cancel.call_count, count)
@@ -229,7 +230,7 @@ class ReceiveTests(TestCase):
                 form, field = receiving_form(role), form_field()
                 set_mark(form, 'broken', (field, (1, 1)))
 
-                form._receive(field, letter)
+                mark(form, 'receive')(field, letter)
 
                 t.assertIsNone(mark(form, 'held'))
                 t.assertEqual(mark(form, 'broken'), (field, (1, 1)))
@@ -244,7 +245,7 @@ class ReceiveTests(TestCase):
                 form = receiving_form(role)
                 form._session.writes = True
 
-                ret = form._receive(form_field(), event)
+                ret = mark(form, 'receive')(form_field(), event)
 
                 t.assertIs(ret, expected)
                 mark(form, 'line_break').meet.assert_not_called()
@@ -263,7 +264,7 @@ class ReceiveTests(TestCase):
                 set_mark(form, 'asked', asked)
                 form._message_row.say = Mock(spec=form._message_row.say)
 
-                ret = form._receive(form_field(), event)
+                ret = mark(form, 'receive')(form_field(), event)
 
                 t.assertIs(ret, False)
                 t.assertEqual(form._message_row.say.mock_calls, said)
@@ -281,7 +282,7 @@ class ReceiveTests(TestCase):
                 form._rows.step_line = 'undone'
                 form._message_row.say(line)
 
-                form._receive(form_field(), save)
+                mark(form, 'receive')(form_field(), save)
 
                 t.assertEqual(form._message_row.line, hint)
 
@@ -296,7 +297,7 @@ class ReceiveTests(TestCase):
                 del mark(form, 'line_break').meet
                 set_mark(form, 'ends', not ends)
 
-                form._receive(field, event)
+                mark(form, 'receive')(field, event)
 
                 broken = (field, (3, 3)) if ends else None
                 t.assertIs(mark(form, 'ends'), ends)
@@ -307,7 +308,7 @@ class ReceiveTests(TestCase):
             del mark(form, 'line_break').meet
             set_mark(form, 'broken', (field, (3, 3)))
 
-            form._receive(field, paste)
+            mark(form, 'receive')(field, paste)
 
             t.assertIsNone(mark(form, 'broken'))
             t.assertEqual(field.put.mock_calls, [call(' '), call('text')])
@@ -315,7 +316,7 @@ class ReceiveTests(TestCase):
         with t.subTest('a key that ends an edit at once'):
             form = receiving_form()
 
-            ret = form._receive(form_field(), escape)
+            ret = mark(form, 'receive')(form_field(), escape)
 
             t.assertIs(ret, False)
             form._rows[0].rest.assert_called_once_with()
@@ -329,7 +330,7 @@ class ReceiveTests(TestCase):
                 form._question.gives_up.return_value = gives_up
                 set_mark(form, 'broken', (form_field(), (3, 3)))
 
-                ret = form._receive(form_field(), ctrl_c)
+                ret = mark(form, 'receive')(form_field(), ctrl_c)
 
                 t.assertIs(ret, False)
                 t.assertEqual(form.quit.call_count, int(gives_up))
@@ -353,7 +354,7 @@ class ReceiveTests(TestCase):
                 form, field = receiving_form(role), form_field()
                 form.page.save_again.return_value = again
 
-                form._receive(field, event)
+                mark(form, 'receive')(field, event)
 
                 t.assertEqual(form._message_row.line, hint)
                 t.assertEqual(form.page.save_again.mock_calls, calls)
@@ -369,7 +370,7 @@ class ReceiveTests(TestCase):
             with t.subTest(name):
                 form, field = receiving_form(role), form_field()
 
-                form._receive(field, event)
+                mark(form, 'receive')(field, event)
 
                 t.assertEqual(form.action_send.call_count, count)
                 t.assertEqual(field.put.mock_calls, calls)
@@ -389,7 +390,7 @@ class ReceiveTests(TestCase):
                 form = receiving_form(role)
                 form.copies.return_value = copied
 
-                ret = form._receive(form_field(), event)
+                ret = mark(form, 'receive')(form_field(), event)
 
                 t.assertIs(ret, expected)
                 form._question.gives_up.assert_not_called()
@@ -404,10 +405,10 @@ class ReceiveTests(TestCase):
                 form = receiving_form()
                 form._painted.time = shown_at
 
-                ret = form._receive(form_field(), letter)
+                ret = mark(form, 'receive')(form_field(), letter)
 
                 t.assertIs(ret, False)
-                t.assertEqual(list(form._received), [letter])
+                t.assertEqual(list(mark(form, 'received')), [letter])
                 form._keys.role.assert_not_called()
         t.is_active.return_value = True
 
@@ -426,7 +427,7 @@ class ReceiveTests(TestCase):
                 form._painted.time = shown_at
                 set_mark(form, 'to_stay', to_stay)
 
-                form._receive(form_field(), letter)
+                mark(form, 'receive')(form_field(), letter)
 
                 t.assertEqual(form._keys.note_missed.mock_calls, calls)
 
@@ -440,7 +441,7 @@ class ReceiveTests(TestCase):
                 form._session.writes = writes
                 form._keys.follows_missed.return_value = follows
 
-                form._receive(form_field(), letter)
+                mark(form, 'receive')(form_field(), letter)
 
                 t.assertEqual(
                     form._keys.note_stray.mock_calls, [call(letter.time)]
@@ -449,7 +450,7 @@ class ReceiveTests(TestCase):
         with t.subTest('a save soon after a text'):
             form, field = receiving_form(Role.AGAIN), form_field()
 
-            ret = form._receive(field, save)
+            ret = mark(form, 'receive')(field, save)
 
             t.assertIs(ret, False)
             t.assertEqual(
@@ -470,7 +471,7 @@ class ReceiveTests(TestCase):
             with t.subTest('question', key=name):
                 form = receiving_form(role)
 
-                form._receive(form_field(), event)
+                mark(form, 'receive')(form_field(), event)
 
                 t.assertEqual(form.drop_question.call_count, count)
 
@@ -478,7 +479,7 @@ class ReceiveTests(TestCase):
             form = receiving_form(Role.BREAK)
             form._keys.follows_missed.return_value = True
 
-            form._receive(form_field(), save)
+            mark(form, 'receive')(form_field(), save)
 
             form.drop_question.assert_called_once_with()
 
@@ -486,7 +487,7 @@ class ReceiveTests(TestCase):
             form = receiving_form()
             form._painted.time = inf
 
-            ret = form._receive(form_field(), ctrl_c)
+            ret = mark(form, 'receive')(form_field(), ctrl_c)
 
             t.assertIs(ret, False)
             form.quit.assert_not_called()
@@ -495,7 +496,7 @@ class ReceiveTests(TestCase):
             form = receiving_form()
             form._keys.follows_missed.return_value = True
 
-            form._receive(form_field(), ctrl_c)
+            mark(form, 'receive')(form_field(), ctrl_c)
 
             form.quit.assert_called_once_with()
 
@@ -516,7 +517,7 @@ class ReceiveTests(TestCase):
                 )
                 set_mark(form, 'held', HeldKey(Mock(spec=TimerHandle), act))
 
-                ret = form._receive(form_field(), event)
+                ret = mark(form, 'receive')(form_field(), event)
 
                 t.assertIs(ret, False)
                 act.assert_called_once_with()
@@ -528,7 +529,7 @@ class ReceiveTests(TestCase):
             form._prompt.is_open = True
             form._prompt.close = create_autospec(form._prompt.close)
 
-            ret = form._receive(form_field(), paste)
+            ret = mark(form, 'receive')(form_field(), paste)
 
             t.assertIs(ret, False)
             form._prompt.close.assert_called_once_with()
@@ -545,7 +546,7 @@ class ReceiveTests(TestCase):
             with t.subTest('tab', key=key.key):
                 form = receiving_form()
 
-                ret = form._receive(form_field(), key)
+                ret = mark(form, 'receive')(form_field(), key)
 
                 t.assertIs(ret, expected)
 
@@ -566,7 +567,7 @@ class ReceiveTests(TestCase):
                 line.is_edited = False
                 form._rows[0].takes_letters = by_key
 
-                ret = form._receive(line, event)
+                ret = mark(form, 'receive')(line, event)
 
                 t.assertIs(ret, False)
                 t.assertEqual(form._rows[0].put.mock_calls, calls)
@@ -586,7 +587,7 @@ class ReceiveTests(TestCase):
                 form = receiving_form()
                 form._rows[0].is_edited = is_edited
 
-                ret = form._takes_alone(Key('colon', ':'))
+                ret = mark(form, 'takes_alone')(Key('colon', ':'))
 
                 t.assertIs(ret, expected)
 
@@ -651,13 +652,13 @@ class SettleTests(TestCase):
                     waits = create_autospec(getattr(owner, action))
                     setattr(owner, action, waits)
                     # This key waits, and the next one settles it.
-                    form._receive(field, event)
+                    mark(form, 'receive')(field, event)
                     before = waits.call_count
                     is_held = mark(form, 'held') is not None
                     form._keys.role.return_value = next_role
                     form._session.writes = writes
 
-                    form._receive(field, a_letter())
+                    mark(form, 'receive')(field, a_letter())
 
                     t.assertEqual((before, is_held), (0, True))
                     t.assertEqual(waits.call_count, count)
