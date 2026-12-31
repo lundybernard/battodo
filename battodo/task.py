@@ -26,28 +26,9 @@ from .mutate import (
     SubtaskAddition,
     Update,
 )
-from .parser import TaskNode, TodoDocument, parse_date
-from .refusal import RefusalError
+from .parser import TaskNode, TodoDocument
 from .selector import TaskRecord, TaskSelection
-from .supplied import SuppliedEdit
-
-
-def _completion_day(given: str | None, now: datetime) -> date:
-    """The day a completion is logged under.
-
-    Raises
-    ------
-    RefusalError
-        `given` is not an ISO date.
-    """
-    if given is None:
-        return now.date()
-    day = parse_date(given)
-    if day is None:
-        raise RefusalError(
-            f'completion date must be an ISO date, not {given!r}', field='date'
-        )
-    return day
+from .supplied import SuppliedDay, SuppliedEdit
 
 
 class Task:
@@ -104,7 +85,7 @@ class Task:
         return cls(
             TodoSource.from_config(conf),
             selector,
-            _completion_day(date, now),
+            SuppliedDay('completion date', date).checked or now.date(),
             now.tzinfo,
             refuse_closed=refuse_closed,
         )
