@@ -14,7 +14,6 @@ from textual.screen import Screen
 from textual.worker import Worker, WorkerState
 
 from .closing import Closing
-from .command_line import CommandScreen
 from .form_event import is_quit
 from .form_page import AdditionPage, AnnotationPage, EditPage, FormPage
 from .forms import FormScreen
@@ -24,7 +23,7 @@ from .help_pane import HelpPane
 from .key_table import TABLE, names
 from .keys import QUIET, REPEAT, FormKeys, Press, TickKeys
 from .labels import DAY_WIDTH, LABEL_WIDTH
-from .line_screen import HomeScreen, LineScreen
+from .line_pane import HomePane
 from .managing_page import ManagingPage
 from .outcome import Change, Outcome
 from .page_message import (
@@ -38,7 +37,7 @@ from .page_message import (
     ReopenAsked,
     Ticked,
 )
-from .page_screen import PageScreen, key_text
+from .page_screen import key_text
 from .pane_screen import PaneScreen
 from .question_page import QuestionPage
 from .question_screen import QuestionScreen
@@ -50,8 +49,6 @@ from .text import one_line
 
 # A change that a key can start without a form.
 C = TypeVar('C', Closing, Reopening)
-# A page of either kind of screen.
-_Page = PageScreen | PaneScreen
 
 
 class TodoApp(App[None]):
@@ -106,9 +103,9 @@ class TodoApp(App[None]):
         """The widths that `tui.tcss` shares with the texts of the pages."""
         return {'label-width': str(LABEL_WIDTH), 'day-width': str(DAY_WIDTH)}
 
-    def get_default_screen(self) -> HomeScreen:
+    def get_default_screen(self) -> PaneScreen:
         """The screen at the bottom of the stack."""
-        return HomeScreen(self._session)
+        return PaneScreen(self._session, HomePane(self._session))
 
     def simulate_key(self, key: str) -> None:
         """Send a key for a click, and keep it as a click.
@@ -156,13 +153,13 @@ class TodoApp(App[None]):
         elif (
             isinstance(self._top, FormScreen) and not self._top.is_fresh(event)
         ) or (
-            isinstance(self._top, _Page)
+            isinstance(self._top, PaneScreen)
             and not self._top.takes(event, after=self._quiet_until)
         ):
             event.prevent_default()
         elif isinstance(self._top, PaneScreen) and self._task_pane:
             self._guard_tick(event, self._top, self._task_pane)
-        elif isinstance(self._top, QuestionScreen | _Page):
+        elif isinstance(self._top, QuestionScreen | PaneScreen):
             self._top.accept()
 
     def _keep_stray(self, key: Key) -> None:
@@ -176,15 +173,15 @@ class TodoApp(App[None]):
         if isinstance(self._top, FormScreen):
             self._top.note_stray(key.time)
         elif (
-            isinstance(self._top, _Page)
+            isinstance(self._top, PaneScreen)
             and key.key not in self._top.active_bindings
         ):
             self._stray_key = key
 
     @property
-    def _command_page(self) -> _Page | None:
+    def _command_page(self) -> PaneScreen | None:
         """The highest screen, if it is a page with an open command line."""
-        if isinstance(self._top, _Page) and self._top.is_commanding:
+        if isinstance(self._top, PaneScreen) and self._top.is_commanding:
             return self._top
         return None
 
@@ -197,11 +194,10 @@ class TodoApp(App[None]):
         # command is a text, with the Enter that ends it. The key of a tick
         # manages the task of a line, so no tick follows it at once.
         ticks = key.key in names('tick')
-        manages = ticks and (
-            isinstance(self._top, LineScreen)
-            or (
-                isinstance(self._top, PaneScreen) and self._top.tick_opens_form
-            )
+        manages = (
+            ticks
+            and isinstance(self._top, PaneScreen)
+            and self._top.tick_opens_form
         )
         is_text = (
             manages
@@ -232,7 +228,7 @@ class TodoApp(App[None]):
         saved a form did something.
         """
         if not (
-            isinstance(self._top, CommandScreen | PaneScreen)
+            isinstance(self._top, FormScreen | PaneScreen)
             and self._top.is_commanding
         ):
             self._stray_key = self._command_enter or self._stray_key
@@ -247,7 +243,7 @@ class TodoApp(App[None]):
             REPEAT if last.key == key.key else QUIET
         )
 
-    async def _type_command(self, key: Key, page: _Page) -> None:
+    async def _type_command(self, key: Key, page: PaneScreen) -> None:
         """Give a key to the command line, and run the command that it ends.
 
         The next key waits for the action, so after `:x` it acts on the page
@@ -292,7 +288,7 @@ class TodoApp(App[None]):
     def on_paste(self, event: Paste) -> None:
         """Keep a paste as a text, so no key ticks right after it."""
         self._tick_keys.note_text(event.time)
-        if isinstance(self._top, _Page):
+        if isinstance(self._top, PaneScreen):
             self._top.refuse_paste()
 
     @property
@@ -387,9 +383,7 @@ class TodoApp(App[None]):
         page. Without `says`, only the pause starts.
         """
         top = self._top
-        if isinstance(top, PageScreen) or (
-            isinstance(top, PaneScreen) and top.asks
-        ):
+        if isinstance(top, PaneScreen) and top.asks:
             self._quiet_until = monotonic() + QUIET
             if says:
                 top.refuse_keys()
@@ -530,13 +524,13 @@ class TodoApp(App[None]):
             # The screen below shows itself.
             self.pop_screen()
             self._leave_gone_task()
-            if page and isinstance(self._top, _Page):
+            if page and isinstance(self._top, PaneScreen):
                 self._top.take_over(page)
             if self._has_lost_keys:
                 self._refuse_keys()
             if isinstance(self._asker, FormScreen):
                 self._closed_at = monotonic()
-        elif isinstance(self.screen, _Page | FormScreen):
+        elif isinstance(self.screen, PaneScreen | FormScreen):
             self.screen.show()
 
     @property

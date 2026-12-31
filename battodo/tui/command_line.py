@@ -1,6 +1,6 @@
 """The command line of a screen: a widget module, as `screens.py` is."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import ClassVar
 
 from textual.binding import BindingType
@@ -12,13 +12,19 @@ from textual.widgets import Static
 
 from .command_prompt import CLICK, CommandPrompt
 from .fresh_screen import FreshScreen, bound
-from .help_page import CommandList
-from .page_message import CommandedPage
-from .task_page import Block
 
 
 class CommandScreen(FreshScreen[None]):
-    """A screen where `:` opens a command line."""
+    """A screen where `:` opens a command line.
+
+    Parameters
+    ----------
+    commands : Callable[[], Mapping[str, str]]
+        Gives the action of each row of `COMMANDS` that acts on the screen
+        now. The screen can change them while the line is open.
+    hint : Callable[[], str]
+        Gives the row of `HEADINGS` that names these commands.
+    """
 
     BINDINGS: ClassVar[list[BindingType]] = [bound('command', 'command')]
     # The action of each row of `COMMANDS`. Only an action of these ever runs.
@@ -30,35 +36,20 @@ class CommandScreen(FreshScreen[None]):
     # The last line of `_remark`. The message row can show another one.
     _remarked = ''
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        commands: Callable[[], Mapping[str, str]],
+        hint: Callable[[], str],
+    ) -> None:
         super().__init__()
         self._command_line = CommandLine()
-        # A subclass can change both while the line is open.
         self._prompt = CommandPrompt(
-            self._command_line,
-            self._remark,
-            lambda: self._active_commands,
-            lambda: self._active_hint,
+            self._command_line, self._remark, commands, hint
         )
-
-    @property
-    def command_help(self) -> Block:
-        """The commands that do something on the screen, for its help."""
-        return CommandList(self._commands).block
 
     def action_command(self) -> None:
         """Open the command line, with no text."""
         self._prompt.open()
-
-    @property
-    def _active_hint(self) -> str:
-        """The row of `HEADINGS` that names the active commands."""
-        return self._commands_hint
-
-    def take_over(self, page: CommandedPage) -> None:
-        """Go on with the command of a page that a write closed."""
-        page.close_command()
-        self._prompt.take_over(page.typed)
 
     @property
     def typed(self) -> str:
@@ -108,11 +99,6 @@ class CommandScreen(FreshScreen[None]):
     def _ask_command(self, line: str) -> None:
         """Open the last command again, and ask for one more Enter by `line`."""
         self._prompt.ask(line)
-
-    @property
-    def _active_commands(self) -> Mapping[str, str]:
-        """The commands that act on what the screen shows now."""
-        return self._commands
 
     def _remark(self, line: str) -> None:
         """Show a line, until the screen takes another key."""

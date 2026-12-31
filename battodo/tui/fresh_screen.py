@@ -37,8 +37,7 @@ def wait_hint(key: str, pause: str = '1 second') -> str:
 class FreshScreen(Screen[T]):
     """A screen that knows the keys from before it showed."""
 
-    # The name of the screen: a row of `BOTTOM_ROWS`, and a heading in
-    # `help_page.py` for a page that has a help.
+    # The name of the screen: a row of `BOTTOM_ROWS`.
     kind: ClassVar[str]
 
     def __init__(self) -> None:

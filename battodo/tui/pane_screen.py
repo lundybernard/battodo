@@ -51,7 +51,7 @@ _ROWS = (
     'help',
     'how_to_quit',
 )
-# The action of each command that does the same on every page. The action of a
+# The action of each command, unless the pane gives another one. The action of a
 # command names its target: the program runs it on no pane.
 _COMMANDS = {
     # A page has no change to save or to drop.
@@ -94,6 +94,8 @@ class PaneScreen(Screen[None]):
 
     def compose(self) -> ComposeResult:
         """The widgets of the screen, from the top down."""
+        # A screen can close before its widgets are complete, and a `Header`
+        # of Textual then ends the program with a traceback.
         yield Static(self._title_line, id='title')
         yield self.pane
         yield KeyFooter()
@@ -341,7 +343,10 @@ class PaneScreen(Screen[None]):
         self._message_row.say(said(HEADINGS[row]))
 
     def action_read_again(self) -> None:
-        """Read the source again, and show the page of the new read."""
+        """Read the source again, and show the page of the new read.
+
+        The read runs here and in no worker: it does not wait for a lock.
+        """
         self._session.read_again()
         self.show()
         self._answer('read_again')

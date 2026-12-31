@@ -28,7 +28,6 @@ WIDGET_MODULES = (
     'help_pane',
     'history_pane',
     'line_pane',
-    'line_screen',
     'page_message',
     'page_screen',
     'pane_screen',
@@ -55,12 +54,7 @@ class TextualImportTests(TestCase):
             ('battodo.tui.app', {'battodo.tui.run'}),
             (
                 'battodo.tui.command_line',
-                {
-                    'battodo.tui.app',
-                    'battodo.tui.forms',
-                    'battodo.tui.page_screen',
-                    'battodo.tui.pane_screen',
-                },
+                {'battodo.tui.forms', 'battodo.tui.pane_screen'},
             ),
             ('battodo.tui.fields_pane', {'battodo.tui.forms'}),
             (
@@ -104,7 +98,6 @@ class TextualImportTests(TestCase):
                     'battodo.tui.form_box',
                     'battodo.tui.form_field',
                     'battodo.tui.forms',
-                    'battodo.tui.line_screen',
                     'battodo.tui.page_screen',
                     'battodo.tui.pane_screen',
                     'battodo.tui.question_screen',
@@ -122,18 +115,14 @@ class TextualImportTests(TestCase):
             ),
             (
                 'battodo.tui.line_pane',
-                {'battodo.tui.line_screen', 'battodo.tui.pane_screen'},
+                {'battodo.tui.app', 'battodo.tui.pane_screen'},
             ),
-            ('battodo.tui.line_screen', {'battodo.tui.app'}),
             (
                 'battodo.tui.page_message',
                 {
                     'battodo.tui.app',
-                    'battodo.tui.command_line',
                     'battodo.tui.forms',
                     'battodo.tui.line_pane',
-                    'battodo.tui.line_screen',
-                    'battodo.tui.page_screen',
                     'battodo.tui.pane_screen',
                     'battodo.tui.task_pane',
                 },
@@ -150,7 +139,6 @@ class TextualImportTests(TestCase):
                     'battodo.tui.help_pane',
                     'battodo.tui.history_pane',
                     'battodo.tui.line_pane',
-                    'battodo.tui.line_screen',
                     'battodo.tui.pane_screen',
                     'battodo.tui.question_screen',
                     'battodo.tui.screens',
@@ -158,18 +146,11 @@ class TextualImportTests(TestCase):
                     'battodo.tui.task_text',
                 },
             ),
-            (
-                'battodo.tui.pane_screen',
-                {'battodo.tui.app', 'battodo.tui.line_screen'},
-            ),
+            ('battodo.tui.pane_screen', {'battodo.tui.app'}),
             ('battodo.tui.question_screen', {'battodo.tui.app'}),
             (
                 'battodo.tui.screens',
-                {
-                    'battodo.tui.line_pane',
-                    'battodo.tui.line_screen',
-                    'battodo.tui.pane_screen',
-                },
+                {'battodo.tui.line_pane', 'battodo.tui.pane_screen'},
             ),
             (
                 'battodo.tui.task_pane',
@@ -205,7 +186,7 @@ class TextualImportTests(TestCase):
 
     def test_attributes(t) -> None:
         attributes = package_attributes()
-        t.assertIn(('page_screen.py', 'format_title'), attributes)
+        t.assertIn(('pane_screen.py', 'format_title'), attributes)
         for name in (
             'Markdown',
             'MarkdownViewer',

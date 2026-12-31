@@ -7,7 +7,7 @@
 
 /* Every page: the line with the name of the program and of the source. */
 
-PageScreen > #title, PaneScreen > #title {
+PaneScreen > #title {
     height: 1;
     background: $panel;
     text-align: center;

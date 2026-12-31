@@ -10,7 +10,6 @@ from textual.app import App, ComposeResult
 from textual.binding import Binding, BindingType
 from textual.containers import VerticalScroll
 from textual.content import Content
-from textual.events import Key
 from textual.geometry import Offset, Size
 from textual.selection import Selection
 from textual.style import Style
@@ -18,18 +17,11 @@ from textual.widget import Widget
 from textual.widgets import Footer, Static
 from textual.widgets._footer import FooterKey
 
-from .closing import Closing
-from .command_line import CommandScreen
 from .fresh_screen import bound
 from .history_page import INDENT
-from .key_table import TABLE, entry_keys, names, said
-from .labels import HEADINGS
-from .outcome import Outcome
-from .page_message import HelpAsked, LastTickAsked
-from .session import Session
+from .key_table import TABLE, entry_keys
 from .task_page import Block, Entry
 
-HELP = bound('help', 'help')
 # The style of each kind of text inside a widget: the heading of a list or a
 # task, the count of the rest of a list, the mark before an entry, the title
 # of a block, the day, the headline and the writer of an event, and a due date
@@ -46,111 +38,6 @@ TONES: dict[str, Style | str] = {
     'event writer': Style(dim=True),
     'late': 'auto on $error-muted',
 }
-
-
-class PageScreen(CommandScreen):
-    """One page of the last read of a session, in the pane of a subclass."""
-
-    _pane: Widget
-    # The actions that open a form for a task that the page shows.
-    _forms: ClassVar[tuple[str, ...]] = ()
-    _commands: ClassVar[Mapping[str, str]] = {
-        # A page has no change to save or to drop.
-        'save_and_leave': 'app.pop_screen',
-        'quit_all': 'app.quit',
-        'quit_and_drop': 'app.quit',
-        'show_help': 'help',
-    }
-
-    BINDINGS: ClassVar[list[BindingType]] = [
-        bound('read_again', 'read_again'),
-        bound('banner_down', 'scroll_banner(1)'),
-        bound('banner_up', 'scroll_banner(-1)'),
-    ]
-
-    def __init__(self, session: Session) -> None:
-        super().__init__()
-        self._session = session
-
-    def compose(self) -> ComposeResult:
-        """The widgets of the screen."""
-        # A screen can close before its widgets are complete, and a `Header`
-        # of Textual then ends the program with a traceback.
-        yield Static(self._title_line, id='title')
-        yield self._pane
-        yield KeyFooter()
-        yield self._message_row
-        yield self._command_line
-
-    @property
-    def _title_line(self) -> Content:
-        """The name of the program, and the path of the source."""
-        return self.app.format_title(self.app.title, self.app.sub_title)
-
-    def on_screen_resume(self) -> None:
-        """Show the page: another screen can have read the source again."""
-        self.show()
-
-    def action_read_again(self) -> None:
-        """Read the source again, and show the page of the new read.
-
-        The read runs here and in no worker: a read waits for no lock, and
-        it takes about 20 ms for a journal of 1000 records.
-        """
-        self._session.read_again()
-        self.show()
-        self._answer('read_again')
-
-    def refuse_paste(self) -> None:
-        """Say that a paste changes nothing, and close the command line."""
-        self._answer('command_paste' if self.is_commanding else 'page_paste')
-        self.close_command()
-
-    def refuse_keys(self) -> None:
-        """Say that the keys for a form that is closed did nothing."""
-
-    def _answer(self, row: str) -> None:
-        """Say a row of `HEADINGS`, until the page takes another key."""
-        self._remark(said(HEADINGS[row]))
-
-    def accept(self) -> None:
-        """Take the line of `_remark` away: the page took a key."""
-        super().accept()
-        if self._message_row.line == self._remarked:
-            self._message_row.clear()
-
-    def takes(self, key: Key, *, after: float) -> bool:
-        """Whether the page takes `key`, by the actions of `_forms`.
-
-        The user can press a key for a form before the page shows its task.
-        The tick of a subtask has a guard of its own. A key for a form counts
-        only after the time `after`.
-        """
-        opens = key.key in names(*self._forms)
-        return not opens or (self.is_fresh(key) and key.time > after)
-
-    def show(self) -> None:
-        """Show the page in the pane. Each screen has its own page."""
-
-    def follow(self, outcome: Outcome) -> None:
-        """Go to what a write changed. Each screen has its own way.
-
-        The tick of a last subtask asks the user first.
-        """
-        if isinstance(outcome.asks, Closing):
-            self.post_message(LastTickAsked(self, outcome.asks))
-
-    def action_help(self) -> None:
-        """Ask the program for the keys of the page."""
-        self.post_message(HelpAsked(self))
-
-    def action_scroll_banner(self, lines: int) -> None:
-        """Scroll a banner that is longer than its part of the screen.
-
-        A key can arrive before the screen has its banner.
-        """
-        for banner in self.query(Banner):
-            banner.scroll_relative(y=lines)
 
 
 def titled_lines(title: str, entries: Iterable[Entry]) -> Content:

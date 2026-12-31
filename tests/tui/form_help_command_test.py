@@ -164,6 +164,17 @@ class FormHelpCommandTests(IsolatedAsyncioTestCase):
         t.assertEqual(after, (None, FORM, ''))
         t.assertEqual(written(t.source), [])
 
+    async def test_command_after(t) -> None:
+        # The form takes the first command, and the help refuses the second.
+        no_burst(t)
+        by_key = await t.after(*CLOSE, '?', *':x', 'enter')
+
+        ret = await t.after(*CLOSE, *':h', 'enter', *':x', 'enter')
+
+        t.assertNotEqual(ret.lines, [])
+        t.assertEqual(ret, by_key)
+        t.assertEqual(written(t.source), [])
+
     async def test_cut_command(t) -> None:
         # The `:` stops the command before it, and opens the next one.
         app = todo_app(t, t.source)

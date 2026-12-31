@@ -6,7 +6,7 @@ from unittest.mock import Mock, PropertyMock, patch
 
 from battodo.tui.app import QUIET, TodoApp
 from battodo.tui.history_pane import HistoryPane
-from battodo.tui.line_pane import ListPane
+from battodo.tui.line_pane import HomePane, ListPane
 from battodo.tui.pane_screen import PaneScreen
 from battodo.tui.session import Session
 from battodo.tui.task_pane import TaskPane
@@ -72,6 +72,7 @@ class TodoAppMemberTests(TestCase):
             ('a history takes no key for a write', HistoryPane, (-inf, 0)),
             ('a task starts the pause', TaskPane, (8.0 + QUIET, 1)),
             ('a list starts the pause', ListPane, (8.0 + QUIET, 1)),
+            ('the home page starts it', HomePane, (8.0 + QUIET, 1)),
         ):
             with t.subTest(label):
                 refuse_keys.reset_mock()

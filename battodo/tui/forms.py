@@ -88,7 +88,10 @@ class FormScreen(CommandScreen):
         note: Callable[[Key], object],
         drop: Callable[[Key], object],
     ) -> None:
-        super().__init__()
+        # Both can change while the command line is open.
+        super().__init__(
+            lambda: self._active_commands, lambda: self._active_hint
+        )
         self._page = page
         self._session = session
         self._below = below
