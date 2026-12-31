@@ -112,12 +112,16 @@ class TakeTests(TestCase):
             with t.subTest('an open command line', key=label):
                 path = checking_path()
                 path._prompt.is_open = True
+                order = Mock(spec=['drop', 'role'])
+                order.attach_mock(path._drop_command, 'drop')
+                order.attach_mock(path._keys.role, 'role')
 
                 path.take(t.row, event)
 
-                path._drop_command.assert_called_once_with()
                 path._type_command.assert_not_called()
-                path._keys.role.assert_called_once()
+                # The role of a save reads the mark of the closed line.
+                steps = [name for name, _, _ in order.mock_calls]
+                t.assertEqual(steps, ['drop', 'role'])
 
         with t.subTest('an open help'):
             path = checking_path()
@@ -206,6 +210,14 @@ class TakeTests(TestCase):
                 0,
                 ['note_stray', '_navigate'],
             ),
+            (
+                'a missed key',
+                LETTER,
+                '_keys',
+                {'follows_missed.return_value': True},
+                0,
+                ['keep_stray'],
+            ),
         ):
             with t.subTest('the key before starts', step=label):
                 path = checking_path()
@@ -226,6 +238,17 @@ class TakeTests(TestCase):
             path.take(t.row, LETTER)
 
             t.assertEqual(stepped(path), ['_edit'])
+
+        with t.subTest('the key before gives the focus to a left line'):
+            path = checking_path(Role.START)
+            path._rows.is_left.return_value = True
+            path._settle.side_effect = partial(
+                change, path, '_rows', {'is_left.return_value': False}
+            )
+
+            path.take(t.row, LETTER)
+
+            t.assertEqual(stepped(path), ['_navigate'])
 
         with t.subTest('the key before opens another page'):
             path = checking_path()
@@ -393,15 +416,18 @@ class TakeTests(TestCase):
 
         # Textual would move the focus by a tab that starts no action.
         tab, bound = TypedKey('tab', '\t'), TypedKey('next_field')
-        for label, event, copied, goes_on, expected in (
-            ('a letter', LETTER, False, True, True),
-            ('a letter that the line used', LETTER, False, False, False),
-            ('a key that copies', QUIT, True, True, False),
-            ('a tab of no action', tab, False, True, False),
-            ('a key of an action', bound, False, True, True),
+        for label, event, edited, copied, goes_on, expected in (
+            ('a letter', LETTER, None, False, True, True),
+            ('a letter that the line used', LETTER, None, False, False, False),
+            ('a key that copies', QUIT, None, True, True, False),
+            ('the same key in a field', QUIT, t.row, True, True, False),
+            ('a tab of no action', tab, None, False, True, False),
+            ('the same tab in a field', tab, t.row, False, True, False),
+            ('a key of an action', bound, None, False, True, True),
         ):
             with t.subTest('the answer', key=label):
                 path = checking_path()
+                path._rows.edited, t.row.is_edited = edited, True
                 path._view.copies.return_value = copied
                 path._navigate.return_value = goes_on
 

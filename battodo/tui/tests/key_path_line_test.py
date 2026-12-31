@@ -1,7 +1,9 @@
 """Unit tests for a key on a line and in a field, in battodo.tui.key_path."""
 
+from functools import partial
+from typing import Any
 from unittest import TestCase
-from unittest.mock import call, create_autospec
+from unittest.mock import Mock, call, create_autospec
 
 from ..key_path import LineKey, Role
 from .key_paths import a_row, key_path, pin_tables
@@ -58,9 +60,11 @@ class KeyPathLineTests(TestCase):
 
     def test__navigate(t) -> None:
         down, up = TypedKey('down'), TypedKey('pageup')
+        moves = TypedKey('down', 'j')
         opens = TypedKey('help', '?')
         for label, event, role, runs, said, is_stray, expected in (
             ('a move', down, Role.PASS, ['next_field'], '', False, False),
+            ('its letter', moves, Role.PASS, ['next_field'], '', False, False),
             ('a save', SAVE, Role.SEND, ['send'], '', False, False),
             ('the help', opens, Role.PASS, ['help'], '', True, False),
             (
@@ -76,17 +80,21 @@ class KeyPathLineTests(TestCase):
         ):
             with t.subTest(label):
                 path = key_path()
+                order = Mock(spec=['start', 'drop', 'say', 'stray', 'run'])
+                order.attach_mock(path._keys.start_command, 'start')
+                order.attach_mock(path._line_break.drop, 'drop')
+                order.attach_mock(path._line.say, 'say')
+                order.attach_mock(path._keys.note_stray, 'stray')
+                order.attach_mock(path._view.run, 'run')
 
                 ret = path._navigate(event, role)
 
                 t.assertIs(ret, expected)
-                path._keys.start_command.assert_called_once_with(8.0)
-                path._line_break.drop.assert_called_once_with()
-                path._line.say.assert_called_once_with(said)
-                stray = [call(8.0)] if is_stray else []
-                t.assertEqual(path._keys.note_stray.mock_calls, stray)
-                actions = [call(action) for action in runs]
-                t.assertEqual(path._view.run.mock_calls, actions)
+                # An action can open the command line, or say a line.
+                steps = [call.start(8.0), call.drop(), call.say(said)]
+                steps += [call.stray(8.0)] if is_stray else []
+                steps += [call.run(action) for action in runs]
+                t.assertEqual(order.mock_calls, steps)
 
     def test__line_key(t) -> None:
         for event, has_choice, expected in (
@@ -143,6 +151,14 @@ class KeyPathLineTests(TestCase):
 
             t.assertEqual(ret, 'said:choose')
 
+        with t.subTest('a save in a paste, behind a write'):
+            t.path._view.page = next_page()
+            key = LineKey('save', Role.BREAK, False, False, False)
+
+            ret = t.path._line_hint(key)
+
+            t.assertEqual(ret, 'next:said:{save}')
+
     def test__shown_line(t) -> None:
         t.path._rows.step_line = 'undone'
         for line, expected in (
@@ -172,18 +188,25 @@ class KeyPathLineTests(TestCase):
         ):
             with t.subTest(label):
                 path, row = key_path(), a_row()
+                # `meet` reads the mark, so the mark comes first.
+                marks: list[bool] = []
+                path._line_break.meet.side_effect = partial(
+                    note_mark, path._line_break, marks
+                )
+                order = Mock(spec=['say', 'run'])
+                order.attach_mock(path._line.say, 'say')
+                order.attach_mock(path._view.run, 'run')
 
                 ret = path._edit(row, event, role)
 
                 name = getattr(event, 'key', 'paste')
                 t.assertIs(ret, expected)
-                t.assertIs(path._line_break.is_possible, event is not SAVE)
+                t.assertEqual(marks, [event is not SAVE])
                 path._line_break.meet.assert_called_once_with(
                     row, name, role, is_text=event in (LETTER, PASTE)
                 )
-                path._line.say.assert_called_once_with(hint)
-                actions = [call(action) for action in runs]
-                t.assertEqual(path._view.run.mock_calls, actions)
+                actions = [call.run(action) for action in runs]
+                t.assertEqual(order.mock_calls, [call.say(hint), *actions])
                 t.assertEqual(row.put.mock_calls, [call(put) for put in puts])
 
     def test__edit_hint(t) -> None:
@@ -195,6 +218,13 @@ class KeyPathLineTests(TestCase):
             with t.subTest(name):
                 ret = t.path._edit_hint(name, role)
                 t.assertEqual(ret, expected)
+
+        with t.subTest('save, behind a write'):
+            t.path._view.page = next_page()
+
+            ret = t.path._edit_hint('save', Role.BREAK)
+
+            t.assertEqual(ret, 'next:said:{save}')
 
     def test__type_behind(t) -> None:
         # A letter with no text shows that the field gets nothing else.
@@ -227,3 +257,15 @@ class KeyPathLineTests(TestCase):
             path._type_behind(LETTER, Role.PASS)
 
             path._edit.assert_not_called()
+
+
+def next_page() -> Mock:
+    """The page of a form after a write: the form has another one before."""
+    page = Mock(spec=['save_again'])
+    page.save_again.side_effect = 'next:{}'.format
+    return page
+
+
+def note_mark(line_break: Any, marks: list[bool], *_: Any, **__: Any) -> None:
+    """Add to `marks` whether a line break is possible at this call."""
+    marks.append(line_break.is_possible)
