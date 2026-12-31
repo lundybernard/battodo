@@ -71,6 +71,14 @@ clock's local day otherwise. Every event of a cascade carries it.
 reorder the journal. The completion day is therefore a payload key of
 its own.
 
+> Amended 2026-12-31 by
+> [ADR 0064](../0064-one-field-for-the-day-of-an-entry.md): the payload
+> field `date` holds the day of an entry, on every kind of entry. A close
+> writes `date` where this design names `completed_on`, the example, the
+> reschedule and the cascade included. A record written before that keeps
+> `completed_on`. A reader takes `date`, or else `completed_on`, or else
+> the local day of `occurred_at`. `schema_version` stays `1`.
+
 **Reschedule.** The reschedule of a repeating task reads `completed_on`
 as its anchor, so the day on the event and the new `DUE` agree. A
 `TaskCompleted` that reschedules its own stream carries the `DUE`
@@ -245,6 +253,11 @@ list.
 > Amended 2026-12-22 by [ADR 0030](../0030-every-child-is-a-subtask.md):
 > no label marks the close of a subtask. `history` leaves out an old
 > close that carries the checklist marker.
+>
+> Amended 2026-12-31 by
+> [ADR 0064](../0064-one-field-for-the-day-of-an-entry.md): the day of
+> any entry is its `date`, or else its `completed_on`, or else the local
+> day of `occurred_at`.
 
 **JSON output.** `--format json` serializes the document that the text
 format lays out, as `show --format json` does.
