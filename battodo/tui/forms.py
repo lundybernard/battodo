@@ -23,7 +23,7 @@ from .form_rows import FormRows
 from .fresh_screen import bound, wait_hint
 from .held_key import KeyWait
 from .kept_keys import KeptKeys
-from .key_table import BOTTOM_ROWS, command_row, names, said, shown_key
+from .key_table import BOTTOM_ROWS, names, said, shown_key
 from .keys import FormKeys, Role
 from .labels import HEADINGS
 from .leave_question import LeaveQuestion
@@ -171,7 +171,7 @@ class FormScreen(CommandScreen):
     @property
     def _takes_all(self) -> bool:
         """Whether the command line or the help takes each key and paste."""
-        return self.is_commanding or self._help.is_open
+        return self._prompt.is_open or self._help.is_open
 
     def refuse_click(self) -> None:
         """Say that a click on the bottom row came too soon.
@@ -235,7 +235,7 @@ class FormScreen(CommandScreen):
     def _takes_command(self, key: Key) -> bool:
         """Whether a key that came to the form alone belongs to a command."""
         opens = key.key in names('command') and not self._edits
-        return self.is_commanding or opens or self._key_wait.is_command
+        return self._prompt.is_open or opens or self._key_wait.is_command
 
     def _keep_stray(self, event: Key | Paste) -> None:
         """Keep an event that did nothing, if it is a text."""
@@ -327,7 +327,7 @@ class FormScreen(CommandScreen):
                 self._quit()
             return False
         name = key_name(event)
-        if self.is_commanding:
+        if self._prompt.is_open:
             if not is_quit(event) and name not in names('save'):
                 self._type_command(event)
                 return False
@@ -436,25 +436,26 @@ class FormScreen(CommandScreen):
         name = key_name(event)
         runs = self._keys.note_command(name, event.time, types=is_text(event))
         if isinstance(event, Paste):
-            self.close_command()
+            self._prompt.close()
             self._keep_stray(event)
             self._say(said(HEADINGS['command_paste']))
             return
-        last_text = self.typed
+        last_text = self._prompt.typed
         # A command that the help does not take says so at its first Enter.
-        action = self.take_command(
-            event,
-            runs=runs or command_row(self.typed) not in self._active_commands,
+        action = self._prompt.take(
+            name,
+            event.character if event.is_printable else None,
+            runs=runs or not self._prompt.has_action,
         )
         ends = name in names('end_line')
         # The key can close the line, and the letters then did nothing.
-        if ends or last_text or self.typed:
+        if ends or last_text or self._prompt.typed:
             self.note_stray(event.time)
-        if ends and not self.is_commanding:
+        if ends and not self._prompt.is_open:
             self._keys.end_command(name)
         if action:
             self._key_wait.run_command(getattr(self, f'action_{action}'))
-        if ends and self.is_commanding:
+        if ends and self._prompt.is_open:
             # The command asks for one more Enter.
             self._drop_question()
 
@@ -518,7 +519,7 @@ class FormScreen(CommandScreen):
         The keys of the command did nothing then, so a save soon after them
         asks again.
         """
-        self.close_command()
+        self._prompt.close()
         self.note_stray(self._keys.last_time)
 
     @property

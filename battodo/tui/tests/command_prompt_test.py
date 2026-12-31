@@ -337,3 +337,17 @@ class CommandPromptTests(TestCase):
                 ret = t.prompt._refusal
 
                 t.assertEqual(ret, expected)
+
+    def test_has_action(t) -> None:
+        for label, typed, commands, expected in (
+            ('a command of the screen', 'free', ACTIONS, True),
+            ('a command of another screen', 'free', {}, False),
+            ('no command', 'text', ACTIONS, False),
+        ):
+            with t.subTest(label):
+                t.commands.return_value = commands
+                t.prompt.typed = typed
+
+                ret = t.prompt.has_action
+
+                t.assertIs(ret, expected)

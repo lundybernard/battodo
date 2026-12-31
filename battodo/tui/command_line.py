@@ -5,7 +5,6 @@ from typing import ClassVar
 
 from textual.binding import BindingType
 from textual.content import Content
-from textual.events import Key
 from textual.style import Style
 from textual.widget import Widget
 from textual.widgets import Static
@@ -45,11 +44,6 @@ class CommandScreen(FreshScreen[None]):
         """Open the command line, with no text."""
         self._prompt.open()
 
-    @property
-    def typed(self) -> str:
-        """The text of the command, also after the line closed."""
-        return self._prompt.typed
-
     def on_screen_suspend(self) -> None:
         """Close the command line: another screen takes the next key."""
         self.close_command()
@@ -71,24 +65,6 @@ class CommandScreen(FreshScreen[None]):
         if self.is_commanding:
             return None
         return super().get_focusable_widget_at(x, y)
-
-    def take_command(self, key: Key, *, runs: bool) -> str:
-        """Give a key to the command line.
-
-        Parameters
-        ----------
-        key : Key
-            The key.
-        runs : bool
-            Whether the key can run a command that has a guard.
-
-        Returns
-        -------
-        str
-            The action to run, or an empty text for none.
-        """
-        character = key.character if key.is_printable else None
-        return self._prompt.take(key.key, character, runs=runs)
 
     def _ask_command(self, line: str) -> None:
         """Open the last command again, and ask for one more Enter by `line`."""

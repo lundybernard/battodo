@@ -185,6 +185,11 @@ class CommandPrompt:
         """The command in quotes, as one line."""
         return one_line(quoted(f':{self.typed}'))
 
+    @property
+    def has_action(self) -> bool:
+        """Whether the text names a command that acts on the screen now."""
+        return bool(self._action)
+
 
 class CommandView(Protocol):
     """What shows a command line on the screen."""
