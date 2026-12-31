@@ -166,6 +166,22 @@ class UpdateCommandTests(TestCase):
             },
         )
 
+    def test_update_attributes_alone(t) -> None:
+        t.run_ok('list', 'chores', 'add', 'Refill the prescription')
+
+        t.run_ok(
+            'task',
+            'Refill the prescription',
+            'update',
+            '--attrs',
+            'status=processing',
+        )
+
+        event = Journal(t.source).events[-1]
+        t.assertEqual(event['type'], 'TaskUpdated')
+        t.assertEqual(event['payload']['delta'], {})
+        t.assertEqual(event['payload']['attrs'], {'status': 'processing'})
+
     def test_move(t) -> None:
         before = t.show(SELECTOR)
 

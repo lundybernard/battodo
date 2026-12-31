@@ -41,7 +41,8 @@ class UpdateItemTests(TestCase):
     def test_refusals(t) -> None:
         """An update that does not read or fit, or is no change, raises."""
         nothing = (
-            'nothing to update: name a field, a title, a description or a list'
+            'nothing to update: name a field, a title, a description, '
+            'a list or an attribute'
         )
         unchanged = (
             'nothing to update: the task already holds each given value'
@@ -50,11 +51,6 @@ class UpdateItemTests(TestCase):
         refused: dict[str, tuple[dict[str, Any], type[ValueError], str]] = {
             'an update that names nothing': (
                 {'selector': 'ta01ab'},
-                ValueError,
-                nothing,
-            ),
-            'a note alone, which names nothing to change': (
-                {'selector': 'ta01ab', 'note': 'A note'},
                 ValueError,
                 nothing,
             ),
@@ -208,6 +204,36 @@ class UpdateItemTests(TestCase):
                 'available: a-fielded-list, a-list, another-list',
             )
             t.assertEqual(held(source), before)
+
+    def test_attributes_alone(t) -> None:
+        """Attributes are recorded, and the list stays as it is."""
+        # Each case: the inputs beside the attributes.
+        cases: dict[str, dict[str, Any]] = {
+            'no other input': {},
+            'a value that the task holds': {'priority': '4'},
+        }
+        for name, named in cases.items():
+            with t.subTest(name):
+                source = a_source(t)
+                conf: Any = configured({'source_dir': str(source)})
+
+                update_item(
+                    conf,
+                    TODAY_MORNING,
+                    front_end='cli',
+                    selector='ta01ab',
+                    attrs='status=processing',
+                    **named,
+                )
+
+                (event,) = Journal(source).events
+                written = (source / 'a-list.md').read_text(encoding='utf-8')
+                t.assertEqual(written, A_LIST)
+                t.assertEqual(event['type'], 'TaskUpdated')
+                t.assertEqual(event['payload']['delta'], {})
+                t.assertEqual(
+                    event['payload']['attrs'], {'status': 'processing'}
+                )
 
     def test_new_title(t) -> None:
         """A new title goes on the line before the fields."""

@@ -184,8 +184,8 @@ class WriteRefusalOrderTests(TestCase):
             nothing = Refusal(
                 'nothing named',
                 {},
-                'nothing to update: name a field, a title, a description or '
-                'a list',
+                'nothing to update: name a field, a title, a description, '
+                'a list or an attribute',
             )
             texts = [*TITLE_RULES, DESCRIPTION]
 

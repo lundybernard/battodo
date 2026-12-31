@@ -415,9 +415,21 @@ class UpdateTests(TestCase):
 
                 t.assertIs(ret, sentinel.fields)
 
+        with t.subTest('attributes alone: the same'):
+            edit.reset_mock()
+            moved.reset_mock()
+            edit.return_value.empty = True
+            moved.return_value = False
+            t.up._attrs = {'a_key': 'a value'}
+
+            ret = t.up._checked
+
+            t.assertIs(ret, sentinel.fields)
+
         with t.subTest('no edit and no move: refused'):
             edit.return_value.empty = True
             moved.return_value = False
+            t.up._attrs = {}
 
             with t.assertRaises(RefusalError) as unchanged:
                 _ = t.up._checked
@@ -494,8 +506,8 @@ class UpdateTests(TestCase):
 
             t.assertEqual(
                 ret,
-                'nothing to update: name a field, a title, a description '
-                'or a list',
+                'nothing to update: name a field, a title, a description, '
+                'a list or an attribute',
             )
 
         with t.subTest('a value named: the task holds it'):

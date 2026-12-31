@@ -153,6 +153,39 @@ class UpdateItemTests(TestCase):
         t.assertEqual(ret, expected)
 
     @given(st.data())
+    def test_attributes_alone(t, data: st.DataObject) -> None:
+        lists = data.draw(source_lists())
+        selector = data.draw(list_selectors(lists))
+        found = sought(lists, selector)
+        given = data.draw(supplied_attributes())
+        before = Source(lists, None, [])
+        expected = foreseen(
+            updated,
+            before,
+            found,
+            None,
+            {},
+            None,
+            given,
+            None,
+            selector,
+            False,
+        )
+
+        with written(before) as directory:
+            conf = configuration(directory)
+            ret = observed(
+                update_item,
+                conf,
+                directory,
+                selector=selector,
+                attrs=given.text,
+                note=given.note,
+            )
+
+        t.assertEqual(ret, expected)
+
+    @given(st.data())
     def test_move(t, data: st.DataObject) -> None:
         lists = data.draw(source_lists())
         selector = data.draw(list_selectors(lists))
@@ -396,8 +429,9 @@ def updated(
     A description named replaces its description lines, and an empty
     one clears them. An effort, a due date, a repeat or tags of None clear
     the field. A field value, a title or a description that the task holds
-    is no change, and so is a clear of a field it does not carry. A task
-    with no id is given one.
+    is no change, and so is a clear of a field it does not carry. An
+    update with no change records its attributes, and refuses without
+    them. A task with no id is given one.
     The event carries the attributes. A top-level task bound for another
     list takes its whole block there, last in the open section. An open
     task refuses the subtasks of a reopen. With `reopen` False, only the id
@@ -448,11 +482,12 @@ def updated(
     # The list counts only where it moves the task.
     target = None if list_name is None else list_file(before, list_name)
     moves = target is not None and target != reached(found)[0]
-    if not values and title is None and lines is None and not moves:
+    changes = values or moves or (title, lines) != (None, None)
+    if not changes and not attrs:
         if unnamed:
             raise RefusalError(
-                'nothing to update: name a field, a title, a description or '
-                'a list'
+                'nothing to update: name a field, a title, a description, '
+                'a list or an attribute'
             )
         raise RefusalError(
             'nothing to update: the task already holds each given value'
