@@ -87,7 +87,7 @@ class Journal:
     def _records(self) -> list[tuple[int, dict[str, Any] | None]]:
         """The number and the event of each line that is not blank."""
         return [
-            (number, _event(line))
+            (number, decode_event(line))
             for number, line in enumerate(self.text.splitlines(), start=1)
                 if line.strip()
         ]  # fmt: skip
@@ -322,7 +322,7 @@ class Journal:
         open. The records are then in a file that has no name, so the write
         is an error that names the path.
         """
-        lines = ''.join(f'{dumps(record)}\n' for record in records)
+        lines = ''.join(f'{encode_event(record)}\n' for record in records)
         write_all(handle, self._lead + lines)
         fsync(handle.fileno())
         if not samestat(fstat(handle.fileno()), self.path.stat()):
@@ -334,7 +334,7 @@ class Journal:
         return '\n' if self.text and not self.text.endswith('\n') else ''
 
 
-def _event(line: str) -> dict[str, Any] | None:
+def decode_event(line: str) -> dict[str, Any] | None:
     """The event that a line of the journal holds, or None without one.
 
     An event is an object with a stream and a time that has an offset.
@@ -349,6 +349,11 @@ def _event(line: str) -> dict[str, Any] | None:
     if occurred_at.tzinfo and 'stream_id' in event:
         return event
     return None
+
+
+def encode_event(event: dict[str, Any]) -> str:
+    """The line of the journal that holds the event, without its line end."""
+    return dumps(event)
 
 
 class Event(NamedTuple):

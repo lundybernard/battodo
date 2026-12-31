@@ -534,3 +534,43 @@ pixi run -- scripts/import_lists.py <source> --write --backup <new-dir>
 - After a stop during the write, run again with a new backup directory. If
   that run refuses the journal, restore the backup first: delete `.journal/`
   in the source, then copy the backup over it.
+
+### Moving the day of old records to `date`
+
+A close from before `date` holds its day in the payload key `completed_on`
+([ADR 0064](docs/decisions/0064-one-field-for-the-day-of-an-entry.md)). The
+owner of a source runs this script one time to rename the key. Do the dry run
+first. It prints how many records change and writes nothing:
+
+```bash
+pixi run -- scripts/migrate_day_key.py <source>
+pixi run -- scripts/migrate_day_key.py <source> --write --backup <new-dir>
+```
+
+Before the write, make sure of three conditions:
+
+- Every host that reads the journal runs a btodo that knows `date`. An older
+  one shows the day of the write in place of the day of a close.
+- Nothing writes to the source during the run. The script holds the lock of
+  the source, but an editor or a sync tool takes no lock.
+- The file sync is idle, and the journal is the same on every host. Write down
+  its digest. Then pause the file sync on every host until you have checked the
+  new journal.
+
+Do the run on one host only. Keep the backup, and each other copy of the
+source, below a directory that only you can read.
+
+The script changes only that key. It names each line that it cannot change,
+and leaves that line as it is. It copies the directory `.journal/` to the
+backup first, and it checks the new journal after the write. Where the check
+fails, it puts the backup back. It keeps a journal that fails this check in the
+backup directory, under the name `log.jsonl.failed`. A second run changes
+nothing.
+
+To go back:
+
+1. Pause the file sync on every host first.
+2. Check that the backup is complete: its digest is that of the journal before
+   the run.
+3. Copy `log.jsonl` from the backup over `.journal/log.jsonl`. Do not keep the
+   old file time. The copy loses each record that btodo wrote after the run.

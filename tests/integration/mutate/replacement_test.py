@@ -16,6 +16,14 @@ class ReplacementTests(TestCase):
         t.path = t.source / 'a-list.md'
         t.path.write_text('the old text\n', encoding='utf-8')
 
+    def test_errors(t) -> None:
+        """A byte that is not UTF-8 stays as it is."""
+        text = b'a text \xff\r\n'.decode(errors='surrogateescape')
+
+        Replacement(t.path, text, errors='surrogateescape').write()
+
+        t.assertEqual(t.path.read_bytes(), b'a text \xff\r\n')
+
     def test_write(t) -> None:
         with t.subTest('the file takes the text, and no other file stays'):
             with t.path.open(encoding='utf-8') as reader:

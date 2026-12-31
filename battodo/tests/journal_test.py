@@ -20,7 +20,8 @@ from ..journal import (
     SCHEMA_VERSION,
     Event,
     Journal,
-    _event,
+    decode_event,
+    encode_event,
     new_task_id,
 )
 
@@ -49,11 +50,11 @@ class NewTaskIdTests(TestCase):
         t.assertNotEqual(ids, another)
 
 
-class EventTests(TestCase):
-    """Unit tests for battodo.journal._event."""
+class DecodeEventTests(TestCase):
+    """Unit tests for battodo.journal.decode_event."""
 
     def test_object(t) -> None:
-        ret = _event(json.dumps(EVENT))
+        ret = decode_event(json.dumps(EVENT))
         t.assertEqual(ret, EVENT)
 
     def test_unreadable_line(t) -> None:
@@ -72,8 +73,17 @@ class EventTests(TestCase):
         }
         for name, line in cases.items():
             with t.subTest(f'{name}: none'):
-                ret = _event(line)
+                ret = decode_event(line)
                 t.assertIsNone(ret)
+
+
+class EncodeEventTests(TestCase):
+    """Unit tests for battodo.journal.encode_event."""
+
+    def test_line(t) -> None:
+        ret = encode_event({'seq': 1, 'payload': {'title': 'caf\u00e9'}})
+
+        t.assertEqual(ret, r'{"seq": 1, "payload": {"title": "caf\u00e9"}}')
 
 
 class JournalTests(TestCase):
@@ -161,9 +171,9 @@ class JournalTests(TestCase):
         ret = t.journal.unreadable
         t.assertEqual(ret, '1, 4')
 
-    @patch(f'{SRC}._event', autospec=True)
-    def test__records(t, _event: MagicMock) -> None:
-        _event.side_effect = [{'seq': 1}, None]
+    @patch(f'{SRC}.decode_event', autospec=True)
+    def test__records(t, decode_event: MagicMock) -> None:
+        decode_event.side_effect = [{'seq': 1}, None]
 
         with t.subTest('each line that is not blank, by its number'):
             t.journal.text = 'a record\n\na cut record'
@@ -172,11 +182,12 @@ class JournalTests(TestCase):
 
             t.assertEqual(ret, [(1, {'seq': 1}), (3, None)])
             t.assertEqual(
-                _event.mock_calls, [call('a record'), call('a cut record')]
+                decode_event.mock_calls,
+                [call('a record'), call('a cut record')],
             )
 
         with t.subTest('empty text holds no records'):
-            _event.reset_mock()
+            decode_event.reset_mock()
             t.journal.__dict__.pop('_records', None)
             t.journal.text = ''
 

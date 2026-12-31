@@ -673,7 +673,7 @@ must exist; the searched paths (3, 4) are optional.
 
 Every event that a write command adds to the history stores a writer name.
 The item is `actor`, or `BATTODO_ACTOR`. Unset, btodo stores the account
-name of the process. The history file is never rewritten, so that name is
+name of the process. btodo never rewrites the history file, so that name is
 permanent, also in each synced or committed copy.
 
 - When you run under a person's account, the person sets `BATTODO_ACTOR`
