@@ -1,4 +1,4 @@
-"""The pane of one task: a widget module, as `screens.py` is."""
+"""The pane of one task: a widget module, as `app.py` is."""
 
 from collections.abc import Callable, Mapping
 from functools import partial

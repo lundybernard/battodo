@@ -5,11 +5,11 @@ from unittest import TestCase
 from textual.style import Style
 from textual.visual import RenderOptions
 
-from battodo.tui.screens import CellRow
+from battodo.tui.line_list import CellRow
 
 
 class CellRowTests(TestCase):
-    """Tests for battodo.tui.screens.CellRow."""
+    """Tests for battodo.tui.line_list.CellRow."""
 
     def setUp(t) -> None:
         t.row = CellRow(('12345.67', '3.0', '8', 'A [b]title[/b]', 'x' * 20))

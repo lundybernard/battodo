@@ -1,4 +1,4 @@
-"""The pane of the help of a page: a widget module, as `screens.py` is."""
+"""The pane of the help of a page: a widget module, as `app.py` is."""
 
 from collections.abc import Mapping
 from typing import ClassVar, Literal

@@ -1,4 +1,4 @@
-"""The text of one task: a widget module, as `screens.py` is."""
+"""The text of one task: a widget module, as `app.py` is."""
 
 from collections.abc import Sequence
 from math import inf

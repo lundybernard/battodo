@@ -1,4 +1,4 @@
-"""The pane of the history of one task: a widget module, as `screens.py` is."""
+"""The pane of the history of one task: a widget module, as `app.py` is."""
 
 from collections.abc import Iterable, Iterator, Mapping
 from typing import ClassVar, Literal

@@ -10,7 +10,7 @@ from textual.geometry import Offset, Region
 
 from battodo.lock import SourceLock
 from battodo.tui.app import TodoApp
-from battodo.tui.screens import LineList
+from battodo.tui.line_list import LineList
 from tests.pinned_keys import quick_tick
 from tests.sources import source_dir, write
 

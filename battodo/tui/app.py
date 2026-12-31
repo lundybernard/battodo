@@ -1,4 +1,4 @@
-"""The Textual app of the terminal UI: a widget module, as `screens.py` is."""
+"""The Textual app of the terminal UI: a widget module."""
 
 from collections.abc import Callable
 from functools import partial

@@ -27,12 +27,12 @@ WIDGET_MODULES = (
     'fresh_screen',
     'help_pane',
     'history_pane',
+    'line_list',
     'line_pane',
     'page_message',
     'page_screen',
     'pane_screen',
     'question_screen',
-    'screens',
     'task_pane',
     'task_text',
 )
@@ -98,10 +98,10 @@ class TextualImportTests(TestCase):
                     'battodo.tui.form_box',
                     'battodo.tui.form_field',
                     'battodo.tui.forms',
+                    'battodo.tui.line_list',
                     'battodo.tui.page_screen',
                     'battodo.tui.pane_screen',
                     'battodo.tui.question_screen',
-                    'battodo.tui.screens',
                     'battodo.tui.task_pane',
                 },
             ),
@@ -112,6 +112,10 @@ class TextualImportTests(TestCase):
             (
                 'battodo.tui.history_pane',
                 {'battodo.tui.pane_screen', 'battodo.tui.task_pane'},
+            ),
+            (
+                'battodo.tui.line_list',
+                {'battodo.tui.line_pane', 'battodo.tui.pane_screen'},
             ),
             (
                 'battodo.tui.line_pane',
@@ -138,20 +142,16 @@ class TextualImportTests(TestCase):
                     'battodo.tui.forms',
                     'battodo.tui.help_pane',
                     'battodo.tui.history_pane',
+                    'battodo.tui.line_list',
                     'battodo.tui.line_pane',
                     'battodo.tui.pane_screen',
                     'battodo.tui.question_screen',
-                    'battodo.tui.screens',
                     'battodo.tui.task_pane',
                     'battodo.tui.task_text',
                 },
             ),
             ('battodo.tui.pane_screen', {'battodo.tui.app'}),
             ('battodo.tui.question_screen', {'battodo.tui.app'}),
-            (
-                'battodo.tui.screens',
-                {'battodo.tui.line_pane', 'battodo.tui.pane_screen'},
-            ),
             (
                 'battodo.tui.task_pane',
                 {

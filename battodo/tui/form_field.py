@@ -1,4 +1,4 @@
-"""One field of a form, with its label: a widget module, as `screens.py` is."""
+"""One field of a form, with its label: a widget module, as `app.py` is."""
 
 from collections.abc import Callable
 from itertools import accumulate

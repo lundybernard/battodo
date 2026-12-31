@@ -9,7 +9,7 @@ from unittest import IsolatedAsyncioTestCase
 
 from battodo.lock import SourceLock
 from battodo.tui.app import TodoApp
-from battodo.tui.screens import LineList
+from battodo.tui.line_list import LineList
 from tests.pinned_keys import PINNED, pin_keys, quick_tick
 from tests.sources import source_dir, write
 

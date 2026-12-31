@@ -346,12 +346,12 @@ omit = [
     "battodo/tui/fresh_screen.py",
     "battodo/tui/help_pane.py",
     "battodo/tui/history_pane.py",
+    "battodo/tui/line_list.py",
     "battodo/tui/line_pane.py",
     "battodo/tui/page_message.py",
     "battodo/tui/page_screen.py",
     "battodo/tui/pane_screen.py",
     "battodo/tui/question_screen.py",
-    "battodo/tui/screens.py",
     "battodo/tui/task_pane.py",
     "battodo/tui/task_text.py",
 ]

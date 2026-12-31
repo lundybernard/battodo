@@ -22,6 +22,7 @@ from battodo.tui.edit import Edit
 from battodo.tui.form_page import AdditionPage, AnnotationPage, EditPage
 from battodo.tui.history_event import HistoryEvent
 from battodo.tui.history_page import HistoryPage
+from battodo.tui.line_list import CellRow
 from battodo.tui.models import (
     COLUMNS,
     HomePage,
@@ -32,7 +33,6 @@ from battodo.tui.models import (
 from battodo.tui.question_page import QuestionPage
 from battodo.tui.reopen_page import ReopenPage
 from battodo.tui.reopening import Reopening
-from battodo.tui.screens import CellRow
 from battodo.tui.session import Answer, History, Note
 from battodo.tui.task_page import (
     OutlineLine,
@@ -399,7 +399,7 @@ class CursorPositionTests(TestCase):
 
 
 class CellRowTests(TestCase):
-    """Property tests for battodo.tui.screens.CellRow."""
+    """Property tests for battodo.tui.line_list.CellRow."""
 
     @given(
         st.lists(TEXTS, min_size=len(COLUMNS), max_size=len(COLUMNS)),

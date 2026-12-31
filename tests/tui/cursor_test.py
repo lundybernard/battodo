@@ -17,7 +17,7 @@ from .form_fields import fill, manage, no_burst, send
 
 
 class CursorTests(IsolatedAsyncioTestCase):
-    """End-to-end tests for battodo.tui.screens.LineList."""
+    """End-to-end tests for battodo.tui.line_list.LineList."""
 
     def setUp(t) -> None:
         no_burst(t)

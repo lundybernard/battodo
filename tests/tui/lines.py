@@ -6,8 +6,8 @@ collecting it.
 
 from textual.app import App
 
+from battodo.tui.line_list import LineList
 from battodo.tui.models import COLUMNS, TaskLine
-from battodo.tui.screens import LineList
 
 # The title is the one column without a width, whatever its heading.
 _TITLE = [column.width for column in COLUMNS].index(None)

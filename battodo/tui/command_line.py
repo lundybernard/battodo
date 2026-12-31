@@ -1,4 +1,4 @@
-"""The command line of a screen: a widget module, as `screens.py` is."""
+"""The command line of a screen: a widget module, as `app.py` is."""
 
 from collections.abc import Callable, Mapping
 from typing import ClassVar

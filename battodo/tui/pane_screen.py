@@ -20,11 +20,11 @@ from .help_pane import HelpPane
 from .history_pane import HistoryPane
 from .key_table import BOTTOM_ROWS, names, said
 from .labels import HEADINGS
+from .line_list import LineList
 from .line_pane import HomePane, ListPane
 from .outcome import Outcome
 from .page_message import HelpAsked, LastTickAsked, Request
 from .page_screen import Banner, KeyFooter
-from .screens import LineList
 from .session import Session
 from .task_page import Block
 from .task_pane import TaskPane

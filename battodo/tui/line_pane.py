@@ -12,6 +12,7 @@ from textual.widgets import Static
 from .addition import Addition
 from .key_table import said
 from .labels import HEADINGS
+from .line_list import CellRow, LineList
 from .models import (
     COLUMNS,
     HomePage,
@@ -24,7 +25,6 @@ from .models import (
 from .outcome import Outcome
 from .page_message import AddAsked, ManageAsked, Request
 from .page_screen import Banner
-from .screens import CellRow, LineList
 from .session import Answer, Session
 from .task_page import TaskPage
 from .task_pane import TaskPane

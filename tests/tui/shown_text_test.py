@@ -10,8 +10,8 @@ from textual.widgets.option_list import Option
 from battodo.conf import get_config
 from battodo.lib import get_view
 from battodo.present import View
+from battodo.tui.line_list import LineList, LineOption
 from battodo.tui.models import ListLine
-from battodo.tui.screens import LineList, LineOption
 from tests.environment import NOW
 from tests.journals import ENVELOPE, a_record, write_journal
 from tests.sources import source_dir, write

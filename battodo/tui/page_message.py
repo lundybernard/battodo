@@ -1,4 +1,4 @@
-"""What a page asks of the program: a widget module, as `screens.py` is.
+"""What a page asks of the program: a widget module, as `app.py` is.
 
 Textual names a handler after the class of the message and what holds it, so
 no screen holds one of these, and a page of any class can post them.

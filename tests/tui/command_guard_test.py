@@ -15,7 +15,7 @@ from textual.widget import Widget
 from battodo.lock import SourceLock
 from battodo.tui.app import TodoApp
 from battodo.tui.key_table import COMMANDS, Command
-from battodo.tui.screens import LineList
+from battodo.tui.line_list import LineList
 from tests.pinned_keys import quick_tick, show_entries
 from tests.sources import source_dir, write
 

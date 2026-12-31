@@ -12,7 +12,7 @@ from textual.widgets import Input
 from battodo.lib import RefusalError, add_item
 from battodo.lock import SourceLock
 from battodo.tui.app import TodoApp
-from battodo.tui.screens import LineList
+from battodo.tui.line_list import LineList
 from tests.sources import fault_after_write, write
 
 from .apps import cursor, shown, todo_app

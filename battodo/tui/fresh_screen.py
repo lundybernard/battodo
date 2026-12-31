@@ -1,4 +1,4 @@
-"""What every screen has: a widget module, as `screens.py` is."""
+"""What every screen has: a widget module, as `app.py` is."""
 
 from math import inf
 from time import monotonic

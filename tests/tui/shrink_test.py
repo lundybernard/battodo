@@ -215,7 +215,7 @@ class FooterTests(IsolatedAsyncioTestCase):
 
 
 class LineListTests(IsolatedAsyncioTestCase):
-    """End-to-end tests for battodo.tui.screens.LineList."""
+    """End-to-end tests for battodo.tui.line_list.LineList."""
 
     async def test_read_again(t) -> None:
         app = todo_app(t, long_source(t), top='60')

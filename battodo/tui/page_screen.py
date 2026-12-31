@@ -1,6 +1,6 @@
 """The parts that the screens of the terminal UI share.
 
-This is a widget module, as `screens.py` is.
+This is a widget module, as `app.py` is.
 """
 
 from collections.abc import Iterable, Iterator, Mapping

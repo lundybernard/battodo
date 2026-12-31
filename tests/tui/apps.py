@@ -18,7 +18,7 @@ from textual.widget import Widget
 
 from battodo.conf import get_config
 from battodo.tui.app import TodoApp
-from battodo.tui.screens import LineList
+from battodo.tui.line_list import LineList
 from battodo.tui.session import Session
 from battodo.tui.tests.pinned_labels import pin_labels
 from tests.config_files import enter_search_dirs

@@ -7,7 +7,7 @@ from unittest.mock import patch
 from rich.style import Style
 from textual.events import Click
 
-from battodo.tui.screens import LineList
+from battodo.tui.line_list import LineList
 from tests.sources import source_dir, write
 
 from .apps import action_of, cursor, shown, todo_app, toned

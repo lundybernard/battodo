@@ -1,4 +1,4 @@
-"""The question before a write: a widget module, as `screens.py` is."""
+"""The question before a write: a widget module, as `app.py` is."""
 
 from typing import ClassVar
 

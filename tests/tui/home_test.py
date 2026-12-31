@@ -10,7 +10,7 @@ from textual.events import Key
 from battodo.tui.app import TodoApp
 from battodo.tui.forms import FormScreen
 from battodo.tui.fresh_screen import MessageRow
-from battodo.tui.screens import LineList
+from battodo.tui.line_list import LineList
 from tests.journals import ENVELOPE, a_list, an_import, write_journal
 from tests.sources import empty_dir, source_dir, write
 

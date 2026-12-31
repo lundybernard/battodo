@@ -17,12 +17,12 @@ from battodo.tui.closing import Closing
 from battodo.tui.help_page import HelpPage
 from battodo.tui.help_pane import HelpPane
 from battodo.tui.history_pane import HistoryPane
+from battodo.tui.line_list import LineList
 from battodo.tui.line_pane import HomePane, ListPane
 from battodo.tui.models import TaskKey
 from battodo.tui.outcome import Outcome
 from battodo.tui.page_message import Request, Ticked
 from battodo.tui.pane_screen import _COMMANDS, PaneScreen, _Pane
-from battodo.tui.screens import LineList
 from battodo.tui.session import Session
 from battodo.tui.task_page import Block
 from battodo.tui.task_pane import TaskPane
