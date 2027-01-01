@@ -28,8 +28,13 @@ stands for; its component ADRs take the following numbers.
 | [0031](0031-history-file-marks-a-source.md) | The history file marks a source | Accepted |
 | [0032](0032-commands-by-task-and-list.md) | The commands stand under the task or the list they act on | Accepted |
 | [0033](0033-source-dir-at-the-top-level.md) | `source_dir` is a top-level configuration item | Accepted |
-| [0034](0034-library-door/) | Library door (components 0035–0041) | Accepted |
+| [0034](0034-library-door/) | Library door (components 0035–0041, 0043–0046, 0048, 0049, 0051–0058, 0062) | Accepted |
 | [0042](0042-parked-state-of-a-list-is-a-field.md) | The parked state of a list is a field | Accepted |
+| [0047](0047-control-characters-stop-at-the-door.md) | Control characters stop at the door and at the output | Accepted |
+| [0050](0050-help-reads-the-bindings-of-the-page.md) | The help page reads the bindings of the page and the key table | Accepted |
+| [0059](0059-the-bottom-row-is-a-table-of-actions.md) | The bottom row is a table of actions per screen | Accepted |
+| [0060](0060-the-help-of-a-form-is-a-panel-in-the-form.md) | The help of a form is a panel in the form, not a screen | Accepted |
+| [0061](0061-a-page-is-a-pane-that-one-plain-screen-holds.md) | A page is a pane that one plain screen holds | Accepted |
 | [0063](0063-update-takes-a-day.md) | update takes a day, and records attributes alone | Accepted |
 | [0064](0064-one-field-for-the-day-of-an-entry.md) | One field, `date`, holds the day of an entry | Accepted |
 | [0065](0065-note-takes-a-day.md) | A note takes a day | Accepted |

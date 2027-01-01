@@ -25,9 +25,9 @@ from .empty_input_cli_test import (
 
 # Each line break that ends a task line when its list is read again.
 LINE_ENDS = ('\n', '\r', '\r\n')
-# U+2028 LINE SEPARATOR and U+0085 NEXT LINE. `str.splitlines` ends a line at
-# each, and the reader of a list does not.
-OTHER_LINE_ENDS = ('\u2028', '\x85')
+# U+2028 LINE SEPARATOR and U+2029 PARAGRAPH SEPARATOR. `str.splitlines` ends a
+# line at each, and the reader of a list does not.
+OTHER_LINE_ENDS = ('\N{LINE SEPARATOR}', '\N{PARAGRAPH SEPARATOR}')
 # Each field that the reader of a list knows.
 KNOWN_FIELDS = (
     'P',

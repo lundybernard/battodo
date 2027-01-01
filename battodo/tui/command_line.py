@@ -1,0 +1,134 @@
+"""The command line of a screen: a widget module, as `app.py` is."""
+
+from collections.abc import Callable, Mapping
+from typing import ClassVar, Final
+
+from textual.binding import BindingType
+from textual.content import Content
+from textual.style import Style
+from textual.widget import Widget
+from textual.widgets import Static
+
+from .command_prompt import CLICK, CommandPrompt
+from .fresh_screen import FreshScreen, bound
+
+
+class CommandScreen(FreshScreen[None]):
+    """A screen where `:` opens a command line.
+
+    Parameters
+    ----------
+    commands : Callable[[], Mapping[str, str]]
+        Gives the action of each row of `COMMANDS` that acts on the screen
+        now. The screen can change them while the line is open.
+    hint : Callable[[], str]
+        Gives the row of `HEADINGS` that names these commands.
+    """
+
+    BINDINGS: ClassVar[list[BindingType]] = [bound('command', 'command')]
+    # Whether the screen stays after its write is done.
+    stays = False
+
+    def __init__(
+        self,
+        commands: Callable[[], Mapping[str, str]],
+        hint: Callable[[], str],
+    ) -> None:
+        super().__init__()
+        self._command_line = CommandLine()
+        self._prompt: Final = CommandPrompt(
+            self._command_line, self._message_row.say, commands, hint
+        )
+
+    def action_command(self) -> None:
+        """Open the command line, with no text."""
+        self._prompt.open()
+
+    def on_screen_suspend(self) -> None:
+        """Close the command line: another screen takes the next key."""
+        self.close_command()
+
+    def close_command(self) -> None:
+        """Close the command line, and run nothing."""
+        self._prompt.close()
+
+    @property
+    def is_commanding(self) -> bool:
+        """Whether the command line is open, so that it takes each key."""
+        return self._prompt.is_open
+
+    def get_focusable_widget_at(self, x: int, y: int) -> Widget | None:
+        """The widget that a click gives the focus, or None in a command.
+
+        Textual moves the focus before the open command line gets the click.
+        """
+        if self.is_commanding:
+            return None
+        return super().get_focusable_widget_at(x, y)
+
+    def _ask_command(self, line: str) -> None:
+        """Open the last command again, and ask for one more Enter by `line`."""
+        self._prompt.ask(line)
+
+
+class CommandLine(Static):
+    """The command that the user types, over the message row.
+
+    It never has the focus: the program gives each key to its `CommandPrompt`,
+    so no key takes another way and passes an earlier one. While it shows, it
+    takes each click, so none of them acts on the screen.
+    """
+
+    _typed = ''
+    # What shows behind the cursor.
+    _hint = ''
+
+    def __init__(self) -> None:
+        super().__init__(id='command')
+        self.display = False
+
+    def show(self, typed: str, hint: str) -> None:
+        """Show the line with a text, and a hint behind its cursor."""
+        self._typed = typed
+        self._hint = hint
+        self.refresh()
+        self.display = True
+        self.capture_mouse()
+
+    def hide(self) -> None:
+        """Hide the line, so that the message row shows again."""
+        self.display = False
+        self.release_mouse()
+
+    def on_mouse_release(self) -> None:
+        """Take the mouse again, if the line is still open.
+
+        Textual gives the mouse back when it removes the page of a write, and
+        the line of the page below can be open by then.
+        """
+        if self.display:
+            self.capture_mouse()
+
+    def on_click(self) -> None:
+        """Send a key that closes the line, behind the keys that wait."""
+        self.app.simulate_key(CLICK)
+
+    def render(self) -> Content:
+        """The text and the cursor, and a hint behind them."""
+        return Content.assemble(
+            ':', self._end, (' ', Style(reverse=True)), (self._hint, 'dim')
+        )
+
+    @property
+    def _end(self) -> str:
+        """The end of the text, as much as the row has room for."""
+        end = self._typed[-self._room :]
+        # A character can take two cells.
+        while Content(end).cell_length > self._room:
+            end = end[1:]
+        return end
+
+    @property
+    def _room(self) -> int:
+        """The cells for the text: the `:` and the cursor take one each."""
+        return max(self.content_size.width - 2, 1)

@@ -4,6 +4,7 @@ from json import dumps
 from typing import Any
 
 from ..history import HistoryEntry, TaskHistory
+from ..shown_text import shown_lines
 
 # The text form of a history indents each level by two spaces.
 _INDENT = '  '
@@ -18,7 +19,7 @@ class HistoryView:
     @property
     def text(self) -> str:
         """The header, then each entry. Without a trailing newline."""
-        return '\n'.join([self._header, *self._entry_lines])
+        return shown_lines([self._header, *self._entry_lines])
 
     @property
     def _header(self) -> str:

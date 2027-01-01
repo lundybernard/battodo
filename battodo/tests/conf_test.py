@@ -9,8 +9,10 @@ from zoneinfo import ZoneInfoNotFoundError
 from ..conf import (
     CONFIG_FILE_ENV_VAR,
     ConfigFile,
+    FileSource,
     Namespace,
     RefusalError,
+    TomlSource,
     current_time,
     get_config,
     time_zone,
@@ -224,8 +226,9 @@ class ConfigFileTests(TestCase):
             project.is_file.assert_not_called()
             user.is_file.assert_not_called()
 
+    @patch(f'{SRC}.FileSource', autospec=True)
     @patch(f'{SRC}.TomlSource', autospec=True)
-    def test_source(t, TomlSource):
+    def test_source(t, TomlSource, FileSource):
         with t.subTest('no file, no source'):
             t.cf._path = None
 
@@ -240,7 +243,10 @@ class ConfigFileTests(TestCase):
 
             ret = cf.source
 
-            t.assertEqual(ret, TomlSource.return_value)
+            t.assertEqual(ret, FileSource.return_value)
+            FileSource.assert_called_once_with(
+                '/project/battodo.toml', TomlSource.return_value
+            )
             TomlSource.assert_called_with(
                 '/project/battodo.toml',
                 config_env=None,
@@ -248,16 +254,76 @@ class ConfigFileTests(TestCase):
             )
 
         with t.subTest('a file the user named must exist'):
+            FileSource.reset_mock()
             cf = ConfigFile('/given.toml', config_env='test')
 
             ret = cf.source
 
-            t.assertEqual(ret, TomlSource.return_value)
+            t.assertEqual(ret, FileSource.return_value)
+            FileSource.assert_called_once_with(
+                '/given.toml', TomlSource.return_value
+            )
             TomlSource.assert_called_with(
                 '/given.toml',
                 config_env='test',
                 missing_file_option='error',
             )
+
+
+class FileSourceTests(TestCase):
+    """Unit tests for battodo.conf.FileSource."""
+
+    def setUp(t) -> None:
+        t.toml = Mock(spec_set=TomlSource, _raw_data={'battodo': {}})
+        t.file_source = FileSource('/given.toml', t.toml)
+
+    def test_get(t) -> None:
+        with t.subTest('default parameters'):
+            ret = t.file_source.get('item')
+
+            t.assertIs(ret, t.toml.get.return_value)
+            t.toml.get.assert_called_once_with('item', path=None)
+
+        with t.subTest('the value that the file gives'):
+            t.toml.reset_mock()
+
+            ret = t.file_source.get('item', path='battodo.view')
+
+            t.assertIs(ret, t.toml.get.return_value)
+            t.toml.get.assert_called_once_with('item', path='battodo.view')
+
+        for label, error in (
+            ('raises RefusalError when batconf finds no default', KeyError),
+            ('raises RefusalError when the default is no text', TypeError),
+        ):
+            with t.subTest(label):
+                t.toml.reset_mock()
+                t.toml.get.side_effect = error('batconf')
+
+                with t.assertRaises(RefusalError) as caught:
+                    t.file_source.get('item')
+
+                t.assertEqual(
+                    str(caught.exception),
+                    "'/given.toml' names no environment: set default_env in "
+                    'its table [batconf]',
+                )
+
+        with t.subTest('returns None when the file is empty'):
+            t.toml.reset_mock(side_effect=True)
+            t.toml._raw_data = {}
+
+            ret = t.file_source.get('item')
+
+            t.assertIsNone(ret)
+
+        with t.subTest('reads the file when batconf lacks the private name'):
+            t.toml.reset_mock()
+            del t.toml._raw_data
+
+            ret = t.file_source.get('item')
+
+            t.assertIs(ret, t.toml.get.return_value)
 
 
 class CurrentTimeTests(TestCase):

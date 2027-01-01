@@ -1,13 +1,55 @@
-"""Property tests for SuppliedAttributes."""
+"""Property tests for the values that a caller supplies."""
 
 from unittest import TestCase
 
 from hypothesis import given
 from hypothesis import strategies as st
 
-from battodo.supplied import SuppliedAttributes
+from battodo.refusal import RefusalError
+from battodo.supplied import SuppliedAttributes, SuppliedDescription
+from battodo.supplied.text import LineText
 
 from .mutate.inputs import ATTRIBUTE_KEY, attribute_values
+
+PLAIN = st.text(st.characters(exclude_categories=['Cc']))
+CONTROL = st.characters(categories=['Cc'])
+
+
+class LineTextTests(TestCase):
+    """Property tests for battodo.supplied.text.LineText."""
+
+    @given(PLAIN)
+    def test_plain_text(t, text: str) -> None:
+        ret = LineText('a name', text, 'a_field').checked
+        t.assertEqual(ret, text)
+
+    @given(PLAIN, CONTROL, PLAIN)
+    def test_control_character(
+        t, before: str, control: str, after: str
+    ) -> None:
+        text = LineText('a name', f'{before}{control}{after}', 'a_field')
+
+        with t.assertRaises(RefusalError) as caught:
+            _ = text.checked
+
+        # The refusal goes to a terminal.
+        t.assertTrue(str(caught.exception).isprintable())
+
+
+class SuppliedDescriptionTests(TestCase):
+    """Property tests for battodo.supplied.SuppliedDescription."""
+
+    @given(PLAIN, CONTROL.filter(lambda control: control != '\n'), PLAIN)
+    def test_control_character(
+        t, before: str, control: str, after: str
+    ) -> None:
+        line = f'{before}{control}{after}'
+        description = SuppliedDescription(f'A line.\n{line}\nA line.')
+
+        with t.assertRaises(RefusalError) as caught:
+            _ = description.lines
+
+        t.assertTrue(str(caught.exception).isprintable())
 
 
 class SuppliedAttributesTests(TestCase):

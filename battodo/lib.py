@@ -24,9 +24,9 @@ source. No other function checks `actor`.
 
 Every code path a UI executes runs through this module. The names its
 own input handling needs are re-exported here: the periods, the count
-check, the type of `front_end`, and the refusals. Layout and startup
-wiring stay out: a UI imports the presenters from `present`, and its
-logging configuration from `logconf`.
+check, the word that clears a field, the type of `front_end`, and the
+refusals. Layout and startup wiring stay out: a UI imports the presenters
+from `present`, and its logging configuration from `logconf`.
 
 Each function that writes holds the lock of the source from its first
 read to its last write, and raises LockedError where another process
@@ -48,6 +48,7 @@ from .lock import LockedError, SourceLock
 from .mutate import (
     Addition,
     Backfill,
+    LastSubtask,
     ListCreation,
     ListUpdate,
     Reopen,
@@ -60,6 +61,7 @@ from .receipt import (
     TaskReceipt,
 )
 from .refusal import (
+    LastSubtaskError,
     NestedMoveError,
     OpenTaskError,
     RefusalError,
@@ -67,14 +69,21 @@ from .refusal import (
     UninitializedError,
 )
 from .source_warnings import get_journal_warning, get_list_warnings
-from .supplied import SuppliedAttributes, SuppliedDay, SuppliedEdit
+from .supplied import (
+    CLEAR_TOKEN,
+    SuppliedAttributes,
+    SuppliedDay,
+    SuppliedEdit,
+)
 from .task import Task
 from .view import Category, Selection
 
 __all__ = [
+    'CLEAR_TOKEN',
     'DEFAULT_PERIOD',
     'PERIODS',
     'FrontEnd',
+    'LastSubtaskError',
     'LockedError',
     'NestedMoveError',
     'OpenTaskError',
@@ -512,6 +521,7 @@ def update_item(
     date: str | None = None,
     with_subtasks: bool = False,
     reopen: bool = True,
+    exact_id: bool = False,
 ) -> TaskReceipt:
     """Rewrite the task `selector` names, or reopen it once closed.
 
@@ -560,6 +570,9 @@ def update_item(
         Whether the update can reopen a closed task. With False, the
         selector is the exact id of an open task, and a part of a title
         does not count (ADR 0039).
+    exact_id : bool
+        Whether the selector must be the exact id of the task, open or
+        closed. A part of a title then does not count (ADR 0048).
 
     Returns
     -------
@@ -574,7 +587,9 @@ def update_item(
     SelectionError
         The selector is empty, names several open tasks, or names no
         open task and no closed task. With `reopen` False, no open task
-        has the selector as its id.
+        has the selector as its id. With `exact_id`, no open task and no
+        closed one has it, or more than one closed line holds the id of a
+        task that would open.
     RefusalError
         The attributes do not read, nothing named changes an open task
         and no attribute is given, the task cannot carry a field, a
@@ -606,7 +621,9 @@ def update_item(
     with SourceLock.from_config(conf):
         if not reopen:
             task.selection.require_id()
-        if task.selection.records:
+        if task.selection.records and (
+            not exact_id or task.selection.has_open_id
+        ):
             update = task.update(
                 edit,
                 attrs=checked,
@@ -620,6 +637,7 @@ def update_item(
                 attrs=checked,
                 with_subtasks=with_subtasks,
                 day=day,
+                exact_id=exact_id,
                 author=author,
             )
         return TaskReceipt.from_write(update, [update.entry], day)
@@ -636,6 +654,7 @@ def complete_item(
     attrs: str | None = None,
     note: str | None = None,
     exact_id: bool = False,
+    last_subtask: LastSubtask = 'finish',
 ) -> TaskReceipt:
     """Complete the task `selector` names, or scratch it.
 
@@ -662,6 +681,11 @@ def complete_item(
     exact_id : bool
         Whether the selector must be the exact id of the task. A part of
         a title then does not count (ADR 0041).
+    last_subtask : LastSubtask
+        What to do where the close of a subtask also completes its
+        top-level task: 'finish' writes every close, and 'refuse' raises
+        LastSubtaskError (ADR 0043). A scratch completes no other task,
+        so 'refuse' does not stop it.
 
     Returns
     -------
@@ -683,6 +707,9 @@ def complete_item(
         The attributes do not read, `date` is not an ISO date, an open
         subtask below the task repeats, or the list changed since the
         read. Raised before anything is written.
+    LastSubtaskError
+        `last_subtask` is 'refuse', and the close of the subtask also
+        completes its top-level task. Raised before anything is written.
     LockedError
         Another process keeps the lock of the source. Raised before
         anything is written.
@@ -696,7 +723,10 @@ def complete_item(
         if exact_id:
             task.selection.require_id()
         completion = task.complete(
-            attrs=checked, scratched=scratch, author=author
+            attrs=checked,
+            scratched=scratch,
+            last_subtask=last_subtask,
+            author=author,
         )
         return TaskReceipt.from_write(completion, completion.entries)
 

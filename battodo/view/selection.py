@@ -313,7 +313,7 @@ class Row:
             # A due value that does not parse as a date, such as the
             # placeholder `YYYY-MM-DD`, shows as written.
             return self.task.earliest_due
-        if self._parsed_due < self._today:
+        if self.overdue:
             return 'OVERDUE'
         if self._parsed_due == self._today:
             return 'TODAY'
@@ -323,6 +323,11 @@ class Row:
     def _parsed_due(self) -> date | None:
         """The earliest due date as a date, or None if none can be read."""
         return parse_date(self.task.earliest_due)
+
+    @property
+    def overdue(self) -> bool:
+        """Whether the earliest due date is before the day of the view."""
+        return self._parsed_due is not None and self._parsed_due < self._today
 
     @property
     def due_below(self) -> bool:

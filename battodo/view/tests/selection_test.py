@@ -562,6 +562,24 @@ class RowTests(TestCase):
 
             t.assertIsNone(ret)
 
+    @patch.object(Row, '_parsed_due', new_callable=PropertyMock)
+    def test_overdue(t, parsed_due: PropertyMock) -> None:
+        cases = {
+            'no date that the parser can read': (None, False),
+            'a date already past': (date(2026, 8, 4), True),
+            'the day itself': (TODAY, False),
+            'a date still ahead': (date(2026, 8, 6), False),
+        }
+
+        for name, (parsed, expected) in cases.items():
+            with t.subTest(name):
+                parsed_due.reset_mock()
+                parsed_due.return_value = parsed
+
+                ret = t.r.overdue
+
+                t.assertIs(ret, expected)
+
     def test_due_below(t) -> None:
         cases = {
             'no due date': (None, None, False),

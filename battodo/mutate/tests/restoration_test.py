@@ -2,7 +2,13 @@ from typing import Any
 from unittest import TestCase
 from unittest.mock import MagicMock, Mock, PropertyMock, call, patch, sentinel
 
-from ...tests.samples import LIST_PATH, bare_node, child_node, parent_node
+from ...tests.samples import (
+    ANOTHER_PATH,
+    LIST_PATH,
+    bare_node,
+    child_node,
+    parent_node,
+)
 from ..restoration import RefusalError, Restoration
 
 SRC = 'battodo.mutate.restoration'
@@ -18,6 +24,160 @@ class RestorationTests(TestCase):
         t.task.selector = 'a selector'
         t.task.zone = sentinel.zone
         t.task.source = Mock(spec=['lists', 'journal', 'named'])
+
+    @patch.object(Restoration, '_repeated_id', new_callable=PropertyMock)
+    @patch.object(Restoration, '_closed_streams', new_callable=PropertyMock)
+    def test_require_id(
+        t, closed_streams: PropertyMock, repeated_id: PropertyMock
+    ) -> None:
+        closed_streams.return_value = [
+            Mock(spec=['task_id'], task_id=task_id)
+            for task_id in ('st02ab', 'st01ab')
+        ]
+
+        with t.subTest('the id of one closed line passes'):
+            t.task.selector = 'st01ab'
+            repeated_id.return_value = None
+            t.rs.require_id()
+
+        with t.subTest('a repeated id is named, also of a task above'):
+            t.task.selector = 'st01ab'
+            repeated_id.return_value = 'gr01ab'
+
+            with t.assertRaises(RefusalError) as caught:
+                t.rs.require_id()
+
+            t.assertEqual(type(caught.exception).__name__, 'SelectionError')
+            t.assertEqual(
+                str(caught.exception),
+                "more than one closed line holds the id 'gr01ab': give one of "
+                'them another id',
+            )
+            t.assertEqual(caught.exception.field, 'selector')
+
+        for selector in ('st03ab', 'st01'):
+            with t.subTest('the whole id of no closed task', id=selector):
+                t.task.selector = selector
+
+                with t.assertRaises(RefusalError) as caught:
+                    t.rs.require_id()
+
+                t.assertEqual(
+                    type(caught.exception).__name__, 'SelectionError'
+                )
+                t.assertEqual(
+                    str(caught.exception),
+                    f'no closed task in the journal has the id {selector!r}',
+                )
+                t.assertEqual(caught.exception.field, 'selector')
+
+    @patch.object(Restoration, '_closed_ids', new_callable=PropertyMock)
+    @patch.object(Restoration, 'ancestry', new_callable=PropertyMock)
+    def test__repeated_id(
+        t, ancestry: PropertyMock, closed_ids: PropertyMock
+    ) -> None:
+        still_open, group, no_id, step = (child_node() for _ in range(4))
+        still_open.fields = {'ID': 'ta01ab'}
+        group.done, group.fields = True, {'ID': 'gr01ab'}
+        no_id.done = True
+        step.done, step.fields = True, {'ID': 'st01ab'}
+        ancestry.return_value = [still_open, group, no_id, step]
+        # Neither the open task above nor another subtask opens.
+        others = ['ta01ab', 'ta01ab', 'st02ab', 'st02ab']
+        for label, closed, expected in (
+            ('none, with one line each', ['gr01ab', 'st01ab'], None),
+            ('the subtask', ['gr01ab', 'st01ab', 'st01ab'], 'st01ab'),
+            ('a task above', ['gr01ab', 'gr01ab', 'st01ab'], 'gr01ab'),
+            (
+                'both: the subtask',
+                ['gr01ab', 'st01ab', 'gr01ab', 'st01ab'],
+                'st01ab',
+            ),
+        ):
+            with t.subTest(label):
+                closed_ids.return_value = [*others, *closed]
+                ret = t.rs._repeated_id
+                t.assertEqual(ret, expected)
+
+    @patch.object(Restoration, '_recorded_ids', ['st02ab', 'st02ab'])
+    @patch.object(Restoration, '_listed_ids', ['ta01ab', 'st01ab'])
+    def test__closed_ids(t) -> None:
+        ret = t.rs._closed_ids
+        t.assertEqual(ret, ['ta01ab', 'st01ab', 'st02ab', 'st02ab'])
+
+    @patch.object(Restoration, 'path', new_callable=PropertyMock)
+    @patch.object(Restoration, '_document', new_callable=PropertyMock)
+    def test__listed_ids(
+        t, document: PropertyMock, path: PropertyMock
+    ) -> None:
+        path.return_value = LIST_PATH
+        top, no_id, below, elsewhere, still_open = (
+            child_node() for _ in range(5)
+        )
+        for task, task_id in (
+            (top, 'ta01ab'),
+            (below, 'st01ab'),
+            (elsewhere, 'st02ab'),
+        ):
+            task.done, task.fields = True, {'ID': task_id}
+        no_id.done = True
+        still_open.fields = {'ID': 'op01ab'}
+        # The restored list stands for the one that was read.
+        as_read = a_list([top], [top, below])
+        as_read.path = LIST_PATH
+        another = a_list([still_open], [still_open, elsewhere], [below])
+        another.path = ANOTHER_PATH
+        document.return_value = a_list([top], [top, no_id, below]).document
+        t.task.source.lists = [as_read, another]
+
+        ret = t.rs._listed_ids
+
+        t.assertEqual(ret, ['ta01ab', 'st01ab', 'st02ab', 'st01ab'])
+
+    @patch.object(Restoration, '_records', new_callable=PropertyMock)
+    @patch.object(Restoration, 'ancestry', new_callable=PropertyMock)
+    @patch.object(Restoration, '_holder', new_callable=PropertyMock)
+    @patch.object(Restoration, 'stream', new_callable=PropertyMock)
+    def test__recorded_ids(
+        t,
+        stream: PropertyMock,
+        holder: PropertyMock,
+        ancestry: PropertyMock,
+        records: PropertyMock,
+    ) -> None:
+        stream.return_value = Mock(spec=['task_id'], task_id='st01ab')
+        top = parent_node()
+        ancestry.return_value = [top, child_node()]
+        records.return_value = [
+            Mock(spec=['task_id'], task_id=task_id)
+            for task_id in ('ta02ab', 'ta01ab', 'ta03ab')
+        ]
+
+        another_two, all_three = ['st01ab'] * 2, ['st01ab'] * 3
+        for label, listed, done, expected in (
+            ('back from the record of its parent', None, True, another_two),
+            ('below its parent, open', sentinel.holder, False, another_two),
+            ('below a ticked copy', sentinel.holder, True, all_three),
+        ):
+            with t.subTest(label):
+                holder.return_value, top.done = listed, done
+
+                ret = t.rs._recorded_ids
+
+                t.assertEqual(ret, expected)
+
+        with t.subTest('a top-level task: not in its own record'):
+            holder.return_value = None
+            top.done, top.fields = True, {'ID': 'st01ab'}
+            ancestry.return_value = [top]
+            records.return_value = [
+                Mock(spec=['task_id'], task_id=task_id)
+                for task_id in ('ta01ab', 'st01ab')
+            ]
+
+            ret = t.rs._recorded_ids
+
+            t.assertEqual(ret, ['st01ab'])
 
     @patch.object(Restoration, '_document', new_callable=PropertyMock)
     def test_text(t, document: PropertyMock) -> None:
@@ -528,7 +688,7 @@ class RestorationTests(TestCase):
 def a_list(*ancestries: list[Any]) -> Mock:
     """A stand-in for a list that holds these tasks, in file order."""
     document = Mock(spec=['ancestries'], ancestries=list(ancestries))
-    return Mock(spec=['document'], document=document)
+    return Mock(spec=['document', 'path'], document=document)
 
 
 def a_record(snapshot: set[str] | None, nested: bool = False) -> Mock:

@@ -3,7 +3,8 @@
 from datetime import date, datetime
 from typing import Any
 
-from .journal import COMPLETED_EVENT, SCRATCHED_EVENT
+from .author import known_actor, known_front_end
+from .journal import ADDED_EVENT, COMPLETED_EVENT, SCRATCHED_EVENT
 from .parser import ANCESTRY_SEPARATOR
 
 
@@ -62,6 +63,23 @@ class JournalEvent:
         return datetime.fromisoformat(self.raw['occurred_at'])
 
     @property
+    def actor(self) -> str | None:
+        """Who wrote the record, or None where it names nobody."""
+        return known_actor(self._metadata.get('actor'))
+
+    @property
+    def front_end(self) -> str | None:
+        """What the writer used, or None where the record names nothing."""
+        return known_front_end(self._metadata.get('front_end'))
+
+    @property
+    def _metadata(self) -> dict[str, Any]:
+        """What the record says of its write. A damaged part reads as empty."""
+        if isinstance(self.raw.get('metadata'), dict):
+            return self.raw['metadata']
+        return {}
+
+    @property
     def attrs(self) -> dict[str, str]:
         """The attributes, in recorded order. Absent reads as none."""
         return self._payload.get('attrs', {})
@@ -69,10 +87,10 @@ class JournalEvent:
     @property
     def reopen(self) -> bool:
         """Whether the event reopens the task: done turns false."""
-        return self._delta.get('done') == [True, False]
+        return self.delta.get('done') == [True, False]
 
     @property
-    def _delta(self) -> dict[str, Any]:
+    def delta(self) -> dict[str, Any]:
         """The old and the new value of each change. Absent reads as none."""
         return self._payload.get('delta', {})
 
@@ -89,7 +107,7 @@ class JournalEvent:
     @property
     def _title_delta(self) -> list[str] | None:
         """The old and the new title, or None without a rename."""
-        return self._delta.get('title')
+        return self.delta.get('title')
 
     @property
     def _snapshot_title(self) -> str:
@@ -100,6 +118,19 @@ class JournalEvent:
     def snapshot(self) -> dict[str, Any]:
         """The task as the event records it."""
         return self._payload['snapshot']
+
+    @property
+    def first_description(self) -> str | None:
+        """The description an add gives the task, or None.
+
+        The delta of an add does not name it. A damaged snapshot reads as
+        one without a description.
+        """
+        if self.kind != ADDED_EVENT:
+            return None
+        if not isinstance(self._payload.get('snapshot'), dict):
+            return None
+        return self.snapshot.get('description')
 
     @property
     def transition(self) -> bool:
@@ -115,7 +146,7 @@ class JournalEvent:
         """
         if self.kind == SCRATCHED_EVENT:
             return True
-        return self.kind == COMPLETED_EVENT and 'DUE' not in self._delta
+        return self.kind == COMPLETED_EVENT and 'DUE' not in self.delta
 
     @property
     def nested(self) -> bool:

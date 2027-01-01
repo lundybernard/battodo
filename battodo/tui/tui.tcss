@@ -1,0 +1,196 @@
+/* The colours, the boxes and the sizes of the terminal UI.
+ *
+ * A rule here wins over each default of Textual. The names with a `$` come
+ * from the theme of Textual. `TONES` in `page_screen.py` holds the style of a
+ * part of a text, such as the mark before an entry.
+ */
+
+/* Every page: the line with the name of the program and of the source. */
+
+PaneScreen > #title {
+    height: 1;
+    background: $panel;
+    text-align: center;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+}
+
+/* Every screen: its last row holds one line about a key, and the line of the
+ * keys stands above it. Both keep their place without a text. An open command
+ * line covers the last row. */
+
+MessageRow, CommandLine {
+    dock: bottom;
+    height: 1;
+    padding: 0 1;
+    text-style: bold;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+}
+
+KeyFooter {
+    margin-bottom: 1;
+}
+
+/* The messages above a page: a warning or a refusal, and each other message
+ * that can need more than one row. */
+
+Banner {
+    background: $warning-muted;
+    color: $text-warning;
+    height: auto;
+    max-height: 50%;
+    padding: 0 1;
+}
+
+/* In a light theme, `$text-warning` can have too little contrast here. */
+Banner:light {
+    color: $text;
+}
+
+/* An ANSI colour has no tint, and the terminal picks it. Only the reverse of
+ * the page is sure to be readable. */
+Banner:ansi {
+    background: $background;
+    color: $text;
+    text-style: reverse;
+}
+
+/* The home page and the page of a list. */
+
+HomePane > Static, ListPane > Static {
+    padding: 0 1;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+}
+
+HomePane > #heading, ListPane > #heading {
+    text-style: bold;
+}
+
+/* It tells the user the next step, so no part of it is cut. */
+HomePane > #note, ListPane > #note {
+    text-wrap: wrap;
+    text-overflow: fold;
+}
+
+HomePane > #columns, ListPane > #columns {
+    color: $text-muted;
+}
+
+LineList {
+    height: 1fr;
+    border: none;
+    padding: 0 1;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+}
+
+/* The cursor on a line of a list, and on a subtask of a task. */
+
+LineList:focus > .option-list--option-highlighted, TaskText > .cursor {
+    color: $block-cursor-foreground;
+    background: $block-cursor-background;
+    text-style: $block-cursor-text-style;
+}
+
+/* The page of a task, and the text of a question. */
+
+TextScroll {
+    padding: 0 1;
+}
+
+/* The history of a task. */
+
+HistoryPane > #heading {
+    padding: 0 1;
+    text-style: bold;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+}
+
+/* Also a `BlockText`: the text of a question, of the help and of a form. */
+IndentedText {
+    height: auto;
+}
+
+/* The commands stand below the keys in the help. */
+#commands {
+    margin-top: 1;
+}
+
+/* The details stand below the headline, which follows the day: `DAY_WIDTH` in
+ * `labels.py`. */
+EventScroll > .details {
+    padding-left: $day-width;
+}
+
+/* The question: the line that names its keys. */
+
+QuestionScreen > #keys {
+    height: 1;
+    padding: 0 1;
+    text-style: bold;
+}
+
+/* A form. */
+
+FormScroll {
+    padding: 0 1;
+}
+
+/* The help of a form covers its rows, but not the line of the keys and the
+ * message row below the pane. A hidden row would lose the focus. */
+FieldsPane {
+    layers: default help;
+    /* The parts of a form can need more rows than a small terminal has. */
+    overflow-y: auto;
+}
+
+FormHelp {
+    layer: help;
+    /* Without the dock, the help would scroll with the parts below it. */
+    dock: top;
+    width: 100%;
+    height: 100%;
+}
+
+FormHelp > #field-keys,
+FormHelp > #help-commands {
+    margin-top: 1;
+}
+
+FormRow {
+    height: auto;
+}
+
+/* `LABEL_WIDTH` in `labels.py`, which the entries around the fields share. */
+FormRow > Static {
+    width: $label-width;
+}
+
+/* The line of a form that has the focus: the cursor of navigation mode. */
+LineLabel:focus {
+    color: $block-cursor-foreground;
+    background: $block-cursor-background;
+    text-style: $block-cursor-text-style;
+}
+
+FormRow > FormField {
+    width: 1fr;
+}
+
+/* The choices of a line: those without room go on the next row. */
+FormRow > FormChoice {
+    width: 1fr;
+    height: auto;
+}
+
+/* The box of a description: a longer text scrolls inside it. */
+FormRow > FormBox {
+    width: 1fr;
+    height: auto;
+    min-height: 3;
+    max-height: 40vh;
+    padding: 0;
+}

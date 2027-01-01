@@ -92,6 +92,41 @@ class JournalEventTests(TestCase):
         ret = t.je.occurred_at
         t.assertEqual(ret, datetime(2026, 10, 2, 8, 30, tzinfo=UTC))
 
+    def test_actor(t) -> None:
+        for name, metadata, expected in (
+            ('the recorded name', {'actor': 'a-writer'}, 'a-writer'),
+            ('none where the record names nobody', {}, None),
+        ):
+            with t.subTest(name):
+                t.raw['metadata'] = metadata
+                ret = t.je.actor
+                t.assertEqual(ret, expected)
+
+    def test_front_end(t) -> None:
+        for name, metadata, expected in (
+            ('the recorded front end', {'front_end': 'tui'}, 'tui'),
+            ('none where the record names nothing', {}, None),
+        ):
+            with t.subTest(name):
+                t.raw['metadata'] = metadata
+                ret = t.je.front_end
+                t.assertEqual(ret, expected)
+
+    def test__metadata(t) -> None:
+        with t.subTest('absent reads as empty'):
+            ret = t.je._metadata
+            t.assertEqual(ret, {})
+
+        with t.subTest('a damaged part reads as empty'):
+            t.raw['metadata'] = 'a text'
+            ret = t.je._metadata
+            t.assertEqual(ret, {})
+
+        with t.subTest('the recorded part'):
+            t.raw['metadata'] = {'actor': 'a-writer'}
+            ret = t.je._metadata
+            t.assertIs(ret, t.raw['metadata'])
+
     def test_attrs(t) -> None:
         with t.subTest('absent reads as none'):
             ret = t.je.attrs
@@ -121,14 +156,14 @@ class JournalEventTests(TestCase):
 
                 t.assertIs(ret, expected)
 
-    def test__delta(t) -> None:
+    def test_delta(t) -> None:
         with t.subTest('absent reads as none'):
-            ret = t.je._delta
+            ret = t.je.delta
             t.assertEqual(ret, {})
 
         with t.subTest('the recorded changes'):
             t.payload['delta'] = sentinel.delta
-            ret = t.je._delta
+            ret = t.je.delta
             t.assertIs(ret, sentinel.delta)
 
     def test_title(t) -> None:
@@ -168,6 +203,41 @@ class JournalEventTests(TestCase):
         t.payload['snapshot'] = sentinel.snapshot
         ret = t.je.snapshot
         t.assertIs(ret, sentinel.snapshot)
+
+    def test_first_description(t) -> None:
+        described = {'snapshot': {'description': 'A first\ndescription'}}
+        cases: dict[str, tuple[str, dict[str, Any], str | None]] = {
+            'the description of an add': (
+                'TaskAdded',
+                described,
+                'A first\ndescription',
+            ),
+            'None for an add without a description': (
+                'TaskAdded',
+                {'snapshot': {}},
+                None,
+            ),
+            'None for an add without a snapshot': ('TaskAdded', {}, None),
+            'None for an add with a null snapshot': (
+                'TaskAdded',
+                {'snapshot': None},
+                None,
+            ),
+            'None for an add whose snapshot is a list': (
+                'TaskAdded',
+                {'snapshot': ['description']},
+                None,
+            ),
+            'None for any other event': ('TaskUpdated', described, None),
+        }
+        for name, (kind, payload, expected) in cases.items():
+            with t.subTest(name):
+                t.raw['type'] = kind
+                t.raw['payload'] = payload
+
+                ret = t.je.first_description
+
+                t.assertEqual(ret, expected)
 
     @patch.object(JournalEvent, 'reopen', new_callable=PropertyMock)
     @patch.object(JournalEvent, 'closes', new_callable=PropertyMock)

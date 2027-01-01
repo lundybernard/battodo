@@ -19,7 +19,7 @@ from tests.environment import NOW, configured
 from tests.sources import held, source_dir
 
 # The last two are U+00A0 NO-BREAK SPACE and U+3000 IDEOGRAPHIC SPACE.
-BLANKS = ('', ' ', '\t ', '\u00a0', '\u3000')
+BLANKS = ('', ' ', '\u00a0', '\u3000')
 
 
 class BlankTitleTests(TestCase):

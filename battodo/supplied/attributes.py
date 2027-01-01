@@ -36,8 +36,8 @@ class SuppliedAttributes:
         Raises
         ------
         RefusalError
-            A key is outside the grammar, a value is empty or holds a
-            line break, or a key is given twice.
+            A key is outside the grammar, a value is empty or is refused
+            as a `LineText`, or a key is given twice.
         """
         checked: dict[str, str] = {}
         for pair in self._pairs:
@@ -97,7 +97,7 @@ class AttributePair:
         ------
         RefusalError
             The key is outside the grammar, or the value is empty or
-            holds a line break, checked in that order.
+            is refused as a `LineText`, checked in that order.
         """
         if not ATTRIBUTE_KEY.fullmatch(self._raw_key):
             raise RefusalError(

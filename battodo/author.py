@@ -78,6 +78,29 @@ class Author:
         return author
 
 
+def known_actor(value: object) -> str | None:
+    """The actor that a record names, or None for a value no record can hold.
+
+    The two readers never refuse, because any program can write the journal
+    (ADR 0038).
+    """
+    if not isinstance(value, str):
+        return None
+    if _NAMELESS_RE.fullmatch(value) or _NAME_RE.fullmatch(value):
+        return value
+    return None
+
+
+def known_front_end(value: object) -> str | None:
+    """The front end that a record names: `unknown` for another one than ours.
+
+    None for a value that is no text, or an empty one.
+    """
+    if not isinstance(value, str) or not value:
+        return None
+    return value if value in _FRONT_ENDS else 'unknown'
+
+
 def _refuse_unfit(name: str) -> None:
     """Refuse a name that no record can hold, and never repair it."""
     if not _NAME_RE.fullmatch(name):

@@ -1,0 +1,56 @@
+"""The question before a write: a widget module, as `app.py` is."""
+
+from typing import ClassVar
+
+from textual.app import ComposeResult
+from textual.binding import BindingType
+from textual.content import Content
+from textual.events import Key
+from textual.widgets import Static
+
+from .fresh_screen import FreshScreen, bound, wait_hint
+from .key_table import names, said, shown_key
+from .page_screen import BlockText, KeyFooter, TextScroll
+from .question_page import QuestionPage
+from .reopen_page import ReopenPage
+from .task_page import Block
+
+_PROMPT = 'Press {yes} to confirm, or {no} to go back.'
+
+
+class QuestionScreen(FreshScreen[bool]):
+    """The question of a page. Its answer is True if the user confirms it."""
+
+    BINDINGS: ClassVar[list[BindingType]] = [
+        bound('yes', 'dismiss(True)'),
+        bound('no', 'dismiss'),
+    ]
+
+    kind = 'question'
+
+    def __init__(self, page: QuestionPage | ReopenPage) -> None:
+        super().__init__()
+        self._block = Block(page.heading, page.entries)
+
+    def compose(self) -> ComposeResult:
+        """The widgets of the screen. A long title scrolls."""
+        with TextScroll():
+            yield BlockText(self._block, id='question')
+        yield Static(Content(said(_PROMPT)), id='keys')
+        yield KeyFooter()
+        yield self._message_row
+
+    def takes(self, key: Key, *, hurried: bool) -> bool:
+        """Whether the question takes `key`.
+
+        A key from before the question showed answers something else, and so
+        can a key that confirms, soon after another key.
+        """
+        return self.is_fresh(key) and not (hurried and key.key in names('yes'))
+
+    def refuse(self, key: Key) -> None:
+        """Say how a key that the question did not take can confirm."""
+        if key.key in names('yes'):
+            pressed = shown_key(key.key)
+            hint = self._counted(wait_hint(pressed))
+            self._message_row.say(hint)

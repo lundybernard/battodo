@@ -26,6 +26,7 @@ from tests.environment import TZ
 from tests.journals import ENVELOPE, write_journal
 from tests.sources import temporary_source
 
+from .filter_model import replaced
 from .mutate.model import refusal
 
 # The clock every read runs at. Its zone decides each local day.
@@ -224,7 +225,7 @@ def rendered(events: list[Recorded], selector: str) -> str:
         lines.extend(
             f'{INDENT * 2}{key}={value}' for key, value in attrs.items()
         )
-    return '\n'.join(lines)
+    return '\n'.join(replaced(line) for line in lines)
 
 
 def stream_of(events: list[Recorded], selector: str) -> str:

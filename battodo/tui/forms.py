@@ -1,0 +1,512 @@
+"""The form of the terminal UI: a widget module, as `app.py` is."""
+
+from collections.abc import Callable, Mapping
+from functools import partial
+from typing import Any, ClassVar, Final
+
+from textual.app import ComposeResult
+from textual.await_complete import AwaitComplete
+from textual.binding import BindingType
+from textual.events import Key, Paste
+from textual.geometry import Region
+from textual.message import Message
+from textual.widget import Widget
+
+from .command_line import CommandScreen
+from .fields_pane import FieldsPane
+from .form_field import FormRow
+from .form_help import FormHelp
+from .form_page import FormPage
+from .form_rows import FormRows
+from .fresh_screen import bound, wait_hint
+from .held_key import KeyWait
+from .key_gate import KeyGate
+from .key_path import SCREEN_ACTIONS, KeyPath
+from .key_table import BOTTOM_ROWS, said, shown_key
+from .keys import FormKeys
+from .labels import HEADINGS
+from .leave_question import LeaveQuestion
+from .lost_keys import LostKeys
+from .models import short_banner_text
+from .outcome import Outcome
+from .page_message import PageBelow
+from .page_screen import KeyFooter
+from .session import Session
+
+_AGAIN = 'press {leave} again to drop what you typed'
+
+
+class FormScreen(CommandScreen):
+    """The form of `page`, for a change to what the screen `below` shows.
+
+    The focus on a line is navigation mode, and the focus in its field is edit
+    mode.
+    """
+
+    BINDINGS: ClassVar[list[BindingType]] = [
+        bound(row, action) for row, action in SCREEN_ACTIONS.items()
+    ]
+    _commands: ClassVar[Mapping[str, str]] = {
+        'save_and_stay': 'save_and_stay',
+        'save_and_leave': 'save_and_leave',
+        'quit_all': 'quit_unchanged',
+        'quit_and_drop': 'quit_and_drop',
+        'show_help': 'help',
+    }
+    _commands_hint = 'form_commands'
+    kind = 'form'
+    # Whether the last write asked for one more save.
+    _asks_save = False
+
+    class Sent(Message):
+        """The user sends the form on `screen`: `work` writes its change."""
+
+        def __init__(
+            self, screen: 'FormScreen', work: Callable[[], Outcome]
+        ) -> None:
+            super().__init__()
+            self.screen = screen
+            self.work = work
+
+    def __init__(
+        self,
+        page: FormPage[Any],
+        session: Session,
+        below: PageBelow,
+        note: Callable[[Key], object],
+        drop: Callable[[Key], object],
+    ) -> None:
+        # Both can change while the command line is open.
+        super().__init__(
+            lambda: self._active_commands, lambda: self._active_hint
+        )
+        self.page = page
+        self._session: Final = session
+        self._below = below
+        # Each part below lives as long as the form: `KeyPath` and `KeyGate`
+        # hold the same.
+        self._rows: Final = FormRows(
+            page.fields, lambda row, event: self._gate.receive(row, event)
+        )
+        self._keys: Final = FormKeys()
+        self._help: Final = FormHelp(self._keys, self._rows, self._commands)
+        # What a key asks for acts on the rows, so the help closes first.
+        self._key_wait: Final = KeyWait(self._keys, self._help.close)
+        self._lost: Final = LostKeys(keys=self._keys)
+        self._question: Final = LeaveQuestion(
+            rows=self._rows, line=self._message_row
+        )
+        self._key_path: Final = KeyPath(
+            view=self,
+            keys=self._keys,
+            rows=self._rows,
+            line=self._message_row,
+            help=self._help,
+            prompt=self._prompt,
+            session=session,
+            key_wait=self._key_wait,
+            lost=self._lost,
+            question=self._question,
+            note=note,
+            drop=drop,
+        )
+        self._gate: Final = KeyGate(
+            view=self,
+            path=self._key_path,
+            keys=self._keys,
+            rows=self._rows,
+            line=self._message_row,
+            prompt=self._prompt,
+            session=session,
+            key_wait=self._key_wait,
+            lost=self._lost,
+            question=self._question,
+            note=note,
+        )
+        self._fields = FieldsPane(page, self._rows, self._help)
+
+    def compose(self) -> ComposeResult:
+        """The widgets of the screen, from the top down."""
+        yield self._fields
+        yield KeyFooter()
+        yield self._message_row
+        yield self._command_line
+
+    def on_mount(self) -> None:
+        """Edit the first field at once, if the page asks for it."""
+        if self.page.starts_in_edit:
+            self._rows[0].edit()
+
+    def watch_focused(self) -> None:
+        """Tell the rows of each move of the focus: a click passes no key.
+
+        While the terminal has no focus, no widget has it, and an edit goes on
+        after that.
+        """
+        if self.focused is not None:
+            self._rows.note_focus()
+            self._gate.note_focus(self.focused)
+
+    def on_input_changed(self) -> None:
+        """Say how a field, or its list, differs from what the user typed.
+
+        The question of a save goes with the first change, also if the user
+        then types the old text again.
+        """
+        self.drop_question()
+        self._fields.note_changes()
+
+    def on_screen_resume(self) -> None:
+        """Show the banner, which has no text at first."""
+        self.show()
+
+    def show(self) -> None:
+        """Show what a write says, and never below the help."""
+        self._help.close()
+        self._fields.show_banner(short_banner_text(self._session.notices))
+
+    def takes_click(self, key: Key, after: float) -> bool:
+        """Whether the user saw the bottom row `after` seconds before a click.
+
+        The help has a row of its own, and a click on an open command line only
+        closes the line. A key that waits for a write can change what the row
+        shows, so no click counts behind it.
+        """
+        return not self._gate.waits and (
+            self._key_path.takes_all or self.is_fresh(key, after=after)
+        )
+
+    def refuse_click(self) -> None:
+        """Say that a click on the bottom row came too soon."""
+        self._gate.refuse_click()
+
+    def refuse_key(self, name: str) -> None:
+        """Say that the key `name` came too soon."""
+        self._say(self._counted(wait_hint(shown_key(name))))
+
+    def run(self, action: str) -> None:
+        """Do an action of a table at once, before the keys that wait."""
+        getattr(self, f'action_{action}')()
+
+    @property
+    def loses_keys(self) -> bool:
+        """Whether the form lost a key since its last write began."""
+        return self._lost.is_any
+
+    def on_key(self, event: Key) -> None:
+        """Stop a key that came to the form alone, unless a row takes it."""
+        if not self._gate.take_alone(event):
+            event.stop()
+
+    def on_paste(self, event: Paste) -> None:
+        """Give each paste to the gate: a line can have it already."""
+        self._gate.take_paste(event)
+
+    def note_stray(self, time: float) -> None:
+        """Keep the time of a stray letter, here or on the page below."""
+        self._key_path.note_stray(time)
+
+    def on_text_area_changed(self) -> None:
+        """Say the same of a field with several lines."""
+        self.on_input_changed()
+
+    @property
+    def _active_commands(self) -> Mapping[str, str]:
+        """The commands of the help while it shows, or those of the form."""
+        return self._help.commands if self._help.is_open else self._commands
+
+    @property
+    def _active_hint(self) -> str:
+        """The row of `HEADINGS` that names the same commands."""
+        return 'help_commands' if self._help.is_open else self._commands_hint
+
+    def show_rows(self) -> None:
+        """Take the help away, and a selection that would mark the rows.
+
+        The time to read them starts when they show, as in a new form.
+        """
+        self.clear_selection()
+        self._help.close()
+        self._wait_for_paint(asks=self._help.pauses)
+        self._lost.start_paint(uncovers=True)
+
+    def get_widget_at(self, x: int, y: int) -> tuple[Widget, Region]:
+        """The widget of a click: the help takes those on the rows below it.
+
+        A click can come before the screen has painted the help.
+        """
+        widget, region = super().get_widget_at(x, y)
+        covers = self._help.is_open and y < self.query_one(KeyFooter).region.y
+        if covers and self._help not in widget.ancestors_with_self:
+            return self._help, self._help.region
+        return widget, region
+
+    def get_focusable_widget_at(self, x: int, y: int) -> Widget | None:
+        """Keep the row with the focus, and give the widget of a click."""
+        self._rows.note_click()
+        return super().get_focusable_widget_at(x, y)
+
+    @property
+    def bottom_row(self) -> tuple[str, ...]:
+        """The actions of a line, of a field in edit mode, or of the help."""
+        if self._help.is_open:
+            return BOTTOM_ROWS['form_help']
+        return BOTTOM_ROWS['field'] if self._edits else super().bottom_row
+
+    @property
+    def _edits(self) -> bool:
+        """Whether the focus is in a field, and not on the line of one."""
+        return self._rows.edited is not None
+
+    def action_help(self) -> None:
+        """Show the help over the rows, and take the question of a save back.
+
+        A key that stops a command opens nothing: the last row says that the
+        command did not run. A command can come while the help shows, and
+        changes nothing then.
+        """
+        if not (self._help.is_open or self._key_wait.is_cut):
+            self.drop_question()
+            self._say(self._fields.open_help())
+
+    def action_next_field(self) -> None:
+        """Go to the next line, or from a field to the next field."""
+        self._report(self._fields.next_field())
+
+    def _report(self, hint: str) -> None:
+        """Show what the pane says, or keep the last line if it says nothing."""
+        if hint:
+            self._say(hint)
+
+    def action_previous_field(self) -> None:
+        """Go to the line before, or from a field to the field before."""
+        self._report(self._fields.previous_field())
+
+    def action_first_line(self) -> None:
+        """Go to the first line."""
+        self._fields.first_line()
+
+    def action_last_line(self) -> None:
+        """Go to the last line."""
+        self._fields.last_line()
+
+    def action_next_choice(self) -> None:
+        """Take the next choice, or stay at the last one."""
+        self._rows.choose(1)
+        self.drop_question()
+
+    def action_previous_choice(self) -> None:
+        """Take the choice before, or stay at the first one."""
+        self._rows.choose(-1)
+        self.drop_question()
+
+    def action_edit_line(self) -> None:
+        """Edit the line, unless the next key shows that this one was text."""
+        self._key_wait.hold(partial(self._edit_from, self.focused))
+
+    def _edit_from(self, line: Widget | None) -> None:
+        """Edit `line`, unless a click moved the focus during the wait."""
+        if self.focused is line:
+            self._rows.edit()
+
+    def action_end_after_wait(self) -> None:
+        """End the edit, unless the next key shows that this one was text."""
+        self._key_wait.hold(self.action_end_edit)
+
+    def action_end_edit(self) -> None:
+        """Go from a field to its line, and keep the text."""
+        self.accept()
+        self._report(self._fields.rest())
+
+    def copies(self, name: str, row: FormRow) -> bool:
+        """Copy the selected text, if the key `name` does so before it quits.
+
+        The binding would run after the keys that wait for the row. One of
+        them can end the selection, and the key would then quit.
+        """
+        if self.active_bindings[name].binding.action == 'quit':
+            return False
+        text = row.selected_text or self.get_selected_text()
+        if text is None:
+            return False
+        self.app.copy_to_clipboard(text)
+        return True
+
+    def _say(self, hint: str) -> None:
+        """Show `hint`, or none, in place of the last one."""
+        self._message_row.say(hint)
+
+    def action_leave(self) -> None:
+        """Go back, or ask for a second key before a typed text goes."""
+        if self._question.gives_up('leave', said(_AGAIN)):
+            self.dismiss()
+
+    def dismiss(self, result: None = None) -> AwaitComplete:
+        """Go back, and take a line along that asks for one more save.
+
+        The save key does nothing on the page below.
+        """
+        if self._asks_save:
+            self._session.drop_messages()
+        return super().dismiss(result)
+
+    def action_leave_unchanged(self) -> None:
+        """Go back, but only without a change: the key asks no question."""
+        self._go_unchanged(self.dismiss, 'form_not_saved')
+
+    def action_quit_and_drop(self) -> None:
+        """Quit without a question, unless a key follows at once."""
+        self._key_wait.hold(self.quit)
+
+    def action_save_and_leave(self) -> None:
+        """Send the form as the save key does, or go back without a change.
+
+        A form that btodo can write without a change, such as a close, is sent.
+        """
+        if not self._rows.is_changed and self._filled.lack:
+            self._key_wait.hold(self.dismiss)
+        else:
+            self._send_by_command(stays=False)
+
+    def action_save_and_stay(self) -> None:
+        """Send the form as the save key does, and keep it open."""
+        self._send_by_command(stays=True)
+
+    def _send_by_command(self, *, stays: bool) -> None:
+        """Send the form, or ask first.
+
+        The command can belong to a text for another window.
+        """
+        if self._keys.saves(asks=self._filled.is_bare_scratch):
+            self.action_send(stays=stays)
+        else:
+            self._lost.start_question()
+            self._ask_command(self._filled.save_question)
+            self._wait_for_paint()
+
+    def action_quit_unchanged(self) -> None:
+        """Quit as the key does, but only without a change.
+
+        A command is no answer to the question of that key.
+        """
+        self._go_unchanged(self.quit, 'quit_refused')
+
+    def quit(self) -> None:
+        """End the program. The keys that still wait do nothing."""
+        self._painted.stop()
+        self.app.call_next(self.app.action_quit)
+
+    def _go_unchanged(self, go: Callable[[], object], refusal: str) -> None:
+        """Do `go`, or show the row `refusal`: a change is not saved.
+
+        The refusal of a command in the help shows with the changed rows.
+        """
+        if not self._rows.is_changed:
+            go()
+            return
+        self._say(said(HEADINGS[refusal]))
+        if self._help.is_open:
+            self.show_rows()
+
+    def action_undo(self) -> None:
+        """Take the last edit of a line back."""
+        self._report(self._fields.undo())
+
+    def action_redo(self) -> None:
+        """Repeat the edit that the last undo took back."""
+        self._report(self._fields.redo())
+
+    def action_scroll_banner(self, lines: int) -> None:
+        """Scroll a banner that is longer than its part of the screen."""
+        self._fields.scroll_banner(lines)
+
+    def action_send(self, *, stays: bool = False) -> None:
+        """Send the form, unless the next key shows that this one was text."""
+        self._key_wait.hold(partial(self._send, stays=stays))
+
+    def _send(self, *, stays: bool) -> None:
+        """Send the form, or say what it needs first."""
+        if self._filled.lack is None:
+            self._rows.mark(None)
+            if self._session.begin(self._filled.change):
+                self.stays = stays
+                self._gate.start(stays=stays)
+                # The form takes no text from here on.
+                self.post_message(self.Sent(self, self._filled.write))
+            else:
+                # The top names the write that runs.
+                self.show()
+        else:
+            self._refuse(self._filled.lack.field)
+            self._say(self._filled.lack.hint)
+            if self._filled.lack.field:
+                # The user did not see this line before the next kept key.
+                self._gate.cut()
+            self.drop_question()
+
+    def drop_question(self) -> None:
+        """Take the question of a save back, and its text off the form.
+
+        The next save then asks again, because it answers no shown question.
+        """
+        before = self.page
+        self.page = before.unasked()
+        if self.page is not before:
+            self._fields.show_banner('')
+
+    @property
+    def _filled(self) -> FormPage[Any]:
+        """The page with the texts of the fields."""
+        return self.page.filled(self._rows.texts)
+
+    def _refuse(self, name: str | None) -> None:
+        """Mark the field with this name, and leave the focus in no field."""
+        self.accept()
+        self._fields.refuse(name)
+
+    def follow(self, outcome: Outcome) -> None:
+        """Show the change of the next send, and mark the field of a refusal.
+
+        The screen below follows the outcome too. A form can stay only if its
+        task is still open.
+        """
+        self._asks_save = outcome.asks is not None
+        typed = self._rows.texts
+        self.page = self._filled.after(outcome)
+        self.stays = self.stays and outcome.renewed is not None
+        rewrites = self.stays and self._rows.rewrites(self.page.fields)
+        # An undo can bring a text back over the one of another writer.
+        forgets = self.stays and self._rows.renews_unchanged(self.page.fields)
+        self._fields.show(self.page)
+        self._below.follow(outcome)
+        if self.stays:
+            self._rows.show_written()
+            self._say(HEADINGS['form_saved'])
+        if not outcome.written:
+            self._refuse(outcome.field)
+        if outcome.asks or forgets:
+            self._rows.forget()
+        if outcome.asks or rewrites:
+            self._wait_for_paint()
+        changes = outcome.messages or self._rows.texts != typed
+        self._gate.follow(acts=self.stays and not changes)
+
+    async def run_key(self, name: str) -> None:
+        """Do at once what a binding gives the key `name`, if one does."""
+        binding = self.active_bindings.get(name)
+        if binding:
+            await self.app.run_action(binding.binding.action, binding.node)
+
+    def _wait_for_paint(self, *, asks: bool = True) -> None:
+        """Take no key until the user sees what the next save does.
+
+        With `asks`, a save then waits for the time to read a question.
+        """
+        self._painted.stop()
+        self._lost.start_paint()
+        self.call_after_refresh(self._ask_again if asks else self._take_keys)
+
+    def _ask_again(self) -> None:
+        """Take keys again, and a save only after a time to read."""
+        self._take_keys()
+        self._keys.ask(self._painted.time)

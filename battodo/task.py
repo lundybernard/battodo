@@ -22,6 +22,7 @@ from .lists import TodoSource
 from .mutate import (
     Annotation,
     Completion,
+    LastSubtask,
     Reopen,
     SubtaskAddition,
     Update,
@@ -179,6 +180,7 @@ class Task:
         self,
         attrs: dict[str, str] | None = None,
         scratched: bool = False,
+        last_subtask: LastSubtask = 'finish',
         *,
         author: Author,
     ) -> Completion:
@@ -190,6 +192,9 @@ class Task:
             The attributes of the close, by key.
         scratched : bool
             Whether the close abandons the task without completing it.
+        last_subtask : LastSubtask
+            Whether to write or to refuse the close of a subtask that
+            also completes its top-level task.
         author : Author
             Whom each event names.
 
@@ -208,8 +213,11 @@ class Task:
         RefusalError
             An open subtask below a completed task repeats. Each refusal
             is raised before anything is written.
+        LastSubtaskError
+            `last_subtask` is 'refuse', and the close of the subtask also
+            completes its top-level task.
         """
-        completion = Completion(self, attrs, scratched)
+        completion = Completion(self, attrs, scratched, last_subtask)
         completion.write(author)
         return completion
 
@@ -268,6 +276,7 @@ class Task:
         attrs: dict[str, str] | None = None,
         with_subtasks: bool = False,
         day: date | None = None,
+        exact_id: bool = False,
         *,
         author: Author,
     ) -> Reopen:
@@ -288,6 +297,9 @@ class Task:
             Whether to open each closed subtask below the task too.
         day : date or None
             The day that the reopen is for, where the caller gives one.
+        exact_id : bool
+            Whether the selector must be the exact id of the closed task.
+            A part of a title then does not count (ADR 0048).
         author : Author
             Whom each event names.
 
@@ -300,7 +312,9 @@ class Task:
         Raises
         ------
         SelectionError
-            The selector names no closed task.
+            The selector names no closed task. With `exact_id`, no closed
+            task has it as its id, or more than one closed line holds the
+            id of a task that would open.
         ListError
             The edit names a list that does not exist, or names none and
             the list that the task left does not exist.
@@ -312,6 +326,8 @@ class Task:
             refusal is raised before anything is written.
         """
         reopen = Reopen(self, edit, attrs, with_subtasks, day)
+        if exact_id:
+            reopen.require_id()
         reopen.write(author)
         return reopen
 

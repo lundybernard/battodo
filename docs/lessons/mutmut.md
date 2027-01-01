@@ -12,8 +12,8 @@ read 2026-10-19 at mutmut 3.8.0 (`HISTORY.rst`). battodo locks 3.8.0
   `_mutate` task of `pyproject.toml`. An upstream issue is optional.
 - Only `rm -rf mutants/` gives a cold run. The cache is mtime-based on
   the copies, and a delete of `mutmut-stats.json` alone remaps only the
-  new test ids. Why: a stale survivor list reads as a real result.
-  Re-check on 3.8.0, which drops obsolete test ids (#564).
+  new test ids. Why: a stale list of uncaught mutants reads as a real
+  result. Re-check on 3.8.0, which drops obsolete test ids (#564).
 
 ## Worked around in battodo
 
@@ -38,6 +38,23 @@ read 2026-10-19 at mutmut 3.8.0 (`HISTORY.rst`). battodo locks 3.8.0
     equal copy of each `return` statement, and start without `mutants/`.
     Every mutant must then survive, because none changes the code. Remove
     `mutants/` after the run.
+- mutmut 3.8.0 has no option that splits a run over several machines. With
+  `MUTATION_SHARE=<number>/<count>`, the script gives mutmut one share of the
+  mutants (#367). `mutmut results` still lists the mutants of the other
+  shares, as `not checked`, so read the report at the end of the run.
+- Without saved stats, mutmut 3.8.0 runs the selected tests two times before
+  the first mutant: a stats run, then a clean run. No option turns the clean
+  run off. In a share, the script skips it after a full stats run, because
+  mutmut stops when a test of that run fails (#367). A share that reuses
+  saved stats keeps it.
+  - A run without a share always keeps the clean run. The final review,
+    `final-check` and the nightly run have no share. A clean run after a
+    stats run reports a test that fails on its second run in one process.
+    Such a test counts each mutant that it covers as caught, and a share does
+    not report it.
+  - With saved stats, the clean run is the first run of each test, so it
+    does not report such a test. Remove or move aside `mutants/` before the
+    run of the final review.
 
 ## Resolved upstream
 

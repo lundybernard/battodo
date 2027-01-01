@@ -332,6 +332,12 @@ btodo list <list> update [--title TITLE] [--parked yes|no]
   the command exits 1, writes nothing and prints
   `<name> must hold no line break, not '<value>'`. `<name>` is `title`,
   `REPEAT` or `TAGS`. A line break is a line feed or a carriage return.
+  btodo refuses each other control character in the same way: the message
+  then says `no tab`, or `no control character` with the code point, such
+  as `U+001B`. In a text that a list holds from before this rule, the text
+  output shows `�` for each. It also shows `�` for a character that shows
+  nothing, such as a direction mark, and splits a joined emoji.
+  `--format json` gives the exact text.
 - `list <list> add`, `task <selector> add` and `task <selector> update
   --title` write a title without its outer spaces.
 - Give a title that holds text, for a task and for a list. btodo refuses
@@ -342,8 +348,8 @@ btodo list <list> update [--title TITLE] [--parked yes|no]
   becomes one description line under the task. `update --description
   None` clears it, as `update --description ''` does. A subtask takes a
   description too. btodo refuses a line that is blank, reads as a task,
-  a heading or a comment, or holds a carriage return. `show` prints the
-  description.
+  a heading or a comment, or holds a carriage return, a tab or another
+  control character. `show` prints the description.
 - Before `add`, look for a finished task with the same meaning:
   `btodo task <a key word of the title> history`. One match prints that
   task's history. Several matches exit 1 and print one candidate per
@@ -464,8 +470,9 @@ task the command names. `note` records them with no other change.
 - To record no attributes, leave both options off. btodo refuses each
   of these before it writes anything: a key given twice (`note=` in
   `--attrs` beside `--note`, or beside the `TEXT` of `note`, counts),
-  an empty value (`--attrs ''` and `--note ''` count), a line break, a
-  segment with no `=`, and a key outside the grammar.
+  an empty value (`--attrs ''` and `--note ''` count), a line break or
+  another control character in a value, a segment with no `=`, and a key
+  outside the grammar.
 - `update` records attributes with a change, or alone:
   `update --attrs 'status=processing'` writes a `TaskUpdated` event and
   leaves each value of the task as it is. A task with no `[ID:]` gets
@@ -676,6 +683,15 @@ Finding no config file is normal. Defaults and environment variables
 answer on their own. A file named by `--conf` or `$BATTODO_CONFIG_FILE`
 must exist; the searched paths (3, 4) are optional.
 
+btodo reads only the first of these that it finds, also when that file is
+empty or holds comments alone. Such a file counts as no config file.
+
+Any other file needs a `default_env`, or `--env` on each run. With neither,
+every command that reads the config file exits 1 and prints `'<file>' names
+no environment: set default_env in its table [batconf]`. Tell the user, who
+adds the table `[batconf]` with `default_env = "<env>"`, as in the example
+above.
+
 ### Writer name
 
 Every event that a write command adds to the history stores a writer name.
@@ -736,12 +752,12 @@ of these that is set:
 `--env` does not prove that its environment has a source. In two cases
 the command reads the default source and prints no warning:
 
-- no config file exists,
+- no config file exists, or the one that btodo reads is empty,
 - the table `[<env>.battodo]` holds no `source_dir`, or an empty one.
 
 In an environment that holds no battodo table, btodo runs on the
 defaults, exits 0, and prints one log line of the configuration library
 to stderr, which does not name the source.
 
-A name that the config file does not hold exits 1 and prints
+A name that a config file with content does not hold exits 1 and prints
 `Config Environment "<name>" not found in <file>` to stderr.

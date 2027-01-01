@@ -11,6 +11,7 @@ from battodo.parser import OPEN_HEADING, TaskNode, TodoDocument
 from battodo.refusal import RefusalError
 from battodo.selector import SelectionError
 
+from ..filter_model import replaced
 from ..task_test import Answer, descend
 from .completion import completed, on_day, scratched, supplied_day
 from .fields import (
@@ -309,7 +310,8 @@ def named_close(before: Source, selector: str) -> dict[str, Any]:
     SelectionError
         No closed task matches.
     RefusalError
-        Several match. The refusal names each, the last day first.
+        Several match. The refusal names each, the last day first, as a
+        terminal shows it.
     """
     found = closes(before)
     by_id = [each for each in found if closed_id(each) == selector]
@@ -326,13 +328,14 @@ def named_close(before: Source, selector: str) -> dict[str, Any]:
             key=lambda each: (each['payload']['date'], each['seq']),
             reverse=True,
         )
-        lines = ''.join(
-            f'\n{closed_id(each)}  {each["payload"]["date"]}'
+        lines = [
+            f'{closed_id(each)}  {each["payload"]["date"]}'
             f'  {each["payload"]["snapshot"]["title"]}'
             for each in newest
-        )
+        ]
+        shown = '\n'.join(replaced(line) for line in lines)
         raise RefusalError(
-            f'{selector!r} matches {len(named)} tasks in the journal:{lines}'
+            f'{selector!r} matches {len(named)} tasks in the journal:\n{shown}'
         )
     return named[0]
 

@@ -42,7 +42,7 @@ the `ListError` of `battodo.lists`.
 from .addition import Addition, SubtaskAddition
 from .annotation import Annotation
 from .backfill import Backfill
-from .completion import Completion
+from .completion import Completion, LastSubtask
 from .list_creation import ListCreation
 from .list_update import ListUpdate
 from .reopen import Reopen

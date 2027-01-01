@@ -9,6 +9,7 @@ from json import dumps, loads
 from operator import itemgetter
 from pathlib import Path
 from typing import Any, NamedTuple
+from unicodedata import category
 from unittest.mock import Mock, patch
 
 from hypothesis import strategies as st
@@ -34,6 +35,7 @@ from battodo.selector import SelectionError
 from tests.environment import ACTOR, TZ
 from tests.sources import temporary_source
 
+from ..filter_model import replaced
 from ..item_test import item_selectors
 from ..strategies import grammar
 from ..task_test import LIST_FILE, Answer, descend, outcome
@@ -124,14 +126,15 @@ def foreseen(
 ) -> Any:
     """The outcome `model` derives, in canonical form.
 
-    A refused write answers with the error and leaves `before` as it
-    was.
+    A receipt shows each line of the answer through the display filter. A
+    refused write answers with the error and leaves `before` as it was.
     """
     try:
-        found = model(before, *args)
+        answer, after = model(before, *args)
     except RefusalError as error:
-        found = Outcome(refusal(error), before)
-    return canonical(found)
+        return canonical(Outcome(refusal(error), before))
+    shown = '\n'.join(replaced(line) for line in answer.split('\n'))
+    return canonical(Outcome(shown, after))
 
 
 @contextmanager
@@ -213,8 +216,8 @@ def attributes(given: Attributes) -> dict[str, str]:
     ------
     RefusalError
         A segment holds no `=`, a key is outside the grammar, a value
-        is empty or broken across lines, or a key repeats, checked in
-        that order.
+        is empty or refused as in `refuse_controls`, or a key repeats,
+        checked in that order.
     """
     pairs = []
     for segment in given.segments or []:
@@ -234,14 +237,38 @@ def attributes(given: Attributes) -> dict[str, str]:
             )
         if not value:
             raise RefusalError(f'attribute {key!r} must hold a value')
-        if '\n' in value or '\r' in value:
-            raise RefusalError(
-                f'attribute {key!r} must hold no line break, not {value!r}'
-            )
+        refuse_controls(f'attribute {key!r}', value)
         if key in found:
             raise RefusalError(f'attribute {key!r} is given twice')
         found[key] = value
     return found
+
+
+def refuse_controls(name: str, text: str) -> None:
+    """Refuse a text on one line that holds a control character.
+
+    `name` names the text in the refusal.
+
+    Raises
+    ------
+    RefusalError
+        `text` holds a line break, or another control character, checked
+        in that order.
+    """
+    broken = '\n' in text or '\r' in text
+    held = 'line break' if broken else control_named(text)
+    if held:
+        raise RefusalError(f'{name} must hold no {held}, not {text!r}')
+
+
+def control_named(text: str) -> str:
+    """How a refusal names the first control character, empty without one."""
+    held = [each for each in text if category(each) == 'Cc']
+    if not held:
+        return ''
+    if held[0] == '\t':
+        return 'tab'
+    return f'control character U+{ord(held[0]):04X}'
 
 
 class Outcome(NamedTuple):

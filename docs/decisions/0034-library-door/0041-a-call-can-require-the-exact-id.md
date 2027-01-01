@@ -3,6 +3,11 @@
 Status: Accepted
 Date: 2026-12-25
 
+> **Superseded in part** by
+> [ADR 0048](0048-an-update-opens-by-the-exact-id.md), 2026-12-26. The
+> sentence "`update_item` has no such input" below no longer holds:
+> `update_item` takes the input too, for the reopen of a closed task.
+
 ## Context
 
 A selector is an id, or else a part of a title. A title can hold the id of

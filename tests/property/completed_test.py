@@ -3,7 +3,8 @@
 Each case writes one record through the writer `battodo.mutate` uses,
 appends it to a real log, and reads the log back through the digest.
 The expected record derives from the drawn task, never from the code
-under test.
+under test. One more case writes any text into the log, and reads the text
+form of the digest.
 """
 
 from datetime import date, datetime
@@ -13,15 +14,18 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from battodo.completed import Digest, Record
-from battodo.completed_log import CompletedLog
+from battodo.completed_log import COMPLETED_LOG, CompletedLog
 from battodo.journal import COMPLETED_EVENT, Event
 from battodo.mutate.changeset import LogEntry
 from battodo.mutate.task_event import TaskEvent
 from battodo.parser import Ancestry, TaskNode
+from battodo.present import DigestView
+from tests.digests import UTC_MORNING
 from tests.sources import temporary_source
 
 from .mutate.fields import SCHEMA_FIELDS
 from .mutate.inputs import ATTRIBUTE_KEY
+from .shown_text_test import controls
 from .strategies import grammar
 
 # Title text an attribute syntax could claim: the separator, `=`, a
@@ -30,6 +34,16 @@ from .strategies import grammar
 CLAIMED = [' | ', '=', ', a_key=', '[attrs:{"a": "b"}', '{"a_key": "1"}']
 # Value text a block could end at or be read from.
 ENDINGS = [']', '"', '\\', '"}]', '[attrs:{}]', ', a_key=5']
+
+
+def stored_texts(but: str) -> st.SearchStrategy[str]:
+    """Any text that one field of the log can hold, without `but`.
+
+    Random text seldom holds a control character, so half the draws do.
+    """
+    text = st.characters(codec='utf-8', exclude_characters=but)
+    control = st.characters(categories=['Cc'], exclude_characters=but)
+    return st.text(st.one_of(control, text))
 
 
 class LogEntryTests(TestCase):
@@ -54,6 +68,22 @@ class LogEntryTests(TestCase):
                 ret = Digest(source, now, period='today').records
 
         t.assertEqual(ret, [expected])
+
+
+class DigestViewTests(TestCase):
+    """Property tests for battodo.present.DigestView, on any stored text."""
+
+    @given(stored_texts('\n\r|'), stored_texts('\n'))
+    def test_text(t, name: str, title: str) -> None:
+        with temporary_source() as source:
+            line = f'2026-08-05 | a{name} | DONE | A{title}\n'
+            (source / COMPLETED_LOG).write_bytes(line.encode())
+            digest = Digest(source, UTC_MORNING, period='today')
+
+            ret = DigestView(digest).text
+
+        t.assertEqual(len(digest.records), 1)
+        t.assertEqual(controls(ret), {'\n'})
 
 
 def record_titles() -> st.SearchStrategy[str]:

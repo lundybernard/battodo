@@ -1,0 +1,41 @@
+name: Nightly
+
+on:
+  schedule:
+    # GitHub runs a schedule from the default branch only.
+    - cron: '43 9 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A second run waits until the first one ends.
+concurrency:
+  group: nightly
+
+jobs:
+  # An uncaught mutant does not fail the job, because mutmut still exits 0.
+  mutate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4
+      - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94  # v0.11.2
+        with:
+          pixi-version: v0.85.0
+          locked: true
+          environments: mutation
+      # `shell: bash` sets pipefail, so a failed run fails the step.
+      - run: pixi run --locked mutate | tee "$RUNNER_TEMP/mutate.log"
+        shell: bash
+      # The report starts at its `Share` line and ends the log. It names each
+      # uncaught mutant and counts the untested mutants of each module.
+      - name: Write the report to the run summary
+        if: always()
+        continue-on-error: true
+        run: |
+          report=$(sed -n '/^Share /,$p' "$RUNNER_TEMP/mutate.log") || true
+          printf '## Mutation report\n\n```text\n%s\n```\n' \
+            "${report:-No report: read the log of this job.}" \
+            >> "$GITHUB_STEP_SUMMARY"

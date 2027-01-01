@@ -492,12 +492,56 @@ class UpdateItemTests(TestCase):
             attrs=t.SuppliedAttributes.return_value.checked,
             with_subtasks=True,
             day=None,
+            exact_id=False,
             author=t.author,
         )
         t.assertIs(ret, t.TaskReceipt.from_write.return_value)
         t.TaskReceipt.from_write.assert_called_once_with(
             reopen, [reopen.entry], None
         )
+
+    def test_exact_id(t):
+        t.task.selection = Mock(
+            spec=['records', 'has_open_id'], records=[sentinel.record]
+        )
+        t.task.reopen.return_value = t.update
+        write = partial(
+            update_item,
+            t.conf,
+            t.now,
+            front_end='cli',
+            selector='st01ab',
+            exact_id=True,
+        )
+
+        with t.subTest('an open task has the id'):
+            t.task.selection.has_open_id = True
+
+            write()
+
+            t.task.update.assert_called_once()
+            t.task.reopen.assert_not_called()
+
+        for label, records in (
+            ('an open title holds the id', [sentinel.record]),
+            ('no open task answers', []),
+        ):
+            with t.subTest(label):
+                t.task.reset_mock()
+                t.task.selection.has_open_id = False
+                t.task.selection.records = records
+
+                write()
+
+                t.task.reopen.assert_called_once_with(
+                    t.SuppliedEdit.return_value,
+                    attrs=t.SuppliedAttributes.return_value.checked,
+                    with_subtasks=False,
+                    day=None,
+                    exact_id=True,
+                    author=t.author,
+                )
+                t.task.update.assert_not_called()
 
     def test_reopen_off(t):
         refuse = t.task.selection.require_id
@@ -636,6 +680,7 @@ class CompleteItemTests(TestCase):
             t.task.complete.assert_called_once_with(
                 attrs=t.SuppliedAttributes.return_value.checked,
                 scratched=False,
+                last_subtask='finish',
                 author=t.author,
             )
 
@@ -670,6 +715,26 @@ class CompleteItemTests(TestCase):
             t.task.complete.assert_called_once_with(
                 attrs=t.SuppliedAttributes.return_value.checked,
                 scratched=True,
+                last_subtask='finish',
+                author=t.author,
+            )
+
+        with t.subTest('a refused last subtask reaches the close'):
+            t.task.complete.reset_mock()
+            t.SuppliedAttributes.reset_mock()
+
+            complete_item(
+                t.conf,
+                t.now,
+                front_end='cli',
+                selector='a selector',
+                last_subtask='refuse',
+            )
+
+            t.task.complete.assert_called_once_with(
+                attrs=t.SuppliedAttributes.return_value.checked,
+                scratched=False,
+                last_subtask='refuse',
                 author=t.author,
             )
 

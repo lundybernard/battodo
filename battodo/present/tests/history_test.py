@@ -37,6 +37,18 @@ class HistoryViewTests(TestCase):
 
             t.assertEqual(ret, 'A header')
 
+        with (
+            t.subTest('each line reads as a terminal shows it'),
+            patch(f'{SRC}.shown_lines', autospec=True) as shown_lines,
+        ):
+            entry_lines.reset_mock()
+            entry_lines.return_value = ['  a day']
+
+            ret = t.hv.text
+
+            shown_lines.assert_called_once_with(['A header', '  a day'])
+            t.assertEqual(ret, shown_lines.return_value)
+
     @patch.object(HistoryView, '_marker', 'the marker')
     def test_header(t) -> None:
         with t.subTest('the title, then the id'):

@@ -1,8 +1,9 @@
 name: Latest dependencies
 
-# This workflow runs the gates of ci.yml on a fresh lock, which holds the
-# newest release of each dependency that pyproject.toml allows after its
-# exclude-newer cooldown. The committed pixi.lock does not change.
+# This workflow runs the gates of ci.yml and nightly.yml on a fresh lock,
+# which holds the newest release of each dependency that pyproject.toml
+# allows after its exclude-newer cooldown. The committed pixi.lock does not
+# change.
 on:
   schedule:
     # The run starts at minute 17, because GitHub delays scheduled runs at
@@ -70,11 +71,11 @@ jobs:
   gate:
     needs: lock
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        task: [typecheck, lint, fuz, mutate]
+        task: [tui, typecheck, lint, fuz, mutate]
     env:
       # Only the property suite (fuz) reads this variable.
       HYPOTHESIS_PROFILE: ci
@@ -90,4 +91,6 @@ jobs:
         with:
           pixi-version: v0.85.0
           run-install: false
-      - run: pixi run --locked ${{ matrix.task }}
+      - run: pixi run --locked "$TASK"
+        env:
+          TASK: ${{ matrix.task }}

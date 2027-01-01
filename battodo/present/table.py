@@ -7,6 +7,8 @@ its text.
 from dataclasses import dataclass
 from functools import cached_property
 
+from ..shown_text import one_line
+
 _INDENT = '  '
 _GAP = '  '
 _RULE = '─'
@@ -38,7 +40,7 @@ class Page:
     def text(self) -> str:
         """The header, then each table under a blank line."""
         return '\n\n'.join(
-            [self._header, *(table.text for table in self._tables)]
+            [one_line(self._header), *(table.text for table in self._tables)]
         )
 
     @property
@@ -69,7 +71,7 @@ class Page:
         return [
             row
             for section in self._sections
-            for row in section.rows
+            for row in section.shown_rows
         ]  # fmt: skip
 
 
@@ -80,6 +82,11 @@ class PageSection:
     name: str
     rows: list[tuple[str, ...]]
     hidden: int = 0
+
+    @cached_property
+    def shown_rows(self) -> list[tuple[str, ...]]:
+        """The rows, each cell as a terminal shows it."""
+        return [tuple(one_line(cell) for cell in row) for row in self.rows]
 
 
 @dataclass(frozen=True)
@@ -142,14 +149,14 @@ class _Table:
     def _lines(self) -> list[str]:
         """Everything under the heading: the column names, then the rows."""
         out = [self._line(self._columns)]
-        out.extend(self._line(cells) for cells in self._section.rows)
+        out.extend(self._line(cells) for cells in self._section.shown_rows)
         if self._section.hidden:
             out.append(f'{_INDENT}{_ELLIPSIS} and {self._section.hidden} more')
         return out
 
     @property
     def _title(self) -> str:
-        return self._section.name.replace('-', ' ').capitalize()
+        return one_line(self._section.name).replace('-', ' ').capitalize()
 
     def _line(self, cells: tuple[str, ...]) -> str:
         """Clip, pad and align one row's cells. Trailing space is stripped."""

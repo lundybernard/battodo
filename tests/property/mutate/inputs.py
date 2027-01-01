@@ -3,6 +3,7 @@
 import re
 from functools import cache
 from typing import Any, NamedTuple
+from unicodedata import category
 
 from hypothesis import strategies as st
 
@@ -17,11 +18,15 @@ REFUSED_LINES = (
     '## A heading',
     '<!-- A comment -->',
     'A line\rbroken',
+    '\tA line',
+    'A \x1bline',
 )
 # Titles of no text. The last one is U+3000 IDEOGRAPHIC SPACE.
 BLANK_TITLES = ('', '  ', '\t', '\u3000')
 # What a supplied text holds where it breaks its task line.
 LINE_BREAKERS = ('\n', '\r', '\r\n')
+# Other control characters, which no supplied text can hold.
+CONTROLS = ('\t', '\x00', '\x1b', '\x7f', '\x85', '\x9f')
 # How each known field starts. The name keeps each apart from `NEW_ID`.
 FIELD_MARKERS = (
     '[P:',
@@ -60,9 +65,10 @@ def supplied_titles() -> st.SearchStrategy[str]:
 
 
 def breakers() -> st.SearchStrategy[str]:
-    """Text that changes how a task line reads back."""
+    """Text that no write takes, or that changes how a task line reads back."""
     return st.one_of(
         st.sampled_from(LINE_BREAKERS),
+        st.sampled_from(CONTROLS),
         st.sampled_from(FIELD_MARKERS),
         # A title that holds one reads back whole.
         st.just(']'),
@@ -71,18 +77,29 @@ def breakers() -> st.SearchStrategy[str]:
 
 def whole_titles() -> st.SearchStrategy[str]:
     """An accepted title with text. Half the draws have outer spaces."""
-    spaced = grammar.titles.map(lambda title: f'  {title} ')
-    return either(grammar.titles, spaced)
+    titles = grammar.titles.map(without_controls)
+    return either(titles, titles.map(lambda title: f'  {title} '))
+
+
+def without_controls(text: str) -> str:
+    """The text of a list file as a write takes it.
+
+    A letter stands for each control character, so that no text becomes
+    blank and no bracket comes to start a field.
+    """
+    return ''.join(
+        'x' if category(character) == 'Cc' else character for character in text
+    )
 
 
 def attribute_values() -> st.SearchStrategy[str]:
-    """A value on one line, rich in commas, `=` and spaces.
+    """A value without a control character, rich in commas, `=` and spaces.
 
     A comma followed by a key and `=` ends a segment by design, so no
     value holds one.
     """
     text = st.text(
-        st.characters(codec='utf-8', exclude_characters='\n\r'),
+        st.characters(codec='utf-8', exclude_categories=['Cc']),
         max_size=4,
     )
     pieces = st.one_of(st.sampled_from([',', '=', ', ', ' Suite 4']), text)
@@ -148,11 +165,11 @@ def odd_first_segments() -> st.SearchStrategy[str]:
 
 
 def odd_values() -> st.SearchStrategy[str]:
-    """A value that does not read: empty, or broken across lines.
+    """A value that does not read: empty, or with a control character.
 
     Some breaks follow a comma and lead a key, which does not split.
     """
-    breaks = ['\n', '\r', '\r\n', ',\na_key=', ',\r\nnote=']
+    breaks = [*LINE_BREAKERS, *CONTROLS, ',\na_key=', ',\r\nnote=']
     broken = st.tuples(
         attribute_values(),
         st.sampled_from(breaks),
@@ -197,7 +214,7 @@ def description_texts() -> st.SearchStrategy[str]:
     return st.builds(
         str.__add__,
         st.sampled_from(['', ' ', '    ']),
-        grammar.note_texts,
+        grammar.note_texts.map(without_controls),
     )
 
 
@@ -270,7 +287,9 @@ def option_values(field: str) -> st.SearchStrategy[str]:
         'LOE': either(st.integers(min_value=1).map(str), st.just('None')),
         'DUE': either(near_days(), st.just('None')),
         'REPEAT': either(grammar.repeats, st.just('None')),
-        'TAGS': either(grammar.field_values, st.just('None')),
+        'TAGS': either(
+            grammar.field_values.map(without_controls), st.just('None')
+        ),
     }
     reads = readable[field]
     broken = st.tuples(reads, breakers()).map(''.join)

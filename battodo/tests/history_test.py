@@ -144,6 +144,19 @@ class TaskHistoryTests(TestCase):
             ],
         )
 
+    @patch.object(TaskHistory, '_own_entries', new_callable=PropertyMock)
+    def test_every_entry(t, own_entries: PropertyMock) -> None:
+        added = an_entry('TaskAdded', date(2026, 9, 1), {})
+        updated = an_entry('TaskUpdated', date(2026, 9, 30), {})
+        backdated = an_entry('TaskCompleted', date(2026, 9, 2), {})
+        reopened = an_entry('TaskUpdated', date(2026, 9, 30), {})
+        own_entries.return_value = [added, updated, backdated, reopened]
+
+        ret = t.th.every_entry
+
+        # Newest first by day, and the later event first in a tie.
+        t.assertEqual(ret, [reopened, updated, backdated, added])
+
 
 class StreamSelectionTests(TestCase):
     """Unit tests for battodo.history.StreamSelection."""
@@ -225,17 +238,20 @@ class StreamSelectionTests(TestCase):
         t.assertIs(ret, matches.return_value)
         t.assertIs(again, ret)
 
+    @patch(f'{SRC}.shown_lines', autospec=True)
     @patch.object(StreamSelection, '_newest', new_callable=PropertyMock)
-    def test__choices(t, newest: PropertyMock) -> None:
+    def test__choices(t, newest: PropertyMock, shown_lines: MagicMock) -> None:
         newest.return_value = [t.tied, t.early]
 
         ret = t.ss._choices
 
-        t.assertEqual(
-            ret,
-            'tt01ab  2026-09-30  The tied task\n'
-            'et01ab  2026-09-01  An early task',
+        shown_lines.assert_called_once_with(
+            [
+                'tt01ab  2026-09-30  The tied task',
+                'et01ab  2026-09-01  An early task',
+            ]
         )
+        t.assertEqual(ret, shown_lines.return_value)
 
     @patch.object(StreamSelection, 'candidates', new_callable=PropertyMock)
     def test__newest(t, candidates: PropertyMock) -> None:
@@ -581,9 +597,21 @@ class HistoryEntryTests(TestCase):
     """Unit tests for battodo.history.HistoryEntry."""
 
     def setUp(t) -> None:
-        t.event = Mock(spec=['kind', 'day', 'occurred_at', 'attrs', 'reopen'])
+        t.event = Mock(
+            spec=[
+                'kind',
+                'day',
+                'occurred_at',
+                'attrs',
+                'reopen',
+                'closes',
+                'delta',
+                'first_description',
+            ]
+        )
         t.event.day = None
         t.event.occurred_at = datetime(2026, 10, 2, 8, 30, tzinfo=UTC)
+        t.event.first_description = None
         t.he = HistoryEntry(t.event, ZONE)
 
     def test_kind(t) -> None:
@@ -605,6 +633,16 @@ class HistoryEntryTests(TestCase):
             ret = t.he.day
             t.assertEqual(ret, date(2026, 9, 30))
 
+    def test_actor(t) -> None:
+        t.he._event = Mock(spec=['actor'])
+        ret = t.he.actor
+        t.assertIs(ret, t.he._event.actor)
+
+    def test_front_end(t) -> None:
+        t.he._event = Mock(spec=['front_end'])
+        ret = t.he.front_end
+        t.assertIs(ret, t.he._event.front_end)
+
     def test_attrs(t) -> None:
         ret = t.he.attrs
         t.assertIs(ret, t.event.attrs)
@@ -612,3 +650,54 @@ class HistoryEntryTests(TestCase):
     def test_reopen(t) -> None:
         ret = t.he.reopen
         t.assertIs(ret, t.event.reopen)
+
+    def test_closes(t) -> None:
+        ret = t.he.closes
+        t.assertIs(ret, t.event.closes)
+
+    def test_changes(t) -> None:
+        with t.subTest('no change'):
+            t.event.delta = {}
+            ret = t.he.changes
+            t.assertEqual(ret, {})
+
+        with t.subTest('each field in recorded order'):
+            t.event.delta = {
+                'P': ['3', '4'],
+                'done': [True, False],
+                'removed': [False, True],
+                'DUE': [None, '2026-10-02'],
+            }
+
+            ret = t.he.changes
+
+            changes = [('P', ('3', '4')), ('DUE', (None, '2026-10-02'))]
+            t.assertEqual([*ret.items()], changes)
+
+        with t.subTest('the first description, after each recorded change'):
+            t.event.delta = {'P': [None, '3']}
+            t.event.first_description = 'A first description'
+
+            ret = t.he.changes
+
+            first = ('description', (None, 'A first description'))
+            t.assertEqual([*ret.items()], [('P', (None, '3')), first])
+
+        # `done` is no field, and its record can be damaged too.
+        for name, values in (
+            ('P', 'ab'),
+            ('P', 5),
+            ('P', ['3']),
+            ('P', ['3', '4', '5']),
+            ('done', 'ab'),
+        ):
+            with t.subTest('no list of two values', name=name, values=values):
+                t.event.delta = {name: values}
+
+                with t.assertRaises(ValueError) as caught:
+                    _ = t.he.changes
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f"the change of '{name}' is not a list of two values",
+                )

@@ -34,7 +34,9 @@ Issues #254, #255 and #256 date from 2026-10-19.
   error. `_config_env` reads `['batconf']['default_env']`, and `_data`
   reads `_config_env` again in its error message, so the second
   `KeyError` escapes (`toml.py:89-95,101-107`; `YamlSource` has the same
-  shape, `yaml.py:78,93`).
+  shape, `yaml.py:78,93`). `FileSource` in `battodo/conf.py` is the
+  workaround, and `PlainTomlSourceTests` in `tests/integration/conf_test.py`
+  is its guard test.
 - #255: `SourceList.get` returns the first truthy value (`source.py:44`)
   where its docstring says the first non-`None` one (`source.py:24`). An
   argparse option with a truthy `default=` shadows the env and file

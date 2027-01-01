@@ -26,6 +26,7 @@ from .lists import TodoSource
 from .projection import ListState, TaskChange, TaskState
 from .refusal import RefusalError
 from .selector import SelectionError, Selector
+from .shown_text import shown_lines
 
 # What separates the values of a candidate line in a refusal.
 _GAP = '  '
@@ -146,6 +147,11 @@ class TaskHistory:
             for event in self._stream.own_events
         ]
 
+    @property
+    def every_entry(self) -> list['HistoryEntry']:
+        """Each event of the task's own, in the order of `entries`."""
+        return sorted(self._own_entries, key=attrgetter('day'))[::-1]
+
 
 class StreamSelection:
     """The stream of the journal a selector names (ADR 0022).
@@ -218,9 +224,11 @@ class StreamSelection:
     @property
     def _choices(self) -> str:
         """Each candidate on a line: its id, its day and its title."""
-        return '\n'.join(
-            f'{stream.task_id}{_GAP}{stream.day}{_GAP}{stream.title}'
-            for stream in self._newest
+        return shown_lines(
+            [
+                f'{stream.task_id}{_GAP}{stream.day}{_GAP}{stream.title}'
+                for stream in self._newest
+            ]
         )
 
     @property
@@ -418,6 +426,16 @@ class HistoryEntry:
         )
 
     @property
+    def actor(self) -> str | None:
+        """Who wrote the record, or None: a label, and no proof (ADR 0038)."""
+        return self._event.actor
+
+    @property
+    def front_end(self) -> str | None:
+        """What the writer used: `cli`, `tui`, `unknown`, or None."""
+        return self._event.front_end
+
+    @property
     def attrs(self) -> dict[str, str]:
         """The attributes, in recorded order."""
         return self._event.attrs
@@ -426,6 +444,59 @@ class HistoryEntry:
     def reopen(self) -> bool:
         """Whether the event reopens the task: done turns false."""
         return self._event.reopen
+
+    @property
+    def closes(self) -> bool:
+        """Whether the event closes the task.
+
+        A completion that gives a repeating task its next due date does not.
+        """
+        return self._event.closes
+
+    @property
+    def changes(self) -> dict[str, tuple[Any, Any]]:
+        """The old and the new value of each field, in recorded order.
+
+        The description that an add gives the task comes last. `done` and
+        `removed` are no fields of a task: the kind, `reopen` and `closes`
+        say what they do.
+
+        Raises
+        ------
+        ValueError
+            The record holds a change that is not a list of two values.
+        """
+        return {
+            name: step
+            for name, step in self._steps.items()
+                if name not in ('done', 'removed')
+        }  # fmt: skip
+
+    @property
+    def _steps(self) -> dict[str, tuple[Any, Any]]:
+        """The two values of each recorded change, in recorded order."""
+        return {
+            name: _step(name, values)
+            for name, values in self._recorded.items()
+        }
+
+    @property
+    def _recorded(self) -> dict[str, Any]:
+        """The record of each change, then that of the first description."""
+        if self._event.first_description is None:
+            return self._event.delta
+        return {
+            **self._event.delta,
+            'description': [None, self._event.first_description],
+        }
+
+
+def _step(name: str, values: Any) -> tuple[Any, Any]:
+    """The old and the new value in the record of the change of `name`."""
+    if isinstance(values, list) and len(values) == 2:
+        old, new = values
+        return old, new
+    raise ValueError(f'the change of {name!r} is not a list of two values')
 
 
 def _newest_first(streams: list['TaskStream']) -> list['TaskStream']:

@@ -44,6 +44,16 @@ class Reopen:
         self._day = day
         self.warnings: tuple[str, ...] = ()
 
+    def require_id(self) -> None:
+        """Refuse a selector that is not the id of exactly one closed line.
+
+        Raises
+        ------
+        RefusalError, SelectionError, ListError
+            As `Restoration.require_id` raises them.
+        """
+        self._restoration.require_id()
+
     def write(self, author: Author) -> None:
         """Write the list and its events.
 

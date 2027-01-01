@@ -140,13 +140,16 @@ class CommandTests(TestCase):
         with t.assertRaises(NotImplementedError):
             t.command._run(sentinel.conf, sentinel.now, {})
 
+    @patch(f'{SRC}.one_line', autospec=True, side_effect='shown {}'.format)
     @patch(f'{SRC}.get_list_warnings', autospec=True)
-    def test__warn_lists(t, get_list_warnings: MagicMock) -> None:
+    def test__warn_lists(
+        t, get_list_warnings: MagicMock, one_line: MagicMock
+    ) -> None:
         cases = {
             'no warning: silent': ([], ''),
             'each warning goes to stderr': (
                 ['a warning', 'another warning'],
-                'a warning\nanother warning\n',
+                'shown a warning\nshown another warning\n',
             ),
         }
         for name, (warnings, expected) in cases.items():
@@ -163,11 +166,14 @@ class CommandTests(TestCase):
                     sentinel.conf, call='a_call'
                 )
 
+    @patch(f'{SRC}.one_line', autospec=True, side_effect='shown {}'.format)
     @patch(f'{SRC}.get_journal_warning', autospec=True)
-    def test__warn(t, get_journal_warning: MagicMock) -> None:
+    def test__warn(
+        t, get_journal_warning: MagicMock, one_line: MagicMock
+    ) -> None:
         cases = {
             'no warning: silent': (None, ''),
-            'a warning goes to stderr': ('a warning', 'a warning\n'),
+            'a warning goes to stderr': ('a warning', 'shown a warning\n'),
         }
         for name, (warning, expected) in cases.items():
             with t.subTest(name):
@@ -214,7 +220,8 @@ class WriteCommandTests(TestCase):
             ],
         )
 
-    def test__present(t) -> None:
+    @patch(f'{SRC}.one_line', autospec=True, side_effect='shown {}'.format)
+    def test__present(t, one_line: MagicMock) -> None:
         receipt = Mock(spec=['warnings'])
         receipt.warnings = ('a warning', 'another warning')
 
@@ -222,7 +229,9 @@ class WriteCommandTests(TestCase):
             ret = t.command._present(receipt)
 
         t.assertEqual(ret, 'a text')
-        t.assertEqual(err.getvalue(), 'a warning\nanother warning\n')
+        t.assertEqual(
+            err.getvalue(), 'shown a warning\nshown another warning\n'
+        )
         t.steps.text_view.assert_called_once_with(receipt)
 
 
