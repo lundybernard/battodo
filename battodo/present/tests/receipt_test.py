@@ -43,6 +43,9 @@ class TaskReceiptViewTests(TestCase):
 
             ret = TaskReceiptView(receipt).text
 
+            shown_lines.assert_called_once_with(
+                ['a line', '/a-source/a-list.md']
+            )
             t.assertEqual(ret, '2026-07-22 | the shown lines')
 
 
