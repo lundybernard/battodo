@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any
 from unittest import TestCase
 
+from battodo.journal import Journal
 from battodo.lib import complete_item, update_item
 from battodo.refusal import RefusalError
 from tests.environment import NOW, configured
@@ -238,6 +239,40 @@ class ExactIdReopenTests(TestCase):
         t.assertEqual(
             str(ret), "no closed task in the journal has the id 'A step'"
         )
+
+    def test_day(t) -> None:
+        """A day goes into the record, and the id must still be exact."""
+        path = t.close(A_FOLLOW_UP, A_TASK, STEP, ANOTHER_STEP)
+
+        with t.subTest('a part of a title'):
+            ret = t.refusal('A step', date='2026-08-01')
+
+            t.assertEqual(
+                str(ret), "no closed task in the journal has the id 'A step'"
+            )
+            t.assertEqual(ret.field, 'selector')
+
+        with t.subTest('the id, which an open title quotes'):
+            receipt = update_item(
+                t.conf,
+                NOW,
+                front_end='cli',
+                selector='st01ab',
+                date='2026-08-01',
+                exact_id=True,
+            )
+
+            *_, event = Journal(t.source).events
+            t.assertEqual(receipt.entries, (STEP,))
+            t.assertEqual(
+                (event['stream_id'], event['payload']['date']),
+                ('task/st01ab', '2026-08-01'),
+            )
+            t.assertEqual(
+                path.read_text(encoding='utf-8'),
+                f'# a-list\n\n## Open\n\n{A_FOLLOW_UP}\n{A_TASK}\n{STEP}\n'
+                f'{ANOTHER_STEP}\n',
+            )
 
     def test_open_task(t) -> None:
         """The open task with the id changes, and no title that quotes it."""

@@ -36,6 +36,7 @@ class ManagingPageTests(TestCase):
                 'kind',
                 'list_name',
                 'title',
+                'task_id',
                 'subtasks',
                 'above',
             ],
@@ -53,6 +54,7 @@ class ManagingPageTests(TestCase):
             kind='task',
             list_name='a\tlist',
             title='A\x1btask',
+            task_id='ab\x1b12',
             subtasks=2,
             above=(),
         )
@@ -96,6 +98,7 @@ class ManagingPageTests(TestCase):
         entries = (
             Entry('Task         ', 'A\ufffdtask', is_cut=True),
             Entry('List         ', 'a\ufffdlist'),
+            Entry('ID           ', 'ab\ufffd12'),
             Entry('Subtasks     ', '2 open'),
         )
 

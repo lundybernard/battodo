@@ -25,8 +25,9 @@ btodo --help
 ### Terminal UI
 
 `btodo-tui` shows the lists in a terminal UI. It adds, changes and closes
-tasks. Start it from a clone, in the environment that holds
-[Textual](https://textual.textualize.io/):
+tasks. The terminal UI is a preview: its screens and its keys can still change,
+and `btodo` does not need it. Start it from a clone, in the environment that
+holds [Textual](https://textual.textualize.io/):
 
 ```bash
 pixi run --locked --environment tui btodo-tui
@@ -195,9 +196,10 @@ the old one and the new one. The next `ctrl+s` counts one second or more after
 that message.
 
 A close needs the id of the task, because two tasks can have the same title.
-For a task without an id, the UI shows the command that gives it one. Before a
-tick, the UI reads the subtask again. It refuses the tick if the title, the
-list, the due date, the day of entry or the count of open subtasks changed.
+The form names this id below the list. For a task without an id, the UI shows
+the command that gives it one. Before a tick, the UI reads the subtask again.
+It refuses the tick if the title, the list, the due date, the day of entry or
+the count of open subtasks changed.
 The write can then wait up to five seconds for another `btodo`, and the UI
 does not compare the task again after that wait. The UI does not see another
 close of a repeating task if its dates and its count of open subtasks stay the
@@ -403,8 +405,14 @@ form tells you so. The stored text keeps the character itself. The form
 refuses a new or changed text that holds a control character, but it takes the
 tabs and the line breaks of a description. In a paste, a character that ends a
 line, such as a form feed, becomes a line break in a description. In another
-field it becomes a space, or nothing at the end of the paste. A copy or a cut
-takes the `�`, but from a description it takes the character itself.
+field it becomes a space, or nothing at the end of the paste.
+
+A copy or a cut gives the terminal the text as the field shows it, with each
+`�`. From a description, it keeps the tabs and the line breaks. In a field and
+on a page, a selection that starts or ends between two characters that belong
+together can also give another character than the field or the page shows. A
+paste inside the program gives back the text of a description as it was. The
+text of another field or of a page comes back as it was shown.
 
 A character that would show nothing, or that would change how the terminal
 shows the text, appears as `�`. A joined emoji appears as its parts in a row.

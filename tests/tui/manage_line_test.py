@@ -67,6 +67,7 @@ class ManageLineTests(IsolatedAsyncioTestCase):
                             'Manage task',
                             'Task         A [b]task[/b]',
                             'List         a-list',
+                            'ID           ab12cd',
                             'Subtasks     0 open',
                         ],
                     )

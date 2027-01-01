@@ -45,7 +45,7 @@ from .reopen_page import ReopenPage
 from .reopening import Reopening
 from .session import Session
 from .task_pane import TaskPane
-from .text import one_line
+from .text import in_place_lines, one_line
 
 # A change that a key can start without a form.
 C = TypeVar('C', Closing, Reopening)
@@ -80,6 +80,8 @@ class TodoApp(App[None]):
     _repeats = False
     # No key from before this time opens a form of a task or ticks, on any page.
     _quiet_until = -inf
+    # The text of the last copy or cut, as the field gave it.
+    _copied = ''
 
     def __init__(self, session: Session) -> None:
         super().__init__()
@@ -123,6 +125,16 @@ class TodoApp(App[None]):
             return
         self._clicks.add(event)
         self.post_message(event)
+
+    def copy_to_clipboard(self, text: str) -> None:
+        """Copy `text` as a field shows it: each copy and each cut comes here."""
+        self._copied = text
+        super().copy_to_clipboard(in_place_lines(text))
+
+    @property
+    def clipboard(self) -> str:
+        """The text that a paste inside the program puts in a field."""
+        return self._copied
 
     async def on_key(self, event: Key) -> None:
         """Keep a key from a screen that does not take it.

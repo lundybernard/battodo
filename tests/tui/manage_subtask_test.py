@@ -66,6 +66,7 @@ class ManageSubtaskTests(IsolatedAsyncioTestCase):
                 'Subtask      Two',
                 'Parent       One',
                 'List         a-list',
+                'ID           st02ab',
                 'Subtasks     0 open',
             ],
         )
