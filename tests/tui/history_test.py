@@ -23,7 +23,7 @@ CLOSE = (
     'TaskCompleted',
     {
         'delta': {'done': [False, True], 'DUE': ['2026-10-02', '2026-10-09']},
-        'completed_on': '2026-10-03',
+        'date': '2026-10-03',
     },
 )
 NOTE = (

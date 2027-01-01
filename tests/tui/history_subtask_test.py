@@ -16,7 +16,7 @@ NOTE = ('TaskAnnotated', {'attrs': {'note': 'A saved note'}})
 EDIT = ('TaskUpdated', {'delta': {'DUE': ['2026-10-02', '2026-10-09']}})
 TICK = (
     'TaskCompleted',
-    {'delta': {'done': [False, True]}, 'completed_on': '2026-10-03'},
+    {'delta': {'done': [False, True]}, 'date': '2026-10-03'},
 )
 EVENTS = """\
 2026-10-03  Completed
