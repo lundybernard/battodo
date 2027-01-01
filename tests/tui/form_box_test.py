@@ -1,8 +1,10 @@
 """Tests of the lines and the cursor of a description box."""
 
+from base64 import b64decode
 from unittest import IsolatedAsyncioTestCase, TestCase
 from unittest.mock import Mock, PropertyMock, call, patch, sentinel
 
+from textual.drivers.headless_driver import HeadlessDriver
 from textual.events import Paste
 from textual.geometry import Offset, Region
 from textual.pilot import Pilot
@@ -136,6 +138,50 @@ class FormBoxTests(IsolatedAsyncioTestCase):
             hint, *_ = rendered(box)
 
         t.assertEqual(hint.rstrip(), 'enter starts a line, ctrl+s saves')
+
+    async def test_copy(t) -> None:
+        written = t.enterContext(
+            patch.object(HeadlessDriver, 'write', autospec=True)
+        )
+        for label, text, expected in (
+            ('a hidden character', 'a\tb\x1b\n\nc', 'a\tb\ufffd\n\nc'),
+            (
+                'a joined emoji',
+                'a\n\N{WOMAN}\u200d\N{GIRL}',
+                'a\n\N{WOMAN}\ufffd\N{GIRL}',
+            ),
+            ('a character without an encoding', 'a\nb\ud800', 'a\nb\ufffd'),
+        ):
+            for key, left in (('ctrl+c', text), ('ctrl+x', '')):
+                with t.subTest(label, key=key):
+                    written.reset_mock()
+                    app = todo_app(t, t.source)
+
+                    async with app.run_test(size=(80, 24)) as pilot:
+                        box = await opened(pilot, text)
+                        box.select_all()
+                        await pilot.press(key)
+                        ret = (terminal_copies(written), box.raw_text)
+
+                    t.assertEqual(ret, ([expected], left))
+
+    async def test_cut_and_paste(t) -> None:
+        for label, text in (
+            ('a hidden character', 'a\tb\x1b\n\nc'),
+            ('a joined emoji', 'a\n\N{WOMAN}\u200d\N{GIRL}'),
+        ):
+            with t.subTest(label):
+                app = todo_app(t, t.source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    box = await opened(pilot, text)
+                    box.select_all()
+                    await pilot.press('ctrl+x')
+                    left = box.raw_text
+                    await pilot.press('ctrl+v')
+                    ret = (left, box.raw_text)
+
+                t.assertEqual(ret, ('', text))
 
     async def test_paste_over_selection(t) -> None:
         app = todo_app(t, t.source)
@@ -365,3 +411,13 @@ async def opened(
     await pilot.press('shift+tab')
     await edit(pilot)
     return pilot.app.screen.query_one(FormBox)
+
+
+def terminal_copies(written: Mock) -> list[str]:
+    """Each text that the program put in the clipboard of the terminal."""
+    start = '\x1b]52;c;'
+    return [
+        b64decode(data.removeprefix(start).removesuffix('\a')).decode()
+        for _, data in (each.args for each in written.mock_calls)
+            if data.startswith(start)
+    ]  # fmt: skip

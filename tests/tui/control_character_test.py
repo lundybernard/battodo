@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 from textual.events import Key, Paste
 
+from battodo.tui.form_box import FormBox
 from tests.import_script import run_script
 from tests.sources import empty_dir, file_texts, source_dir, write
 
@@ -92,6 +93,32 @@ class ControlCharacterTests(IsolatedAsyncioTestCase):
                     f'line {line!r} holds a control character U+00{code}',
                 )
                 t.assertEqual(file_texts(source), before)
+
+    async def test_cut_and_paste(t) -> None:
+        source = close_source(t)
+        before = file_texts(source)
+        app = todo_app(t, source)
+
+        async with app.run_test(size=(120, 40)) as pilot:
+            await pilot.press(*OPEN, 'shift+tab')
+            await edit(pilot)
+            app.post_message(Paste('A\x1b line'))
+            await pilot.pause()
+            app.screen.query_one(FormBox).select_all()
+            await pilot.press('ctrl+x', 'ctrl+v')
+            await send(pilot, 'ctrl+s')
+            await unchanged(pilot)
+            # As above, an accepted text closes the form.
+            ret = (typed(app)[-1:], labels(app)[-1:])
+            banner = shown(app, '#banner')
+
+        t.assertEqual(ret, (['A\x1b line'], ['Description !']))
+        t.assertEqual(
+            banner,
+            "'A [b]task[/b]' is not changed: description: description line "
+            "'A\\x1b line' holds a control character U+001B",
+        )
+        t.assertEqual(file_texts(source), before)
 
     async def test_key(t) -> None:
         app = todo_app(t, close_source(t))
