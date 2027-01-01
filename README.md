@@ -25,8 +25,9 @@ btodo --help
 ### Terminal UI
 
 `btodo-tui` shows the lists in a terminal UI. It adds, changes and closes
-tasks. Start it from a clone, in the environment that holds
-[Textual](https://textual.textualize.io/):
+tasks. The terminal UI is a preview: its screens and its keys can still change,
+and `btodo` does not need it. Start it from a clone, in the environment that
+holds [Textual](https://textual.textualize.io/):
 
 ```bash
 pixi run --locked --environment tui btodo-tui
