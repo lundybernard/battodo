@@ -69,6 +69,7 @@ class ManagingSubtaskPageTests(TestCase):
             spec=[
                 'kind',
                 'title',
+                'task_id',
                 'above',
                 'list_name',
                 'subtasks',
@@ -80,6 +81,7 @@ class ManagingSubtaskPageTests(TestCase):
             ],
             kind='subtask',
             title='A step',
+            task_id='st01ab',
             above=('A\x1bgroup', 'A task'),
             list_name='a-list',
             subtasks=2,
@@ -103,6 +105,7 @@ class ManagingSubtaskPageTests(TestCase):
                     Entry('Subtask      ', 'A step', is_cut=True),
                     Entry('Parent       ', 'A\ufffdgroup', is_cut=True),
                     Entry('List         ', 'a-list'),
+                    Entry('ID           ', 'st01ab'),
                     Entry('Subtasks     ', expected),
                 )
 

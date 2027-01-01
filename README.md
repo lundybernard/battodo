@@ -195,9 +195,10 @@ the old one and the new one. The next `ctrl+s` counts one second or more after
 that message.
 
 A close needs the id of the task, because two tasks can have the same title.
-For a task without an id, the UI shows the command that gives it one. Before a
-tick, the UI reads the subtask again. It refuses the tick if the title, the
-list, the due date, the day of entry or the count of open subtasks changed.
+The form names this id below the list. For a task without an id, the UI shows
+the command that gives it one. Before a tick, the UI reads the subtask again.
+It refuses the tick if the title, the list, the due date, the day of entry or
+the count of open subtasks changed.
 The write can then wait up to five seconds for another `btodo`, and the UI
 does not compare the task again after that wait. The UI does not see another
 close of a repeating task if its dates and its count of open subtasks stay the

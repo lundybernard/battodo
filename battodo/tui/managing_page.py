@@ -96,6 +96,7 @@ class ManagingPage(FormPage[Managing]):
             ),
             *self._parent,
             self._list,
+            Entry(mark('task_id'), one_line(self.change.task_id)),
             Entry(
                 mark('subtasks'), f'{self.change.subtasks} open{self._gone}'
             ),
