@@ -403,8 +403,14 @@ form tells you so. The stored text keeps the character itself. The form
 refuses a new or changed text that holds a control character, but it takes the
 tabs and the line breaks of a description. In a paste, a character that ends a
 line, such as a form feed, becomes a line break in a description. In another
-field it becomes a space, or nothing at the end of the paste. A copy or a cut
-takes the `�`, but from a description it takes the character itself.
+field it becomes a space, or nothing at the end of the paste.
+
+A copy or a cut gives the terminal the text as the field shows it, with each
+`�`. From a description, it keeps the tabs and the line breaks. In a field and
+on a page, a selection that starts or ends between two characters that belong
+together can also give another character than the field or the page shows. A
+paste inside the program gives back the text of a description as it was. The
+text of another field or of a page comes back as it was shown.
 
 A character that would show nothing, or that would change how the terminal
 shows the text, appears as `�`. A joined emoji appears as its parts in a row.
