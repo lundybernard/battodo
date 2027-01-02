@@ -32,9 +32,7 @@ def step() -> Managing:
         description=None,
     )
     edit = Edit.of_task('a-list', node, is_subtask=True)
-    return Managing(
-        edit, 0, None, 'done', TODAY, 'done', TODAY, above=('A task',)
-    )
+    return Managing(edit, 0, None, TODAY, 'done', TODAY, above=('A task',))
 
 
 class ManagingLastTests(TestCase):

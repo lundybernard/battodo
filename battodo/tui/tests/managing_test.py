@@ -35,9 +35,7 @@ class ManagingTests(TestCase):
         rows = {'save': Act(('ctrl+s',), 'Save', '')}
         t.enterContext(patch.dict('battodo.tui.key_table.TABLE', rows))
         t.edit = Edit.of_task('a-list', task())
-        t.done = Managing(
-            t.edit, 1, '2026-07-01', 'done', TODAY, 'done', TODAY
-        )
+        t.done = Managing(t.edit, 1, '2026-07-01', TODAY, 'done', TODAY)
         t.scratched = replace(t.done, outcome='scratched')
         t.open = replace(t.done, outcome='open')
         t.receipt = Mock(

@@ -34,7 +34,6 @@ class OutlineLineManagingTests(TestCase):
                 t.edit,
                 subtasks=2,
                 added='2026-07-01',
-                start='scratched',
                 today='2026-08-05',
                 outcome='scratched',
                 date='2026-08-05',
