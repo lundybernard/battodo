@@ -35,6 +35,7 @@ _ROWS = (
     'read_again',
     'banner_down',
     'banner_up',
+    'update',
     'tick',
     'edit',
     'edit_subtask',
@@ -221,7 +222,11 @@ class PaneScreen(Screen[None]):
             # A click on a line is no key, so the hint of the last key is
             # still there.
             self._drop_hint()
-            self._give(self._line_pane.opened(event.line))
+            if event.updates:
+                reply = self._line_pane.updated(event.line)
+            else:
+                reply = self._line_pane.opened(event.line)
+            self._give(reply)
 
     @property
     def _line_pane(self) -> HomePane | ListPane | None:

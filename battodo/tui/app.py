@@ -398,7 +398,7 @@ class TodoApp(App[None]):
         counts.
         """
         last = self._last_key
-        opens = names('tick', 'done', 'scratch', 'manage_subtask')
+        opens = names('update', 'tick', 'done', 'scratch', 'manage_subtask')
         follows = self._command_page or (
             last and last.is_printable and last.key not in opens
         )

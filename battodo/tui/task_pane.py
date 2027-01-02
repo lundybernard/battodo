@@ -88,6 +88,7 @@ class TaskPane(Vertical):
         'edit_subtask',
         'note',
         'note_subtask',
+        'update',
         'done',
         'scratch',
         'manage_subtask',
@@ -109,6 +110,7 @@ class TaskPane(Vertical):
             'read_again': 'screen.read_again',
             'banner_down': 'screen.scroll_banner(1)',
             'banner_up': 'screen.scroll_banner(-1)',
+            'update': self._update,
             'tick': self._tick,
             'edit': self._edit,
             'edit_subtask': self._edit_subtask,
@@ -117,7 +119,9 @@ class TaskPane(Vertical):
             'add': self._add,
             'done': partial(self._manage, 'done'),
             'scratch': partial(self._manage, 'scratched'),
-            'manage_subtask': self._manage_subtask,
+            'manage_subtask': partial(
+                self._manage_subtask, 'manage_subtask', 'done'
+            ),
             'history': self._history,
             'history_subtask': self._history_subtask,
             'back': 'screen.leave',
@@ -166,6 +170,15 @@ class TaskPane(Vertical):
         """Whether the last read succeeded without the open task."""
         return self._page.is_gone
 
+    def _update(self) -> _Reply:
+        """Ask for the form of the subtask, or of the task without one."""
+        if not self._has_subtask:
+            return self._manage('open')
+        # A key can arrive before the text has its lines.
+        if self._text.subtask is None:
+            return ''
+        return self._manage_subtask('update', 'open')
+
     def _tick(self) -> _Reply:
         """Ask for the form that closes the subtask, or the task.
 
@@ -178,7 +191,7 @@ class TaskPane(Vertical):
         if not self._has_subtask:
             return self._manage('done')
         if self.opens_form and subtask and self._text.is_chosen(subtask):
-            return self._manage_subtask()
+            return self._manage_subtask('tick', 'done')
         if subtask is None or not self._text.is_cursor_seen:
             self._text.reveal_cursor()
             # The last hint is gone from the screen then, and gives its room.
@@ -310,19 +323,22 @@ class TaskPane(Vertical):
         )
 
     def _manage(self, outcome: str) -> _Reply:
-        """Ask for the form that closes the task, or say why not.
+        """Ask for the form that manages the task, or say why not.
 
         The form shows `outcome` first.
         """
         managing = self._page.managing(outcome, self._session.today)
         return self._of_task(ManageAsked, managing)
 
-    def _manage_subtask(self) -> _Reply:
-        """Ask for the form that closes the subtask, or say why not."""
-        subtask = self._chosen_subtask('manage_subtask')
+    def _manage_subtask(self, row: str, outcome: str) -> _Reply:
+        """Ask for the form that manages the subtask, or say why not.
+
+        `row` is the action of the key. The form shows `outcome` first.
+        """
+        subtask = self._chosen_subtask(row)
         if isinstance(subtask, str):
             return subtask
-        managing = subtask.managing('done', self._session.today)
+        managing = subtask.managing(outcome, self._session.today)
         return self._request(ManageAsked, managing, subtask.manage_refusal)
 
     def _history(self) -> _Reply:
