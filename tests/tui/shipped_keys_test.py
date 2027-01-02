@@ -19,12 +19,13 @@ from textual.keys import (
 from battodo.tui.key_table import BOTTOM_ROWS, TABLE, names, shown_key
 from tests.sources import source_dir, write
 
-from .apps import footer, table_app
+from .apps import footer, painted, table_app
 from .closes import no_quiet_time, no_text_pause, unchanged
 from .form_fields import no_burst, typed
 from .go_up_test import pages
 from .outline_test import TASK, THREE
 
+READ = 'The source is read again.'
 LINES = ('down', 'up', 'first', 'last')
 TEXT = (*LINES, 'page_down', 'page_up')
 PAGE = (
@@ -318,6 +319,30 @@ class ShippedKeysTests(IsolatedAsyncioTestCase):
                     ret = pages(app)
 
                 t.assertEqual(ret, expected)
+
+    async def test_read_again(t) -> None:
+        for page in ('home', 'list', 'task', 'history'):
+            for label, key, expected in (
+                ('this key reads it', 'ctrl+l', READ),
+                ('the old key does nothing', 'r', ''),
+            ):
+                with t.subTest(label, page=page, key=key):
+                    ret = await t.said_after(page, key)
+                    t.assertEqual(ret, expected)
+        for key in ('ctrl+l', 'r'):
+            with t.subTest('the help has neither key', key=key):
+                ret = await t.said_after('help', key)
+                t.assertEqual(ret, '')
+
+    async def said_after(t, page: str, *keys: str) -> str:
+        """The message row of a page after `keys`."""
+        steps, _ = PAGES[page]
+        app = table_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press(*(key_of(step) for step in steps), *keys)
+            await unchanged(pilot)
+            return painted(app, '#message').strip()
 
     def test_names(t) -> None:
         for key in names(*TABLE):
