@@ -62,7 +62,7 @@ _COMMANDS = {
 
 
 class PaneScreen(Screen[None]):
-    """One page: a pane between the title and the rows at the bottom.
+    """One page: a pane above the title and the rows at the bottom.
 
     The keys of a pane are bindings of the screen: a key can come before a
     widget of the pane has the focus, and Textual then asks no pane.
@@ -94,10 +94,10 @@ class PaneScreen(Screen[None]):
 
     def compose(self) -> ComposeResult:
         """The widgets of the screen, from the top down."""
+        yield self.pane
         # A screen can close before its widgets are complete, and a `Header`
         # of Textual then ends the program with a traceback.
         yield Static(self._title_line, id='title')
-        yield self.pane
         yield KeyFooter()
         yield self._message_row
         yield self._command_line

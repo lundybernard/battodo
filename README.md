@@ -43,6 +43,10 @@ key of that page. The line of keys at the bottom names what you can do there,
 and leaves out the keys that only move the cursor. A click on an entry presses
 its first key.
 
+The title line stands directly above the line of the keys, on each of the four
+pages and in their help. It names the program and the directory of the source.
+A screen of three rows has no room for it.
+
 The last row of each page is the message row, below the line of the keys. It
 holds one line about the last key, such as a wait or a hint, and it is empty
 without one. A line that is wider than the screen ends in an ellipsis. A
@@ -546,6 +550,7 @@ This table names the place of each kind of change in `battodo/tui/`:
 | the space between two columns | `GAP` in `models.py` |
 | the colour of one cell of a list | `tone=` in `COLUMNS`, a name in `TONES` |
 | the order of the parts of a page | `compose` in `pane_screen.py` |
+| the place of the title line of a page | its `yield` in the same `compose` |
 | the order inside a page of lines | `LineTable.widgets` in `line_pane.py` |
 | the order inside the page of a task | `compose` in `task_pane.py` |
 | the order inside a form | `compose` in `fields_pane.py` |
