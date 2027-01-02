@@ -20,7 +20,7 @@ from battodo.tui.key_table import BOTTOM_ROWS, TABLE, names, shown_key
 from tests.sources import source_dir, write
 
 from .apps import footer, table_app
-from .closes import no_quiet_time, no_text_pause
+from .closes import no_quiet_time, no_text_pause, unchanged
 from .form_fields import no_burst, typed
 from .go_up_test import pages
 from .outline_test import TASK, THREE
@@ -303,6 +303,21 @@ class ShippedKeysTests(IsolatedAsyncioTestCase):
             }
 
         return [found.get(key) for key in keys]
+
+    async def test_history(t) -> None:
+        for label, key, expected in (
+            ('this key opens it', 'K', ['home', 'task', 'history']),
+            ('the old key opens nothing', 'i', ['home', 'task']),
+        ):
+            with t.subTest(label, key=key):
+                app = table_app(t, t.source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press('down', 'right', key)
+                    await unchanged(pilot)
+                    ret = pages(app)
+
+                t.assertEqual(ret, expected)
 
     def test_names(t) -> None:
         for key in names(*TABLE):
