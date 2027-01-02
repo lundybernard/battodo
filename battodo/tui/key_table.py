@@ -131,7 +131,7 @@ TABLE = {
         'on a task: open the form of a note on the subtask under the cursor',
     ),
     'history': Act(
-        ('i',), 'Info', 'on a task: open its history, the newest event first'
+        ('K',), 'Info', 'on a task: open its history, the newest event first'
     ),
     'history_subtask': Act(
         ('I',),

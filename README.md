@@ -79,7 +79,7 @@ a task under the cursor says so where there is none.
 | `E` | on a task: open the form that changes the subtask under the cursor |
 | `n` | on a task: open the form that adds a note to it |
 | `N` | on a task: open the form of a note on the subtask under the cursor |
-| `i` | on a task: open its history, the newest event first |
+| `K` | on a task: open its history, the newest event first |
 | `I` | on a task: open the history of the subtask under the cursor |
 | `ctrl+↓` | scroll a long message at the top down |
 | `ctrl+↑` | scroll a long message at the top up |
