@@ -344,6 +344,21 @@ class ShippedKeysTests(IsolatedAsyncioTestCase):
             await unchanged(pilot)
             return painted(app, '#message').strip()
 
+    async def test_read_source(t) -> None:
+        for page in ('home', 'list', 'task', 'history'):
+            for name in ('e', 'edit'):
+                with t.subTest('a page reads it', page=page, name=name):
+                    ret = await t.said_after(page, ':', *name, 'enter')
+                    t.assertEqual(ret, READ)
+        # A form and the help show no line that a new read can change.
+        for page in ('help', 'line of a form'):
+            for name in ('e', 'edit'):
+                with t.subTest('it does nothing here', page=page, name=name):
+                    ret = await t.said_after(page, ':', *name, 'enter')
+                    t.assertEqual(
+                        ret, f"On this screen, ':{name}' does nothing."
+                    )
+
     def test_names(t) -> None:
         for key in names(*TABLE):
             with t.subTest('Textual gives a key this name', key=key):

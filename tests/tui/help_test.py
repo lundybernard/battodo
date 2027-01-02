@@ -159,7 +159,7 @@ class HelpPaneTests(IsolatedAsyncioTestCase):
 
                 async with app.run_test(size=(80, 40)) as pilot:
                     await pilot.press(*steps, '?')
-                    ret = help_lines(app)[-4:]
+                    ret = help_lines(app)[-5:]
 
                 t.assertEqual(
                     ret,
@@ -170,13 +170,14 @@ class HelpPaneTests(IsolatedAsyncioTestCase):
                             'At home, say how to quit'
                         ),
                         ':q/:qa/:q!/:qa!  quit',
+                        ':e/:edit         read the source again',
                         ':h/:help         show the keys of the page',
                     ],
                 )
 
     async def test_shipped_commands(t) -> None:
         # The first command of each line.
-        rows = ('save_and_leave', 'quit_all', 'show_help')
+        rows = ('save_and_leave', 'quit_all', 'read_source', 'show_help')
         texts = [COMMANDS[row].does for row in rows]
         for label, width, words in (
             ('a screen of 80 columns has room for each line', 80, None),
@@ -354,8 +355,9 @@ class HelpPaneTests(IsolatedAsyncioTestCase):
         t.assertEqual((down, up, first), (1, 0, 0))
         t.assertGreater(last, 1)
         t.assertEqual(
-            # The scrollbar can stand behind a line.
-            [line.rstrip(' ▇') for line in end[-2:]],
+            # The scrollbar can stand behind a line. Its end is a block of any
+            # height.
+            [line.rstrip(' ▁▂▃▄▅▆▇█') for line in end[-2:]],
             [
                 ':h/:help         show the keys of',
                 '                 the page',

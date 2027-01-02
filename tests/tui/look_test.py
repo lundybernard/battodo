@@ -183,6 +183,7 @@ HELP = """\
  Commands
  :x/:wq           save a change, and go back. At home, say how to quit
  :q/:qa/:q!/:qa!  quit
+ :e/:edit         read the source again
  :h/:help         show the keys of the page
  h/← Back
 """
@@ -302,7 +303,7 @@ class LookTests(IsolatedAsyncioTestCase):
         t.assertEqual(ret, HISTORY)
 
     async def test_help(t) -> None:
-        async with t.app.run_test(size=(80, 34)) as pilot:
+        async with t.app.run_test(size=(80, 35)) as pilot:
             await pilot.press('j', 'l', '?')
             ret = page(t.app)
 

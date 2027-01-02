@@ -91,6 +91,8 @@ class CommandsTests(TestCase):
             'qa': 'quit_all',
             'q!': 'quit_and_drop',
             'qa!': 'quit_and_drop',
+            'e': 'read_source',
+            'edit': 'read_source',
             'h': 'show_help',
             'help': 'show_help',
         }

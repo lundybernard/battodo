@@ -120,7 +120,7 @@ class CommandLineTests(IsolatedAsyncioTestCase):
         # The name of an action or of a row is no command.
         texts = 'foo|qfoo|Q| q|3|[b]{x}|{quit}|app.quit|dismiss|go_up|help_x'
         # These commands do not exist.
-        later = 'w!|wq!|x!'
+        later = 'w!|wq!|x!|e!'
         for text in f'{texts}|{later}'.split('|'):
             with t.subTest(text):
                 keys = keys_of(f':{text}\n')
