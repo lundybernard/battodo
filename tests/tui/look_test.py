@@ -17,6 +17,7 @@ from .closes import (
     after_real_keys,
     key_at,
     no_burst_time,
+    press_with_pause,
     settled,
     unchanged,
 )
@@ -255,7 +256,7 @@ class LookTests(IsolatedAsyncioTestCase):
 
         async with t.app.run_test(size=(80, 24)) as pilot:
             # The refusal of a close stays in the banner of the home screen.
-            await pilot.press('j', 'j', 'enter', 'space')
+            await press_with_pause(pilot, 'j', 'j', 'l', 'g', 'space')
             await settled(pilot)
             await pilot.press('escape')
             for time, name in ((0.0, 'k'), (0.125, 'q')):
@@ -283,7 +284,7 @@ class LookTests(IsolatedAsyncioTestCase):
         start = after_real_keys()
 
         async with t.app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             for time, name in ((0.0, 'j'), (0.125, 'r')):
                 t.app.post_message(key_at(start + time, name))
             await unchanged(pilot)
@@ -293,7 +294,7 @@ class LookTests(IsolatedAsyncioTestCase):
 
     async def test_history(t) -> None:
         async with t.app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter', 'i')
+            await pilot.press('j', 'l', 'i')
             await pilot.pause()
             ret = page(t.app)
 
@@ -301,7 +302,7 @@ class LookTests(IsolatedAsyncioTestCase):
 
     async def test_help(t) -> None:
         async with t.app.run_test(size=(80, 33)) as pilot:
-            await pilot.press('j', 'enter', '?')
+            await pilot.press('j', 'l', '?')
             ret = page(t.app)
 
         t.assertEqual(ret, HELP)
@@ -324,7 +325,7 @@ class LookTests(IsolatedAsyncioTestCase):
         quick_tick(t)
         no_burst_time(t)
         async with t.app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter', 'space')
+            await press_with_pause(pilot, 'j', 'l', 'k', 'j', 'space')
             await settled(pilot)
             ret = page(t.app)
 

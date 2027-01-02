@@ -25,6 +25,7 @@ from .closes import (
     key_at,
     no_burst_time,
     no_quiet_time,
+    press_with_pause,
     unchanged,
     until,
     written,
@@ -38,8 +39,8 @@ from .shipped_keys_test import PAGES, key_of
 STEPS = {
     'home': (),
     'list': ('enter',),
-    'task': ('j', 'enter'),
-    'history': ('j', 'enter', 'i'),
+    'task': ('j', 'l'),
+    'history': ('j', 'l', 'i'),
 }
 
 
@@ -141,7 +142,7 @@ class HelpPaneTests(IsolatedAsyncioTestCase):
         app = table_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter', 'f1')
+            await pilot.press('j', 'l', 'f1')
             ret = shown(app, '#help').splitlines()
 
         for line in (
@@ -202,7 +203,7 @@ class HelpPaneTests(IsolatedAsyncioTestCase):
         app = table_app(t, t.source)
 
         async with app.run_test(size=(80, 40)) as pilot:
-            await pilot.press('j', 'enter', '?')
+            await pilot.press('j', 'l', '?')
             ret = help_lines(app)
 
         t.assertIn(':up/:u/:q!/:qa!  go away', ret)
@@ -213,7 +214,7 @@ class HelpPaneTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 40)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             page = type(app.screen)
             t.enterContext(patch.object(page, 'command_help', block))
             await pilot.press('?')
@@ -249,7 +250,7 @@ class HelpPaneTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, t.source)
 
                 async with app.run_test(size=(80, 8)) as pilot:
-                    await pilot.press('j', 'enter', 'j', 'j')
+                    await pilot.press('j', 'l', 'j', 'j')
                     page, line = app.screen, under_cursor(app)
                     place = page.query_one('#task').scroll_offset.y
                     await pilot.press('?')
@@ -269,7 +270,7 @@ class HelpPaneTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             page = app.screen
             # A second key can arrive below the new screen, or below the page
             # that the first one shows again.
@@ -289,7 +290,7 @@ class HelpPaneTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter', '?')
+            await pilot.press('j', 'l', '?')
             before, view = shown(app, '#help'), app._session.view
             for key in ('j', 'space', 'd', 'x', 'o', 'e', 'E', 'i', 'r'):
                 await pilot.press(key)
@@ -312,7 +313,7 @@ class HelpPaneTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(120, 24)) as pilot:
             with SourceLock(t.source):
-                await pilot.press('j', 'enter', 'space', '?')
+                await press_with_pause(pilot, 'j', 'l', 'g', 'space', '?')
                 opened, progress = pages(app)[-1], shown(app, '#banner')
             await unchanged(pilot)
             ret = shown(app, '#banner')
@@ -364,7 +365,7 @@ class HelpPaneTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 12)) as pilot:
-            await pilot.press('j', 'enter', '?')
+            await pilot.press('j', 'l', '?')
             text = app.screen.query_one('TextScroll')
             page = text.size.height
             ret = []
@@ -381,7 +382,7 @@ class HelpPaneTests(IsolatedAsyncioTestCase):
             app = table_app(t, t.source)
 
             async with app.run_test(size=(80, 12)) as pilot:
-                await pilot.press('j', 'enter', '?')
+                await pilot.press('j', 'l', '?')
                 text = app.screen.query_one('TextScroll')
                 page, lines = text.size.height, shown(app, '#help')
                 ret = []
@@ -461,7 +462,7 @@ class HelpPaneTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press('j')
-            app.post_message(key_at(monotonic(), 'enter'))
+            app.post_message(key_at(monotonic(), 'l'))
             # The key arrives before the page of the task shows its lines.
             await until(lambda: pages(app)[-1] == 'task')
             app.post_message(key_at(monotonic(), 'question_mark'))
@@ -487,7 +488,7 @@ class HelpPaneTests(IsolatedAsyncioTestCase):
             app = todo_app(t, t.source)
 
             async with app.run_test(size=(80, 24)) as pilot:
-                await pilot.press('j', 'enter', 'space')
+                await press_with_pause(pilot, 'j', 'l', 'g', 'space')
                 question = app.screen
                 await pilot.press('?')
                 await unchanged(pilot)

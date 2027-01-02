@@ -39,12 +39,12 @@ TEXT, CHOICE = ('i', 'x', 'escape'), ('l',)
 # below it.
 LINES = {
     'a new task': (('o', 'escape'), TEXT, HOME),
-    'a new subtask': (('j', 'enter', 'o', 'escape'), TEXT, TASK_PAGE),
-    'an edit of a task': (('j', 'enter', 'e'), TEXT, TASK_PAGE),
-    'an edit of a subtask': (('j', 'enter', 'E'), TEXT, TASK_PAGE),
-    'a note': (('j', 'enter', 'n', 'escape'), TEXT, TASK_PAGE),
-    'the close of a task': (('j', 'enter', 'd'), CHOICE, TASK_PAGE),
-    'the close of a subtask': (('j', 'enter', 'D'), CHOICE, TASK_PAGE),
+    'a new subtask': (('j', 'l', 'o', 'escape'), TEXT, TASK_PAGE),
+    'an edit of a task': (('j', 'l', 'e'), TEXT, TASK_PAGE),
+    'an edit of a subtask': (('j', 'l', 'E'), TEXT, TASK_PAGE),
+    'a note': (('j', 'l', 'n', 'escape'), TEXT, TASK_PAGE),
+    'the close of a task': (('j', 'l', 'd'), CHOICE, TASK_PAGE),
+    'the close of a subtask': (('j', 'l', 'D'), CHOICE, TASK_PAGE),
 }
 # The name of an action is no command.
 NO_COMMANDS = ('foo', 'qfoo', 'Q', ' q', 'dismiss', 'leave_unchanged')
@@ -56,7 +56,7 @@ ASKS_TO_QUIT = (
     '',
     'a change is not saved: press ctrl+q again to quit without it',
 )
-EDIT, CLOSE = ('j', 'enter', 'e'), ('j', 'enter', 'd')
+EDIT, CLOSE = ('j', 'l', 'e'), ('j', 'l', 'd')
 # The keys that take the change away which a form shows at first: the outcome
 # of a close. After them, the task stays open.
 STAYS_OPEN = {
@@ -344,7 +344,7 @@ class FormCommandTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, t.source)
 
                 async with app.run_test(size=(200, 24)) as pilot:
-                    await pilot.press('j', 'enter')
+                    await pilot.press('j', 'l')
                     first = await t.press(pilot, (0, 'D'), (0.25, 'ctrl+s'))
                     ret = await t.press(pilot, *keys)
 

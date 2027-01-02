@@ -18,6 +18,7 @@ from .closes import (
     close_source,
     key_at,
     keys_of,
+    press_with_pause,
     unchanged,
     written,
 )
@@ -33,9 +34,9 @@ HOME, TASK_PAGE = ['home'], ['home', 'task']
 STEPS = {
     'home': (),
     'list': ('enter',),
-    'task': ('j', 'enter'),
-    'history': ('j', 'enter', 'i'),
-    'help': ('j', 'enter', '?'),
+    'task': ('j', 'l'),
+    'history': ('j', 'l', 'i'),
+    'help': ('j', 'l', '?'),
 }
 HINT = ':  Commands: :q quits, :h shows the help. escape closes the line.'
 
@@ -98,7 +99,7 @@ class CommandLineTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press(*keys)
+            await press_with_pause(pilot, *keys)
             await unchanged(pilot)
             return state(app)
 
@@ -325,7 +326,7 @@ class CommandLineTests(IsolatedAsyncioTestCase):
             no_burst(t)
             ticked = THREE[0].replace('[ ]', '[x]')
             write(t.source, 'a-list', TASK, ticked)
-            steps = (*STEPS['task'], 'space')
+            steps = (*STEPS['task'], 'g', 'space')
             opened = await t.after(*steps, ':')
             closed = await t.after(*steps, *':q')
 

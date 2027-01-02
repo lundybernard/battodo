@@ -20,6 +20,7 @@ from .closes import (
     no_burst_time,
     no_quiet_time,
     no_text_pause,
+    press_with_pause,
     settled,
     unchanged,
     until,
@@ -66,7 +67,7 @@ NO_ID = (
     "note gives it one: btodo task '<a part of its title>' note '<a note>'"
 )
 NO_CHANGE = 'no change to save: change a field, or press escape to go back'
-OPEN = ('j', 'enter', 'e')
+OPEN = ('j', 'l', 'e')
 
 
 class EditFormTests(IsolatedAsyncioTestCase):
@@ -132,7 +133,7 @@ class EditFormTests(IsolatedAsyncioTestCase):
                     app = todo_app(t, t.source)
 
                     async with app.run_test(size=size) as pilot:
-                        await pilot.press('j', 'enter')
+                        await pilot.press('j', 'l')
                         write(t.source, 'a-list', task)
                         await pilot.press('r', 'e')
                         await unchanged(pilot)
@@ -295,7 +296,7 @@ class EditWriteTests(IsolatedAsyncioTestCase):
                     app = todo_app(t, source)
 
                     async with app.run_test(size=size) as pilot:
-                        await pilot.press('j', 'enter', *keys)
+                        await pilot.press('j', 'l', *keys)
                         await pilot.pause()
                         before = (scroll(app) + move, under_cursor(app))
                         await pilot.press('e')
@@ -317,7 +318,7 @@ class EditWriteTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, source)
 
                 async with app.run_test(size=size) as pilot:
-                    await pilot.press('j', 'enter', *'GG')
+                    await pilot.press('j', 'l', *'GG')
                     await pilot.pause()
                     before = (scroll(app), under_cursor(app))
                     await pilot.press('e')
@@ -590,7 +591,7 @@ class EditWriteTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(200, 24)) as pilot:
             with SourceLock(t.source):
-                await pilot.press('j', 'enter', 'space', 'e')
+                await press_with_pause(pilot, 'j', 'l', 'g', 'space', 'e')
                 banner = shown(app, '#banner')
             await unchanged(pilot)
             ret = forms(app)

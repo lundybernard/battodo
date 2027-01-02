@@ -11,7 +11,7 @@ from tests.pinned_keys import quick_tick
 from tests.sources import source_dir, write
 
 from .apps import painted, todo_app
-from .closes import no_burst_time, no_quiet_time, settled
+from .closes import no_burst_time, no_quiet_time, press_with_pause, settled
 from .form_fields import fill, send
 from .outline_test import TASK, under_cursor
 from .task_test import scroll
@@ -43,7 +43,7 @@ class SubtaskRowTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(40, 30)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             ret = subtasks(app)
 
         t.assertEqual(
@@ -76,7 +76,7 @@ class SubtaskRowTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             ret = subtasks(app)
 
         t.assertEqual(
@@ -96,7 +96,7 @@ class SubtaskRowTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter', 'o')
+            await pilot.press('j', 'l', 'o')
             await fill(pilot, 'New', *[''] * 4, 'text')
             await send(pilot)
             ret = subtasks(app)
@@ -118,7 +118,7 @@ class SubtaskRowTests(IsolatedAsyncioTestCase):
         ret = []
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             for lines, _ in turns:
                 write(t.source, 'a-list', TASK, *lines)
                 await pilot.press('r')
@@ -132,7 +132,7 @@ class SubtaskRowTests(IsolatedAsyncioTestCase):
         ret = []
 
         async with app.run_test(size=(40, 30)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             ret.append(under_cursor(app))
             for key in ('j', 'down', 'j', 'k', 'up', 'G', 'g'):
                 await pilot.press(key)
@@ -167,7 +167,7 @@ class SubtaskRowTests(IsolatedAsyncioTestCase):
         ret = []
 
         async with app.run_test(size=(80, 25)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             for key in ('j', 'j', 'k', 'k'):
                 await pilot.press(key)
                 ret.append((*under_cursor(app), scroll(app)))
@@ -189,7 +189,7 @@ class SubtaskRowTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 30)) as pilot:
-            await pilot.press('j', 'enter', *'jjjj', 'space')
+            await press_with_pause(pilot, 'j', 'l', *'jjjj', 'space')
             await settled(pilot)
             ret = [line for line in subtasks(app) if '] ' in line]
 
@@ -203,7 +203,7 @@ class SubtaskRowTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(40, 30)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             # The description of `Two`.
             text = app.screen.query('#task > Static')[4]
             await pilot.click(text, offset=(8, 0))

@@ -47,7 +47,7 @@ class FormClickTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, source)
 
                 async with app.run_test(size=(80, 24)) as pilot:
-                    await pilot.press('j', 'enter')
+                    await pilot.press('j', 'l')
                     # The form stands painted at `start` too.
                     await press_at(pilot, start + 0.03125, 'd')
                     if clicks:
@@ -76,7 +76,7 @@ class FormClickTests(IsolatedAsyncioTestCase):
                 lines = []
 
                 async with app.run_test(size=(80, 24)) as pilot:
-                    await pilot.press('j', 'enter')
+                    await pilot.press('j', 'l')
                     await press_at(pilot, start + 0.03125, 'e')
                     await fill(pilot, 'A new title')
                     await press_at(pilot, start + 0.125, name)
@@ -111,7 +111,7 @@ class FormClickTests(IsolatedAsyncioTestCase):
                 lines = []
 
                 async with app.run_test(size=(80, 24)) as pilot:
-                    await pilot.press('j', 'enter')
+                    await pilot.press('j', 'l')
                     await press_at(pilot, start + 0.03125, 'd')
                     await press_at(pilot, start + 0.125, 't')
                     await press_at(pilot, start + 0.25, 'ctrl+s')
@@ -133,7 +133,7 @@ class FormClickTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(40, 10)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             await press_at(pilot, start + 0.03125, 'd')
             click_at(app, start + 0.125, 'question_mark')
             await unchanged(pilot)
@@ -147,7 +147,7 @@ class FormClickTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             click_at(app, start + 0.0625, 'd')
             await unchanged(pilot)
             opened = (forms(app), helps(app))
@@ -178,7 +178,7 @@ class FormClickTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await manage(t, pilot, 'j', 'enter', 'd')
+            await manage(t, pilot, 'j', 'l', 'd')
             await click_key(pilot, 'ctrl+s')
             await unchanged(pilot)
             ret = written(t.source)

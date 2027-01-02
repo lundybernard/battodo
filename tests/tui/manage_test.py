@@ -63,7 +63,7 @@ class ManageKeyTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, t.source)
 
                 async with app.run_test(size=(80, 24)) as pilot:
-                    await manage(t, pilot, 'j', 'enter', key)
+                    await manage(t, pilot, 'j', 'l', key)
                     ret = typed(app)
                     target = shown(app, '#target').splitlines()
 
@@ -84,8 +84,8 @@ class ManageKeyTests(IsolatedAsyncioTestCase):
             ('x', 'TaskScratched', "'A [b]task[/b]' is scratched"),
         ):
             for opener, below in (
-                (['j', 'enter'], [HOME]),
-                (['enter', 'enter'], [HOME, LIST]),
+                (['j', 'l'], [HOME]),
+                (['enter', 'l'], [HOME, LIST]),
             ):
                 with t.subTest(key, opener=opener):
                     source = close_source(t)
@@ -115,7 +115,7 @@ class ManageKeyTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test() as pilot:
-            await manage(t, pilot, 'j', 'j', 'enter', 'd')
+            await manage(t, pilot, 'j', 'j', 'l', 'd')
             await send(pilot)
 
         streams = [stream for _, stream, *_ in written(t.source)]
@@ -127,7 +127,7 @@ class ManageKeyTests(IsolatedAsyncioTestCase):
         ret = []
 
         async with app.run_test() as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             for _ in range(2):
                 await manage(t, pilot, 'd')
                 await send(pilot)
@@ -152,7 +152,7 @@ class ManageKeyTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(200, 24)) as pilot:
-            await manage(t, pilot, 'j', 'enter', 'd')
+            await manage(t, pilot, 'j', 'l', 'd')
             await send(pilot)
             ret = (pages(app), shown(app, '#banner'))
 
@@ -164,7 +164,7 @@ class ManageKeyTests(IsolatedAsyncioTestCase):
         fault = Mock(spec=['__call__'], side_effect=OSError('why'))
 
         async with app.run_test(size=(200, 24)) as pilot:
-            await manage(t, pilot, 'j', 'enter', 'd')
+            await manage(t, pilot, 'j', 'l', 'd')
             with fault_after_write(fault):
                 await send(pilot)
             ret = (pages(app), shown(app, '#banner'))
@@ -181,7 +181,7 @@ class ManageKeyTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(200, 24)) as pilot:
-            await manage(t, pilot, 'j', 'enter', 'd')
+            await manage(t, pilot, 'j', 'l', 'd')
             with SourceLock(t.source):
                 await send(pilot)
             ret = (pages(app), written(t.source))
@@ -193,10 +193,10 @@ class ManageKeyTests(IsolatedAsyncioTestCase):
 
     async def test_refused(t) -> None:
         for label, keys, actor, message in (
-            ('a task without an id', ['G', 'enter', 'd'], 'agent', NO_ID),
+            ('a task without an id', ['G', 'l', 'd'], 'agent', NO_ID),
             (
                 'a name that no record can hold',
-                ['j', 'enter', 'x'],
+                ['j', 'l', 'x'],
                 'a\tname',
                 NO_NAME,
             ),
@@ -219,7 +219,7 @@ class ManageKeyTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test() as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             write(t.source, 'a-list')
             await pilot.press('r', 'd', 'x')
             await unchanged(pilot)
@@ -231,7 +231,7 @@ class ManageKeyTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test() as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             for key in ('d', 'x', 'd'):
                 app.simulate_key(key)
             await unchanged(pilot)
@@ -249,7 +249,7 @@ class ManageKeyTests(IsolatedAsyncioTestCase):
 
                 async with app.run_test(size=(80, 24)) as pilot:
                     await pilot.press('j')
-                    app.post_message(key_at(monotonic() - 1, 'enter'))
+                    app.post_message(key_at(monotonic() - 1, 'l'))
                     await pilot.pause()
                     await settled(pilot)
                     for wait in (0, 0.0625):
@@ -376,7 +376,7 @@ class ManageWordsTests(IsolatedAsyncioTestCase):
         write(source, 'a-list', line)
         app = todo_app(t, source)
         async with app.run_test(size=(200, 24)) as pilot:
-            await manage(t, pilot, 'j', 'enter', 'd')
+            await manage(t, pilot, 'j', 'l', 'd')
             await put(pilot, **texts)
             await send(pilot)
             return pages(app), shown(app, '#banner')
@@ -397,7 +397,7 @@ class ManageGuardTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, t.source)
 
                 async with app.run_test() as pilot:
-                    await pilot.press('j', 'enter')
+                    await pilot.press('j', 'l')
                     await press_at(pilot, t.start, before)
                     await press_at(pilot, t.start + 0.001, 'd')
                     await unchanged(pilot)
@@ -421,7 +421,7 @@ class ManageGuardTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, t.source)
 
                 async with app.run_test() as pilot:
-                    await pilot.press('j', 'enter')
+                    await pilot.press('j', 'l')
                     for n, key in enumerate(keys):
                         app.post_message(key_at(t.start + n * gap, key))
                     await unchanged(pilot)
@@ -435,7 +435,7 @@ class ManageGuardTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test() as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             for name, character in (('d', 'd'), ('ctrl+s', None)):
                 app.post_message(Key(name, character))
             await unchanged(pilot)
@@ -487,7 +487,7 @@ class ManageGuardTests(IsolatedAsyncioTestCase):
         counts = []
 
         async with app.run_test(size=(200, 24)) as pilot:
-            await manage(t, pilot, 'j', 'enter', 'd')
+            await manage(t, pilot, 'j', 'l', 'd')
             run_cli(change, {SOURCE_VAR: str(source)})
             for time in (0, 1.875, 2.875):
                 message = ' '.join(shown(app, '#banner').split())

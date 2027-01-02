@@ -28,7 +28,7 @@ from .form_fields import (
 from .tick_test import SIZES, events
 
 TASK = ('- [ ] A task [ID:ab12cd]', '      One [b]line', '      Two')
-OPEN = ('j', 'enter', 'e')
+OPEN = ('j', 'l', 'e')
 # The keys to the start of a text that the box holds without a scroll.
 START = ('pageup', 'home')
 # What Textual makes of each character that is no text.

@@ -139,7 +139,7 @@ class FormHelpCommandTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(200, 24)) as pilot:
-            await pilot.press('j', 'enter', 'D')
+            await pilot.press('j', 'l', 'D')
             await t.press(pilot, (0, 'ctrl+s'))
             asked = banner(app)
             await t.press(pilot, *command_at(1.25, ':h'))

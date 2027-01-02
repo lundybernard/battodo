@@ -167,6 +167,19 @@ def no_text_pause(t: IsolatedAsyncioTestCase) -> None:
     t.enterContext(patch('battodo.tui.keys._TEXT_PAUSE', 0.0))
 
 
+async def press_with_pause(pilot: Pilot[None], *keys: str) -> None:
+    """Press `keys`, as if 3 seconds went by after each `l`.
+
+    An `l` opens the page of a task, and the quick tick counts it as a text.
+    """
+    for key in keys:
+        if key == 'l':
+            pilot.app.post_message(key_at(monotonic() - 3, key))
+            await pilot.pause()
+        else:
+            await pilot.press(key)
+
+
 def exact_paint_time(t: IsolatedAsyncioTestCase, time: float) -> None:
     """Paint each page at `time`: a whole number of seconds sums exactly."""
     clock = patch('battodo.tui.fresh_screen.monotonic', autospec=True)

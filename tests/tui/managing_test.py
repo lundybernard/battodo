@@ -370,12 +370,12 @@ class ManagingLeaveTests(IsolatedAsyncioTestCase):
 
     async def test_escape(t) -> None:
         for label, keys in (
-            ('d on a task', ('j', 'enter', 'd')),
-            ('x on a task', ('j', 'enter', 'x')),
+            ('d on a task', ('j', 'l', 'd')),
+            ('x on a task', ('j', 'l', 'x')),
             ('d on a line', ('j', 'd')),
             ('space on a line', ('j', 'space')),
-            ('space on a subtask', ('j', 'enter', 'space')),
-            ('D on a subtask', ('j', 'enter', 'D')),
+            ('space on a subtask', ('j', 'l', 'space')),
+            ('D on a subtask', ('j', 'l', 'D')),
         ):
             with t.subTest(label):
                 app = todo_app(t, t.source)
@@ -515,7 +515,7 @@ async def lines(pilot: Pilot[None], *keys: str) -> list[tuple[int, str]]:
 
 async def open_form(pilot: Pilot[None]) -> None:
     """Show the form that closes the first task."""
-    await pilot.press('j', 'enter', 'd')
+    await pilot.press('j', 'l', 'd')
     await pilot.pause()
     assert isinstance(pilot.app.screen, FormScreen)
 

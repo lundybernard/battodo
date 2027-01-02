@@ -54,7 +54,7 @@ class ManageSubtaskTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await manage(t, pilot, 'j', 'enter', 'j', 'D')
+            await manage(t, pilot, 'j', 'l', 'j', 'D')
             ret = typed(app)
             target = shown(app, '#target').splitlines()
 
@@ -76,7 +76,7 @@ class ManageSubtaskTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, t.source)
 
                 async with app.run_test(size=(80, 24)) as pilot:
-                    await manage(t, pilot, 'j', 'enter', 'j', key)
+                    await manage(t, pilot, 'j', 'l', 'j', key)
                     target = shown(app, '#target').splitlines()[:2]
                     ret = (typed(app)[0], target)
 
@@ -128,7 +128,7 @@ class ManageSubtaskTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, source)
 
                 async with app.run_test(size=(200, 24)) as pilot:
-                    await manage(t, pilot, 'j', 'enter', 'j', 'D')
+                    await manage(t, pilot, 'j', 'l', 'j', 'D')
                     await put(pilot, **texts)
                     await send(pilot)
                     ret = (pages(app), under_cursor(app)[0])
@@ -145,7 +145,7 @@ class ManageSubtaskTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await manage(t, pilot, 'j', 'enter', 'D')
+            await manage(t, pilot, 'j', 'l', 'D')
             target = shown(app, '#target').splitlines()[-1]
             await send(pilot)
             ret = (forms(app), shown(app, '#message'), shown(app, '#banner'))
@@ -160,7 +160,7 @@ class ManageSubtaskTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await manage(t, pilot, 'j', 'enter', 'D')
+            await manage(t, pilot, 'j', 'l', 'D')
             await put(pilot, outcome='scratched')
             await send(pilot)
             ret = (pages(app), under_cursor(app)[0], shown(app, '#banner'))
@@ -187,7 +187,7 @@ class ManageSubtaskTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, t.source)
 
                 async with app.run_test(size=(200, 24)) as pilot:
-                    await pilot.press('j', 'enter', 'G', 'D')
+                    await pilot.press('j', 'l', 'G', 'D')
                     await unchanged(pilot)
                     ret = (pages(app), shown(app, '#banner'))
                     await pilot.press('k')
@@ -200,7 +200,7 @@ class ManageSubtaskTests(IsolatedAsyncioTestCase):
         app = todo_app(t, close_source(t))
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter', 'D')
+            await pilot.press('j', 'l', 'D')
             await unchanged(pilot)
             ret = (pages(app), shown(app, '#message'))
 
@@ -211,7 +211,7 @@ class ManageSubtaskTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(200, 24)) as pilot:
-            await pilot.press('j', 'enter', 'j')
+            await pilot.press('j', 'l', 'j')
             write(t.source, 'a-list', A_TASK, ONE, LAST)
             await pilot.press('r', 'D')
             await unchanged(pilot)
@@ -245,7 +245,7 @@ class ManageSubtaskGuardTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, t.source)
 
                 async with app.run_test() as pilot:
-                    await pilot.press('j', 'enter')
+                    await pilot.press('j', 'l')
                     for n, key in enumerate(keys):
                         app.post_message(key_at(t.start + n * gap, key))
                     await unchanged(pilot)
@@ -257,7 +257,7 @@ class ManageSubtaskGuardTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test() as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             # Both keys arrive in one turn of the event loop.
             for name, character in (('D', 'D'), ('ctrl+s', None)):
                 app.post_message(Key(name, character))
@@ -273,7 +273,7 @@ class ManageSubtaskGuardTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press('j')
-            app.post_message(key_at(monotonic() - 1, 'enter'))
+            app.post_message(key_at(monotonic() - 1, 'l'))
             await pilot.pause()
             await settled(pilot)
             for wait in (0, 0.0625):

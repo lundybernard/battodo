@@ -45,7 +45,7 @@ SCREENS = {
         ],
     ),
     'a task': (
-        'j enter',
+        'j l',
         [
             '? Help',
             'space Tick',
@@ -57,11 +57,11 @@ SCREENS = {
             'h/← Back',
         ],
     ),
-    'a history': ('j enter i', ['? Help', 'h/← Back', 'r Read again']),
+    'a history': ('j l i', ['? Help', 'h/← Back', 'r Read again']),
     'a help': ('?', ['h/← Back']),
-    'a question': ('j enter G space', ['n No']),
+    'a question': ('j l G space', ['n No']),
     'a line of a form': (
-        'j enter e',
+        'j l e',
         [
             '? Help',
             '⏎ Edit',
@@ -73,7 +73,7 @@ SCREENS = {
         ],
     ),
     'a line with a choice': (
-        'j enter d',
+        'j l d',
         [
             '? Help',
             '→ Next',
@@ -85,9 +85,9 @@ SCREENS = {
             ': Command',
         ],
     ),
-    'the help of a form': ('j enter e ?', ['esc Back']),
+    'the help of a form': ('j l e ?', ['esc Back']),
     'a line of a form, after its help': (
-        'j enter e ? escape',
+        'j l e ? escape',
         [
             '? Help',
             '⏎ Edit',
@@ -207,7 +207,7 @@ class BottomRowTests(IsolatedAsyncioTestCase):
         app = table_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             ret = await footer(pilot)
             await pilot.press('c')
             in_form = await footer(pilot)

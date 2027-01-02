@@ -82,7 +82,7 @@ class DropCommandTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(200, 24)) as pilot:
-            await pilot.press('j', 'enter', 'D', 'ctrl+s')
+            await pilot.press('j', 'l', 'D', 'ctrl+s')
             await unchanged(pilot)
             question = shown(app, '#banner')
             await pilot.press(*':q!', 'enter')
@@ -416,7 +416,7 @@ class CloseCommandTests(IsolatedAsyncioTestCase):
                 command = f':{text.rpartition(":")[2]}'
 
                 async with app.run_test(size=(200, 24)) as pilot:
-                    await pilot.press('j', 'enter')
+                    await pilot.press('j', 'l')
                     times = [n / 8 for n in range(len(names))]
                     await t.press(pilot, *zip(times, names))
                     ((first, stands, _),) = await t.press(
@@ -444,7 +444,7 @@ class CloseCommandTests(IsolatedAsyncioTestCase):
                 keys = ((1, 'z'), (1 + pause, 'colon'), (4, 'x'), (5, 'enter'))
 
                 async with app.run_test(size=(80, 24)) as pilot:
-                    await pilot.press('j', 'enter')
+                    await pilot.press('j', 'l')
                     ret = await t.press(pilot, (0, 'd'), *keys)
 
                 t.assertEqual(ret[-1][0], expected)
@@ -455,7 +455,7 @@ class CloseCommandTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter', 'x', 'j', 'j', 'i', 'a', 'escape')
+            await pilot.press('j', 'l', 'x', 'j', 'j', 'i', 'a', 'escape')
             await pilot.press(*':x', 'enter')
             await unchanged(pilot)
 
@@ -475,7 +475,7 @@ class CloseCommandTests(IsolatedAsyncioTestCase):
                     repeats[-1] += 0.0625
 
                     async with app.run_test(size=(80, 24)) as pilot:
-                        await pilot.press('j', 'enter')
+                        await pilot.press('j', 'l')
                         await t.press(pilot, *zip(times, names))
                         for time in repeats:
                             await press_at(pilot, t.start + time, 'enter')
@@ -491,7 +491,7 @@ class CloseCommandTests(IsolatedAsyncioTestCase):
         asks = f":x  scratched? {SAVE_AGAIN} Task: 'A task'"
 
         async with app.run_test(size=(200, 24)) as pilot:
-            await pilot.press('j', 'enter', 'x')
+            await pilot.press('j', 'l', 'x')
             first = await t.press(pilot, *command_at(1, ':x'))
             ret = await t.press(
                 pilot, (3, 'backspace'), (4, 'x'), (5, 'enter'), (7, 'enter')
@@ -509,7 +509,7 @@ class CloseCommandTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter', 'x')
+            await pilot.press('j', 'l', 'x')
             await unchanged(pilot)
             # The line shows shortly before the time of the second Enter.
             clock.return_value = t.start + 5.5
@@ -527,7 +527,7 @@ class CloseCommandTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             keys = ((0, 'x'), (0.125, 'colon'), (0.25, 'x'), (0.375, 'enter'))
             await t.press(pilot, *keys)
             ret = await t.press(
@@ -542,7 +542,7 @@ class CloseCommandTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter', 'd')
+            await pilot.press('j', 'l', 'd')
             await unchanged(pilot)
             for time, name in zip((0, 1, 2, 2.03125), keys_of(':x\nj')):
                 app.post_message(key_at(t.start + time, name))
@@ -559,7 +559,7 @@ class CloseCommandTests(IsolatedAsyncioTestCase):
         times = (0, 0.125, 0.25, 0.375, 0.5, 2.25, 2.625)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             await t.press(pilot, *zip(times, keys_of(':foo\nzd')))
             ret = await t.press(pilot, (2.875, 'ctrl+s'))
 
@@ -572,7 +572,7 @@ class CloseCommandTests(IsolatedAsyncioTestCase):
         async with app.run_test(size=(80, 24)) as pilot:
             with patch(CLOCK, autospec=True) as clock:
                 clock.return_value = 0.0
-                await pilot.press('j', 'enter', 'x')
+                await pilot.press('j', 'l', 'x')
                 await unchanged(pilot)
                 clock.return_value = t.start + 1
                 await t.press(pilot, *command_at(0, ':x'))
@@ -589,7 +589,7 @@ class CloseCommandTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(200, 24)) as pilot:
-            await pilot.press('j', 'enter', 'x')
+            await pilot.press('j', 'l', 'x')
             *_, ret = await t.press(pilot, *command_at(1, ':x'))
 
         t.assertIn(SAVE_AGAIN, ret[1])
@@ -614,7 +614,7 @@ class CloseCommandTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, t.source)
 
                 async with app.run_test(size=(200, 24)) as pilot:
-                    await pilot.press('j', 'enter')
+                    await pilot.press('j', 'l')
                     before = await t.press(pilot, *first)
                     ret = await t.press(pilot, *keys)
 
@@ -628,7 +628,7 @@ class CloseCommandTests(IsolatedAsyncioTestCase):
             burst = ((2, 'colon'), (2.25, 'x'), (2.28125, 'enter'))
 
             async with app.run_test(size=(200, 24)) as pilot:
-                await pilot.press('j', 'enter')
+                await pilot.press('j', 'l')
                 await t.press(pilot, *first)
                 ret = await t.press(pilot, *burst, (2.5, 'enter'))
 
@@ -639,7 +639,7 @@ class CloseCommandTests(IsolatedAsyncioTestCase):
             app = todo_app(t, t.source)
 
             async with app.run_test(size=(200, 24)) as pilot:
-                await pilot.press('j', 'enter')
+                await pilot.press('j', 'l')
                 await t.press(pilot, *first)
                 ret = await t.press(
                     pilot, (2, 'z'), *command_at(2.125, ':x'), (3.5, 'enter')
@@ -662,7 +662,7 @@ class CloseCommandTests(IsolatedAsyncioTestCase):
                 async with app.run_test(size=(200, 24)) as pilot:
                     with patch(CLOCK, autospec=True) as clock:
                         clock.return_value = 0.0
-                        await pilot.press('j', 'enter', 'D')
+                        await pilot.press('j', 'l', 'D')
                         await unchanged(pilot)
                         clock.return_value = t.start + 1
                         await t.press(pilot, *command_at(0, ':x'))
@@ -686,7 +686,7 @@ class CloseCommandTests(IsolatedAsyncioTestCase):
                 counts = []
 
                 async with app.run_test(size=(80, 24)) as pilot:
-                    await pilot.press('j', 'enter')
+                    await pilot.press('j', 'l')
                     for n in range(3):
                         keys = ('j', 'space', *save)
                         times = [n + each / 8 for each in range(len(keys))]
@@ -712,7 +712,7 @@ class CloseCommandTests(IsolatedAsyncioTestCase):
                 end = times[-1]
 
                 async with app.run_test(size=(80, 24)) as pilot:
-                    await pilot.press('j', 'enter')
+                    await pilot.press('j', 'l')
                     await t.press(pilot, *zip(times, names))
                     stands = state(app).pages
                     ret = await t.press(

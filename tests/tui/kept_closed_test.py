@@ -22,6 +22,7 @@ from .closes import (
     key_at,
     no_burst_time,
     no_quiet_time,
+    press_with_pause,
     unchanged,
     until,
     written,
@@ -247,7 +248,7 @@ class ClosedFormTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(200, 24)) as pilot:
-            await pilot.press('j', 'enter', 'space')
+            await press_with_pause(pilot, 'j', 'l', 'k', 'j', 'space')
             await unchanged(pilot)
             type_at_end(app, 'j')
             await pilot.press('y')
@@ -301,12 +302,15 @@ class ClosedFormTests(IsolatedAsyncioTestCase):
                             await send(pilot, key_at(t.start + 0.5, 'j'))
                         await unchanged(pilot)
                     below = (state(app).pages, page_line(app))
-                    await send(pilot, key_at(end + 0.0625, 'enter'))
+                    # A click is no key, and a tick can follow the `j`.
+                    await pilot.click('LineList', offset=(5, 0))
+                    await unchanged(pilot)
+                    await send(pilot, key_at(end + 0.0625, 'j'))
                     await unchanged(pilot)
                     await send(pilot, key_at(end + 0.25, name))
                     await unchanged(pilot)
                     soon = (state(app).pages, len(written(t.source)))
-                    await send(pilot, key_at(end + 2, name))
+                    await send(pilot, key_at(end + 2.25, name))
                     await unchanged(pilot)
                     ret = (state(app).pages, len(written(t.source)))
 

@@ -72,7 +72,7 @@ class StoredTextTests(IsolatedAsyncioTestCase):
         start = after_real_keys()
 
         async with app.run_test(size=(120, 24)) as pilot:
-            for time, key in enumerate(('j', 'enter', 'j', 'k', 'space')):
+            for time, key in enumerate(('j', 'l', 'j', 'k', 'space')):
                 await press_at(pilot, start + time * 3, key)
             top = shown(app, '#banner')
             row = painted(app, '#message').strip()

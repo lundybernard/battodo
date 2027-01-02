@@ -23,6 +23,7 @@ from .closes import (
     no_burst_time,
     no_quiet_time,
     no_text_pause,
+    press_with_pause,
     question_source,
     questions,
     settled,
@@ -30,6 +31,7 @@ from .closes import (
     until,
     written,
 )
+from .tick_test import press_at
 
 SESSION = 'battodo.tui.session'
 
@@ -47,7 +49,10 @@ class QuietTimeTests(IsolatedAsyncioTestCase):
         ret = []
 
         async with app.run_test(size=(40, 10)) as pilot:
-            await pilot.press('j', 'enter', 'space')
+            await pilot.press('j', 'l')
+            # The first one asks for a second one.
+            for time in (-3, -1.5):
+                await press_at(pilot, t.start + time, 'space')
             await pilot.pause()
             for time, name in (
                 (0.0, 'j'),
@@ -69,7 +74,10 @@ class QuietTimeTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(40, 10)) as pilot:
-            await pilot.press('j', 'enter', 'space')
+            await pilot.press('j', 'l')
+            # The first one asks for a second one.
+            for time in (-3, -1.5):
+                await press_at(pilot, t.start + time, 'space')
             await pilot.pause()
             ret = []
             for time, name in ((0.0, 'j'), (0.125, 'y'), (0.25, 'j')):
@@ -98,7 +106,7 @@ class ConfirmTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, t.source)
 
                 async with app.run_test() as pilot:
-                    await pilot.press('j', 'enter')
+                    await press_with_pause(pilot, 'j', 'l', 'g')
                     app.post_message(key_at(start + 1, 'space'))
                     await unchanged(pilot)
                     # A `y` from before the `space` is also a hurried key.
@@ -116,7 +124,7 @@ class ConfirmTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test() as pilot:
-            await pilot.press('j', 'enter', 'space', 'y')
+            await press_with_pause(pilot, 'j', 'l', 'g', 'space', 'y')
             await unchanged(pilot)
             ret = questions(app)
 
@@ -136,7 +144,7 @@ class ConfirmTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test() as pilot:
-            await pilot.press('j', 'enter')
+            await press_with_pause(pilot, 'j', 'l', 'g')
             app.post_message(Key('space', ' '))
             await until(lambda: questions(app) == 1)
             # The question is on the stack, and it is not painted yet.
@@ -152,7 +160,7 @@ class ConfirmTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test() as pilot:
-            await pilot.press('j', 'enter', 'space')
+            await press_with_pause(pilot, 'j', 'l', 'g', 'space')
             await pilot.pause()
             question = app.screen
             assert isinstance(question, QuestionScreen)
@@ -174,7 +182,7 @@ class ConfirmTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test() as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             app.post_message(Paste(' y\n y'))
             await unchanged(pilot)
             asked = questions(app)
@@ -203,7 +211,7 @@ class LineTests(IsolatedAsyncioTestCase):
         app = todo_app(t, source)
 
         async with app.run_test(size=(40, 24)) as pilot:
-            await pilot.press('j', 'enter', 'space')
+            await press_with_pause(pilot, 'j', 'l', 'g', 'space')
             await pilot.pause()
             ret = shown(app, '#question').splitlines()[1:4]
 
@@ -214,6 +222,7 @@ class CopyTests(IsolatedAsyncioTestCase):
     """End-to-end tests for a copy of the text of a question."""
 
     async def test_copy(t) -> None:
+        no_text_pause(t)
         # The screen shows four of these words on a line, or eleven at 80
         # columns. A text starts at x=13.
         no_burst_time(t)
@@ -297,7 +306,7 @@ class CopyTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, source)
 
                 ret = await copied(
-                    app, ('j', 'enter', 'space'), '#question', drag, widths
+                    app, ('j', 'l', 'g', 'space'), '#question', drag, widths
                 )
 
                 t.assertEqual(ret, (expected, None))
@@ -319,7 +328,7 @@ class QuitTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, source)
 
                 async with app.run_test() as pilot:
-                    await pilot.press('j', 'enter', 'space')
+                    await pilot.press('j', 'l', 'g', 'space')
                     for key in ('y', name):
                         app.post_message(Key(key, None))
                     await until(partial(ended, app))
@@ -335,7 +344,7 @@ class QuitTests(IsolatedAsyncioTestCase):
 
                 async with app.run_test() as pilot:
                     with SourceLock(source):
-                        await pilot.press('j', 'enter', 'space', 'y')
+                        await pilot.press('j', 'l', 'g', 'space', 'y')
                         await pilot.press(key, key)
                         during = app.return_code
                     await app.workers.wait_for_complete()
@@ -358,7 +367,7 @@ class QuitTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(200, 24)) as pilot:
             with SourceLock(t.source):
-                await pilot.press('j', 'enter', 'space', 'y', 'ctrl+q')
+                await pilot.press('j', 'l', 'g', 'space', 'y', 'ctrl+q')
                 quit_pressed.set()
                 await settled(pilot)
             await unchanged(pilot)
