@@ -94,7 +94,10 @@ class TaskPane(Vertical):
         'manage_subtask',
     )
     # The commands that are not the same on every page.
-    commands: ClassVar[Mapping[str, str]] = {'show_help': 'screen.help'}
+    commands: ClassVar[Mapping[str, str]] = {
+        'show_help': 'screen.help',
+        'read_source': 'screen.read_again',
+    }
     # What the page says of the last key, if it can need more than one row.
     _hints: tuple[str, ...] = ()
 

@@ -309,6 +309,8 @@ COMMANDS = {
     'quit_and_drop': Command(
         ('q!', 'qa!'), 'quit, and drop a change', is_guarded=True
     ),
+    # It writes nothing, so it has no guard.
+    'read_source': Command(('e', 'edit'), 'read the source again'),
     'show_help': Command(('h', 'help'), 'show the keys of the page'),
 }
 # The rows of `COMMANDS` that act while the help covers a form: no other one

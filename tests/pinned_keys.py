@@ -62,6 +62,7 @@ PINNED_COMMANDS = {
     'save_and_leave': ('x', 'wq'),
     'quit_all': ('q', 'qa'),
     'quit_and_drop': ('q!', 'qa!'),
+    'read_source': ('e', 'edit'),
     'show_help': ('h', 'help'),
 }
 # Whether the key of the row writes without a form.

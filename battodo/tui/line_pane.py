@@ -49,6 +49,7 @@ class HomePane(Vertical):
     # one, so no command goes back.
     commands: ClassVar[Mapping[str, str]] = {
         'show_help': 'screen.help',
+        'read_source': 'screen.read_again',
         'save_and_leave': "screen.act('how_to_quit')",
     }
     _every_list = False
@@ -125,7 +126,10 @@ class ListPane(Vertical):
     asks: ClassVar[Literal[True]] = True
     stays = True
     kept_row = 'no_line'
-    commands: ClassVar[Mapping[str, str]] = {'show_help': 'screen.help'}
+    commands: ClassVar[Mapping[str, str]] = {
+        'show_help': 'screen.help',
+        'read_source': 'screen.read_again',
+    }
 
     def __init__(self, session: Session, list_name: str) -> None:
         self._session = session

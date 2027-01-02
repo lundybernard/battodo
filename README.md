@@ -457,6 +457,7 @@ command and press `enter`:
 | `:x` or `:wq` | save a change, and go back. At home, say how to quit |
 | `:q` or `:qa` | quit |
 | `:q!` or `:qa!` | quit, and drop a change |
+| `:e` or `:edit` | on a page: read the source again |
 | `:h` or `:help` | show the keys of the page |
 
 `:q` quits on every page and in every form. If something in the form is
