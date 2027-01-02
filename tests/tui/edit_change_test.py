@@ -185,7 +185,7 @@ class EditChangeTests(IsolatedAsyncioTestCase):
         app = todo_app(t, source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             await press_at(pilot, start, 'e')
             await edit(pilot)
             await press_at(pilot, start + 1, 'a')

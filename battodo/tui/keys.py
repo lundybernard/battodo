@@ -370,8 +370,9 @@ class TickKeys:
     """The guard of a tick (ADR 0044): every key of the program passes here.
 
     A key ticks after a key that moves the cursor, after another tick, or after
-    the Enter that opened the page. No other key can come within the 2 seconds
-    before it, and no key at all within the time of a paste.
+    an Enter on another page. No Enter opens the page of a task. No other key
+    can come within the 2 seconds before it, and no key at all within the time
+    of a paste.
     """
 
     # When the last key that can be a part of a text came.

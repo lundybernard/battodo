@@ -23,10 +23,10 @@ SCREENS = {
         '',
         [
             '? Help',
+            '⏎ Update',
             'l/→ Open',
             'o New',
-            'd Done',
-            'x Scratch',
+            'd Complete',
             'a All',
             'r Read again',
             '^q Quit',
@@ -36,32 +36,32 @@ SCREENS = {
         'enter',
         [
             '? Help',
+            '⏎ Update',
             'l/→ Open',
             'o New',
-            'd Done',
-            'x Scratch',
+            'd Complete',
             'r Read again',
             'h/← Back',
         ],
     ),
     'a task': (
-        'j enter',
+        'j l',
         [
             '? Help',
+            '⏎ Update',
             'space Tick',
             'e/E Edit',
             'o New',
-            'd Done',
-            'x Scratch',
+            'd Complete',
             'i Info',
             'h/← Back',
         ],
     ),
-    'a history': ('j enter i', ['? Help', 'h/← Back', 'r Read again']),
+    'a history': ('j l i', ['? Help', 'h/← Back', 'r Read again']),
     'a help': ('?', ['h/← Back']),
-    'a question': ('j enter G space', ['n No']),
+    'a question': ('j l G space', ['n No']),
     'a line of a form': (
-        'j enter e',
+        'j l e',
         [
             '? Help',
             '⏎ Edit',
@@ -73,7 +73,7 @@ SCREENS = {
         ],
     ),
     'a line with a choice': (
-        'j enter d',
+        'j l d',
         [
             '? Help',
             '→ Next',
@@ -85,9 +85,9 @@ SCREENS = {
             ': Command',
         ],
     ),
-    'the help of a form': ('j enter e ?', ['esc Back']),
+    'the help of a form': ('j l e ?', ['esc Back']),
     'a line of a form, after its help': (
-        'j enter e ? escape',
+        'j l e ? escape',
         [
             '? Help',
             '⏎ Edit',
@@ -158,8 +158,8 @@ class BottomRowTests(IsolatedAsyncioTestCase):
             async with app.run_test(size=(80, 24)) as pilot:
                 await pilot.press('j')
                 before = await footer(pilot)
-                t.assertIn('x Scratch', before)
-                await click_key(pilot, 'x')
+                t.assertIn('o New', before)
+                await click_key(pilot, 'o')
                 ret = forms(app)
 
             t.assertEqual(ret, 1)
@@ -207,7 +207,7 @@ class BottomRowTests(IsolatedAsyncioTestCase):
         app = table_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             ret = await footer(pilot)
             await pilot.press('c')
             in_form = await footer(pilot)

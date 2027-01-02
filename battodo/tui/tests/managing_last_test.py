@@ -32,9 +32,7 @@ def step() -> Managing:
         description=None,
     )
     edit = Edit.of_task('a-list', node, is_subtask=True)
-    return Managing(
-        edit, 0, None, 'done', TODAY, 'done', TODAY, above=('A task',)
-    )
+    return Managing(edit, 0, None, TODAY, 'done', TODAY, above=('A task',))
 
 
 class ManagingLastTests(TestCase):
@@ -158,6 +156,19 @@ class ManagingPageLastTests(TestCase):
 
                 t.assertEqual(ret.change, change)
                 t.assertIs(ret.change.asked, expected)
+
+        with t.subTest('a close that can be done or not'):
+            unsure = Outcome(False, 'a-list', ('why',), unsure=True)
+            refused = Outcome(False, 'a-list', ('why',))
+
+            ret = page.after(unsure)
+            # A refusal of the next save says nothing of the first one.
+            later = ret.after(refused)
+
+            t.assertEqual(ret.change, change)
+            t.assertIsNone(ret.change.asked)
+            t.assertTrue(ret.change.unsure)
+            t.assertTrue(later.change.unsure)
 
     def test_unasked(t) -> None:
         change = step()

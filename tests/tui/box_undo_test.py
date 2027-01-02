@@ -41,7 +41,7 @@ class BoxUndoTests(IsolatedAsyncioTestCase):
         eight = 'a\nb\nc\nd\ne\nf\ng\nh'
         for label, keys, stored, pasted, expected in (
             ('a new task', ('o',), [], TEN, ('', (0, 0))),
-            ('a new subtask', ('j', 'enter', 'o'), [], TEN, ('', (0, 0))),
+            ('a new subtask', ('j', 'l', 'o'), [], TEN, ('', (0, 0))),
             ('an edit', OPEN, three, eight, ('One\nTwo\nThree', (2, 5))),
         ):
             with t.subTest(label):
@@ -157,7 +157,7 @@ class BoxUndoTests(IsolatedAsyncioTestCase):
             ret = held(box)
             await send(pilot, 'ctrl+s')
             # The cursor stands on the new task.
-            await pilot.press('enter', 'e', 'shift+tab')
+            await pilot.press('l', 'e', 'shift+tab')
             await edit(pilot)
             await pilot.press('x')
             after = app.screen.query_one(FormBox).raw_text

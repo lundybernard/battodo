@@ -1,6 +1,7 @@
 """End-to-end tests of a line with a choice, in a form of any kind."""
 
-from typing import Any
+from collections.abc import Mapping
+from typing import Any, Self
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import patch
 
@@ -37,6 +38,10 @@ class ChoicePage(AdditionPage):
     def fields(self) -> tuple[Field, ...]:
         """The choice, then the fields of a new task."""
         return (CHOICE, *super().fields)
+
+    def filled(self, texts: Mapping[str, Any]) -> Self:
+        """The same page: a new task has no place for the choice."""
+        return self
 
 
 class FormChoiceTests(IsolatedAsyncioTestCase):

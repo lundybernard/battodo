@@ -29,7 +29,7 @@ TASK = '- [ ] A task [ID:ab12cd]'
 # The keys to the form, and the empty fields between the title and the box.
 HOME = (('o',), [''] * 5)
 LIST = (('enter', 'o'), [''] * 5)
-SUBTASK = (('j', 'enter', 'o'), [''] * 4)
+SUBTASK = (('j', 'l', 'o'), [''] * 4)
 # What the journal holds of a new task without a description.
 NEW_TASK: dict[str, Any] = {
     'delta': {'ADDED': [None, '2026-08-05'], 'ID': [None, 'nw01ab']},
@@ -109,7 +109,7 @@ class AddDescriptionTests(IsolatedAsyncioTestCase):
             await fill(pilot, 'New', *[''] * 5, 'One [b]line\nTwo')
             await send(pilot, 'ctrl+s')
             # The cursor stands on the new task.
-            await pilot.press('enter')
+            await pilot.press('l')
             ret = shown(app, '#task')
 
         t.assertIn('\nDescription\n  One [b]line\n  Two', ret)

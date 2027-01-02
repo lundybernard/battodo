@@ -37,7 +37,7 @@ class OpenKeyTests(IsolatedAsyncioTestCase):
                     app = todo_app(t, t.source)
 
                     async with app.run_test(size=(80, 24)) as pilot:
-                        await pilot.press('j', 'enter', 'j')
+                        await pilot.press('j', 'l', 'j')
                         await press_at(pilot, t.start, before)
                         await press_at(pilot, t.start + 0.0625, name)
                         await unchanged(pilot)
@@ -68,7 +68,7 @@ class OpenKeyTests(IsolatedAsyncioTestCase):
 
                 async with app.run_test(size=(80, 24)) as pilot:
                     await pilot.press('j')
-                    app.post_message(key_at(monotonic() - 1, 'enter'))
+                    app.post_message(key_at(monotonic() - 1, 'l'))
                     await pilot.pause()
                     # The page is painted at the time of the first press.
                     for time in (0.0, 0.0625):
@@ -82,7 +82,7 @@ class OpenKeyTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             app.post_message(Paste('a text'))
             await press_at(pilot, t.start, 'o')
             await unchanged(pilot)

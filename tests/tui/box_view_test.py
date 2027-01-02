@@ -32,9 +32,9 @@ LONG = '\n'.join(f'Line {n}' for n in range(30))
 # The keys to each form, and a size at which its box grows below the view.
 FORMS = (
     ('a new task', 'o', (40, 12)),
-    ('a new subtask', 'j enter o', (40, 12)),
-    ('an edit of a task', 'j enter e', (80, 15)),
-    ('an edit of a subtask', 'j enter E', (40, 10)),
+    ('a new subtask', 'j l o', (40, 12)),
+    ('an edit of a task', 'j l e', (80, 15)),
+    ('an edit of a subtask', 'j l E', (40, 10)),
 )
 
 
@@ -247,7 +247,7 @@ class BoxViewTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(40, 11)) as pilot:
-            await pilot.press('j', 'enter', 'e')
+            await pilot.press('j', 'l', 'e')
             await fill(pilot, 'A task', *[''] * 5, LONG)
             await edit(pilot)
             # The cursor of the box moves while another field has the focus.
@@ -274,7 +274,7 @@ class TerminalCursorTests(IsolatedAsyncioTestCase):
     async def test_typed_lines(t) -> None:
         for label, keys, size, count, place in (
             ('a new task', 'o', (40, 13), 3, (14, 10)),
-            ('an edit of a task', 'j enter e', (80, 16), 5, (14, 13)),
+            ('an edit of a task', 'j l e', (80, 16), 5, (14, 13)),
         ):
             with t.subTest(label):
                 app = todo_app(t, t.source)

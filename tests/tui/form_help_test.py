@@ -578,7 +578,7 @@ class FormHelpTests(IsolatedAsyncioTestCase):
             app = todo_app(t, t.source)
 
             async with app.run_test(size=(80, 24)) as pilot:
-                await pilot.press('j', 'enter', 'D')
+                await pilot.press('j', 'l', 'D')
                 shows = await t.press(
                     pilot,
                     (0, 'ctrl+s'),

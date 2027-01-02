@@ -17,6 +17,7 @@ from .closes import (
     no_burst_time,
     no_quiet_time,
     no_text_pause,
+    press_with_pause,
     questions,
     unchanged,
     written,
@@ -73,7 +74,7 @@ class ReopenTests(IsolatedAsyncioTestCase):
                     app = todo_app(t, source)
 
                     async with app.run_test(size=size) as pilot:
-                        await pilot.press('j', 'enter', *keys, 'space')
+                        await press_with_pause(pilot, 'j', 'l', *keys, 'space')
                         text = ' '.join(shown(app, '#question').split())
                         await pilot.press('y', 'y')
                         await unchanged(pilot)
@@ -113,7 +114,7 @@ class ReopenTests(IsolatedAsyncioTestCase):
                     app = todo_app(t, t.source)
 
                     async with app.run_test(size=size) as pilot:
-                        await pilot.press('j', 'enter', 'j')
+                        await pilot.press('j', 'l', 'j')
                         # The second key arrives below the first question.
                         for time in (start, start + 2):
                             app.post_message(a_key(time, ' '))
@@ -141,7 +142,7 @@ class ReopenTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(200, 24)) as pilot:
-            await pilot.press('j', 'enter', 'j', 'space')
+            await pilot.press('j', 'l', 'j', 'space')
             with SourceLock(t.source):
                 # The last space ticks no other subtask during the write.
                 await pilot.press('y', 'j', 'space')
@@ -182,7 +183,7 @@ class ReopenTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, source)
 
                 async with app.run_test(size=(200, 24)) as pilot:
-                    await pilot.press('j', 'enter', 'j', 'space')
+                    await press_with_pause(pilot, 'j', 'l', 'j', 'space')
                     await unchanged(pilot)
                     ret = questions(app)
                     await pilot.press('y')
@@ -206,7 +207,7 @@ class ReopenTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, source)
 
                 async with app.run_test(size=(200, 24)) as pilot:
-                    await pilot.press('j', 'enter', 'j', 'space')
+                    await press_with_pause(pilot, 'j', 'l', 'j', 'space')
                     asked = questions(app)
                     _, _, code = run_cli(
                         ['task', *args], {SOURCE_VAR: str(source)}
@@ -224,7 +225,7 @@ class ReopenTests(IsolatedAsyncioTestCase):
         renamed = TICKED.replace('Two', 'Second')
 
         async with app.run_test(size=(200, 24)) as pilot:
-            await pilot.press('j', 'enter', 'j', 'space')
+            await press_with_pause(pilot, 'j', 'l', 'j', 'space')
             write(t.source, 'a-list', TASK, ONE, renamed, LAST)
             before = file_texts(t.source)
             await pilot.press('y')
@@ -257,7 +258,7 @@ class ReopenGuardTests(IsolatedAsyncioTestCase):
             ret = []
 
             async with app.run_test(size=(80, 24)) as pilot:
-                await pilot.press('j', 'enter', 'j')
+                await pilot.press('j', 'l', 'j')
                 for time, name in (
                     (0.0, 'a'),
                     (0.125, ' '),
@@ -286,7 +287,7 @@ class ReopenGuardTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, source)
 
                 async with app.run_test(size=(80, 24)) as pilot:
-                    await pilot.press('j', 'enter', 'j')
+                    await pilot.press('j', 'l', 'j')
                     app.post_message(Paste(text))
                     # A terminal without bracketed paste sends keys.
                     for place, name in enumerate(text):
@@ -306,7 +307,7 @@ class ReopenGuardTests(IsolatedAsyncioTestCase):
         start = after_real_keys()
 
         async with app.run_test(size=(200, 24)) as pilot:
-            await pilot.press('j', 'enter', 'j')
+            await pilot.press('j', 'l', 'j')
             write(source, 'a-list', TASK, ONE, ticked_last)
             await press_at(pilot, start, 'r')
             # The first space waits, because no cursor key comes before it.

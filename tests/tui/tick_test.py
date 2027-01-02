@@ -26,6 +26,7 @@ from .closes import (
     close_source,
     key_at,
     no_burst_time,
+    press_with_pause,
     settled,
     unchanged,
     written,
@@ -70,7 +71,7 @@ class TickTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, source)
 
                 async with app.run_test(size=size) as pilot:
-                    await pilot.press('j', 'enter', 'j', 'space')
+                    await press_with_pause(pilot, 'j', 'l', 'j', 'space')
                     await settled(pilot)
                     line = under_cursor(app)
                     banner = shown(app, '#banner')
@@ -99,7 +100,7 @@ class TickTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(40, 10)) as pilot:
-            await pilot.press('j', 'enter')
+            await press_with_pause(pilot, 'j', 'l', 'j', 'k')
             for _ in steps[1:]:
                 await pilot.press('space')
                 await settled(pilot)
@@ -118,7 +119,7 @@ class TickTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter', 'j', 'space')
+            await press_with_pause(pilot, 'j', 'l', 'j', 'space')
             await settled(pilot)
             banner = shown(app, '#banner')
             depth = len(app.screen_stack)
@@ -144,7 +145,7 @@ class TickTests(IsolatedAsyncioTestCase):
                     app = todo_app(t, t.source)
 
                     async with app.run_test(size=size) as pilot:
-                        await pilot.press('j', 'enter', 'j', 'space')
+                        await press_with_pause(pilot, 'j', 'l', 'j', 'space')
                         await unchanged(pilot)
                         banner = shown(app, '#banner')
                         depth = len(app.screen_stack)
@@ -173,7 +174,7 @@ class TickTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, t.source)
 
                 async with app.run_test(size=(200, 24)) as pilot:
-                    await pilot.press('j', 'enter', 'j')
+                    await press_with_pause(pilot, 'j', 'l', 'j')
                     write(t.source, 'a-list', TASK, one, line, three)
                     await pilot.press('space')
                     await unchanged(pilot)
@@ -187,7 +188,9 @@ class TickTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(200, 24)) as pilot:
             with SourceLock(t.source):
-                await pilot.press('j', 'enter', 'space', 'j', 'space')
+                await press_with_pause(
+                    pilot, 'j', 'l', 'g', 'space', 'j', 'space'
+                )
                 banner = shown(app, '#banner')
                 held = written(t.source)
             await unchanged(pilot)
@@ -207,7 +210,7 @@ class TickTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(200, 24)) as pilot:
             with SourceLock(t.source):
-                await pilot.press('j', 'enter', 'space', 'escape')
+                await press_with_pause(pilot, 'j', 'l', 'g', 'space', 'escape')
             await settled(pilot)
             depth = len(app.screen_stack)
             banner = shown(app, '#banner')
@@ -219,7 +222,7 @@ class TickTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(60, 20)) as pilot:
-            await pilot.press('j', 'enter', 'G', 'j', 'j')
+            await press_with_pause(pilot, 'j', 'l', 'G', 'j', 'j')
             before = (scroll(app), under_cursor(app))
             await pilot.press('space')
             await settled(pilot)
@@ -255,7 +258,7 @@ class TickGuardTests(IsolatedAsyncioTestCase):
                     app = todo_app(t, t.source)
 
                     async with app.run_test(size=size) as pilot:
-                        await pilot.press('j', 'enter')
+                        await pilot.press('j', 'l')
                         for place, name in enumerate(text):
                             time = t.start + place * pause
                             await press_at(pilot, time, name)
@@ -270,7 +273,7 @@ class TickGuardTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             await press_at(pilot, t.start, 'a')
             # The key arrives before the text has the lines of the page.
             vars(app.screen.query_one('#task'))['_outline'] = ()
@@ -284,7 +287,7 @@ class TickGuardTests(IsolatedAsyncioTestCase):
         ret = []
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             for time, name in (
                 (0.0, 'a'),
                 (0.125, ' '),
@@ -319,7 +322,7 @@ class TickGuardTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, source)
 
                 async with app.run_test(size=(80, 24)) as pilot:
-                    await pilot.press('j', 'enter')
+                    await pilot.press('j', 'l', 'g')
                     for time in (0.0, 0.75, 0.875, 1.0, 1.125, 2.0):
                         await press_at(pilot, t.start + time, ' ')
                     await unchanged(pilot)
@@ -339,7 +342,7 @@ class TickGuardTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, source)
 
                 async with app.run_test(size=(40, 10)) as pilot:
-                    await pilot.press('j', 'enter', *before)
+                    await pilot.press('j', 'l', *before)
                     # The space arrives before the jump to the line.
                     with patch.object(TaskText, '_reveal', autospec=True):
                         for name in (*keys, ' '):
@@ -365,7 +368,7 @@ class TickGuardTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, t.source)
 
                 async with app.run_test(size=size) as pilot:
-                    await pilot.press('j', 'enter', 'G', 'G')
+                    await press_with_pause(pilot, 'j', 'l', 'G', 'G')
                     away = under_cursor(app)
                     await pilot.press('space')
                     await unchanged(pilot)
@@ -383,7 +386,7 @@ class TickGuardTests(IsolatedAsyncioTestCase):
         ret = []
 
         async with app.run_test(size=(200, 24)) as pilot:
-            await pilot.press('j', 'enter', 'j')
+            await pilot.press('j', 'l', 'j')
             write(t.source, 'a-list', TASK, one, three)
             for time, name in (
                 (0.0, 'r'),
@@ -423,7 +426,7 @@ class TickGuardTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, source)
 
                 async with app.run_test(size=(200, 24)) as pilot:
-                    await pilot.press('j', 'enter', 'j', 'space')
+                    await press_with_pause(pilot, 'j', 'l', 'j', 'space')
                     await settled(pilot)
                     line = under_cursor(app)
                     for name in names:
@@ -440,7 +443,7 @@ class TickGuardTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter', 'j')
+            await press_with_pause(pilot, 'j', 'l', 'j')
             await click_key(pilot, 'space')
             banner = shown(app, '#message')
             rows = app.screen.query('SubtaskRow')
@@ -459,7 +462,7 @@ class TickGuardTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(200, 24)) as pilot:
             with SourceLock(t.source):
-                await pilot.press('j', 'enter', 'space')
+                await press_with_pause(pilot, 'j', 'l', 'g', 'space')
                 await settled(pilot)
             await unchanged(pilot)
             banner = shown(app, '#banner')
@@ -485,7 +488,7 @@ class TickPasteTests(IsolatedAsyncioTestCase):
                     app = todo_app(t, source)
 
                     async with app.run_test(size=(40, 10)) as pilot:
-                        await pilot.press('j', 'enter')
+                        await pilot.press('j', 'l')
                         app.post_message(Paste(text))
                         # A terminal without bracketed paste sends keys.
                         for place, name in enumerate(text):
@@ -517,7 +520,7 @@ class ClosedFormTests(IsolatedAsyncioTestCase):
                     app = todo_app(t, source)
 
                     async with app.run_test(size=(80, 24)) as pilot:
-                        await pilot.press('j', 'enter', 'e')
+                        await pilot.press('j', 'l', 'e')
                         await fill(pilot, text or 'A task')
                         for count, key in enumerate((*closes, name)):
                             app.post_message(key_at(start + count / 16, key))
@@ -550,7 +553,7 @@ class ClosedFormTests(IsolatedAsyncioTestCase):
             await press_at(pilot, start, 'ctrl+s')
             await unchanged(pilot)
             before = pages(app)[-1]
-            await press_at(pilot, start + 2.25, 'enter')
+            await press_at(pilot, start + 2.25, 'l')
             ret = (before, pages(app)[-1], len(written(source)))
 
         t.assertEqual(ret, ('list', 'task', 1))

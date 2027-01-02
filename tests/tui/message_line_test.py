@@ -15,7 +15,7 @@ from tests.pinned_keys import quick_tick
 from tests.sources import source_dir, write
 
 from .apps import painted, todo_app
-from .closes import after_real_keys, unchanged, written
+from .closes import after_real_keys, press_with_pause, unchanged, written
 from .form_fields import no_burst, rest
 from .message_row_test import SIZES
 from .outline_test import TASK, THREE
@@ -49,37 +49,37 @@ CASES = {
         ('enter', 'G'), 'Task 49', 'r', 'The source is read again.', 'G'
     ),
     'a new read of a task': Case(
-        ('j', 'enter', 'G'), 'Step 49', 'r', 'The source is read again.', 'G'
+        ('j', 'l', 'G'), 'Step 49', 'r', 'The source is read again.', 'G'
     ),
     'a new read of a history': Case(
-        ('j', 'enter', 'i'), 'History', 'r', 'The source is read again.', 'G'
+        ('j', 'l', 'i'), 'History', 'r', 'The source is read again.', 'G'
     ),
     'a line that names no task': Case(
         ('g',), 'A list', 'space', 'Put the cursor on a task first.', 'g'
     ),
     'a tick': Case(
-        ('j', 'enter', 'G', 'r'),
+        ('j', 'l', 'G', 'r'),
         'Step 49',
         'space',
         'Wait 2 seconds without a key, then press space again.',
         'G',
     ),
     'a question': Case(
-        ('j', 'enter', 'g', 'space'),
+        ('j', 'l', 'g', 'space'),
         'Press y to confirm, or n to go back.',
         'y',
         'Wait 1 second without a key, then press y again.',
         '',
     ),
     'a leave of a form': Case(
-        ('j', 'enter', 'e', 'enter', 'a'),
+        ('j', 'l', 'e', 'enter', 'a'),
         'Title',
         'escape',
         'press escape again to drop what you typed',
         'home',
     ),
     'a quit in a form': Case(
-        ('j', 'enter', 'e', 'enter', 'a'),
+        ('j', 'l', 'e', 'enter', 'a'),
         'Title',
         'ctrl+q',
         'a change is not saved: press ctrl+q again to quit without it',
@@ -155,11 +155,11 @@ class MessageLineTests(IsolatedAsyncioTestCase):
                 no_line,
                 no_line,
             ),
-            ('a task', source, ('j', 'enter'), 'r', read_line, ''),
+            ('a task', source, ('j', 'l'), 'r', read_line, ''),
             (
                 'a task without a subtask',
                 source,
-                ('j', 'enter'),
+                ('j', 'l'),
                 'E',
                 (
                     'this task has no subtask to change: press e to change '
@@ -170,12 +170,12 @@ class MessageLineTests(IsolatedAsyncioTestCase):
             (
                 'a task without an id',
                 source,
-                ('j', 'j', 'enter'),
+                ('j', 'j', 'l'),
                 'i',
                 'This task has no id, so the journal holds no history of it.',
                 '',
             ),
-            ('a history', source, ('j', 'enter', 'i'), 'r', read_line, ''),
+            ('a history', source, ('j', 'l', 'i'), 'r', read_line, ''),
             (
                 'a help',
                 source,
@@ -206,7 +206,7 @@ class MessageLineTests(IsolatedAsyncioTestCase):
         start = after_real_keys()
 
         async with app.run_test(size=(60, 15)) as pilot:
-            for time, key in ((0, 'j'), (3, 'enter'), (6, 'r')):
+            for time, key in ((0, 'j'), (3, 'l'), (6, 'r')):
                 await press_at(pilot, start + time, key)
             await press_at(pilot, start + 6.125, 'space')
             line = painted(app, '#message').strip()
@@ -248,7 +248,7 @@ class MessageLineTests(IsolatedAsyncioTestCase):
                 start = after_real_keys()
 
                 async with app.run_test(size=(60, 15)) as pilot:
-                    for time, key in ((0, 'j'), (3, 'enter'), (6, 'r')):
+                    for time, key in ((0, 'j'), (3, 'l'), (6, 'r')):
                         await press_at(pilot, start + time, key)
                     await press_at(pilot, start + 6.125, tick.key)
                     line = painted(app, '#message').strip()
@@ -265,8 +265,8 @@ class MessageLineTests(IsolatedAsyncioTestCase):
         quit_line = CASES['the home page'].line
         every_line = CASES['every list'].line
         read_line = CASES['a new read of a list'].line
-        home = ('j', 'enter', 'space', 'q')
-        a_list = ('enter', 'enter', 'space', 'q')
+        home = ('j', 'l', 'g', 'space', 'q')
+        a_list = ('enter', 'l', 'g', 'space', 'q')
         for label, keys, expected in (
             ('the key to quit', (*home, 'q'), quit_line),
             ('every list', (*home, 'a'), every_line),
@@ -280,7 +280,7 @@ class MessageLineTests(IsolatedAsyncioTestCase):
 
                 async with app.run_test(size=(80, 24)) as pilot:
                     with SourceLock(source):
-                        await pilot.press(*keys)
+                        await press_with_pause(pilot, *keys)
                         before = painted(app, '#message').strip()
                         count = len(written(source))
                     await unchanged(pilot)

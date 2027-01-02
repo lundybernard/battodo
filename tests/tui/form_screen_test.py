@@ -253,6 +253,8 @@ def receiving_form(role: Role = Role.PASS) -> Any:
     line_break.meet = create_autospec(line_break.meet)
     form._question.gives_up = create_autospec(form._question.gives_up)
     form.copies.return_value = False
+    # The page has no line of its own for a quit.
+    form.page.leave.quit = ''
     return form
 
 

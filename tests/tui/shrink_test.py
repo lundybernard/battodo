@@ -22,7 +22,7 @@ from battodo.tui.page_screen import TextScroll
 from tests.sources import source_dir, write
 
 from .apps import todo_app, use_wait
-from .closes import no_quiet_time, no_text_pause, until
+from .closes import no_quiet_time, no_text_pause, press_with_pause, until
 from .cursor_test import long_source
 from .form_fields import edit, no_burst, send
 from .outline_test import TASK, THREE, under_cursor
@@ -44,7 +44,7 @@ class TextScrollTests(IsolatedAsyncioTestCase):
                 app = task_app(t, before, notes=40)
 
                 async with app.run_test(size=(80, 25)) as pilot:
-                    await pilot.press('j', 'enter', *['pagedown'] * 5)
+                    await pilot.press('j', 'l', *['pagedown'] * 5)
                     write_task(t, after)
                     await pilot.press('r')
                     start = scroll(app)
@@ -60,7 +60,7 @@ class TextScrollTests(IsolatedAsyncioTestCase):
         app = task_app(t, 60, notes=40)
 
         async with app.run_test(size=(80, 25)) as pilot:
-            await pilot.press('j', 'enter', *['pagedown'] * 5, 'e')
+            await pilot.press('j', 'l', *['pagedown'] * 5, 'e')
             app.screen.query_one(FormBox).text = 'A line'
             await send(pilot, 'ctrl+s')
             start = scroll(app)
@@ -74,7 +74,7 @@ class TextScrollTests(IsolatedAsyncioTestCase):
         app = task_app(t, 60, notes=15)
 
         async with app.run_test(size=(80, 25)) as pilot:
-            await pilot.press('j', 'enter', 'G', 'pagedown')
+            await pilot.press('j', 'l', 'G', 'pagedown')
             write_task(t, 14)
             await pilot.press('r')
             start = (scroll(app), under_cursor(app))
@@ -134,7 +134,7 @@ class FormTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(40, 17)) as pilot:
-            await pilot.press('j', 'enter', 'e')
+            await pilot.press('j', 'l', 'e')
             form = app.screen.query_one('FormScroll')
             form.scroll_end(animate=False)
             await pilot.pause()
@@ -150,7 +150,7 @@ class FormTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 30)) as pilot:
-            await pilot.press('j', 'enter', 'e', 'shift+tab')
+            await pilot.press('j', 'l', 'e', 'shift+tab')
             await edit(pilot)
             box = app.screen.query_one(FormBox)
             box.replace('', (20, 0), box.document.end)
@@ -166,7 +166,7 @@ class FormTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(60, 24)) as pilot:
-            await pilot.press('j', 'enter', 'e')
+            await pilot.press('j', 'l', 'e')
             await edit(pilot)
             await pilot.press('home', 'end')
             field = app.screen.query('FormField').first()
@@ -192,14 +192,14 @@ class FooterTests(IsolatedAsyncioTestCase):
         write(source, 'a-list', TASK, THREE[0].replace('[ ]', '[x]'))
         for label, keys in (
             ('page', ()),
-            ('form', ('j', 'enter', 'e')),
-            ('question', ('j', 'enter', 'space')),
+            ('form', ('j', 'l', 'e')),
+            ('question', ('j', 'l', 'g', 'space')),
         ):
             with t.subTest(label):
                 app = todo_app(t, source)
 
                 async with app.run_test(size=(12, 24)) as pilot:
-                    await pilot.press(*keys)
+                    await press_with_pause(pilot, *keys)
                     await pilot.pause()
                     footer = app.screen.query_one('Footer')
                     footer.scroll_to(x=100, animate=False)

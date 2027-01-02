@@ -13,7 +13,14 @@ from tests.pinned_keys import quick_tick
 from tests.sources import file_texts, source_dir, write
 
 from .apps import painted, rendered, shown, todo_app
-from .closes import no_burst_time, no_quiet_time, unchanged, until, written
+from .closes import (
+    no_burst_time,
+    no_quiet_time,
+    press_with_pause,
+    unchanged,
+    until,
+    written,
+)
 from .form_fields import (
     fill,
     focused,
@@ -52,7 +59,7 @@ NO_NAME = (
     '1 to 64 ASCII letters, digits or ._@+-, and not start with one of '
     ".@+-: 'a writer'"
 )
-OPEN = ('j', 'enter', 'o')
+OPEN = ('j', 'l', 'o')
 
 
 class SubtaskFormTests(IsolatedAsyncioTestCase):
@@ -129,7 +136,7 @@ class SubtaskFormTests(IsolatedAsyncioTestCase):
                     app = todo_app(t, t.source)
 
                     async with app.run_test(size=size) as pilot:
-                        await pilot.press('j', 'enter')
+                        await pilot.press('j', 'l')
                         write(t.source, 'a-list', task)
                         await pilot.press('r', 'o')
                         await unchanged(pilot)
@@ -154,7 +161,7 @@ class SubtaskFormTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter', 'j', 'o')
+            await pilot.press('j', 'l', 'j', 'o')
             await rest(pilot)
             await pilot.press('escape')
             empty = (len(app.screen_stack), under_cursor(app))
@@ -255,7 +262,7 @@ class SubtaskAddTests(IsolatedAsyncioTestCase):
                     app = todo_app(t, source)
 
                     async with app.run_test(size=size) as pilot:
-                        await pilot.press('j', 'enter', *keys)
+                        await pilot.press('j', 'l', *keys)
                         await pilot.pause()
                         await pilot.press('o')
                         await fill(pilot, 'A new step')
@@ -533,7 +540,7 @@ class SubtaskAddTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(200, 24)) as pilot:
             with SourceLock(t.source):
-                await pilot.press('j', 'enter', 'space', 'o')
+                await press_with_pause(pilot, 'j', 'l', 'g', 'space', 'o')
                 banner = shown(app, '#banner')
             await unchanged(pilot)
             ret = forms(app)

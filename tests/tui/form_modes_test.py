@@ -42,21 +42,21 @@ from .outline_test import TASK, THREE
 from .tick_test import press_at
 
 FORMS = {
-    'the form of a task': ('j', 'enter', 'e'),
-    'the form of a subtask': ('j', 'enter', 'E'),
+    'the form of a task': ('j', 'l', 'e'),
+    'the form of a subtask': ('j', 'l', 'E'),
 }
 EDIT_FIRST = 'Press enter to edit this line.'
 # The keys that go to a line or a field of each form.
 FIELDS = {
     'a new task': ('o',),
-    'a new subtask': ('j', 'enter', 'o'),
-    'an edit of a task': ('j', 'enter', 'e'),
-    'an edit of a subtask': ('j', 'enter', 'E'),
-    'a note': ('j', 'enter', 'n'),
+    'a new subtask': ('j', 'l', 'o'),
+    'an edit of a task': ('j', 'l', 'e'),
+    'an edit of a subtask': ('j', 'l', 'E'),
+    'a note': ('j', 'l', 'n'),
 }
 DESCRIPTIONS = {
     'a new description': ('o', 'shift+tab'),
-    'a description': ('j', 'enter', 'e', 'G'),
+    'a description': ('j', 'l', 'e', 'G'),
 }
 # The label of the field that each form opens in, or that the keys reach.
 OPENED = {'a note': 'Note'} | dict.fromkeys(DESCRIPTIONS, 'Description')
@@ -476,7 +476,7 @@ class RefusedTests(IsolatedAsyncioTestCase):
         for label, keys, texts, expected in (
             ('a field that the form needs', ('o', 'tab', 'tab'), (), 0),
             ('a refused priority', ('o', 'tab'), ('A title', '', 'P9'), 2),
-            ('no change, so no field', ('j', 'enter', 'e', 'j'), (), 1),
+            ('no change, so no field', ('j', 'l', 'e', 'j'), (), 1),
         ):
             with t.subTest('a line has the focus', refusal=label):
                 app = todo_app(t, t.source)
@@ -496,7 +496,7 @@ class RefusedTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter', 'o', 'a', 'tab', 'b')
+            await pilot.press('j', 'l', 'o', 'a', 'tab', 'b')
             before = typed(app)
             write(t.source, 'a-list', TASK.replace('task', 'chore'), *THREE)
             await send(pilot)

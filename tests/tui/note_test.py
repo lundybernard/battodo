@@ -56,7 +56,7 @@ NO_NAME = (
     "the note is not added to 'A task': actor: actor must hold 1 to 64 ASCII "
     "letters, digits or ._@+-, and not start with one of .@+-: 'a writer'"
 )
-OPEN = ('j', 'enter', 'n')
+OPEN = ('j', 'l', 'n')
 
 
 class NoteFormTests(IsolatedAsyncioTestCase):
@@ -98,7 +98,7 @@ class NoteFormTests(IsolatedAsyncioTestCase):
                     app = todo_app(t, t.source)
 
                     async with app.run_test(size=size) as pilot:
-                        await pilot.press('j', 'enter')
+                        await pilot.press('j', 'l')
                         write(t.source, 'a-list', task)
                         await pilot.press('r', 'n')
                         await unchanged(pilot)
@@ -162,7 +162,7 @@ class NoteAddTests(IsolatedAsyncioTestCase):
                     async with app.run_test(size=size) as pilot:
                         # The note is on the task of the page, wherever the
                         # cursor stands.
-                        await pilot.press('j', 'enter', 'j', 'n', *NOTE)
+                        await pilot.press('j', 'l', 'j', 'n', *NOTE)
                         if on_line:
                             await rest(pilot)
                         await send(pilot)
@@ -402,7 +402,7 @@ class NoteGuardTests(IsolatedAsyncioTestCase):
             ),
             (
                 'right after the key that leaves a form',
-                ((0, 'd'), (2, 'escape'), (2.0625, 'n')),
+                ((0, 'd'), (2, 'escape'), (4, 'escape'), (4.0625, 'n')),
                 (1, ''),
             ),
         ):
@@ -410,7 +410,7 @@ class NoteGuardTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, t.source)
 
                 async with app.run_test(size=(80, 24)) as pilot:
-                    await pilot.press('j', 'enter')
+                    await pilot.press('j', 'l')
                     for time, name in keys:
                         await press_at(pilot, t.start + time, name)
                     await unchanged(pilot)
@@ -424,7 +424,7 @@ class NoteGuardTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press('j')
-            app.post_message(key_at(monotonic() - 1, 'enter'))
+            app.post_message(key_at(monotonic() - 1, 'l'))
             await pilot.pause()
             await settled(pilot)
             painted_at = t.start

@@ -41,7 +41,7 @@ MOVED = (
     'the list changed, and the cursor stands on another subtask: look at it, '
     'then press N again.'
 )
-OPEN = ('j', 'enter', 'j', 'N')
+OPEN = ('j', 'l', 'j', 'N')
 
 
 class NoteSubtaskFormTests(IsolatedAsyncioTestCase):
@@ -91,7 +91,7 @@ class NoteSubtaskFormTests(IsolatedAsyncioTestCase):
                     app = todo_app(t, t.source)
 
                     async with app.run_test(size=size) as pilot:
-                        await pilot.press('j', 'enter', 'j')
+                        await pilot.press('j', 'l', 'j')
                         write(t.source, 'a-list', *lines)
                         await pilot.press('r', 'N')
                         await unchanged(pilot)
@@ -284,7 +284,7 @@ class NoteSubtaskGuardTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             await press_at(pilot, t.start, 'j')
             await press_at(pilot, t.start + 0.0625, 'N')
             await unchanged(pilot)
@@ -297,7 +297,7 @@ class NoteSubtaskGuardTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter', 'j')
+            await pilot.press('j', 'l', 'j')
             write(t.source, 'a-list', TASK, one, three)
             await press_at(pilot, t.start, 'r')
             await press_at(pilot, t.start + 1, 'N')

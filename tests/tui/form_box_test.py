@@ -48,7 +48,7 @@ class FormBoxTests(IsolatedAsyncioTestCase):
                     app = todo_app(t, source)
 
                     async with app.run_test(size=(80, 24)) as pilot:
-                        await pilot.press('j', 'enter', key, 'shift+tab')
+                        await pilot.press('j', 'l', key, 'shift+tab')
                         await edit(pilot)
                         await pilot.press('x')
                         ret = typed(app)[-1]

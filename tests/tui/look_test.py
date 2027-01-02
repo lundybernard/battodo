@@ -17,6 +17,7 @@ from .closes import (
     after_real_keys,
     key_at,
     no_burst_time,
+    press_with_pause,
     settled,
     unchanged,
 )
@@ -46,7 +47,7 @@ HOME = """\
 
 
 
- ? Help  l/→ Open  o New  d Done  x Scratch  a All  r Read again  ^q Quit
+ ? Help  ⏎ Update  l/→ Open  o New  d Complete  a All  r Read again  ^q Quit
  Press ctrl+q to quit, or type :q.\
 """
 LIST = """\
@@ -72,7 +73,7 @@ LIST = """\
 
 
 
- ? Help  l/→ Open  o New  d Done  x Scratch  r Read again  h/← Back
+ ? Help  ⏎ Update  l/→ Open  o New  d Complete  r Read again  h/← Back
 """
 EMPTY_LIST = """\
                               battodo — /a/source
@@ -97,7 +98,7 @@ EMPTY_LIST = """\
 
 
 
- ? Help  l/→ Open  o New  d Done  x Scratch  r Read again  h/← Back
+ ? Help  ⏎ Update  l/→ Open  o New  d Complete  r Read again  h/← Back
 """
 TASK = """\
                               battodo — /a/source
@@ -122,7 +123,7 @@ TASK = """\
  2026-10-02  A note
 
 
- ? Help  space Tick  e/E Edit  o New  d Done  x Scratch  i Info  h/← Back
+ ? Help  ⏎ Update  space Tick  e/E Edit  o New  d Complete  i Info  h/← Back
  The source is read again.\
 """
 HISTORY = """\
@@ -161,13 +162,14 @@ HELP = """\
  r          read the source again
  J          scroll a long message at the top down
  K          scroll a long message at the top up
+ ⏎          open the form that updates the task or subtask, or open the list
  space      open the form of the task or subtask, or reopen a ticked subtask
  e          on a task: open the form that changes it
  E          on a task: open the form that changes the subtask under the cursor
  n          on a task: open the form that adds a note to it
  N          on a task: open the form of a note on the subtask under the cursor
  o          open the form of a new task, or on a task that of a new subtask
- d          on a task: open the form that closes it, as done
+ d          on a task: open the form that closes it, as Complete
  x          on a task: open the form that closes it, as scratched
  D          on a task: open the form that closes the subtask under the cursor
  i          on a task: open its history, the newest event first
@@ -255,7 +257,7 @@ class LookTests(IsolatedAsyncioTestCase):
 
         async with t.app.run_test(size=(80, 24)) as pilot:
             # The refusal of a close stays in the banner of the home screen.
-            await pilot.press('j', 'j', 'enter', 'space')
+            await press_with_pause(pilot, 'j', 'j', 'l', 'g', 'space')
             await settled(pilot)
             await pilot.press('escape')
             for time, name in ((0.0, 'k'), (0.125, 'q')):
@@ -283,7 +285,7 @@ class LookTests(IsolatedAsyncioTestCase):
         start = after_real_keys()
 
         async with t.app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             for time, name in ((0.0, 'j'), (0.125, 'r')):
                 t.app.post_message(key_at(start + time, name))
             await unchanged(pilot)
@@ -293,15 +295,15 @@ class LookTests(IsolatedAsyncioTestCase):
 
     async def test_history(t) -> None:
         async with t.app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter', 'i')
+            await pilot.press('j', 'l', 'i')
             await pilot.pause()
             ret = page(t.app)
 
         t.assertEqual(ret, HISTORY)
 
     async def test_help(t) -> None:
-        async with t.app.run_test(size=(80, 33)) as pilot:
-            await pilot.press('j', 'enter', '?')
+        async with t.app.run_test(size=(80, 34)) as pilot:
+            await pilot.press('j', 'l', '?')
             ret = page(t.app)
 
         t.assertEqual(ret, HELP)
@@ -324,7 +326,7 @@ class LookTests(IsolatedAsyncioTestCase):
         quick_tick(t)
         no_burst_time(t)
         async with t.app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter', 'space')
+            await press_with_pause(pilot, 'j', 'l', 'k', 'j', 'space')
             await settled(pilot)
             ret = page(t.app)
 

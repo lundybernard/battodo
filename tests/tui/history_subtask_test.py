@@ -34,7 +34,7 @@ MOVED = (
     'the list changed, and the cursor stands on another subtask: look at it, '
     'then press I again.'
 )
-OPEN = ('j', 'enter', 'j', 'I')
+OPEN = ('j', 'l', 'j', 'I')
 write_step = partial(write_events, task_id='st02ab', title='Two')
 
 
@@ -59,7 +59,7 @@ class HistorySubtaskTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, t.source)
 
                 async with app.run_test(size=(80, 24)) as pilot:
-                    await pilot.press('j', 'enter', 'j')
+                    await pilot.press('j', 'l', 'j')
                     page = app.screen
                     action = action_of(page, 'history_subtask')
                     # A second key can arrive below the new screen.
@@ -101,7 +101,7 @@ class HistorySubtaskTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, t.source)
 
                 async with app.run_test(size=(80, 24)) as pilot:
-                    await pilot.press('j', 'enter', 'j')
+                    await pilot.press('j', 'l', 'j')
                     write(t.source, 'a-list', *lines)
                     await pilot.press('r', 'I')
                     await unchanged(pilot)
@@ -117,7 +117,7 @@ class HistorySubtaskTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter', 'j')
+            await pilot.press('j', 'l', 'j')
             write(t.source, 'a-list', TASK, one, three)
             await pilot.press('r', 'I')
             await unchanged(pilot)

@@ -50,6 +50,7 @@ PAGES = {
         (),
         (
             *PAGE,
+            'update',
             'open',
             'add',
             'tick',
@@ -61,13 +62,23 @@ PAGES = {
     ),
     'list': (
         ('enter',),
-        (*PAGE, 'open', 'add', 'tick', 'done', 'scratch', 'back'),
+        (
+            *PAGE,
+            'update',
+            'open',
+            'add',
+            'tick',
+            'done',
+            'scratch',
+            'back',
+        ),
     ),
     'task': (
-        ('down', 'enter'),
+        ('down', 'open'),
         (
             *PAGE,
             'back',
+            'update',
             'tick',
             'done',
             'scratch',
@@ -81,7 +92,7 @@ PAGES = {
             'history_subtask',
         ),
     ),
-    'history': (('down', 'enter', 'history'), (*PAGE, 'back')),
+    'history': (('down', 'open', 'history'), (*PAGE, 'back')),
     'help': (
         ('help',),
         (
@@ -95,11 +106,11 @@ PAGES = {
         ),
     ),
     'question': (
-        ('down', 'enter', 'last', 'tick'),
+        ('down', 'open', 'last', 'tick'),
         (*TEXT, 'yes', 'no', 'quit'),
     ),
     'line of a form': (
-        ('down', 'enter', 'edit'),
+        ('down', 'open', 'edit'),
         (
             *FORM,
             *LINES,
@@ -113,7 +124,7 @@ PAGES = {
         ),
     ),
     'line with a choice': (
-        ('down', 'enter', 'done'),
+        ('down', 'open', 'done'),
         (
             *FORM,
             *LINES,
@@ -129,7 +140,7 @@ PAGES = {
     ),
     'form': (('add',), (*FORM, 'end_edit')),
     'description': (
-        ('down', 'enter', 'edit', 'previous_field', 'edit_line'),
+        ('down', 'open', 'edit', 'previous_field', 'edit_line'),
         (*FORM, 'end_edit'),
     ),
 }

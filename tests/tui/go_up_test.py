@@ -19,6 +19,7 @@ from .closes import (
     key_at,
     no_burst_time,
     no_quiet_time,
+    press_with_pause,
     settled,
     unchanged,
     written,
@@ -46,13 +47,17 @@ class GoUpTests(IsolatedAsyncioTestCase):
         home, a_list, task = 'home', 'list', 'task'
         for label, steps, below in (
             ('a list', ['enter', 'j'], [home]),
-            ('a task of the home page', ['j', 'enter', 'j'], [home]),
-            ('a task of a list', ['enter', 'j', 'enter'], [home, a_list]),
-            ('a history', ['j', 'enter', 'j', 'i'], [home, task]),
+            ('a task of the home page', ['j', 'l', 'j'], [home]),
+            ('a task of a list', ['enter', 'j', 'l'], [home, a_list]),
+            ('a history', ['j', 'l', 'j', 'i'], [home, task]),
             ('the help of the home page', ['j', '?'], [home]),
-            ('the help of a task', ['j', 'enter', 'j', '?'], [home, task]),
-            ('a question', ['j', 'enter', 'j', 'space'], [home, task]),
-            ('the form of a close', ['j', 'enter', 'j', 'd'], [home, task]),
+            ('the help of a task', ['j', 'l', 'j', '?'], [home, task]),
+            ('a question', ['j', 'l', 'j', 'space'], [home, task]),
+            (
+                'the form of a close, where the task stays open',
+                ['j', 'l', 'j', 'd', 'left'],
+                [home, task],
+            ),
         ):
             with t.subTest(label):
                 ret = await t._after(*steps, 'q')
@@ -71,7 +76,7 @@ class GoUpTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press(*keys)
+            await press_with_pause(pilot, *keys)
             await unchanged(pilot)
             return app.return_code, pages(app), written(t.source), page(app)
 
@@ -107,8 +112,8 @@ class GoUpTests(IsolatedAsyncioTestCase):
     async def test_fast_keys(t) -> None:
         start = after_real_keys()
         for label, steps in (
-            ('from a history', ['enter', 'j', 'enter', 'i']),
-            ('from a question', ['enter', 'enter', 'j', 'space']),
+            ('from a history', ['enter', 'j', 'l', 'i']),
+            ('from a question', ['enter', 'l', 'j', 'space']),
         ):
             with t.subTest(label):
                 app = todo_app(t, t.source)
@@ -135,7 +140,7 @@ class GoUpTests(IsolatedAsyncioTestCase):
 
                 async with app.run_test(size=(80, 24)) as pilot:
                     await pilot.press('enter')
-                    app.post_message(key_at(start, 'enter'))
+                    app.post_message(key_at(start, 'l'))
                     for _ in range(turns):
                         await sleep(0)
                     app.post_message(key_at(start + 1, 'q'))
@@ -151,7 +156,7 @@ class GoUpTests(IsolatedAsyncioTestCase):
 
     async def test_cursor(t) -> None:
         source = long_source(t)
-        refused = ['j', 'enter', 'd', 'escape', 'G']
+        refused = ['j', 'l', 'd', 'escape', 'G']
         for size in ((80, 24), (60, 15), (40, 10)):
             for label, steps in (
                 ('the first line', ['g']),
@@ -178,7 +183,7 @@ class GoUpTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter', 'j', 'space')
+            await press_with_pause(pilot, 'j', 'l', 'j', 'space')
             app.post_message(key_at(monotonic() - 60, 'q'))
             await unchanged(pilot)
             ret = pages(app)
@@ -198,7 +203,7 @@ class GoUpTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, source)
 
                 async with app.run_test(size=(80, 24)) as pilot:
-                    await pilot.press('enter', 'enter', 'space')
+                    await press_with_pause(pilot, 'enter', 'l', 'g', 'space')
                     await settled(pilot)
                     with SourceLock(source):
                         await pilot.press('y', *keys)

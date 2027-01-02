@@ -59,6 +59,9 @@ class Outcome:
     renewed : Change or None
         The change without a new text, for the task as the write left it. Only
         the edit of a task that is still open has one.
+    unsure : bool
+        Whether nobody knows if the write closed the task: the error can
+        follow the write.
     """
 
     written: bool
@@ -70,6 +73,7 @@ class Outcome:
     stays: bool = False
     asks: Change | None = None
     renewed: Change | None = None
+    unsure: bool = False
 
     @property
     def notices(self) -> tuple[str, ...]:

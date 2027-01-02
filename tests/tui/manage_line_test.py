@@ -10,7 +10,7 @@ from textual.events import Key
 from tests.pinned_keys import quick_tick
 from tests.sources import source_dir, write
 
-from .apps import shown, todo_app
+from .apps import painted, shown, todo_app
 from .closes import (
     after_real_keys,
     close_source,
@@ -64,12 +64,43 @@ class ManageLineTests(IsolatedAsyncioTestCase):
                     t.assertEqual(
                         target,
                         [
-                            'Manage task',
+                            'Update task',
                             'Task         A [b]task[/b]',
                             'List         a-list',
                             'Subtasks     0 open',
                         ],
                     )
+
+    async def test_enter(t) -> None:
+        for page, (opens, below) in PAGES.items():
+            with t.subTest(page):
+                app = todo_app(t, t.source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await manage(t, pilot, *opens, 'enter')
+                    form = (pages(app), typed(app)[0])
+                    title = shown(app, '#target').splitlines()[0]
+                    state = painted(app, 'FormChoice').strip()
+                    await pilot.press('escape')
+                    ret = (pages(app), shown(app, '#message'))
+
+                t.assertEqual(form, ([*below, 'form'], 'open'))
+                t.assertEqual(title, 'Update task')
+                t.assertEqual(state, '(x) Open  ( ) Complete  ( ) scratched')
+                t.assertEqual(ret, (below, ''))
+                t.assertEqual(written(t.source), [])
+
+    async def test_page_of_a_task(t) -> None:
+        for page, (opens, below) in PAGES.items():
+            for key in ('l', 'right'):
+                with t.subTest(page, key=key):
+                    app = todo_app(t, t.source)
+
+                    async with app.run_test(size=(80, 24)) as pilot:
+                        await pilot.press(*opens, key)
+                        ret = pages(app)
+
+                    t.assertEqual(ret, [*below, 'task'])
 
     async def test_record(t) -> None:
         for page, (opens, below) in PAGES.items():
@@ -265,21 +296,28 @@ class ManageLineGuardTests(IsolatedAsyncioTestCase):
 
     async def test_tick_after_space(t) -> None:
         quick_tick(t)
-        for page, ((opens,), below) in PAGES.items():
+        # The form goes back at once where the task stays open.
+        stays = ('h', 'escape')
+        # The first line of the home page is the title of the list.
+        for (page, ((opens,), below)), y in zip(PAGES.items(), (1, 0)):
             for label, task, between in (
-                ('a form opens', '- [ ] A task [ID:ab12cd]', ('escape',)),
+                ('a form opens', '- [ ] A task [ID:ab12cd]', stays),
                 ('no form opens', '- [ ] A task', ()),
             ):
                 with t.subTest(page, label=label):
                     source = source_dir(t)
                     write(source, 'a-list', task, *THREE)
                     app = todo_app(t, source)
-                    keys = ('space', *between, 'enter', 'space')
 
                     async with app.run_test(size=(80, 24)) as pilot:
                         await press_at(pilot, t.start - 3, opens)
-                        for n, key in enumerate(keys):
+                        for n, key in enumerate(('space', *between)):
                             await press_at(pilot, t.start + n * 0.25, key)
+                        # A click is no key, so the page opens without a text.
+                        await pilot.click('LineList', offset=(5, y))
+                        await unchanged(pilot)
+                        for time, key in ((1, 'j'), (1.25, 'space')):
+                            await press_at(pilot, t.start + time, key)
                         await unchanged(pilot)
                         ret = (pages(app), shown(app, '#message'))
 
@@ -344,7 +382,7 @@ class NoSubtaskTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test() as pilot:
-            await manage(t, pilot, 'j', 'enter', 'space')
+            await manage(t, pilot, 'j', 'l', 'space')
             outcome = typed(app)[0]
             await send(pilot)
             ret = pages(app)
@@ -362,7 +400,7 @@ class NoSubtaskTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, t.source)
 
                 async with app.run_test() as pilot:
-                    await pilot.press('j', 'enter')
+                    await pilot.press('j', 'l')
                     for n, key in enumerate((before, 'space')):
                         await press_at(pilot, t.start + n / 1000, key)
                     await unchanged(pilot)
@@ -374,7 +412,7 @@ class NoSubtaskTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test() as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             app.simulate_key('space')
             await unchanged(pilot)
             ret = forms(app)
@@ -385,7 +423,7 @@ class NoSubtaskTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(200, 24)) as pilot:
-            await pilot.press('G', 'enter', 'space')
+            await pilot.press('G', 'l', 'space')
             await unchanged(pilot)
             ret = (pages(app), shown(app, '#banner'))
 
@@ -398,7 +436,7 @@ class NoSubtaskTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press('j')
-            app.post_message(key_at(monotonic() - 1, 'enter'))
+            app.post_message(key_at(monotonic() - 1, 'l'))
             await pilot.pause()
             for wait in (0, 0.0625):
                 await press_at(pilot, t.start + wait, 'space')
@@ -416,7 +454,7 @@ class NoSubtaskTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, t.source)
 
                 async with app.run_test() as pilot:
-                    await pilot.press('j', 'enter')
+                    await pilot.press('j', 'l')
                     for n, key in enumerate(keys):
                         app.post_message(key_at(t.start + n * gap, key))
                     await unchanged(pilot)
