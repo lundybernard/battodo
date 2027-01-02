@@ -71,12 +71,25 @@ class ManageKeyTests(IsolatedAsyncioTestCase):
                 t.assertEqual(
                     target,
                     [
-                        'Manage task',
+                        'Update task',
                         'Task         A [b]task[/b]',
                         'List         a-list',
                         'Subtasks     0 open',
                     ],
                 )
+
+    async def test_repeated_choice(t) -> None:
+        for key in ('right', 'l'):
+            with t.subTest('the choices do not wrap', key=key):
+                app = todo_app(t, t.source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await manage(t, pilot, 'j', 'l', 'enter')
+                    before = typed(app)[0]
+                    await pilot.press(*[key] * 5)
+                    ret = typed(app)[0]
+
+                t.assertEqual((before, ret), ('open', 'scratched'))
 
     async def test_record(t) -> None:
         for key, kind, message in (

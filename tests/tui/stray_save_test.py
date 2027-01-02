@@ -41,7 +41,7 @@ class StraySaveTests(IsolatedAsyncioTestCase):
         for page, opens, text in (
             ('the home page', ('j',), 'fix the'),
             ('a list', ('enter',), 'fix the'),
-            ('a task', ('j', 'l'), 'fd the'),
+            ('a task', ('j', 'l'), 'fd tab'),
         ):
             with t.subTest(page):
                 source = close_source(t)

@@ -146,7 +146,7 @@ class HelpPaneTests(IsolatedAsyncioTestCase):
             ret = shown(app, '#help').splitlines()
 
         for line in (
-            'x          on a task: open the form that closes it, as done',
+            'x          on a task: open the form that closes it, as Complete',
             'd          on a task: open the form that closes it, as scratched',
             'r/f5       read the source again',
         ):

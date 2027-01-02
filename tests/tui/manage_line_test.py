@@ -10,7 +10,7 @@ from textual.events import Key
 from tests.pinned_keys import quick_tick
 from tests.sources import source_dir, write
 
-from .apps import shown, todo_app
+from .apps import painted, shown, todo_app
 from .closes import (
     after_real_keys,
     close_source,
@@ -64,7 +64,7 @@ class ManageLineTests(IsolatedAsyncioTestCase):
                     t.assertEqual(
                         target,
                         [
-                            'Manage task',
+                            'Update task',
                             'Task         A [b]task[/b]',
                             'List         a-list',
                             'Subtasks     0 open',
@@ -79,10 +79,14 @@ class ManageLineTests(IsolatedAsyncioTestCase):
                 async with app.run_test(size=(80, 24)) as pilot:
                     await manage(t, pilot, *opens, 'enter')
                     form = (pages(app), typed(app)[0])
+                    title = shown(app, '#target').splitlines()[0]
+                    state = painted(app, 'FormChoice').strip()
                     await pilot.press('escape')
                     ret = (pages(app), shown(app, '#message'))
 
                 t.assertEqual(form, ([*below, 'form'], 'open'))
+                t.assertEqual(title, 'Update task')
+                t.assertEqual(state, '(x) Open  ( ) Complete  ( ) scratched')
                 t.assertEqual(ret, (below, ''))
                 t.assertEqual(written(t.source), [])
 
@@ -293,7 +297,7 @@ class ManageLineGuardTests(IsolatedAsyncioTestCase):
     async def test_tick_after_space(t) -> None:
         quick_tick(t)
         # The form goes back at once where the task stays open.
-        stays = ('l', 'l', 'escape')
+        stays = ('h', 'escape')
         # The first line of the home page is the title of the list.
         for (page, ((opens,), below)), y in zip(PAGES.items(), (1, 0)):
             for label, task, between in (

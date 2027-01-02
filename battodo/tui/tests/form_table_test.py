@@ -21,7 +21,14 @@ class FormsTests(TestCase):
 class OutcomesTests(TestCase):
     """Contract tests for battodo.tui.form_table.OUTCOMES."""
 
-    def test_rows(t) -> None:
-        ret = OUTCOMES.keys()
-        # The keys of a task page open the form at these rows.
-        t.assertLessEqual({'done', 'scratched'}, ret)
+    def test_words(t) -> None:
+        ret = [(name, end.word) for name, end in OUTCOMES.items()]
+        # The keys of the pages open the form at these rows.
+        t.assertEqual(
+            ret,
+            [
+                ('open', 'Open'),
+                ('done', 'Complete'),
+                ('scratched', 'scratched'),
+            ],
+        )

@@ -101,9 +101,9 @@ class ManagingTests(TestCase):
 
     def test_end(t) -> None:
         for change, expected in (
-            (t.done, End('done')),
+            (t.done, End('Complete')),
             (t.scratched, End('scratched', scratch=True)),
-            (t.open, End('stays open', closes=False)),
+            (t.open, End('Open', closes=False)),
         ):
             with t.subTest(change.outcome):
                 ret = change.end

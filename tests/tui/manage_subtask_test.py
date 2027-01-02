@@ -62,7 +62,7 @@ class ManageSubtaskTests(IsolatedAsyncioTestCase):
         t.assertEqual(
             target,
             [
-                'Manage subtask. Nothing opens a scratched one again.',
+                'Update subtask. Nothing opens a scratched one again.',
                 'Subtask      Two',
                 'Parent       One',
                 'List         a-list',
@@ -80,7 +80,7 @@ class ManageSubtaskTests(IsolatedAsyncioTestCase):
                     target = shown(app, '#target').splitlines()[:2]
                     ret = (typed(app)[0], target)
 
-                task = ['Manage task', 'Task         A task']
+                task = ['Update task', 'Task         A task']
                 t.assertEqual(ret, (outcome, task))
 
     async def test_record(t) -> None:

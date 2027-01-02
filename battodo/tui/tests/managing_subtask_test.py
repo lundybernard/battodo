@@ -104,7 +104,7 @@ class ManagingSubtaskPageTests(TestCase):
                 ret = t.page.target
 
                 heading = (
-                    'Manage subtask. Nothing opens a scratched one again.'
+                    'Update subtask. Nothing opens a scratched one again.'
                 )
                 t.assertEqual(ret, Block(heading, entries))
 

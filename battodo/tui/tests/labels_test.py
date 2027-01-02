@@ -30,7 +30,7 @@ class LabelsTests(TestCase):
             'added': 'Added',
             'description': 'Description',
             'text': 'Note',
-            'outcome': 'Outcome',
+            'outcome': 'State',
             'date': 'Date',
             'note': 'Note',
             'attrs': 'Details',
@@ -67,9 +67,9 @@ class HeadingsTests(TestCase):
             'new_note': 'New note',
             'edit_task': 'Edit task',
             'edit_subtask': 'Edit subtask',
-            'manage_task': 'Manage task',
+            'manage_task': 'Update task',
             'manage_subtask': (
-                'Manage subtask. Nothing opens a scratched one again.'
+                'Update subtask. Nothing opens a scratched one again.'
             ),
             'history': 'History',
             'subtask_history': 'History of the subtask',

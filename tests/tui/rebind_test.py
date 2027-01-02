@@ -69,8 +69,8 @@ class RebindTests(IsolatedAsyncioTestCase):
         no_quiet_time(t)
         pin_keys(t, SWAPPED)
         for label, key, selector, expected in (
-            ('done', 'x', '#target', 'Manage task'),
-            ('scratch', 'd', '#target', 'Manage task'),
+            ('done', 'x', '#target', 'Update task'),
+            ('scratch', 'd', '#target', 'Update task'),
             ('edit', 'm', '#target', 'Edit task'),
             ('edit_subtask', 'e', '#target', 'Edit subtask'),
         ):

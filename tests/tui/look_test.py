@@ -47,7 +47,7 @@ HOME = """\
 
 
 
- ? Help  ⏎ Update  l/→ Open  o New  d Done  a All  r Read again  ^q Quit
+ ? Help  ⏎ Update  l/→ Open  o New  d Complete  a All  r Read again  ^q Quit
  Press ctrl+q to quit, or type :q.\
 """
 LIST = """\
@@ -73,7 +73,7 @@ LIST = """\
 
 
 
- ? Help  ⏎ Update  l/→ Open  o New  d Done  r Read again  h/← Back
+ ? Help  ⏎ Update  l/→ Open  o New  d Complete  r Read again  h/← Back
 """
 EMPTY_LIST = """\
                               battodo — /a/source
@@ -98,7 +98,7 @@ EMPTY_LIST = """\
 
 
 
- ? Help  ⏎ Update  l/→ Open  o New  d Done  r Read again  h/← Back
+ ? Help  ⏎ Update  l/→ Open  o New  d Complete  r Read again  h/← Back
 """
 TASK = """\
                               battodo — /a/source
@@ -123,7 +123,7 @@ TASK = """\
  2026-10-02  A note
 
 
- ? Help  ⏎ Update  space Tick  e/E Edit  o New  d Done  i Info  h/← Back
+ ? Help  ⏎ Update  space Tick  e/E Edit  o New  d Complete  i Info  h/← Back
  The source is read again.\
 """
 HISTORY = """\
@@ -169,7 +169,7 @@ HELP = """\
  n          on a task: open the form that adds a note to it
  N          on a task: open the form of a note on the subtask under the cursor
  o          open the form of a new task, or on a task that of a new subtask
- d          on a task: open the form that closes it, as done
+ d          on a task: open the form that closes it, as Complete
  x          on a task: open the form that closes it, as scratched
  D          on a task: open the form that closes the subtask under the cursor
  i          on a task: open its history, the newest event first

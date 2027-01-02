@@ -222,18 +222,18 @@ class QuickTickTests(IsolatedAsyncioTestCase):
             (
                 'the form of a subtask',
                 ('j', 'l'),
-                ('D', 'l', 'l', 'escape'),
+                ('D', 'h', 'escape'),
             ),
             (
                 'the form of the task',
                 ('j', 'l'),
-                ('d', 'l', 'l', 'escape'),
+                ('d', 'h', 'escape'),
             ),
             (
                 'the form of a line of the home page',
                 ('j', 'space'),
                 # A click is no key, so the page opens without a text.
-                ('l', 'l', 'escape', 'click', 'j'),
+                ('h', 'escape', 'click', 'j'),
             ),
         ):
             with t.subTest(label):

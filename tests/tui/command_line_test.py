@@ -204,7 +204,7 @@ class CommandLineTests(IsolatedAsyncioTestCase):
             t.post(app, 'd:')
             await unchanged(pilot)
             opened = pages(app)
-            await pilot.press('right', 'right', 'q')
+            await pilot.press('left', 'q')
             await unchanged(pilot)
             ret = state(app)
 

@@ -60,8 +60,8 @@ EDIT, CLOSE = ('j', 'l', 'e'), ('j', 'l', 'd')
 # The keys that take the change away which a form shows at first: the outcome
 # of a close. After them, the task stays open.
 STAYS_OPEN = {
-    'the close of a task': ('right', 'right'),
-    'the close of a subtask': ('right', 'right'),
+    'the close of a task': ('left',),
+    'the close of a subtask': ('left',),
 }
 
 
@@ -126,7 +126,7 @@ class FormCommandTests(IsolatedAsyncioTestCase):
         no_burst(t)
         for text in (*NO_COMMANDS, *LATER):
             line = f"Unknown command ':{text}'. {SEE}"
-            for steps in (EDIT, (*CLOSE, 'right', 'right')):
+            for steps in (EDIT, (*CLOSE, 'left')):
                 with t.subTest(text, steps=steps):
                     app = todo_app(t, t.source)
 
@@ -576,7 +576,7 @@ class FormCommandTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(80, 24)) as pilot:
             # The task stays open, so the form has no change yet.
-            await pilot.press(*CLOSE, 'right', 'right')
+            await pilot.press(*CLOSE, 'left')
             # The second save ends the wait of the first one.
             saves = ['ctrl+s'] * 2
             for n, key in enumerate([*keys_of(':qa\nh'), *saves]):

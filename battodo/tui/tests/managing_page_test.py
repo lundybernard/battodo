@@ -69,9 +69,9 @@ class ManagingPageTests(TestCase):
 
     def test_fields(t) -> None:
         choices = (
-            ('done', 'done'),
+            ('open', 'Open'),
+            ('done', 'Complete'),
             ('scratched', 'scratched'),
-            ('open', 'stays open'),
         )
         due, details = 'such as 2026-08-31', 'such as order=12, cost=4.50'
         day = f'{due}, the day of the record'
@@ -81,7 +81,7 @@ class ManagingPageTests(TestCase):
         t.assertEqual(
             ret,
             (
-                Field('outcome', 'Outcome', '', 'done', 'done', choices),
+                Field('outcome', 'State', '', 'done', 'done', choices),
                 Field('date', 'Date', day, '2026-08-05', '2026-08-05'),
                 Field('note', 'Note', 'none', 'A\x1b'),
                 Field('attrs', 'Details', details, 'b'),
@@ -111,7 +111,7 @@ class ManagingPageTests(TestCase):
 
         ret = t.page.target
 
-        t.assertEqual(ret, Block('Manage task', entries))
+        t.assertEqual(ret, Block('Update task', entries))
 
     def test_starts_in_edit(t) -> None:
         ret = t.page.starts_in_edit

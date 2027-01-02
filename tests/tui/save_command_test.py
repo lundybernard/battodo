@@ -269,7 +269,7 @@ class SaveCommandTests(IsolatedAsyncioTestCase):
             ('a bad date', (*EDIT, *no_day), ''),
             (
                 'a day alone for a task that stays open',
-                (*CLOSE, 'l', 'l', *no_day),
+                (*CLOSE, 'h', *no_day),
                 DAY_ALONE,
             ),
         ):
@@ -387,9 +387,9 @@ class CloseCommandTests(IsolatedAsyncioTestCase):
     async def test_first_enter(t) -> None:
         # The line names the task and the outcome where the first Enter can
         # belong to a text for another window. Each key comes after a pause.
-        done = f"done? {SAVE_AGAIN} Task: 'A task'"
+        done = f"Complete? {SAVE_AGAIN} Task: 'A task'"
         scratch = f"scratched? {SAVE_AGAIN} Task: 'A task'"
-        step = f"done? {SAVE_AGAIN} Subtask: 'One'"
+        step = f"Complete? {SAVE_AGAIN} Subtask: 'One'"
         for label, text, line in (
             ('a close', 'd:x', None),
             ('a close, by the other name', 'd:wq', None),
@@ -645,7 +645,7 @@ class CloseCommandTests(IsolatedAsyncioTestCase):
                     pilot, (2, 'z'), *command_at(2.125, ':x'), (3.5, 'enter')
                 )
 
-            line = f":x  done? {SAVE_AGAIN} Subtask: 'Two'"
+            line = f":x  Complete? {SAVE_AGAIN} Subtask: 'Two'"
             t.assertEqual(ret[-2:], [(0, line, ''), asked])
 
     async def test_pause(t) -> None:

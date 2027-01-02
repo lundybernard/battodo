@@ -22,7 +22,7 @@ from .tick_test import events
 SESSION = 'battodo.tui.session'
 TASK = '- [ ] A task [ID:ab12cd] [DUE:2026-08-01]'
 TODAY = '2026-08-05'
-LINES = ['Outcome', 'Date', 'Note', 'Details', 'Due', 'Repeat']
+LINES = ['State', 'Date', 'Note', 'Details', 'Due', 'Repeat']
 START = ['done', TODAY, '', '', '2026-08-01', '']
 NO_CHANGE = 'no change to save: change a field, or press escape to go back'
 DAY_ALONE = (
@@ -52,7 +52,7 @@ class ManagingFormTests(IsolatedAsyncioTestCase):
 
         t.assertEqual(ret, (LINES, START))
         t.assertEqual(
-            first, 'Outcome      (x) done  ( ) scratched  ( ) stays open'
+            first, 'State        ( ) Open  (x) Complete  ( ) scratched'
         )
 
     async def test_update(t) -> None:
@@ -176,7 +176,7 @@ class ManagingFormTests(IsolatedAsyncioTestCase):
 
         t.assertEqual(
             line,
-            'Outcome      ( ) done  ( ) scratched  ( ) stays open  (x) dropped',
+            'State        ( ) Open  ( ) Complete  ( ) scratched  (x) dropped',
         )
         t.assertEqual(entries, [('TaskScratched', TODAY, {})])
 
@@ -480,7 +480,7 @@ class ManagingLeaveTests(IsolatedAsyncioTestCase):
 
                 async with app.run_test(size=(80, 24)) as pilot:
                     await manage(t, pilot, 'j', 'd')
-                    await pilot.press('right', 'right')
+                    await pilot.press('left')
                     *_, last = await lines(pilot, *keys)
 
                 t.assertEqual(last, (0, ''))
@@ -491,7 +491,7 @@ class ManagingLeaveTests(IsolatedAsyncioTestCase):
 
             async with app.run_test(size=(80, 24)) as pilot:
                 await manage(t, pilot, 'j', 'd')
-                await pilot.press('right', 'right')
+                await pilot.press('left')
                 await put(pilot, note='A note')
                 ret = await lines(pilot, 'escape', 'escape')
 

@@ -55,7 +55,7 @@ class GoUpTests(IsolatedAsyncioTestCase):
             ('a question', ['j', 'l', 'j', 'space'], [home, task]),
             (
                 'the form of a close, where the task stays open',
-                ['j', 'l', 'j', 'd', 'right', 'right'],
+                ['j', 'l', 'j', 'd', 'left'],
                 [home, task],
             ),
         ):
