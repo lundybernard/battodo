@@ -4,8 +4,15 @@ from datetime import date, datetime
 from typing import Any
 
 from .author import known_actor, known_front_end
-from .journal import ADDED_EVENT, COMPLETED_EVENT, SCRATCHED_EVENT
+from .journal import (
+    ADDED_EVENT,
+    COMPLETED_EVENT,
+    JOURNAL_DIRNAME,
+    JOURNAL_FILENAME,
+    SCRATCHED_EVENT,
+)
 from .parser import ANCESTRY_SEPARATOR
+from .refusal import RefusalError
 
 
 class JournalEvent:
@@ -43,19 +50,38 @@ class JournalEvent:
 
     @property
     def day(self) -> date | None:
-        """The day the entry is for, or None where the record holds none."""
+        """The day the entry is for, or None where the record holds none.
+
+        Raises
+        ------
+        RefusalError
+            The record holds a value that is no date. The error names its
+            key, the record by its `seq`, and the journal.
+        """
         if self._raw_day is None:
             return None
-        return date.fromisoformat(self._raw_day)
+        try:
+            return date.fromisoformat(self._raw_day)
+        except (TypeError, ValueError):
+            raise RefusalError(
+                f'{self._day_key} of the journal record '
+                f'{self.raw.get("seq")!r:.40} in '
+                f'{JOURNAL_DIRNAME}/{JOURNAL_FILENAME} must be an ISO date'
+            ) from None
 
     @property
     def _raw_day(self) -> str | None:
         """The day as the record spells it. Absent reads as none."""
+        return self._payload.get(self._day_key)
+
+    @property
+    def _day_key(self) -> str:
+        """The key that holds the day of the record."""
         # Old records of a close hold `completed_on`. Remove its read after
         # the migration of the old records.
         if self._payload.get('date') is None:
-            return self._payload.get('completed_on')
-        return self._payload['date']
+            return 'completed_on'
+        return 'date'
 
     @property
     def occurred_at(self) -> datetime:

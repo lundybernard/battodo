@@ -7,9 +7,13 @@ Every reader of a source directory finds its lists here.
 """
 
 from collections.abc import Iterator
+from errno import ELOOP
 from functools import cached_property
 from operator import attrgetter
+from os import stat
+from os.path import realpath
 from pathlib import Path
+from sys import get_int_max_str_digits
 from unicodedata import category
 
 from batconf import Configuration
@@ -370,8 +374,9 @@ def source_path(conf: Configuration) -> Path:
     ------
     RefusalError
         The configuration names the source by an old name. Without the
-        refusal, the run reads the default directory. Or no home directory
-        is known for its `~`.
+        refusal, the run reads the default directory. Or the path holds a
+        null character, no home directory is known for its `~`, or it
+        leads into a loop of symbolic links.
     """
     if hasattr(conf.view, 'source_dir'):
         raise RefusalError(
@@ -379,10 +384,34 @@ def source_path(conf: Configuration) -> Path:
             'is now BATTODO_SOURCE_DIR: rename it',
             field='view.source_dir',
         )
+    if '\0' in conf.source_dir:
+        raise RefusalError(
+            f'source_dir must hold no null character, not {conf.source_dir!r}',
+            field='source_dir',
+        )
     try:
-        return Path(conf.source_dir).expanduser()
+        path = Path(conf.source_dir).expanduser()
     except RuntimeError as error:
         raise RefusalError(str(error), field='source_dir') from error
+    if _in_link_loop(path):
+        raise RefusalError(
+            f'source_dir leads into a loop of symbolic links: {str(path)!r}',
+            field='source_dir',
+        )
+    return path
+
+
+def _in_link_loop(path: Path) -> bool:
+    """Whether the path leads into a loop of symbolic links.
+
+    `Path.resolve` raises an error for a loop before Python 3.13 only.
+    """
+    try:
+        # A path can step back from a directory that is missing.
+        stat(realpath(path))
+    except OSError as error:
+        return error.errno == ELOOP
+    return False
 
 
 def read_list(path: Path) -> 'TodoList | None':
@@ -473,9 +502,17 @@ def item_count(value: str) -> int:
     Raises
     ------
     RefusalError
-        The value is not a whole number of one or more.
+        The value is not a whole number of one or more, or Python cannot
+        convert a number of that many digits.
     """
-    count = int(value) if value.isdecimal() else 0
+    try:
+        count = int(value) if value.isdecimal() else 0
+    except ValueError:
+        raise RefusalError(
+            f'the item count must hold at most {get_int_max_str_digits()} '
+            f'digits, not {len(value)}',
+            field='view.top',
+        ) from None
     if count < 1:
         raise RefusalError(f'{COUNT_ERROR}: {value}', field='view.top')
     return count

@@ -284,7 +284,11 @@ def option_values(field: str) -> st.SearchStrategy[str]:
     """
     readable = {
         'P': st.integers(min_value=0, max_value=130).map(str),
-        'LOE': either(st.integers(min_value=1).map(str), st.just('None')),
+        # Nine digits, the longest that a write takes.
+        'LOE': either(
+            st.integers(min_value=1, max_value=999_999_999).map(str),
+            st.just('None'),
+        ),
         'DUE': either(near_days(), st.just('None')),
         'REPEAT': either(grammar.repeats, st.just('None')),
         'TAGS': either(

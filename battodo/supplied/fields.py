@@ -10,6 +10,8 @@ from .text import LineText, PlainText
 # The fields a top-level task owns, each against its keyword. SCHEMA.md
 # gives a subtask no `P` of its own, because only a top-level task is ranked.
 ROOT_ONLY_FIELDS = {'P': 'priority'}
+# The most digits that a supplied `P` or `LOE` holds.
+_MAX_DIGITS = 9
 
 
 class SuppliedFields:
@@ -73,18 +75,17 @@ class SuppliedFields:
         Raises
         ------
         RefusalError
-            The value is not a whole number.
+            The value is not a whole number, or it has too many digits.
         """
+        if self._raw_priority is None:
+            return None
         # `isdecimal`, not `isdigit`: `int` cannot read a superscript digit.
-        if (
-            self._raw_priority is not None
-            and not self._raw_priority.isdecimal()
-        ):
+        if not self._raw_priority.isdecimal():
             raise RefusalError(
                 f'P must be a whole number, not {self._raw_priority!r}',
                 field='priority',
             )
-        return self._raw_priority
+        return _short_number('P', self._raw_priority, 'priority')
 
     @property
     def _raw_priority(self) -> str | None:
@@ -98,11 +99,15 @@ class SuppliedFields:
         Raises
         ------
         RefusalError
-            The value is not a whole number of 1 or more.
+            The value is not a whole number of 1 or more, or it has too
+            many digits.
         """
+        if self._raw_loe is None:
+            return None
         # `isdecimal`, not `isdigit`: `int` cannot read a superscript digit.
-        if self._raw_loe is not None and not (
-            self._raw_loe.isdecimal() and int(self._raw_loe) >= 1
+        if not (
+            self._raw_loe.isdecimal()
+            and int(_short_number('LOE', self._raw_loe, 'loe')) >= 1
         ):
             raise RefusalError(
                 'LOE must be a whole number of 1 or more, '
@@ -216,3 +221,16 @@ class SuppliedFields:
                     f'{name} belongs to the top-level task, not to a subtask',
                     field=keyword,
                 )
+
+
+def _short_number(name: str, digits: str, field: str) -> str:
+    """The whole number `digits`, refused past `_MAX_DIGITS`.
+
+    Python refuses to convert a number of more than 4300 digits.
+    """
+    if len(digits) > _MAX_DIGITS:
+        raise RefusalError(
+            f'{name} must hold at most {_MAX_DIGITS} digits, not {len(digits)}',
+            field=field,
+        )
+    return digits
