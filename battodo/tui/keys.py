@@ -369,10 +369,9 @@ class Press(Enum):
 class TickKeys:
     """The guard of a tick (ADR 0044): every key of the program passes here.
 
-    A key ticks after a key that moves the cursor, after another tick, or after
-    an Enter on another page. No Enter opens the page of a task. No other key
-    can come within the 2 seconds before it, and no key at all within the time
-    of a paste.
+    A key ticks after a key that moves the cursor on the same page, or after
+    another tick there. No other key can come within the 2 seconds before it,
+    and no key at all within the time of a paste.
     """
 
     # When the last key that can be a part of a text came.
@@ -395,16 +394,20 @@ class TickKeys:
         time : float
             The time of the key press.
         page : object
-            The screen that gets the key. An Enter opened a page if the next
-            key goes to another screen.
+            The screen that gets the key.
         typed : bool
             Whether the key comes from the keyboard. A click on the footer
             sends a key too.
         """
         self._before = self._last
         self._last = _Noted(name, time, page, typed)
-        if not (self._opens or self._before.name in names(*_BEFORE_TICK)):
+        if not self._moves:
             self._text_time = self._before.time
+
+    @property
+    def _moves(self) -> bool:
+        """Whether the key before moves the cursor, or ticks."""
+        return self._before.name in names(*_BEFORE_TICK)
 
     def note_text(self, time: float) -> None:
         """Keep what is a text for sure, such as a marked paste.
@@ -415,16 +418,6 @@ class TickKeys:
             The time of the text.
         """
         self._last = _Noted(time=time)
-
-    @property
-    def _opens(self) -> bool:
-        """Whether the key before the last one is an Enter that opened."""
-        return self._before.name == 'enter' and self._turns
-
-    @property
-    def _turns(self) -> bool:
-        """Whether the last two keys go to two screens."""
-        return self._before.page is not self._last.page
 
     @property
     def press(self) -> Press:
@@ -450,8 +443,12 @@ class TickKeys:
     @property
     def _follows(self) -> bool:
         """Whether the key before allows a tick."""
-        moves = self._before.name in names(*_BEFORE_TICK)
-        return self._opens or (moves and not self._turns)
+        return self._moves and not self._turns
+
+    @property
+    def _turns(self) -> bool:
+        """Whether the last two keys go to two screens."""
+        return self._before.page is not self._last.page
 
     @property
     def follows_text(self) -> bool:

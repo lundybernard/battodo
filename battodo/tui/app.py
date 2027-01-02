@@ -190,9 +190,9 @@ class TodoApp(App[None]):
 
         A form gives its keys here too: they do not pass `on_key`.
         """
-        # An Enter in a form, such as one after its save, opens no page. A
-        # command is a text, with the Enter that ends it. The key of a tick
-        # manages the task of a line, so no tick follows it at once.
+        # A key in a form is a text, also a `j`, which moves the cursor on a
+        # page. A command is a text, with the Enter that ends it. The key of a
+        # tick manages the task of a line, so no tick follows it at once.
         ticks = key.key in names('tick')
         manages = (
             ticks
