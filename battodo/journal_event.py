@@ -6,6 +6,7 @@ from typing import Any
 from .author import known_actor, known_front_end
 from .journal import ADDED_EVENT, COMPLETED_EVENT, SCRATCHED_EVENT
 from .parser import ANCESTRY_SEPARATOR
+from .refusal import RefusalError  # noqa: F401
 
 
 class JournalEvent:
@@ -56,6 +57,11 @@ class JournalEvent:
         if self._payload.get('date') is None:
             return self._payload.get('completed_on')
         return self._payload['date']
+
+    @property
+    def _day_key(self) -> str:
+        """The key that holds the day of the record."""
+        raise NotImplementedError
 
     @property
     def occurred_at(self) -> datetime:

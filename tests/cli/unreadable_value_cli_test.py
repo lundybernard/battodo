@@ -4,7 +4,7 @@ Each one is reported on stderr with the name of its field, and the command
 exits 1. The text of a Python error never reaches the user.
 """
 
-from json import loads
+from json import dumps, loads
 from unittest import TestCase
 
 from battodo.journal import Journal
@@ -122,3 +122,38 @@ class UnreadableValueTests(TestCase):
                 with t.subTest(name, command=command):
                     ret = run_cli([command], env)
                     t.assertEqual(ret, ('', text, 1))
+
+    def test_recorded_day(t) -> None:
+        """A damaged day stops the history that reads it, and no other."""
+        write(
+            t.source,
+            'a-list',
+            '- [ ] A damaged task [ID:dam01a]',
+            '- [ ] A sound task [ID:sou01a]',
+        )
+        run_cli(['task', 'dam01a', 'done'], t.env)
+        run_cli(['task', 'sou01a', 'done'], t.env)
+        path = Journal(t.source).path
+        records = [loads(line) for line in path.read_text().splitlines()]
+
+        cases = {
+            'the `date` of a close': ('date', 'no date'),
+            'a `date` that is no text': ('date', 20260805),
+            'the `completed_on` of an old close': ('completed_on', 'no date'),
+        }
+        for name, (key, value) in cases.items():
+            with t.subTest(name):
+                records[0]['payload'].pop('date', None)
+                records[0]['payload'][key] = value
+                lines = [f'{dumps(record)}\n' for record in records]
+                path.write_text(''.join(lines), encoding='utf-8')
+
+                ret = run_cli(['task', 'dam01a', 'history'], t.env)
+                _, *sound = run_cli(['task', 'sou01a', 'history'], t.env)
+
+                text = (
+                    f'{key} of the journal record 1 in .journal/log.jsonl must '
+                    'be an ISO date\n'
+                )
+                t.assertEqual(ret, ('', text, 1))
+                t.assertEqual(sound, ['', 0])

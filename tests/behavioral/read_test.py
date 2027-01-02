@@ -2,10 +2,12 @@
 
 from datetime import date
 from functools import partial
+from json import dumps, loads
 from shutil import copytree, rmtree
 from typing import Any
 from unittest import TestCase
 
+from battodo.journal import Journal
 from battodo.lib import (
     complete_item,
     get_closed_tasks,
@@ -26,6 +28,7 @@ from battodo.present import (
     SelectionJsonView,
     View,
 )
+from battodo.refusal import RefusalError
 from tests.environment import NOW, configured
 from tests.sources import source_dir, write
 
@@ -151,6 +154,41 @@ class ReadTests(TestCase):
                 ('st01ab', 'A step', 'a-list', date(2026, 8, 1), True),
             ],
         )
+
+    def test_damaged_day(t) -> None:
+        """A recorded day that is no date stops a read of several tasks."""
+        source = source_dir(t)
+        write(
+            source,
+            'a-list',
+            '- [ ] A damaged task [ID:dt01ab]',
+            '- [ ] A sound task [ID:st01ab]',
+        )
+        conf: Any = configured({'source_dir': str(source)})
+        for task_id in ('dt01ab', 'st01ab'):
+            complete_item(conf, NOW, front_end='cli', selector=task_id)
+        path = Journal(source).path
+        records = [loads(line) for line in path.read_text().splitlines()]
+        records[0]['payload']['date'] = 'no date'
+        lines = [f'{dumps(record)}\n' for record in records]
+        path.write_text(''.join(lines), encoding='utf-8')
+        reads: dict[str, Any] = {
+            'the closed tasks': get_closed_tasks,
+            'a history that matches both': partial(
+                get_history, selector='task'
+            ),
+        }
+
+        for name, read in reads.items():
+            with t.subTest(name):
+                with t.assertRaises(RefusalError) as caught:
+                    _ = read(conf, NOW)
+
+                t.assertEqual(
+                    str(caught.exception),
+                    'date of the journal record 1 in .journal/log.jsonl must '
+                    'be an ISO date',
+                )
 
     def test_due_label(t) -> None:
         """A row of a view holds the label of its earliest due date."""

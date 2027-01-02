@@ -3,7 +3,7 @@ from typing import Any
 from unittest import TestCase
 from unittest.mock import PropertyMock, patch, sentinel
 
-from ..journal_event import JournalEvent
+from ..journal_event import JournalEvent, RefusalError
 
 
 class JournalEventTests(TestCase):
@@ -46,7 +46,8 @@ class JournalEventTests(TestCase):
         t.assertEqual(ret, 'TaskCompleted')
 
     @patch.object(JournalEvent, '_raw_day', new_callable=PropertyMock)
-    def test_day(t, raw_day: PropertyMock) -> None:
+    @patch.object(JournalEvent, '_day_key', new_callable=PropertyMock)
+    def test_day(t, day_key: PropertyMock, raw_day: PropertyMock) -> None:
         with t.subTest('none where the record holds no day'):
             raw_day.return_value = None
             ret = t.je.day
@@ -60,33 +61,87 @@ class JournalEventTests(TestCase):
 
             t.assertEqual(ret, date(2026, 9, 30))
 
-    def test__raw_day(t) -> None:
+        for key in ('date', 'completed_on'):
+            for value in ('no date', '2026-13-01', '', 20260930, ['a day']):
+                with t.subTest('no date', key=key, value=value):
+                    day_key.reset_mock()
+                    raw_day.reset_mock()
+                    day_key.return_value = key
+                    raw_day.return_value = value
+
+                    with t.assertRaises(RefusalError) as caught:
+                        _ = t.je.day
+
+                    t.assertEqual(
+                        str(caught.exception),
+                        f'{key} of the journal record 7 in .journal/log.jsonl '
+                        'must be an ISO date',
+                    )
+
+        # The message is one line, with at most 40 characters of the number.
+        numbers = {
+            'no number': ({}, 'None'),
+            'a text with a line feed': ({'seq': 'a\nseq'}, "'a\\nseq'"),
+            'a long text': (
+                {'seq': '1234567890' * 5},
+                "'123456789012345678901234567890123456789",
+            ),
+        }
+        for name, (number, shown) in numbers.items():
+            with t.subTest(name):
+                day_key.reset_mock()
+                raw_day.reset_mock()
+                day_key.return_value = 'date'
+                raw_day.return_value = 'no date'
+                t.je.raw = number
+
+                with t.assertRaises(RefusalError) as caught:
+                    _ = t.je.day
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f'date of the journal record {shown} in '
+                    '.journal/log.jsonl must be an ISO date',
+                )
+
+    def test__day_key(t) -> None:
+        cases: dict[str, tuple[dict[str, Any], str]] = {
+            'the `date` of a record': ({'date': '2026-09-22'}, 'date'),
+            'the `completed_on` of an old record': (
+                {'completed_on': '2026-09-30'},
+                'completed_on',
+            ),
+            '`date` comes first': (
+                {'completed_on': '2026-09-30', 'date': '2026-09-22'},
+                'date',
+            ),
+            'a `date` of None beside the `completed_on` of an old record': (
+                {'completed_on': '2026-09-30', 'date': None},
+                'completed_on',
+            ),
+            'an empty `date`': ({'date': ''}, 'date'),
+        }
+        for name, (payload, expected) in cases.items():
+            with t.subTest(name):
+                t.raw['payload'] = payload
+                ret = t.je._day_key
+                t.assertEqual(ret, expected)
+
+    @patch.object(JournalEvent, '_day_key', new_callable=PropertyMock)
+    def test__raw_day(t, day_key: PropertyMock) -> None:
         with t.subTest('absent reads as none'):
+            day_key.return_value = 'a-key'
             ret = t.je._raw_day
             t.assertIsNone(ret)
 
-        with t.subTest('the `completed_on` of an old record'):
-            t.payload['completed_on'] = '2026-09-30'
-            ret = t.je._raw_day
-            t.assertEqual(ret, '2026-09-30')
-
-        with t.subTest('`date` comes first'):
-            t.payload['completed_on'] = '2026-09-30'
-            t.payload['date'] = '2026-09-22'
+        with t.subTest('the value under the key'):
+            day_key.reset_mock()
+            day_key.return_value = 'a-key'
+            t.payload['a-key'] = sentinel.day
 
             ret = t.je._raw_day
 
-            t.assertEqual(ret, '2026-09-22')
-
-        with t.subTest(
-            'a `date` of None beside the `completed_on` of an old record'
-        ):
-            t.payload['completed_on'] = '2026-09-30'
-            t.payload['date'] = None
-
-            ret = t.je._raw_day
-
-            t.assertEqual(ret, '2026-09-30')
+            t.assertIs(ret, sentinel.day)
 
     def test_occurred_at(t) -> None:
         ret = t.je.occurred_at
