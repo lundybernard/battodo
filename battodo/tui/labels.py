@@ -127,16 +127,25 @@ HEADINGS = {
     # The same lines after a save with an unknown result, and the one for each
     # key and command that quits. They name no key that saves.
     'unsure_leave': (
-        'The result of a save is not known. Look at the task. {leave} '
-        'again goes back.'
+        'A save has no known result. Look at the task. {leave} again drops '
+        'the form.'
     ),
     'unsure_refused': (
-        'The result of a save is not known. Look at the task. {leave} '
-        'goes back.'
+        'A save has no known result. Look at the task. {leave} goes back.'
     ),
     'unsure_quit': (
-        'The result of a save is not known. Look at the task. '
-        '{quit_and_drop} quits.'
+        'A save has no known result. Look at the task. {quit_and_drop} quits.'
+    ),
+    # The same three for a note on a subtask: no task page shows that note.
+    'unsure_history_leave': (
+        'A save has no known result. See the history. {leave} again drops '
+        'the form.'
+    ),
+    'unsure_history_refused': (
+        'A save has no known result. See the history. {leave} goes back.'
+    ),
+    'unsure_history_quit': (
+        'A save has no known result. See the history. {quit_and_drop} quits.'
     ),
     'undone': 'The edit of {label} is undone. {redo} redoes it.',
     'redone': 'The edit of {label} is redone. {undo} undoes it.',

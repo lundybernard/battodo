@@ -16,7 +16,7 @@ from .outcome import (
     quoted,
     refusal_text,
     refused_field,
-    unsure_text,
+    unsure_record,
 )
 
 
@@ -111,15 +111,13 @@ class Annotation:
 
     def after_failure(self, error: Exception) -> Outcome:
         """The outcome of any other error, which can follow the write."""
-        message = unsure_text(
-            'the note', self.title, error, self._record_place
+        return unsure_record(
+            self.list_name,
+            'the note',
+            self.title,
+            error,
+            is_subtask=self.is_subtask,
         )
-        return Outcome(False, self.list_name, (message,))
-
-    @property
-    def _record_place(self) -> str:
-        """What shows the note. A task page shows no note of a subtask."""
-        return 'the history of the subtask' if self.is_subtask else 'the task'
 
     def after_write(self, receipt: TaskReceipt) -> Outcome:
         """The outcome of a write that is done, with each of its warnings."""

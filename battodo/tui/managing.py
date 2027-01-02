@@ -22,7 +22,7 @@ from .outcome import (
     quoted,
     refusal_text,
     refused_field,
-    unsure_text,
+    unsure_record,
 )
 from .text import shortened
 
@@ -65,8 +65,6 @@ class Managing:
     asked : Closing or None
         The close of a last subtask that the form asked about: the next save
         confirms it.
-    unsure : bool
-        Whether nobody knows if a save of the form closed the task.
     """
 
     edit: Edit
@@ -82,7 +80,6 @@ class Managing:
     above: tuple[str, ...] = field(default=(), compare=False)
     others: int = field(default=0, compare=False)
     asked: Closing | None = field(default=None, compare=False)
-    unsure: bool = field(default=False, compare=False)
 
     @classmethod
     def of_task(
@@ -347,8 +344,13 @@ class Managing:
         if self.edit.is_changed:
             return self.edit.after_failure(error)
         names = ' and '.join(f'the {name}' for name in self._given)
-        message = unsure_text(names, self.title, error)
-        return Outcome(False, self.list_name, (message,))
+        return unsure_record(
+            self.list_name,
+            names,
+            self.title,
+            error,
+            is_subtask=self.edit.is_subtask,
+        )
 
     @property
     def _given(self) -> list[str]:

@@ -57,24 +57,19 @@ class ManagingPage(FormPage[Managing]):
 
     @property
     def leave(self) -> LeaveLines:
-        """What the form says of a leave: a shown close is not saved yet.
+        """What the form says of a leave: a shown close is not saved yet."""
+        if self._unsure or not self._shows_close:
+            return super().leave
+        return LeaveLines(
+            said(HEADINGS['leave_close']),
+            said(HEADINGS['close_not_saved']),
+            HEADINGS['close_left'],
+        )
 
-        After a save that can have closed the task, no line says that it did,
-        or that it did not.
-        """
-        if self.change.unsure:
-            return LeaveLines(
-                said(HEADINGS['unsure_leave']),
-                said(HEADINGS['unsure_refused']),
-                quit=said(HEADINGS['unsure_quit']),
-            )
-        if self.change.end.closes and self._is_bare:
-            return LeaveLines(
-                said(HEADINGS['leave_close']),
-                said(HEADINGS['close_not_saved']),
-                HEADINGS['close_left'],
-            )
-        return super().leave
+    @property
+    def _shows_close(self) -> bool:
+        """Whether the form shows a close, and no other line is changed."""
+        return self.change.end.closes and self._is_bare
 
     @property
     def _row(self) -> str:
@@ -158,11 +153,8 @@ class ManagingPage(FormPage[Managing]):
 
         A message without a question takes the place of the last one.
         """
-        if outcome.unsure:
-            return self._with(replace(self.change, asked=None, unsure=True))
-        if outcome.asks is None:
-            return self.unasked()
-        return super().after(outcome)
+        page = super().after(outcome)
+        return page if outcome.asks else page.unasked()
 
     def unasked(self) -> Self:
         """The page without the question of a last subtask."""

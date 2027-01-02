@@ -45,7 +45,6 @@ class ManagingPageTests(TestCase):
                 'title',
                 'subtasks',
                 'above',
-                'unsure',
             ],
             text=t.texts.__getitem__,
             stored_text=t.stored.__getitem__,
@@ -63,7 +62,6 @@ class ManagingPageTests(TestCase):
             title='A\x1btask',
             subtasks=2,
             above=(),
-            unsure=False,
         )
         t.page = ManagingPage(t.change, 'agent', sentinel.write)
 

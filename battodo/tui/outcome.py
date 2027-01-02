@@ -129,29 +129,14 @@ def unsure_record(
     is_subtask : bool
         Whether the task is a subtask. Only its history shows its records.
     """
-    raise NotImplementedError
-
-
-def unsure_text(
-    added: str, title: str, error: Exception, place: str = 'the task'
-) -> str:
-    """The message of an error that can follow the write of an addition.
-
-    Parameters
-    ----------
-    added : str
-        The words for what the write adds to the journal.
-    title : str
-        The raw title of the task.
-    error : Exception
-        The error.
-    place : str
-        The words for the page that shows the addition.
-    """
-    return (
+    place, row = 'the task', 'unsure'
+    if is_subtask:
+        place, row = 'the history of the subtask', 'unsure_history'
+    message = (
         f'{added} on {quoted(title)} can be in the journal or not: '
         f'{error_text(error)}; look at {place} before you send the form again'
     )
+    return Outcome(False, list_name, (message,), unsure=True, leave_row=row)
 
 
 def field_word(field: str) -> str:

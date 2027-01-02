@@ -188,8 +188,9 @@ that the close is not saved, and names the keys. An `escape` after that hint of
 saved. If another line is changed too, the form gives the hints of any other
 changed form, and the page says nothing. If the state is `Open` and you changed
 no other line, the first `escape` or `q` goes back. If an error hides whether a
-save closed the task, each of these hints, and each hint of a quit, says that
-the result is not known. Look at the task then, before you save again.
+save is done, each of these hints, and each hint of a quit, says that the result
+is not known. Look at the task then, or at the history of a subtask for its
+note, before you save again.
 
 On the line of the state, `→` or `l` and `←` or `h` choose, and `enter` does
 not. A close counts for the day in the field of the date. A note and details go
@@ -315,13 +316,14 @@ form stays in view.
 
 If you changed a field, the first `ctrl+c` or `ctrl+q` does not quit. The form
 that updates a task asks too while `Complete` or `scratched` shows. The form
-says that a change is not saved, and a second press quits without it. A key that
-you hold counts as one press, so wait a second before you press the same key
-again. After this hint, a `ctrl+c` or a `ctrl+q` quits, and an `escape`
-on a line shows the hint of `escape`. After the hint of `escape`, only an
-`escape` goes back, and a `ctrl+c` or a `ctrl+q` shows the hint of a quit. A
-change from one hint to the other keeps your text. Any other key takes the hint
-away, and the form asks again.
+says that a change is not saved, and a second press quits without it. After a
+save with an unknown result, these hints say so instead, and do not name
+`ctrl+s`. A key that you hold counts as one press, so wait a second before you
+press the same key again. After this hint, a `ctrl+c` or a `ctrl+q` quits, and
+an `escape` on a line shows the hint of `escape`. After the hint of `escape`,
+only an `escape` goes back, and a `ctrl+c` or a `ctrl+q` shows the hint of a
+quit. A change from one hint to the other keeps your text. Any other key takes
+the hint away, and the form asks again.
 
 While the UI writes, the form stays open and takes no text. Then the cursor
 stands on the new task, if the screen shows it, and the line at the top holds

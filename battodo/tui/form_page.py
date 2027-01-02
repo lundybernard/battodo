@@ -251,8 +251,20 @@ class FormPage(ABC, Generic[C]):
 
     @property
     def leave(self) -> LeaveLines:
-        """What the form says of a leave that drops a change."""
-        return LeaveLines(said(_LEAVE_AGAIN), said(HEADINGS['form_not_saved']))
+        """What the form says of a leave that drops a change.
+
+        After a save that can be done, no line says that it is, or is not.
+        """
+        if self._unsure is None:
+            return LeaveLines(
+                said(_LEAVE_AGAIN), said(HEADINGS['form_not_saved'])
+            )
+        row = self._unsure.leave_row
+        return LeaveLines(
+            said(HEADINGS[f'{row}_leave']),
+            said(HEADINGS[f'{row}_refused']),
+            quit=said(HEADINGS[f'{row}_quit']),
+        )
 
     @property
     def fields(self) -> tuple[Field, ...]:
@@ -322,7 +334,7 @@ class FormPage(ABC, Generic[C]):
 
     def _with(self, change: C) -> Self:
         """The same kind of page, for another change."""
-        return type(self)(change, self._actor, self._write)
+        return type(self)(change, self._actor, self._write, self._unsure)
 
     @property
     @abstractmethod
@@ -336,9 +348,19 @@ class FormPage(ABC, Generic[C]):
     def after(self, outcome: Outcome) -> Self:
         """The page for the next send: an outcome can hold another change."""
         change = outcome.asks or outcome.renewed
-        if isinstance(change, type(self.change)):
-            return self._with(change)
-        return self
+        if not isinstance(change, type(self.change)):
+            change = self.change
+        unsure = self._unsure_after(outcome)
+        return type(self)(change, self._actor, self._write, unsure)
+
+    def _unsure_after(self, outcome: Outcome) -> Outcome | None:
+        """The save with an unknown result, if `outcome` does not end it.
+
+        A refusal says nothing of an earlier save.
+        """
+        if outcome.unsure:
+            return outcome
+        return None if outcome.written else self._unsure
 
     def unasked(self) -> Self:
         """The page without a question that a save would confirm."""
