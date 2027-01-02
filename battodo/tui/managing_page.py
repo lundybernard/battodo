@@ -14,7 +14,10 @@ from .task_page import Block, Entry
 from .text import one_line
 
 _ONLY_OPEN = '{label} changes only a {kind} that stays open'
-_ONLY_CLOSED = '{label} is the day of a close, and the {kind} stays open'
+_DAY_ALONE = (
+    '{label} alone is no change: change another field, or press {leave} to go '
+    'back'
+)
 
 
 class ManagingPage(FormPage[Managing]):
@@ -172,7 +175,7 @@ class ManagingPage(FormPage[Managing]):
         """The first changed line that a close would drop without a word."""
         for name in self._changed:
             if name not in OWN:
-                return self._lack(name, _ONLY_OPEN)
+                return self._lack(name)
         return None
 
     @property
@@ -184,16 +187,21 @@ class ManagingPage(FormPage[Managing]):
                 if field.is_changed(field.text)
         )  # fmt: skip
 
-    def _lack(self, name: str, hint: str) -> Lack:
+    def _lack(self, name: str) -> Lack:
         """What the form says of a line that does not fit the outcome."""
-        text = hint.format(label=LABELS[name], kind=self.change.kind)
+        text = _ONLY_OPEN.format(label=LABELS[name], kind=self.change.kind)
         return Lack(name, text)
 
     @property
     def _lack_of_change(self) -> Lack | None:
-        """What a task that stays open does not take, or needs."""
-        if self.change.date != self.change.today:
-            return self._lack('date', _ONLY_CLOSED)
-        if not self.change.has_change:
+        """What a save lacks where the task stays open: a change."""
+        if self.change.has_change:
+            return None
+        if self.change.date == self.change.today:
             return Lack(None, said(NO_CHANGE))
-        return None
+        return Lack(None, self._day_alone)
+
+    @property
+    def _day_alone(self) -> str:
+        """What the form says of a new day without another change."""
+        return _DAY_ALONE.format(label=LABELS['date'], leave=said('{leave}'))

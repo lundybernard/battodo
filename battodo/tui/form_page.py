@@ -157,7 +157,7 @@ _HINTS = {
     # btodo refuses a line break in a note, so this is a field of one line.
     'text': 'needed',
     'outcome': '',
-    'date': 'such as 2026-08-31',
+    'date': 'such as 2026-08-31, the day of the record',
     'note': 'none',
     'attrs': 'such as order=12, cost=4.50',
 }

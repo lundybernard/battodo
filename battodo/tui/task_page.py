@@ -118,7 +118,7 @@ class TaskPage:
         outcome : str
             The name of the outcome that the form shows first.
         today : str
-            The day of a close that the user does not date.
+            The day of a record that the user does not date.
         """
         if self._row is None:
             return None
@@ -304,7 +304,7 @@ class OutlineLine:
         outcome : str
             The name of a row of `OUTCOMES`.
         today : str
-            The day of a close that the user does not date.
+            The day of a record that the user does not date.
         """
         return Managing(
             self.edit,

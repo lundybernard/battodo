@@ -54,7 +54,7 @@ class Managing:
     outcome : str
         The name of a row of `OUTCOMES`.
     date, note, attrs : str
-        The raw texts for the record. `date` is the day of a close.
+        The raw texts for the record. `date` is the day of the record.
     before : Mapping[str, str]
         What the form showed of the task before the last read.
     above : tuple[str, ...]
@@ -99,7 +99,7 @@ class Managing:
         outcome : str
             The name of a row of `OUTCOMES`.
         today : str
-            The day of a close that the user does not date.
+            The day of a record that the user does not date.
         """
         edit = Edit.of_task(list_name, task)
         subtasks = len(task.open_subtasks)
@@ -375,7 +375,7 @@ class Managing:
             open after the write.
         """
         if not self.end.closes:
-            summary = self._summary(receipt)
+            summary = f'{self._summary(receipt)}{self._recorded(today)}'
             return Outcome(True, self.list_name, receipt.warnings, summary)
         parent = reopened(self.asked) if reopened and self.asked else None
         outcome = self.closing.after_write(
@@ -400,8 +400,13 @@ class Managing:
         names = ' and '.join(_ADDED[name] for name in self._given)
         return f'{names} {"are" if self.given_attrs else "is"} added'
 
+    def _recorded(self, today: str) -> str:
+        """The words for the day of an update or a note, if not `today`."""
+        day = self._other_day(today)
+        return f', recorded{day}' if day else ''
+
     def _other_day(self, today: str) -> str:
-        """The words for the day of a close, if it is not `today`."""
+        """The words for the day of the record, if it is not `today`."""
         if self._day == today:
             return ''
         ahead = ', a day that lies ahead' if self._day > today else ''
@@ -409,7 +414,7 @@ class Managing:
 
     @property
     def _day(self) -> str:
-        """The day of a close in the form that `today` has."""
+        """The day of the record in the form that `today` has."""
         return str(parse_date(self.date))
 
 
