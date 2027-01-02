@@ -8,6 +8,7 @@ from ..outcome import (
     quoted,
     refusal_text,
     refused_field,
+    unsure_record,
 )
 from .pinned_labels import pin_labels
 
@@ -78,6 +79,34 @@ class RefusalTextTests(TestCase):
         ):
             with t.subTest(label):
                 ret = refusal_text(error)
+                t.assertEqual(ret, expected)
+
+
+class UnsureRecordTests(TestCase):
+    """Unit tests for battodo.tui.outcome.unsure_record."""
+
+    def test_place(t) -> None:
+        history = 'the history of the subtask'
+        for title, is_subtask, place, row in (
+            ('A task', False, 'the task', 'unsure'),
+            ('A step', True, history, 'unsure_history'),
+        ):
+            with t.subTest(title):
+                ret = unsure_record(
+                    'a-list',
+                    'the note',
+                    title,
+                    OSError('why'),
+                    is_subtask=is_subtask,
+                )
+
+                message = (
+                    f"the note on '{title}' can be in the journal or not: "
+                    f'why; look at {place} before you send the form again'
+                )
+                expected = Outcome(
+                    False, 'a-list', (message,), unsure=True, leave_row=row
+                )
                 t.assertEqual(ret, expected)
 
 

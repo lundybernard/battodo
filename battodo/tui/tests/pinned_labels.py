@@ -110,16 +110,24 @@ PINNED_HEADINGS = {
     ),
     'close_left': 'The close is not saved.',
     'unsure_leave': (
-        'The result of a save is not known. Look at the task. {leave} '
-        'again goes back.'
+        'A save has no known result. Look at the task. {leave} again drops '
+        'the form.'
     ),
     'unsure_refused': (
-        'The result of a save is not known. Look at the task. {leave} '
-        'goes back.'
+        'A save has no known result. Look at the task. {leave} goes back.'
     ),
     'unsure_quit': (
-        'The result of a save is not known. Look at the task. '
-        '{quit_and_drop} quits.'
+        'A save has no known result. Look at the task. {quit_and_drop} quits.'
+    ),
+    'unsure_history_leave': (
+        'A save has no known result. See the history. {leave} again drops '
+        'the form.'
+    ),
+    'unsure_history_refused': (
+        'A save has no known result. See the history. {leave} goes back.'
+    ),
+    'unsure_history_quit': (
+        'A save has no known result. See the history. {quit_and_drop} quits.'
     ),
     'undone': 'The edit of {label} is undone. {redo} redoes it.',
     'redone': 'The edit of {label} is redone. {undo} undoes it.',

@@ -266,14 +266,15 @@ class ManagingTests(TestCase):
             t.assertEqual(message[-len(again) :], again)
 
     def test_after_failure(t) -> None:
-        for change, message, unsure in (
+        step = replace(t.open, edit=replace(t.open.edit, is_subtask=True))
+        for change, message, row in (
             (
                 t.done,
                 (
                     "'A task' can be closed or not: why; look at the task "
                     'before you repeat the change'
                 ),
-                True,
+                'unsure',
             ),
             (
                 t.open.filled({'due': 'x'}),
@@ -281,7 +282,7 @@ class ManagingTests(TestCase):
                     "'A task' can be changed or not: why; look at the task "
                     'before you send the form again'
                 ),
-                False,
+                'unsure',
             ),
             (
                 replace(t.open, note='A note'),
@@ -289,7 +290,7 @@ class ManagingTests(TestCase):
                     "the note on 'A task' can be in the journal or not: why; "
                     'look at the task before you send the form again'
                 ),
-                False,
+                'unsure',
             ),
             (
                 replace(t.open, attrs='a=1'),
@@ -297,7 +298,7 @@ class ManagingTests(TestCase):
                     "the details on 'A task' can be in the journal or not: "
                     'why; look at the task before you send the form again'
                 ),
-                False,
+                'unsure',
             ),
             (
                 replace(t.open, note='A note', attrs='a=1'),
@@ -306,12 +307,24 @@ class ManagingTests(TestCase):
                     'journal or not: why; look at the task before you send '
                     'the form again'
                 ),
-                False,
+                'unsure',
+            ),
+            (
+                replace(step, note='A note'),
+                (
+                    "the note on 'A task' can be in the journal or not: why; "
+                    'look at the history of the subtask before you send the '
+                    'form again'
+                ),
+                'unsure_history',
             ),
         ):
             with t.subTest(message):
                 ret = change.after_failure(RuntimeError('why'))
-                expected = Outcome(False, 'a-list', (message,), unsure=unsure)
+
+                expected = Outcome(
+                    False, 'a-list', (message,), unsure=True, leave_row=row
+                )
                 t.assertEqual(ret, expected)
 
     def test_after_write(t) -> None:

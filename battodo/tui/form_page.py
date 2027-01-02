@@ -210,17 +210,24 @@ class FormPage(ABC, Generic[C]):
         The name that the record gets.
     write : Callable[[C], Outcome]
         The call that writes a change.
+    unsure : Outcome or None
+        The save with an unknown result, if no later save succeeded.
     """
 
     # What a save does with the change.
     _verb = 'add'
 
     def __init__(
-        self, change: C, actor: str, write: Callable[[C], Outcome]
+        self,
+        change: C,
+        actor: str,
+        write: Callable[[C], Outcome],
+        unsure: Outcome | None = None,
     ) -> None:
         self.change: C = change
         self._actor = actor
         self._write: Callable[[C], Outcome] = write
+        self._unsure = unsure
 
     @property
     def starts_in_edit(self) -> bool:

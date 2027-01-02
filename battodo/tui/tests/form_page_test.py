@@ -188,14 +188,36 @@ class FormPageTests(TestCase):
         t.assertEqual(ret, '')
 
     def test_leave(t) -> None:
-        ret = t.page.leave
-        t.assertEqual(
-            ret,
-            LeaveLines(
-                'press escape again to drop what you typed',
-                'A change is not saved. ctrl+s saves it, escape goes back.',
-            ),
+        typed = LeaveLines(
+            'press escape again to drop what you typed',
+            'A change is not saved. ctrl+s saves it, escape goes back.',
         )
+        unknown = LeaveLines(
+            'A save has no known result. Look at the task. escape again drops '
+            'the form.',
+            'A save has no known result. Look at the task. escape goes back.',
+            quit='A save has no known result. Look at the task. :q! quits.',
+        )
+        in_history = LeaveLines(
+            'A save has no known result. See the history. escape again drops '
+            'the form.',
+            'A save has no known result. See the history. escape goes back.',
+            quit='A save has no known result. See the history. :q! quits.',
+        )
+        failed = Outcome(False, 'a-list', (), unsure=True)
+        for label, unsure, expected in (
+            ('no save', None, typed),
+            ('a save with an unknown result', failed, unknown),
+            (
+                'the same for a note on a subtask',
+                replace(failed, leave_row='unsure_history'),
+                in_history,
+            ),
+        ):
+            with t.subTest(label):
+                t.page._unsure = unsure
+                ret = t.page.leave
+                t.assertEqual(ret, expected)
 
     def test_writer(t) -> None:
         ret = t.page.writer
@@ -228,6 +250,7 @@ class FormPageTests(TestCase):
             'repeat': 'f',
             'description': 'g\n\n  h',
         }
+        t.page._unsure = Outcome(False, 'a-list', (), unsure=True)
 
         ret = t.page.filled(texts)
 
@@ -238,6 +261,7 @@ class FormPageTests(TestCase):
         t.assertEqual(ret.change, expected)
         t.assertEqual(ret.writer, t.page.writer)
         t.assertIs(ret._write, sentinel.write)
+        t.assertIs(ret._unsure, t.page._unsure)
 
     def test_write(t) -> None:
         t.page._write = Mock(spec=['__call__'])
@@ -263,12 +287,32 @@ class FormPageTests(TestCase):
 
         with t.subTest('a change as its write left it'):
             renewed = Addition('a-list', 'A step')
+
             ret = t.page.after(Outcome(True, 'a-list', (), renewed=renewed))
+
             t.assertIs(ret.change, renewed)
+            t.assertIs(ret._write, sentinel.write)
 
         with t.subTest('no new parent'):
             ret = t.page.after(Outcome(False, 'a-list', ()))
-            t.assertIs(ret, t.page)
+            t.assertIs(ret.change, t.page.change)
+
+        failed = Outcome(False, 'a-list', (), unsure=True)
+        for label, before, outcome, unsure in (
+            ('a save with an unknown result', None, failed, failed),
+            (
+                'a refusal after it',
+                *(failed, Outcome(False, 'a-list', ()), failed),
+            ),
+            (
+                'a save after it that keeps the form open',
+                *(failed, Outcome(True, 'a-list', (), renewed=renewed), None),
+            ),
+        ):
+            with t.subTest(label):
+                t.page._unsure = before
+                ret = t.page.after(outcome)
+                t.assertIs(ret._unsure, unsure)
 
     def test_unasked(t) -> None:
         ret = t.page.unasked()

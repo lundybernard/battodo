@@ -152,15 +152,12 @@ class ManagingPageTests(TestCase):
             'A change is not saved. ctrl+s saves it, escape goes back.',
         )
         unknown = LeaveLines(
-            'The result of a save is not known. Look at the task. escape '
-            'again goes back.',
-            'The result of a save is not known. Look at the task. escape '
-            'goes back.',
-            quit=(
-                'The result of a save is not known. Look at the task. :q! '
-                'quits.'
-            ),
+            'A save has no known result. Look at the task. escape again drops '
+            'the form.',
+            'A save has no known result. Look at the task. escape goes back.',
+            quit='A save has no known result. Look at the task. :q! quits.',
         )
+        failed = Mock(spec=['leave_row'], leave_row='unsure')
         opened, noted = {'outcome': 'open'}, {'note': ''}
         for label, closes, unsure, stored, expected in (
             ('a close', True, False, opened, close),
@@ -186,7 +183,7 @@ class ManagingPageTests(TestCase):
             with t.subTest(label):
                 t.stored.update({**t.texts, **stored})
                 t.change.end.closes = closes
-                t.change.unsure = unsure
+                t.page._unsure = failed if unsure else None
 
                 ret = t.page.leave
 

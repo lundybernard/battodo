@@ -142,6 +142,7 @@ class ManagingPageLastTests(TestCase):
     """Unit tests for battodo.tui.managing_page.ManagingPage after a question."""
 
     def test_after(t) -> None:
+        pin_labels(t)
         change = step()
         asked = replace(change, asked=change.closing)
         page = ManagingPage(asked, 'agent', sentinel.write)
@@ -167,8 +168,12 @@ class ManagingPageLastTests(TestCase):
 
             t.assertEqual(ret.change, change)
             t.assertIsNone(ret.change.asked)
-            t.assertTrue(ret.change.unsure)
-            t.assertTrue(later.change.unsure)
+            refusal = (
+                'A save has no known result. Look at the task. escape goes '
+                'back.'
+            )
+            t.assertEqual(ret.leave.refusal, refusal)
+            t.assertEqual(later.leave.refusal, refusal)
 
     def test_unasked(t) -> None:
         change = step()

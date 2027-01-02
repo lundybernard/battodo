@@ -345,24 +345,41 @@ class NoteAddTests(IsolatedAsyncioTestCase):
 
         call = t.enterContext(patch(f'{SESSION}.annotate_item', autospec=True))
         call.side_effect = written_and_lost
-        app = todo_app(t, t.source)
+        for keys, title, place, look in (
+            (OPEN, 'A task', 'the task', 'Look at the task'),
+            # Only the history of a subtask shows its notes.
+            (
+                ('j', 'l', 'j', 'N'),
+                *('Two', 'the history of the subtask', 'See the history'),
+            ),
+        ):
+            with t.subTest(title):
+                call.reset_mock()
+                app = todo_app(t, t.source)
 
-        async with app.run_test(size=(200, 24)) as pilot:
-            await pilot.press(*OPEN)
-            await fill(pilot, NOTE)
-            await send(pilot)
-            await unchanged(pilot)
-            ret = (typed(app), labels(app))
-            banner = shown(app, '#banner')
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press(*keys)
+                    await fill(pilot, NOTE)
+                    await send(pilot)
+                    await unchanged(pilot)
+                    ret = (typed(app), labels(app))
+                    banner = ' '.join(shown(app, '#banner').split())
+                    await pilot.press('escape')
+                    question = shown(app, '#message').strip()
 
-        t.assertEqual(ret, ([NOTE], ['Note']))
-        t.assertEqual(
-            banner,
-            "the note on 'A task' can be in the journal or not: "
-            '[b]why[/b]\ufffd; look at the task before you send the form '
-            'again',
-        )
-        call.assert_called_once()
+                t.assertEqual(ret, ([NOTE], ['Note']))
+                t.assertEqual(
+                    banner,
+                    f"the note on '{title}' can be in the journal or not: "
+                    f'[b]why[/b]\ufffd; look at {place} before you send the '
+                    'form again',
+                )
+                t.assertEqual(
+                    question,
+                    f'A save has no known result. {look}. escape again drops '
+                    'the form.',
+                )
+                call.assert_called_once()
 
     async def test_running(t) -> None:
         app = todo_app(t, t.source)

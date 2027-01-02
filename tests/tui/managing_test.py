@@ -435,29 +435,37 @@ class ManagingLeaveTests(IsolatedAsyncioTestCase):
         t.assertEqual(file_texts(t.source), t.before)
 
     async def test_unknown_result(t) -> None:
-        app = todo_app(t, t.source)
-        failing = patch(f'{SESSION}.complete_item', autospec=True)
-
-        async with app.run_test(size=(80, 24)) as pilot:
-            await manage(t, pilot, 'j', 'd')
-            with failing as write_call:
-                write_call.side_effect = OSError('why')
-                await send(pilot)
-            await unchanged(pilot)
-            refused, *_, command = await lines(pilot, 'q', *':q', 'enter')
-            ret = await lines(
-                pilot, 'ctrl+q', 'escape', 'ctrl+c', 'escape', 'escape'
-            )
-
-        # No line says that the task is closed or open, or names a key that
-        # saves.
-        known = 'The result of a save is not known. Look at the task.'
-        leaves = (1, f'{known} escape again goes back.')
+        # No line says that the save is done or not, or names a key that saves.
+        known = 'A save has no known result. Look at the task.'
+        leaves = (1, f'{known} escape again drops the form.')
         quits = (1, f'{known} :q! quits.')
-        t.assertEqual(refused, (1, f'{known} escape goes back.'))
-        t.assertEqual(command, quits)
-        t.assertEqual(ret, [quits, leaves, quits, leaves, (0, '')])
-        t.assertIsNone(app.return_code)
+        for call, texts in (
+            ('complete_item', {}),
+            ('update_item', {'outcome': 'open', 'due': '2026-08-20'}),
+            ('annotate_item', {'outcome': 'open', 'note': 'A note'}),
+        ):
+            with t.subTest(call):
+                app = todo_app(t, t.source)
+                failing = patch(f'{SESSION}.{call}', autospec=True)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await manage(t, pilot, 'j', 'd')
+                    await put(pilot, **texts)
+                    with failing as write_call:
+                        write_call.side_effect = OSError('why')
+                        await send(pilot)
+                    await unchanged(pilot)
+                    refused, *_, command = await lines(
+                        pilot, 'q', *':q', 'enter'
+                    )
+                    ret = await lines(
+                        pilot, 'ctrl+q', 'escape', 'ctrl+c', 'escape', 'escape'
+                    )
+
+                t.assertEqual(refused, (1, f'{known} escape goes back.'))
+                t.assertEqual(command, quits)
+                t.assertEqual(ret, [quits, leaves, quits, leaves, (0, '')])
+                t.assertIsNone(app.return_code)
 
     async def test_other_line(t) -> None:
         refusal = 'A change is not saved. ctrl+s saves it, escape goes back.'

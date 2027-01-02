@@ -17,6 +17,7 @@ from tests.sources import file_texts, source_dir, write
 
 from .apps import painted, rendered, shown, todo_app
 from .closes import (
+    after_real_keys,
     no_burst_time,
     no_quiet_time,
     no_text_pause,
@@ -38,10 +39,11 @@ from .form_fields import (
     send,
     typed,
 )
+from .managing_test import lines as lines_after
 from .outline_test import THREE, long_source, under_cursor
 from .subtask_form_test import GONE
 from .task_test import scroll
-from .tick_test import SIZES, events
+from .tick_test import SIZES, events, press_at
 
 SESSION = 'battodo.tui.session'
 LINE = 'A line [b]of text'
@@ -550,18 +552,32 @@ class EditWriteTests(IsolatedAsyncioTestCase):
         call.side_effect = written_and_lost
         app = todo_app(t, t.source)
 
-        async with app.run_test(size=(200, 24)) as pilot:
+        async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press(*OPEN)
             await fill(pilot, 'A title')
             await send(pilot)
             await unchanged(pilot)
-            ret = (typed(app)[0], forms(app), shown(app, '#banner'))
+            banner = ' '.join(shown(app, '#banner').split())
+            ret = (typed(app)[0], forms(app), banner)
+            refused, *_, command = await lines_after(
+                pilot, 'q', *':q', 'enter'
+            )
+            hints = await lines_after(pilot, 'ctrl+q', 'escape')
+            await press_at(pilot, after_real_keys(), 'escape')
+            left = (forms(app), app.return_code)
 
         message = (
             "'A [b]task' can be changed or not: [b]why[/b]\ufffd; look at "
             'the task before you send the form again'
         )
+        known = 'A save has no known result. Look at the task.'
+        quits = (1, f'{known} :q! quits.')
+        leaves = (1, f'{known} escape again drops the form.')
         t.assertEqual(ret, ('A title', 1, message))
+        t.assertEqual(refused, (1, f'{known} escape goes back.'))
+        t.assertEqual(command, quits)
+        t.assertEqual(hints, [quits, leaves])
+        t.assertEqual(left, (0, None))
         call.assert_called_once()
 
     async def test_running(t) -> None:
