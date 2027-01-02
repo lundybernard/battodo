@@ -137,6 +137,26 @@ class HeadingsTests(TestCase):
             'quit_refused': (
                 'A change is not saved. {quit_and_drop} quits without it.'
             ),
+            'leave_close': (
+                'The close is not saved. {save} saves it, {leave} again '
+                'goes back.'
+            ),
+            'close_not_saved': (
+                'The close is not saved. {save} saves it, {leave} goes back.'
+            ),
+            'close_left': 'The close is not saved.',
+            'unsure_leave': (
+                'The result of a save is not known. Look at the task. {leave} '
+                'again goes back.'
+            ),
+            'unsure_refused': (
+                'The result of a save is not known. Look at the task. {leave} '
+                'goes back.'
+            ),
+            'unsure_quit': (
+                'The result of a save is not known. Look at the task. '
+                '{quit_and_drop} quits.'
+            ),
             'undone': 'The edit of {label} is undone. {redo} redoes it.',
             'redone': 'The edit of {label} is redone. {undo} undoes it.',
             'choose': (

@@ -52,7 +52,11 @@ class GoUpTests(IsolatedAsyncioTestCase):
             ('the help of the home page', ['j', '?'], [home]),
             ('the help of a task', ['j', 'enter', 'j', '?'], [home, task]),
             ('a question', ['j', 'enter', 'j', 'space'], [home, task]),
-            ('the form of a close', ['j', 'enter', 'j', 'd'], [home, task]),
+            (
+                'the form of a close, where the task stays open',
+                ['j', 'enter', 'j', 'd', 'right', 'right'],
+                [home, task],
+            ),
         ):
             with t.subTest(label):
                 ret = await t._after(*steps, 'q')

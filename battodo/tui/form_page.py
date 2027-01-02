@@ -6,7 +6,7 @@ Each text of a page is ready for a screen, as in `models.py`.
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
-from typing import Any, Generic, Self, TypeVar
+from typing import Any, Generic, NamedTuple, Self, TypeVar
 
 from ..parser import parse_date
 from .addition import Addition
@@ -179,6 +179,19 @@ class Lack:
     hint: str
 
 
+class LeaveLines(NamedTuple):
+    """What the program says of a leave that saves nothing."""
+
+    # Before a second key for the same leave.
+    question: str
+    # For a key that leaves only an unchanged form.
+    refusal: str
+    # On the page below, after the leave. It is empty for no line.
+    left: str = ''
+    # For each key and command that quits. It is empty for the usual lines.
+    quit: str = ''
+
+
 _NO_TITLE = 'a title is needed: type one, then press {save}'
 _NO_NOTE = 'a note is needed: type one, then press {save}'
 NO_CHANGE = 'no change to save: change a field, or press {leave} to go back'
@@ -227,6 +240,11 @@ class FormPage(ABC, Generic[C]):
     def save_question(self) -> str:
         """What a command line says before a save that closes a task."""
         return ''
+
+    @property
+    def leave(self) -> LeaveLines:
+        """What the form says of a leave that drops a change."""
+        raise NotImplementedError
 
     @property
     def fields(self) -> tuple[Field, ...]:

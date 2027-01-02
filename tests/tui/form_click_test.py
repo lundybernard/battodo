@@ -22,6 +22,7 @@ from .tick_test import click_key, press_at
 
 EARLY = 'Too soon. Wait, then click again.'
 CLOSED = [('TaskCompleted', 'task/ab12cd', 'agent', 'tui')]
+NOT_SAVED = 'The close is not saved. ctrl+s saves it, escape again goes back.'
 
 
 class FormClickTests(IsolatedAsyncioTestCase):
@@ -38,8 +39,8 @@ class FormClickTests(IsolatedAsyncioTestCase):
             ('a later click', 'ctrl+s', 0.6, True, (0, '', CLOSED)),
             ('the key itself', 'ctrl+s', 0.1, False, (0, '', CLOSED)),
             ('an early click', 'escape', 0.1, True, (1, EARLY, [])),
-            ('a later click', 'escape', 0.6, True, (0, '', [])),
-            ('the key itself', 'escape', 0.1, False, (0, '', [])),
+            ('a later click', 'escape', 0.6, True, (1, NOT_SAVED, [])),
+            ('the key itself', 'escape', 0.1, False, (1, NOT_SAVED, [])),
         ):
             with t.subTest(label, key=name):
                 source = close_source(t)

@@ -21,7 +21,13 @@ from .apps import shown, todo_app
 from .closes import after_real_keys, key_at, keys_of, unchanged, written
 from .command_guard_test import AGAIN, FORM, PASTED
 from .command_line_test import command, state
-from .form_command_test import CLOSE, EDIT, LINES, QUIT_REFUSED
+from .form_command_test import (
+    CLOSE,
+    EDIT,
+    LINES,
+    QUIT_REFUSED,
+    STAYS_OPEN,
+)
 from .form_fields import fill, focused, no_burst
 from .form_help_test import (
     CHANGED,
@@ -367,11 +373,12 @@ class FormHelpCommandTests(IsolatedAsyncioTestCase):
         no_burst(t)
         keys = (*':q', 'enter')
         for form, (steps, change, _) in LINES.items():
+            unchanged_form = (*steps, *STAYS_OPEN.get(form, ()))
             with t.subTest(form, label='unchanged'):
                 app = todo_app(t, t.source)
 
                 async with app.run_test(size=(80, 24)) as pilot:
-                    await pilot.press(*steps, '?', *keys)
+                    await pilot.press(*unchanged_form, '?', *keys)
 
                 t.assertEqual(app.return_code, 0)
 
@@ -418,7 +425,7 @@ class FormHelpCommandTests(IsolatedAsyncioTestCase):
                 time = t.start
 
                 async with app.run_test(size=(80, 24)) as pilot:
-                    await pilot.press(*CLOSE)
+                    await pilot.press(*EDIT)
                     await t.press(pilot, (0, HELP))
                     for gap, key in zip(gaps, keys_of(text)):
                         time += gap

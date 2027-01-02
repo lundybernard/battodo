@@ -1,5 +1,6 @@
 """End-to-end tests of the form that closes a task or keeps it open."""
 
+from typing import Any
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import patch
 
@@ -11,11 +12,11 @@ from battodo.tui.form_field import FormRow
 from battodo.tui.form_table import OUTCOMES, End
 from battodo.tui.forms import FormScreen
 from tests.environment import NOW
-from tests.sources import source_dir, write
+from tests.sources import file_texts, source_dir, write
 
 from .apps import painted, shown, todo_app
 from .closes import unchanged, written
-from .form_fields import forms, labels, no_burst, send, typed
+from .form_fields import forms, labels, manage, no_burst, send, typed
 
 SESSION = 'battodo.tui.session'
 TASK = '- [ ] A task [ID:ab12cd] [DUE:2026-08-01]'
@@ -291,6 +292,164 @@ class ManagingFormTests(IsolatedAsyncioTestCase):
 
                 t.assertEqual(banner, message)
                 t.assertEqual(ret, (1, ['Sent']))
+
+
+class ManagingLeaveTests(IsolatedAsyncioTestCase):
+    """End-to-end tests for a leave of the form before its save."""
+
+    maxDiff = None
+
+    def setUp(t) -> None:
+        t.source = source_dir(t)
+        write(t.source, 'a-list', TASK, '  - [ ] A step [ID:cd34ef]')
+        t.before = file_texts(t.source)
+        no_burst(t)
+        # A second `escape` counts at once.
+        t.enterContext(patch('battodo.tui.keys.REPEAT', 0.0))
+
+    async def test_escape(t) -> None:
+        for label, keys in (
+            ('d on a task', ('j', 'enter', 'd')),
+            ('x on a task', ('j', 'enter', 'x')),
+            ('d on a line', ('j', 'd')),
+            ('space on a line', ('j', 'space')),
+            ('space on a subtask', ('j', 'enter', 'space')),
+            ('D on a subtask', ('j', 'enter', 'D')),
+        ):
+            with t.subTest(label):
+                app = todo_app(t, t.source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await manage(t, pilot, *keys)
+                    ret = await lines(pilot, 'escape', 'escape')
+
+                t.assertEqual(
+                    ret,
+                    [
+                        (
+                            1,
+                            (
+                                'The close is not saved. ctrl+s saves it, '
+                                'escape again goes back.'
+                            ),
+                        ),
+                        (0, 'The close is not saved.'),
+                    ],
+                )
+                t.assertEqual(file_texts(t.source), t.before)
+
+    async def test_q(t) -> None:
+        refusal = 'The close is not saved. ctrl+s saves it, escape goes back.'
+        question = (
+            'The close is not saved. ctrl+s saves it, escape again goes back.'
+        )
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await manage(t, pilot, 'j', 'd')
+            ret = await lines(pilot, 'q', 'q', 'escape')
+
+        t.assertEqual(ret, [(1, refusal), (1, refusal), (1, question)])
+        t.assertEqual(file_texts(t.source), t.before)
+
+    async def test_command(t) -> None:
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await manage(t, pilot, 'j', 'd')
+            await pilot.press(':', 'q')
+            ret = await lines(pilot, 'enter')
+
+        t.assertEqual(
+            ret, [(1, 'A change is not saved. :q! quits without it.')]
+        )
+        t.assertIsNone(app.return_code)
+        t.assertEqual(file_texts(t.source), t.before)
+
+    async def test_unknown_result(t) -> None:
+        app = todo_app(t, t.source)
+        failing = patch(f'{SESSION}.complete_item', autospec=True)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await manage(t, pilot, 'j', 'd')
+            with failing as write_call:
+                write_call.side_effect = OSError('why')
+                await send(pilot)
+            await unchanged(pilot)
+            refused, *_, command = await lines(pilot, 'q', *':q', 'enter')
+            ret = await lines(
+                pilot, 'ctrl+q', 'escape', 'ctrl+c', 'escape', 'escape'
+            )
+
+        # No line says that the task is closed or open, or names a key that
+        # saves.
+        known = 'The result of a save is not known. Look at the task.'
+        leaves = (1, f'{known} escape again goes back.')
+        quits = (1, f'{known} :q! quits.')
+        t.assertEqual(refused, (1, f'{known} escape goes back.'))
+        t.assertEqual(command, quits)
+        t.assertEqual(ret, [quits, leaves, quits, leaves, (0, '')])
+        t.assertIsNone(app.return_code)
+
+    async def test_other_line(t) -> None:
+        refusal = 'A change is not saved. ctrl+s saves it, escape goes back.'
+        for texts in ({'note': 'A note'}, {'date': '2026-08-01'}):
+            with t.subTest(texts=texts):
+                app = todo_app(t, t.source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await manage(t, pilot, 'j', 'd')
+                    await put(pilot, **texts)
+                    ret = await lines(pilot, 'q', 'escape', 'escape')
+
+                t.assertEqual(
+                    ret,
+                    [
+                        (1, refusal),
+                        (1, 'press escape again to drop what you typed'),
+                        (0, ''),
+                    ],
+                )
+                t.assertEqual(file_texts(t.source), t.before)
+
+    async def test_stays_open(t) -> None:
+        for keys in (('escape',), ('q',), (':', 'x', 'enter')):
+            with t.subTest(keys=keys):
+                app = todo_app(t, t.source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await manage(t, pilot, 'j', 'd')
+                    await pilot.press('right', 'right')
+                    *_, last = await lines(pilot, *keys)
+
+                t.assertEqual(last, (0, ''))
+                t.assertEqual(file_texts(t.source), t.before)
+
+        with t.subTest('a typed note'):
+            app = todo_app(t, t.source)
+
+            async with app.run_test(size=(80, 24)) as pilot:
+                await manage(t, pilot, 'j', 'd')
+                await pilot.press('right', 'right')
+                await put(pilot, note='A note')
+                ret = await lines(pilot, 'escape', 'escape')
+
+            t.assertEqual(
+                ret,
+                [(1, 'press escape again to drop what you typed'), (0, '')],
+            )
+            t.assertEqual(file_texts(t.source), t.before)
+
+
+async def lines(pilot: Pilot[None], *keys: str) -> list[tuple[int, str]]:
+    """The count of the forms and the message row after each of `keys`."""
+    app: Any = pilot.app
+    ret = []
+    for key in keys:
+        await pilot.press(key)
+        await unchanged(pilot)
+        ret.append((forms(app), shown(app, '#message').strip()))
+    return ret
 
 
 async def open_form(pilot: Pilot[None]) -> None:

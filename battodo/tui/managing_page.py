@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from dataclasses import replace
 from typing import Any, Self
 
-from .form_page import NO_CHANGE, Field, FormPage, Lack
+from .form_page import NO_CHANGE, Field, FormPage, Lack, LeaveLines
 from .form_table import OUTCOMES
 from .key_table import said
 from .labels import HEADINGS, LABELS, mark
@@ -46,6 +46,11 @@ class ManagingPage(FormPage[Managing]):
             kind=LABELS[self.change.kind],
             task=one_line(quoted(self.change.title)),
         )
+
+    @property
+    def leave(self) -> LeaveLines:
+        """What the form says of a leave: a shown close is not saved yet."""
+        raise NotImplementedError
 
     @property
     def _row(self) -> str:

@@ -1,7 +1,14 @@
 from unittest import TestCase
 from unittest.mock import Mock, sentinel
 
-from ..managing_page import Block, Entry, Field, Lack, ManagingPage
+from ..managing_page import (
+    Block,
+    Entry,
+    Field,
+    Lack,
+    LeaveLines,
+    ManagingPage,
+)
 from .form_page_test import use_keys
 from .pinned_labels import pin_labels
 
@@ -38,6 +45,7 @@ class ManagingPageTests(TestCase):
                 'title',
                 'subtasks',
                 'above',
+                'unsure',
             ],
             text=t.texts.__getitem__,
             stored_text=t.stored.__getitem__,
@@ -55,6 +63,7 @@ class ManagingPageTests(TestCase):
             title='A\x1btask',
             subtasks=2,
             above=(),
+            unsure=False,
         )
         t.page = ManagingPage(t.change, 'agent', sentinel.write)
 
@@ -130,6 +139,57 @@ class ManagingPageTests(TestCase):
     def test_save_question(t) -> None:
         ret = t.page.save_question
         t.assertEqual(ret, "done? enter saves. Task: 'A\ufffdtask'")
+
+    def test_leave(t) -> None:
+        close = LeaveLines(
+            'The close is not saved. ctrl+s saves it, escape again goes back.',
+            'The close is not saved. ctrl+s saves it, escape goes back.',
+            'The close is not saved.',
+        )
+        change = LeaveLines(
+            'press escape again to drop what you typed',
+            'A change is not saved. ctrl+s saves it, escape goes back.',
+        )
+        unknown = LeaveLines(
+            'The result of a save is not known. Look at the task. escape '
+            'again goes back.',
+            'The result of a save is not known. Look at the task. escape '
+            'goes back.',
+            quit=(
+                'The result of a save is not known. Look at the task. :q! '
+                'quits.'
+            ),
+        )
+        opened, noted = {'outcome': 'open'}, {'note': ''}
+        for label, closes, unsure, stored, expected in (
+            ('a close', True, False, opened, close),
+            ('a close and a note', True, False, {**opened, **noted}, change),
+            (
+                'a close on another day',
+                True,
+                False,
+                {**opened, 'date': '2026-08-04'},
+                change,
+            ),
+            ('a task that stays open', False, False, noted, change),
+            ('a close that can be done or not', True, True, opened, unknown),
+            (
+                'the same with a note',
+                True,
+                True,
+                {**opened, **noted},
+                unknown,
+            ),
+            ('a note after such a close', False, True, noted, unknown),
+        ):
+            with t.subTest(label):
+                t.stored.update({**t.texts, **stored})
+                t.change.end.closes = closes
+                t.change.unsure = unsure
+
+                ret = t.page.leave
+
+                t.assertEqual(ret, expected)
 
     def test_save_again(t) -> None:
         ret = t.page.save_again('a key')

@@ -144,6 +144,10 @@ class PaneScreen(Screen[None]):
             self._message_row.clear()
         self.show()
 
+    def say_next(self, line: str) -> None:
+        """Show `line` in the message row when the page shows again."""
+        raise NotImplementedError
+
     def show(self) -> None:
         """Show the page of the last read."""
         self.pane.show()

@@ -14,6 +14,7 @@ from ..form_page import (
     Entry,
     Field,
     Lack,
+    LeaveLines,
     Outcome,
     written_lines,
 )
@@ -37,7 +38,10 @@ def use_keys(t: TestCase, module: str = 'form_page') -> None:
             f'battodo.tui.{module}.said',
             autospec=True,
             side_effect=lambda text: text.format(
-                save='ctrl+s', leave='escape', end_line='enter'
+                save='ctrl+s',
+                leave='escape',
+                end_line='enter',
+                quit_and_drop=':q!',
             ),
         )
     )
@@ -182,6 +186,16 @@ class FormPageTests(TestCase):
     def test_save_question(t) -> None:
         ret = t.page.save_question
         t.assertEqual(ret, '')
+
+    def test_leave(t) -> None:
+        ret = t.page.leave
+        t.assertEqual(
+            ret,
+            LeaveLines(
+                'press escape again to drop what you typed',
+                'A change is not saved. ctrl+s saves it, escape goes back.',
+            ),
+        )
 
     def test_writer(t) -> None:
         ret = t.page.writer

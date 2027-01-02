@@ -65,6 +65,8 @@ class Managing:
     asked : Closing or None
         The close of a last subtask that the form asked about: the next save
         confirms it.
+    unsure : bool
+        Whether nobody knows if a save of the form closed the task.
     """
 
     edit: Edit
@@ -81,6 +83,7 @@ class Managing:
     above: tuple[str, ...] = field(default=(), compare=False)
     others: int = field(default=0, compare=False)
     asked: Closing | None = field(default=None, compare=False)
+    unsure: bool = field(default=False, compare=False)
 
     @classmethod
     def of_task(
