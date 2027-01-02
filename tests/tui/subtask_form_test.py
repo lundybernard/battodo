@@ -14,6 +14,7 @@ from tests.sources import file_texts, source_dir, write
 
 from .apps import painted, rendered, shown, todo_app
 from .closes import (
+    after_real_keys,
     no_burst_time,
     no_quiet_time,
     press_with_pause,
@@ -33,9 +34,10 @@ from .form_fields import (
     send,
     typed,
 )
+from .managing_test import lines as lines_after
 from .outline_test import TASK, THREE, long_source, under_cursor
 from .task_test import write_notes
-from .tick_test import SIZES, events
+from .tick_test import SIZES, events, press_at
 
 SESSION = 'battodo.tui.session'
 # `add_description_test.py` fills the last field.
@@ -496,14 +498,20 @@ class SubtaskAddTests(IsolatedAsyncioTestCase):
         call.side_effect = written_and_lost
         app = todo_app(t, t.source)
 
-        async with app.run_test(size=(200, 24)) as pilot:
+        async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press(*OPEN)
             await fill(pilot, *FULL)
             await send(pilot)
             await unchanged(pilot)
             ret = (typed(app), labels(app))
-            banner = shown(app, '#banner')
+            banner = ' '.join(shown(app, '#banner').split())
+            hints = await lines_after(pilot, 'ctrl+q', 'escape')
+            await press_at(pilot, after_real_keys(), 'escape')
+            left = (forms(app), app.return_code)
 
+        known = 'A save has no known result. Look at the task.'
+        quits = (1, f'{known} :q! quits.')
+        leaves = (1, f'{known} escape again drops the form.')
         t.assertEqual(ret, (list(FULL), LABELS))
         t.assertEqual(
             banner,
@@ -511,6 +519,8 @@ class SubtaskAddTests(IsolatedAsyncioTestCase):
             '[b]why[/b]\ufffd; look at the task before you send the form '
             'again',
         )
+        t.assertEqual(hints, [quits, leaves])
+        t.assertEqual(left, (0, None))
         call.assert_called_once()
 
     async def test_running(t) -> None:

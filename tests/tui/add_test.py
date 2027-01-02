@@ -33,11 +33,12 @@ from .form_fields import (
     forms,
     labels,
     no_burst,
-    rest,
     send,
     sent,
     typed,
 )
+from .managing_test import lines
+from .tick_test import press_at
 
 SESSION = 'battodo.tui.session'
 LOOP = 'battodo.tui.held_key.get_running_loop'
@@ -269,18 +270,21 @@ class AddTests(IsolatedAsyncioTestCase):
         call.side_effect = written_and_lost
         app = todo_app(t, t.source)
 
-        async with app.run_test(size=(200, 24)) as pilot:
+        async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press('o')
             await fill(pilot, *FULL)
             await send(pilot)
             await unchanged(pilot)
             ret = (typed(app), labels(app))
-            banner = shown(app, '#banner')
-            await fill(pilot, *[''] * len(FULL))
-            await rest(pilot)
-            await pilot.press('escape')
-            lines = shown(app, 'LineList')
+            banner = ' '.join(shown(app, '#banner').split())
+            hints = await lines(pilot, 'ctrl+q', 'escape')
+            await press_at(pilot, after_real_keys(), 'escape')
+            left = (forms(app), app.return_code)
+            tasks = shown(app, 'LineList')
 
+        known = 'A save has no known result. Look at the list.'
+        quits = (1, f'{known} :q! quits.')
+        leaves = (1, f'{known} escape again drops the form.')
         t.assertEqual(ret, (list(FULL), LABELS))
         t.assertEqual(
             banner,
@@ -288,7 +292,9 @@ class AddTests(IsolatedAsyncioTestCase):
             '[b]why[/b]\ufffd; look at the list before you send the form '
             'again',
         )
-        t.assertIn('A new [b]task', lines)
+        t.assertEqual(hints, [quits, leaves])
+        t.assertEqual(left, (0, None))
+        t.assertIn('A new [b]task', tasks)
         call.assert_called_once()
 
     async def test_running(t) -> None:

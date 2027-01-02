@@ -204,6 +204,12 @@ class FormPageTests(TestCase):
             'A save has no known result. See the history. escape goes back.',
             quit='A save has no known result. See the history. :q! quits.',
         )
+        in_list = LeaveLines(
+            'A save has no known result. Look at the list. escape again drops '
+            'the form.',
+            'A save has no known result. Look at the list. escape goes back.',
+            quit='A save has no known result. Look at the list. :q! quits.',
+        )
         failed = Outcome(False, 'a-list', (), unsure=True)
         for label, unsure, expected in (
             ('no save', None, typed),
@@ -212,6 +218,11 @@ class FormPageTests(TestCase):
                 'the same for a note on a subtask',
                 replace(failed, leave_row='unsure_history'),
                 in_history,
+            ),
+            (
+                'the same for a new task of a list',
+                replace(failed, leave_row='unsure_list'),
+                in_list,
             ),
         ):
             with t.subTest(label):
