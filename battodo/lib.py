@@ -269,7 +269,8 @@ def get_history(
     Raises
     ------
     RefusalError
-        The selector does not name exactly one task in the journal.
+        The selector does not name exactly one task in the journal, or the
+        recorded day of an entry is no date.
     SelectionError
         The selector is empty. With `exact_id`, no task in the journal has
         it as its id.
@@ -329,6 +330,11 @@ def get_closed_tasks(conf: Configuration, now: datetime) -> list[TaskStream]:
     list[TaskStream]
         One stream per task, with its id and its last title, list and day.
         The one with the newest last event comes first.
+
+    Raises
+    ------
+    RefusalError
+        The recorded day of the last event of a closed task is no date.
     """
     source = TodoSource.from_config(conf)
     return TaskStream.closed_from_journal(source.journal, now.tzinfo)
@@ -597,8 +603,9 @@ def update_item(
         refused, or a list to write changed since the read.
         `date` is not an ISO date.
         A reopen also refuses a journal with an unreadable line, several
-        closed tasks, and a subtask line that no list and no record
-        holds. Raised before anything is written.
+        closed tasks, a subtask line that no list and no record holds,
+        and, where several closed tasks match, a recorded day that is no
+        date. Raised before anything is written.
     LockedError
         Another process keeps the lock of the source. Raised before
         anything is written.

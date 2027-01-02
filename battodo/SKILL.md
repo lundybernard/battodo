@@ -156,6 +156,14 @@ top entry is not always the current state. An old journal can hold the
 close of a child with no fields on the stream of a task above it;
 `history` does not list that close.
 
+An entry whose recorded day does not read stops the `history` of its task.
+In the last event of a task, such a day also stops a selector of `history`
+or of a reopen that matches that task and other tasks. The command exits 1
+and prints `<key> of the journal record <number> in .journal/log.jsonl must
+be an ISO date`. `<key>` is `date`, or `completed_on` in an old record.
+`<number>` is the `seq` of the record, not a line number. Show the line to
+the user, who repairs the journal.
+
 `completed` reads the completed log for one period, DONE records only.
 `today` is the local day, `week` is seven days ending today, and
 `month` reaches back to the first of the month. The period defaults to
