@@ -24,7 +24,6 @@ from .form_fields import fill, no_burst, send
 from .task_test import write_notes
 
 HOME = """\
-                              battodo — /a/source
  'A step without an id' is not closed: it has no id. On the command line, a
  note gives it one: btodo task '<a part of its title>' note '<a note>'
  Wednesday 2026-08-05 10:30
@@ -46,11 +45,11 @@ HOME = """\
 
 
 
+                              battodo — /a/source
  ? Help  l/→ Open  o New  d Done  x Scratch  a All  r Read again  ^q Quit
  Press ctrl+q to quit, or type :q.\
 """
 LIST = """\
-                              battodo — /a/source
  A list — a-list
    RANK     P   LOE  TASK                                        DUE
     7.7   3.0     8  A task with each part (+1)                  OVERDUE
@@ -72,10 +71,10 @@ LIST = """\
 
 
 
+                              battodo — /a/source
  ? Help  l/→ Open  o New  d Done  x Scratch  r Read again  h/← Back
 """
 EMPTY_LIST = """\
-                              battodo — /a/source
  Empty list — empty-list
    RANK     P   LOE  TASK                                        DUE
  no items
@@ -97,10 +96,10 @@ EMPTY_LIST = """\
 
 
 
+                              battodo — /a/source
  ? Help  l/→ Open  o New  d Done  x Scratch  r Read again  h/← Back
 """
 TASK = """\
-                              battodo — /a/source
  A task with each part
 
  Fields
@@ -122,11 +121,11 @@ TASK = """\
  2026-10-02  A note
 
 
+                              battodo — /a/source
  ? Help  space Tick  e/E Edit  o New  d Done  x Scratch  i Info  h/← Back
  The source is read again.\
 """
 HISTORY = """\
-                              battodo — /a/source
  History: A task
  2026-10-02  Note · agent
              A note
@@ -148,10 +147,10 @@ HISTORY = """\
 
 
 
+                              battodo — /a/source
  ? Help  h/← Back  r Read again
 """
 HELP = """\
-                              battodo — /a/source
  Help: task
  j/↓        move down
  k/↑        move up
@@ -182,6 +181,7 @@ HELP = """\
  :x/:wq           save a change, and go back. At home, say how to quit
  :q/:qa/:q!/:qa!  quit
  :h/:help         show the keys of the page
+                              battodo — /a/source
  h/← Back
 """
 FORM = """\

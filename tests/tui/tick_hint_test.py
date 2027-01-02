@@ -238,7 +238,7 @@ class TickHintTests(IsolatedAsyncioTestCase):
         t.assertEqual(ret, (['home', 'task'], ''))
 
     async def test_line_as_tall_as_the_screen(t) -> None:
-        # Each word takes one of the eight lines between title and footer.
+        # Each word takes one of the eight lines of the page.
         title = ' '.join(['x' * 30] * 8)
         write(t.source, 'a-list', TASK, f'  - [ ] {title} [ID:ta01ab]', *THREE)
         app = todo_app(t, t.source)
@@ -261,7 +261,7 @@ class TickHintTests(IsolatedAsyncioTestCase):
 
     async def test_line_below_the_keys(t) -> None:
         # A subtask that the line of the keys covers gets no tick.
-        for label, opened, height in (('opened', 2, 2), ('shrunk', 24, 3)):
+        for label, opened in (('opened', 2), ('shrunk', 24)):
             with t.subTest(label):
                 source = source_dir(t)
                 write(source, 'a-list', TASK, *THREE)
@@ -269,7 +269,7 @@ class TickHintTests(IsolatedAsyncioTestCase):
 
                 async with app.run_test(size=(60, opened)) as pilot:
                     await pilot.press('j', 'enter')
-                    await pilot.resize_terminal(60, height)
+                    await pilot.resize_terminal(60, 2)
                     await pilot.pause()
                     strips = app.screen._compositor.render_strips()
                     rows = [strip.text.strip() for strip in strips]
