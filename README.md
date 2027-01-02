@@ -195,9 +195,14 @@ letter can be a part of a text for another window. A `q` that keeps the form
 open is such a letter.
 
 The third outcome, `stays open`, closes nothing. It saves a new due date, a new
-repeat, a note or details. The form refuses a new due date or repeat together
-with a close, because these are two records. Save the change first, and then
-close the task.
+repeat, a note or details, as one record. The record counts for the day in the
+field of the date, so you can save a change days after it happened. A note alone
+is recorded as a note, and any other change as an update. An update that holds
+only a new due date or a new repeat shows on the history page of the task under
+its day, and the command `history` does not list it. A day alone is no change,
+and the form does not save it. The form refuses a new due date or repeat
+together with a close, because these are two records. Save the change first, and
+then close the task.
 
 If another program changed the task after the form showed it, `ctrl+s` writes
 nothing. The top of the screen names each changed value that the form shows,
@@ -220,10 +225,11 @@ from a line, the home screen or the list stays, with the cursor on the next
 line. The page of a repeating task stays, and the top shows the new due date and
 the old one. On the home screen and in a list, the cursor stays on such a task.
 For a task that stays open, the top names the changed fields, and says that a
-note or details are added. The screens stay in use while the UI writes, and a
-quit waits for the end of the write. If the write has a warning, an error, or
-the next date of a repeating task for you, the UI shows it and stays open. A
-write that never returns leaves no key that ends the program.
+note or details are added. It names the day as it does for a close. The screens
+stay in use while the UI writes, and a quit waits for the end of the write. If
+the write has a warning, an error, or the next date of a repeating task for you,
+the UI shows it and stays open. A write that never returns leaves no key that
+ends the program.
 
 The form of a new task shows the list that gets the task, and the name that the
 record gets. On the home screen, this is the list under the cursor. An `o`
