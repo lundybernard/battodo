@@ -540,7 +540,7 @@ class TickKeysTests(TestCase):
         # Each case: the keys with their times. The page of the task gets the
         # keys after the `|`, and another screen gets those before it.
         for label, keys, expected in (
-            ('the Enter that opens the page', 'enter 0 | space 1', Press.PASS),
+            ('an Enter on another page', 'enter 0 | space 9', Press.WAIT),
             ('a cursor key', '| down 0 space 0.05', Press.PASS),
             ('a letter that moves the cursor', '| G 0 space 1', Press.PASS),
             ('a paste of cursor letters', '| j 0 space 0.04', Press.WAIT),
@@ -556,7 +556,11 @@ class TickKeysTests(TestCase):
             ('right after a text', '| a 0 j 1 space 1.9', Press.WAIT),
             ('2 seconds after a text', '| a 0 j 1 space 2', Press.PASS),
             ('a text, then an Enter', 'a 0 enter 1 | space 1', Press.WAIT),
-            ('the Enter is no text', 'enter 0 | j 0 space 1', Press.PASS),
+            (
+                'soon after an Enter on another page',
+                'enter 0 | j 1 space 1.9',
+                Press.WAIT,
+            ),
             ('an Enter as text', '| enter 0 j 1 space 1', Press.WAIT),
             ('a second space', '| a 0 space 2 space 3', Press.PASS),
             ('a second space too soon', '| a 0 space 0 space 1', Press.WAIT),
@@ -583,7 +587,7 @@ class TickKeysTests(TestCase):
         for label, keys, expected in (
             ('no key before', '| e 0', False),
             ('a cursor key', '| j 0 e 0', False),
-            ('the Enter that opens the page', 'enter 0 | e 0', False),
+            ('an Enter on another page', 'enter 0 | e 1.9', True),
             ('the `l` that opens the page', 'l 0 | e 1.9', True),
             ('an Enter on the page', '| enter 0 e 1.9', True),
             ('right after a text', '| a 0 e 1.9', True),
