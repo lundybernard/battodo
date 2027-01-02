@@ -36,12 +36,12 @@ pixi run --locked --environment tui btodo-tui
 
 It has four screens. The home screen shows what `btodo view` shows. From
 there, the title of a list or its count of more tasks opens the list in full.
-A task opens its fields, its description, its subtasks, and its notes. The
-history of a task or of a subtask shows what each event changed, and the name
-and the front end that the record gives. On each of the four, `?` shows every
-key of that page. The line of keys at the bottom names what you can do there,
-and leaves out the keys that only move the cursor. A click on an entry presses
-its first key.
+On a task, `enter` opens the form that updates it, and `l`, `→` or a click opens
+its page: its fields, its description, its subtasks, and its notes. The history
+of a task or of a subtask shows what each event changed, and the name and the
+front end that the record gives. On each of the four, `?` shows every
+key of that page. The line of keys at the bottom names only the keys that you
+use most. A click on an entry presses its first key.
 
 The last row of each page is the message row, below the line of the keys. It
 holds one line about the last key, such as a wait or a hint, and it is empty
@@ -105,17 +105,18 @@ goes up to the fields. A second `G` goes to the end of the notes, and a second
 one line, so you can read the notes upward. While the cursor stands below the
 screen, `j` scrolls down by one line. A click puts the cursor on a subtask. The
 keys `d`, `x`, `e`, `n` and `i` act on the task of the page, not on the subtask
-under the cursor. After a new read, the cursor stands on the same subtask, or
-on the nearest one that is left.
+under the cursor. An `enter` opens the form of the subtask under the cursor, or
+of the task of the page if it has no subtask. After a new read, the cursor
+stands on the same subtask, or on the nearest one that is left.
 
-On an open subtask, `space` opens the form that closes it, with the outcome
-`done`, and so does `D`. The form has the lines of the form of a task, and it
-names the subtask and the task above it. To complete the subtask and change
-nothing else, press `space` and then `ctrl+s`. The form then closes, the page
-stays, and the top names what was done to the subtask. No key opens a
-scratched subtask again. A subtask that is ticked or has no id opens no form
-by `D`, and the top of the screen says why. The rules of the form of a task,
-below, hold for this form too.
+On an open subtask, `enter` opens the form that updates it, with the state
+`Open`. A `space` or a `D` opens the same form with the state `Complete`. The
+form has the lines of the form of a task, and it names the subtask and the task
+above it. To complete the subtask and change nothing else, press `space` and
+then `ctrl+s`. The form then closes, the page stays, and the top names what was
+done to the subtask. No key opens a scratched subtask again. A subtask that is
+ticked or has no id opens no form by `enter` or `D`, and the top of the screen
+says why. The rules of the form of a task, below, hold for this form too.
 
 The form does not complete a subtask that has open subtasks of its own, so tick
 those first. A scratch removes them too, and the form shows how many there are.
@@ -140,15 +141,16 @@ ticked subtask, for each value of `at_once`.
 The quick tick completes the subtask under the cursor, and the page stays
 open. A subtask that repeats is then open again, with its next due date. If the
 tick would also complete the task of the page, the UI asks first. A `space`
-ticks right after a key that moves the cursor, after another `space`, or after
-the `enter` that opened the page, and only if you pressed no other key in the
-last two seconds. A `space` on the line of a task counts as such a key. If a
-`space` does not tick, the UI asks you to press it a second time, after one
-second without a key. If you pressed any other key in the last two seconds, it
-asks for two seconds without a key. So text that you type or paste by accident
-ticks almost nothing. The line that asks takes one row, and a narrow screen cuts
-its end. A `space` that you hold ticks one subtask, and a click never ticks. A
-`space` during a write ticks nothing, so press it again after the write.
+ticks right after a key that moves the cursor or after another `space`, and only
+if you pressed no other key in the last two seconds. The `l` or the `→` that
+opened the page counts as such a key, and so does a `space` on the line of a
+task. If a `space` does not tick, the UI asks you to press it a second time,
+after one second without a key. If you pressed any other key in the last two
+seconds, it asks for two seconds without a key. So text that you type or paste
+by accident ticks almost nothing. The line that asks takes one row, and a narrow
+screen cuts its end. A `space` that you hold ticks one subtask, and a click
+never ticks. A `space` during a write ticks nothing, so press it again after the
+write.
 
 A `space` on a ticked subtask asks whether to open it again, with each ticked
 task above it. A `y` opens it, and any other key writes nothing. A `space`
@@ -174,28 +176,29 @@ it showed. A `y` confirms after half a second without a key, or after a full
 second if the last key was a `y` too. If yours comes sooner, the question asks
 you to wait one second without a key, and then to press `y` again.
 
-A `d` on a task opens the form that closes it, with the outcome `done`, and an
-`x` opens the same form with `scratched`. Both keys work on the page of a task,
-and on the line of a task on the home screen and in a list. A `space` does the
+An `enter` on a task opens the form that updates it, with the state `Open`. A
+`d` opens the same form with the state `Complete`, and an `x` with `scratched`.
+The three keys work on the line of a task on the home screen and in a list. On
+the page of a task, `d` and `x` do the same. A `space` does the
 same as a `d` on such a line, and on the page of a task without a subtask. To
 complete a task and change nothing else, press `d` and then `ctrl+s`. Until
 that save, an `escape` or a `q` keeps the form open, and the message row says
 that the close is not saved, and names the keys. An `escape` after that hint of
 `escape` goes back without the close, and the page says that the close is not
 saved. If another line is changed too, the form gives the hints of any other
-changed form, and the page says nothing. If you choose `stays open` and change
+changed form, and the page says nothing. If the state is `Open` and you changed
 no other line, the first `escape` or `q` goes back. If an error hides whether a
 save closed the task, each of these hints, and each hint of a quit, says that
 the result is not known. Look at the task then, before you save again.
 
-On the line of the outcome, `→` or `l` and `←` or `h` choose, and `enter` does
+On the line of the state, `→` or `l` and `←` or `h` choose, and `enter` does
 not. A close counts for the day in the field of the date. A note and details go
 into the record of the close. If you typed a letter that did nothing in the two
 seconds before `ctrl+s`, the form asks you to press `ctrl+s` again, because the
 letter can be a part of a text for another window. A `q` that keeps the form
 open is such a letter.
 
-The third outcome, `stays open`, closes nothing. It saves a new due date, a new
+The first state, `Open`, closes nothing. It saves a new due date, a new
 repeat, a note or details, as one record. The record counts for the day in the
 field of the date, so you can save a change days after it happened. A note alone
 is recorded as a note, and any other change as an update. An update that holds
@@ -311,10 +314,10 @@ in the message row goes, so its key asks again. A question that shows above the
 form stays in view.
 
 If you changed a field, the first `ctrl+c` or `ctrl+q` does not quit. The form
-that closes a task asks too while `done` or `scratched` shows. The form says
-that a change is not saved, and a second press quits without it. A key that you
-hold counts as one press, so wait a second before you press the same key again.
-After this hint, a `ctrl+c` or a `ctrl+q` quits, and an `escape`
+that updates a task asks too while `Complete` or `scratched` shows. The form
+says that a change is not saved, and a second press quits without it. A key that
+you hold counts as one press, so wait a second before you press the same key
+again. After this hint, a `ctrl+c` or a `ctrl+q` quits, and an `escape`
 on a line shows the hint of `escape`. After the hint of `escape`, only an
 `escape` goes back, and a `ctrl+c` or a `ctrl+q` shows the hint of a quit. A
 change from one hint to the other keeps your text. Any other key takes the hint
@@ -457,15 +460,15 @@ command and press `enter`:
 
 `:q` quits on every page and in every form. If something in the form is
 changed, `:q` leaves the form open, and the message row names the command that
-drops the change: `:q!`, which asks nothing. In the form that closes a task,
-the outcome `done` or `scratched` is such a change from the start. No command
+drops the change: `:q!`, which asks nothing. In the form that updates a task,
+the state `Complete` or `scratched` is such a change from the start. No command
 drops a change and goes back: a second `escape` does. `:h` shows the help of
 the form, and does not change the form.
 
 `:x` and `:wq` do what `ctrl+s` does in the form, with the same refusals and
 the same questions. A form without a change goes back, and btodo writes
-nothing. In the form that closes a task, `:x` closes the task if `done` or
-`scratched` shows, also if you changed no line. If `stays open` shows and you
+nothing. In the form that updates a task, `:x` closes the task if `Complete`
+or `scratched` shows, also if you changed no line. If `Open` shows and you
 changed no other line, `:x` goes back, and btodo writes nothing. A page has
 nothing to save or to drop, so there `:x` and `:wq` do what the key `q` does,
 and `:q!` does what `:q` does. `:w` does nothing on a page, and says so.
@@ -498,7 +501,7 @@ the form is closed, the top of the page says so: open the form again first.
 
 Some forms close after `:w`, as after `:x`. The write of a new task, a new
 subtask or a new note makes it, so a second save would make it again. The form
-that closes a task closes too, also where the task stays open. If btodo cannot
+that updates a task closes too, also where the task stays open. If btodo cannot
 read the task again after the write, the form closes and the top says why. The
 keys that you typed meanwhile then do nothing, on the form or on the page. The
 top says so, unless you only held the key that saved. For a moment after the
@@ -528,7 +531,7 @@ page while you type a command, the text goes on in the page below, and the line
 asks for a second `enter` there too. If the end of a write opens a question, the
 question closes the line.
 
-In the form that closes a task, a save within 2 seconds after the `enter` of a
+In the form that updates a task, a save within 2 seconds after the `enter` of a
 command asks for the save key once more, unless that command sent the form. So
 does a `ctrl+s` within 2 seconds after the last key of a command that is still
 open, because that save drops the command. The letters of a command that you
@@ -536,9 +539,9 @@ close by an `escape`, a click or a `backspace` count too, so a save within 2
 seconds asks once more. An `escape` right after the `:` costs nothing.
 
 In the same form, `:w`, `:x` and `:wq` ask for a second `enter` in two cases: a
-letter that did nothing came within 2 seconds before the `:`, or the outcome is
+letter that did nothing came within 2 seconds before the `:`, or the state is
 `scratched` and you changed nothing else. The line then names the task and the
-outcome. The second `enter` counts after 1 second.
+state. The second `enter` counts after 1 second.
 
 To change the name of a command, or to give it a second one, change its line in
 `COMMANDS` in `battodo/tui/key_table.py`.
@@ -577,7 +580,7 @@ This table names the place of each kind of change in `battodo/tui/`:
 | the description below a subtask | `SubtaskRow.show` in `task_text.py` |
 | a block or a field of a task | `task_page.py` |
 | a field of a form | `form_page.py` |
-| the lines of a form, or the outcomes of a task | `form_table.py` |
+| the lines of a form, or the states of a task | `form_table.py` |
 | another text of the history of a task | `history_page.py` |
 | a heading or the columns of the help | `help_page.py` |
 | the message row in the help of a form | `HEADINGS` in `labels.py` |
