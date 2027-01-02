@@ -35,7 +35,7 @@ class StraySubtaskTests(IsolatedAsyncioTestCase):
                     app = todo_app(t, source)
 
                     async with app.run_test(size=(80, 24)) as pilot:
-                        await pilot.press('j', 'enter')
+                        await pilot.press('j', 'l')
                         for time in times:
                             app.post_message(key_at(t.start + time, key))
                         await unchanged(pilot)
@@ -56,7 +56,7 @@ class StraySubtaskTests(IsolatedAsyncioTestCase):
                     ret = []
 
                     async with app.run_test(size=(80, 24)) as pilot:
-                        await pilot.press('j', 'enter')
+                        await pilot.press('j', 'l')
                         for n, name in enumerate(keys):
                             await press_at(pilot, t.start + n / 16, name)
                             await unchanged(pilot)
@@ -79,7 +79,7 @@ class StraySubtaskTests(IsolatedAsyncioTestCase):
                 ret = []
 
                 async with app.run_test(size=(80, 24)) as pilot:
-                    await pilot.press('j', 'enter')
+                    await pilot.press('j', 'l')
                     for n, name in enumerate((key, 't', 'l')):
                         await press_at(pilot, t.start + n / 16, name)
                         await unchanged(pilot)

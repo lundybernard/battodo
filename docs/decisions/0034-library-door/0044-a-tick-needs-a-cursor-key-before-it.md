@@ -9,6 +9,10 @@ Date: 2026-12-26
 > and for a `space` on a ticked subtask
 > ([ADR 0049](0049-a-space-on-a-ticked-line-asks.md)). The sentence "the guard
 > stays as it is" of the amendment below holds for the same two.
+>
+> **Changed in part**, 2027-01-02. The clause "or after the Enter that opened
+> the page" ends: no Enter allows a tick
+> ([ADR 0068](0068-no-enter-allows-a-tick.md)).
 
 ## Context
 

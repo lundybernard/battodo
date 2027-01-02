@@ -11,7 +11,8 @@ that a front end adds to a journal record. Two more extend `update` for an
 edit form, two say which task an id names, and one lets a front end ask
 before a last subtask completes its task. Five decide when the terminal UI
 writes a tick, when it asks first, when it opens an edit or another form, and
-how it opens a ticked subtask again. One more closes a task by a form, and two
+how it opens a ticked subtask again. One more closes a task by a form, one
+lets Enter open that form for an update, one takes keys from Neovim, and two
 hold for the commands that a user types.
 
 Branch: `library-door-adr` — Refs: #203 (the prototype of the terminal UI)
@@ -49,3 +50,7 @@ Branch: `library-door-adr` — Refs: #203 (the prototype of the terminal UI)
 | [0057](0057-a-command-with-a-mark-drops-without-a-question.md) | A command with a `!` drops without a question | Accepted |
 | [0058](0058-a-form-can-stay-open-after-a-save.md) | A form can stay open after a save | Accepted |
 | [0062](0062-a-form-keeps-the-keys-of-its-write.md) | A form keeps the keys of its write | Accepted |
+| [0066](0066-the-day-of-the-form-dates-an-update.md) | The day of the form dates an update too | Accepted |
+| [0067](0067-enter-updates-a-task.md) | Enter updates a task | Accepted |
+| [0068](0068-no-enter-allows-a-tick.md) | No Enter allows a tick | Accepted |
+| [0069](0069-a-key-of-one-stroke-follows-neovim.md) | A key of one stroke follows Neovim | Accepted |

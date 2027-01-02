@@ -99,6 +99,7 @@ class TaskPaneTests(TestCase):
             ('note_subtask', Request(NoteAsked, line.annotation)),
             ('manage_subtask', Request(ManageAsked, close_step)),
             ('tick', Request(ManageAsked, close_step)),
+            ('update', Request(ManageAsked, close_step)),
         ):
             with t.subTest(row):
                 ret = t.reply(row)
@@ -111,9 +112,9 @@ class TaskPaneTests(TestCase):
                 [call('done', '2026-01-02'), call('scratched', '2026-01-02')],
             )
 
-        with t.subTest('the outcome of a subtask, by its key and by a tick'):
-            ret = line.managing.call_args_list
-            t.assertEqual(ret, [call('done', '2026-01-02')] * 2)
+        with t.subTest('the outcome of a subtask, in the order of the keys'):
+            outcomes = [each.args[0] for each in line.managing.call_args_list]
+            t.assertEqual(outcomes, ['done', 'done', 'open'])
 
     def test_forms(t) -> None:
         quick_tick(t)
@@ -141,6 +142,7 @@ class TaskPaneTests(TestCase):
             ('edit_subtask', t.line, 'edit_refusal'),
             ('note_subtask', t.line, 'note_refusal'),
             ('manage_subtask', t.line, 'manage_refusal'),
+            ('update', t.line, 'manage_refusal'),
         ):
             with t.subTest(row):
                 setattr(holder, name, f'no {row}')
@@ -155,6 +157,7 @@ class TaskPaneTests(TestCase):
             ('edit_subtask', 'E'),
             ('note_subtask', 'N'),
             ('manage_subtask', 'D'),
+            ('update', 'enter'),
             ('history_subtask', 'I'),
             ('tick', 'space'),
         ):
@@ -209,6 +212,22 @@ class TaskPaneTests(TestCase):
             t.assertEqual(
                 ret, Request(ManageAsked, t.page.managing.return_value)
             )
+
+    def test__update(t) -> None:
+        t.text.subtask = None
+        with t.subTest('a task without a subtask'):
+            t.page.outline = ()
+
+            ret = t.reply('update')
+
+            managing = t.page.managing
+            t.assertEqual(ret, Request(ManageAsked, managing.return_value))
+            managing.assert_called_once_with('open', '2026-01-02')
+
+        with t.subTest('a subtask that the text does not show yet'):
+            t.page.outline = ('a line',)
+            ret = t.reply('update')
+            t.assertEqual(ret, '')
 
     def test__of_task(t) -> None:
         t.text.subtask = None

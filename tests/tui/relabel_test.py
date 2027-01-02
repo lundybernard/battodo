@@ -13,7 +13,7 @@ from tests.pinned_keys import quick_tick
 from tests.sources import source_dir, write
 
 from .apps import todo_app
-from .closes import no_burst_time, no_quiet_time, settled
+from .closes import no_burst_time, no_quiet_time, press_with_pause, settled
 from .history_test import ADD, CLOSE, NOTE, write_events
 from .look_test import page
 
@@ -52,7 +52,7 @@ CHANGES = {
     'ADDED': ['2026-07-02', '2026-07-01'],
     'description': ['One', 'Two'],
 }
-OPEN = ('j', 'enter')
+OPEN = ('j', 'l')
 
 
 class RelabelTests(IsolatedAsyncioTestCase):
@@ -110,7 +110,7 @@ class RelabelTests(IsolatedAsyncioTestCase):
             ),
             (
                 'the question before the last tick',
-                (*OPEN, 'space'),
+                (*OPEN, 'g', 'space'),
                 'Above AboveCode Area Code Name Until Pieces Author',
             ),
             (
@@ -129,7 +129,7 @@ class RelabelTests(IsolatedAsyncioTestCase):
                 t.enterContext(patch.dict(LABELS, CHANGED))
 
                 async with app.run_test(size=(80, 60)) as pilot:
-                    await pilot.press(*keys)
+                    await press_with_pause(pilot, *keys)
                     await settled(pilot)
                     ret = labels_of(app)
 
@@ -159,7 +159,7 @@ class RelabelTests(IsolatedAsyncioTestCase):
             ),
             (
                 'the question before the last tick',
-                (*OPEN, 'space'),
+                (*OPEN, 'g', 'space'),
                 ['last', 'repeats_many'],
             ),
             (
@@ -177,7 +177,7 @@ class RelabelTests(IsolatedAsyncioTestCase):
                 t.enterContext(patch.dict(HEADINGS, changed))
 
                 async with app.run_test(size=(80, 60)) as pilot:
-                    await pilot.press(*keys)
+                    await press_with_pause(pilot, *keys)
                     await settled(pilot)
                     ret = findall(r'heading-(\w+)', page(app))
 

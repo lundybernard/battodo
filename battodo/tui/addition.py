@@ -112,7 +112,13 @@ class Addition:
             f'{error_text(error)}; look at the {self._holder_kind} before you '
             'send the form again'
         )
-        return Outcome(False, self.list_name, (message,))
+        return Outcome(
+            False,
+            self.list_name,
+            (message,),
+            unsure=True,
+            leave_row=self._leave_row,
+        )
 
     def after_write(self, receipt: TaskReceipt) -> Outcome:
         """The outcome of a write that is done, with each of its warnings."""
@@ -146,6 +152,11 @@ class Addition:
     def _holder_kind(self) -> str:
         """What gets the new task, as one word."""
         return 'task' if self.parent else 'list'
+
+    @property
+    def _leave_row(self) -> str:
+        """The start of the name of each leave row after an unknown result."""
+        return 'unsure' if self.parent else 'unsure_list'
 
 
 @dataclass(frozen=True)

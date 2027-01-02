@@ -12,7 +12,7 @@ from .tick_test import SIZES
 
 # The keys that open the form of a new task, and that of a new subtask.
 TASK = ('o',)
-SUBTASK = ('j', 'enter', 'o')
+SUBTASK = ('j', 'l', 'o')
 
 
 class AddFieldsTests(IsolatedAsyncioTestCase):

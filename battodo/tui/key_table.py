@@ -66,12 +66,13 @@ TABLE = {
     'last': Act(('G',), 'Last', 'go to the last line', ('end',)),
     'page_down': Act((), 'Page down', 'move down by a page', ('pagedown',)),
     'page_up': Act((), 'Page up', 'move up by a page', ('pageup',)),
+    'update': Act(
+        ('enter',),
+        'Update',
+        'open the form that updates the task or subtask, or open the list',
+    ),
     'open': Act(
-        ('l',),
-        'Open',
-        'open the list or the task',
-        ('right', 'enter'),
-        shown=2,
+        ('l',), 'Open', 'open the list or the task', ('right',), shown=2
     ),
     'back': Act(('h', 'left', 'escape', 'q'), 'Back', 'go back', shown=2),
     # The home page has no page above it, so there `q` has an action of its own.
@@ -96,7 +97,9 @@ TABLE = {
         ),
     ),
     'done': Act(
-        ('d',), 'Done', 'on a task: open the form that closes it, as done'
+        ('d',),
+        'Complete',
+        'on a task: open the form that closes it, as Complete',
     ),
     'scratch': Act(
         ('x',),
@@ -105,7 +108,7 @@ TABLE = {
     ),
     'manage_subtask': Act(
         ('D',),
-        'Done subtask',
+        'Complete subtask',
         'on a task: open the form that closes the subtask under the cursor',
     ),
     'add': Act(
@@ -128,7 +131,7 @@ TABLE = {
         'on a task: open the form of a note on the subtask under the cursor',
     ),
     'history': Act(
-        ('i',), 'Info', 'on a task: open its history, the newest event first'
+        ('K',), 'Info', 'on a task: open its history, the newest event first'
     ),
     'history_subtask': Act(
         ('I',),
@@ -136,12 +139,12 @@ TABLE = {
         'on a task: open the history of the subtask under the cursor',
     ),
     'banner_down': Act(
-        ('J',), 'Banner down', 'scroll a long message at the top down'
+        ('ctrl+down',), 'Banner down', 'scroll a long message at the top down'
     ),
     'banner_up': Act(
-        ('K',), 'Banner up', 'scroll a long message at the top up'
+        ('ctrl+up',), 'Banner up', 'scroll a long message at the top up'
     ),
-    'read_again': Act(('r',), 'Read again', 'read the source again'),
+    'read_again': Act(('ctrl+l',), 'Read again', 'read the source again'),
     'command': Act(
         ('colon',), 'Command', 'type a command, then press enter to run it'
     ),
@@ -217,30 +220,30 @@ TABLE = {
 BOTTOM_ROWS = {
     'home': (
         'help',
+        'update',
         'open',
         'add',
         'done',
-        'scratch',
         'every_list',
         'read_again',
         'quit',
     ),
     'list': (
         'help',
+        'update',
         'open',
         'add',
         'done',
-        'scratch',
         'read_again',
         'back',
     ),
     'task': (
         'help',
+        'update',
         'tick',
         'edit',
         'add',
         'done',
-        'scratch',
         'history',
         'back',
     ),
@@ -306,6 +309,8 @@ COMMANDS = {
     'quit_and_drop': Command(
         ('q!', 'qa!'), 'quit, and drop a change', is_guarded=True
     ),
+    # It writes nothing, so it has no guard.
+    'read_source': Command(('e', 'edit'), 'read the source again'),
     'show_help': Command(('h', 'help'), 'show the keys of the page'),
 }
 # The rows of `COMMANDS` that act while the help covers a form: no other one

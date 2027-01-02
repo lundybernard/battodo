@@ -19,6 +19,7 @@ from .closes import (
     key_at,
     no_burst_time,
     no_quiet_time,
+    press_with_pause,
     unchanged,
     written,
 )
@@ -47,7 +48,7 @@ class PageGuardTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, t.source)
 
                 async with app.run_test(size=(80, 24)) as pilot:
-                    await pilot.press('j', 'enter', opens)
+                    await pilot.press('j', 'l', opens)
                     banner = app.screen.query_one(Banner)
                     banner.show('a line\n' * 40)
                     await unchanged(pilot)
@@ -64,7 +65,7 @@ class PageGuardTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, t.source)
 
                 async with app.run_test(size=(80, 24)) as pilot:
-                    await pilot.press('j', 'enter', opens)
+                    await pilot.press('j', 'l', opens)
                     app.screen.set_focus(None)
                     await pilot.press(*':q')
                     await pilot.click(offset=(5, 5))
@@ -83,7 +84,7 @@ class PageGuardTests(IsolatedAsyncioTestCase):
         start = after_real_keys()
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter', 'i')
+            await pilot.press('j', 'l', 'i')
             history = app.screen
             for n, key in enumerate(('question_mark', 'colon')):
                 app.post_message(key_at(start + n / 1024, key))
@@ -111,7 +112,7 @@ class PageGuardTests(IsolatedAsyncioTestCase):
                     start = after_real_keys()
 
                     async with app.run_test(size=(80, 24)) as pilot:
-                        await pilot.press('j', 'enter')
+                        await pilot.press('j', 'l')
                         steps = (opens, *keys, 'q', 'd', 'ctrl+s')
                         for n, key in enumerate(steps):
                             await press_at(pilot, start + n / 4, key)
@@ -129,7 +130,7 @@ class PageGuardTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(120, 24)) as pilot:
-            await pilot.press('j', 'enter')
+            await press_with_pause(pilot, 'j', 'l', 'g')
             with SourceLock(t.source):
                 await pilot.press('space', 'i')
                 opened = pages(app)
@@ -143,7 +144,7 @@ class PageGuardTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(120, 24)) as pilot:
-            await pilot.press('j', 'enter', 'i', '?')
+            await pilot.press('j', 'l', 'i', '?')
             _, *lines = shown(app, '#help').splitlines()
             ret = [line.split()[0] for line in lines]
 
@@ -158,7 +159,7 @@ class PageGuardTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, t.source)
 
                 async with app.run_test(size=(80, 24)) as pilot:
-                    await pilot.press('j', 'enter', 'i')
+                    await pilot.press('j', 'l', 'i')
                     history: Any = app.screen
                     await pilot.press('?')
                     await history.action_act(row)

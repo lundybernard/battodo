@@ -59,7 +59,7 @@ async def late_read(
     write_notes(t.source, 'A line\n' * 40)
     app = todo_app(t, t.source)
     async with app.run_test(size=size) as pilot:
-        await pilot.press('j', 'enter')
+        await pilot.press('j', 'l')
         for keys, description in zip(turns, later):
             await pilot.press(*keys)
             start = scroll(app)

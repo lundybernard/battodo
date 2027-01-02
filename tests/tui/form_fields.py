@@ -11,6 +11,7 @@ from unittest import IsolatedAsyncioTestCase
 from unittest.mock import patch
 
 from textual.app import App
+from textual.css.query import DOMQuery
 from textual.pilot import Pilot
 from textual.screen import Screen
 from textual.widgets import Input, TextArea
@@ -29,14 +30,19 @@ def forms(app: TodoApp) -> int:
     return sum(isinstance(each, FormScreen) for each in app.screen_stack)
 
 
+def form_rows(app: App[None]) -> DOMQuery[FormRow]:
+    """Each row of the form, from the top down."""
+    return app.screen.query(FormRow)
+
+
 def typed(app: TodoApp) -> list[str]:
     """The text of each field of the form, from the top down."""
-    return [row.text for row in app.screen.query(FormRow)]
+    return [row.text for row in form_rows(app)]
 
 
 def focused(app: TodoApp) -> int:
     """The position of the row that has the focus, or -1."""
-    rows = [row.has_focus_within for row in app.screen.query(FormRow)]
+    rows = [row.has_focus_within for row in form_rows(app)]
     return rows.index(True) if any(rows) else -1
 
 
@@ -68,7 +74,7 @@ def no_burst(t: IsolatedAsyncioTestCase) -> None:
 
 async def fill(pilot: Pilot[None], *texts: str) -> None:
     """Put each of `texts` in a field of the form, from the top down."""
-    for row, text in zip(pilot.app.screen.query(FormRow), texts):
+    for row, text in zip(form_rows(pilot.app), texts):
         row.fill(text)
     await pilot.pause()
 
@@ -87,7 +93,7 @@ async def edit(pilot: Pilot[None]) -> None:
 
 async def rest(pilot: Pilot[None]) -> None:
     """End the edit without a key, so that a test can time its own keys."""
-    for row in pilot.app.screen.query(FormRow):
+    for row in form_rows(pilot.app):
         if row.is_edited:
             row.rest()
     await pilot.pause()

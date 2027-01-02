@@ -46,7 +46,7 @@ class ShownTextTests(IsolatedAsyncioTestCase):
             for screen, keys in (
                 ('home', ['r']),
                 ('list', ['enter']),
-                ('task', ['enter']),
+                ('task', ['l']),
             ):
                 await pilot.press(*keys)
                 await pilot.pause()
@@ -92,9 +92,9 @@ class ShownTextTests(IsolatedAsyncioTestCase):
             home = everything(app)
             await pilot.press('enter')
             in_full = everything(app)
-            await pilot.press('g', 'enter')
+            await pilot.press('g', 'l')
             task = everything(app)
-            await pilot.press('escape', 'G', 'enter')
+            await pilot.press('escape', 'G', 'l')
             depth = len(app.screen_stack)
             last = shown(app, '#task')
 
@@ -151,7 +151,7 @@ class ShownTextTests(IsolatedAsyncioTestCase):
     async def test_quit(t) -> None:
         source = source_dir(t)
         write(source, 'a-list', '- [ ] One')
-        for keys in ([], ['enter'], ['enter', 'enter']):
+        for keys in ([], ['enter'], ['enter', 'l']):
             for key in ('ctrl+q', 'ctrl+c'):
                 with t.subTest(key, keys=keys):
                     app = todo_app(t, source)

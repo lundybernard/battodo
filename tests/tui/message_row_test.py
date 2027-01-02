@@ -16,17 +16,17 @@ SIZES = ((80, 24), (60, 15), (40, 10))
 OPENS = {
     'home': ('home',),
     'list': ('list', 'enter'),
-    'task': ('task', 'j', 'enter'),
-    'history': ('history', 'j', 'enter', 'i'),
+    'task': ('task', 'j', 'l'),
+    'history': ('history', 'j', 'l', 'i'),
     'help': ('help', 'question_mark'),
-    'question': ('question', 'j', 'enter', 'G', 'space'),
-    'form of a close': ('form', 'j', 'enter', 'd'),
+    'question': ('question', 'j', 'l', 'G', 'space'),
+    'form of a close': ('form', 'j', 'l', 'd'),
     'form of a task': ('form', 'o'),
-    'form of a subtask': ('form', 'j', 'enter', 'o'),
-    'form of an edit': ('form', 'j', 'enter', 'e'),
-    'form of an edit of a subtask': ('form', 'j', 'enter', 'E'),
-    'form of a note': ('form', 'j', 'enter', 'n'),
-    'form of a note on a subtask': ('form', 'j', 'enter', 'N'),
+    'form of a subtask': ('form', 'j', 'l', 'o'),
+    'form of an edit': ('form', 'j', 'l', 'e'),
+    'form of an edit of a subtask': ('form', 'j', 'l', 'E'),
+    'form of a note': ('form', 'j', 'l', 'n'),
+    'form of a note on a subtask': ('form', 'j', 'l', 'N'),
 }
 
 

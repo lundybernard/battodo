@@ -6,7 +6,7 @@ Each text of a page is ready for a screen, as in `models.py`.
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
-from typing import Any, Generic, Self, TypeVar
+from typing import Any, Generic, NamedTuple, Self, TypeVar
 
 from ..parser import parse_date
 from .addition import Addition
@@ -157,7 +157,7 @@ _HINTS = {
     # btodo refuses a line break in a note, so this is a field of one line.
     'text': 'needed',
     'outcome': '',
-    'date': 'such as 2026-08-31',
+    'date': 'such as 2026-08-31, the day of the record',
     'note': 'none',
     'attrs': 'such as order=12, cost=4.50',
 }
@@ -179,8 +179,22 @@ class Lack:
     hint: str
 
 
+class LeaveLines(NamedTuple):
+    """What the program says of a leave that saves nothing."""
+
+    # Before a second key for the same leave.
+    question: str
+    # For a key that leaves only an unchanged form.
+    refusal: str
+    # On the page below, after the leave. It is empty for no line.
+    left: str = ''
+    # For each key and command that quits. It is empty for the usual lines.
+    quit: str = ''
+
+
 _NO_TITLE = 'a title is needed: type one, then press {save}'
 _NO_NOTE = 'a note is needed: type one, then press {save}'
+_LEAVE_AGAIN = 'press {leave} again to drop what you typed'
 NO_CHANGE = 'no change to save: change a field, or press {leave} to go back'
 
 
@@ -196,17 +210,24 @@ class FormPage(ABC, Generic[C]):
         The name that the record gets.
     write : Callable[[C], Outcome]
         The call that writes a change.
+    unsure : Outcome or None
+        The save with an unknown result, if no later save succeeded.
     """
 
     # What a save does with the change.
     _verb = 'add'
 
     def __init__(
-        self, change: C, actor: str, write: Callable[[C], Outcome]
+        self,
+        change: C,
+        actor: str,
+        write: Callable[[C], Outcome],
+        unsure: Outcome | None = None,
     ) -> None:
         self.change: C = change
         self._actor = actor
         self._write: Callable[[C], Outcome] = write
+        self._unsure = unsure
 
     @property
     def starts_in_edit(self) -> bool:
@@ -227,6 +248,23 @@ class FormPage(ABC, Generic[C]):
     def save_question(self) -> str:
         """What a command line says before a save that closes a task."""
         return ''
+
+    @property
+    def leave(self) -> LeaveLines:
+        """What the form says of a leave that drops a change.
+
+        After a save that can be done, no line says that it is, or is not.
+        """
+        if self._unsure is None:
+            return LeaveLines(
+                said(_LEAVE_AGAIN), said(HEADINGS['form_not_saved'])
+            )
+        row = self._unsure.leave_row
+        return LeaveLines(
+            said(HEADINGS[f'{row}_leave']),
+            said(HEADINGS[f'{row}_refused']),
+            quit=said(HEADINGS[f'{row}_quit']),
+        )
 
     @property
     def fields(self) -> tuple[Field, ...]:
@@ -296,7 +334,7 @@ class FormPage(ABC, Generic[C]):
 
     def _with(self, change: C) -> Self:
         """The same kind of page, for another change."""
-        return type(self)(change, self._actor, self._write)
+        return type(self)(change, self._actor, self._write, self._unsure)
 
     @property
     @abstractmethod
@@ -310,9 +348,19 @@ class FormPage(ABC, Generic[C]):
     def after(self, outcome: Outcome) -> Self:
         """The page for the next send: an outcome can hold another change."""
         change = outcome.asks or outcome.renewed
-        if isinstance(change, type(self.change)):
-            return self._with(change)
-        return self
+        if not isinstance(change, type(self.change)):
+            change = self.change
+        unsure = self._unsure_after(outcome)
+        return type(self)(change, self._actor, self._write, unsure)
+
+    def _unsure_after(self, outcome: Outcome) -> Outcome | None:
+        """The save with an unknown result, if `outcome` does not end it.
+
+        A refusal says nothing of an earlier save.
+        """
+        if outcome.unsure:
+            return outcome
+        return None if outcome.written else self._unsure
 
     def unasked(self) -> Self:
         """The page without a question that a save would confirm."""

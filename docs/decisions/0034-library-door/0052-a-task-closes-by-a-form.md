@@ -15,6 +15,15 @@ Date: 2026-12-28
 > the quick tick on. The sentence "The tick of a last subtask and the reopen
 > of a ticked one keep their questions" holds for the quick tick and for the
 > reopen. In the form, a second save confirms the close of a last subtask.
+>
+> **Changed in part**, 2027-01-01. The day is that of a close, an update or a
+> note ([ADR 0066](0066-the-day-of-the-form-dates-an-update.md)). The sentence
+> "The form also holds the day of the close" below names only the first.
+>
+> **Changed in part**, 2027-01-01. Enter opens the form too, and shows the state
+> that keeps the task open ([ADR 0067](0067-enter-updates-a-task.md)). This
+> state is the first choice. The words "The two keys" and "The third outcome"
+> below no longer hold.
 
 ## Context
 

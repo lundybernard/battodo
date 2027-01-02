@@ -56,7 +56,7 @@ NO_NAME = (
     "the note is not added to 'A task': actor: actor must hold 1 to 64 ASCII "
     "letters, digits or ._@+-, and not start with one of .@+-: 'a writer'"
 )
-OPEN = ('j', 'enter', 'n')
+OPEN = ('j', 'l', 'n')
 
 
 class NoteFormTests(IsolatedAsyncioTestCase):
@@ -98,7 +98,7 @@ class NoteFormTests(IsolatedAsyncioTestCase):
                     app = todo_app(t, t.source)
 
                     async with app.run_test(size=size) as pilot:
-                        await pilot.press('j', 'enter')
+                        await pilot.press('j', 'l')
                         write(t.source, 'a-list', task)
                         await pilot.press('r', 'n')
                         await unchanged(pilot)
@@ -162,7 +162,7 @@ class NoteAddTests(IsolatedAsyncioTestCase):
                     async with app.run_test(size=size) as pilot:
                         # The note is on the task of the page, wherever the
                         # cursor stands.
-                        await pilot.press('j', 'enter', 'j', 'n', *NOTE)
+                        await pilot.press('j', 'l', 'j', 'n', *NOTE)
                         if on_line:
                             await rest(pilot)
                         await send(pilot)
@@ -345,24 +345,41 @@ class NoteAddTests(IsolatedAsyncioTestCase):
 
         call = t.enterContext(patch(f'{SESSION}.annotate_item', autospec=True))
         call.side_effect = written_and_lost
-        app = todo_app(t, t.source)
+        for keys, title, place, look in (
+            (OPEN, 'A task', 'the task', 'Look at the task'),
+            # Only the history of a subtask shows its notes.
+            (
+                ('j', 'l', 'j', 'N'),
+                *('Two', 'the history of the subtask', 'See the history'),
+            ),
+        ):
+            with t.subTest(title):
+                call.reset_mock()
+                app = todo_app(t, t.source)
 
-        async with app.run_test(size=(200, 24)) as pilot:
-            await pilot.press(*OPEN)
-            await fill(pilot, NOTE)
-            await send(pilot)
-            await unchanged(pilot)
-            ret = (typed(app), labels(app))
-            banner = shown(app, '#banner')
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press(*keys)
+                    await fill(pilot, NOTE)
+                    await send(pilot)
+                    await unchanged(pilot)
+                    ret = (typed(app), labels(app))
+                    banner = ' '.join(shown(app, '#banner').split())
+                    await pilot.press('escape')
+                    question = shown(app, '#message').strip()
 
-        t.assertEqual(ret, ([NOTE], ['Note']))
-        t.assertEqual(
-            banner,
-            "the note on 'A task' can be in the journal or not: "
-            '[b]why[/b]\ufffd; look at the task before you send the form '
-            'again',
-        )
-        call.assert_called_once()
+                t.assertEqual(ret, ([NOTE], ['Note']))
+                t.assertEqual(
+                    banner,
+                    f"the note on '{title}' can be in the journal or not: "
+                    f'[b]why[/b]\ufffd; look at {place} before you send the '
+                    'form again',
+                )
+                t.assertEqual(
+                    question,
+                    f'A save has no known result. {look}. escape again drops '
+                    'the form.',
+                )
+                call.assert_called_once()
 
     async def test_running(t) -> None:
         app = todo_app(t, t.source)
@@ -402,7 +419,7 @@ class NoteGuardTests(IsolatedAsyncioTestCase):
             ),
             (
                 'right after the key that leaves a form',
-                ((0, 'd'), (2, 'escape'), (2.0625, 'n')),
+                ((0, 'd'), (2, 'escape'), (4, 'escape'), (4.0625, 'n')),
                 (1, ''),
             ),
         ):
@@ -410,7 +427,7 @@ class NoteGuardTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, t.source)
 
                 async with app.run_test(size=(80, 24)) as pilot:
-                    await pilot.press('j', 'enter')
+                    await pilot.press('j', 'l')
                     for time, name in keys:
                         await press_at(pilot, t.start + time, name)
                     await unchanged(pilot)
@@ -424,7 +441,7 @@ class NoteGuardTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press('j')
-            app.post_message(key_at(monotonic() - 1, 'enter'))
+            app.post_message(key_at(monotonic() - 1, 'l'))
             await pilot.pause()
             await settled(pilot)
             painted_at = t.start

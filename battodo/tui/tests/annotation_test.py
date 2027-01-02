@@ -112,11 +112,12 @@ class AnnotationTests(TestCase):
                 t.assertEqual(ret, expected)
 
     def test_after_failure(t) -> None:
-        history = 'the history of the subtask'
-        for annotation, title, error, reason, place in (
-            (t.annotation, 'A task', OSError('why'), 'why', 'the task'),
-            (t.annotation, 'A task', KeyError(), 'KeyError', 'the task'),
-            (t.below, 'A step', OSError('why'), 'why', history),
+        task, history = 'the task', 'the history of the subtask'
+        why, unnamed = OSError('why'), KeyError()
+        for annotation, title, error, reason, place, row in (
+            (t.annotation, 'A task', why, 'why', task, 'unsure'),
+            (t.annotation, 'A task', unnamed, 'KeyError', task, 'unsure'),
+            (t.below, 'A step', why, 'why', history, 'unsure_history'),
         ):
             with t.subTest(title, error=error):
                 ret = annotation.after_failure(error)
@@ -125,7 +126,10 @@ class AnnotationTests(TestCase):
                     f'{reason}; look at {place} before you send the form '
                     'again'
                 )
-                t.assertEqual(ret, Outcome(False, 'a-list', (message,)))
+                expected = Outcome(
+                    False, 'a-list', (message,), unsure=True, leave_row=row
+                )
+                t.assertEqual(ret, expected)
 
     def test_after_write(t) -> None:
         receipt = TaskReceipt(

@@ -17,7 +17,13 @@ from tests.pinned_keys import quick_tick
 from tests.sources import source_dir, write
 
 from .apps import todo_app
-from .closes import after_real_keys, key_at, no_burst_time, settled
+from .closes import (
+    after_real_keys,
+    key_at,
+    no_burst_time,
+    press_with_pause,
+    settled,
+)
 
 ANSI = [name for name, theme in BUILTIN_THEMES.items() if theme.ansi]
 RGB = [name for name, theme in BUILTIN_THEMES.items() if not theme.ansi]
@@ -81,7 +87,7 @@ async def painted_styles(
     app.theme = theme
     start = after_real_keys()
     async with app.run_test(size=(80, 24)) as pilot:
-        await pilot.press('j', 'j', 'enter', 'space')
+        await press_with_pause(pilot, 'j', 'j', 'l', 'g', 'space')
         await settled(pilot)
         await pilot.press('escape')
         # The cursor goes from the last line to the heading, so it does not

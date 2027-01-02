@@ -101,7 +101,7 @@ class WriteCommandTests(IsolatedAsyncioTestCase):
         no_burst(t)
         for steps, name, kind in (
             (EDIT, 'A task', 'Task   '),
-            (('j', 'enter', 'E'), 'One', 'Subtask'),
+            (('j', 'l', 'E'), 'One', 'Subtask'),
         ):
             with t.subTest(name):
                 await t.after(*steps, *TEXT, 'ctrl+s')
@@ -294,12 +294,12 @@ class WriteCommandTests(IsolatedAsyncioTestCase):
         no_note = 'a note is needed: type one, then press ctrl+s'
         for label, keys, line in (
             ('an unchanged task', EDIT, NO_CHANGE),
-            ('an unchanged subtask', ('j', 'enter', 'E'), NO_CHANGE),
+            ('an unchanged subtask', ('j', 'l', 'E'), NO_CHANGE),
             ('an untouched new task', ('o', 'escape'), NO_TITLE),
-            ('an untouched note', ('j', 'enter', 'n', 'escape'), no_note),
+            ('an untouched note', ('j', 'l', 'n', 'escape'), no_note),
             ('an empty title', (*EDIT, *erased), NO_TITLE),
             ('a bad date', (*EDIT, *no_day), ''),
-            ('a task that stays open', (*CLOSE, 'l', 'l'), NO_CHANGE),
+            ('a task that stays open', (*CLOSE, 'h'), NO_CHANGE),
         ):
             with t.subTest(label):
                 ret = await t.after(*keys, *WRITE)
@@ -518,10 +518,10 @@ class WriteCloseTests(IsolatedAsyncioTestCase):
     async def test_like_leave(t) -> None:
         # The write closes the task, so the form closes, as after `:x`. The
         # Enter comes three times, with a pause, until the form is gone.
-        done = f"done? {SAVE_AGAIN} Task: 'A task'"
-        step = f"done? {SAVE_AGAIN} Subtask: 'One'"
+        done = f"Complete? {SAVE_AGAIN} Task: 'A task'"
+        step = f"Complete? {SAVE_AGAIN} Subtask: 'One'"
         scratch = f"scratched? {SAVE_AGAIN} Task: 'A task'"
-        stays = f"stays open? {SAVE_AGAIN} Task: 'A task'"
+        stays = f"Open? {SAVE_AGAIN} Task: 'A task'"
         for label, text, line, counts, stands in (
             ('a close', 'd:', '', [1], HOME),
             ('a subtask', 'D:', '', [1], TASK_PAGE),
@@ -531,7 +531,7 @@ class WriteCloseTests(IsolatedAsyncioTestCase):
             ('another command', 'd:foo\n:', done, [0, 0, 1], HOME),
             ('a command that goes up', 'e:x\nd:', done, [0, 0, 1], HOME),
             ('a scratch', 'x:', scratch, [0, 0, 1], HOME),
-            ('a letter, and another outcome', 'dzll:', stays, [0, 0, 0], FORM),
+            ('a letter, and another outcome', 'dzh:', stays, [0, 0, 0], FORM),
         ):
             with t.subTest(label):
                 t.source = three_steps(t)
@@ -542,7 +542,7 @@ class WriteCloseTests(IsolatedAsyncioTestCase):
                 lines = []
 
                 async with app.run_test(size=(200, 24)) as pilot:
-                    await pilot.press('j', 'enter')
+                    await pilot.press('j', 'l')
                     await press(
                         t,
                         pilot,
@@ -561,7 +561,7 @@ class WriteCloseTests(IsolatedAsyncioTestCase):
 
     async def test_last_subtask(t) -> None:
         # Only a second save closes both, and only after the time to read.
-        soon = f":w  done? {SAVE_AGAIN} Subtask: 'Two'"
+        soon = f":w  Complete? {SAVE_AGAIN} Subtask: 'Two'"
         for label, keys, expected in (
             ('a second command', command_at(2.125, ':w'), (HOME, 2, '')),
             ('a command too soon', command_at(1.25, ':w'), (FORM, 0, soon)),
@@ -579,7 +579,7 @@ class WriteCloseTests(IsolatedAsyncioTestCase):
                 async with app.run_test(size=(200, 24)) as pilot:
                     with patch(CLOCK, autospec=True) as clock:
                         clock.return_value = 0.0
-                        await pilot.press('j', 'enter', 'D')
+                        await pilot.press('j', 'l', 'D')
                         await unchanged(pilot)
                         clock.return_value = t.start + 1
                         await press(t, pilot, *command_at(0, ':w'))
@@ -593,7 +593,7 @@ class WriteCloseTests(IsolatedAsyncioTestCase):
     async def test_text_after_write(t) -> None:
         # A text that starts during the write is no answer to the question, so
         # the save after it asks again.
-        again = f":w  done? {SAVE_AGAIN} Subtask: 'Two'"
+        again = f":w  Complete? {SAVE_AGAIN} Subtask: 'Two'"
         for label, keys, message in (
             ('the save key', at(2.25, 'ctrl+s'), ASKS),
             ('a command', command_at(2.25, ':w'), again),
@@ -605,7 +605,7 @@ class WriteCloseTests(IsolatedAsyncioTestCase):
                 async with app.run_test(size=(200, 24)) as pilot:
                     with patch(CLOCK, autospec=True) as clock:
                         clock.return_value = 0.0
-                        await pilot.press('j', 'enter', 'D')
+                        await pilot.press('j', 'l', 'D')
                         await unchanged(pilot)
                         clock.return_value = t.start + 0.5
                         with SourceLock(t.source):
@@ -637,7 +637,7 @@ class WriteCloseTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, t.source)
 
                 async with app.run_test(size=(80, 24)) as pilot:
-                    await pilot.press('j', 'enter')
+                    await pilot.press('j', 'l')
                     keys = ('e', *change, 'colon', 'w', 'enter', 'escape', 'd')
                     times = [n / 8 for n in range(len(keys))]
                     await press(t, pilot, *zip(times, keys))
@@ -702,7 +702,7 @@ class SecondWriteTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(200, 24)) as pilot:
-            await pilot.press('j', 'enter', 'j', 'space')
+            await pilot.press('j', 'l', 'j', 'space')
             await unchanged(pilot)
             ret, top = state(app).pages, shown(app, '#banner')
 

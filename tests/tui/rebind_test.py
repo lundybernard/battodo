@@ -21,7 +21,6 @@ from .closes import (
     key_at,
     no_quiet_time,
     question_source,
-    settled,
     unchanged,
     until,
     written,
@@ -70,8 +69,8 @@ class RebindTests(IsolatedAsyncioTestCase):
         no_quiet_time(t)
         pin_keys(t, SWAPPED)
         for label, key, selector, expected in (
-            ('done', 'x', '#target', 'Manage task'),
-            ('scratch', 'd', '#target', 'Manage task'),
+            ('done', 'x', '#target', 'Update task'),
+            ('scratch', 'd', '#target', 'Update task'),
             ('edit', 'm', '#target', 'Edit task'),
             ('edit_subtask', 'e', '#target', 'Edit subtask'),
         ):
@@ -79,7 +78,7 @@ class RebindTests(IsolatedAsyncioTestCase):
                 app = table_app(t, t.source)
 
                 async with app.run_test(size=(80, 24)) as pilot:
-                    await manage(t, pilot, 'j', 'enter', key)
+                    await manage(t, pilot, 'j', 'l', key)
                     ret = first_line(app, selector)
 
                 t.assertEqual(ret, expected)
@@ -88,7 +87,7 @@ class RebindTests(IsolatedAsyncioTestCase):
             app = table_app(t, t.source)
 
             async with app.run_test(size=(80, 24)) as pilot:
-                await pilot.press('j', 'enter')
+                await pilot.press('j', 'l')
                 await pilot.press('o')
                 await unchanged(pilot)
                 count = forms(app)
@@ -138,9 +137,9 @@ class RebindTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press('j')
-            app.post_message(key_at(monotonic() - 1, 'enter'))
+            app.post_message(key_at(monotonic() - 1, 'l'))
             await pilot.pause()
-            await settled(pilot)
+            await press_at(pilot, start - 1, 'g')
             # The page is painted at the time of the first press.
             for time in (0.0, 60.0):
                 await press_at(pilot, start + time, 't')
@@ -159,7 +158,7 @@ class RebindTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press('j')
-            app.post_message(key_at(monotonic() - 1, 'enter'))
+            app.post_message(key_at(monotonic() - 1, 'l'))
             await pilot.pause()
             # The page is painted at the time of the first press.
             for time in (0.0, 0.0625):
@@ -216,7 +215,7 @@ class RebindTests(IsolatedAsyncioTestCase):
                 app = table_app(t, source)
 
                 async with app.run_test(size=(80, 24)) as pilot:
-                    await pilot.press('j', 'enter')
+                    await pilot.press('j', 'l')
                     await press_at(pilot, start, before)
                     await press_at(pilot, start + wait, key)
                     await unchanged(pilot)
@@ -252,7 +251,7 @@ class RebindTests(IsolatedAsyncioTestCase):
                 ret = []
 
                 async with app.run_test(size=(80, 24)) as pilot:
-                    await pilot.press('j', 'enter')
+                    await pilot.press('j', 'l')
                     for time, name in (
                         (0.0, 'r'),
                         (1.0, 'j'),
@@ -276,7 +275,9 @@ class RebindTests(IsolatedAsyncioTestCase):
                 app = table_app(t, source)
 
                 async with app.run_test(size=(80, 24)) as pilot:
-                    await pilot.press('j', 'enter', 'j')
+                    await pilot.press('j')
+                    await press_at(pilot, monotonic() - 3, 'l')
+                    await pilot.press('j')
                     await click_key(pilot, key)
                     await unchanged(pilot)
                     clicked = (shown(app, '#message'), len(written(source)))
@@ -289,7 +290,9 @@ class RebindTests(IsolatedAsyncioTestCase):
                 app = table_app(t, source)
 
                 async with app.run_test(size=(80, 24)) as pilot:
-                    await pilot.press('j', 'enter', 'j')
+                    await pilot.press('j')
+                    await press_at(pilot, monotonic() - 3, 'l')
+                    await pilot.press('j')
                     # What a click on the footer calls.
                     app.simulate_key(key)
                     app.simulate_key(key)
@@ -306,7 +309,8 @@ class RebindTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press('j')
-            await press_at(pilot, start, 'enter')
+            await press_at(pilot, start, 'l')
+            await press_at(pilot, start + 2, 'g')
             await press_at(pilot, start + 3, 't')
             await unchanged(pilot)
             prompt = shown(app, '#keys')
@@ -332,7 +336,8 @@ class RebindTests(IsolatedAsyncioTestCase):
         async with app.run_test(size=(80, 24)) as pilot:
             page_keys = await footer(pilot)
             await press_at(pilot, start, 'j')
-            await press_at(pilot, start + 3, 'enter')
+            await press_at(pilot, start + 3, 'l')
+            await press_at(pilot, start + 5, 'g')
             await press_at(pilot, start + 6, 'space')
             await unchanged(pilot)
             prompt = shown(app, '#keys')

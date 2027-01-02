@@ -402,7 +402,7 @@ class RefusalTests(IsolatedAsyncioTestCase):
 
         for label, keys, top in (
             ('a refusal on the home screen', [], 'x' * 2000),
-            ('a warning on the task screen', ['j', 'enter'], '5'),
+            ('a warning on the task screen', ['j', 'l'], '5'),
         ):
             with t.subTest(label):
                 app = todo_app(t, source, top=top)

@@ -35,9 +35,7 @@ class ManagingTests(TestCase):
         rows = {'save': Act(('ctrl+s',), 'Save', '')}
         t.enterContext(patch.dict('battodo.tui.key_table.TABLE', rows))
         t.edit = Edit.of_task('a-list', task())
-        t.done = Managing(
-            t.edit, 1, '2026-07-01', 'done', TODAY, 'done', TODAY
-        )
+        t.done = Managing(t.edit, 1, '2026-07-01', TODAY, 'done', TODAY)
         t.scratched = replace(t.done, outcome='scratched')
         t.open = replace(t.done, outcome='open')
         t.receipt = Mock(
@@ -90,7 +88,8 @@ class ManagingTests(TestCase):
         t.assertEqual(
             stored,
             {
-                'outcome': 'done',
+                # The task is open, also where the form opens at a close.
+                'outcome': 'open',
                 'date': TODAY,
                 'note': '',
                 'attrs': '',
@@ -102,9 +101,9 @@ class ManagingTests(TestCase):
 
     def test_end(t) -> None:
         for change, expected in (
-            (t.done, End('done')),
+            (t.done, End('Complete')),
             (t.scratched, End('scratched', scratch=True)),
-            (t.open, End('stays open', closes=False)),
+            (t.open, End('Open', closes=False)),
         ):
             with t.subTest(change.outcome):
                 ret = change.end
@@ -165,6 +164,7 @@ class ManagingTests(TestCase):
             ({'note': 'a'}, True),
             ({'attrs': 'a=b'}, True),
             ({'due': ''}, True),
+            ({'date': '2026-08-02'}, False),
         ):
             with t.subTest(texts=texts):
                 ret = t.open.filled(texts).has_change
@@ -266,13 +266,15 @@ class ManagingTests(TestCase):
             t.assertEqual(message[-len(again) :], again)
 
     def test_after_failure(t) -> None:
-        for change, expected in (
+        step = replace(t.open, edit=replace(t.open.edit, is_subtask=True))
+        for change, message, row in (
             (
                 t.done,
                 (
                     "'A task' can be closed or not: why; look at the task "
                     'before you repeat the change'
                 ),
+                'unsure',
             ),
             (
                 t.open.filled({'due': 'x'}),
@@ -280,6 +282,7 @@ class ManagingTests(TestCase):
                     "'A task' can be changed or not: why; look at the task "
                     'before you send the form again'
                 ),
+                'unsure',
             ),
             (
                 replace(t.open, note='A note'),
@@ -287,6 +290,7 @@ class ManagingTests(TestCase):
                     "the note on 'A task' can be in the journal or not: why; "
                     'look at the task before you send the form again'
                 ),
+                'unsure',
             ),
             (
                 replace(t.open, attrs='a=1'),
@@ -294,6 +298,7 @@ class ManagingTests(TestCase):
                     "the details on 'A task' can be in the journal or not: "
                     'why; look at the task before you send the form again'
                 ),
+                'unsure',
             ),
             (
                 replace(t.open, note='A note', attrs='a=1'),
@@ -302,11 +307,25 @@ class ManagingTests(TestCase):
                     'journal or not: why; look at the task before you send '
                     'the form again'
                 ),
+                'unsure',
+            ),
+            (
+                replace(step, note='A note'),
+                (
+                    "the note on 'A task' can be in the journal or not: why; "
+                    'look at the history of the subtask before you send the '
+                    'form again'
+                ),
+                'unsure_history',
             ),
         ):
-            with t.subTest(expected):
+            with t.subTest(message):
                 ret = change.after_failure(RuntimeError('why'))
-                t.assertEqual(ret, Outcome(False, 'a-list', (expected,)))
+
+                expected = Outcome(
+                    False, 'a-list', (message,), unsure=True, leave_row=row
+                )
+                t.assertEqual(ret, expected)
 
     def test_after_write(t) -> None:
         noted = replace(t.open, note='A note')
@@ -363,6 +382,19 @@ class ManagingTests(TestCase):
                 'a note and details',
                 replace(noted, attrs='a=1'),
                 "a note and details are added to 'A task'",
+            ),
+            (
+                'details for an earlier day',
+                replace(detailed, date='2026-08-02'),
+                "details are added to 'A task', recorded for 2026-08-02",
+            ),
+            (
+                'a new due date and a note for a later day',
+                noted.filled({'due': 'x', 'date': '2026-W51-5'}),
+                (
+                    "'A task' is changed, and a note is added, recorded for "
+                    '2026-12-18, a day that lies ahead'
+                ),
             ),
         ):
             with t.subTest(label):

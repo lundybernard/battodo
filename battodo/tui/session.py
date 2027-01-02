@@ -348,8 +348,8 @@ class Session:
     def _write_edit(self, edit: Edit, **given: Any) -> TaskReceipt:
         """Write the changed fields of the exact task, if it is open.
 
-        `given` holds the note and the attributes of the record, if the
-        change has them.
+        `given` holds the note, the attributes and the day of the record, if
+        the change has them.
 
         The library has no word that clears a title or a priority, so it
         refuses an empty one.
@@ -404,15 +404,18 @@ class Session:
                 note=note,
                 attrs=attrs,
             )
-        if managing.edit.is_changed:
-            return self._write_edit(managing.edit, note=note, attrs=attrs)
+        # Details can hold a state, and a change of state is an update.
+        if managing.edit.is_changed or attrs:
+            return self._write_edit(
+                managing.edit, note=note, attrs=attrs, date=managing.date
+            )
         return annotate_item(
             self._conf,
             self._now,
             front_end=_FRONT_END,
             selector=managing.task_id,
             text=note,
-            attrs=attrs,
+            date=managing.date,
             exact_id=True,
         )
 

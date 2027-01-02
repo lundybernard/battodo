@@ -20,7 +20,7 @@ QUITS = {
     'ctrl+q': 'a change is not saved: press ctrl+q again to quit without it',
     'ctrl+c': 'a change is not saved: press ctrl+c again to quit without it',
 }
-FORMS = {'a new task': ['o'], 'an edit of a task': ['j', 'enter', 'e']}
+FORMS = {'a new task': ['o'], 'an edit of a task': ['j', 'l', 'e']}
 KEPT = ['A change']
 ENDED = 'the program is over'
 

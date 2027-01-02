@@ -253,11 +253,11 @@ class QuitTests(IsolatedAsyncioTestCase):
         before = file_texts(t.source)
         for label, keys in (
             ('a new task', ['o']),
-            ('a new subtask', ['j', 'enter', 'o']),
-            ('an edit of a task', ['j', 'enter', 'e']),
-            ('an edit of a subtask', ['j', 'enter', 'j', 'E']),
-            ('a note', ['j', 'enter', 'n']),
-            ('a note on a subtask', ['j', 'enter', 'j', 'N']),
+            ('a new subtask', ['j', 'l', 'o']),
+            ('an edit of a task', ['j', 'l', 'e']),
+            ('an edit of a subtask', ['j', 'l', 'j', 'E']),
+            ('a note', ['j', 'l', 'n']),
+            ('a note on a subtask', ['j', 'l', 'j', 'N']),
         ):
             for key, hint in (('ctrl+q', QUIT), ('ctrl+c', QUIT_C)):
                 with t.subTest(label, key=key):
@@ -375,7 +375,7 @@ class QuitTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test() as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             await press_at(pilot, t.start, 'o')
             await press_at(pilot, t.start + 1, 'a')
             write(t.source, 'a-list', TASK.replace('task', 'chore'), *THREE)

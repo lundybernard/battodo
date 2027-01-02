@@ -40,7 +40,10 @@ class HistoryPane(Vertical):
         'help': 'screen.help',
     }
     # The commands that are not the same on every page.
-    commands: ClassVar[Mapping[str, str]] = {'show_help': 'screen.help'}
+    commands: ClassVar[Mapping[str, str]] = {
+        'show_help': 'screen.help',
+        'read_source': 'screen.read_again',
+    }
 
     def __init__(
         self, session: Session, task_id: str, *, is_subtask: bool

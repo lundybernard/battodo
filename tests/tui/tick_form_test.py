@@ -14,6 +14,7 @@ from tests.sources import source_dir, write
 from .apps import shown, todo_app
 from .closes import (
     after_real_keys,
+    close_source,
     exact_paint_time,
     key_at,
     keys_of,
@@ -36,7 +37,7 @@ SECOND = 'Press space a second time, after 1 second without a key.'
 
 
 class TickFormTests(IsolatedAsyncioTestCase):
-    """End-to-end tests for a `space` that opens a form."""
+    """End-to-end tests for a `space` or an `enter` that opens a form."""
 
     maxDiff = None
 
@@ -50,7 +51,7 @@ class TickFormTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(200, 24)) as pilot:
-            await manage(t, pilot, 'j', 'enter', 'space')
+            await manage(t, pilot, 'j', 'l', 'space')
             form = (typed(app)[0], shown(app, '#target').splitlines()[1])
             await send(pilot)
             ret = (pages(app), under_cursor(app)[0], shown(app, '#banner'))
@@ -62,6 +63,29 @@ class TickFormTests(IsolatedAsyncioTestCase):
             [('TaskCompleted', 'task/st01ab', 'agent', 'tui')],
         )
 
+    async def test_enter(t) -> None:
+        for label, source, title in (
+            ('a subtask', t.source, 'Subtask      One'),
+            (
+                'a task without a subtask',
+                close_source(t),
+                'Task         A [b]task[/b]',
+            ),
+        ):
+            with t.subTest(label):
+                app = todo_app(t, source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await manage(t, pilot, 'j', 'l', 'enter')
+                    target = shown(app, '#target').splitlines()[1]
+                    form = (pages(app)[-1], typed(app)[0], target)
+                    await pilot.press('escape')
+                    ret = (pages(app)[-1], shown(app, '#message'))
+
+                t.assertEqual(form, ('form', 'open', title))
+                t.assertEqual(ret, ('task', ''))
+                t.assertEqual(written(source), [])
+
     async def test_first_press(t) -> None:
         # The guard of a tick asks for a wait after each of these keys.
         for before in ('r', 'a'):
@@ -69,7 +93,7 @@ class TickFormTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, t.source)
 
                 async with app.run_test() as pilot:
-                    await pilot.press('j', 'enter')
+                    await pilot.press('j', 'l')
                     for n, key in enumerate((before, 'space')):
                         await press_at(pilot, t.start + n / 1000, key)
                     await unchanged(pilot)
@@ -81,7 +105,7 @@ class TickFormTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test() as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             app.simulate_key('space')
             await unchanged(pilot)
             ret = forms(app)
@@ -94,7 +118,7 @@ class TickFormTests(IsolatedAsyncioTestCase):
         ret = []
 
         async with app.run_test(size=(200, 24)) as pilot:
-            await pilot.press('j', 'enter', 'j')
+            await pilot.press('j', 'l', 'j')
             for time, key in ((0, 'a'), (0.25, 'space'), (2.5, 'space')):
                 await press_at(pilot, t.start + time, key)
                 await unchanged(pilot)
@@ -109,7 +133,7 @@ class TickFormTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(200, 24)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             write(t.source, 'a-list', A_TASK, LAST)
             await pilot.press('r')
             ret = []
@@ -132,7 +156,7 @@ class TickFormTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, t.source)
 
                 async with app.run_test() as pilot:
-                    await pilot.press('j', 'enter')
+                    await pilot.press('j', 'l')
                     for n, key in enumerate(keys):
                         app.post_message(key_at(t.start + n * gap, key))
                     await unchanged(pilot)
@@ -145,7 +169,7 @@ class TickFormTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test() as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             # Both keys arrive in one turn of the event loop.
             for name, character in (('space', ' '), ('ctrl+s', None)):
                 app.post_message(Key(name, character))
@@ -161,7 +185,7 @@ class TickFormTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press('j')
-            app.post_message(key_at(monotonic() - 1, 'enter'))
+            app.post_message(key_at(monotonic() - 1, 'l'))
             await pilot.pause()
             await settled(pilot)
             for wait in (0, 0.0625):
@@ -187,7 +211,7 @@ class QuickTickTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await manage(t, pilot, 'j', 'enter', 'D')
+            await manage(t, pilot, 'j', 'l', 'D')
             ret = shown(app, '#target').splitlines()[1]
 
         t.assertEqual(ret, 'Subtask      One')
@@ -195,12 +219,21 @@ class QuickTickTests(IsolatedAsyncioTestCase):
     async def test_tick_after_form(t) -> None:
         start = after_real_keys()
         for label, opens, keys in (
-            ('the form of a subtask', ('j', 'enter'), ('D', 'escape')),
-            ('the form of the task', ('j', 'enter'), ('d', 'escape')),
+            (
+                'the form of a subtask',
+                ('j', 'l'),
+                ('D', 'h', 'escape'),
+            ),
+            (
+                'the form of the task',
+                ('j', 'l'),
+                ('d', 'h', 'escape'),
+            ),
             (
                 'the form of a line of the home page',
-                ('j',),
-                ('space', 'escape', 'enter'),
+                ('j', 'space'),
+                # A click is no key, so the page opens without a text.
+                ('h', 'escape', 'click', 'j'),
             ),
         ):
             with t.subTest(label):
@@ -209,7 +242,10 @@ class QuickTickTests(IsolatedAsyncioTestCase):
                 async with app.run_test(size=(200, 24)) as pilot:
                     await pilot.press(*opens)
                     for n, key in enumerate((*keys, 'space')):
-                        await press_at(pilot, start + n / 4, key)
+                        if key == 'click':
+                            await pilot.click('LineList', offset=(5, 1))
+                        else:
+                            await press_at(pilot, start + n / 4, key)
                         await unchanged(pilot)
                     ret = (pages(app), shown(app, '#message'))
 
@@ -225,7 +261,7 @@ class QuickTickTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, source)
 
                 async with app.run_test(size=(200, 24)) as pilot:
-                    await manage(t, pilot, 'j', 'enter', 'D')
+                    await manage(t, pilot, 'j', 'l', 'D')
                     await put(pilot, outcome='open', note='Later')
                     await press_at(pilot, start, 'ctrl+s')
                     await unchanged(pilot)

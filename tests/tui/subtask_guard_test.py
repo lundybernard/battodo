@@ -53,7 +53,7 @@ class SubtaskGuardTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, t.source)
 
                 async with app.run_test(size=(80, 24)) as pilot:
-                    await pilot.press('j', 'enter')
+                    await pilot.press('j', 'l')
                     for time, name in keys:
                         if name == 'escape':
                             await rest(pilot)
@@ -68,7 +68,7 @@ class SubtaskGuardTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             await press_at(pilot, t.start, 'o')
             await press_at(pilot, t.start + 1, 'a')
             write(t.source, 'a-list', TASK.replace('task', 'chore'), *THREE)
@@ -108,7 +108,7 @@ class SubtaskGuardTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press('j')
-            app.post_message(key_at(monotonic() - 1, 'enter'))
+            app.post_message(key_at(monotonic() - 1, 'l'))
             await pilot.pause()
             await settled(pilot)
             painted_at = t.start
@@ -129,7 +129,7 @@ class SubtaskGuardTests(IsolatedAsyncioTestCase):
                     counts = []
 
                     async with app.run_test(size=size) as pilot:
-                        await pilot.press('j', 'enter')
+                        await pilot.press('j', 'l')
                         for place, name in enumerate('go to  oslo or rome\n'):
                             key = 'enter' if name == '\n' else name
                             time = t.start + place * pause
@@ -147,7 +147,7 @@ class SubtaskGuardTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             for place, name in enumerate('go to oslo'):
                 await press_at(pilot, t.start + place * 0.625, name)
             await press_at(pilot, t.start + 6.25, 'enter')
@@ -172,7 +172,7 @@ class SubtaskGuardTests(IsolatedAsyncioTestCase):
                     app = todo_app(t, t.source)
 
                     async with app.run_test(size=(40, 10)) as pilot:
-                        await pilot.press('j', 'enter')
+                        await pilot.press('j', 'l')
                         app.post_message(Paste(text))
                         await unchanged(pilot)
                         marked = forms(app)
@@ -201,7 +201,7 @@ class SubtaskGuardTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, t.source)
 
                 async with app.run_test(size=(40, 10)) as pilot:
-                    await pilot.press('j', 'enter')
+                    await pilot.press('j', 'l')
                     await press_at(pilot, t.start, 'o')
                     # Only a key ends the wait of an Enter here.
                     with patch(LOOP, autospec=True):
@@ -222,7 +222,7 @@ class SubtaskGuardTests(IsolatedAsyncioTestCase):
         ret = []
 
         async with app.run_test(size=(200, 24)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             await press_at(pilot, t.start, 'o')
             form = app.screen
             # The form is painted by the real clock, before these times.
@@ -247,7 +247,7 @@ class SubtaskGuardTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(200, 24)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             for time, name in ((0.0, 'o'), (1.0, 'escape'), (4.0, ' ')):
                 if name == 'escape':
                     await rest(pilot)
@@ -264,7 +264,7 @@ class SubtaskGuardTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(200, 24)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             await press_at(pilot, t.start, 'o')
             app.post_message(paste)
             await unchanged(pilot)

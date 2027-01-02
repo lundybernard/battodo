@@ -1,7 +1,8 @@
 """End-to-end tests of the shipped key table, on each kind of page.
 
 A page opens by the keys of the table, so a change of a key changes nothing
-here, but for the left and the right arrow.
+here, but for the arrows and for the keys that the tests of the banner, the
+history and the new read name.
 """
 
 from string import punctuation
@@ -18,12 +19,13 @@ from textual.keys import (
 from battodo.tui.key_table import BOTTOM_ROWS, TABLE, names, shown_key
 from tests.sources import source_dir, write
 
-from .apps import footer, table_app
-from .closes import no_quiet_time, no_text_pause
+from .apps import footer, painted, table_app
+from .closes import no_quiet_time, no_text_pause, unchanged
 from .form_fields import no_burst, typed
 from .go_up_test import pages
 from .outline_test import TASK, THREE
 
+READ = 'The source is read again.'
 LINES = ('down', 'up', 'first', 'last')
 TEXT = (*LINES, 'page_down', 'page_up')
 PAGE = (
@@ -50,6 +52,7 @@ PAGES = {
         (),
         (
             *PAGE,
+            'update',
             'open',
             'add',
             'tick',
@@ -61,13 +64,23 @@ PAGES = {
     ),
     'list': (
         ('enter',),
-        (*PAGE, 'open', 'add', 'tick', 'done', 'scratch', 'back'),
+        (
+            *PAGE,
+            'update',
+            'open',
+            'add',
+            'tick',
+            'done',
+            'scratch',
+            'back',
+        ),
     ),
     'task': (
-        ('down', 'enter'),
+        ('down', 'open'),
         (
             *PAGE,
             'back',
+            'update',
             'tick',
             'done',
             'scratch',
@@ -81,7 +94,7 @@ PAGES = {
             'history_subtask',
         ),
     ),
-    'history': (('down', 'enter', 'history'), (*PAGE, 'back')),
+    'history': (('down', 'open', 'history'), (*PAGE, 'back')),
     'help': (
         ('help',),
         (
@@ -95,11 +108,11 @@ PAGES = {
         ),
     ),
     'question': (
-        ('down', 'enter', 'last', 'tick'),
+        ('down', 'open', 'last', 'tick'),
         (*TEXT, 'yes', 'no', 'quit'),
     ),
     'line of a form': (
-        ('down', 'enter', 'edit'),
+        ('down', 'open', 'edit'),
         (
             *FORM,
             *LINES,
@@ -113,7 +126,7 @@ PAGES = {
         ),
     ),
     'line with a choice': (
-        ('down', 'enter', 'done'),
+        ('down', 'open', 'done'),
         (
             *FORM,
             *LINES,
@@ -129,7 +142,7 @@ PAGES = {
     ),
     'form': (('add',), (*FORM, 'end_edit')),
     'description': (
-        ('down', 'enter', 'edit', 'previous_field', 'edit_line'),
+        ('down', 'open', 'edit', 'previous_field', 'edit_line'),
         (*FORM, 'end_edit'),
     ),
 }
@@ -271,6 +284,80 @@ class ShippedKeysTests(IsolatedAsyncioTestCase):
                 title = typed(app)[0]
 
             t.assertEqual(title, 'acbd')
+
+    async def test_banner(t) -> None:
+        for page in ('home', 'list', 'task', 'history', 'help'):
+            with t.subTest('the keys of a form scroll it', page=page):
+                ret = await t.rows_of(page, 'ctrl+down', 'ctrl+up', 'J')
+                t.assertEqual(ret, ['banner_down', 'banner_up', None])
+
+    async def rows_of(t, page: str, *keys: str) -> list[str | None]:
+        """The action that each of `keys` starts on a page, or None."""
+        steps, _ = PAGES[page]
+        app = table_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press(*(key_of(step) for step in steps))
+            found = {
+                key: each.binding.id
+                for key, each in app.screen.active_bindings.items()
+            }
+
+        return [found.get(key) for key in keys]
+
+    async def test_history(t) -> None:
+        for label, key, expected in (
+            ('this key opens it', 'K', ['home', 'task', 'history']),
+            ('the old key opens nothing', 'i', ['home', 'task']),
+        ):
+            with t.subTest(label, key=key):
+                app = table_app(t, t.source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await pilot.press('down', 'right', key)
+                    await unchanged(pilot)
+                    ret = pages(app)
+
+                t.assertEqual(ret, expected)
+
+    async def test_read_again(t) -> None:
+        for page in ('home', 'list', 'task', 'history'):
+            for label, key, expected in (
+                ('this key reads it', 'ctrl+l', READ),
+                ('the old key does nothing', 'r', ''),
+            ):
+                with t.subTest(label, page=page, key=key):
+                    ret = await t.said_after(page, key)
+                    t.assertEqual(ret, expected)
+        for key in ('ctrl+l', 'r'):
+            with t.subTest('the help has neither key', key=key):
+                ret = await t.said_after('help', key)
+                t.assertEqual(ret, '')
+
+    async def said_after(t, page: str, *keys: str) -> str:
+        """The message row of a page after `keys`."""
+        steps, _ = PAGES[page]
+        app = table_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press(*(key_of(step) for step in steps), *keys)
+            await unchanged(pilot)
+            return painted(app, '#message').strip()
+
+    async def test_read_source(t) -> None:
+        for page in ('home', 'list', 'task', 'history'):
+            for name in ('e', 'edit'):
+                with t.subTest('a page reads it', page=page, name=name):
+                    ret = await t.said_after(page, ':', *name, 'enter')
+                    t.assertEqual(ret, READ)
+        # A form and the help show no line that a new read can change.
+        for page in ('help', 'line of a form'):
+            for name in ('e', 'edit'):
+                with t.subTest('it does nothing here', page=page, name=name):
+                    ret = await t.said_after(page, ':', *name, 'enter')
+                    t.assertEqual(
+                        ret, f"On this screen, ':{name}' does nothing."
+                    )
 
     def test_names(t) -> None:
         for key in names(*TABLE):

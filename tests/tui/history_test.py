@@ -56,7 +56,7 @@ class HistoryPaneTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             page, action = app.screen, action_of(app.screen, 'history')
             # A second key can arrive below the new screen.
             for _ in range(2):
@@ -430,7 +430,7 @@ class HistoryPaneTests(IsolatedAsyncioTestCase):
         start = after_real_keys()
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             # The second key opens the history while the program ends.
             app.post_message(key_at(start, 'ctrl+q'))
             app.post_message(key_at(start + 1, 'i'))
@@ -500,7 +500,7 @@ class HistoryPaneTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('G', 'enter', 'i')
+            await pilot.press('G', 'l', 'i')
             await unchanged(pilot)
             banner = shown(app, '#message')
             depth = len(app.screen_stack)
@@ -529,7 +529,7 @@ class HistoryPaneTests(IsolatedAsyncioTestCase):
 
 async def open_history(pilot: Pilot[None]) -> None:
     """Open the history of the first task."""
-    await pilot.press('j', 'enter', 'i')
+    await pilot.press('j', 'l', 'i')
     await pilot.pause()
 
 

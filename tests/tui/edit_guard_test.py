@@ -61,7 +61,7 @@ class EditGuardTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, t.source)
 
                 async with app.run_test(size=(80, 24)) as pilot:
-                    await pilot.press('j', 'enter')
+                    await pilot.press('j', 'l')
                     for time, name in keys:
                         if name == 'escape':
                             await rest(pilot)
@@ -77,7 +77,7 @@ class EditGuardTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press('j')
-            app.post_message(key_at(monotonic() - 1, 'enter'))
+            app.post_message(key_at(monotonic() - 1, 'l'))
             await pilot.pause()
             await settled(pilot)
             painted_at = t.start
@@ -97,7 +97,7 @@ class EditGuardTests(IsolatedAsyncioTestCase):
                 counts = []
 
                 async with app.run_test(size=(80, 24)) as pilot:
-                    await pilot.press('j', 'enter')
+                    await pilot.press('j', 'l')
                     for place, name in enumerate('we were  at a cafe\n'):
                         key = 'enter' if name == '\n' else name
                         time = t.start + place * pause
@@ -115,7 +115,7 @@ class EditGuardTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             for place, name in enumerate('we ate eggs'):
                 await press_at(pilot, t.start + place, name)
                 await unchanged(pilot)
@@ -141,7 +141,7 @@ class EditGuardTests(IsolatedAsyncioTestCase):
                     app = todo_app(t, t.source)
 
                     async with app.run_test(size=(40, 10)) as pilot:
-                        await pilot.press('j', 'enter')
+                        await pilot.press('j', 'l')
                         app.post_message(Paste(text))
                         await unchanged(pilot)
                         marked = forms(app)
@@ -171,7 +171,7 @@ class EditGuardTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, t.source)
 
                 async with app.run_test(size=(40, 10)) as pilot:
-                    await pilot.press('j', 'enter')
+                    await pilot.press('j', 'l')
                     await press_at(pilot, t.start, 'e')
                     await edit(pilot)
                     # Only a key ends the wait of an Enter here.
@@ -193,7 +193,7 @@ class EditGuardTests(IsolatedAsyncioTestCase):
         ret = []
 
         async with app.run_test(size=(200, 24)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             await press_at(pilot, t.start, 'e')
             form = app.screen
             await edit(pilot)

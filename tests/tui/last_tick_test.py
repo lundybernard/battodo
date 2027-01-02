@@ -14,6 +14,7 @@ from .closes import (
     after_real_keys,
     no_burst_time,
     no_quiet_time,
+    press_with_pause,
     settled,
     unchanged,
     written,
@@ -60,7 +61,9 @@ class LastTickTests(IsolatedAsyncioTestCase):
                         app = todo_app(t, t.source)
 
                         async with app.run_test(size=size) as pilot:
-                            await pilot.press('j', 'enter', 'space')
+                            await press_with_pause(
+                                pilot, 'j', 'l', 'k', 'j', 'space'
+                            )
                             await settled(pilot)
                             text = ' '.join(shown(app, '#question').split())
                             # No other key confirms.
@@ -90,7 +93,9 @@ class LastTickTests(IsolatedAsyncioTestCase):
                     app = todo_app(t, source)
 
                     async with app.run_test(size=size) as pilot:
-                        await pilot.press('j', 'enter', 'space')
+                        await press_with_pause(
+                            pilot, 'j', 'l', 'k', 'j', 'space'
+                        )
                         await settled(pilot)
                         await pilot.press('y', 'y')
                         await settled(pilot)
@@ -131,7 +136,7 @@ class LastTickTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, source)
 
                 async with app.run_test(size=(200, 24)) as pilot:
-                    await pilot.press('j', 'enter', 'space')
+                    await press_with_pause(pilot, 'j', 'l', 'k', 'j', 'space')
                     await settled(pilot)
                     run_cli(['task', *args], {SOURCE_VAR: str(source)})
                     await pilot.press('y')
@@ -191,7 +196,7 @@ class LastTickTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, source)
 
                 async with app.run_test(size=(200, 24)) as pilot:
-                    await pilot.press('j', 'enter', 'space')
+                    await press_with_pause(pilot, 'j', 'l', 'k', 'j', 'space')
                     await settled(pilot)
                     write(source, 'a-list', *lines)
                     before = file_texts(source)
@@ -210,7 +215,7 @@ class LastTickTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(200, 24)) as pilot:
-            await pilot.press('j', 'enter', 'space')
+            await press_with_pause(pilot, 'j', 'l', 'k', 'j', 'space')
             await settled(pilot)
             ticked = BELOW.replace('[ ]', '[x]')
             write(t.source, 'a-list', TASK, CLOSED, ticked, TWO)
@@ -235,7 +240,7 @@ class LastTickTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, source)
 
                 async with app.run_test(size=(200, 24)) as pilot:
-                    await pilot.press('j', 'j', 'enter', 'G', 'space')
+                    await press_with_pause(pilot, 'j', 'j', 'l', 'G', 'space')
                     await settled(pilot)
                     asked = shown(app, '#question').splitlines()[:2]
                     await pilot.press('y')
@@ -250,7 +255,7 @@ class LastTickTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(200, 24)) as pilot:
-            await pilot.press('j', 'enter', 'space')
+            await press_with_pause(pilot, 'j', 'l', 'k', 'j', 'space')
             await settled(pilot)
             write(t.source, 'a-list', REPEATS, CLOSED, TWO.strip())
             await pilot.press('y')
@@ -264,7 +269,7 @@ class LastTickTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(200, 24)) as pilot:
-            await pilot.press('j', 'enter', 'j', 'space')
+            await press_with_pause(pilot, 'j', 'l', 'j', 'space')
             await settled(pilot)
             ret = shown(app, '#question').splitlines()[0]
 
@@ -276,7 +281,7 @@ class LastTickTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(200, 24)) as pilot:
-            await pilot.press('j', 'enter', 'j', 'space')
+            await press_with_pause(pilot, 'j', 'l', 'j', 'space')
             await settled(pilot)
             ret = shown(app, '#question').splitlines()[0]
 
@@ -292,7 +297,7 @@ class LastTickTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, t.source)
 
                 async with app.run_test(size=(80, 24)) as pilot:
-                    await pilot.press('j', 'enter', 'space')
+                    await press_with_pause(pilot, 'j', 'l', 'g', 'space')
                     await settled(pilot)
                     ret = shown(app, '#question').splitlines()[:3]
 
@@ -310,7 +315,7 @@ class LastTickTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(200, 24)) as pilot:
-            await pilot.press('j', 'enter', 'j')
+            await press_with_pause(pilot, 'j', 'l', 'j')
             run_cli(['task', 'st01ab', 'done'], {SOURCE_VAR: str(t.source)})
             before = written(t.source)
             await pilot.press('space')
@@ -325,7 +330,9 @@ class LastTickTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(200, 24)) as pilot:
             with SourceLock(t.source):
-                await pilot.press('j', 'enter', 'space', 'escape')
+                await press_with_pause(
+                    pilot, 'j', 'l', 'k', 'j', 'space', 'escape'
+                )
             await unchanged(pilot)
             depth = len(app.screen_stack)
             banner = shown(app, '#banner')
