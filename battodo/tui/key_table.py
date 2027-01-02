@@ -97,7 +97,9 @@ TABLE = {
         ),
     ),
     'done': Act(
-        ('d',), 'Done', 'on a task: open the form that closes it, as done'
+        ('d',),
+        'Complete',
+        'on a task: open the form that closes it, as Complete',
     ),
     'scratch': Act(
         ('x',),
@@ -106,7 +108,7 @@ TABLE = {
     ),
     'manage_subtask': Act(
         ('D',),
-        'Done subtask',
+        'Complete subtask',
         'on a task: open the form that closes the subtask under the cursor',
     ),
     'add': Act(

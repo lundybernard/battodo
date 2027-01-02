@@ -42,11 +42,11 @@ class End:
     scratch: bool = False
 
 
-# The outcomes that a form offers for a task, in their order. The keys `done`
-# and `scratch` of a task page name the rows 'done' and 'scratched', and 'open'
-# is the stored outcome of an open task: keep the three.
+# The outcomes that a form offers for a task, in their order: the states of its
+# line `outcome`. The keys of a page name these rows, and 'open' is the stored
+# outcome of an open task: keep the three.
 OUTCOMES = {
-    'done': End('done'),
+    'open': End('Open', closes=False),
+    'done': End('Complete'),
     'scratched': End('scratched', scratch=True),
-    'open': End('stays open', closes=False),
 }
