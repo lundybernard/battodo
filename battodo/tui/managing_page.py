@@ -35,7 +35,12 @@ class ManagingPage(FormPage[Managing]):
     @property
     def is_bare_scratch(self) -> bool:
         """Whether the outcome is a scratch, and no other line is changed."""
-        return self.change.end.scratch and {*self._changed} <= {'outcome'}
+        return self.change.end.scratch and self._is_bare
+
+    @property
+    def _is_bare(self) -> bool:
+        """Whether no line but the outcome is changed."""
+        return {*self._changed} <= {'outcome'}
 
     @property
     def save_question(self) -> str:
@@ -49,8 +54,24 @@ class ManagingPage(FormPage[Managing]):
 
     @property
     def leave(self) -> LeaveLines:
-        """What the form says of a leave: a shown close is not saved yet."""
-        raise NotImplementedError
+        """What the form says of a leave: a shown close is not saved yet.
+
+        After a save that can have closed the task, no line says that it did,
+        or that it did not.
+        """
+        if self.change.unsure:
+            return LeaveLines(
+                said(HEADINGS['unsure_leave']),
+                said(HEADINGS['unsure_refused']),
+                quit=said(HEADINGS['unsure_quit']),
+            )
+        if self.change.end.closes and self._is_bare:
+            return LeaveLines(
+                said(HEADINGS['leave_close']),
+                said(HEADINGS['close_not_saved']),
+                HEADINGS['close_left'],
+            )
+        return super().leave
 
     @property
     def _row(self) -> str:
@@ -134,6 +155,8 @@ class ManagingPage(FormPage[Managing]):
 
         A message without a question takes the place of the last one.
         """
+        if outcome.unsure:
+            return self._with(replace(self.change, asked=None, unsure=True))
         if outcome.asks is None:
             return self.unasked()
         return super().after(outcome)

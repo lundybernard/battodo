@@ -7,7 +7,7 @@ stored text can start the row with one.
 from unittest import IsolatedAsyncioTestCase, TestCase
 from unittest.mock import Mock
 
-from battodo.tui import form_page, forms, key_path, question_screen, task_pane
+from battodo.tui import form_page, key_path, question_screen, task_pane
 from battodo.tui.key_table import COMMANDS, TABLE
 from battodo.tui.labels import HEADINGS
 from tests.pinned_keys import quick_tick
@@ -26,7 +26,7 @@ PAGES = (
 )
 TEXTS = (
     *HEADINGS.values(),
-    forms._AGAIN,
+    form_page._LEAVE_AGAIN,
     key_path._QUIT_AGAIN,
     *(page.save_again(':') for page in PAGES),
     form_page._NO_TITLE,

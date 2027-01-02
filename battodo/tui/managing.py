@@ -148,9 +148,12 @@ class Managing:
         return text
 
     def stored_text(self, name: str) -> str:
-        """What the line with this name holds before a change."""
+        """What the line with this name holds before a change.
+
+        The task is open until a save, also where the form opens at a close.
+        """
         if name in OWN:
-            return {'outcome': self.start, 'date': self.today}.get(name, '')
+            return {'outcome': 'open', 'date': self.today}.get(name, '')
         text: str = getattr(self.edit.stored, name)
         return text
 

@@ -194,6 +194,7 @@ class LeaveLines(NamedTuple):
 
 _NO_TITLE = 'a title is needed: type one, then press {save}'
 _NO_NOTE = 'a note is needed: type one, then press {save}'
+_LEAVE_AGAIN = 'press {leave} again to drop what you typed'
 NO_CHANGE = 'no change to save: change a field, or press {leave} to go back'
 
 
@@ -244,7 +245,7 @@ class FormPage(ABC, Generic[C]):
     @property
     def leave(self) -> LeaveLines:
         """What the form says of a leave that drops a change."""
-        raise NotImplementedError
+        return LeaveLines(said(_LEAVE_AGAIN), said(HEADINGS['form_not_saved']))
 
     @property
     def fields(self) -> tuple[Field, ...]:

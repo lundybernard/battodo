@@ -296,7 +296,8 @@ class KeyPath:
 
     def _quit_or_ask(self, name: str) -> None:
         """Quit by the key `name`, or ask for it again after a change."""
-        hint = _QUIT_AGAIN.format(key=shown_key(name))
+        again = _QUIT_AGAIN.format(key=shown_key(name))
+        hint = self._view.page.leave.quit or again
         if self._question.gives_up('quit', hint):
             self._view.quit()
 
