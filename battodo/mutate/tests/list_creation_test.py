@@ -15,6 +15,9 @@ class ListCreationTests(TestCase):
         t.source = Mock(spec=list_creation.TodoSource)
         t.source.path = Path('/a-source')
         t.source.states = {}
+        t.source.journal = Mock(
+            spec=['path', 'unreadable'], path='a-journal', unreadable=''
+        )
         t.lc = ListCreation(
             t.source,
             'a-list',
@@ -109,6 +112,19 @@ class ListCreationTests(TestCase):
                 t.lc._refuse()
 
             t.assertIs(unimported.exception, refusal)
+
+        with t.subTest('a journal with unreadable lines'):
+            t.source.journal.unreadable = '2, 5'
+
+            with t.assertRaises(list_creation.RefusalError) as caught:
+                t.lc._refuse()
+
+            t.assertEqual(
+                str(caught.exception),
+                "the list 'a-list' is not created; a create reads the "
+                'journal, and these lines of a-journal are unreadable: 2, 5',
+            )
+            t.assertIsNone(caught.exception.field)
 
         with t.subTest('a name that no list file can have'):
             names_a_list.return_value = False
