@@ -82,6 +82,16 @@ order, as `FORMATS` in `battodo/cli/options.py` and `PERIODS` in
 or data at run time, lists in sorted order. The message reads
 `unknown <thing> <value!r>; choose one of <list>` in both cases.
 
+### An open choice in the terminal UI follows Neovim
+
+Where a design or control choice of the terminal UI is open, do what Neovim
+does: in the keys, the `:` commands, the modes, and the layout. Keep the keys
+for a user who does not know vim, such as the arrows, `enter` and `space`,
+beside the vim keys.
+
+**Why:** a user who knows vim finds each part where that user expects it, and
+the project does not invent a convention of its own.
+
 ### A named intermediate is a property
 
 Inside a class, a value that is computed from the object's state and then
