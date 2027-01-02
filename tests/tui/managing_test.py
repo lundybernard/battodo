@@ -8,7 +8,6 @@ from textual.pilot import Pilot
 
 from battodo.lib import get_history
 from battodo.tui.app import TodoApp
-from battodo.tui.form_field import FormRow
 from battodo.tui.form_table import OUTCOMES, End
 from battodo.tui.forms import FormScreen
 from tests.environment import NOW
@@ -16,7 +15,15 @@ from tests.sources import file_texts, source_dir, write
 
 from .apps import painted, shown, todo_app
 from .closes import unchanged, written
-from .form_fields import forms, labels, manage, no_burst, send, typed
+from .form_fields import (
+    form_rows,
+    forms,
+    labels,
+    manage,
+    no_burst,
+    send,
+    typed,
+)
 from .tick_test import events
 
 SESSION = 'battodo.tui.session'
@@ -522,14 +529,14 @@ async def open_form(pilot: Pilot[None]) -> None:
 
 async def put(pilot: Pilot[None], **texts: str) -> None:
     """Put each of `texts` in the line of the form that it names."""
-    for row in pilot.app.screen.query(FormRow):
+    for row in form_rows(pilot.app):
         row.fill(texts.get(row.field.name, row.text))
     await pilot.pause()
 
 
 def note(app: TodoApp) -> list[str]:
     """The text of the line of the note."""
-    rows = app.screen.query(FormRow)
+    rows = form_rows(app)
     return [row.text for row in rows if row.field.name == 'note']
 
 

@@ -24,6 +24,7 @@ from .closes import (
 from .form_fields import (
     fill,
     focused,
+    form_rows,
     forms,
     in_field,
     labels,
@@ -90,7 +91,7 @@ class SubtaskFormTests(IsolatedAsyncioTestCase):
                     target = shown(app, '#target')
                     texts = [
                         [rendered(part)[0] for part in row.children]
-                        for row in app.screen.query('FormRow')
+                        for row in form_rows(app)
                     ]
                     edits = in_field(app)
                     screen = painted(app, 'FormScroll')

@@ -23,7 +23,16 @@ from .closes import (
     unchanged,
     until,
 )
-from .form_fields import added, edit, focused, forms, in_field, rest, typed
+from .form_fields import (
+    added,
+    edit,
+    focused,
+    form_rows,
+    forms,
+    in_field,
+    rest,
+    typed,
+)
 
 WRITER = """\
 Writer
@@ -86,7 +95,7 @@ class FormScreenTests(IsolatedAsyncioTestCase):
             await pilot.press('o')
             rows = [
                 [rendered(part)[0].strip() for part in row.children]
-                for row in app.screen.query('FormRow')
+                for row in form_rows(app)
             ]
             fields = app.screen.query('FormField')
             heights = [field.outer_size.height for field in fields]

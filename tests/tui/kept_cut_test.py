@@ -25,6 +25,7 @@ from .apps import shown, todo_app
 from .closes import key_at, unchanged, until
 from .command_guard_test import FORM
 from .command_line_test import state
+from .form_fields import form_rows
 from .form_screen_test import LOST
 from .kept_fields import (
     GAP,
@@ -429,5 +430,5 @@ def warned(*args: Any, **given: Any) -> TaskReceipt:
 
 def typed_title(app: App[None]) -> str:
     """The text of the first field."""
-    text: str = app.screen.query('FormRow').first().text  # type: ignore
+    text: str = form_rows(app).first().text
     return text

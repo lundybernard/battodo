@@ -30,6 +30,7 @@ from .form_fields import (
     edit,
     fill,
     focused,
+    form_rows,
     forms,
     in_field,
     labels,
@@ -90,7 +91,7 @@ class EditFormTests(IsolatedAsyncioTestCase):
                     target = shown(app, '#target')
                     rows = [
                         [rendered(part)[0].strip() for part in row.children]
-                        for row in app.screen.query('FormRow')
+                        for row in form_rows(app)
                     ]
                     texts, focus = typed(app), focused(app)
                     edits = in_field(app)
