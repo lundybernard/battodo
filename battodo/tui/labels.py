@@ -147,6 +147,17 @@ HEADINGS = {
     'unsure_history_quit': (
         'A save has no known result. See the history. {quit_and_drop} quits.'
     ),
+    # The same three for a new task of a list.
+    'unsure_list_leave': (
+        'A save has no known result. Look at the list. {leave} again drops '
+        'the form.'
+    ),
+    'unsure_list_refused': (
+        'A save has no known result. Look at the list. {leave} goes back.'
+    ),
+    'unsure_list_quit': (
+        'A save has no known result. Look at the list. {quit_and_drop} quits.'
+    ),
     'undone': 'The edit of {label} is undone. {redo} redoes it.',
     'redone': 'The edit of {label} is redone. {undo} undoes it.',
     'no_undo': 'This form has no edit to undo.',

@@ -189,8 +189,8 @@ saved. If another line is changed too, the form gives the hints of any other
 changed form, and the page says nothing. If the state is `Open` and you changed
 no other line, the first `escape` or `q` goes back. If an error hides whether a
 save is done, each of these hints, and each hint of a quit, says that the result
-is not known. Look at the task then, or at the history of a subtask for its
-note, before you save again.
+is not known. Look at the task then, at the history of a subtask for its note,
+or at the list for a new task, before you save again.
 
 On the line of the state, `→` or `l` and `←` or `h` choose, and `enter` does
 not. A close counts for the day in the field of the date. A note and details go
