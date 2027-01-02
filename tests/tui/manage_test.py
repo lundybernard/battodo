@@ -323,6 +323,14 @@ class ManageWordsTests(IsolatedAsyncioTestCase):
                 {'attrs': 'cost=4.50'},
                 "details are added to 'A task'",
             ),
+            (
+                'a note for a later day, as a week date',
+                {'note': 'Later', 'date': '2026-W51-5'},
+                (
+                    "a note is added to 'A task', recorded for 2026-12-18, a "
+                    'day that lies ahead'
+                ),
+            ),
         ):
             with t.subTest(label):
                 line = '- [ ] A task [ID:ab12cd]'

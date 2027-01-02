@@ -34,7 +34,6 @@ class OutlineLineManagingTests(TestCase):
                 t.edit,
                 subtasks=2,
                 added='2026-07-01',
-                start='scratched',
                 today='2026-08-05',
                 outcome='scratched',
                 date='2026-08-05',
@@ -73,8 +72,6 @@ class ManagingSubtaskPageTests(TestCase):
                 'list_name',
                 'subtasks',
                 'end',
-                'date',
-                'today',
                 'text',
                 'stored_text',
             ],
@@ -84,8 +81,6 @@ class ManagingSubtaskPageTests(TestCase):
             list_name='a-list',
             subtasks=2,
             end=Mock(spec=['closes'], closes=True),
-            date='2026-08-04',
-            today='2026-08-05',
             text=lambda name: 'done' if name == 'outcome' else 'new',
             stored_text=lambda name: 'old',
         )
@@ -115,12 +110,7 @@ class ManagingSubtaskPageTests(TestCase):
 
     def test_lack(t) -> None:
         only_open = 'Due changes only a subtask that stays open'
-        no_day = 'Date is the day of a close, and the subtask stays open'
-        for closes, expected in (
-            (True, Lack('due', only_open)),
-            (False, Lack('date', no_day)),
-        ):
-            with t.subTest(closes=closes):
-                t.change.end.closes = closes
-                ret = t.page.lack
-                t.assertEqual(ret, expected)
+
+        ret = t.page.lack
+
+        t.assertEqual(ret, Lack('due', only_open))

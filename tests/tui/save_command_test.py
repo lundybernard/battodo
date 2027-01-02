@@ -23,7 +23,7 @@ from .form_command_test import CLOSE, EDIT, LINES, TEXT
 from .form_fields import no_burst, typed
 from .last_subtask_form_test import CLOSED, QUESTION, TWO
 from .outline_test import TASK, THREE
-from .stray_save_test import ASKS, NO_CHANGE
+from .stray_save_test import ASKS
 from .tick_test import press_at
 
 CLOCK = 'battodo.tui.fresh_screen.monotonic'
@@ -32,6 +32,9 @@ SAVE_AGAIN = 'enter saves.'
 NO_TITLE = 'a title is needed: type one, then press ctrl+s'
 WAIT = 'Wait 1 second without a key, then press ctrl+s again.'
 CUT = 'The command did not run: a key came too soon. Press : to type it again.'
+DAY_ALONE = (
+    'Date alone is no change: change another field, or press escape to go back'
+)
 
 
 class DropCommandTests(IsolatedAsyncioTestCase):
@@ -264,7 +267,11 @@ class SaveCommandTests(IsolatedAsyncioTestCase):
             ('an empty title', (*EDIT, *erased), NO_TITLE),
             ('a new task without a title', ('o', 'escape', *no_day), NO_TITLE),
             ('a bad date', (*EDIT, *no_day), ''),
-            ('a task that stays open', (*CLOSE, 'l', 'l'), NO_CHANGE),
+            (
+                'a day alone for a task that stays open',
+                (*CLOSE, 'l', 'l', *no_day),
+                DAY_ALONE,
+            ),
         ):
             expected = await t.after(*keys, 'ctrl+s')
             for command in SAVES:
@@ -382,7 +389,6 @@ class CloseCommandTests(IsolatedAsyncioTestCase):
         # belong to a text for another window. Each key comes after a pause.
         done = f"done? {SAVE_AGAIN} Task: 'A task'"
         scratch = f"scratched? {SAVE_AGAIN} Task: 'A task'"
-        stays = f"stays open? {SAVE_AGAIN} Task: 'A task'"
         step = f"done? {SAVE_AGAIN} Subtask: 'One'"
         for label, text, line in (
             ('a close', 'd:x', None),
@@ -398,7 +404,6 @@ class CloseCommandTests(IsolatedAsyncioTestCase):
             ('a command that goes up', 'e:x\nd:x', done),
             ('a scratch', 'x:x', scratch),
             ('a scratch by the outcome', 'dl:x', scratch),
-            ('a letter before a change of the outcome', 'dzll:x', stays),
         ):
             with t.subTest(label):
                 t.source = three_steps(t)
@@ -428,7 +433,7 @@ class CloseCommandTests(IsolatedAsyncioTestCase):
                 shows = (0, f'{command}  {line}', '')
                 t.assertEqual((first, stands), shows[:2])
                 t.assertEqual(held, [shows])
-                t.assertEqual(last, 0 if line == stays else 1)
+                t.assertEqual(last, 1)
 
     async def test_pause_before(t) -> None:
         # The letter does not count 2 seconds before the `:`.

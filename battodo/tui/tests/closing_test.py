@@ -218,7 +218,8 @@ class ClosingTests(TestCase):
                     f"'A task' can be closed or not: {reason}; look at the "
                     'task before you repeat the change'
                 )
-                t.assertEqual(ret, Outcome(False, 'a-list', (message,)))
+                expected = Outcome(False, 'a-list', (message,), unsure=True)
+                t.assertEqual(ret, expected)
 
     def test_after_write(t) -> None:
         for label, due, warnings, messages in (

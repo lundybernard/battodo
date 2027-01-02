@@ -265,9 +265,11 @@ class ManageLineGuardTests(IsolatedAsyncioTestCase):
 
     async def test_tick_after_space(t) -> None:
         quick_tick(t)
+        # The form goes back at once where the task stays open.
+        stays = ('l', 'l', 'escape')
         for page, ((opens,), below) in PAGES.items():
             for label, task, between in (
-                ('a form opens', '- [ ] A task [ID:ab12cd]', ('escape',)),
+                ('a form opens', '- [ ] A task [ID:ab12cd]', stays),
                 ('no form opens', '- [ ] A task', ()),
             ):
                 with t.subTest(page, label=label):

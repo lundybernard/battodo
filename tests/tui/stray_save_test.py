@@ -90,6 +90,24 @@ class StraySaveTests(IsolatedAsyncioTestCase):
 
                 t.assertEqual(ret, 1)
 
+    async def test_refused_leave(t) -> None:
+        # The line of an `escape` names the key that saves, so that key does
+        # not ask again.
+        for key, expected in (('q', (0, ASKS)), ('escape', (1, ''))):
+            with t.subTest(key=key):
+                source = close_source(t)
+                app = todo_app(t, source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await t.press(pilot, (0, 'j'), (0.25, 'd'), (0.5, key))
+                    await t.press(pilot, (1, 'ctrl+s'))
+                    first = (len(written(source)), shown(app, '#message'))
+                    await t.press(pilot, (1.5, 'ctrl+s'))
+                    second = len(written(source))
+
+                t.assertEqual(first, expected)
+                t.assertEqual(second, 1)
+
     async def test_field(t) -> None:
         note = ((0.5, 'j'), (0.75, 'j'), (1, 'enter'))
         types = ((1.125, 'a'), (1.25, 'b'), (1.375, 'c'))

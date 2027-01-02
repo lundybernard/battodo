@@ -177,17 +177,32 @@ A `d` on a task opens the form that closes it, with the outcome `done`, and an
 `x` opens the same form with `scratched`. Both keys work on the page of a task,
 and on the line of a task on the home screen and in a list. A `space` does the
 same as a `d` on such a line, and on the page of a task without a subtask. To
-complete a task and change nothing else, press `d` and then `ctrl+s`. On the
-line of the outcome, `→` or `l` and `←` or `h` choose, and `enter` does not. A
-close counts for the day in the field of the date. A note and details go into
-the record of the close. If you typed a letter that did nothing in the two
+complete a task and change nothing else, press `d` and then `ctrl+s`. Until
+that save, an `escape` or a `q` keeps the form open, and the message row says
+that the close is not saved, and names the keys. An `escape` after that hint of
+`escape` goes back without the close, and the page says that the close is not
+saved. If another line is changed too, the form gives the hints of any other
+changed form, and the page says nothing. If you choose `stays open` and change
+no other line, the first `escape` or `q` goes back. If an error hides whether a
+save closed the task, each of these hints, and each hint of a quit, says that
+the result is not known. Look at the task then, before you save again.
+
+On the line of the outcome, `→` or `l` and `←` or `h` choose, and `enter` does
+not. A close counts for the day in the field of the date. A note and details go
+into the record of the close. If you typed a letter that did nothing in the two
 seconds before `ctrl+s`, the form asks you to press `ctrl+s` again, because the
-letter can be a part of a text for another window.
+letter can be a part of a text for another window. A `q` that keeps the form
+open is such a letter.
 
 The third outcome, `stays open`, closes nothing. It saves a new due date, a new
-repeat, a note or details. The form refuses a new due date or repeat together
-with a close, because these are two records. Save the change first, and then
-close the task.
+repeat, a note or details, as one record. The record counts for the day in the
+field of the date, so you can save a change days after it happened. A note alone
+is recorded as a note, and any other change as an update. An update that holds
+only a new due date or a new repeat shows on the history page of the task under
+its day, and the command `history` does not list it. A day alone is no change,
+and the form does not save it. The form refuses a new due date or repeat
+together with a close, because these are two records. Save the change first, and
+then close the task.
 
 If another program changed the task after the form showed it, `ctrl+s` writes
 nothing. The top of the screen names each changed value that the form shows,
@@ -210,10 +225,11 @@ from a line, the home screen or the list stays, with the cursor on the next
 line. The page of a repeating task stays, and the top shows the new due date and
 the old one. On the home screen and in a list, the cursor stays on such a task.
 For a task that stays open, the top names the changed fields, and says that a
-note or details are added. The screens stay in use while the UI writes, and a
-quit waits for the end of the write. If the write has a warning, an error, or
-the next date of a repeating task for you, the UI shows it and stays open. A
-write that never returns leaves no key that ends the program.
+note or details are added. It names the day as it does for a close. The screens
+stay in use while the UI writes, and a quit waits for the end of the write. If
+the write has a warning, an error, or the next date of a repeating task for you,
+the UI shows it and stays open. A write that never returns leaves no key that
+ends the program.
 
 The form of a new task shows the list that gets the task, and the name that the
 record gets. On the home screen, this is the list under the cursor. An `o`
@@ -294,9 +310,10 @@ in the message row goes, so its key asks again. A question that shows above the
 form stays in view.
 
 If you changed a field, the first `ctrl+c` or `ctrl+q` does not quit. The form
-says that a change is not saved, and a second press quits without it. A key
-that you hold counts as one press, so wait a second before you press the same
-key again. After this hint, a `ctrl+c` or a `ctrl+q` quits, and an `escape`
+that closes a task asks too while `done` or `scratched` shows. The form says
+that a change is not saved, and a second press quits without it. A key that you
+hold counts as one press, so wait a second before you press the same key again.
+After this hint, a `ctrl+c` or a `ctrl+q` quits, and an `escape`
 on a line shows the hint of `escape`. After the hint of `escape`, only an
 `escape` goes back, and a `ctrl+c` or a `ctrl+q` shows the hint of a quit. A
 change from one hint to the other keeps your text. Any other key takes the hint
@@ -437,18 +454,20 @@ command and press `enter`:
 | `:q!` or `:qa!` | quit, and drop a change |
 | `:h` or `:help` | show the keys of the page |
 
-`:q` quits on every page and in every form. If something in the form is changed,
-`:q` leaves the form open, and the message row names the command that drops the
-change: `:q!`, which asks nothing. No command drops a change and goes back: a
-second `escape` does. `:h` shows the help of the form, and does not change the
-form.
+`:q` quits on every page and in every form. If something in the form is
+changed, `:q` leaves the form open, and the message row names the command that
+drops the change: `:q!`, which asks nothing. In the form that closes a task,
+the outcome `done` or `scratched` is such a change from the start. No command
+drops a change and goes back: a second `escape` does. `:h` shows the help of
+the form, and does not change the form.
 
-`:x` and `:wq` do what `ctrl+s` does in the form, with the same refusals and the
-same questions. A form without a change goes back, and btodo writes nothing. The
-form that closes a task needs no change: `:x` closes the task with the outcome
-that shows. A page has nothing to save or to drop, so there `:x` and `:wq` do
-what the key `q` does, and `:q!` does what `:q` does. `:w` does nothing on a
-page, and says so.
+`:x` and `:wq` do what `ctrl+s` does in the form, with the same refusals and
+the same questions. A form without a change goes back, and btodo writes
+nothing. In the form that closes a task, `:x` closes the task if `done` or
+`scratched` shows, also if you changed no line. If `stays open` shows and you
+changed no other line, `:x` goes back, and btodo writes nothing. A page has
+nothing to save or to drop, so there `:x` and `:wq` do what the key `q` does,
+and `:q!` does what `:q` does. `:w` does nothing on a page, and says so.
 
 `:w` saves in the same way, and the form of an edit then stays open. The top of
 the screen names each saved field with its new text, and the message row says

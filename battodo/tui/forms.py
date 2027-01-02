@@ -33,8 +33,6 @@ from .page_message import PageBelow
 from .page_screen import KeyFooter
 from .session import Session
 
-_AGAIN = 'press {leave} again to drop what you typed'
-
 
 class FormScreen(CommandScreen):
     """The form of `page`, for a change to what the screen `below` shows.
@@ -337,8 +335,9 @@ class FormScreen(CommandScreen):
         self._message_row.say(hint)
 
     def action_leave(self) -> None:
-        """Go back, or ask for a second key before a typed text goes."""
-        if self._question.gives_up('leave', said(_AGAIN)):
+        """Go back, or ask for a second key before a change goes."""
+        if self._question.gives_up('leave', self._filled.leave.question):
+            self._below.say_next(self._filled.leave.left)
             self.dismiss()
 
     def dismiss(self, result: None = None) -> AwaitComplete:
@@ -352,7 +351,7 @@ class FormScreen(CommandScreen):
 
     def action_leave_unchanged(self) -> None:
         """Go back, but only without a change: the key asks no question."""
-        self._go_unchanged(self.dismiss, 'form_not_saved')
+        self._go_unchanged(self.dismiss, self._filled.leave.refusal)
 
     def action_quit_and_drop(self) -> None:
         """Quit without a question, unless a key follows at once."""
@@ -361,7 +360,8 @@ class FormScreen(CommandScreen):
     def action_save_and_leave(self) -> None:
         """Send the form as the save key does, or go back without a change.
 
-        A form that btodo can write without a change, such as a close, is sent.
+        An edit that only puts spaces around the title is no change of the
+        rows, and it is sent.
         """
         if not self._rows.is_changed and self._filled.lack:
             self._key_wait.hold(self.dismiss)
@@ -389,7 +389,8 @@ class FormScreen(CommandScreen):
 
         A command is no answer to the question of that key.
         """
-        self._go_unchanged(self.quit, 'quit_refused')
+        refusal = self.page.leave.quit or said(HEADINGS['quit_refused'])
+        self._go_unchanged(self.quit, refusal)
 
     def quit(self) -> None:
         """End the program. The keys that still wait do nothing."""
@@ -397,14 +398,16 @@ class FormScreen(CommandScreen):
         self.app.call_next(self.app.action_quit)
 
     def _go_unchanged(self, go: Callable[[], object], refusal: str) -> None:
-        """Do `go`, or show the row `refusal`: a change is not saved.
+        """Do `go`, or say `refusal`: a change is not saved.
 
-        The refusal of a command in the help shows with the changed rows.
+        The refusal of a command in the help shows with the changed rows. A
+        refused letter did nothing, so it can be a part of a text.
         """
         if not self._rows.is_changed:
             go()
             return
-        self._say(said(HEADINGS[refusal]))
+        self.note_stray(self._keys.last_time)
+        self._say(refusal)
         if self._help.is_open:
             self.show_rows()
 

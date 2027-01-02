@@ -43,7 +43,8 @@ class End:
 
 
 # The outcomes that a form offers for a task, in their order. The keys `done`
-# and `scratch` of a task page name the rows 'done' and 'scratched': keep both.
+# and `scratch` of a task page name the rows 'done' and 'scratched', and 'open'
+# is the stored outcome of an open task: keep the three.
 OUTCOMES = {
     'done': End('done'),
     'scratched': End('scratched', scratch=True),

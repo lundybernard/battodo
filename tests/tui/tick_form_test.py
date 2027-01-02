@@ -195,12 +195,20 @@ class QuickTickTests(IsolatedAsyncioTestCase):
     async def test_tick_after_form(t) -> None:
         start = after_real_keys()
         for label, opens, keys in (
-            ('the form of a subtask', ('j', 'enter'), ('D', 'escape')),
-            ('the form of the task', ('j', 'enter'), ('d', 'escape')),
+            (
+                'the form of a subtask',
+                ('j', 'enter'),
+                ('D', 'l', 'l', 'escape'),
+            ),
+            (
+                'the form of the task',
+                ('j', 'enter'),
+                ('d', 'l', 'l', 'escape'),
+            ),
             (
                 'the form of a line of the home page',
                 ('j',),
-                ('space', 'escape', 'enter'),
+                ('space', 'l', 'l', 'escape', 'enter'),
             ),
         ):
             with t.subTest(label):

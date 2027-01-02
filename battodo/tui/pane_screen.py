@@ -73,6 +73,9 @@ class PaneScreen(Screen[None]):
         *(bound(row, f"act('{row}')") for row in _ROWS),
     ]
 
+    # What a form that closes leaves for the message row.
+    _next_line = ''
+
     def __init__(self, session: Session, pane: _Pane) -> None:
         super().__init__()
         self._session = session
@@ -143,6 +146,13 @@ class PaneScreen(Screen[None]):
         if self._line_pane:
             self._message_row.clear()
         self.show()
+        if self._next_line:
+            self._message_row.say(self._next_line)
+            self._next_line = ''
+
+    def say_next(self, line: str) -> None:
+        """Show `line` in the message row when the page shows again."""
+        self._next_line = line
 
     def show(self) -> None:
         """Show the page of the last read."""

@@ -49,12 +49,12 @@ class Managing:
     added : str or None
         The entry day of the task. A close of a repeating task rewrites it,
         also where the next due date is the old one.
-    start, today : str
-        The outcome and the day that the form shows at first.
+    today : str
+        The day that the form shows at first.
     outcome : str
         The name of a row of `OUTCOMES`.
     date, note, attrs : str
-        The raw texts for the record. `date` is the day of a close.
+        The raw texts for the record. `date` is the day of the record.
     before : Mapping[str, str]
         What the form showed of the task before the last read.
     above : tuple[str, ...]
@@ -65,12 +65,13 @@ class Managing:
     asked : Closing or None
         The close of a last subtask that the form asked about: the next save
         confirms it.
+    unsure : bool
+        Whether nobody knows if a save of the form closed the task.
     """
 
     edit: Edit
     subtasks: int
     added: str | None
-    start: str
     today: str
     outcome: str
     date: str
@@ -81,6 +82,7 @@ class Managing:
     above: tuple[str, ...] = field(default=(), compare=False)
     others: int = field(default=0, compare=False)
     asked: Closing | None = field(default=None, compare=False)
+    unsure: bool = field(default=False, compare=False)
 
     @classmethod
     def of_task(
@@ -97,11 +99,11 @@ class Managing:
         outcome : str
             The name of a row of `OUTCOMES`.
         today : str
-            The day of a close that the user does not date.
+            The day of a record that the user does not date.
         """
         edit = Edit.of_task(list_name, task)
         subtasks = len(task.open_subtasks)
-        return cls(edit, subtasks, task.added, outcome, today, outcome, today)
+        return cls(edit, subtasks, task.added, today, outcome, today)
 
     def over(self, list_name: str, task: TaskNode) -> 'Managing':
         """The same request for the task as another read holds it.
@@ -145,9 +147,12 @@ class Managing:
         return text
 
     def stored_text(self, name: str) -> str:
-        """What the line with this name holds before a change."""
+        """What the line with this name holds before a change.
+
+        The task is open until a save, also where the form opens at a close.
+        """
         if name in OWN:
-            return {'outcome': self.start, 'date': self.today}.get(name, '')
+            return {'outcome': 'open', 'date': self.today}.get(name, '')
         text: str = getattr(self.edit.stored, name)
         return text
 
@@ -370,7 +375,7 @@ class Managing:
             open after the write.
         """
         if not self.end.closes:
-            summary = self._summary(receipt)
+            summary = f'{self._summary(receipt)}{self._recorded(today)}'
             return Outcome(True, self.list_name, receipt.warnings, summary)
         parent = reopened(self.asked) if reopened and self.asked else None
         outcome = self.closing.after_write(
@@ -395,8 +400,13 @@ class Managing:
         names = ' and '.join(_ADDED[name] for name in self._given)
         return f'{names} {"are" if self.given_attrs else "is"} added'
 
+    def _recorded(self, today: str) -> str:
+        """The words for the day of an update or a note, if not `today`."""
+        day = self._other_day(today)
+        return f', recorded{day}' if day else ''
+
     def _other_day(self, today: str) -> str:
-        """The words for the day of a close, if it is not `today`."""
+        """The words for the day of the record, if it is not `today`."""
         if self._day == today:
             return ''
         ahead = ', a day that lies ahead' if self._day > today else ''
@@ -404,7 +414,7 @@ class Managing:
 
     @property
     def _day(self) -> str:
-        """The day of a close in the form that `today` has."""
+        """The day of the record in the form that `today` has."""
         return str(parse_date(self.date))
 
 
