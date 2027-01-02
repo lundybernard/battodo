@@ -64,7 +64,7 @@ class TodoApp(App[None]):
         Binding(','.join(TABLE['quit'].fixed), 'quit'),
     ]
     # The screen that asked for the last write.
-    _asker: AskingPage
+    _asker: AskingPage | FormScreen
     # Whether the user quit while a write ran.
     _quits = False
     # Whether each key after the one that saved a form is an Enter that comes
@@ -190,9 +190,9 @@ class TodoApp(App[None]):
 
         A form gives its keys here too: they do not pass `on_key`.
         """
-        # An Enter in a form, such as one after its save, opens no page. A
-        # command is a text, with the Enter that ends it. The key of a tick
-        # manages the task of a line, so no tick follows it at once.
+        # A key in a form is a text, also a `j`, which moves the cursor on a
+        # page. A command is a text, with the Enter that ends it. The key of a
+        # tick manages the task of a line, so no tick follows it at once.
         ticks = key.key in names('tick')
         manages = (
             ticks
@@ -398,7 +398,7 @@ class TodoApp(App[None]):
         counts.
         """
         last = self._last_key
-        opens = names('tick', 'done', 'scratch', 'manage_subtask')
+        opens = names('update', 'tick', 'done', 'scratch', 'manage_subtask')
         follows = self._command_page or (
             last and last.is_printable and last.key not in opens
         )
@@ -484,7 +484,9 @@ class TodoApp(App[None]):
         self._command_enter = None
         self._start(event.screen, event.work)
 
-    def _start(self, screen: AskingPage, work: Callable[[], Outcome]) -> None:
+    def _start(
+        self, screen: AskingPage | FormScreen, work: Callable[[], Outcome]
+    ) -> None:
         """Start the write that `screen` asked for."""
         self._asker = screen
         screen.show()

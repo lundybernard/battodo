@@ -17,6 +17,7 @@ from .closes import (
     after_real_keys,
     no_quiet_time,
     no_text_pause,
+    press_with_pause,
     unchanged,
     written,
 )
@@ -54,7 +55,7 @@ MOVED = (
     'the list changed, and the cursor stands on another subtask: look at it, '
     'then press E again.'
 )
-OPEN = ('j', 'enter', 'j', 'E')
+OPEN = ('j', 'l', 'j', 'E')
 
 
 class EditSubtaskTests(IsolatedAsyncioTestCase):
@@ -103,7 +104,7 @@ class EditSubtaskTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(40, 10)) as pilot:
-            await pilot.press('j', 'enter', 'E')
+            await pilot.press('j', 'l', 'E')
             lines = painted(app, 'FormScroll').splitlines()
 
         t.assertEqual(
@@ -153,7 +154,7 @@ class EditSubtaskTests(IsolatedAsyncioTestCase):
                     app = todo_app(t, t.source)
 
                     async with app.run_test(size=size) as pilot:
-                        await pilot.press('j', 'enter', 'j')
+                        await pilot.press('j', 'l', 'j')
                         write(t.source, 'a-list', *lines)
                         await pilot.press('r', 'E')
                         await unchanged(pilot)
@@ -358,7 +359,7 @@ class EditSubtaskTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, source)
 
                 async with app.run_test(size=size) as pilot:
-                    await pilot.press('j', 'enter', 'j', 'j')
+                    await pilot.press('j', 'l', 'j', 'j')
                     app.screen.query_one('#task').scroll_end(animate=False)
                     await pilot.pause()
                     await pilot.pause()
@@ -377,7 +378,7 @@ class EditSubtaskTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(200, 24)) as pilot:
             with SourceLock(t.source):
-                await pilot.press('j', 'enter', 'j', 'space', 'E')
+                await press_with_pause(pilot, 'j', 'l', 'j', 'space', 'E')
                 banner = shown(app, '#banner')
             await unchanged(pilot)
             ret = forms(app)
@@ -405,7 +406,7 @@ class EditSubtaskGuardTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, t.source)
 
                 async with app.run_test(size=(80, 14)) as pilot:
-                    await pilot.press('j', 'enter', 'j')
+                    await pilot.press('j', 'l', 'j')
                     write(t.source, 'a-list', TASK, steps[0], *steps[2:])
                     await press_at(pilot, t.start, 'r')
                     if scrolls:
@@ -435,7 +436,7 @@ class EditSubtaskGuardTests(IsolatedAsyncioTestCase):
         paste.time = t.start
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             app.post_message(paste)
             await press_at(pilot, t.start + 0.0625, 'E')
             await unchanged(pilot)

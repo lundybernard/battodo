@@ -25,6 +25,7 @@ from .closes import (
     key_at,
     no_burst_time,
     no_quiet_time,
+    press_with_pause,
     unchanged,
     until,
     written,
@@ -38,8 +39,8 @@ from .shipped_keys_test import PAGES, key_of
 STEPS = {
     'home': (),
     'list': ('enter',),
-    'task': ('j', 'enter'),
-    'history': ('j', 'enter', 'i'),
+    'task': ('j', 'l'),
+    'history': ('j', 'l', 'i'),
 }
 
 
@@ -59,7 +60,7 @@ class HelpPaneTests(IsolatedAsyncioTestCase):
                 (
                     'Help: home screen',
                     'j/↓     move down',
-                    'l/→/⏎   open the list or the task',
+                    'l/→     open the list or the task',
                     'J       scroll a long message at the top down',
                     'q       on the home screen: say how to quit',
                     '^q/^c   quit. While text is selected, ctrl+c copies it',
@@ -69,7 +70,7 @@ class HelpPaneTests(IsolatedAsyncioTestCase):
                 'list',
                 (
                     'Help: list',
-                    'l/→/⏎      open the list or the task',
+                    'l/→        open the list or the task',
                     'h/←/esc/q  go back',
                 ),
             ),
@@ -141,11 +142,11 @@ class HelpPaneTests(IsolatedAsyncioTestCase):
         app = table_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter', 'f1')
+            await pilot.press('j', 'l', 'f1')
             ret = shown(app, '#help').splitlines()
 
         for line in (
-            'x          on a task: open the form that closes it, as done',
+            'x          on a task: open the form that closes it, as Complete',
             'd          on a task: open the form that closes it, as scratched',
             'r/f5       read the source again',
         ):
@@ -202,7 +203,7 @@ class HelpPaneTests(IsolatedAsyncioTestCase):
         app = table_app(t, t.source)
 
         async with app.run_test(size=(80, 40)) as pilot:
-            await pilot.press('j', 'enter', '?')
+            await pilot.press('j', 'l', '?')
             ret = help_lines(app)
 
         t.assertIn(':up/:u/:q!/:qa!  go away', ret)
@@ -213,7 +214,7 @@ class HelpPaneTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 40)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             page = type(app.screen)
             t.enterContext(patch.object(page, 'command_help', block))
             await pilot.press('?')
@@ -249,7 +250,7 @@ class HelpPaneTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, t.source)
 
                 async with app.run_test(size=(80, 8)) as pilot:
-                    await pilot.press('j', 'enter', 'j', 'j')
+                    await pilot.press('j', 'l', 'j', 'j')
                     page, line = app.screen, under_cursor(app)
                     place = page.query_one('#task').scroll_offset.y
                     await pilot.press('?')
@@ -269,7 +270,7 @@ class HelpPaneTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             page = app.screen
             # A second key can arrive below the new screen, or below the page
             # that the first one shows again.
@@ -289,7 +290,7 @@ class HelpPaneTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter', '?')
+            await pilot.press('j', 'l', '?')
             before, view = shown(app, '#help'), app._session.view
             for key in ('j', 'space', 'd', 'x', 'o', 'e', 'E', 'i', 'r'):
                 await pilot.press(key)
@@ -312,7 +313,7 @@ class HelpPaneTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(120, 24)) as pilot:
             with SourceLock(t.source):
-                await pilot.press('j', 'enter', 'space', '?')
+                await press_with_pause(pilot, 'j', 'l', 'g', 'space', '?')
                 opened, progress = pages(app)[-1], shown(app, '#banner')
             await unchanged(pilot)
             ret = shown(app, '#banner')
@@ -353,7 +354,8 @@ class HelpPaneTests(IsolatedAsyncioTestCase):
         t.assertEqual((down, up, first), (1, 0, 0))
         t.assertGreater(last, 1)
         t.assertEqual(
-            end[-2:],
+            # The scrollbar can stand behind a line.
+            [line.rstrip(' ▇') for line in end[-2:]],
             [
                 ':h/:help         show the keys of',
                 '                 the page',
@@ -364,7 +366,7 @@ class HelpPaneTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 12)) as pilot:
-            await pilot.press('j', 'enter', '?')
+            await pilot.press('j', 'l', '?')
             text = app.screen.query_one('TextScroll')
             page = text.size.height
             ret = []
@@ -381,7 +383,7 @@ class HelpPaneTests(IsolatedAsyncioTestCase):
             app = table_app(t, t.source)
 
             async with app.run_test(size=(80, 12)) as pilot:
-                await pilot.press('j', 'enter', '?')
+                await pilot.press('j', 'l', '?')
                 text = app.screen.query_one('TextScroll')
                 page, lines = text.size.height, shown(app, '#help')
                 ret = []
@@ -409,42 +411,42 @@ class HelpPaneTests(IsolatedAsyncioTestCase):
         for label, drag, widths, expected in (
             (
                 'a whole line that wraps',
-                ((0, 16), (37, 18)),
+                ((0, 19), (37, 21)),
                 [40],
                 (
                     'o       open the form of a new task, or on a task that '
                     'of a new subtask'
                 ),
             ),
-            ('a part of one row', ((8, 24), (11, 24)), [40], 'list'),
+            ('a part of one row', ((8, 27), (11, 27)), [40], 'list'),
             (
                 'across a wrap',
-                ((15, 9), (10, 10)),
+                ((15, 12), (10, 13)),
                 [40],
                 'a long message at the top',
             ),
             (
                 'across two lines of the text',
-                ((8, 10), (13, 11)),
+                ((8, 13), (13, 14)),
                 [40],
                 'top down\nK       scroll',
             ),
-            ('the last row', ((0, 32), (37, 32)), [40], 'ctrl+c copies it'),
+            ('the last row', ((0, 35), (37, 35)), [40], 'ctrl+c copies it'),
             (
                 'to a place behind the end of a row',
-                ((8, 25), (37, 26)),
+                ((8, 28), (37, 29)),
                 [40],
                 'show the keys of the page, or go back from them',
             ),
             (
                 'rows that are gone from a wider screen',
-                ((8, 23), (37, 24)),
+                ((8, 26), (37, 27)),
                 [40, 80],
                 '',
             ),
             (
                 'from a place behind the end of a narrower row',
-                ((60, 11), (10, 12)),
+                ((60, 12), (10, 13)),
                 [80, 40],
                 ' top',
             ),
@@ -461,7 +463,7 @@ class HelpPaneTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press('j')
-            app.post_message(key_at(monotonic(), 'enter'))
+            app.post_message(key_at(monotonic(), 'l'))
             # The key arrives before the page of the task shows its lines.
             await until(lambda: pages(app)[-1] == 'task')
             app.post_message(key_at(monotonic(), 'question_mark'))
@@ -487,7 +489,7 @@ class HelpPaneTests(IsolatedAsyncioTestCase):
             app = todo_app(t, t.source)
 
             async with app.run_test(size=(80, 24)) as pilot:
-                await pilot.press('j', 'enter', 'space')
+                await press_with_pause(pilot, 'j', 'l', 'g', 'space')
                 question = app.screen
                 await pilot.press('?')
                 await unchanged(pilot)

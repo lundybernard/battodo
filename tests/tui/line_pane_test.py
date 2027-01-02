@@ -164,6 +164,30 @@ class LinePanesTests(TestCase):
                     ret = pane.opened(None)
                     t.assertEqual(ret, expected)
 
+    def test_updated(t) -> None:
+        for pane in t.panes:
+            with t.subTest(pane.kind, updated='a task'):
+                t.task_page.managing.reset_mock()
+                # The list can show other lines before the message arrives.
+                t.lines.line = LIST_LINE
+
+                ret = pane.updated(TASK_LINE)
+
+                t.assertEqual(ret, Request(ManageAsked, t.managing))
+                t.task_page.managing.assert_called_once_with(
+                    'open', '2026-01-02'
+                )
+                t.assertIs(t.new_TaskPage.call_args.args[1], KEY)
+
+            with t.subTest(pane.kind, updated='a list'):
+                ret = pane.updated(LIST_LINE)
+                t.assertIsInstance(ret, ListPane)
+
+            with t.subTest(pane.kind, updated='no line'):
+                t.lines.line = None
+                ret = pane.updated(None)
+                t.assertEqual(ret, NO_LINE)
+
     def test_every_list(t) -> None:
         for every_list, line in (
             (True, 'Every list shows.'),
@@ -213,7 +237,17 @@ class LinePanesTests(TestCase):
                         and each.asked is ManageAsked
                 }  # fmt: skip
 
-                t.assertEqual(ret, set(pane.forms))
+                # The list of the page gives the line to the key of an update.
+                t.assertEqual({*ret, 'update'}, set(pane.forms))
+
+            for label, line in (('a list', LIST_LINE), ('no line', None)):
+                with t.subTest(pane.kind, under_the_cursor=label):
+                    t.lines.line = line
+
+                    forms = pane.forms
+
+                    t.assertNotIn('update', forms)
+                    t.lines.line = TASK_LINE
 
     def test_show(t) -> None:
         static = t.new_Static.return_value

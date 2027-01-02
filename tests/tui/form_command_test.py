@@ -39,12 +39,12 @@ TEXT, CHOICE = ('i', 'x', 'escape'), ('l',)
 # below it.
 LINES = {
     'a new task': (('o', 'escape'), TEXT, HOME),
-    'a new subtask': (('j', 'enter', 'o', 'escape'), TEXT, TASK_PAGE),
-    'an edit of a task': (('j', 'enter', 'e'), TEXT, TASK_PAGE),
-    'an edit of a subtask': (('j', 'enter', 'E'), TEXT, TASK_PAGE),
-    'a note': (('j', 'enter', 'n', 'escape'), TEXT, TASK_PAGE),
-    'the close of a task': (('j', 'enter', 'd'), CHOICE, TASK_PAGE),
-    'the close of a subtask': (('j', 'enter', 'D'), CHOICE, TASK_PAGE),
+    'a new subtask': (('j', 'l', 'o', 'escape'), TEXT, TASK_PAGE),
+    'an edit of a task': (('j', 'l', 'e'), TEXT, TASK_PAGE),
+    'an edit of a subtask': (('j', 'l', 'E'), TEXT, TASK_PAGE),
+    'a note': (('j', 'l', 'n', 'escape'), TEXT, TASK_PAGE),
+    'the close of a task': (('j', 'l', 'd'), CHOICE, TASK_PAGE),
+    'the close of a subtask': (('j', 'l', 'D'), CHOICE, TASK_PAGE),
 }
 # The name of an action is no command.
 NO_COMMANDS = ('foo', 'qfoo', 'Q', ' q', 'dismiss', 'leave_unchanged')
@@ -56,7 +56,13 @@ ASKS_TO_QUIT = (
     '',
     'a change is not saved: press ctrl+q again to quit without it',
 )
-EDIT, CLOSE = ('j', 'enter', 'e'), ('j', 'enter', 'd')
+EDIT, CLOSE = ('j', 'l', 'e'), ('j', 'l', 'd')
+# The keys that take the change away which a form shows at first: the outcome
+# of a close. After them, the task stays open.
+STAYS_OPEN = {
+    'the close of a task': ('left',),
+    'the close of a subtask': ('left',),
+}
 
 
 class FormCommandTests(IsolatedAsyncioTestCase):
@@ -120,7 +126,7 @@ class FormCommandTests(IsolatedAsyncioTestCase):
         no_burst(t)
         for text in (*NO_COMMANDS, *LATER):
             line = f"Unknown command ':{text}'. {SEE}"
-            for steps in (EDIT, CLOSE):
+            for steps in (EDIT, (*CLOSE, 'left')):
                 with t.subTest(text, steps=steps):
                     app = todo_app(t, t.source)
 
@@ -338,7 +344,7 @@ class FormCommandTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, t.source)
 
                 async with app.run_test(size=(200, 24)) as pilot:
-                    await pilot.press('j', 'enter')
+                    await pilot.press('j', 'l')
                     first = await t.press(pilot, (0, 'D'), (0.25, 'ctrl+s'))
                     ret = await t.press(pilot, *keys)
 
@@ -517,10 +523,11 @@ class FormCommandTests(IsolatedAsyncioTestCase):
     async def test_quit_all(t) -> None:
         no_burst(t)
         for form, (steps, change, below) in LINES.items():
+            unchanged_form = (*steps, *STAYS_OPEN.get(form, ()))
             for text in (':q', ':qa'):
                 with t.subTest(form, label='unchanged', text=text):
-                    ret = await t.after(*steps, *text, 'enter')
-                    key = await t.after(*steps, 'ctrl+q')
+                    ret = await t.after(*unchanged_form, *text, 'enter')
+                    key = await t.after(*unchanged_form, 'ctrl+q')
 
                     t.assertEqual(ret.code, 0)
                     t.assertEqual(ret, key)
@@ -568,10 +575,11 @@ class FormCommandTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press(*CLOSE)
+            # The task stays open, so the form has no change yet.
+            await pilot.press(*CLOSE, 'left')
             # The second save ends the wait of the first one.
             saves = ['ctrl+s'] * 2
-            for n, key in enumerate([*keys_of(':qa\nl'), *saves]):
+            for n, key in enumerate([*keys_of(':qa\nh'), *saves]):
                 app.post_message(key_at(t.start + 2 * n, key))
             await unchanged(pilot)
 
@@ -581,8 +589,8 @@ class FormCommandTests(IsolatedAsyncioTestCase):
     async def test_key_after_quit_key(t) -> None:
         # Each key arrives before the program handles the first one.
         for label, keys in (
-            ('a save', ('ctrl+q', 'l', 'ctrl+s', 'ctrl+s')),
-            ('a key that goes back', ('ctrl+q', 'escape')),
+            ('a save', ('ctrl+q', 'ctrl+q', 'l', 'ctrl+s', 'ctrl+s')),
+            ('a key that goes back', ('ctrl+q', 'ctrl+q', 'escape')),
         ):
             with t.subTest(label):
                 t.source = source_dir(t)
@@ -615,7 +623,7 @@ class FormCommandTests(IsolatedAsyncioTestCase):
                 time = after_real_keys()
 
                 async with app.run_test(size=(80, 24)) as pilot:
-                    await pilot.press(*CLOSE)
+                    await pilot.press(*EDIT)
                     for gap, key in zip(gaps, keys_of(f'{text}\n\n')):
                         time += gap
                         await press_at(pilot, time, key)
@@ -630,7 +638,7 @@ class FormCommandTests(IsolatedAsyncioTestCase):
             pauses = (0, 1, 1, 1, 0.001, 0.001, 0.08)
 
             async with app.run_test(size=(80, 24)) as pilot:
-                await pilot.press(*CLOSE)
+                await pilot.press(*EDIT)
                 for pause, key in zip(pauses, keys_of(':z\n:qa\n')):
                     time += pause
                     await press_at(pilot, time, key)

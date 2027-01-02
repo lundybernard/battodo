@@ -101,7 +101,7 @@ class LastSubtaskFormTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, source)
 
                 async with app.run_test(size=(200, 24)) as pilot:
-                    await manage(t, pilot, 'j', 'enter', 'G', 'D')
+                    await manage(t, pilot, 'j', 'l', 'G', 'D')
                     await send(pilot)
                     first = (pages(app)[2:], shown(app, '#banner'))
                     before = written(source)
@@ -122,7 +122,7 @@ class LastSubtaskFormTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(200, 24)) as pilot:
-            await manage(t, pilot, 'j', 'enter', 'D')
+            await manage(t, pilot, 'j', 'l', 'D')
             await put(pilot, outcome='scratched')
             await send(pilot)
             ret = (pages(app), shown(app, '#banner'))
@@ -156,7 +156,7 @@ class LastSubtaskFormTests(IsolatedAsyncioTestCase):
                 ret = []
 
                 async with app.run_test(size=(200, 24)) as pilot:
-                    await manage(t, pilot, 'j', 'enter', 'D')
+                    await manage(t, pilot, 'j', 'l', 'D')
                     await send(pilot)
                     question = shown(app, '#banner')
                     run_cli(
@@ -192,7 +192,7 @@ class LastSubtaskFormTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, source)
 
                 async with app.run_test(size=(200, 24)) as pilot:
-                    await manage(t, pilot, 'j', 'enter', 'D')
+                    await manage(t, pilot, 'j', 'l', 'D')
                     await send(pilot)
                     for texts in changes:
                         await put(pilot, **texts)
@@ -222,16 +222,16 @@ class LastSubtaskFormTests(IsolatedAsyncioTestCase):
         t.enterContext(patch('battodo.tui.keys.REPEAT', 0.0))
         drop = ('escape', 'escape')
         for label, change, texts, keys, asked, expected in (
-            ('escape', [], {}, ('escape',), QUESTION, ''),
+            ('escape', [], {}, drop, QUESTION, ''),
             (
                 'a question taken back',
                 [],
                 {},
-                ('right', 'left', 'escape'),
+                ('right', 'left', *drop),
                 QUESTION,
                 '',
             ),
-            ('another writer', rename, {}, ('escape',), renamed, ''),
+            ('another writer', rename, {}, drop, renamed, ''),
             ('a refusal', [], {'date': 'no day'}, drop, refused, refused),
         ):
             with t.subTest(label):
@@ -240,7 +240,7 @@ class LastSubtaskFormTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, source)
 
                 async with app.run_test(size=(200, 24)) as pilot:
-                    await manage(t, pilot, 'j', 'enter', 'D')
+                    await manage(t, pilot, 'j', 'l', 'D')
                     if change:
                         run_cli(change, {SOURCE_VAR: str(source)})
                     await put(pilot, **texts)
@@ -270,7 +270,7 @@ class LastSubtaskFormTests(IsolatedAsyncioTestCase):
                 ret = []
 
                 async with app.run_test(size=(200, 24)) as pilot:
-                    await manage(t, pilot, 'j', 'enter', 'D')
+                    await manage(t, pilot, 'j', 'l', 'D')
                     await send(pilot)
                     await pilot.press(*keys)
                     await unchanged(pilot)
@@ -290,7 +290,7 @@ class LastSubtaskFormTests(IsolatedAsyncioTestCase):
         ret = []
 
         async with app.run_test(size=(200, 24)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             for keys in (
                 ((0, 'D'), (1, 'ctrl+s')),
                 ((3, 'ctrl+s'), (3.03125, 'j')),
@@ -342,7 +342,7 @@ class LastSubtaskFormTests(IsolatedAsyncioTestCase):
                 ret = []
 
                 async with app.run_test(size=(200, 24)) as pilot:
-                    await pilot.press('j', 'enter')
+                    await pilot.press('j', 'l')
                     for time, key in ((0, 'D'), *keys):
                         await press_at(pilot, start + time, key)
                         await unchanged(pilot)
@@ -369,7 +369,7 @@ class LastSubtaskFormTests(IsolatedAsyncioTestCase):
                 ret = []
 
                 async with app.run_test(size=(200, 24)) as pilot:
-                    await manage(t, pilot, 'j', 'enter', 'D')
+                    await manage(t, pilot, 'j', 'l', 'D')
                     await send(pilot)
                     # Another writer puts a group above the subtask.
                     write(source, 'a-list', A_TASK, CLOSED, line, f'  {TWO}')
@@ -392,7 +392,7 @@ class LastSubtaskFormTests(IsolatedAsyncioTestCase):
         counts = []
 
         async with app.run_test(size=(200, 24)) as pilot:
-            await manage(t, pilot, 'j', 'enter', 'D')
+            await manage(t, pilot, 'j', 'l', 'D')
             # The question shows one second after the first save.
             for time in (0, 1.875, 2.875):
                 await press_at(pilot, start + time, 'ctrl+s')

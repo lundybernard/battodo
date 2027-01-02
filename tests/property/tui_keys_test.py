@@ -1,6 +1,5 @@
 """Property tests for the guards of the keys of the terminal UI."""
 
-from itertools import pairwise
 from unittest import TestCase
 
 from hypothesis import given
@@ -99,10 +98,7 @@ def is_guarded(noted: list[tuple[str, int, str]]) -> bool:
     Each key has its name, its time in eighths of a second, and its screen.
     """
     _, now, page = noted[-1]
-    kinds = kinds_of(noted)
-    follows = kinds[-1:] == ['opener'] or (
-        kinds[-1:] == ['move'] and noted[-2][2] == page
-    )
+    follows = kinds_of(noted)[-1:] == ['move'] and noted[-2][2] == page
     pauses = noted[-2:][0][1] < now
     return follows and pauses and not hurries(noted)
 
@@ -118,12 +114,8 @@ def hurries(noted: list[tuple[str, int, str]]) -> bool:
 
 
 def kinds_of(noted: list[tuple[str, int, str]]) -> list[str]:
-    """What each key before the last is: a text, a move, or an opener."""
+    """What each key before the last is: a text or a move."""
     return [
-        'opener'
-        if key[0] == 'enter' and key[2] != after[2]
-        else 'move'
-        if key[0] in ('space', *CURSOR_KEYS)
-        else 'text'
-        for key, after in pairwise(noted)
+        'move' if name in ('space', *CURSOR_KEYS) else 'text'
+        for name, _, _ in noted[:-1]
     ]

@@ -59,6 +59,11 @@ class Outcome:
     renewed : Change or None
         The change without a new text, for the task as the write left it. Only
         the edit of a task that is still open has one.
+    unsure : bool
+        Whether nobody knows if the write is done: the error can follow it.
+    leave_row : str
+        The start of the name of each row in `HEADINGS` for a leave after an
+        unknown result. The rows name the place that shows the write.
     """
 
     written: bool
@@ -70,6 +75,8 @@ class Outcome:
     stays: bool = False
     asks: Change | None = None
     renewed: Change | None = None
+    unsure: bool = False
+    leave_row: str = 'unsure'
 
     @property
     def notices(self) -> tuple[str, ...]:
@@ -99,26 +106,37 @@ def refusal_text(error: Exception) -> str:
     return f'{prefix}{error_text(error)}'
 
 
-def unsure_text(
-    added: str, title: str, error: Exception, place: str = 'the task'
-) -> str:
-    """The message of an error that can follow the write of an addition.
+def unsure_record(
+    list_name: str,
+    added: str,
+    title: str,
+    error: Exception,
+    *,
+    is_subtask: bool,
+) -> Outcome:
+    """The outcome of an error that can follow the write of a record.
 
     Parameters
     ----------
+    list_name : str
+        The raw name of the list that holds the task.
     added : str
         The words for what the write adds to the journal.
     title : str
         The raw title of the task.
     error : Exception
         The error.
-    place : str
-        The words for the page that shows the addition.
+    is_subtask : bool
+        Whether the task is a subtask. Only its history shows its records.
     """
-    return (
+    place, row = 'the task', 'unsure'
+    if is_subtask:
+        place, row = 'the history of the subtask', 'unsure_history'
+    message = (
         f'{added} on {quoted(title)} can be in the journal or not: '
         f'{error_text(error)}; look at {place} before you send the form again'
     )
+    return Outcome(False, list_name, (message,), unsure=True, leave_row=row)
 
 
 def field_word(field: str) -> str:

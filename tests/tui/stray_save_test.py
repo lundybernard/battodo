@@ -41,7 +41,7 @@ class StraySaveTests(IsolatedAsyncioTestCase):
         for page, opens, text in (
             ('the home page', ('j',), 'fix the'),
             ('a list', ('enter',), 'fix the'),
-            ('a task', ('j', 'enter'), 'fd the'),
+            ('a task', ('j', 'l'), 'fd tab'),
         ):
             with t.subTest(page):
                 source = close_source(t)
@@ -89,6 +89,24 @@ class StraySaveTests(IsolatedAsyncioTestCase):
                     ret = len(written(source))
 
                 t.assertEqual(ret, 1)
+
+    async def test_refused_leave(t) -> None:
+        # The line of an `escape` names the key that saves, so that key does
+        # not ask again.
+        for key, expected in (('q', (0, ASKS)), ('escape', (1, ''))):
+            with t.subTest(key=key):
+                source = close_source(t)
+                app = todo_app(t, source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await t.press(pilot, (0, 'j'), (0.25, 'd'), (0.5, key))
+                    await t.press(pilot, (1, 'ctrl+s'))
+                    first = (len(written(source)), shown(app, '#message'))
+                    await t.press(pilot, (1.5, 'ctrl+s'))
+                    second = len(written(source))
+
+                t.assertEqual(first, expected)
+                t.assertEqual(second, 1)
 
     async def test_field(t) -> None:
         note = ((0.5, 'j'), (0.75, 'j'), (1, 'enter'))
@@ -174,7 +192,7 @@ class StraySaveTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, source)
 
                 async with app.run_test(size=(80, 24)) as pilot:
-                    await pilot.press('j', 'enter', 'e')
+                    await pilot.press('j', 'l', 'e')
                     await fill(pilot, f'{title} [b]task[/b]')
                     for time, key in keys:
                         app.post_message(key_at(t.start + time, key))
@@ -191,7 +209,7 @@ class StraySaveTests(IsolatedAsyncioTestCase):
         keys = ((0, 'e'), (0.25, 't'), (0.5, 'ctrl+s'))
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             await t.press(pilot, *keys)
             ret = (len(written(source)), shown(app, '#message'))
 

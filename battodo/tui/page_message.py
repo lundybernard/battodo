@@ -116,9 +116,15 @@ class AskingPage(Protocol):
     def follow(self, outcome: Outcome) -> None:
         """Go to what a write changed."""
 
+    def say_next(self, line: str) -> None:
+        """Show `line` when the page shows again."""
+
 
 class PageBelow(Protocol):
     """The page below a form, as the form reads it."""
+
+    def say_next(self, line: str) -> None:
+        """Show `line` when the page shows again."""
 
     def follow(self, outcome: Outcome) -> None:
         """Go to what a write changed."""

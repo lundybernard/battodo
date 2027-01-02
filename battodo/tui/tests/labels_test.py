@@ -30,7 +30,7 @@ class LabelsTests(TestCase):
             'added': 'Added',
             'description': 'Description',
             'text': 'Note',
-            'outcome': 'Outcome',
+            'outcome': 'State',
             'date': 'Date',
             'note': 'Note',
             'attrs': 'Details',
@@ -67,9 +67,9 @@ class HeadingsTests(TestCase):
             'new_note': 'New note',
             'edit_task': 'Edit task',
             'edit_subtask': 'Edit subtask',
-            'manage_task': 'Manage task',
+            'manage_task': 'Update task',
             'manage_subtask': (
-                'Manage subtask. Nothing opens a scratched one again.'
+                'Update subtask. Nothing opens a scratched one again.'
             ),
             'history': 'History',
             'subtask_history': 'History of the subtask',
@@ -136,6 +136,50 @@ class HeadingsTests(TestCase):
             ),
             'quit_refused': (
                 'A change is not saved. {quit_and_drop} quits without it.'
+            ),
+            'leave_close': (
+                'The close is not saved. {save} saves it, {leave} again '
+                'goes back.'
+            ),
+            'close_not_saved': (
+                'The close is not saved. {save} saves it, {leave} goes back.'
+            ),
+            'close_left': 'The close is not saved.',
+            'unsure_leave': (
+                'A save has no known result. Look at the task. {leave} again '
+                'drops the form.'
+            ),
+            'unsure_refused': (
+                'A save has no known result. Look at the task. {leave} goes '
+                'back.'
+            ),
+            'unsure_quit': (
+                'A save has no known result. Look at the task. '
+                '{quit_and_drop} quits.'
+            ),
+            'unsure_history_leave': (
+                'A save has no known result. See the history. {leave} again '
+                'drops the form.'
+            ),
+            'unsure_history_refused': (
+                'A save has no known result. See the history. {leave} goes '
+                'back.'
+            ),
+            'unsure_history_quit': (
+                'A save has no known result. See the history. '
+                '{quit_and_drop} quits.'
+            ),
+            'unsure_list_leave': (
+                'A save has no known result. Look at the list. {leave} again '
+                'drops the form.'
+            ),
+            'unsure_list_refused': (
+                'A save has no known result. Look at the list. {leave} goes '
+                'back.'
+            ),
+            'unsure_list_quit': (
+                'A save has no known result. Look at the list. '
+                '{quit_and_drop} quits.'
             ),
             'undone': 'The edit of {label} is undone. {redo} redoes it.',
             'redone': 'The edit of {label} is redone. {undo} undoes it.',

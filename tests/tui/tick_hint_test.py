@@ -44,7 +44,7 @@ class TickHintTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter', 'a', 'space')
+            await pilot.press('j', 'l', 'a', 'space')
             on_page = shown(app, '#message')
             await pilot.press('escape')
             ret = (len(app.screen_stack), shown(app, '#message'))
@@ -57,7 +57,7 @@ class TickHintTests(IsolatedAsyncioTestCase):
         ret = []
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l', 'g')
             for time, name in (
                 (0.0, ' '),
                 (2.0, 'a'),
@@ -83,7 +83,7 @@ class TickHintTests(IsolatedAsyncioTestCase):
         ret = []
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             for time, name in (
                 (0.0, 'a'),
                 (0.5, ' '),
@@ -121,7 +121,7 @@ class TickHintTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(200, 24)) as pilot:
-            await pilot.press('j', 'enter', 'j')
+            await pilot.press('j', 'l', 'j')
             write(t.source, 'a-list', TASK, one, three)
             write(t.source, 'b-list', two.strip())
             await press_at(pilot, t.start, ' ')
@@ -138,7 +138,7 @@ class TickHintTests(IsolatedAsyncioTestCase):
         paste.time = t.start
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             app.post_message(paste)
             await press_at(pilot, t.start + 0.125, ' ')
             await unchanged(pilot)
@@ -153,7 +153,8 @@ class TickHintTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press('j')
-            app.post_message(key_at(monotonic() - 1, 'enter'))
+            app.post_message(key_at(monotonic() - 1, 'l'))
+            app.post_message(key_at(monotonic() - 1, 'g'))
             await pilot.pause()
             await settled(pilot)
             painted_at = t.start
@@ -174,7 +175,7 @@ class TickHintTests(IsolatedAsyncioTestCase):
         ret = []
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l', 'g')
             for time, key in enumerate((' ', *'oeEnNdxD', 'i')):
                 await press_at(pilot, t.start + time * 3, key)
                 ret.append(pages(app))
@@ -192,7 +193,7 @@ class TickHintTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter', 'i')
+            await pilot.press('j', 'l', 'i')
             clock.return_value = t.start + 60
             await pilot.press('q')
             await press_at(pilot, t.start + 1, 'e')
@@ -209,7 +210,7 @@ class TickHintTests(IsolatedAsyncioTestCase):
                 ret = []
 
                 async with app.run_test(size=size) as pilot:
-                    await pilot.press('j', 'enter')
+                    await pilot.press('j', 'l', 'g')
                     for time, name in ((0.0, ' '), (2.0, ' '), (3.0, 'j')):
                         await press_at(pilot, t.start + time, name)
                         ret.append(' '.join(shown(app, '#banner').split()))
@@ -225,7 +226,7 @@ class TickHintTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l', 'g')
             for time, name in ((0.0, 'space'), (3.0, 'i')):
                 app.post_message(key_at(t.start + time, name))
             await pilot.pause()
@@ -245,7 +246,7 @@ class TickHintTests(IsolatedAsyncioTestCase):
         ret = []
 
         async with app.run_test(size=(40, 11)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             for time, name in ((0.0, 'a'), (0.5, ' '), (3.0, ' '), (4.0, ' ')):
                 await press_at(pilot, t.start + time, name)
                 await unchanged(pilot)
@@ -268,7 +269,7 @@ class TickHintTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, source)
 
                 async with app.run_test(size=(60, opened)) as pilot:
-                    await pilot.press('j', 'enter')
+                    await pilot.press('j', 'l', 'g')
                     await pilot.resize_terminal(60, height)
                     await pilot.pause()
                     strips = app.screen._compositor.render_strips()

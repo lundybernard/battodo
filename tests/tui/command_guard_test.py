@@ -25,6 +25,7 @@ from .closes import (
     key_at,
     keys_of,
     no_quiet_time,
+    press_with_pause,
     settled,
     unchanged,
     written,
@@ -179,7 +180,7 @@ class CommandGuardTests(IsolatedAsyncioTestCase):
                 names = {'\n': 'enter', '\x1b': 'escape', '\b': 'backspace'}
 
                 async with app.run_test(size=(80, 24)) as pilot:
-                    await pilot.press('enter', 'enter', 'space')
+                    await press_with_pause(pilot, 'enter', 'l', 'g', 'space')
                     await settled(pilot)
                     with SourceLock(source):
                         await pilot.press('y', *before)
@@ -196,7 +197,7 @@ class CommandGuardTests(IsolatedAsyncioTestCase):
             app = todo_app(t, source)
 
             async with app.run_test(size=(80, 24)) as pilot:
-                await pilot.press('j', 'enter', 'space')
+                await press_with_pause(pilot, 'j', 'l', 'g', 'space')
                 await settled(pilot)
                 with SourceLock(source):
                     await pilot.press('y', *':q')
@@ -212,7 +213,7 @@ class CommandGuardTests(IsolatedAsyncioTestCase):
             app = todo_app(t, source)
 
             async with app.run_test(size=(80, 24)) as pilot:
-                await pilot.press('enter', 'enter', 'space')
+                await press_with_pause(pilot, 'enter', 'l', 'g', 'space')
                 await settled(pilot)
                 with SourceLock(source):
                     await pilot.press('y', *':q')
@@ -227,9 +228,9 @@ class CommandGuardTests(IsolatedAsyncioTestCase):
             app = todo_app(t, t.source)
 
             async with app.run_test(size=(80, 24)) as pilot:
-                await pilot.press(*STEPS['task'])
+                await press_with_pause(pilot, *STEPS['task'])
                 with SourceLock(t.source):
-                    await pilot.press('space', *':x')
+                    await pilot.press('g', 'space', *':x')
                 await unchanged(pilot)
                 during = (pages(app), command(app), len(written(t.source)))
                 await pilot.press('enter')
@@ -257,9 +258,9 @@ class CommandGuardTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press(*STEPS['task'])
+            await press_with_pause(pilot, *STEPS['task'])
             with SourceLock(t.source):
-                await pilot.press('space', *':qa', 'enter')
+                await pilot.press('g', 'space', *':qa', 'enter')
                 during = (app.return_code, len(written(t.source)))
             await settled(pilot)
         ret = (app.return_code, len(written(t.source)))
@@ -323,7 +324,8 @@ class CommandGuardTests(IsolatedAsyncioTestCase):
         start = after_real_keys()
 
         async with app.run_test(size=(80, 24)) as pilot:
-            for time, key in ((0, 'enter'), (3, 'enter'), (6, 'space')):
+            opens = ((0, 'enter'), (3, 'l'), (5, 'g'), (6, 'space'))
+            for time, key in opens:
                 await press_at(pilot, start + time, key)
             with SourceLock(source):
                 app.post_message(key_at(start + 9, 'y'))

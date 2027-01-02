@@ -38,8 +38,8 @@ TICKED = THREE[2].replace('[ ]', '[x]')
 PAGES = {
     'home': (),
     'list': ('enter',),
-    'task': ('j', 'enter'),
-    'history': ('j', 'enter', 'i'),
+    'task': ('j', 'l'),
+    'history': ('j', 'l', 'i'),
 }
 
 
@@ -93,7 +93,7 @@ class WaitHintTests(IsolatedAsyncioTestCase):
         keys = ((0, 'E'), (0.25, 'space'))
 
         async with app.run_test(size=(200, 24)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             ret = await t.lines(pilot, '#message', keys)
             stands = app.screen.query_one('#banner').display
 
@@ -107,7 +107,8 @@ class WaitHintTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press('j')
-            await t.press(pilot, -3, 'enter')
+            await t.press(pilot, -3, 'l')
+            await t.press(pilot, -1, 'g')
             await t.press(pilot, 0, 'space')
             ret = await t.lines(pilot, '#message', keys)
             asked = (questions(app), len(written(t.source)))
@@ -126,7 +127,7 @@ class WaitHintTests(IsolatedAsyncioTestCase):
         for label, opens, keys, selector, *expected in (
             (
                 'a pause',
-                ('j', 'enter'),
+                ('j', 'l'),
                 ((0, 'r'), (0.25, 'space'), (1.25, 'space')),
                 '#message',
                 'Wait 2 seconds without a key, then pr…',
@@ -134,7 +135,7 @@ class WaitHintTests(IsolatedAsyncioTestCase):
             ),
             (
                 'a second press',
-                ('j', 'enter'),
+                ('j', 'l'),
                 ((0, 'r'), (5, 'space')),
                 '#message',
                 'Press space a second time, after 1 se…',
@@ -142,15 +143,21 @@ class WaitHintTests(IsolatedAsyncioTestCase):
             ),
             (
                 'a question',
-                ('j', 'enter', 'G', 'space'),
-                ((0, 'j'), (0.25, 'y'), (0.5, 'y')),
+                ('j', 'l'),
+                (
+                    (-3, 'G'),
+                    (-2, 'space'),
+                    (0, 'j'),
+                    (0.25, 'y'),
+                    (0.5, 'y'),
+                ),
                 '#message',
                 'Wait 1 second without a key, then pre…',
                 f'{YES} 2 keys r…',
             ),
             (
                 'a form',
-                ('j', 'enter'),
+                ('j', 'l'),
                 (
                     (0, 'o'),
                     (1, 'a'),
@@ -257,7 +264,7 @@ class WaitHintTests(IsolatedAsyncioTestCase):
         keys = ((0, 'r'), (0.25, 'space'), (3, 'j'), (6, 'space'))
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             write(t.source, 'a-list')
             ret = await t.lines(pilot, '#message', keys)
             count = len(written(t.source))
@@ -324,7 +331,7 @@ class WaitHintTests(IsolatedAsyncioTestCase):
         ret = []
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter', 'D')
+            await pilot.press('j', 'l', 'D')
             for time, name in (
                 (0, 'ctrl+s'),
                 (0.5, 'ctrl+s'),

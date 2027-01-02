@@ -66,12 +66,13 @@ TABLE = {
     'last': Act(('G',), 'Last', 'go to the last line', ('end',)),
     'page_down': Act((), 'Page down', 'move down by a page', ('pagedown',)),
     'page_up': Act((), 'Page up', 'move up by a page', ('pageup',)),
+    'update': Act(
+        ('enter',),
+        'Update',
+        'open the form that updates the task or subtask, or open the list',
+    ),
     'open': Act(
-        ('l',),
-        'Open',
-        'open the list or the task',
-        ('right', 'enter'),
-        shown=2,
+        ('l',), 'Open', 'open the list or the task', ('right',), shown=2
     ),
     'back': Act(('h', 'left', 'escape', 'q'), 'Back', 'go back', shown=2),
     # The home page has no page above it, so there `q` has an action of its own.
@@ -96,7 +97,9 @@ TABLE = {
         ),
     ),
     'done': Act(
-        ('d',), 'Done', 'on a task: open the form that closes it, as done'
+        ('d',),
+        'Complete',
+        'on a task: open the form that closes it, as Complete',
     ),
     'scratch': Act(
         ('x',),
@@ -105,7 +108,7 @@ TABLE = {
     ),
     'manage_subtask': Act(
         ('D',),
-        'Done subtask',
+        'Complete subtask',
         'on a task: open the form that closes the subtask under the cursor',
     ),
     'add': Act(
@@ -217,30 +220,30 @@ TABLE = {
 BOTTOM_ROWS = {
     'home': (
         'help',
+        'update',
         'open',
         'add',
         'done',
-        'scratch',
         'every_list',
         'read_again',
         'quit',
     ),
     'list': (
         'help',
+        'update',
         'open',
         'add',
         'done',
-        'scratch',
         'read_again',
         'back',
     ),
     'task': (
         'help',
+        'update',
         'tick',
         'edit',
         'add',
         'done',
-        'scratch',
         'history',
         'back',
     ),

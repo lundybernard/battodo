@@ -7,6 +7,7 @@ from unittest.mock import Mock, call, create_autospec, patch, sentinel
 
 from .. import key_table
 from ..form_mode import FormMode
+from ..form_page import LeaveLines
 from ..key_path import KeyPath, Role
 from ..labels import HEADINGS
 from .key_paths import a_row, key_path, pin_tables
@@ -684,6 +685,16 @@ class KeyPathTests(TestCase):
                 t.assertEqual(path._view.show_rows.call_count, shown)
 
     def test__quit_or_ask(t) -> None:
+        with t.subTest('a line of the page'):
+            t.path._view.page.leave = LeaveLines('', '', quit='a line')
+            t.path._question.gives_up.return_value = False
+
+            t.path._quit_or_ask('quit')
+
+            t.path._question.gives_up.assert_called_once_with('quit', 'a line')
+            t.path._view.quit.assert_not_called()
+
+        t.path._view.page.leave = LeaveLines('', '')
         for gives_up in (True, False):
             with t.subTest(gives_up=gives_up):
                 t.path._question.reset_mock()

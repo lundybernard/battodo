@@ -19,10 +19,20 @@ from .closes import (
     key_at,
     no_burst_time,
     no_quiet_time,
+    press_with_pause,
     unchanged,
     until,
 )
-from .form_fields import added, edit, focused, forms, in_field, rest, typed
+from .form_fields import (
+    added,
+    edit,
+    focused,
+    form_rows,
+    forms,
+    in_field,
+    rest,
+    typed,
+)
 
 WRITER = """\
 Writer
@@ -85,7 +95,7 @@ class FormScreenTests(IsolatedAsyncioTestCase):
             await pilot.press('o')
             rows = [
                 [rendered(part)[0].strip() for part in row.children]
-                for row in app.screen.query('FormRow')
+                for row in form_rows(app)
             ]
             fields = app.screen.query('FormField')
             heights = [field.outer_size.height for field in fields]
@@ -204,7 +214,7 @@ class FormScreenTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, t.source)
 
                 ret = await copied(
-                    app, ('j', 'enter', 'n'), '#target', drag, widths
+                    app, ('j', 'l', 'n'), '#target', drag, widths
                 )
 
                 t.assertEqual(ret, (expected, None))
@@ -280,7 +290,9 @@ class FormScreenTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(200, 24)) as pilot:
             with SourceLock(t.source):
-                await pilot.press('enter', 'enter', 'space', 'escape', 'o')
+                await press_with_pause(
+                    pilot, 'enter', 'l', 'g', 'space', 'escape', 'o'
+                )
                 banner = shown(app, '#banner')
             await unchanged(pilot)
             ret = forms(app)

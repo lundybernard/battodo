@@ -62,9 +62,8 @@ class TaskPaneTests(IsolatedAsyncioTestCase):
 
     async def test_open(t) -> None:
         for label, keys in (
-            ('Enter on the home screen', ['j', 'enter']),
             ('l on the home screen', ['j', 'l']),
-            ('Enter on the list screen', ['enter', 'enter']),
+            ('l on the list screen', ['enter', 'l']),
         ):
             with t.subTest(label):
                 app = todo_app(t, t.source)
@@ -90,7 +89,7 @@ class TaskPaneTests(IsolatedAsyncioTestCase):
         app = todo_app(t, source)
 
         async with app.run_test(size=(80, 40)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             ret = [
                 (line.strip(), *styles(part, y))
                 for part in app.screen.query('#task > Static')
@@ -115,7 +114,7 @@ class TaskPaneTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 40)) as pilot:
-            await pilot.press('G', 'enter')
+            await pilot.press('G', 'l')
             ret = shown(app, '#task')
 
         t.assertEqual(
@@ -134,7 +133,7 @@ class TaskPaneTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, t.source)
 
                 async with app.run_test(size=(80, 24)) as pilot:
-                    await pilot.press('enter', 'j', 'enter')
+                    await pilot.press('enter', 'j', 'l')
                     depths = [len(app.screen_stack)]
                     line = ''
                     for _ in range(3):
@@ -151,13 +150,13 @@ class TaskPaneTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 12)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             ret = {}
             for key in ('j', 'down', 'k', 'up', 'G', 'g', 'end', 'home'):
                 await pilot.press(key)
                 await pilot.pause()
                 ret[key] = scroll(app)
-            await pilot.press('enter', 'l', 'ctrl+q')
+            await pilot.press('l', 'ctrl+q')
 
         end = ret['end']
         t.assertGreater(end, 2)
@@ -180,7 +179,7 @@ class TaskPaneTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             write(t.source, 'a-list', '- [ ] A new title [ID:ab12cd]')
             await pilot.press('r')
             changed = shown(app, '#task').splitlines()[0]
@@ -214,7 +213,7 @@ class TaskPaneTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, source)
 
                 async with app.run_test(size=(80, 24)) as pilot:
-                    await pilot.press('j', 'enter')
+                    await pilot.press('j', 'l')
                     gone = [
                         await tick_in(pilot, source, written_in, back, task)
                         for written_in, back in moves
@@ -232,7 +231,7 @@ class TaskPaneTests(IsolatedAsyncioTestCase):
         app = todo_app(t, source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             ret = []
             for name in ('b', 'a', 'c'):
                 move(source, name, '- [ ] A task [ID:ab12cd]', f'  {STEP}')
@@ -259,7 +258,7 @@ class TaskPaneTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, source)
 
                 async with app.run_test(size=(80, 24)) as pilot:
-                    await pilot.press('j', 'enter')
+                    await pilot.press('j', 'l')
                     move(source, 'b', '- [ ] A task [ID:ab12cd]')
                     await pilot.press('r')
                     write(source, 'a', '- [ ] A copy [ID:ab12cd]')
@@ -285,7 +284,7 @@ class TaskPaneTests(IsolatedAsyncioTestCase):
         app = todo_app(t, source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             move(source, 'b', *task)
             await pilot.press('r', 'j', 'k', 'space')
             await settled(pilot)
@@ -344,7 +343,7 @@ class TaskPaneTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, source)
 
                 async with app.run_test(size=(80, 24)) as pilot:
-                    await pilot.press('j', 'enter')
+                    await pilot.press('j', 'l')
                     ret = []
                     for in_a, in_b, keys in (
                         ((), others, ()),
@@ -377,7 +376,7 @@ class TaskPaneTests(IsolatedAsyncioTestCase):
         app = todo_app(t, source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             page: Any = app.screen
             await pilot.press('escape')
             closing = Closing('a-list', 'st01ab', 'A step', scratch=False)
@@ -393,7 +392,7 @@ class TaskPaneTests(IsolatedAsyncioTestCase):
         app = todo_app(t, source)
 
         async with app.run_test(size=(60, 24)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             ret = shown(app, '#task')
 
         t.assertEqual(' '.join(ret.split())[:503], title)
@@ -411,7 +410,7 @@ class TaskPaneTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, source)
 
                 async with app.run_test(size=(60, 24)) as pilot:
-                    await pilot.press('j', 'enter')
+                    await pilot.press('j', 'l')
                     ret, _ = shown(app, '#task').split('Fields')
 
                 t.assertEqual(''.join(ret.split()), expected)
@@ -425,7 +424,7 @@ class TaskPaneTests(IsolatedAsyncioTestCase):
         app = todo_app(t, source)
 
         async with app.run_test(size=(60, 24)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             app.screen.query_one('#task').text_select_all()
             await pilot.press('ctrl+c')
             await unchanged(pilot)

@@ -205,7 +205,7 @@ class Edit:
             f'{self._name} can be changed or not: {error_text(error)}; look '
             'at the task before you send the form again'
         )
-        return Outcome(False, self.list_name, (message,))
+        return Outcome(False, self.list_name, (message,), unsure=True)
 
     def after_write(self, receipt: TaskReceipt) -> Outcome:
         """The outcome of a write that is done, with each of its warnings."""

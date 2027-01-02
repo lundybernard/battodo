@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from dataclasses import replace
 from typing import Any, Self
 
-from .form_page import NO_CHANGE, Field, FormPage, Lack
+from .form_page import NO_CHANGE, Field, FormPage, Lack, LeaveLines
 from .form_table import OUTCOMES
 from .key_table import said
 from .labels import HEADINGS, LABELS, mark
@@ -14,7 +14,10 @@ from .task_page import Block, Entry
 from .text import one_line
 
 _ONLY_OPEN = '{label} changes only a {kind} that stays open'
-_ONLY_CLOSED = '{label} is the day of a close, and the {kind} stays open'
+_DAY_ALONE = (
+    '{label} alone is no change: change another field, or press {leave} to go '
+    'back'
+)
 
 
 class ManagingPage(FormPage[Managing]):
@@ -35,7 +38,12 @@ class ManagingPage(FormPage[Managing]):
     @property
     def is_bare_scratch(self) -> bool:
         """Whether the outcome is a scratch, and no other line is changed."""
-        return self.change.end.scratch and {*self._changed} <= {'outcome'}
+        return self.change.end.scratch and self._is_bare
+
+    @property
+    def _is_bare(self) -> bool:
+        """Whether no line but the outcome is changed."""
+        return {*self._changed} <= {'outcome'}
 
     @property
     def save_question(self) -> str:
@@ -46,6 +54,22 @@ class ManagingPage(FormPage[Managing]):
             kind=LABELS[self.change.kind],
             task=one_line(quoted(self.change.title)),
         )
+
+    @property
+    def leave(self) -> LeaveLines:
+        """What the form says of a leave: a shown close is not saved yet."""
+        if self._unsure or not self._shows_close:
+            return super().leave
+        return LeaveLines(
+            said(HEADINGS['leave_close']),
+            said(HEADINGS['close_not_saved']),
+            HEADINGS['close_left'],
+        )
+
+    @property
+    def _shows_close(self) -> bool:
+        """Whether the form shows a close, and no other line is changed."""
+        return self.change.end.closes and self._is_bare
 
     @property
     def _row(self) -> str:
@@ -129,9 +153,8 @@ class ManagingPage(FormPage[Managing]):
 
         A message without a question takes the place of the last one.
         """
-        if outcome.asks is None:
-            return self.unasked()
-        return super().after(outcome)
+        page = super().after(outcome)
+        return page if outcome.asks else page.unasked()
 
     def unasked(self) -> Self:
         """The page without the question of a last subtask."""
@@ -144,7 +167,7 @@ class ManagingPage(FormPage[Managing]):
         """The first changed line that a close would drop without a word."""
         for name in self._changed:
             if name not in OWN:
-                return self._lack(name, _ONLY_OPEN)
+                return self._lack(name)
         return None
 
     @property
@@ -156,16 +179,21 @@ class ManagingPage(FormPage[Managing]):
                 if field.is_changed(field.text)
         )  # fmt: skip
 
-    def _lack(self, name: str, hint: str) -> Lack:
+    def _lack(self, name: str) -> Lack:
         """What the form says of a line that does not fit the outcome."""
-        text = hint.format(label=LABELS[name], kind=self.change.kind)
+        text = _ONLY_OPEN.format(label=LABELS[name], kind=self.change.kind)
         return Lack(name, text)
 
     @property
     def _lack_of_change(self) -> Lack | None:
-        """What a task that stays open does not take, or needs."""
-        if self.change.date != self.change.today:
-            return self._lack('date', _ONLY_CLOSED)
-        if not self.change.has_change:
+        """What a save lacks where the task stays open: a change."""
+        if self.change.has_change:
+            return None
+        if self.change.date == self.change.today:
             return Lack(None, said(NO_CHANGE))
-        return None
+        return Lack(None, self._day_alone)
+
+    @property
+    def _day_alone(self) -> str:
+        """What the form says of a new day without another change."""
+        return _DAY_ALONE.format(label=LABELS['date'], leave=said('{leave}'))

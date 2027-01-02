@@ -173,7 +173,7 @@ class FieldViewTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, t.source)
 
                 async with app.run_test(size=size) as pilot:
-                    await pilot.press('j', 'enter', 'e')
+                    await pilot.press('j', 'l', 'e')
                     await edit(pilot)
                     ret = [view(app)]
                     await pilot.press('x')
@@ -196,7 +196,7 @@ class FieldViewTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter', 'e')
+            await pilot.press('j', 'l', 'e')
             await edit(pilot)
             await unchanged(pilot)
             before = (view(app), tags(app))
@@ -214,7 +214,7 @@ class FieldViewTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter', 'e')
+            await pilot.press('j', 'l', 'e')
             field = app.screen.query(Input)[TAGS_PLACE]
             await pilot.click(field, offset=(3, 0))
             await unchanged(pilot)
@@ -230,7 +230,7 @@ class FieldViewTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, t.source)
 
                 async with app.run_test(size=(80, 24)) as pilot:
-                    await pilot.press('j', 'enter', 'e')
+                    await pilot.press('j', 'l', 'e')
                     await edit(pilot)
                     await pilot.press('home', 'end', *keys)
                     await pilot.resize_terminal(70, 24)
@@ -244,7 +244,7 @@ class FieldViewTests(IsolatedAsyncioTestCase):
         lefts = ('left',) * 5
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter', 'e')
+            await pilot.press('j', 'l', 'e')
             await edit(pilot)
             await pilot.press('home')
             await unchanged(pilot)

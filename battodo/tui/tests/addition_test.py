@@ -135,7 +135,14 @@ class AdditionTests(TestCase):
                     f"'A task' can be in the list 'a-list' or not: {reason}; "
                     'look at the list before you send the form again'
                 )
-                t.assertEqual(ret, Outcome(False, 'a-list', (message,)))
+                expected = Outcome(
+                    False,
+                    'a-list',
+                    (message,),
+                    unsure=True,
+                    leave_row='unsure_list',
+                )
+                t.assertEqual(ret, expected)
 
         with t.subTest('a subtask'):
             ret = t.subtask.after_failure(OSError('why'))
@@ -143,7 +150,10 @@ class AdditionTests(TestCase):
                 "'A step' can be in the task 'A task' or not: why; look at "
                 'the task before you send the form again'
             )
-            t.assertEqual(ret, Outcome(False, 'a-list', (message,)))
+            expected = Outcome(
+                False, 'a-list', (message,), unsure=True, leave_row='unsure'
+            )
+            t.assertEqual(ret, expected)
 
     def test_after_write(t) -> None:
         receipt = TaskReceipt(

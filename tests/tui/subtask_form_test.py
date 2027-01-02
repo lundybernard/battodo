@@ -13,10 +13,19 @@ from tests.pinned_keys import quick_tick
 from tests.sources import file_texts, source_dir, write
 
 from .apps import painted, rendered, shown, todo_app
-from .closes import no_burst_time, no_quiet_time, unchanged, until, written
+from .closes import (
+    after_real_keys,
+    no_burst_time,
+    no_quiet_time,
+    press_with_pause,
+    unchanged,
+    until,
+    written,
+)
 from .form_fields import (
     fill,
     focused,
+    form_rows,
     forms,
     in_field,
     labels,
@@ -25,9 +34,10 @@ from .form_fields import (
     send,
     typed,
 )
+from .managing_test import lines as lines_after
 from .outline_test import TASK, THREE, long_source, under_cursor
 from .task_test import write_notes
-from .tick_test import SIZES, events
+from .tick_test import SIZES, events, press_at
 
 SESSION = 'battodo.tui.session'
 # `add_description_test.py` fills the last field.
@@ -52,7 +62,7 @@ NO_NAME = (
     '1 to 64 ASCII letters, digits or ._@+-, and not start with one of '
     ".@+-: 'a writer'"
 )
-OPEN = ('j', 'enter', 'o')
+OPEN = ('j', 'l', 'o')
 
 
 class SubtaskFormTests(IsolatedAsyncioTestCase):
@@ -83,7 +93,7 @@ class SubtaskFormTests(IsolatedAsyncioTestCase):
                     target = shown(app, '#target')
                     texts = [
                         [rendered(part)[0] for part in row.children]
-                        for row in app.screen.query('FormRow')
+                        for row in form_rows(app)
                     ]
                     edits = in_field(app)
                     screen = painted(app, 'FormScroll')
@@ -129,7 +139,7 @@ class SubtaskFormTests(IsolatedAsyncioTestCase):
                     app = todo_app(t, t.source)
 
                     async with app.run_test(size=size) as pilot:
-                        await pilot.press('j', 'enter')
+                        await pilot.press('j', 'l')
                         write(t.source, 'a-list', task)
                         await pilot.press('r', 'o')
                         await unchanged(pilot)
@@ -154,7 +164,7 @@ class SubtaskFormTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter', 'j', 'o')
+            await pilot.press('j', 'l', 'j', 'o')
             await rest(pilot)
             await pilot.press('escape')
             empty = (len(app.screen_stack), under_cursor(app))
@@ -255,7 +265,7 @@ class SubtaskAddTests(IsolatedAsyncioTestCase):
                     app = todo_app(t, source)
 
                     async with app.run_test(size=size) as pilot:
-                        await pilot.press('j', 'enter', *keys)
+                        await pilot.press('j', 'l', *keys)
                         await pilot.pause()
                         await pilot.press('o')
                         await fill(pilot, 'A new step')
@@ -488,14 +498,20 @@ class SubtaskAddTests(IsolatedAsyncioTestCase):
         call.side_effect = written_and_lost
         app = todo_app(t, t.source)
 
-        async with app.run_test(size=(200, 24)) as pilot:
+        async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press(*OPEN)
             await fill(pilot, *FULL)
             await send(pilot)
             await unchanged(pilot)
             ret = (typed(app), labels(app))
-            banner = shown(app, '#banner')
+            banner = ' '.join(shown(app, '#banner').split())
+            hints = await lines_after(pilot, 'ctrl+q', 'escape')
+            await press_at(pilot, after_real_keys(), 'escape')
+            left = (forms(app), app.return_code)
 
+        known = 'A save has no known result. Look at the task.'
+        quits = (1, f'{known} :q! quits.')
+        leaves = (1, f'{known} escape again drops the form.')
         t.assertEqual(ret, (list(FULL), LABELS))
         t.assertEqual(
             banner,
@@ -503,6 +519,8 @@ class SubtaskAddTests(IsolatedAsyncioTestCase):
             '[b]why[/b]\ufffd; look at the task before you send the form '
             'again',
         )
+        t.assertEqual(hints, [quits, leaves])
+        t.assertEqual(left, (0, None))
         call.assert_called_once()
 
     async def test_running(t) -> None:
@@ -533,7 +551,7 @@ class SubtaskAddTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(200, 24)) as pilot:
             with SourceLock(t.source):
-                await pilot.press('j', 'enter', 'space', 'o')
+                await press_with_pause(pilot, 'j', 'l', 'g', 'space', 'o')
                 banner = shown(app, '#banner')
             await unchanged(pilot)
             ret = forms(app)

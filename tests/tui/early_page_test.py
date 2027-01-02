@@ -66,7 +66,7 @@ class EarlyPageTests(IsolatedAsyncioTestCase):
         start = after_real_keys()
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             app.post_message(key_at(start, opens))
             await until(lambda: len(app.screen_stack) == 3)
             for _ in range(turns):

@@ -43,8 +43,6 @@ class HomePane(Vertical):
     # Whether the page stays after its write is done: it shows more than one
     # task.
     stays = True
-    # The actions that open a form for a task that the page shows.
-    forms: ClassVar[tuple[str, ...]] = _FORMS
     # The row of `HEADINGS` that the message row keeps at the next key.
     kept_row = 'no_line'
     # The commands that are not the same on every page. No page is above this
@@ -68,6 +66,11 @@ class HomePane(Vertical):
             'help': 'screen.help',
             'how_to_quit': partial(_said, 'how_to_quit'),
         }
+
+    @property
+    def forms(self) -> tuple[str, ...]:
+        """The actions that open a form for a task that the page shows."""
+        return self._table.forms
 
     @property
     def _page(self) -> HomePage:
@@ -97,6 +100,10 @@ class HomePane(Vertical):
         """The page of a line that the user opens, or why there is none."""
         return self._table.opened(line)
 
+    def updated(self, line: Line | None) -> '_Reply':
+        """The form that updates the task of a line, or what `opened` gives."""
+        return self._table.updated(line)
+
     def follow(self, outcome: Outcome) -> None:
         """Show the page of a new read, with the cursor on a new task."""
         self._table.follow(outcome)
@@ -117,7 +124,6 @@ class ListPane(Vertical):
     kind = 'list'
     asks: ClassVar[Literal[True]] = True
     stays = True
-    forms: ClassVar[tuple[str, ...]] = _FORMS
     kept_row = 'no_line'
     commands: ClassVar[Mapping[str, str]] = {'show_help': 'screen.help'}
 
@@ -135,6 +141,11 @@ class ListPane(Vertical):
         }
 
     @property
+    def forms(self) -> tuple[str, ...]:
+        """The actions that open a form for a task that the page shows."""
+        return self._table.forms
+
+    @property
     def _page(self) -> ListPage:
         """The page of the list in the last read."""
         return ListPage(self._session.view, self._list_name)
@@ -146,6 +157,10 @@ class ListPane(Vertical):
     def opened(self, line: Line | None) -> '_Reply':
         """The page of a line that the user opens, or why there is none."""
         return self._table.opened(line)
+
+    def updated(self, line: Line | None) -> '_Reply':
+        """The form that updates the task of a line, or what `opened` gives."""
+        return self._table.updated(line)
 
     def follow(self, outcome: Outcome) -> None:
         """Show the page of a new read, with the cursor on a new task."""
@@ -215,23 +230,20 @@ class LineTable:
 
         The form shows `outcome` first. A task that is not open has no form.
         """
-        if self._task_page is None:
+        if not isinstance(self._lines.line, TaskLine):
             return _said('task_first')
-        managing = self._task_page.managing(outcome, self._session.today)
+        return self._form(self._lines.line, outcome)
+
+    def _form(self, line: TaskLine, outcome: str) -> _Reply:
+        """Ask for the form of the task of `line`, at `outcome`."""
+        page = TaskPage(self._session.view, line.key, Answer(()))
+        managing = page.managing(outcome, self._session.today)
         if managing is None:
             return ''
         if managing.refusal:
             self.tell(managing.refusal)
             return ''
         return Request(ManageAsked, managing)
-
-    @property
-    def _task_page(self) -> TaskPage | None:
-        """The page of the task under the cursor, or None without a task."""
-        line = self._lines.line
-        if isinstance(line, TaskLine):
-            return TaskPage(self._session.view, line.key, Answer(()))
-        return None
 
     def tell(self, hint: str) -> None:
         """Show a hint in the banner."""
@@ -261,6 +273,16 @@ class LineTable:
             self._hints = ()
             self.show()
 
+    @property
+    def forms(self) -> tuple[str, ...]:
+        """The actions that open a form.
+
+        On the line of a list, an update opens the list.
+        """
+        if isinstance(self._lines.line, TaskLine):
+            return ('update', *_FORMS)
+        return _FORMS
+
     def add(self, list_name: str | None) -> _Reply:
         """Ask for the form of a new task, or say that no list gets it."""
         if list_name is None:
@@ -283,6 +305,12 @@ class LineTable:
         if isinstance(line, ListLine):
             return ListPane(self._session, line.list_name)
         return TaskPane(self._session, line.key)
+
+    def updated(self, line: Line | None) -> _Reply:
+        """The form of the task of `line`, or the page of a list."""
+        if isinstance(line, TaskLine):
+            return self._form(line, 'open')
+        return self.opened(line)
 
     def follow(self, outcome: Outcome) -> None:
         """Show the page of a new read, with the cursor on a new task."""

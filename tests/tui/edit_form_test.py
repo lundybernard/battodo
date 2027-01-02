@@ -17,9 +17,11 @@ from tests.sources import file_texts, source_dir, write
 
 from .apps import painted, rendered, shown, todo_app
 from .closes import (
+    after_real_keys,
     no_burst_time,
     no_quiet_time,
     no_text_pause,
+    press_with_pause,
     settled,
     unchanged,
     until,
@@ -29,6 +31,7 @@ from .form_fields import (
     edit,
     fill,
     focused,
+    form_rows,
     forms,
     in_field,
     labels,
@@ -36,10 +39,11 @@ from .form_fields import (
     send,
     typed,
 )
+from .managing_test import lines as lines_after
 from .outline_test import THREE, long_source, under_cursor
 from .subtask_form_test import GONE
 from .task_test import scroll
-from .tick_test import SIZES, events
+from .tick_test import SIZES, events, press_at
 
 SESSION = 'battodo.tui.session'
 LINE = 'A line [b]of text'
@@ -66,7 +70,7 @@ NO_ID = (
     "note gives it one: btodo task '<a part of its title>' note '<a note>'"
 )
 NO_CHANGE = 'no change to save: change a field, or press escape to go back'
-OPEN = ('j', 'enter', 'e')
+OPEN = ('j', 'l', 'e')
 
 
 class EditFormTests(IsolatedAsyncioTestCase):
@@ -89,7 +93,7 @@ class EditFormTests(IsolatedAsyncioTestCase):
                     target = shown(app, '#target')
                     rows = [
                         [rendered(part)[0].strip() for part in row.children]
-                        for row in app.screen.query('FormRow')
+                        for row in form_rows(app)
                     ]
                     texts, focus = typed(app), focused(app)
                     edits = in_field(app)
@@ -132,7 +136,7 @@ class EditFormTests(IsolatedAsyncioTestCase):
                     app = todo_app(t, t.source)
 
                     async with app.run_test(size=size) as pilot:
-                        await pilot.press('j', 'enter')
+                        await pilot.press('j', 'l')
                         write(t.source, 'a-list', task)
                         await pilot.press('r', 'e')
                         await unchanged(pilot)
@@ -295,7 +299,7 @@ class EditWriteTests(IsolatedAsyncioTestCase):
                     app = todo_app(t, source)
 
                     async with app.run_test(size=size) as pilot:
-                        await pilot.press('j', 'enter', *keys)
+                        await pilot.press('j', 'l', *keys)
                         await pilot.pause()
                         before = (scroll(app) + move, under_cursor(app))
                         await pilot.press('e')
@@ -317,7 +321,7 @@ class EditWriteTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, source)
 
                 async with app.run_test(size=size) as pilot:
-                    await pilot.press('j', 'enter', *'GG')
+                    await pilot.press('j', 'l', *'GG')
                     await pilot.pause()
                     before = (scroll(app), under_cursor(app))
                     await pilot.press('e')
@@ -548,18 +552,32 @@ class EditWriteTests(IsolatedAsyncioTestCase):
         call.side_effect = written_and_lost
         app = todo_app(t, t.source)
 
-        async with app.run_test(size=(200, 24)) as pilot:
+        async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press(*OPEN)
             await fill(pilot, 'A title')
             await send(pilot)
             await unchanged(pilot)
-            ret = (typed(app)[0], forms(app), shown(app, '#banner'))
+            banner = ' '.join(shown(app, '#banner').split())
+            ret = (typed(app)[0], forms(app), banner)
+            refused, *_, command = await lines_after(
+                pilot, 'q', *':q', 'enter'
+            )
+            hints = await lines_after(pilot, 'ctrl+q', 'escape')
+            await press_at(pilot, after_real_keys(), 'escape')
+            left = (forms(app), app.return_code)
 
         message = (
             "'A [b]task' can be changed or not: [b]why[/b]\ufffd; look at "
             'the task before you send the form again'
         )
+        known = 'A save has no known result. Look at the task.'
+        quits = (1, f'{known} :q! quits.')
+        leaves = (1, f'{known} escape again drops the form.')
         t.assertEqual(ret, ('A title', 1, message))
+        t.assertEqual(refused, (1, f'{known} escape goes back.'))
+        t.assertEqual(command, quits)
+        t.assertEqual(hints, [quits, leaves])
+        t.assertEqual(left, (0, None))
         call.assert_called_once()
 
     async def test_running(t) -> None:
@@ -590,7 +608,7 @@ class EditWriteTests(IsolatedAsyncioTestCase):
 
         async with app.run_test(size=(200, 24)) as pilot:
             with SourceLock(t.source):
-                await pilot.press('j', 'enter', 'space', 'e')
+                await press_with_pause(pilot, 'j', 'l', 'g', 'space', 'e')
                 banner = shown(app, '#banner')
             await unchanged(pilot)
             ret = forms(app)

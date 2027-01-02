@@ -42,6 +42,7 @@ class LineList(OptionList):
         bound('last', 'last'),
         bound('page_down', 'page_down'),
         bound('page_up', 'page_up'),
+        bound('update', 'update'),
         bound('open', 'select'),
         # Textual binds `right` to a scroll. As a key of `bound`, it would
         # move the line of `open` to the start of the help.
@@ -52,16 +53,24 @@ class LineList(OptionList):
         """The user opens the line under the cursor, or there is none.
 
         The list can show other lines before the screen gets the message, so
-        it holds the line of the key or the click.
+        it holds the line of the key or the click. `updates` says whether the
+        key is the one that updates a task.
         """
 
-        def __init__(self, line: Line | None) -> None:
+        def __init__(
+            self, line: Line | None, *, updates: bool = False
+        ) -> None:
             super().__init__()
             self.line = line
+            self.updates = updates
 
     def action_select(self) -> None:
         """Give the screen the line under the cursor. A click does it too."""
         self.post_message(self.Opened(self.line))
+
+    def action_update(self) -> None:
+        """Give the screen the line, for an update of its task."""
+        self.post_message(self.Opened(self.line, updates=True))
 
     def show(self, lines: Sequence[Line]) -> None:
         """Show `lines`, and keep the cursor on its line."""

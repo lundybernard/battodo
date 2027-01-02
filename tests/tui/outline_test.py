@@ -51,7 +51,7 @@ class TaskTextTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, t.source)
 
                 async with app.run_test(size=(80, 24)) as pilot:
-                    await pilot.press('j', 'enter')
+                    await pilot.press('j', 'l')
                     ret = under_cursor(app)
 
                 t.assertEqual(ret, (expected, 'painted'))
@@ -64,7 +64,7 @@ class TaskTextTests(IsolatedAsyncioTestCase):
                 ret = []
 
                 async with app.run_test(size=size) as pilot:
-                    await pilot.press('j', 'enter')
+                    await pilot.press('j', 'l')
                     for key in keys:
                         ret.append(under_cursor(app))
                         for _ in texts[1:]:
@@ -82,7 +82,7 @@ class TaskTextTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, t.source)
 
                 async with app.run_test(size=(40, 10)) as pilot:
-                    await pilot.press('j', 'enter')
+                    await pilot.press('j', 'l')
                     for key in 'j' * 20 + 'k' * 12:
                         app.simulate_key(key)
                         for _ in range(turns):
@@ -107,7 +107,7 @@ class TaskTextTests(IsolatedAsyncioTestCase):
 
                 async with app.run_test(size=(40, 10)) as pilot:
                     # More lines then stand on the screen below the cursor.
-                    await pilot.press('j', 'enter', *'jjkk')
+                    await pilot.press('j', 'l', *'jjkk')
                     with late_scroll(app):
                         for key in keys:
                             app.simulate_key(key)
@@ -126,7 +126,7 @@ class TaskTextTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, t.source)
 
                 async with app.run_test(size=(40, 10)) as pilot:
-                    await pilot.press('j', 'enter')
+                    await pilot.press('j', 'l')
                     lines = []
                     places = []
                     for key in (to_last, to_last, to_first, to_first):
@@ -146,7 +146,7 @@ class TaskTextTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(40, 10)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             top = scroll(app)
             await pilot.press('k')
             above = (scroll(app), under_cursor(app)[0])
@@ -179,7 +179,7 @@ class TaskTextTests(IsolatedAsyncioTestCase):
 
                 async with app.run_test(size=size) as pilot:
                     # The first `away` can move the cursor to the end line.
-                    await pilot.press('j', 'enter', start, away)
+                    await pilot.press('j', 'l', start, away)
                     while under_cursor(app)[1] == 'painted':
                         await pilot.press(away)
                     for _ in range(10):
@@ -207,7 +207,7 @@ class TaskTextTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, t.source)
 
                 async with app.run_test(size=(40, 10)) as pilot:
-                    await pilot.press('j', 'enter', *'jjjjj', 'pagedown')
+                    await pilot.press('j', 'l', *'jjjjj', 'pagedown')
                     before = under_cursor(app)
                     for key in 'kjkk':
                         app.simulate_key(key)
@@ -226,7 +226,7 @@ class TaskTextTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(40, 10)) as pilot:
-            await pilot.press('j', 'enter', *'jjjjj', 'pagedown', 'r')
+            await pilot.press('j', 'l', *'jjjjj', 'pagedown', 'r')
             before = under_cursor(app)
             place = scroll(app)
             await pilot.press('k')
@@ -242,7 +242,7 @@ class TaskTextTests(IsolatedAsyncioTestCase):
         app.animation_level = 'full'
 
         async with app.run_test(size=(40, 10)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             places: list[float] = []
             text = app.screen.query_one('#task')
             # Textual takes no builtin as a watcher.
@@ -262,7 +262,7 @@ class TaskTextTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter', 'G')
+            await pilot.press('j', 'l', 'G')
             await pilot.resize_terminal(40, 10)
             await pilot.pause()
             ret = under_cursor(app)
@@ -286,7 +286,7 @@ class TaskTextTests(IsolatedAsyncioTestCase):
                 app = todo_app(t, t.source)
 
                 async with app.run_test(size=(80, 24)) as pilot:
-                    await pilot.press('j', 'enter', 'j')
+                    await pilot.press('j', 'l', 'j')
                     start = under_cursor(app)
                     write(t.source, 'a-list', TASK, *after)
                     await pilot.press('r')
@@ -305,7 +305,7 @@ class TaskTextTests(IsolatedAsyncioTestCase):
 
                 async with app.run_test(size=(80, 24)) as pilot:
                     await pilot.press('j')
-                    app.post_message(key_at(start, 'enter'))
+                    app.post_message(key_at(start, 'l'))
                     for _ in range(turns):
                         await sleep(0)
                     app.post_message(key_at(start + 1, 'r'))
@@ -326,9 +326,9 @@ class TaskTextTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(40, 10)) as pilot:
-            await pilot.press('j', 'enter', 'G', 'G')
+            await pilot.press('j', 'l', 'G', 'G')
             end = scroll(app)
-            await pilot.press('d', 'escape')
+            await pilot.press('d', 'left', 'escape')
             form = scroll(app)
             await pilot.press('r')
             read = scroll(app)
@@ -345,7 +345,7 @@ class TaskTextTests(IsolatedAsyncioTestCase):
         places = []
 
         async with app.run_test(size=(60, 14)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             # A close of a task without an id shows a banner, and a read
             # removes it.
             for key in ('d', 'r'):
@@ -368,7 +368,7 @@ class TaskTextTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 14)) as pilot:
-            await pilot.press('j', 'enter', 'G')
+            await pilot.press('j', 'l', 'G')
             before = under_cursor(app)
             # The banner takes its room after the last scroll of the text.
             app.screen.query_one(Banner).show('A warning')
@@ -383,7 +383,7 @@ class TaskTextTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 14)) as pilot:
-            await pilot.press('j', 'enter', 'j')
+            await pilot.press('j', 'l', 'j')
             description = ['      A line'] * 9
             write(t.source, 'a-list', TASK, *description, *THREE)
             await pilot.press('r')
@@ -396,7 +396,7 @@ class TaskTextTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 8)) as pilot:
-            await pilot.press('j', 'enter', 'G')
+            await pilot.press('j', 'l', 'G')
             before = under_cursor(app)
             write(t.source, 'a-list', TASK)
             await pilot.press('r', 'g')
@@ -418,15 +418,15 @@ class TaskTextTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter', 'j')
+            await pilot.press('j', 'l', 'j')
             page = shown(app, '#task')
-            await pilot.press('enter', 'l', 'b', 'a')
+            await pilot.press('l', 'b', 'a')
             await unchanged(pilot)
             same = (len(app.screen_stack), shown(app, '#task') == page)
             line = under_cursor(app)
             await manage(t, pilot, 'd')
             target = shown(app, '#target')
-            await pilot.press('escape')
+            await pilot.press('left', 'escape')
             back = under_cursor(app)
 
         t.assertEqual(same, (2, True))
@@ -441,7 +441,7 @@ class TaskTextTests(IsolatedAsyncioTestCase):
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.press('j')
             home = colors(app.screen.query_one(LineList), 1)
-            await pilot.press('enter')
+            await pilot.press('l')
             rows = app.screen.query('SubtaskRow')
             ret = [styles(row, 0) for row in rows]
             task = [colors(row, 0) for row in rows]
@@ -458,7 +458,7 @@ class TaskTextTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             heading = app.screen.query('#task > Static').first()
             three = app.screen.query('SubtaskRow').last()
             await pilot.click(three)
@@ -479,7 +479,7 @@ class TaskTextTests(IsolatedAsyncioTestCase):
         app = todo_app(t, t.source)
 
         async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.press('j', 'enter')
+            await pilot.press('j', 'l')
             one, two, _ = app.screen.query('SubtaskRow')
             await pilot.mouse_down(one, offset=(4, 0))
             await pilot.hover(two, offset=(7, 0))

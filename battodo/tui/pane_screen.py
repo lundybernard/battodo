@@ -35,6 +35,7 @@ _ROWS = (
     'read_again',
     'banner_down',
     'banner_up',
+    'update',
     'tick',
     'edit',
     'edit_subtask',
@@ -72,6 +73,9 @@ class PaneScreen(Screen[None]):
         bound('command', 'command'),
         *(bound(row, f"act('{row}')") for row in _ROWS),
     ]
+
+    # What a form that closes leaves for the message row.
+    _next_line = ''
 
     def __init__(self, session: Session, pane: _Pane) -> None:
         super().__init__()
@@ -143,6 +147,13 @@ class PaneScreen(Screen[None]):
         if self._line_pane:
             self._message_row.clear()
         self.show()
+        if self._next_line:
+            self._message_row.say(self._next_line)
+            self._next_line = ''
+
+    def say_next(self, line: str) -> None:
+        """Show `line` in the message row when the page shows again."""
+        self._next_line = line
 
     def show(self) -> None:
         """Show the page of the last read."""
@@ -211,7 +222,11 @@ class PaneScreen(Screen[None]):
             # A click on a line is no key, so the hint of the last key is
             # still there.
             self._drop_hint()
-            self._give(self._line_pane.opened(event.line))
+            if event.updates:
+                reply = self._line_pane.updated(event.line)
+            else:
+                reply = self._line_pane.opened(event.line)
+            self._give(reply)
 
     @property
     def _line_pane(self) -> HomePane | ListPane | None:
