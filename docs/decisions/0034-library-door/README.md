@@ -12,7 +12,7 @@ edit form, two say which task an id names, and one lets a front end ask
 before a last subtask completes its task. Five decide when the terminal UI
 writes a tick, when it asks first, when it opens an edit or another form, and
 how it opens a ticked subtask again. One more closes a task by a form, one
-lets Enter open that form for an update, and two
+lets Enter open that form for an update, one takes keys from Neovim, and two
 hold for the commands that a user types.
 
 Branch: `library-door-adr` — Refs: #203 (the prototype of the terminal UI)
@@ -53,3 +53,4 @@ Branch: `library-door-adr` — Refs: #203 (the prototype of the terminal UI)
 | [0066](0066-the-day-of-the-form-dates-an-update.md) | The day of the form dates an update too | Accepted |
 | [0067](0067-enter-updates-a-task.md) | Enter updates a task | Accepted |
 | [0068](0068-no-enter-allows-a-tick.md) | No Enter allows a tick | Accepted |
+| [0069](0069-a-key-of-one-stroke-follows-neovim.md) | A key of one stroke follows Neovim | Accepted |

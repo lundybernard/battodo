@@ -53,9 +53,9 @@ and the message row says so.
 At the first start, the home screen names the next step. If the directory is
 no source, the top of the screen names `btodo init`. If the source has no list,
 the screen shows `btodo list <list> create`, because the UI makes no list.
-Press `r` after either command. If no task is open, the screen names the key
-that shows every list and the key that adds a task. A key that needs a list or
-a task under the cursor says so where there is none.
+Press `ctrl+l` after either command. If no task is open, the screen names the
+key that shows every list and the key that adds a task. A key that needs a list
+or a task under the cursor says so where there is none.
 
 | Key | Action |
 | --- | --- |
@@ -93,6 +93,9 @@ a task under the cursor says so where there is none.
 The key `q` goes up one page, as `h` does, and never ends the program. On the
 home screen, it shows a line that names `ctrl+q` and `:q`. Both end the program.
 
+Some terminals send the plain arrow for `ctrl+↓` and `ctrl+↑`. There the key
+moves the cursor, and the message does not scroll.
+
 On a task, the description of a subtask, open or ticked, stands in full below
 its line. The cursor never stands on a description. If one is longer than the
 screen, `pagedown` and `pageup` scroll through it.
@@ -104,7 +107,7 @@ goes up to the fields. A second `G` goes to the end of the notes, and a second
 `g` to the title. While the cursor stands above the screen, `k` scrolls up by
 one line, so you can read the notes upward. While the cursor stands below the
 screen, `j` scrolls down by one line. A click puts the cursor on a subtask. The
-keys `d`, `x`, `e`, `n` and `i` act on the task of the page, not on the subtask
+keys `d`, `x`, `e`, `n` and `K` act on the task of the page, not on the subtask
 under the cursor. An `enter` opens the form of the subtask under the cursor, or
 of the task of the page if it has no subtask. After a new read, the cursor
 stands on the same subtask, or on the nearest one that is left.
@@ -636,7 +639,9 @@ prints the new row for the table of keys above. No test reads the prose, so
 look there for the old key. `tests/tui/shipped_keys_test.py` fails if two
 actions of a page have the same key, if Textual does not know the name of a
 key, if the line of keys is wider than 80 columns, if `left` does not go back,
-or if `right` does not open the line under the cursor.
+or if `right` does not open the line under the cursor. It also names the keys of
+the history, the new read and the long message, so a change of one of these
+needs the new key there.
 
 The `tone` of a column reads a name in `TONES` from the row of a task, or `''`
 for a plain cell. An overdue date has the tone `late`. To colour a priority
