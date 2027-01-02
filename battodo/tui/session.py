@@ -404,7 +404,8 @@ class Session:
                 note=note,
                 attrs=attrs,
             )
-        if managing.edit.is_changed:
+        # Details can hold a state, and a change of state is an update.
+        if managing.edit.is_changed or attrs:
             return self._write_edit(managing.edit, note=note, attrs=attrs)
         return annotate_item(
             self._conf,
@@ -412,7 +413,6 @@ class Session:
             front_end=_FRONT_END,
             selector=managing.task_id,
             text=note,
-            attrs=attrs,
             exact_id=True,
         )
 
