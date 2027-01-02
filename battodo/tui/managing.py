@@ -49,8 +49,8 @@ class Managing:
     added : str or None
         The entry day of the task. A close of a repeating task rewrites it,
         also where the next due date is the old one.
-    start, today : str
-        The outcome and the day that the form shows at first.
+    today : str
+        The day that the form shows at first.
     outcome : str
         The name of a row of `OUTCOMES`.
     date, note, attrs : str
@@ -65,12 +65,13 @@ class Managing:
     asked : Closing or None
         The close of a last subtask that the form asked about: the next save
         confirms it.
+    unsure : bool
+        Whether nobody knows if a save of the form closed the task.
     """
 
     edit: Edit
     subtasks: int
     added: str | None
-    start: str
     today: str
     outcome: str
     date: str
@@ -81,6 +82,7 @@ class Managing:
     above: tuple[str, ...] = field(default=(), compare=False)
     others: int = field(default=0, compare=False)
     asked: Closing | None = field(default=None, compare=False)
+    unsure: bool = field(default=False, compare=False)
 
     @classmethod
     def of_task(
@@ -101,7 +103,7 @@ class Managing:
         """
         edit = Edit.of_task(list_name, task)
         subtasks = len(task.open_subtasks)
-        return cls(edit, subtasks, task.added, outcome, today, outcome, today)
+        return cls(edit, subtasks, task.added, today, outcome, today)
 
     def over(self, list_name: str, task: TaskNode) -> 'Managing':
         """The same request for the task as another read holds it.
@@ -145,9 +147,12 @@ class Managing:
         return text
 
     def stored_text(self, name: str) -> str:
-        """What the line with this name holds before a change."""
+        """What the line with this name holds before a change.
+
+        The task is open until a save, also where the form opens at a close.
+        """
         if name in OWN:
-            return {'outcome': self.start, 'date': self.today}.get(name, '')
+            return {'outcome': 'open', 'date': self.today}.get(name, '')
         text: str = getattr(self.edit.stored, name)
         return text
 

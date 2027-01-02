@@ -64,7 +64,7 @@ class TodoApp(App[None]):
         Binding(','.join(TABLE['quit'].fixed), 'quit'),
     ]
     # The screen that asked for the last write.
-    _asker: AskingPage
+    _asker: AskingPage | FormScreen
     # Whether the user quit while a write ran.
     _quits = False
     # Whether each key after the one that saved a form is an Enter that comes
@@ -484,7 +484,9 @@ class TodoApp(App[None]):
         self._command_enter = None
         self._start(event.screen, event.work)
 
-    def _start(self, screen: AskingPage, work: Callable[[], Outcome]) -> None:
+    def _start(
+        self, screen: AskingPage | FormScreen, work: Callable[[], Outcome]
+    ) -> None:
         """Start the write that `screen` asked for."""
         self._asker = screen
         screen.show()

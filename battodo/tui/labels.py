@@ -115,6 +115,29 @@ HEADINGS = {
     ),
     # The same for the command that quits.
     'quit_refused': 'A change is not saved. {quit_and_drop} quits without it.',
+    # The lines of a form whose outcome closes the task: for a key that goes
+    # back, for one that leaves only an unchanged form, and for the page below.
+    'leave_close': (
+        'The close is not saved. {save} saves it, {leave} again goes back.'
+    ),
+    'close_not_saved': (
+        'The close is not saved. {save} saves it, {leave} goes back.'
+    ),
+    'close_left': 'The close is not saved.',
+    # The same lines after a save with an unknown result, and the one for each
+    # key and command that quits. They name no key that saves.
+    'unsure_leave': (
+        'The result of a save is not known. Look at the task. {leave} '
+        'again goes back.'
+    ),
+    'unsure_refused': (
+        'The result of a save is not known. Look at the task. {leave} '
+        'goes back.'
+    ),
+    'unsure_quit': (
+        'The result of a save is not known. Look at the task. '
+        '{quit_and_drop} quits.'
+    ),
     'undone': 'The edit of {label} is undone. {redo} redoes it.',
     'redone': 'The edit of {label} is redone. {undo} undoes it.',
     'no_undo': 'This form has no edit to undo.',

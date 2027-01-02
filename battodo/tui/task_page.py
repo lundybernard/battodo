@@ -310,7 +310,6 @@ class OutlineLine:
             self.edit,
             self.closing.subtasks,
             self.closing.added,
-            start=outcome,
             today=today,
             outcome=outcome,
             date=today,

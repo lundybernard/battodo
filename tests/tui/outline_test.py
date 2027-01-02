@@ -328,7 +328,7 @@ class TaskTextTests(IsolatedAsyncioTestCase):
         async with app.run_test(size=(40, 10)) as pilot:
             await pilot.press('j', 'enter', 'G', 'G')
             end = scroll(app)
-            await pilot.press('d', 'escape')
+            await pilot.press('d', 'right', 'right', 'escape')
             form = scroll(app)
             await pilot.press('r')
             read = scroll(app)
@@ -426,7 +426,7 @@ class TaskTextTests(IsolatedAsyncioTestCase):
             line = under_cursor(app)
             await manage(t, pilot, 'd')
             target = shown(app, '#target')
-            await pilot.press('escape')
+            await pilot.press('right', 'right', 'escape')
             back = under_cursor(app)
 
         t.assertEqual(same, (2, True))

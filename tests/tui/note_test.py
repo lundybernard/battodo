@@ -402,7 +402,7 @@ class NoteGuardTests(IsolatedAsyncioTestCase):
             ),
             (
                 'right after the key that leaves a form',
-                ((0, 'd'), (2, 'escape'), (2.0625, 'n')),
+                ((0, 'd'), (2, 'escape'), (4, 'escape'), (4.0625, 'n')),
                 (1, ''),
             ),
         ):

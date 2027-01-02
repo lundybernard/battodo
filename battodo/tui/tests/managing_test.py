@@ -35,9 +35,7 @@ class ManagingTests(TestCase):
         rows = {'save': Act(('ctrl+s',), 'Save', '')}
         t.enterContext(patch.dict('battodo.tui.key_table.TABLE', rows))
         t.edit = Edit.of_task('a-list', task())
-        t.done = Managing(
-            t.edit, 1, '2026-07-01', 'done', TODAY, 'done', TODAY
-        )
+        t.done = Managing(t.edit, 1, '2026-07-01', TODAY, 'done', TODAY)
         t.scratched = replace(t.done, outcome='scratched')
         t.open = replace(t.done, outcome='open')
         t.receipt = Mock(
@@ -90,7 +88,8 @@ class ManagingTests(TestCase):
         t.assertEqual(
             stored,
             {
-                'outcome': 'done',
+                # The task is open, also where the form opens at a close.
+                'outcome': 'open',
                 'date': TODAY,
                 'note': '',
                 'attrs': '',
@@ -266,13 +265,14 @@ class ManagingTests(TestCase):
             t.assertEqual(message[-len(again) :], again)
 
     def test_after_failure(t) -> None:
-        for change, expected in (
+        for change, message, unsure in (
             (
                 t.done,
                 (
                     "'A task' can be closed or not: why; look at the task "
                     'before you repeat the change'
                 ),
+                True,
             ),
             (
                 t.open.filled({'due': 'x'}),
@@ -280,6 +280,7 @@ class ManagingTests(TestCase):
                     "'A task' can be changed or not: why; look at the task "
                     'before you send the form again'
                 ),
+                False,
             ),
             (
                 replace(t.open, note='A note'),
@@ -287,6 +288,7 @@ class ManagingTests(TestCase):
                     "the note on 'A task' can be in the journal or not: why; "
                     'look at the task before you send the form again'
                 ),
+                False,
             ),
             (
                 replace(t.open, attrs='a=1'),
@@ -294,6 +296,7 @@ class ManagingTests(TestCase):
                     "the details on 'A task' can be in the journal or not: "
                     'why; look at the task before you send the form again'
                 ),
+                False,
             ),
             (
                 replace(t.open, note='A note', attrs='a=1'),
@@ -302,11 +305,13 @@ class ManagingTests(TestCase):
                     'journal or not: why; look at the task before you send '
                     'the form again'
                 ),
+                False,
             ),
         ):
-            with t.subTest(expected):
+            with t.subTest(message):
                 ret = change.after_failure(RuntimeError('why'))
-                t.assertEqual(ret, Outcome(False, 'a-list', (expected,)))
+                expected = Outcome(False, 'a-list', (message,), unsure=unsure)
+                t.assertEqual(ret, expected)
 
     def test_after_write(t) -> None:
         noted = replace(t.open, note='A note')

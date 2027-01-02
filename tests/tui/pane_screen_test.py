@@ -155,6 +155,22 @@ class PaneScreenMemberTests(IsolatedAsyncioTestCase):
                 t.assertEqual(t.message_row.mock_calls, expected)
                 pane.show.assert_called_once_with()
 
+    def test_say_next(t, _post: Mock) -> None:
+        says = call.say('a line')
+        for label, screen, expected in (
+            ('a list', t.list, [call.clear(), says, call.clear()]),
+            ('a task page', t.screen, [says]),
+        ):
+            with t.subTest(label):
+                t.message_row.reset_mock()
+
+                screen.say_next('a line')
+                # The line shows one time.
+                screen.on_screen_resume()
+                screen.on_screen_resume()
+
+                t.assertEqual(t.message_row.mock_calls, expected)
+
     @patch(f'{SRC}.PaneScreen.is_active', new_callable=PropertyMock)
     @patch(f'{SRC}.PaneScreen.app', new_callable=PropertyMock)
     def test_on_line_list_opened(

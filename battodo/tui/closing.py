@@ -203,7 +203,7 @@ class Closing:
             f'{self._name} can be closed or not: {error_text(error)}; look at '
             'the task before you repeat the change'
         )
-        return Outcome(False, self.list_name, (message,))
+        return Outcome(False, self.list_name, (message,), unsure=True)
 
     def after_write(
         self,

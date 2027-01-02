@@ -222,16 +222,16 @@ class LastSubtaskFormTests(IsolatedAsyncioTestCase):
         t.enterContext(patch('battodo.tui.keys.REPEAT', 0.0))
         drop = ('escape', 'escape')
         for label, change, texts, keys, asked, expected in (
-            ('escape', [], {}, ('escape',), QUESTION, ''),
+            ('escape', [], {}, drop, QUESTION, ''),
             (
                 'a question taken back',
                 [],
                 {},
-                ('right', 'left', 'escape'),
+                ('right', 'left', *drop),
                 QUESTION,
                 '',
             ),
-            ('another writer', rename, {}, ('escape',), renamed, ''),
+            ('another writer', rename, {}, drop, renamed, ''),
             ('a refusal', [], {'date': 'no day'}, drop, refused, refused),
         ):
             with t.subTest(label):
