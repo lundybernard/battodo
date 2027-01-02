@@ -142,15 +142,14 @@ The quick tick completes the subtask under the cursor, and the page stays
 open. A subtask that repeats is then open again, with its next due date. If the
 tick would also complete the task of the page, the UI asks first. A `space`
 ticks right after a key that moves the cursor or after another `space`, and only
-if you pressed no other key in the last two seconds. The `l` or the `→` that
-opened the page counts as such a key, and so does a `space` on the line of a
-task. If a `space` does not tick, the UI asks you to press it a second time,
-after one second without a key. If you pressed any other key in the last two
-seconds, it asks for two seconds without a key. So text that you type or paste
-by accident ticks almost nothing. The line that asks takes one row, and a narrow
-screen cuts its end. A `space` that you hold ticks one subtask, and a click
-never ticks. A `space` during a write ticks nothing, so press it again after the
-write.
+if you pressed no other key in the last two seconds. The key that opened the
+page counts as such a key, and so does a `space` on the line of a task. If a
+`space` does not tick, the UI asks you to press it a second time, after one
+second without a key. If you pressed any other key in the last two seconds, it
+asks for two seconds without a key. So text that you type or paste by accident
+ticks almost nothing. The line that asks takes one row, and a narrow screen cuts
+its end. A `space` that you hold ticks one subtask, and a click never ticks. A
+`space` during a write ticks nothing, so press it again after the write.
 
 A `space` on a ticked subtask asks whether to open it again, with each ticked
 task above it. A `y` opens it, and any other key writes nothing. A `space`

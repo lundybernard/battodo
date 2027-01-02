@@ -3,6 +3,10 @@
 Status: Accepted
 Date: 2027-01-01
 
+> **Changed in part**, 2027-01-02. The sentence "The clause stays in the guard"
+> below no longer holds: no Enter allows a tick
+> ([ADR 0068](0068-no-enter-allows-a-tick.md)).
+
 ## Context
 
 In the terminal UI, Enter, `l` and the right arrow all open the page of the

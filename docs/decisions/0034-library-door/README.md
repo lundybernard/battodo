@@ -52,3 +52,4 @@ Branch: `library-door-adr` — Refs: #203 (the prototype of the terminal UI)
 | [0062](0062-a-form-keeps-the-keys-of-its-write.md) | A form keeps the keys of its write | Accepted |
 | [0066](0066-the-day-of-the-form-dates-an-update.md) | The day of the form dates an update too | Accepted |
 | [0067](0067-enter-updates-a-task.md) | Enter updates a task | Accepted |
+| [0068](0068-no-enter-allows-a-tick.md) | No Enter allows a tick | Accepted |
