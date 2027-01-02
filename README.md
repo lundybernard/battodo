@@ -83,7 +83,7 @@ a task under the cursor says so where there is none.
 | `I` | on a task: open the history of the subtask under the cursor |
 | `ctrl+↓` | scroll a long message at the top down |
 | `ctrl+↑` | scroll a long message at the top up |
-| `r` | read the source again |
+| `ctrl+l` | read the source again |
 | `:` | type a command, then press enter to run it |
 | `?` | show the keys of the page, or go back from them |
 | `ctrl+q` or `ctrl+c` | quit. While text is selected, ctrl+c copies it |

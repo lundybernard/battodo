@@ -144,7 +144,7 @@ TABLE = {
     'banner_up': Act(
         ('ctrl+up',), 'Banner up', 'scroll a long message at the top up'
     ),
-    'read_again': Act(('r',), 'Read again', 'read the source again'),
+    'read_again': Act(('ctrl+l',), 'Read again', 'read the source again'),
     'command': Act(
         ('colon',), 'Command', 'type a command, then press enter to run it'
     ),
