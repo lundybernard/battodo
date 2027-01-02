@@ -75,11 +75,12 @@ class SessionManageTests(TestCase):
             *('title', 'due', 'priority', 'tags', 'loe', 'repeat'),
             'description',
         )
-        for label, closes, is_changed, call, expected in (
+        fields = {**{name: name for name in names}, 'reopen': False}
+        for label, closes, is_changed, attrs, call, expected in (
             (
                 # The library refuses a day that is empty.
                 'a close, with the day as the user typed it',
-                *(True, True, 'complete_item'),
+                *(True, True, 'cost=4.50', 'complete_item'),
                 {
                     'scratch': sentinel.scratch,
                     'exact_id': True,
@@ -89,20 +90,31 @@ class SessionManageTests(TestCase):
                 },
             ),
             (
+                'changed fields, a note and details',
+                *(False, True, 'cost=4.50', 'update_item'),
+                {**fields, **texts},
+            ),
+            (
                 'changed fields and a note',
-                *(False, True, 'update_item'),
-                {**{name: name for name in names}, 'reopen': False, **texts},
+                *(False, True, None, 'update_item'),
+                {**fields, 'note': 'A note', 'attrs': None},
+            ),
+            (
+                'a note and details',
+                *(False, False, 'cost=4.50', 'update_item'),
+                {**fields, **texts},
             ),
             (
                 'a note alone',
-                *(False, False, 'annotate_item'),
-                {'text': 'A note', 'attrs': 'cost=4.50', 'exact_id': True},
+                *(False, False, None, 'annotate_item'),
+                {'text': 'A note', 'exact_id': True},
             ),
         ):
             with t.subTest(label):
                 t.reset()
                 t.change.end.closes = closes
                 t.change.edit.is_changed = is_changed
+                t.change.given_attrs = attrs
 
                 ret = t.session.manage(t.change)
 

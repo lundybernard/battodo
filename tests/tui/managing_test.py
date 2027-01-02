@@ -90,7 +90,7 @@ class ManagingFormTests(IsolatedAsyncioTestCase):
             (
                 'open, with details alone',
                 {'outcome': 'open', 'attrs': 'cost=4.50, order=12'},
-                *('TaskAnnotated', '', details),
+                *('TaskUpdated', '', details),
             ),
         ):
             with t.subTest(label):
@@ -173,6 +173,10 @@ class ManagingFormTests(IsolatedAsyncioTestCase):
                 *({'outcome': 'open', 'note': 'a\x07'}, 'Note', ''),
             ),
             ('details without a key', {'attrs': 'a cost'}, 'Details', ''),
+            (
+                'details without an attribute, of a task that stays open',
+                *({'outcome': 'open', 'attrs': ','}, 'Details', ''),
+            ),
         ):
             with t.subTest(label):
                 app = todo_app(t, t.source)
