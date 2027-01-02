@@ -591,7 +591,7 @@ class EnterTests(IsolatedAsyncioTestCase):
                 [(0.5, 'ctrl+s'), (1.25, 'ctrl+s'), (2.25, 'enter')],
                 [1, 1, 2],
             ),
-            ('another key', [(0.25, 'k'), (0.5, 'enter')], [1, 2]),
+            ('another key', [(0.25, 'j'), (0.5, 'enter')], [1, 2]),
             (
                 'a second Enter on the list',
                 [(1.0, 'enter'), (1.5, 'enter')],

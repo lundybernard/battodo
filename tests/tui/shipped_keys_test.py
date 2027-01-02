@@ -50,6 +50,7 @@ PAGES = {
         (),
         (
             *PAGE,
+            'update',
             'open',
             'add',
             'tick',
@@ -61,13 +62,23 @@ PAGES = {
     ),
     'list': (
         ('enter',),
-        (*PAGE, 'open', 'add', 'tick', 'done', 'scratch', 'back'),
+        (
+            *PAGE,
+            'update',
+            'open',
+            'add',
+            'tick',
+            'done',
+            'scratch',
+            'back',
+        ),
     ),
     'task': (
         ('down', 'open'),
         (
             *PAGE,
             'back',
+            'update',
             'tick',
             'done',
             'scratch',

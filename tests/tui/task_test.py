@@ -156,7 +156,7 @@ class TaskPaneTests(IsolatedAsyncioTestCase):
                 await pilot.press(key)
                 await pilot.pause()
                 ret[key] = scroll(app)
-            await pilot.press('enter', 'l', 'ctrl+q')
+            await pilot.press('l', 'ctrl+q')
 
         end = ret['end']
         t.assertGreater(end, 2)

@@ -97,6 +97,10 @@ class HomePane(Vertical):
         """The page of a line that the user opens, or why there is none."""
         return self._table.opened(line)
 
+    def updated(self, line: Line | None) -> '_Reply':
+        """The form that updates the task of a line, or what `opened` gives."""
+        return self._table.updated(line)
+
     def follow(self, outcome: Outcome) -> None:
         """Show the page of a new read, with the cursor on a new task."""
         self._table.follow(outcome)
@@ -146,6 +150,10 @@ class ListPane(Vertical):
     def opened(self, line: Line | None) -> '_Reply':
         """The page of a line that the user opens, or why there is none."""
         return self._table.opened(line)
+
+    def updated(self, line: Line | None) -> '_Reply':
+        """The form that updates the task of a line, or what `opened` gives."""
+        return self._table.updated(line)
 
     def follow(self, outcome: Outcome) -> None:
         """Show the page of a new read, with the cursor on a new task."""
@@ -283,6 +291,10 @@ class LineTable:
         if isinstance(line, ListLine):
             return ListPane(self._session, line.list_name)
         return TaskPane(self._session, line.key)
+
+    def updated(self, line: Line | None) -> _Reply:
+        """The form of the task of `line`, or the page of a list."""
+        raise NotImplementedError
 
     def follow(self, outcome: Outcome) -> None:
         """Show the page of a new read, with the cursor on a new task."""

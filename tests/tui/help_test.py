@@ -60,7 +60,7 @@ class HelpPaneTests(IsolatedAsyncioTestCase):
                 (
                     'Help: home screen',
                     'j/↓     move down',
-                    'l/→/⏎   open the list or the task',
+                    'l/→     open the list or the task',
                     'J       scroll a long message at the top down',
                     'q       on the home screen: say how to quit',
                     '^q/^c   quit. While text is selected, ctrl+c copies it',
@@ -70,7 +70,7 @@ class HelpPaneTests(IsolatedAsyncioTestCase):
                 'list',
                 (
                     'Help: list',
-                    'l/→/⏎      open the list or the task',
+                    'l/→        open the list or the task',
                     'h/←/esc/q  go back',
                 ),
             ),
@@ -354,7 +354,8 @@ class HelpPaneTests(IsolatedAsyncioTestCase):
         t.assertEqual((down, up, first), (1, 0, 0))
         t.assertGreater(last, 1)
         t.assertEqual(
-            end[-2:],
+            # The scrollbar can stand behind a line.
+            [line.rstrip(' ▇') for line in end[-2:]],
             [
                 ':h/:help         show the keys of',
                 '                 the page',
@@ -410,42 +411,42 @@ class HelpPaneTests(IsolatedAsyncioTestCase):
         for label, drag, widths, expected in (
             (
                 'a whole line that wraps',
-                ((0, 16), (37, 18)),
+                ((0, 19), (37, 21)),
                 [40],
                 (
                     'o       open the form of a new task, or on a task that '
                     'of a new subtask'
                 ),
             ),
-            ('a part of one row', ((8, 24), (11, 24)), [40], 'list'),
+            ('a part of one row', ((8, 27), (11, 27)), [40], 'list'),
             (
                 'across a wrap',
-                ((15, 9), (10, 10)),
+                ((15, 12), (10, 13)),
                 [40],
                 'a long message at the top',
             ),
             (
                 'across two lines of the text',
-                ((8, 10), (13, 11)),
+                ((8, 13), (13, 14)),
                 [40],
                 'top down\nK       scroll',
             ),
-            ('the last row', ((0, 32), (37, 32)), [40], 'ctrl+c copies it'),
+            ('the last row', ((0, 35), (37, 35)), [40], 'ctrl+c copies it'),
             (
                 'to a place behind the end of a row',
-                ((8, 25), (37, 26)),
+                ((8, 28), (37, 29)),
                 [40],
                 'show the keys of the page, or go back from them',
             ),
             (
                 'rows that are gone from a wider screen',
-                ((8, 23), (37, 24)),
+                ((8, 26), (37, 27)),
                 [40, 80],
                 '',
             ),
             (
                 'from a place behind the end of a narrower row',
-                ((60, 11), (10, 12)),
+                ((60, 12), (10, 13)),
                 [80, 40],
                 ' top',
             ),

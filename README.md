@@ -65,7 +65,8 @@ a task under the cursor says so where there is none.
 | `G` or `end` | go to the last line |
 | `pagedown` | move down by a page |
 | `pageup` | move up by a page |
-| `l` or `→` or `enter` | open the list or the task |
+| `enter` | open the form that updates the task or subtask, or open the list |
+| `l` or `→` | open the list or the task |
 | `h` or `←` or `escape` or `q` | go back |
 | `q` | on the home screen: say how to quit |
 | `a` | on the home screen: show every list, a parked one too, or not |

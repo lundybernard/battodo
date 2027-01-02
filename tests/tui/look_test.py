@@ -47,7 +47,7 @@ HOME = """\
 
 
 
- ? Help  l/→ Open  o New  d Done  x Scratch  a All  r Read again  ^q Quit
+ ? Help  ⏎ Update  l/→ Open  o New  d Done  a All  r Read again  ^q Quit
  Press ctrl+q to quit, or type :q.\
 """
 LIST = """\
@@ -73,7 +73,7 @@ LIST = """\
 
 
 
- ? Help  l/→ Open  o New  d Done  x Scratch  r Read again  h/← Back
+ ? Help  ⏎ Update  l/→ Open  o New  d Done  r Read again  h/← Back
 """
 EMPTY_LIST = """\
                               battodo — /a/source
@@ -98,7 +98,7 @@ EMPTY_LIST = """\
 
 
 
- ? Help  l/→ Open  o New  d Done  x Scratch  r Read again  h/← Back
+ ? Help  ⏎ Update  l/→ Open  o New  d Done  r Read again  h/← Back
 """
 TASK = """\
                               battodo — /a/source
@@ -123,7 +123,7 @@ TASK = """\
  2026-10-02  A note
 
 
- ? Help  space Tick  e/E Edit  o New  d Done  x Scratch  i Info  h/← Back
+ ? Help  ⏎ Update  space Tick  e/E Edit  o New  d Done  i Info  h/← Back
  The source is read again.\
 """
 HISTORY = """\
@@ -162,6 +162,7 @@ HELP = """\
  r          read the source again
  J          scroll a long message at the top down
  K          scroll a long message at the top up
+ ⏎          open the form that updates the task or subtask, or open the list
  space      open the form of the task or subtask, or reopen a ticked subtask
  e          on a task: open the form that changes it
  E          on a task: open the form that changes the subtask under the cursor
@@ -301,7 +302,7 @@ class LookTests(IsolatedAsyncioTestCase):
         t.assertEqual(ret, HISTORY)
 
     async def test_help(t) -> None:
-        async with t.app.run_test(size=(80, 33)) as pilot:
+        async with t.app.run_test(size=(80, 34)) as pilot:
             await pilot.press('j', 'l', '?')
             ret = page(t.app)
 

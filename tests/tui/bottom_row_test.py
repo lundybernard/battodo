@@ -23,10 +23,10 @@ SCREENS = {
         '',
         [
             '? Help',
+            '⏎ Update',
             'l/→ Open',
             'o New',
             'd Done',
-            'x Scratch',
             'a All',
             'r Read again',
             '^q Quit',
@@ -36,10 +36,10 @@ SCREENS = {
         'enter',
         [
             '? Help',
+            '⏎ Update',
             'l/→ Open',
             'o New',
             'd Done',
-            'x Scratch',
             'r Read again',
             'h/← Back',
         ],
@@ -48,11 +48,11 @@ SCREENS = {
         'j l',
         [
             '? Help',
+            '⏎ Update',
             'space Tick',
             'e/E Edit',
             'o New',
             'd Done',
-            'x Scratch',
             'i Info',
             'h/← Back',
         ],
@@ -158,8 +158,8 @@ class BottomRowTests(IsolatedAsyncioTestCase):
             async with app.run_test(size=(80, 24)) as pilot:
                 await pilot.press('j')
                 before = await footer(pilot)
-                t.assertIn('x Scratch', before)
-                await click_key(pilot, 'x')
+                t.assertIn('o New', before)
+                await click_key(pilot, 'o')
                 ret = forms(app)
 
             t.assertEqual(ret, 1)

@@ -242,7 +242,10 @@ class CommandLineTests(IsolatedAsyncioTestCase):
             await t.press(pilot, 0, *':x', *['enter'] * 8)
             ret = state(app)
 
-        t.assertEqual(ret, State(None, TASK_PAGE, '', ''))
+        # A repeat of the Enter opens the form of the subtask, and writes
+        # nothing.
+        hint = 'Press right or left to choose. ctrl+s saves.'
+        t.assertEqual(ret, State(None, [*TASK_PAGE, 'form'], '', hint))
         t.assertEqual(written(t.source), [])
 
     async def press(t, pilot: Pilot[None], first: float, *keys: str) -> float:

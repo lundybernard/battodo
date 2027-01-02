@@ -71,6 +71,33 @@ class ManageLineTests(IsolatedAsyncioTestCase):
                         ],
                     )
 
+    async def test_enter(t) -> None:
+        for page, (opens, below) in PAGES.items():
+            with t.subTest(page):
+                app = todo_app(t, t.source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await manage(t, pilot, *opens, 'enter')
+                    form = (pages(app), typed(app)[0])
+                    await pilot.press('escape')
+                    ret = (pages(app), shown(app, '#message'))
+
+                t.assertEqual(form, ([*below, 'form'], 'open'))
+                t.assertEqual(ret, (below, ''))
+                t.assertEqual(written(t.source), [])
+
+    async def test_page_of_a_task(t) -> None:
+        for page, (opens, below) in PAGES.items():
+            for key in ('l', 'right'):
+                with t.subTest(page, key=key):
+                    app = todo_app(t, t.source)
+
+                    async with app.run_test(size=(80, 24)) as pilot:
+                        await pilot.press(*opens, key)
+                        ret = pages(app)
+
+                    t.assertEqual(ret, [*below, 'task'])
+
     async def test_record(t) -> None:
         for page, (opens, below) in PAGES.items():
             for key, kind, message in (

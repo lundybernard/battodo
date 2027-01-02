@@ -14,6 +14,7 @@ from tests.sources import source_dir, write
 from .apps import shown, todo_app
 from .closes import (
     after_real_keys,
+    close_source,
     exact_paint_time,
     key_at,
     keys_of,
@@ -36,7 +37,7 @@ SECOND = 'Press space a second time, after 1 second without a key.'
 
 
 class TickFormTests(IsolatedAsyncioTestCase):
-    """End-to-end tests for a `space` that opens a form."""
+    """End-to-end tests for a `space` or an `enter` that opens a form."""
 
     maxDiff = None
 
@@ -61,6 +62,29 @@ class TickFormTests(IsolatedAsyncioTestCase):
             written(t.source),
             [('TaskCompleted', 'task/st01ab', 'agent', 'tui')],
         )
+
+    async def test_enter(t) -> None:
+        for label, source, title in (
+            ('a subtask', t.source, 'Subtask      One'),
+            (
+                'a task without a subtask',
+                close_source(t),
+                'Task         A [b]task[/b]',
+            ),
+        ):
+            with t.subTest(label):
+                app = todo_app(t, source)
+
+                async with app.run_test(size=(80, 24)) as pilot:
+                    await manage(t, pilot, 'j', 'l', 'enter')
+                    target = shown(app, '#target').splitlines()[1]
+                    form = (pages(app)[-1], typed(app)[0], target)
+                    await pilot.press('escape')
+                    ret = (pages(app)[-1], shown(app, '#message'))
+
+                t.assertEqual(form, ('form', 'open', title))
+                t.assertEqual(ret, ('task', ''))
+                t.assertEqual(written(source), [])
 
     async def test_first_press(t) -> None:
         # The guard of a tick asks for a wait after each of these keys.
