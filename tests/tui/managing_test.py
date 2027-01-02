@@ -17,15 +17,17 @@ from tests.sources import file_texts, source_dir, write
 from .apps import painted, shown, todo_app
 from .closes import unchanged, written
 from .form_fields import forms, labels, manage, no_burst, send, typed
+from .tick_test import events
 
 SESSION = 'battodo.tui.session'
 TASK = '- [ ] A task [ID:ab12cd] [DUE:2026-08-01]'
 TODAY = '2026-08-05'
-# The day of any other record is that of the clock.
-CLOSES = ('TaskCompleted', 'TaskScratched')
 LINES = ['Outcome', 'Date', 'Note', 'Details', 'Due', 'Repeat']
 START = ['done', TODAY, '', '', '2026-08-01', '']
 NO_CHANGE = 'no change to save: change a field, or press escape to go back'
+DAY_ALONE = (
+    'Date alone is no change: change another field, or press escape to go back'
+)
 
 
 class ManagingFormTests(IsolatedAsyncioTestCase):
@@ -51,6 +53,49 @@ class ManagingFormTests(IsolatedAsyncioTestCase):
         t.assertEqual(ret, (LINES, START))
         t.assertEqual(
             first, 'Outcome      (x) done  ( ) scratched  ( ) stays open'
+        )
+
+    async def test_update(t) -> None:
+        app = todo_app(t, t.source)
+
+        async with app.run_test(size=(200, 24)) as pilot:
+            await open_form(pilot)
+            await put(
+                pilot,
+                outcome='open',
+                date='2026-08-02',
+                attrs='status=shipped',
+                due='2026-08-20',
+            )
+            await send(pilot)
+            banner = shown(app, '#banner').strip()
+        ret: Any = events(t.source)
+
+        t.assertEqual(
+            [
+                (
+                    each['type'],
+                    each['payload'].get('date'),
+                    each['payload'].get('attrs'),
+                    each['payload'].get('delta'),
+                )
+                for each in ret
+            ],
+            [
+                (
+                    'TaskUpdated',
+                    '2026-08-02',
+                    {'status': 'shipped'},
+                    {'DUE': ['2026-08-01', '2026-08-20']},
+                )
+            ],
+        )
+        line = '\n- [ ] A task [ID:ab12cd] [DUE:2026-08-20]\n'
+        t.assertIn(line, file_texts(t.source)['a-list.md'])
+        t.assertEqual(
+            banner,
+            "'A task' is changed: due '2026-08-20', and details are added, "
+            'recorded for 2026-08-02',
         )
 
     async def test_records(t) -> None:
@@ -80,17 +125,22 @@ class ManagingFormTests(IsolatedAsyncioTestCase):
             (
                 'open, with another date and a note',
                 {'outcome': 'open', 'due': '2026-08-20', 'note': 'Later'},
-                *('TaskUpdated', '', {'note': 'Later'}),
+                *('TaskUpdated', TODAY, {'note': 'Later'}),
             ),
             (
                 'open, with a note alone',
                 {'outcome': 'open', 'note': 'Called'},
-                *('TaskAnnotated', '', {'note': 'Called'}),
+                *('TaskAnnotated', TODAY, {'note': 'Called'}),
+            ),
+            (
+                'open, with a day and a note alone',
+                {'outcome': 'open', 'note': 'Called', 'date': '2026-08-02'},
+                *('TaskAnnotated', '2026-08-02', {'note': 'Called'}),
             ),
             (
                 'open, with details alone',
                 {'outcome': 'open', 'attrs': 'cost=4.50, order=12'},
-                *('TaskUpdated', '', details),
+                *('TaskUpdated', TODAY, details),
             ),
         ):
             with t.subTest(label):
@@ -152,12 +202,9 @@ class ManagingFormTests(IsolatedAsyncioTestCase):
             ('a due date', {'due': '2026-08-20'}, 'Due', f'Due{only_open}'),
             ('a repeat', {'repeat': '7d'}, 'Repeat', f'Repeat{only_open}'),
             (
-                'a day of a task that stays open',
-                {'outcome': 'open', 'note': 'a', 'date': '2026-08-02'},
-                *(
-                    'Date',
-                    'Date is the day of a close, and the task stays open',
-                ),
+                'a day alone of a task that stays open',
+                {'outcome': 'open', 'note': ' ', 'date': '2026-08-02'},
+                *('', DAY_ALONE),
             ),
             (
                 'no change',
@@ -167,6 +214,16 @@ class ManagingFormTests(IsolatedAsyncioTestCase):
             # The library refuses these.
             ('no day', {'date': ''}, 'Date', ''),
             ('no real day', {'date': 'yesterday'}, 'Date', ''),
+            (
+                'no day for details',
+                {'outcome': 'open', 'attrs': 'a=1', 'date': ''},
+                *('Date', ''),
+            ),
+            (
+                'no real day for a note',
+                {'outcome': 'open', 'note': 'a', 'date': 'yesterday'},
+                *('Date', ''),
+            ),
             ('a control character', {'note': 'a\x07'}, 'Note', ''),
             (
                 'the same in a note alone',
@@ -477,17 +534,13 @@ def note(app: TodoApp) -> list[str]:
 
 
 def recorded(app: TodoApp) -> list[tuple[str, str, dict[str, str]]]:
-    """The kind, the day of a close and the attributes of each event."""
+    """The kind, the day and the attributes of each event."""
     if not written(app._session.source_dir):
         return []
     history = get_history(
         app._session._conf, NOW, selector='ab12cd', exact_id=True
     )
     return [
-        (
-            each.kind,
-            each.day.isoformat() if each.kind in CLOSES else '',
-            each.attrs,
-        )
+        (each.kind, each.day.isoformat(), each.attrs)
         for each in history.every_entry
     ]

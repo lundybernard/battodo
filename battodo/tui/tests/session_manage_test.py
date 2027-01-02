@@ -75,7 +75,8 @@ class SessionManageTests(TestCase):
             *('title', 'due', 'priority', 'tags', 'loe', 'repeat'),
             'description',
         )
-        fields = {**{name: name for name in names}, 'reopen': False}
+        fields = {name: name for name in names}
+        update = {**fields, 'reopen': False, 'date': ''}
         for label, closes, is_changed, attrs, call, expected in (
             (
                 # The library refuses a day that is empty.
@@ -92,22 +93,22 @@ class SessionManageTests(TestCase):
             (
                 'changed fields, a note and details',
                 *(False, True, 'cost=4.50', 'update_item'),
-                {**fields, **texts},
+                {**update, **texts},
             ),
             (
                 'changed fields and a note',
                 *(False, True, None, 'update_item'),
-                {**fields, 'note': 'A note', 'attrs': None},
+                {**update, 'note': 'A note', 'attrs': None},
             ),
             (
                 'a note and details',
                 *(False, False, 'cost=4.50', 'update_item'),
-                {**fields, **texts},
+                {**update, **texts},
             ),
             (
                 'a note alone',
                 *(False, False, None, 'annotate_item'),
-                {'text': 'A note', 'exact_id': True},
+                {'text': 'A note', 'date': '', 'exact_id': True},
             ),
         ):
             with t.subTest(label):

@@ -164,6 +164,7 @@ class ManagingTests(TestCase):
             ({'note': 'a'}, True),
             ({'attrs': 'a=b'}, True),
             ({'due': ''}, True),
+            ({'date': '2026-08-02'}, False),
         ):
             with t.subTest(texts=texts):
                 ret = t.open.filled(texts).has_change
@@ -368,6 +369,19 @@ class ManagingTests(TestCase):
                 'a note and details',
                 replace(noted, attrs='a=1'),
                 "a note and details are added to 'A task'",
+            ),
+            (
+                'details for an earlier day',
+                replace(detailed, date='2026-08-02'),
+                "details are added to 'A task', recorded for 2026-08-02",
+            ),
+            (
+                'a new due date and a note for a later day',
+                noted.filled({'due': 'x', 'date': '2026-W51-5'}),
+                (
+                    "'A task' is changed, and a note is added, recorded for "
+                    '2026-12-18, a day that lies ahead'
+                ),
             ),
         ):
             with t.subTest(label):

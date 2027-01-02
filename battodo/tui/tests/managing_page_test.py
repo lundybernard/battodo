@@ -73,7 +73,8 @@ class ManagingPageTests(TestCase):
             ('scratched', 'scratched'),
             ('open', 'stays open'),
         )
-        day, details = 'such as 2026-08-31', 'such as order=12, cost=4.50'
+        due, details = 'such as 2026-08-31', 'such as order=12, cost=4.50'
+        day = f'{due}, the day of the record'
 
         ret = t.page.fields
 
@@ -84,7 +85,7 @@ class ManagingPageTests(TestCase):
                 Field('date', 'Date', day, '2026-08-05', '2026-08-05'),
                 Field('note', 'Note', 'none', 'A\x1b'),
                 Field('attrs', 'Details', details, 'b'),
-                Field('due', 'Due', day, 'c', 'c'),
+                Field('due', 'Due', due, 'c', 'c'),
                 Field('repeat', 'Repeat', 'such as 7d or weekly:mon', *'dd'),
             ),
         )
@@ -197,7 +198,10 @@ class ManagingPageTests(TestCase):
 
     def test_lack(t) -> None:
         only_open = '{} changes only a task that stays open'.format
-        no_day = 'Date is the day of a close, and the task stays open'
+        day_alone = (
+            'Date alone is no change: change another field, or press escape '
+            'to go back'
+        )
         no_change = (
             'no change to save: change a field, or press escape to go back'
         )
@@ -220,7 +224,8 @@ class ManagingPageTests(TestCase):
             ),
             ('a change', False, {'due': 'x'}, True, None),
             ('no change', False, {}, False, Lack(None, no_change)),
-            ('a day', False, {'date': ''}, True, Lack('date', no_day)),
+            ('a day of a change', False, {'date': 'x'}, True, None),
+            ('a day alone', False, {'date': ''}, False, Lack(None, day_alone)),
         ):
             with t.subTest(label):
                 t.change.end.closes = closes

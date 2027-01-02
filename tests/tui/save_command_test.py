@@ -32,7 +32,9 @@ SAVE_AGAIN = 'enter saves.'
 NO_TITLE = 'a title is needed: type one, then press ctrl+s'
 WAIT = 'Wait 1 second without a key, then press ctrl+s again.'
 CUT = 'The command did not run: a key came too soon. Press : to type it again.'
-NO_DAY = 'Date is the day of a close, and the task stays open'
+DAY_ALONE = (
+    'Date alone is no change: change another field, or press escape to go back'
+)
 
 
 class DropCommandTests(IsolatedAsyncioTestCase):
@@ -266,9 +268,9 @@ class SaveCommandTests(IsolatedAsyncioTestCase):
             ('a new task without a title', ('o', 'escape', *no_day), NO_TITLE),
             ('a bad date', (*EDIT, *no_day), ''),
             (
-                'a day for a task that stays open',
+                'a day alone for a task that stays open',
                 (*CLOSE, 'l', 'l', *no_day),
-                NO_DAY,
+                DAY_ALONE,
             ),
         ):
             expected = await t.after(*keys, 'ctrl+s')
