@@ -139,10 +139,10 @@ TABLE = {
         'on a task: open the history of the subtask under the cursor',
     ),
     'banner_down': Act(
-        ('J',), 'Banner down', 'scroll a long message at the top down'
+        ('ctrl+down',), 'Banner down', 'scroll a long message at the top down'
     ),
     'banner_up': Act(
-        ('K',), 'Banner up', 'scroll a long message at the top up'
+        ('ctrl+up',), 'Banner up', 'scroll a long message at the top up'
     ),
     'read_again': Act(('r',), 'Read again', 'read the source again'),
     'command': Act(

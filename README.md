@@ -81,8 +81,8 @@ a task under the cursor says so where there is none.
 | `N` | on a task: open the form of a note on the subtask under the cursor |
 | `i` | on a task: open its history, the newest event first |
 | `I` | on a task: open the history of the subtask under the cursor |
-| `J` | scroll a long message at the top down |
-| `K` | scroll a long message at the top up |
+| `ctrl+↓` | scroll a long message at the top down |
+| `ctrl+↑` | scroll a long message at the top up |
 | `r` | read the source again |
 | `:` | type a command, then press enter to run it |
 | `?` | show the keys of the page, or go back from them |
