@@ -1,7 +1,8 @@
 """End-to-end tests of the shipped key table, on each kind of page.
 
 A page opens by the keys of the table, so a change of a key changes nothing
-here, but for the left and the right arrow.
+here, but for the arrows and for the keys that the tests of the banner, the
+history and the new read name.
 """
 
 from string import punctuation
@@ -282,6 +283,26 @@ class ShippedKeysTests(IsolatedAsyncioTestCase):
                 title = typed(app)[0]
 
             t.assertEqual(title, 'acbd')
+
+    async def test_banner(t) -> None:
+        for page in ('home', 'list', 'task', 'history', 'help'):
+            with t.subTest('the keys of a form scroll it', page=page):
+                ret = await t.rows_of(page, 'ctrl+down', 'ctrl+up', 'J')
+                t.assertEqual(ret, ['banner_down', 'banner_up', None])
+
+    async def rows_of(t, page: str, *keys: str) -> list[str | None]:
+        """The action that each of `keys` starts on a page, or None."""
+        steps, _ = PAGES[page]
+        app = table_app(t, t.source)
+
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press(*(key_of(step) for step in steps))
+            found = {
+                key: each.binding.id
+                for key, each in app.screen.active_bindings.items()
+            }
+
+        return [found.get(key) for key in keys]
 
     def test_names(t) -> None:
         for key in names(*TABLE):
